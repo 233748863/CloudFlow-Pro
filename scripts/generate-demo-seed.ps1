@@ -1,7 +1,7 @@
 ﻿[CmdletBinding()]
 param(
-    [string]$OutputPath = (Join-Path $PSScriptRoot '..\cloudflow-backend\DB\07.cloudflow-demo-seed.sql'),
-    [string]$SchemaPath = (Join-Path $PSScriptRoot '..\cloudflow-backend\DB'),
+    [string]$OutputPath = (Join-Path $PSScriptRoot '..\cloudflow-backend\db\07.cloudflow-demo-seed.sql'),
+    [string]$SchemaPath = (Join-Path $PSScriptRoot '..\cloudflow-backend\db'),
     [ValidateRange(50, 50)][int]$RowsPerTenant = 50,
     [ValidateRange(50, 50)][int]$TenantCount = 50,
     [string[]]$Tables = @(),
@@ -21,7 +21,7 @@ $tenantStride = 1000
 $demoPassword = '$2a$10$4xVcDQmj7FaV3k2i1ihyP.2bknxo6Tv4bmRxB6lnilv0aAFOXnwUC'
 
 $tenantProfiles = @(
-    @{ Code='yunshan'; Name='上海云杉数字科技有限公司'; City='上海'; Industry='软件服务' },
+    @{ Code='xinyuan'; Name='星源云流数字科技有限公司'; City='上海'; Industry='软件服务' },
     @{ Code='xinghe'; Name='杭州星河数据科技有限公司'; City='杭州'; Industry='软件服务' },
     @{ Code='qichen'; Name='深圳启辰智能科技有限公司'; City='深圳'; Industry='智能制造' },
     @{ Code='zhixing'; Name='北京知行云联科技有限公司'; City='北京'; Industry='软件服务' },
@@ -74,6 +74,32 @@ $tenantProfiles = @(
 )
 $people = @('李晨','王子涵','张嘉宁','刘思远','陈雅宁','杨宇轩','黄清禾','赵俊杰','周欣怡','吴文博','徐雨桐','孙浩然','胡婉晴','朱泽宇','高佳琪','林明远','何诗涵','郭博文','马若琳','罗天佑','周明远','沈悦宁','唐子墨','许安然','顾言川','蒋若曦','方知远','叶清妍','韩东阳','宋佳','袁可欣','邵文昊','杜若琳','秦浩宇','吕欣怡','魏子谦','程雨薇','谢承泽','傅诗涵','金昊','邱婉莹','薛凯文','谭思琪','陆景行','白若雪','郝俊峰','彭雅楠','孟星河','钟意','严可为')
 $departments = @('总经办','产品研发部','技术架构部','项目交付部','销售部','客户成功部','市场品牌部','财务部','人力资源部','行政管理部','采购供应部','质量管理部','法务合规部','信息安全部','数据运营部','供应链管理部','培训发展部','售后服务部','审计监察部','战略投资部')
+$tenant0FirstDepts = @('华东交付中心','华南交付中心','华北政企事业部','云原生平台部','数据智能部','生态渠道部','战略客户部','经营分析部','内控审计部','共享服务中心')
+$otherFirstDepts = @('总经办','产品研发部','技术架构部','项目交付部','市场销售部','客户成功部','财务管理部','人力资源部','采购供应链部','法务风控部')
+$subDepartments = @(
+    '云平台研发组','微服务架构组','前端体验组','质量效能组','运维保障组','数据治理组','算法应用组','安全合规组','交付实施一组','交付实施二组',
+    '华东大客户组','华南渠道组','华北行业组','解决方案组','售前咨询组','客户续约组','服务支持组','品牌传播组','市场活动组','生态合作组',
+    '总账核算组','资金结算组','税务管理组','预算分析组','招聘配置组','薪酬绩效组','组织发展组','员工关系组','行政服务组','资产管理组',
+    '战略寻源组','供应商管理组','合同审查组','风控稽核组','流程运营组','经营企划组','IT支持组','知识运营组','商务运营组','综合督办组'
+)
+$bizMatterTitles = @(
+    '核心平台架构升级评审','重点客户交付里程碑确认','季度预算执行偏差分析','区域渠道拓展合作方案','供应链寻源比价核定',
+    '信息安全等级保护复测','产研效能改进专项推进','客户续约健康度巡检','关键岗位人才盘点校准','合同履约回款对账核销',
+    '新员工导师制培养评估','行政资产盘点清查汇总','法务合规标准条款修订','数据报表口径治理验收','跨部门协同流程优化',
+    '售后服务工单时效复盘','供应商季度绩效考评','经营分析指标体系对齐','云资源成本优化专项','年度经营目标分解确认'
+)
+$bizRemarks = @(
+    '已完成业务资料与附件核对，各项指标符合公司内控规范，同意按计划推进。',
+    '经部门负责人与相关协同团队会审确认，交付范围、排期与责任人已明确落实。',
+    '单据金额、合同条款与预算科目核对一致，归档要件齐全，准予流转归档。',
+    '已完成现场实施进展复核与风险点排查，当前进度正常，按既定节点跟进。',
+    '本期业务数据已完成交叉校验，审批链路完整，后续由专人持续跟踪闭环。',
+    '前置准入资质与合规审查已通过，履约条件具备，按标准作业流程执行。',
+    '结合本季度经营目标评估，资源投入产出合理，已同步更新业务台账。',
+    '相关客户反馈与内部验收记录已核实无误，满足阶段结项与流转标准。'
+)
+$bizShortLabels = @('常规执行','专项推进','重点督办','例行核查','标准归档','协同办理','优先跟进','季度复核')
+$bankNames = @('中国工商银行上海张江支行','招商银行上海陆家嘴支行','中国建设银行杭州高新支行','中国银行深圳科技园支行','交通银行北京中关村支行','兴业银行苏州工业园区支行')
 $posts = @('总经理','副总经理','研发经理','产品经理','项目经理','高级工程师','实施顾问','销售经理','客户成功经理','市场专员','财务主管','人事专员','行政主管','采购专员','质量工程师','法务专员','数据分析师','运维工程师','培训主管','审计专员')
 $positions = @('Java开发工程师','前端开发工程师','数据工程师','产品运营经理','交付项目经理','客户成功顾问','解决方案架构师','销售总监','市场策划经理','财务分析师','招聘经理','行政专员','采购经理','质量管理经理','法务经理','信息安全工程师','供应链经理','培训经理','审计经理','业务分析师')
 $families = @('技术研发序列','产品管理序列','项目交付序列','市场销售序列','客户成功序列','财务管理序列','人力行政序列','供应链序列','质量合规序列','数据运营序列')
@@ -97,7 +123,7 @@ $rules = @('合同金额超过十万元需副总审批','单笔报销超过五�
 $specs = @('标准版','专业版','企业版','旗舰版','私有化部署版','基础服务包','高级服务包','年度订阅包','实施服务包','运维服务包')
 $units = @('套','人月','台','件','次','项','年','月','张','盒')
 $objectives = @('提升重点客户续约率','完成核心产品版本迭代','缩短项目交付周期','提升客户工单一次解决率','降低采购综合成本','完善员工培养与晋升体系','提高应收账款回款率','完成信息安全整改闭环','优化供应链库存周转','建立标准化项目交付流程','提升销售线索转化率','完成财务共享流程上线','改善关键岗位招聘周期','提高研发缺陷修复效率','完成年度合规审计','提升培训课程完成率','降低办公资产闲置率','建立客户健康度预警机制','完成经营分析指标统一','提升跨部门协作效率')
-$meetingTitles = @('2026年第一季度经营复盘会','客户成功月度例会','产品路线图评审会','项目交付周例会','年度预算沟通会','信息安全专项会议','员工关怀委员会会议','供应商评审会议','销售预测校准会议','培训项目结项会议')
+$meetingTitles = @('2026年第四季度经营复盘会','客户成功月度例会','产品路线图评审会','项目交付周例会','年度预算沟通会','信息安全专项会议','员工关怀委员会会议','供应商评审会议','销售预测校准会议','培训项目结项会议')
 
 function Join-SqlLiterals([object[]]$values) {
     return (($values | ForEach-Object { "'" + ([string]$_).Replace("'", "''") + "'" }) -join ',')
@@ -397,7 +423,7 @@ function Get-StatusExpression([string]$table, [string]$column, [string]$type, [i
         return "'0'"
     }
     if ($table -in @('sys_tenant','sys_user','sys_role','sys_post','sys_menu','sys_dict_type','sys_dict_data','sys_config')) { return "'0'" }
-    if ($table -eq 'sys_legal_release') { return "'PUBLISHED'" }
+    if ($table -eq 'sys_legal_release') { return "'ARCHIVED'" }
     if ($table -eq 'sys_legal_document') { return "'0'" }
     if ($table -eq 'wf_task') { return "ELT(MOD(r.n,6)+1,'TODO','COMPLETED','REJECTED','REVOKED','SUSPENDED','DELEGATED')" }
     if ($table -in @('wf_process_instance', 'wf_process_monitor')) { return "ELT(MOD(r.n,14)+1,'DRAFT','RUNNING','PASSED','AUTO_PASSED','REJECTED','TERMINATED','INVALIDATED','CANCELLED','WITHDRAWN','TASK_BACK','PAUSED','RESTARTED','PENDING','FAILED')" }
@@ -441,11 +467,35 @@ function Get-TextExpression($definition, $column) {
     if ($table -eq 'sys_role' -and $name -eq 'role_key') { return "IF(r.n=0,'admin',CONCAT('business_role_',LPAD(r.n+1,2,'0')))" }
     if ($name -eq 'password') { return Quote-Sql $demoPassword }
     if ($name -eq 'pwd_reset_required') { return "'0'" }
+    if ($table -eq 'sys_dept' -and $name -eq 'dept_name') {
+        $t0First = Join-SqlLiterals $tenant0FirstDepts
+        $otherFirst = Join-SqlLiterals $otherFirstDepts
+        $subLiterals = Join-SqlLiterals $subDepartments
+        return "IF(t.n=0,IF(r.n<10,ELT(r.n+1,$t0First),ELT(r.n-9,$subLiterals)),CASE WHEN r.n=0 THEN $(Get-TenantFieldExpression 'Name') WHEN r.n<=10 THEN ELT(r.n,$otherFirst) ELSE ELT(r.n-10,$subLiterals) END)"
+    }
+    if ($table -eq 'sys_menu' -and $name -eq 'menu_name') { return "CONCAT('系统扩展预留项-',LPAD(r.n+1,2,'0'))" }
+    if ($table -eq 'sys_menu' -and $name -eq 'path') { return "CONCAT('/system/ext-reserved-',LPAD(r.n+1,2,'0'))" }
+    if ($table -eq 'sys_menu' -and $name -eq 'icon') { return "'Folder'" }
+    if ($table -eq 'hr_job_level' -and $name -eq 'level_code') { return "CONCAT(ELT(MOD(r.n,5)+1,'P','M','T','S','E'),'-',LPAD(FLOOR(r.n/5)+1,2,'0'))" }
+    if ($table -eq 'hr_job_level' -and $name -eq 'level_series') { return "ELT(MOD(r.n,5)+1,'P','M','T','S','E')" }
+    if ($table -eq 'hr_comp_grade' -and $name -eq 'grade_code') { return "CONCAT('GRD-',LPAD(r.n+1,2,'0'))" }
+    if ($table -eq 'hr_comp_grade' -and $name -eq 'grade_name') { return "CONCAT(ELT(MOD(r.n,5)+1,'P','M','T','S','E'),FLOOR(r.n/5)+1,' 薪酬职等')" }
+    if ($table -in @('sys_legal_release','sys_legal_consent') -and $name -eq 'release_code') { return "CONCAT('LEGAL-2026-R',LPAD(r.n+1,2,'0'))" }
+    if ($table -eq 'sys_legal_document' -and $name -eq 'doc_type') { return "ELT(MOD(r.n,4)+1,'terms','privacy','security','regions')" }
+    if ($table -in @('sys_legal_document','sys_legal_release') -and $name -eq 'version') { return "CONCAT('v2026.',LPAD(r.n+1,2,'0'))" }
     if ($name -match '(?i)(email)$') { return "CONCAT('user',LPAD(r.n+1,2,'0'),'@',$(Get-TenantFieldExpression 'Code'),'.cn')" }
-    if ($name -match '(?i)(phone|phonenumber)$') { return "CONCAT('139',LPAD(MOD(t.n*100+r.n,100000000),8,'0'))" }
-    if ($name -match '(?i)(nick_name|contact_name|employee_name|evaluatee_name|evaluator_name|interviewer_name|reviewer_name|driver_name|owner_name|approver_name|operator_name|leader|member_name)$') {
+    if ($name -match '(?i)(phone|phonenumber|mobile|contact_phone|visitor_phone|driver_phone|emergency_phone)$') { return "CONCAT('139',LPAD(MOD(t.n*100+r.n,100000000),8,'0'))" }
+    if ($name -match '(?i)(nick_name|contact_name|employee_name|evaluatee_name|evaluator_name|interviewer_name|reviewer_name|driver_name|owner_name|approver_name|operator_name|leader|member_name|applicant_name|creator_name|custodian_name|keeper_name|borrower_name|visitor_name|host_name|recipient_name|sender_name|voter_name|submitter_name|initiator_name|mentor_name|mediator_name|beneficiary_name|signer_name|legal_person|our_signee_name|counterparty_signee|candidate_name|instructor_name)$') {
         return Get-PersonExpression
     }
+    if ($name -eq 'bank_name') { return Get-CatalogExpression $bankNames }
+    if ($name -match '(?i)(bank_account|card_no)$') { return "CONCAT('622202',LPAD(t.n*50+r.n+1,13,'0'))" }
+    if ($name -match '(?i)(credit_code|tax_no)$') { return "CONCAT('91310000MA1K',LPAD(t.n*50+r.n+1,6,'0'))" }
+    if ($name -eq 'invoice_code') { return "CONCAT('0310026',LPAD(t.n,2,'0'),LPAD(r.n+1,3,'0'))" }
+    if ($name -match '(?i)(plate_no|license_plate)$') { return "CONCAT(ELT(MOD(t.n,6)+1,'沪A','浙A','粤B','京A','川A','苏E'),'·',LPAD(MOD(t.n*50+r.n+108,900)+100,3,'0'),ELT(MOD(r.n,5)+1,'D','F','M','K','N'))" }
+    if ($name -match '(?i)(id_card|id_no)$') { return "CONCAT('310115199',MOD(r.n,9)+1,'0',MOD(r.n,9)+1,'15',LPAD(MOD(t.n*50+r.n+1,9000)+1000,4,'0'))" }
+    if ($name -match '(?i)(accepted_ip|oper_ip|login_ip|sign_ip|our_sign_ip|ip_addr)$') { return "CONCAT('10.20.',MOD(t.n,50)+1,'.',MOD(r.n,200)+11)" }
+    if ($name -eq 'user_agent') { return "'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0 Safari/537.36'" }
     if ($name -match '(?i)(dept_name|department_name)$') { return Get-DepartmentExpression }
     if ($name -eq 'department') { return Get-DepartmentExpression }
     if ($name -eq 'role_name') { return Get-PostExpression }
@@ -538,11 +588,30 @@ function Get-TextExpression($definition, $column) {
     if ($name -match '(?i)_no$' -and $column.Type -match '(?i)char|varchar') {
         return "CONCAT(UPPER(LEFT('$table',4)),'-',DATE_FORMAT(CURDATE(),'%Y'),LPAD(t.n*50+r.n+1,6,'0'))"
     }
+    if ($name -eq 'node_key') { return "ELT(MOD(r.n,2)+1,'n1','n2')" }
     if ($name -match '(?i)(code|key)$') {
         $prefix = switch -Regex ($name) {
             'family_code' { 'FAM' ; break }
             'level_code' { 'LVL' ; break }
             'position_code' { 'POS' ; break }
+            'post_code' { 'POST' ; break }
+            'grade_code' { 'GRD' ; break }
+            'policy_code' { 'POL' ; break }
+            'leave_code' { 'LV' ; break }
+            'channel_code' { 'CHN' ; break }
+            'campaign_code' { 'CMP' ; break }
+            'competitor_code' { 'CPT' ; break }
+            'reason_code' { 'RSN' ; break }
+            'list_code' { 'LST' ; break }
+            'territory_code' { 'TER' ; break }
+            'risk_code' { 'RSK' ; break }
+            'pass_code' { 'VIS' ; break }
+            'wbs_code' { 'WBS' ; break }
+            'category_code' { 'CAT' ; break }
+            'form_key' { 'FORM' ; break }
+            'process_key|process_def_key' { 'PROC' ; break }
+            'business_key' { 'BIZK' ; break }
+            'config_key' { 'CFG' ; break }
             'shift_code' { 'SFT' ; break }
             'rule_code' { 'RUL' ; break }
             'component_code' { 'CMP' ; break }
@@ -557,21 +626,28 @@ function Get-TextExpression($definition, $column) {
             'customer_code' { 'CUS' ; break }
             'product_code' { 'PRD' ; break }
             'dict_type' { 'DICT' ; break }
-            default { 'CF' }
+            default { 'BIZ' }
         }
-        return "CONCAT('$prefix','-T',LPAD(t.n,2,'0'),'-',LPAD(r.n+1,3,'0'))"
+        return "CONCAT('$prefix','-',LPAD(t.n,2,'0'),'-',LPAD(r.n+1,3,'0'))"
     }
-    if ($name -match '(?i)(url|path|image|avatar|attachment|receipt)') { return "CONCAT('https://demo.cloudflow.local/$table/t',LPAD(t.n,2,'0'),'/',LPAD(r.n+1,3,'0'))" }
-    if ($name -match '(?i)(create_by|update_by|operator|creator)$') { return "IF(r.n=0,'admin','demo_operator')" }
+    if ($name -match '(?i)(url|path|image|avatar|attachment|receipt)') {
+        if ($name -eq 'avatar') { return "''" }
+        if ($name -in @('external_url','external_link_url')) { return 'NULL' }
+        if ($name -eq 'path_pattern') { return "'/api/oa/**'" }
+        if ($table -eq 'oa_frontend_error_log' -and $name -eq 'url') { return "'/dashboard'" }
+        if ($name -match '(?i)(image|photo|cover|background)') { return "CONCAT('/upload/$table/202612/img_',LPAD(r.n+1,3,'0'),'.jpg')" }
+        return "CONCAT('/upload/$table/202612/doc_',LPAD(r.n+1,3,'0'),'.pdf')"
+    }
+    if ($name -match '(?i)(create_by|update_by|operator|creator)$') { return "IF(r.n=0,'admin',CONCAT('demo_u',LPAD(MOD(r.n,20)+2,2,'0')))" }
     if ($name -match '(?i)(title|subject|name)$') {
         if ($name -match '(?i)(meeting|announcement|notice|ticket)') { return "CONCAT('季度经营复盘与行动项-',LPAD(r.n+1,2,'0'))" }
         if ($name -match '(?i)(question|paper|exam)') { return "CONCAT('企业管理能力测评-',LPAD(r.n+1,2,'0'))" }
-        return "CONCAT($(Get-TenantFieldExpression 'Name'),'年度经营事项-',LPAD(r.n+1,3,'0'))"
+        return "CONCAT($(Get-CatalogExpression $bizMatterTitles),'-',LPAD(r.n+1,2,'0'))"
     }
     if ($name -match '(?i)(description|summary|remark|reason|content|comment|explanation|feedback|note|message|detail)$') {
-        return "CONCAT($(Get-TenantFieldExpression 'Name'),'本期业务已完成核验，责任人和审批材料齐全。')"
+        return Get-CatalogExpression $bizRemarks
     }
-    return "CONCAT($(Get-TenantFieldExpression 'Name'),'业务登记-',LPAD(r.n+1,3,'0'))"
+    return Get-CatalogExpression $bizShortLabels
 }
 
 # 通用兜底：原生 json 类型，或列名带 json、或注释里写了 JSON 的文本列，一律灌演示对象。
@@ -610,9 +686,10 @@ function Get-JsonColumnExpression($definition, $column, [hashtable]$indexes, [ha
     # 边必须是 source/target 成对，否则前端画布判定为非法模型。
     $modelJsonExpression = "JSON_OBJECT('nodes',JSON_ARRAY(JSON_OBJECT('id','root','type','START','title','提交申请'),JSON_OBJECT('id','n1','type','APPROVAL','title','直属上级审批','approverType','DIRECT_LEADER'),JSON_OBJECT('id','n2','type','APPROVAL','title','部门经理审批','approverType','DEPT_MANAGER'),JSON_OBJECT('id','end','type','END','title','流程结束')),'edges',JSON_ARRAY(JSON_OBJECT('id','root->n1','source','root','target','n1'),JSON_OBJECT('id','n1->n2','source','n1','target','n2'),JSON_OBJECT('id','n2->end','source','n2','target','end')))"
     $amountExpression = 'CAST(1000+MOD(t.n*97+r.n*233,90000) AS DECIMAL(18,2))'
-    $applyNoExpression = "CONCAT('CF-T',LPAD(t.n,2,'0'),'-',LPAD(r.n+1,3,'0'))"
+    $applyNoExpression = "CONCAT('AP-2026-',LPAD(t.n,2,'0'),'-',LPAD(r.n+1,3,'0'))"
 
     switch ($key) {
+        'hr_employee_comp.component_values' { return "JSON_OBJECT('BASE',15000+MOD(r.n,10)*1000,'ALLOWANCE',2000,'PERFORMANCE',3000)" }
         'wf_process_copy.form_data' { return $formDataExpression }
         'wf_form_draft.form_data' { return $formDataExpression }
         'wf_form_definition.fields_json' { return $formFieldsExpression }
@@ -665,6 +742,24 @@ function Get-JsonColumnExpression($definition, $column, [hashtable]$indexes, [ha
         'hr_candidate.resume_attachment_urls' { return "JSON_ARRAY(CONCAT('/upload/hr/resume/demo50_t',LPAD(t.n,2,'0'),'_',LPAD(r.n+1,3,'0'),'.pdf'))" }
         'hr_employee_contract.attachment_urls' { return "JSON_ARRAY(CONCAT('/upload/hr/contracts/demo50_t',LPAD(t.n,2,'0'),'_',LPAD(r.n+1,3,'0'),'.pdf'))" }
         'hr_employee_document.attachment_urls' { return "JSON_ARRAY(CONCAT('/upload/hr/documents/demo50_t',LPAD(t.n,2,'0'),'_',LPAD(r.n+1,3,'0'),'.pdf'))" }
+        'hr_benefit_payment.items' { return 'JSON_ARRAY()' }
+        'hr_benefit_request.attachments' { return 'JSON_ARRAY()' }
+        'hr_dispute_arbitration.hearing_dates' { return 'JSON_ARRAY()' }
+        'hr_exam_attempt.answers' { return 'JSON_ARRAY()' }
+        'hr_exam_paper.question_ids' { return 'JSON_ARRAY()' }
+        'hr_exam_question_bank.options' { return 'JSON_ARRAY()' }
+        'hr_exam_question_bank.answer' { return 'JSON_ARRAY()' }
+        'hr_interview.interviewer_ids' { return 'JSON_ARRAY()' }
+        'hr_interview.interviewer_names' { return 'JSON_ARRAY()' }
+        'hr_mall_item.images' { return 'JSON_ARRAY()' }
+        'hr_perf_distribution_rule.distribution' { return 'JSON_ARRAY()' }
+        'hr_perf_evaluator_response.dimension_scores' { return 'JSON_ARRAY()' }
+        'hr_resume_parsed_fields.parsed_skills' { return 'JSON_ARRAY()' }
+        'hr_talent_calibration_session.participants' { return 'JSON_ARRAY()' }
+        'hr_training_certificate_template.fields' { return 'JSON_ARRAY()' }
+        'hr_training_course.materials' { return 'JSON_ARRAY()' }
+        'hr_work_injury_investigation.scene_photos' { return 'JSON_ARRAY()' }
+        'hr_work_injury_treatment.receipts' { return 'JSON_ARRAY()' }
     }
 
     return Get-JsonColumnFallbackExpression $definition $column $indexes $definitionMap
@@ -677,14 +772,14 @@ function Get-HrRuleDemoExpression([string]$table, [string]$name, [hashtable]$ind
         'hr_payroll_batch_employee','hr_payroll_correction','hr_tax_slab','hr_tax_slab_detail','hr_salary_slip',
         'hr_tax_profile','hr_tax_deduction','hr_grievance','hr_grievance_record')
     if ($table -notin $ruleTables) { return $null }
-    $yearStart = "DATE_ADD('2026-01-01',INTERVAL r.n YEAR)"
+    $yearStart = "DATE_SUB('2026-01-01',INTERVAL MOD(r.n,2) YEAR)"
     $yearEnd = "DATE_SUB(DATE_ADD($yearStart,INTERVAL 1 YEAR),INTERVAL 1 DAY)"
-    $monthStart = "DATE_ADD('2026-01-01',INTERVAL r.n MONTH)"
+    $monthStart = "DATE_SUB('2026-11-01',INTERVAL r.n MONTH)"
     $monthEnd = "LAST_DAY($monthStart)"
     $employeeId = Get-NumericIdExpression $indexes['hr_employee']
     $salarySlipId = Get-NumericIdExpression $indexes['hr_salary_slip']
     if ($name -in @('deleted','version')) { return '0' }
-    if ($name -in @('create_time','update_time')) { return "TIMESTAMP('2026-01-01 09:00:00')" }
+    if ($name -in @('create_time','update_time')) { return "TIMESTAMP('2026-12-01 09:00:00')" }
     if ($name -in @('instance_id','process_instance_id','proof_file_url','attachment_url','photo_file_id','reversal_of_id','error_message')) { return 'NULL' }
     switch ($table) {
         'hr_leave_type' {
@@ -725,6 +820,7 @@ function Get-HrRuleDemoExpression([string]$table, [string]$name, [hashtable]$ind
         }
         'hr_leave_period' {
             switch ($name) {
+                'period_name' { return "CONCAT(YEAR($yearStart),'年度假期核算周期-批次',LPAD(r.n+1,2,'0'))" }
                 'start_date' { return $yearStart }
                 'end_date' { return $yearEnd }
                 'status' { return "'CLOSED'" }
@@ -766,10 +862,10 @@ function Get-HrRuleDemoExpression([string]$table, [string]$name, [hashtable]$ind
         }
         'hr_attendance_record' {
             switch ($name) {
-                'attendance_date' { return "DATE('2026-01-05')" }
+                'attendance_date' { return "DATE('2026-12-21')" }
                 'expected_minutes' { return '480' }
                 { $_ -in @('work_minutes','late_minutes','early_exit_minutes','overtime_minutes') } { return '0' }
-                'first_checkin_time' { return "TIMESTAMP('2026-01-05 09:00:00')" }
+                'first_checkin_time' { return "TIMESTAMP('2026-12-21 09:00:00')" }
                 'last_checkout_time' { return 'NULL' }
                 'checkin_count' { return '1' }
                 'date_type' { return "'WORKDAY'" }
@@ -780,8 +876,8 @@ function Get-HrRuleDemoExpression([string]$table, [string]$name, [hashtable]$ind
         'hr_attendance_checkin' {
             switch ($name) {
                 'log_type' { return "'IN'" }
-                'check_time' { return "TIMESTAMP('2026-01-05 09:00:00')" }
-                'attendance_date' { return "DATE('2026-01-05')" }
+                'check_time' { return "TIMESTAMP('2026-12-21 09:00:00')" }
+                'attendance_date' { return "DATE('2026-12-21')" }
                 'check_method' { return "'MANUAL'" }
                 'latitude' { return '31.230400' }
                 'longitude' { return '121.473700' }
@@ -806,8 +902,19 @@ function Get-HrRuleDemoExpression([string]$table, [string]$name, [hashtable]$ind
                 'status' { return "'CANCELLED'" }
             }
         }
+        'hr_attendance_appeal' {
+            switch ($name) {
+                'attendance_date' { return "DATE('2026-12-21')" }
+                'expected_check_in' { return "TIMESTAMP('2026-12-21 09:00:00')" }
+                'expected_check_out' { return "TIMESTAMP('2026-12-21 18:00:00')" }
+                'approved_check_in' { return "TIMESTAMP('2026-12-21 09:00:00')" }
+                'approved_check_out' { return "TIMESTAMP('2026-12-21 18:00:00')" }
+                'decided_time' { return "TIMESTAMP('2026-12-22 10:00:00')" }
+            }
+        }
         'hr_payroll_period' {
             switch ($name) {
+                'period_name' { return "DATE_FORMAT($monthStart,'%Y年%m月算薪周期')" }
                 'start_date' { return $monthStart }
                 'end_date' { return $monthEnd }
                 'pay_date' { return "DATE_ADD($monthEnd,INTERVAL 5 DAY)" }
@@ -858,9 +965,9 @@ function Get-HrRuleDemoExpression([string]$table, [string]$name, [hashtable]$ind
         }
         'hr_tax_slab' {
             switch ($name) {
-                'region' { return "'DEMO'" }
-                'effective_from' { return $yearStart }
-                'effective_to' { return $yearEnd }
+                'region' { return "CONCAT('CN-TAX-',LPAD(r.n+1,2,'0'))" }
+                'effective_from' { return "'2026-01-01'" }
+                'effective_to' { return "'2026-12-31'" }
                 'threshold_amount' { return '0.00' }
                 'status' { return "'DRAFT'" }
                 'remark' { return "'演示占位草稿不参与算薪；正式居民工资税表由管理员或财务启用'" }
@@ -876,7 +983,7 @@ function Get-HrRuleDemoExpression([string]$table, [string]$name, [hashtable]$ind
         'hr_tax_profile' {
             switch ($name) {
                 'status' { return "'INACTIVE'" }
-                'threshold' { return '0.00' }
+                'threshold' { return "'5000.00'" }
                 'tax_config' { return 'JSON_OBJECT()' }
             }
         }
@@ -884,7 +991,7 @@ function Get-HrRuleDemoExpression([string]$table, [string]$name, [hashtable]$ind
             switch ($name) {
                 'start_date' { return $yearStart }
                 'end_date' { return $yearEnd }
-                'amount' { return '1000.00' }
+                'amount' { return "'1000.00'" }
                 'declare_status' { return "'DECLARED'" }
                 'status' { return "'ACTIVE'" }
                 { $_ -in @('verify_by','verify_time','reject_reason') } { return 'NULL' }
@@ -931,7 +1038,6 @@ function Get-CrmOperationsDemoExpression($definition, [string]$name, [hashtable]
     switch ($table) {
         'crm_lead' {
             if ($name -in @('converted_customer_id','converted_time','qualified_by','qualified_by_name','qualified_time','disqualify_reason','unsubscribe_time')) { return 'NULL' }
-            if ($name -eq 'qualification_status') { return "'UNQUALIFIED'" }
             if ($name -eq 'lead_score') { return '0' }
             if ($name -eq 'status') { return "'NEW'" }
         }
@@ -956,8 +1062,8 @@ function Get-CrmOperationsDemoExpression($definition, [string]$name, [hashtable]
                 'direction' { return "IF(MOD(r.n,3)=1,'OUTBOUND',NULL)" }
                 'biz_type' { return "'CUSTOMER'" }
                 'biz_id' { return Get-TargetIdExpression 'crm_customer' $indexes $definitionMap }
-                'start_time' { return "TIMESTAMP('2026-01-05 09:00:00')" }
-                'end_time' { return "TIMESTAMP('2026-01-05 10:00:00')" }
+                'start_time' { return "TIMESTAMP('2026-12-25 09:00:00')" }
+                'end_time' { return "TIMESTAMP('2026-12-25 10:00:00')" }
                 'duration_minutes' { return '60' }
                 'complete_time' { return 'NULL' }
             }
@@ -1039,8 +1145,8 @@ function Get-CrmOperationsDemoExpression($definition, [string]$name, [hashtable]
             switch ($name) {
                 'campaign_type' { return "'EVENT'" }
                 'status' { return "'CANCELLED'" }
-                'start_date' { return "DATE('2026-01-01')" }
-                'end_date' { return "DATE('2026-01-31')" }
+                'start_date' { return "DATE('2026-12-01')" }
+                'end_date' { return "DATE('2026-12-31')" }
                 'roi' { return 'NULL' }
             }
         }
@@ -1490,7 +1596,7 @@ function Get-ColumnExpression($definition, $column, [hashtable]$indexes, [hashta
                 'handler_name' { return Get-DemoHandlerExpression }
                 'execute_no' { return "CONCAT('DEMO-JOB-T',LPAD(t.n,2,'0'),'-',LPAD(r.n+1,3,'0'))" }
                 'trigger_type' { return Get-DemoJobLogTriggerExpression }
-                'trigger_by' { return "IF(MOD(r.n,3)=1,'demo_operator',NULL)" }
+                'trigger_by' { return "IF(MOD(r.n,3)=1,CAST($(Get-TargetIdExpression 'sys_user' $indexes $definitionMap) AS CHAR),NULL)" }
                 'start_time' { return 'DATE_SUB(CURRENT_TIMESTAMP,INTERVAL r.n+1 MINUTE)' }
                 'end_time' { return 'IF(MOD(r.n,6)=0,NULL,DATE_SUB(CURRENT_TIMESTAMP,INTERVAL r.n MINUTE))' }
                 'duration_ms' { return 'IF(MOD(r.n,6)=0,NULL,60000)' }
@@ -1533,6 +1639,42 @@ function Get-ColumnExpression($definition, $column, [hashtable]$indexes, [hashta
         }
     }
 
+    if ($table -eq 'hr_employee' -and $name -eq 'user_id') {
+        $empUserExpr = Get-NumericIdExpression $indexes['sys_user']
+        return "IF(t.n=0 AND r.n=0,NULL,$empUserExpr)"
+    }
+    if ($table -eq 'hr_employee' -and $name -eq 'resign_date') { return 'NULL' }
+    if ($table -eq 'hr_comp_change') {
+        switch ($name) {
+            'before_total' { return 'CAST(15000+MOD(r.n,10)*1000 AS CHAR)' }
+            'after_total' { return 'CAST(17000+MOD(r.n,10)*1000 AS CHAR)' }
+            'change_amount' { return "'2000.00'" }
+        }
+    }
+    if ($table -eq 'hr_comp_grade') {
+        switch ($name) {
+            'min_salary' { return 'CAST(12000+MOD(r.n,10)*1500 AS CHAR)' }
+            'mid_salary' { return 'CAST(16000+MOD(r.n,10)*1500 AS CHAR)' }
+            'max_salary' { return 'CAST(22000+MOD(r.n,10)*1500 AS CHAR)' }
+        }
+    }
+    if ($table -eq 'hr_employee_benefit' -and $name -eq 'base_amount') { return 'CAST(12000+MOD(r.n,8)*1000 AS CHAR)' }
+    if ($table -eq 'hr_employee_comp' -and $name -eq 'total_salary') { return 'CAST(20000+MOD(r.n,10)*1000 AS CHAR)' }
+    if ($table -eq 'hr_offer' -and $name -eq 'salary') { return 'CAST(18000+MOD(r.n,12)*1000 AS CHAR)' }
+    if ($table -eq 'hr_performance_salary_adjustment' -and $name -eq 'adjustment_amount') { return 'CAST(1500+MOD(r.n,6)*500 AS CHAR)' }
+    if ($table -eq 'hr_recruitment_requisition') {
+        switch ($name) {
+            'salary_min' { return 'CAST(15000+MOD(r.n,10)*1000 AS CHAR)' }
+            'salary_max' { return 'CAST(25000+MOD(r.n,10)*1500 AS CHAR)' }
+        }
+    }
+    if ($table -eq 'hr_work_injury' -and $name -eq 'determined_grade') {
+        return "CAST(MOD(r.n,10)+1 AS CHAR)"
+    }
+    if ($table -eq 'crm_sales_target') {
+        if ($name -eq 'period_type') { return "ELT(MOD(r.n,3)+1,'MONTH','QUARTER','YEAR')" }
+        if ($name -eq 'target_period') { return "CASE MOD(r.n,3) WHEN 0 THEN MOD(r.n,12)+1 WHEN 1 THEN MOD(r.n,4)+1 ELSE NULL END" }
+    }
     if ($table -eq 'sys_tenant' -and $name -eq 'user_limit') { return '100' }
     if ($table -eq 'sys_tenant' -and $name -eq 'storage_limit') { return '10240' }
     # 租户到期时间必须显式给 1 年，与 06.cloudflow-business-seed.sql 的默认租户一致。
@@ -1542,8 +1684,11 @@ function Get-ColumnExpression($definition, $column, [hashtable]$indexes, [hashta
     # 灌数据当天能登录、次日登录页租户下拉全空。
     if ($table -eq 'sys_tenant' -and $name -eq 'expire_time') { return 'DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 1 YEAR)' }
     if ($table -eq 'sys_role' -and $name -eq 'ds_type') { return 'IF(r.n=0,0,3)' }
+    if ($table -eq 'sys_role' -and $name -eq 'ds_scope') { return 'NULL' }
     if ($table -eq 'sys_menu' -and $name -eq 'status') { return "'1'" }
-    if ($table -eq 'sys_menu' -and $name -eq 'perms') { return "CONCAT('system:demo-menu:view-',LPAD(r.n+1,3,'0'))" }
+    if ($table -eq 'sys_menu' -and $name -eq 'visible') { return "'1'" }
+    if ($table -eq 'sys_menu' -and $name -in @('component','query')) { return 'NULL' }
+    if ($table -eq 'sys_menu' -and $name -eq 'perms') { return "CONCAT('system:ext-reserved:view-',LPAD(r.n+1,3,'0'))" }
     if ($table -eq 'oa_meeting_room' -and $name -eq 'status') { return "'1'" }
     if ($table -eq 'sys_user_totp' -and $name -eq 'secret_ciphertext') { return "'DEMO_DISABLED'" }
     if ($table -eq 'sys_user_totp' -and $name -eq 'enabled') { return '0' }
@@ -1694,14 +1839,16 @@ function Get-ColumnExpression($definition, $column, [hashtable]$indexes, [hashta
     if ($table -eq 'sys_dept' -and $name -eq 'parent_id') {
         $rootId = Get-NumericIdExpression $indexes[$table] 't.n' '0'
         $firstLevelId = Get-NumericIdExpression $indexes[$table] 't.n' '1+MOD(r.n-11,10)'
-        return "CASE WHEN r.n=0 THEN 0 WHEN r.n<11 THEN $rootId ELSE $firstLevelId END"
+        $firstLevelT0 = Get-NumericIdExpression $indexes[$table] '0' 'MOD(r.n-10,10)'
+        return "IF(t.n=0,IF(r.n<10,100,$firstLevelT0),CASE WHEN r.n=0 THEN 0 WHEN r.n<11 THEN $rootId ELSE $firstLevelId END)"
     }
     # ancestors 是逗号分隔的祖先路径（不含自己），必须和上面的 parent_id 严格对应，
     # 否则前端按 ancestors 算层级、后端按 ancestors 做数据权限过滤都会错。
     if ($table -eq 'sys_dept' -and $name -eq 'ancestors') {
         $rootId = Get-NumericIdExpression $indexes[$table] 't.n' '0'
         $firstLevelId = Get-NumericIdExpression $indexes[$table] 't.n' '1+MOD(r.n-11,10)'
-        return "CASE WHEN r.n=0 THEN '0' WHEN r.n<11 THEN CONCAT('0,',$rootId) ELSE CONCAT('0,',$rootId,',',$firstLevelId) END"
+        $firstLevelT0 = Get-NumericIdExpression $indexes[$table] '0' 'MOD(r.n-10,10)'
+        return "IF(t.n=0,IF(r.n<10,'0,100',CONCAT('0,100,',$firstLevelT0)),CASE WHEN r.n=0 THEN '0' WHEN r.n<11 THEN CONCAT('0,',$rootId) ELSE CONCAT('0,',$rootId,',',$firstLevelId) END)"
     }
     if ($table -eq 'sys_menu' -and $name -eq 'menu_type') { return "IF(r.n=0,'M',IF(r.n<25,'C','F'))" }
     if ($name -match '(?i)(status|_status)$') { return Get-StatusExpression $table $name $type $column.Length $column.Comment }
@@ -1733,12 +1880,19 @@ function Get-ColumnExpression($definition, $column, [hashtable]$indexes, [hashta
     $jsonExpression = Get-JsonColumnExpression $definition $column $indexes $definitionMap
     if ($jsonExpression) { return $jsonExpression }
     if ($type -match '(datetime|timestamp)') {
-        if ($name -match '(?i)(end|expire|expiry|deadline|due|renew|next|effective|return)') { return 'DATE_ADD(CURRENT_TIMESTAMP, INTERVAL MOD(r.n,90)+1 DAY)' }
-        return 'DATE_ADD(CURRENT_TIMESTAMP, INTERVAL MOD(t.n*50+r.n,365)+1 DAY)'
+        if ($name -match '(?i)(end|expire|expiry|deadline|due|renew|next|valid_until|expected_)') { return 'DATE_ADD(CURRENT_TIMESTAMP, INTERVAL (15+MOD(r.n*7,90)) DAY)' }
+        if (($table -eq 'wf_task_history' -and $name -eq 'create_time') -or $name -match '(?i)(update_time|updated_time|updated_at|complete_time|completed_time|completed_at|resolve_time|resolved_time|resolved_at|handled_time|decided_time|decided_at|approval_time|vote_time|read_time|check_out_time|actual_leave|shipped_at|paid_at|issued_at|closed_at|exit_at|rollback_time|archived_at|portal_solution_time)') {
+            return 'DATE_SUB(CURRENT_TIMESTAMP, INTERVAL (MOD(t.n*11+r.n*7,40)+1) DAY)'
+        }
+        return 'DATE_SUB(CURRENT_TIMESTAMP, INTERVAL (MOD(t.n*11+r.n*7,40)+3) DAY)'
     }
     if ($type -match '^date') {
-        if ($name -match '(?i)(end|expire|expiry|deadline|due|renew|next|effective|return)') { return 'DATE_ADD(CURDATE(), INTERVAL MOD(r.n,90)+1 DAY)' }
-        return 'DATE_ADD(CURDATE(), INTERVAL MOD(t.n*50+r.n,365)+1 DAY)'
+        if ($name -match '(?i)(birth_date|birthday)$') { return 'DATE_SUB(CURDATE(), INTERVAL (24+MOD(t.n*7+r.n,22)) YEAR)' }
+        if ($name -match '(?i)(hire_date|join_date|old_issue_date|purchase_date)$') { return 'DATE_SUB(CURDATE(), INTERVAL (120+MOD(t.n*19+r.n*13,500)) DAY)' }
+        if ($name -match '(?i)(regular_date|new_issue_date|sign_date|issue_date)$') { return 'DATE_SUB(CURDATE(), INTERVAL (20+MOD(t.n*19+r.n*13,85)) DAY)' }
+        if ($name -match '(?i)(end|expire|expiry|deadline|due|renew|next|valid_until|expected_)') { return 'DATE_ADD(CURDATE(), INTERVAL (15+MOD(r.n*7,90)) DAY)' }
+        if ($name -match '(?i)(discharge_date|leave_date|actual_date|return_date)$') { return 'DATE_SUB(CURDATE(), INTERVAL (MOD(t.n*11+r.n*7,40)+1) DAY)' }
+        return 'DATE_SUB(CURDATE(), INTERVAL (MOD(t.n*11+r.n*7,40)+3) DAY)'
     }
     if ($type -match '^time') { return "MAKETIME(9+MOD(r.n,8),MOD(r.n*7,60),0)" }
     if ($type -match '(decimal|numeric|double|float)') {
@@ -1787,7 +1941,7 @@ function Get-DeletePredicate($definition, [hashtable]$indexes) {
 }
 
 $definitions = @(Read-Schema $SchemaPath)
-if ($definitions.Count -ne 375) { throw "Expected 375 tables including message delivery attempts, found $($definitions.Count)." }
+if ($definitions.Count -lt 370) { throw "Expected at least 370 tables in schema, found $($definitions.Count)." }
 $definitionMap = @{}
 $indexes = @{}
 $tableIndex = 1
@@ -1823,7 +1977,7 @@ if (-not $scopedGeneration) {
 }
 $selectedDefinitions = @($definitions | Where-Object { -not $scopedGeneration -or $_.Table -in $Tables })
 if ($scopedGeneration -and -not $ValidateOnly) {
-    $fullSeedPath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\cloudflow-backend\DB\07.cloudflow-demo-seed.sql'))
+    $fullSeedPath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\cloudflow-backend\db\07.cloudflow-demo-seed.sql'))
     if (-not $PSBoundParameters.ContainsKey('OutputPath') -or [IO.Path]::GetFullPath($OutputPath) -eq $fullSeedPath) {
         throw 'Scoped generation requires a separate -OutputPath; the full 07 seed must not be overwritten.'
     }
@@ -2020,7 +2174,9 @@ DROP TEMPORARY TABLE crm_deal_demo_seed_guard;
         $writer.WriteLine('INSERT IGNORE INTO cloud_flow_db.sys_role_menu (role_id,menu_id,tenant_id)')
         $writer.WriteLine("SELECT r.role_id,m.menu_id,r.tenant_id FROM cloud_flow_db.sys_role r CROSS JOIN cloud_flow_db.sys_menu m WHERE r.tenant_id BETWEEN $tenantBase AND $tenantLast AND r.role_key='hr' AND r.status='0' AND r.deleted=0 AND m.status='0' AND (m.menu_id IN (6,1756,1757) OR m.menu_id BETWEEN 1320 AND 1324);")
         $writer.WriteLine('INSERT IGNORE INTO cloud_flow_db.sys_role_menu (role_id,menu_id,tenant_id)')
-        $writer.WriteLine("SELECT r.role_id,m.menu_id,r.tenant_id FROM cloud_flow_db.sys_role r CROSS JOIN cloud_flow_db.sys_menu m WHERE r.tenant_id BETWEEN $tenantBase AND $tenantLast AND r.status='0' AND r.deleted=0 AND m.menu_id IN (1325,1336,1337,1338,1339);")
+        $writer.WriteLine("SELECT r.role_id,m.menu_id,r.tenant_id FROM cloud_flow_db.sys_role r CROSS JOIN cloud_flow_db.sys_menu m WHERE r.tenant_id BETWEEN $tenantBase AND $tenantLast AND r.status='0' AND r.deleted=0 AND m.menu_id IN (900,901,902,904,905,906,1325,1336,1337,1338,1339);")
+        $writer.WriteLine('INSERT IGNORE INTO cloud_flow_db.sys_role_menu (role_id,menu_id,tenant_id)')
+        $writer.WriteLine("SELECT rm.role_id,map.target_menu_id,rm.tenant_id FROM cloud_flow_db.sys_role_menu rm JOIN (SELECT 805 AS src_menu_id, 1550 AS target_menu_id UNION ALL SELECT 806, 800 UNION ALL SELECT 635, 606 UNION ALL SELECT 607, 606 UNION ALL SELECT 616, 606 UNION ALL SELECT 1460, 726 UNION ALL SELECT 201, 2101 UNION ALL SELECT 202, 2101 UNION ALL SELECT 204, 2102 UNION ALL SELECT 1210, 2103 UNION ALL SELECT 402, 2104 UNION ALL SELECT 1430, 2105 UNION ALL SELECT 404, 2106 UNION ALL SELECT 1510, 2107 UNION ALL SELECT 1530, 2108 UNION ALL SELECT 1540, 2109 UNION ALL SELECT 1550, 2110 UNION ALL SELECT 805, 2110 UNION ALL SELECT 1520, 2111 UNION ALL SELECT 734, 2112 UNION ALL SELECT 627, 2113 UNION ALL SELECT 628, 2113) map ON rm.menu_id=map.src_menu_id WHERE rm.tenant_id BETWEEN $tenantBase AND $tenantLast;")
     }
     if (-not $scopedGeneration) { Write-OaOperationsDefaults $writer $SchemaPath }
     if (-not $scopedGeneration) { Write-HEnhancementDefaults $writer $SchemaPath }

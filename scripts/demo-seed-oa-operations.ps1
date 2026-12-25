@@ -1,4 +1,4 @@
-function Get-OaOperationsDemoExpression($definition, $column, [hashtable]$indexes, [hashtable]$definitionMap) {
+﻿function Get-OaOperationsDemoExpression($definition, $column, [hashtable]$indexes, [hashtable]$definitionMap) {
     $table = $definition.Table
     $name = $column.Name
     $newTables = @('oa_asset_category','oa_asset_depreciation_schedule','oa_asset_maintenance_plan','oa_asset_maintenance_task','oa_asset_repair','oa_asset_movement','oa_supplier_category','oa_supplier_qualification','oa_supplier_scorecard','oa_supplier_score_criteria','oa_supplier_qualification_reminder_log','oa_activity_type','oa_activity_cost','oa_timesheet','oa_timesheet_detail','oa_project_task','oa_project_template','oa_project_template_task','oa_contract_fulfilment_term','oa_contract_template_term','oa_purchase_rfq','oa_purchase_rfq_item','oa_purchase_rfq_supplier','oa_supplier_quotation','oa_supplier_quotation_item')
@@ -33,10 +33,22 @@ function Get-OaOperationsDemoExpression($definition, $column, [hashtable]$indexe
     }
     if ($table -eq 'oa_supplier') {
         if ($name -eq 'category_id') { return Get-TargetIdExpression 'oa_supplier_category' $indexes $definitionMap }
-        if ($name -in @('score','standing','indicator_color','last_score_time','blacklist_date','blacklist_by','blacklist_reason','bypass_by','bypass_time','bypass_expire_date','bypass_reason','governance_instance_id','governance_action')) { return 'NULL' }
+        if ($name -in @('score','standing','indicator_color','last_score_time','blacklist_date','blacklist_time','blacklist_by','blacklist_reason','bypass_by','bypass_time','bypass_expire_date','bypass_reason','governance_instance_id','governance_action','instance_id')) { return 'NULL' }
         if ($name -in @('blacklist_flag','prevent_rfq_flag','prevent_purchase_flag','warn_rfq_flag','warn_purchase_flag','bypass_flag')) { return '0' }
-        if ($name -eq 'supplier_no') { return "CONCAT('SUP-',t.n,'-',LPAD(r.n+1,3,'0'))" }
-        if ($name -eq 'unified_credit_code') { return "CONCAT('91',LPAD(t.n*50+r.n+1,16,'0'))" }
+        if ($name -in @('supplier_no','supplier_code')) { return "CONCAT('SUP-2026-',LPAD(r.n+1,3,'0'))" }
+        if ($name -in @('unified_credit_code','credit_code','tax_no')) { return "CONCAT('91310000MA1K',LPAD(t.n*50+r.n+1,6,'0'))" }
+        if ($name -eq 'legal_person') { return Get-PersonExpression }
+        if ($name -eq 'short_name') { return "LEFT($(Get-PartnerExpression), 6)" }
+        if ($name -eq 'register_capital') { return 'CAST(500+MOD(r.n,20)*250 AS DECIMAL(14,2))' }
+        if ($name -eq 'register_date') { return 'DATE_SUB(CURDATE(), INTERVAL (800+MOD(t.n*17+r.n*23,1500)) DAY)' }
+        if ($name -eq 'cooperation_start_date') { return 'DATE_SUB(CURDATE(), INTERVAL (90+MOD(t.n*11+r.n*7,360)) DAY)' }
+        if ($name -eq 'qualification_expire_date') { return 'DATE_ADD(CURDATE(), INTERVAL (90+MOD(r.n*13,270)) DAY)' }
+        if ($name -eq 'business_scope') { return Get-CatalogExpression @('企业级软件开发、云平台集成与技术咨询服务','智能终端硬件设备销售、网络工程施工与运维服务','办公自动化设备、行政物资供应及配套售后服务','企业管理咨询、人力资源外包与数字化培训服务','数据中心基础设施建设、信息安全评估与运维保障') }
+        if ($name -eq 'province') { return Get-ProvinceExpression }
+        if ($name -in @('city','address')) { return Get-CatalogExpression $cities }
+        if ($name -eq 'contact_email') { return "CONCAT('vendor',LPAD(r.n+1,2,'0'),'@',$(Get-TenantFieldExpression 'Code'),'.cn')" }
+        if ($name -eq 'payment_terms') { return "ELT(MOD(r.n,4)+1,'NET30','NET45','NET60','PREPAID')" }
+        if ($name -eq 'currency') { return "'CNY'" }
         if ($name -eq 'status') { return "'ACTIVE'" }
     }
     if ($table -eq 'oa_project') {
@@ -56,7 +68,7 @@ function Get-OaOperationsDemoExpression($definition, $column, [hashtable]$indexe
     $changedColumns = @{ oa_asset=@('purchase_amount','status','category_id','custodian_id','custodian_name','dept_id','dept_name','location_detail','salvage_value','useful_life_months','available_from_date','disposal_date','depreciation_flag','depreciation_method','depreciation_frequency','opening_accumulated_depreciation','accumulated_depreciation','net_book_value','next_depreciation_date','depreciation_completed_flag','insurance_policy_no','insurer_name','insured_value','insurance_start_date','insurance_end_date','insurance_reminder_days','maintenance_required_flag','warranty_expire_date'); oa_supplier=@('supplier_code','supplier_type','category_id','short_name','credit_code','legal_person','register_capital','register_date','business_scope','address','province','city','contact_email','tax_no','tax_rate','payment_terms','currency','cooperation_start_date','level_code','score','standing','indicator_color','last_score_time','blacklist_flag','blacklist_reason','blacklist_by','blacklist_time','prevent_purchase_flag','prevent_rfq_flag','qualification_expire_date','instance_id','bypass_flag','bypass_reason','bypass_by','bypass_expire_date'); oa_project=@('estimated_cost','labor_cost_amount','purchase_cost_amount','other_cost_amount','billable_amount','billed_amount','gross_margin','gross_margin_rate','actual_hours','percent_complete_mode'); oa_project_dependency=@('predecessor_task_id','successor_task_id','dependency_type','version'); oa_contract=@('supplier_id','requires_fulfilment_flag','fulfilment_status','fulfilment_deadline','fulfilled_term_count','total_term_count','fulfilment_progress','signed_flag','sign_method','our_signee_id','our_signee_name','our_sign_time','our_sign_ip','counterparty_signee','counterparty_sign_time','sign_place','sign_remark','signed_file_url','esign_provider','esign_transaction_id'); biz_purchase_request=@('rfq_id'); biz_purchase_item=@('rfq_item_id') }
     if ($table -notin $newTables -and $table -ne 'oa_project_dependency' -and (-not $changedColumns.ContainsKey($table) -or $name -notin $changedColumns[$table])) { return $null }
     if ($name -in @('deleted','version')) { return '0' }
-    if ($name -in @('create_by','update_by')) { return "'demo50'" }
+    if ($name -in @('create_by','update_by')) { return "IF(r.n=0,'admin','sys_sync')" }
     if ($name -in @('create_time','update_time')) { return 'CURRENT_TIMESTAMP' }
     $user = Get-TargetIdExpression 'sys_user' $indexes $definitionMap
     $project = (Get-TargetIdExpression 'oa_project' $indexes $definitionMap) -replace 'r\.n','0'

@@ -2,6 +2,7 @@ package com.cloudflow.crm.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.core.domain.PageQuery;
+import com.cloudflow.common.core.domain.ProcessStartResult;
 import com.cloudflow.common.workflow.callback.domain.ApprovalResultDTO;
 import com.cloudflow.crm.domain.CrmApproval;
 import com.cloudflow.crm.domain.CrmCustomer;
@@ -179,21 +180,22 @@ final class CrmReceiptRefundDatabaseChecks {
         request.setBusinessKey(pending.getBusinessType() + ":" + pending.getApprovalId()); request.setStartUserId(pending.getApplicantId());
         request.setVariables(new java.util.HashMap<>(java.util.Map.of("approvalId", pending.getApprovalId(), "businessId", pending.getApprovalId(),
                 "businessType", pending.getBusinessType(), "businessRefId", pending.getBusinessRefId())));
+        ProcessStartResult result = new ProcessStartResult("refund-retry-instance", "WF-REFUND-RETRY");
         request.setTenantId(100001L);
-        fails(IllegalStateException.class, () -> binder.bindRefundRetry(request, "refund-retry-instance"), "refund retry rejects another tenant");
+        fails(IllegalStateException.class, () -> binder.bindRefundRetry(request, result), "refund retry rejects another tenant");
         request.setTenantId(100000L); request.setProcessDefKey("opportunity_downgrade_review");
-        fails(IllegalStateException.class, () -> binder.bindRefundRetry(request, "refund-retry-instance"), "refund retry rejects another workflow definition");
+        fails(IllegalStateException.class, () -> binder.bindRefundRetry(request, result), "refund retry rejects another workflow definition");
         request.setProcessDefKey("crm_refund_review"); request.setStartUserId(2L);
-        fails(IllegalStateException.class, () -> binder.bindRefundRetry(request, "refund-retry-instance"), "refund retry rejects another initiator");
+        fails(IllegalStateException.class, () -> binder.bindRefundRetry(request, result), "refund retry rejects another initiator");
         request.setStartUserId(pending.getApplicantId()); request.getVariables().put("businessRefId", record.getReceivableId() + 1);
-        fails(IllegalStateException.class, () -> binder.bindRefundRetry(request, "refund-retry-instance"), "refund retry rejects another receipt plan");
+        fails(IllegalStateException.class, () -> binder.bindRefundRetry(request, result), "refund retry rejects another receipt plan");
         request.getVariables().put("businessRefId", record.getReceivableId());
-        fails(IllegalStateException.class, () -> binder.bindRefundRetry(request, java.util.Map.of("accepted", true)), "refund retry requires an actual workflow instance");
+        fails(IllegalStateException.class, () -> binder.bindRefundRetry(request, new ProcessStartResult(null, result.getProcessNo())), "refund retry requires an actual workflow instance");
         equal(null, fixture.mapper(CrmApprovalMapper.class).selectById(pending.getApprovalId()).getInstanceId(), "invalid refund retries do not bind an instance");
-        binder.bindRefundRetry(request, java.util.Map.of("processInstanceId", "refund-retry-instance"));
-        binder.bindRefundRetry(request, java.util.Map.of("instanceId", "refund-retry-instance"));
+        binder.bindRefundRetry(request, result);
+        binder.bindRefundRetry(request, result);
         equal("refund-retry-instance", fixture.mapper(CrmApprovalMapper.class).selectById(pending.getApprovalId()).getInstanceId(), "refund retry restores one durable workflow binding");
-        fails(IllegalStateException.class, () -> binder.bindRefundRetry(request, "different-refund-instance"), "refund retry cannot replace its first workflow instance");
+        fails(IllegalStateException.class, () -> binder.bindRefundRetry(request, new ProcessStartResult("different-refund-instance", result.getProcessNo())), "refund retry cannot replace its first workflow instance");
         amount(record, "40");
     }
 

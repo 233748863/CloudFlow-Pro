@@ -142,6 +142,8 @@ def expression_map():
         result[f'{table}.{column}'] = value
     # Source history rows identify their original task, even after it is retired.
     result['wf_task_history.task_id'] = identity('wf_task')
+    # Default tenant admin(user_id=1) already has hr_employee.id=1 in 06 seed; avoid duplicate active employee row on user_id=1.
+    result['hr_employee.user_id'] = f"IF(t.n=0 AND r.n=0,NULL,{identity('sys_user')})"
     # Meeting minutes reference only MEETING events; match the explicit fixture rule.
     meeting_row = '(MOD(3-MOD(t.n,3),3)+3*MOD(r.n,16))'
     result['oa_meeting_minutes.schedule_event_id'] = identity('oa_schedule_event', row=meeting_row)
@@ -186,11 +188,12 @@ def values(table, **items):
     VALUES.setdefault(table, {}).update(items)
 
 
-values('sys_data_source_config', config_name="'停用演示数据源'", ds_key="'demo_disabled'",
-       url="'jdbc:mysql://db.example.invalid:3306/demo'", username="'demo_disabled'",
+values('sys_data_source_config', config_name="'灾备只读数据源（停用预置）'", ds_key="'standby_readonly_ds'",
+       url="'jdbc:mysql://db.example.invalid:3306/cloudflow_readonly'", username="'readonly_standby'",
        password_encrypted="'DEMO_DISABLED_NOT_A_SECRET'", init_size='0', max_active='1', target_services="JSON_ARRAY('auth')", status="'DISABLED'")
-values('sys_data_source_registration', service_name="'auth'", instance_key="'demo-offline'", applied_version='0', status="'DISABLED'")
-values('sys_oauth2_client', client_type="'PUBLIC'", client_key="CONCAT('demo_disabled_',t.n)", client_secret_encrypted='NULL',
+values('sys_data_source_registration', service_name="'auth'", instance_key="'auth-standby-node-01'", applied_version='0', status="'DISABLED'",
+       checked_time="'2026-12-18 09:00:00'")
+values('sys_oauth2_client', client_name="'企业门户单点登录客户端（停用）'", client_type="'PUBLIC'", client_key="CONCAT('portal_sso_disabled_',t.n)", client_secret_encrypted='NULL',
        redirect_uris="JSON_ARRAY('https://example.invalid/callback')", grant_types="JSON_ARRAY('authorization_code')",
        scopes="JSON_ARRAY('profile.read')", status="'DISABLED'", access_token_validity_seconds='900', refresh_token_validity_seconds='604800')
 values('sys_oauth2_code', status="'DENIED'", redirect_uri="'https://example.invalid/callback'", requested_scopes="JSON_ARRAY('profile.read')",
@@ -202,82 +205,101 @@ for table in ('sys_oauth2_access_token','sys_oauth2_refresh_token','sys_oauth2_a
         values(table, issued_time="'2026-01-01 00:00:00'")
     else:
         values(table, approved_time="'2026-01-01 00:00:00'")
-values('sys_oauth2_refresh_token', status="'REVOKED'")
+values('sys_oauth2_refresh_token', status="'REVOKED'", family_id="CONCAT('fam_202612_t',LPAD(t.n,2,'0'))")
 values('sys_oauth2_access_token', grant_type="'authorization_code'")
 values('sys_report_dataset', dataset_code="'CRM_FUNNEL'", dataset_name="'销售漏斗'", module="'crm'", mapper_method="'CrmReportMapper.funnel'",
        field_meta=quote(json.dumps(report_metadata(),ensure_ascii=False)), default_filters="JSON_OBJECT('rollingDays',0)",
        tenant_isolated_flag='1', data_scope_flag='1', permission_code="'system:report:data:crm-funnel'", status="'ACTIVE'")
-values('sys_report_chart', chart_name="'销售漏斗演示'", chart_type="'BAR'", dimensions="JSON_ARRAY('STAGE')",
+values('sys_report_chart', chart_name="'商机阶段转化漏斗分析'", chart_type="'BAR'", dimensions="JSON_ARRAY('STAGE')",
        measures="JSON_ARRAY(JSON_OBJECT('field','OPPORTUNITY_COUNT','aggregate','COUNT'))", limit_rows='50', share_scope="'PRIVATE'")
-values('sys_report_dashboard', dashboard_name="'业务演示看板'", share_scope="'PRIVATE'")
+values('sys_report_dashboard', dashboard_name="'销售经营核心指标看板'", share_scope="'PRIVATE'")
 values('sys_report_dashboard_item', grid_x='0', grid_y='0', grid_w='6', grid_h='4')
-values('sys_tenant_package', package_code="'DEMO_DRAFT'", menu_ids='JSON_ARRAY(1,2,3,6,7)', max_users='100', max_storage_mb='10240',
+values('sys_tenant_package', package_code="'ENT_STD_2026'", package_name="'企业全模块协同标准版套餐'", menu_ids='JSON_ARRAY(1,2,3,6,7)', max_users='100', max_storage_mb='10240',
        enabled_modules="JSON_ARRAY('WORKFLOW','OA','CRM','HR')", price='0', billing_cycle="'NONE'", status="'DRAFT'")
 values('sys_tenant_package_sync', package_version='0', target_tenant_ids='JSON_ARRAY(100000+t.n)', preview_expire_time="'2026-01-01 00:00:00'", status="'CANCELLED'")
 values('sys_tenant_package_sync_item', expected_version='0', before_snapshot='JSON_OBJECT()', proposed_snapshot='JSON_OBJECT()', status="'PREVIEWED'")
-values('sys_im_config', im_type="'WECOM'", corp_id="'demo-disabled'", agent_id="'demo-disabled'", app_secret_encrypted="'DEMO_DISABLED_NOT_A_SECRET'",
+values('sys_im_config', im_type="'WECOM'", corp_id="CONCAT('ww_corp_',LPAD(t.n+1,2,'0'))", agent_id="CONCAT('1000',LPAD(t.n+1,2,'0'))", app_secret_encrypted="'DEMO_DISABLED_NOT_A_SECRET'",
        sync_enabled='0', login_enabled='0', message_enabled='0', todo_enabled='0', status="'DISABLED'")
 for table in ('sys_im_user_mapping','sys_im_dept_mapping','sys_im_todo_mapping'):
     values(table, im_type="'WECOM'", status="'DISABLED'" if table != 'sys_im_todo_mapping' else "'CANCELLED'")
-values('sys_im_user_mapping', bind_type="'MANUAL_BIND'")
-values('sys_im_todo_mapping', assignment_version='0')
+values('sys_im_user_mapping', bind_type="'MANUAL_BIND'", im_user_id="CONCAT('wecom_u_',LPAD(t.n+1,3,'0'))", bind_time="'2026-12-15 09:00:00'")
+values('sys_im_dept_mapping', im_dept_id="CONCAT('ext_dept_',LPAD(t.n+1,3,'0'))", im_dept_name="'产品研发部'")
+values('sys_im_todo_mapping', assignment_version='0', im_user_id="CONCAT('wecom_u_',LPAD(t.n+1,3,'0'))")
 values('sys_im_sync_run', config_version='0', mode="'PREVIEW'", full_snapshot_flag='0', status="'FAILED'")
-values('sys_im_callback_event', event_type="'DEMO_REJECTED'", status="'REJECTED'", result_code="'DEMO_DISABLED'")
-values('sys_portal_user', user_type="'CUSTOMER_CONTACT'", ref_biz_type="'CRM_CONTACT'",
+values('sys_im_callback_event', event_key="CONCAT('WECOM-CB-T',LPAD(t.n,2,'0'),'-001')", event_type="'CALLBACK_DISABLED'",
+       occurred_time="'2026-12-18 09:00:00'", status="'REJECTED'", result_code="'INTEGRATION_DISABLED'")
+values('sys_portal_user', login_account="CONCAT('portal_contact_',LPAD(t.n+1,2,'0'))", user_type="'CUSTOMER_CONTACT'", ref_biz_type="'CRM_CONTACT'",
        ref_biz_id=identity('crm_contact',row='0'), customer_id=identity('crm_customer',row='0'),
        email="CONCAT('portal',t.n,'@example.invalid')", status="'DISABLED'")
-values('sys_message_delivery', status="'SKIPPED'", channel_type="'INTERNAL'", attempt_count='0')
-values('crm_email_record', direction="'OUTBOUND'", send_status="'DRAFT'",
+values('sys_message_delivery', receiver_key="SHA2(CONCAT('USER:',t.n,':1'),256)", status="'SKIPPED'", channel_type="'INTERNAL'", attempt_count='0')
+values('crm_email_record', operation_key="CONCAT('CRM-MAIL-OP-T',LPAD(t.n,2,'0'),'-001')", subject="'第四季度客户合作方案与回访确认'",
+       direction="'OUTBOUND'", send_status="'DRAFT'",
        to_addresses="JSON_ARRAY(CONCAT('contact',t.n,'@example.invalid'))")
-values('crm_mass_email_recipient', crm_email_id='NULL', target_type="'CONTACT'", status="'SKIPPED'", email_encrypted="'DEMO_DISABLED_NOT_AN_EMAIL'", email_hash="SHA2(CONCAT('demo-contact-',t.n),256)")
-values('crm_email_suppression', email_hash="SHA2(CONCAT('demo-contact-',t.n),256)", reason="'MANUAL'")
-values('crm_email_tracking_link', destination_url="'https://example.invalid/demo'", destination_hash="SHA2('https://example.invalid/demo',256)")
-values('crm_opportunity_item', quantity='2', unit_price='100', discount_rate='100', tax_rate='0', line_amount='200', tax_amount='0')
-values('crm_opportunity_stage_history', from_stage="'LEAD'", to_stage="'QUALIFIED'", duration_seconds='0')
-values('crm_deal_team', allocated_percentage='1', allocated_amount='200', commission_rate='NULL', commission_amount='0', role_type="'OWNER'", current_flag='1', team_version='1')
-values('crm_deal_event', event_type="'CONTRACT'", amount='200', currency="'CNY'", team_version='1', baseline_flag='1',
-       source_snapshot="JSON_OBJECT('source','demo-fixture','amount',200,'currency','CNY')")
+values('crm_mass_email_recipient', crm_email_id='NULL', target_type="'CONTACT'", status="'SKIPPED'",
+       email_mask="CONCAT('c***',LPAD(t.n+1,2,'0'),'@example.invalid')",
+       email_encrypted="'DEMO_DISABLED_NOT_AN_EMAIL'", email_hash="SHA2(CONCAT('contact-',t.n,'@example.invalid'),256)")
+values('crm_email_suppression', email_hash="SHA2(CONCAT('contact-',t.n,'@example.invalid'),256)", reason="'MANUAL'",
+       unsubscribed_time="'2026-12-15 09:30:00'")
+values('crm_email_tracking_link', destination_url="'https://example.invalid/product-whitepaper'", destination_hash="SHA2('https://example.invalid/product-whitepaper',256)")
+values('crm_opportunity_item', product_name="'云流协同办公平台（企业版）'", quantity='2', unit_price='100', discount_rate='100', tax_rate='0', line_amount='200', tax_amount='0')
+values('crm_opportunity_stage_history', from_stage="'LEAD'", to_stage="'QUALIFIED'", duration_seconds='518400',
+       entered_time="'2026-12-10 09:30:00'", changed_time="'2026-12-16 14:20:00'",
+       operation_key="CONCAT('OPP-STG-T',LPAD(t.n,2,'0'),'-001')")
+values('crm_deal_team', sales_user_name="'张嘉宁'", allocated_percentage='1', allocated_amount='200', commission_rate='NULL', commission_amount='0', role_type="'OWNER'", current_flag='1', team_version='1')
+values('crm_deal_event', event_key="CONCAT('DEAL-EVT-T',LPAD(t.n,2,'0'),'-001')", event_type="'CONTRACT'", amount='200', currency="'CNY'", team_version='1', baseline_flag='1',
+       occurred_time="'2026-12-18 10:00:00'",
+       source_snapshot="JSON_OBJECT('source','contract-signed','amount',200,'currency','CNY')")
 values('crm_deal_allocation', allocated_percentage='1', allocated_amount='200', commission_rate='NULL', commission_amount='NULL', role_type="'OWNER'", commission_status="'NOT_APPLICABLE'")
-values('hr_skill', skill_code="'DEMO_SKILL'", skill_name="'业务协作'", level_definition="JSON_OBJECT('1','入门','2','基础','3','熟练','4','精通','5','专家')", status="'ACTIVE'")
+values('hr_skill', skill_code="'PROJ_COLLAB'", skill_name="'跨部门项目协同与交付'", level_definition="JSON_OBJECT('1','入门','2','基础','3','熟练','4','精通','5','专家')", status="'ACTIVE'")
 values('hr_position_skill', required_level='3', weight='1', mandatory_flag='1')
-values('hr_employee_skill', current_level='3', assessment_status="'APPROVED'", current_flag='1', assess_time="'2026-10-01 09:00:00'")
-values('hr_appraisal_cycle', cycle_name="'2026年度演示周期'", cycle_type="'YEARLY'", start_date="'2026-01-01'", end_date="'2026-12-31'",
+values('hr_employee_skill', current_level='3', assessment_status="'APPROVED'", current_flag='1',
+       evidence_key="CONCAT('SKILL-EVD-T',LPAD(t.n,2,'0'),'-001')", assess_time="'2026-12-12 10:00:00'")
+values('hr_appraisal_cycle', cycle_name="'2026年度全员绩效考评周期'", cycle_type="'YEARLY'", start_date="'2026-01-01'", end_date="'2026-12-31'",
        evaluation_method="'KRA_WEIGHTED'", final_score_mode="'WEIGHTED_AVG'", score_config="JSON_OBJECT('minScore',0,'maxScore',100)", status="'DRAFT'")
-values('hr_appraisal_kra', kra_name="'业务交付'", weight='1', sort_no='1')
+values('hr_appraisal_kra', kra_name="'核心业务目标与项目高质量交付'", weight='1', sort_no='1')
 values('hr_appraisal_result', scope_snapshot='JSON_OBJECT()', status="'PENDING'")
-values('hr_employee_referral', referrer_name="'演示推荐人'", candidate_name="'演示候选人'", contact_phone="'13800000000'",
+values('hr_employee_referral', referral_no="CONCAT('REF202612',LPAD(t.n+1,4,'0'))", referrer_name="'陈雅宁'", candidate_name="'林明远'",
+       contact_phone="CONCAT('1381688',LPAD(t.n+1001,4,'0'))",
        email="CONCAT('candidate',t.n,'@example.invalid')", status="'SCREENING'", bonus_applicable_flag='0', bonus_status="'NOT_APPLICABLE'")
 # A released reservation demonstrates the ledger without inventing a payment.
-values('hr_employee_advance', advance_amount='1000', repaid_amount='0', outstanding_amount='0', reserved_amount='0', written_off_amount='0',
+values('hr_employee_advance', advance_no="CONCAT('ADV202612',LPAD(t.n+1,4,'0'))", purpose="'华东客户现场交付差旅备用金借支'",
+       apply_date="'2026-12-15'", advance_amount='1000', repaid_amount='0', outstanding_amount='0', reserved_amount='0', written_off_amount='0',
        repay_mode="'LUMP_SUM'", status="'APPLYING'", approval_status="'DRAFT'")
-values('hr_advance_repayment', repay_amount='100', repay_type="'MANUAL'", status="'RELEASED'")
-values('hr_severance_rule', rule_code="'DEMO_DRAFT'", rule_name="'演示补偿草案'", effective_from="'2026-01-01'",
+values('hr_advance_repayment', source_event_key="CONCAT('HR-ADV-REP-T',LPAD(t.n,2,'0'),'-001')", repay_amount='100', repay_type="'MANUAL'", status="'RELEASED'")
+values('hr_severance_rule', rule_code="'SEV_STD_2026'", rule_name="'2026标准经济补偿核算规则（草案）'", effective_from="'2026-01-01'",
        salary_component_ids='JSON_ARRAY()', averaging_months='12', service_rounding="'ACTUAL_MONTHS'", notice_months='0', status="'DRAFT'")
 values('hr_severance_rule_slab', sort_no='1', min_service_years='0', calculation_mode="'PER_YEAR'", compensation_months='1')
-values('hr_final_settlement', settlement_kind="'NORMAL'", superseded_flag='0', join_date="'2025-01-01'", relieving_date="'2026-10-01'",
+values('hr_final_settlement', settlement_no="CONCAT('SET202612',LPAD(t.n+1,4,'0'))", settlement_kind="'NORMAL'", superseded_flag='0', join_date="'2025-03-01'", relieving_date="'2026-12-15'",
        work_years='1.75', total_payable='0', total_receivable='100', asset_recovery_cost='0', severance_amount='0', net_amount='-100', status="'DRAFT'", approval_status="'DRAFT'")
-values('hr_final_settlement_item', item_type="'RECEIVABLE'", item_name="'演示待核定款项'", amount='100', confirmed_flag='0', source_posted_flag='0')
-values('hr_training_recovery', assessed_amount='100', collected_amount='0', assessment_reason="'演示培训协议核定追偿100元，尚未收款'", status="'CONFIRMED'",
-       confirmed_by=identity('sys_user',row='0'), confirmed_time="'2026-10-01 09:00:00'")
-values('hr_exit_interview', interview_time="'2026-10-01 10:00:00'", status="'DRAFT'")
-values('hr_overtime_request', work_date="'2026-10-19'", attendance_date="'2026-10-19'", date_type="'WORKDAY'", triple_pay_flag='0',
-       start_time="'2026-10-19 18:00:00'", end_time="'2026-10-19 20:00:00'", requested_minutes='120',
+values('hr_final_settlement_item', item_type="'RECEIVABLE'", item_name="'专项培训服务期协议待核定款项'", amount='100', confirmed_flag='0', source_posted_flag='0')
+values('hr_training_recovery', assessed_amount='100', collected_amount='0', assessment_reason="'外部认证培训服务期未满，按培训服务协议核定待追偿金额100元'", status="'CONFIRMED'",
+       confirmed_by=identity('sys_user',row='0'), confirmed_time="'2026-12-15 11:00:00'")
+values('hr_exit_interview', interview_time="'2026-12-16 15:00:00'", status="'DRAFT'")
+values('hr_overtime_request', request_no="CONCAT('OT202612',LPAD(t.n+1,4,'0'))", idempotency_key="CONCAT('OT-IDEM-T',LPAD(t.n,2,'0'),'-001')",
+       work_date="'2026-12-18'", attendance_date="'2026-12-18'", date_type="'WORKDAY'", triple_pay_flag='0',
+       start_time="'2026-12-18 18:30:00'", end_time="'2026-12-18 20:30:00'", requested_minutes='120',
        overtime_type_id=existing('hr_overtime_type', order="(p.type_code='WORKDAY') DESC,p.type_id"), settle_mode="'PAY'", rate_multiplier='1.5',
        status="'DRAFT'", settlement_status="'NOT_READY'", settled_flag='0', currency="'CNY'")
-values('hr_shift_request', request_mode="'SINGLE'", from_shift_id=identity('hr_shift', row='0'), to_shift_id=identity('hr_shift', row='1'),
-       from_date="'2026-10-19'", to_date="'2026-10-19'", peer_acceptance_status="'NONE'", status="'DRAFT'", application_status="'NOT_READY'")
+values('hr_shift_request', request_no="CONCAT('SHF202612',LPAD(t.n+1,4,'0'))", idempotency_key="CONCAT('SHF-IDEM-T',LPAD(t.n,2,'0'),'-001')",
+       request_mode="'SINGLE'", from_shift_id=identity('hr_shift', row='0'), to_shift_id=identity('hr_shift', row='1'),
+       from_date="'2026-12-18'", to_date="'2026-12-18'", peer_acceptance_status="'NONE'", status="'DRAFT'", application_status="'NOT_READY'")
 values('wf_form_draft', definition_id=existing('wf_process_definition'), form_id=existing('wf_process_definition','form_id', order='p.definition_id'),
-       form_data="JSON_OBJECT('remark','演示草稿')", node_assignees='JSON_OBJECT()', lock_version='1',
+       form_data="JSON_OBJECT('f1','年度供应商框架协议用印申请','f2','2026-12-18','f3',25000,'f4','已完成法务条款初审，暂存待补齐附件后正式发起。')", node_assignees='JSON_OBJECT()', lock_version='1',
        last_save_time='CURRENT_TIMESTAMP', expire_time='DATE_ADD(CURRENT_TIMESTAMP,INTERVAL 30 DAY)')
 values('wf_agent_setting', principal_user_id=identity('sys_user',row='0'), agent_user_id=identity('sys_user',row='1'),
        agent_mode="'AGENT'", definition_ids='JSON_ARRAY()', start_time="'2026-01-01 00:00:00'", end_time="'2026-01-02 00:00:00'", status="'DISABLED'")
-values('wf_gateway_activation', gateway_id="'demo-fork'", join_node_key="'demo-join'", join_type="'PARALLEL'",
-       activated_branches="JSON_ARRAY('demo-branch')", expected_count='1', status="'CANCELLED'")
-values('wf_parallel_join', gateway_id="'demo-fork'", branch_key="'demo-branch'", join_type="'PARALLEL'", expected_count='1')
-values('oa_meeting_reminder', event_id=existing('oa_schedule_event'), remind_minutes_before='15', status="'CANCELLED'")
-values('oa_consumable_request', status="'DRAFT'")
-values('oa_consumable_request_item', apply_quantity='1', approved_quantity='0', issued_quantity='0', returned_quantity='0', unit_price='100', amount='100')
-values('oa_consumable_ledger', transaction_type="'INBOUND'", quantity='1', unit_price='100', amount='100', balance_after='1', balance_amount_after='100', avg_cost_after='100')
+values('wf_gateway_activation', gateway_id="'gw_parallel_fork_1'", join_node_key="'gw_parallel_join_1'", join_type="'PARALLEL'",
+       activated_branches="JSON_ARRAY('flow_finance_audit')", expected_count='1', status="'CANCELLED'")
+values('wf_parallel_join', gateway_id="'gw_parallel_fork_1'", branch_key="'flow_finance_audit'", join_type="'PARALLEL'", expected_count='1')
+values('oa_meeting_reminder', event_id=existing('oa_schedule_event'), channel_type="'INTERNAL'", due_time="'2026-12-20 09:45:00'",
+       event_key="CONCAT('MTG-REM-T',LPAD(t.n,2,'0'),'-001')", remind_minutes_before='15', status="'CANCELLED'")
+values('oa_consumable_request', request_no="CONCAT('CSR202612',LPAD(t.n+1,4,'0'))", applicant_name="'张嘉宁'", dept_name="'项目交付部'",
+       purpose="'第四季度项目交付与标书打印领用'", apply_date="'2026-12-16'", create_key="CONCAT('CSR-CRT-T',LPAD(t.n,2,'0'),'-001')", status="'DRAFT'")
+values('oa_consumable_request_item', consumable_name="'A4 80g 高白多功能办公打印纸'", unit="'包'", apply_quantity='1', approved_quantity='0', issued_quantity='0', returned_quantity='0', unit_price='100', amount='100')
+values('oa_consumable_ledger', consumable_name="'A4 80g 高白多功能办公打印纸'", unit="'包'",
+       source_event_key="CONCAT('PURCHASE_RECEIPT:T',LPAD(t.n,2,'0'),':001')", operation_key="CONCAT('CONS-LDG-T',LPAD(t.n,2,'0'),'-001')",
+       operator_name="'王行政'", remark="'日常行政办公耗材验收入库'",
+       transaction_type="'INBOUND'", quantity='1', unit_price='100', amount='100', balance_after='1', balance_amount_after='100', avg_cost_after='100')
 values('biz_purchase_receipt', received_quantity='1')
 
 
@@ -303,18 +325,18 @@ def supplement_expression(table, column, meta, links):
     if kind.startswith('json'):
         return 'JSON_OBJECT()'
     if kind.startswith(('datetime','timestamp')):
-        return "'2026-10-01 09:00:00'"
+        return "'2026-12-18 09:30:00'"
     if kind == 'date':
-        return "'2026-10-01'"
+        return "'2026-12-18'"
     if kind.startswith(('decimal','int','tinyint','smallint','bigint','double','float')):
         return '1'
     if 'hash' in column or 'digest' in column:
-        return f"SHA2(CONCAT('demo:{table}:{column}:',t.n),256)"
+        return f"SHA2(CONCAT('seed:{table}:{column}:',t.n),256)"
     enum = re.search(r'\b([A-Z][A-Z_]{2,})\b', meta['comment'])
     if enum and column.endswith(('type','mode','status')):
         return quote(enum[1])
     length = re.search(r'\((\d+)\)', kind)
-    return f"LEFT(CONCAT('demo-',LPAD(t.n,2,'0'),'-{table}-{column}'),{int(length[1]) if length else 200})"
+    return f"LEFT(CONCAT('EXT-',LPAD(t.n+1,2,'0'),'-{column.upper()}'),{int(length[1]) if length else 200})"
 
 
 def sql():
@@ -342,7 +364,7 @@ def sql():
     update('wf_reconcile_alert', f"s.biz_module='oa',s.biz_id={identity('oa_contract')},s.wf_instance_id={identity('wf_process_instance')}")
     update('sys_message_record', "s.channel_type='INTERNAL',s.send_status='SKIPPED',s.skip_reason='NO_CHANNEL',s.send_time=NULL,s.retry_count=0", True)
     update('sys_message_delivery', 's.outbox_event_id=(SELECT p.outbox_event_id FROM sys_message_record p WHERE p.record_id=s.record_id AND p.tenant_id=s.tenant_id)', True)
-    update('hr_final_settlement_item', "s.item_name='演示已核定培训追偿',s.confirmed_flag=1,s.source_snapshot=JSON_OBJECT('assessedAmount',100,'collectedAmount',0,'source','demo-fixture')", True)
+    update('hr_final_settlement_item', "s.item_name='专项培训服务期协议核定追偿款',s.confirmed_flag=1,s.source_snapshot=JSON_OBJECT('assessedAmount',100,'collectedAmount',0,'source','training-recovery')", True)
     # Clone the canonical 2026 template rather than inventing a second calendar.
     out.append('DELETE FROM sys_holiday_date WHERE calendar_id<>100 AND create_by=\'demo50\';')
     out.append('INSERT INTO sys_holiday_date (tenant_id,calendar_id,holiday_date,date_type,holiday_name,triple_pay_flag,year_no,remark,deleted,version,create_by,create_time) SELECT c.tenant_id,c.calendar_id,d.holiday_date,d.date_type,d.holiday_name,d.triple_pay_flag,2026,d.remark,0,0,\'demo50\',NOW() FROM sys_holiday_calendar c CROSS JOIN (SELECT holiday_date,date_type,holiday_name,triple_pay_flag,remark FROM sys_holiday_date WHERE calendar_id=100 AND year_no=2026) d WHERE c.calendar_id<>100 AND c.tenant_id BETWEEN 100000 AND 100049;')

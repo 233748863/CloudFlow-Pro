@@ -100,7 +100,7 @@ def main():
             # Documentation may be completed after release; production inputs must be committed.
             dirty = subprocess.check_output(['git', 'diff', '--name-only', 'HEAD', '--',
                 'cloudflow-backend/*/src', 'cloudflow-backend/cloudflow-common',
-                'cloudflow-backend/DB', 'cloudflow-frontend/src', 'config'], cwd=ROOT, text=True)
+                'cloudflow-backend/db', 'cloudflow-frontend/src', 'config'], cwd=ROOT, text=True)
             if dirty.strip():
                 raise RuntimeError('Commit production inputs before staging')
             for path in (ROOT / 'config').glob('cloudflow*.yaml'):
@@ -148,7 +148,7 @@ def main():
             run(ssh, 'mkdir ' + shlex.quote(stage + '/frontend') + ' && tar -xzf ' +
                 shlex.quote(stage + '/frontend.tar.gz') + ' -C ' + shlex.quote(stage + '/frontend'))
             state['frontend'] = files
-            state['sql'] = {path.name: digest(path) for path in (ROOT / 'cloudflow-backend/DB').glob('0[1-7].*.sql')}
+            state['sql'] = {path.name: digest(path) for path in (ROOT / 'cloudflow-backend/db').glob('0[1-7].*.sql')}
             state['before_index_sha256'] = run(ssh, 'sha256sum ' + REMOTE + '/runtime/frontend/index.html').split()[0]
             state['stage'] = 'STAGED'
             save()
@@ -204,7 +204,7 @@ def main():
                 stopped()
                 rebuild = database_state('IMPORTED')
                 for number, checksum in rebuild['source_sha256'].items():
-                    source = next((ROOT / 'cloudflow-backend/DB').glob('0' + number + '.*.sql'))
+                    source = next((ROOT / 'cloudflow-backend/db').glob('0' + number + '.*.sql'))
                     if checksum != state['sql'][source.name]:
                         raise RuntimeError('Imported SQL differs from the staged release')
                 for name, details in state['apps'].items():

@@ -137,7 +137,7 @@ NoNewPrivileges=true
 WantedBy=multi-user.target
 """
             put_text(sftp, REMOTE + "/native/staging/cloudflow-" + name + ".service", unit)
-        nginx = (base.ROOT / "docker/frontend/nginx.conf").read_text(encoding="utf-8-sig")
+        nginx = (base.ROOT / "deploy/frontend/nginx.conf").read_text(encoding="utf-8-sig")
         start = nginx.index("server {", nginx.index("server {") + 1)
         nginx = nginx[:nginx.index("server {")] + nginx[start:]
         nginx = nginx.replace("listen 443 ssl;", f"listen {base.HOST}:18080;").replace("http2 on;", "")

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const backendRoot = path.join(root, 'cloudflow-backend');
 const frontendRoot = path.join(root, 'cloudflow-frontend', 'src');
-const dbRoot = path.join(backendRoot, 'DB');
+const dbRoot = path.join(backendRoot, 'db');
 
 const walk = (dir, predicate) => {
   const result = [];

@@ -94,15 +94,32 @@ public final class FormVersionDatabaseChecks {
         final String options = "?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai&characterEncoding=UTF-8&connectTimeout=10000&socketTimeout=45000&allowMultiQueries=false&sessionVariables=innodb_lock_wait_timeout=15";
         final String url;
         final Connection management;
+        final boolean localFixture;
         boolean owned;
         Isolation() throws Exception {
             require(database.matches("wf_c4_verify_[a-f0-9]{32}") && owner.matches("[a-f0-9]{32}"), "isolated database identity is constrained");
-            require("192.168.1.173".equals(required("C4_DB_HOST")) && "3306".equals(required("C4_DB_PORT")), "expected test server");
-            String base = "jdbc:mysql://192.168.1.173:3306/";
+            String host = required("C4_DB_HOST");
+            String port = required("C4_DB_PORT");
+            localFixture = "127.0.0.1".equals(host) && port.matches("[0-9]{4,5}")
+                    && Integer.parseInt(port) > 1024 && Integer.parseInt(port) <= 65535;
+            require(localFixture || ("192.168.1.173".equals(host) && "3306".equals(port)), "expected test server");
+            String base = "jdbc:mysql://" + host + ":" + port + "/";
             url = base + database + options;
-            management = DriverManager.getConnection(base + options, username, password);
+            Connection connection = DriverManager.getConnection(base + options, username, password);
+            try {
+                if (localFixture) {
+                    Path expected = Path.of(required("C4_DB_DATADIR")).toRealPath();
+                    try (Statement statement = connection.createStatement(); ResultSet rows = statement.executeQuery("SELECT @@datadir")) {
+                        require(rows.next() && expected.equals(Path.of(rows.getString(1)).toRealPath()), "local database directory ownership verified");
+                    }
+                }
+            } catch (Exception | AssertionError failure) {
+                connection.close();
+                throw failure;
+            }
+            management = connection;
         }
-        void initialize() throws Exception {
+        void verifyDeployedMenus() throws Exception {
             String menuRange = "SELECT COUNT(*) FROM cloud_flow_db.sys_menu WHERE menu_id BETWEEN 1400 AND 1449";
             String unexpectedMenus = "SELECT COUNT(*) FROM cloud_flow_db.sys_menu WHERE menu_id BETWEEN 1400 AND 1449 AND NOT ((menu_id=1400 AND menu_name='表单版本历史' AND perms='workflow:form:history') OR (menu_id=1401 AND menu_name='表单版本回滚' AND perms='workflow:form:rollback'))";
             try (Statement statement = management.createStatement();
@@ -116,6 +133,9 @@ public final class FormVersionDatabaseChecks {
                 rows.next(); int unexpected = rows.getInt(1);
                 require(unexpected == 0, "C menu segment contains an unexpected entry or permission");
             }
+        }
+        void initialize() throws Exception {
+            if (!localFixture) verifyDeployedMenus();
             try (Statement statement = management.createStatement()) { statement.execute("CREATE DATABASE " + database + " CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci"); }
             management.setCatalog(database);
             try (Statement statement = management.createStatement()) { statement.execute("CREATE TABLE c4_fixture_owner (owner_token CHAR(32) PRIMARY KEY) ENGINE=InnoDB"); }
@@ -203,7 +223,7 @@ public final class FormVersionDatabaseChecks {
             require(rollback.getVersion() == 3 && rollback.getIsRollback() == 1 && rollback.getRollbackFromVersion() == 1, "real rollback inserts provenance");
             require(count("SELECT COUNT(*) FROM wf_form_definition") == 3, "rollback keeps intermediate rows");
             require(count("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='wf_form_definition'") == 17, "form DDL has exactly seventeen columns");
-            jdbc.update("INSERT INTO wf_process_definition(definition_id,tenant_id,process_name,process_key,form_id,model_json,status,lock_version,version_lock) VALUES ('definition',100000,'Process','process','version-form','{}','PUBLISHED',9,77)");
+            jdbc.update("INSERT INTO wf_process_definition(definition_id,tenant_id,process_name,process_key,form_id,model_json,status,lock_version) VALUES ('definition',100000,'Process','process','version-form','{}','PUBLISHED',9)");
             transactions.executeWithoutResult(status -> {
                 WorkflowConfigurationLockService.LockedConfiguration locked = locks.lockDefinition("definition");
                 require(locked.requireDefinition("definition").getVersionLock() == 9, "workflow definition retains lock_version mapping");

@@ -1,4 +1,4 @@
-param(
+﻿param(
     [Parameter(Mandatory=$true)][ValidateSet('Backup','VerifyArchive','Rebuild','Start','Restore','Status')][string]$Phase,
     [ValidateRange(0,15)][int]$RedisDatabase = 0
 )
@@ -141,7 +141,7 @@ if ($Phase -eq 'Status') { Get-Content -LiteralPath $StatePath -Encoding utf8; e
 $Rehearsal=Get-Content -LiteralPath (Join-Path $Directory 'rehearsal-result.json') -Raw | ConvertFrom-Json -AsHashtable
 if ($Phase -ne 'VerifyArchive' -and (-not $Rehearsal.passed -or $Rehearsal.tableCount -ne $ExpectedTableCount -or $Rehearsal.mode -ne 'APPROVED_01_07_HG_APPLIED_RUNTIME_UNCHANGED' -or $Rehearsal.hGMenuCount -ne $ExpectedHGMenuCount -or $Rehearsal.employeeGrantCount -ne $ExpectedEmployeeGrantCount)) { throw 'Approved rehearsal is required' }
 foreach ($Source in $Rehearsal.sources) {
-    if ($Phase -ne 'VerifyArchive' -and (Get-FileHash -LiteralPath (Join-Path $BackendRoot ('DB/'+$Source.filename)) -Algorithm SHA256).Hash.ToLowerInvariant() -cne $Source.sha256) { throw 'Official SQL changed after rehearsal' }
+    if ($Phase -ne 'VerifyArchive' -and (Get-FileHash -LiteralPath (Join-Path $BackendRoot ('db/'+$Source.filename)) -Algorithm SHA256).Hash.ToLowerInvariant() -cne $Source.sha256) { throw 'Official SQL changed after rehearsal' }
 }
 $MavenExitFiles=@(
     (Join-Path $Directory 'maven-install.exit.log'),
@@ -305,7 +305,7 @@ if ($Phase -eq 'Rebuild') {
     try {
         foreach ($Source in $Rehearsal.sources) {
             Write-Output "IMPORT_BEGIN=$($Source.filename)"
-            Invoke-Database ([IO.File]::ReadAllText((Join-Path $BackendRoot ('DB/'+$Source.filename)))) | Out-Null
+            Invoke-Database ([IO.File]::ReadAllText((Join-Path $BackendRoot ('db/'+$Source.filename)))) | Out-Null
             $script:State.imports+=@{file=$Source.filename;sha256=$Source.sha256;passed=$true;completedAt=(Get-Date).ToString('o')}
             Save-ApprovedState
             Write-Output "IMPORT_PASS=$($Source.filename); MYSQL_EXIT=0"

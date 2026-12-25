@@ -1,5 +1,6 @@
 package com.cloudflow.crm.service.impl;
 
+import com.cloudflow.common.core.domain.ProcessStartResult;
 import com.cloudflow.common.core.exception.ServiceException;
 import com.cloudflow.common.workflow.callback.domain.ApprovalResultDTO;
 import com.cloudflow.crm.domain.*;
@@ -57,22 +58,23 @@ final class CrmOpportunityDatabaseChecks {
         request.setStartUserId(1L);
         request.setVariables(new java.util.HashMap<>(java.util.Map.of("approvalId", approval.getApprovalId(), "businessId", approval.getApprovalId(),
                 "businessType", approval.getBusinessType(), "businessRefId", approval.getBusinessRefId())));
+        ProcessStartResult result = new ProcessStartResult("h3-retry-instance", "WF-OPPORTUNITY-RETRY");
         request.setTenantId(100001L);
-        fails(IllegalStateException.class, () -> binder.bindOpportunityRetry(request, "h3-retry-instance"), "retry binding rejects foreign tenant");
+        fails(IllegalStateException.class, () -> binder.bindOpportunityRetry(request, result), "retry binding rejects foreign tenant");
         request.setTenantId(100000L); request.setProcessDefKey("unrelated_definition");
-        fails(IllegalStateException.class, () -> binder.bindOpportunityRetry(request, "h3-retry-instance"), "retry binding rejects wrong workflow definition");
+        fails(IllegalStateException.class, () -> binder.bindOpportunityRetry(request, result), "retry binding rejects wrong workflow definition");
         request.setProcessDefKey("opportunity_downgrade_review"); request.setStartUserId(2L);
-        fails(IllegalStateException.class, () -> binder.bindOpportunityRetry(request, "h3-retry-instance"), "retry binding rejects wrong initiator");
+        fails(IllegalStateException.class, () -> binder.bindOpportunityRetry(request, result), "retry binding rejects wrong initiator");
         request.setStartUserId(1L); request.getVariables().put("businessRefId", approval.getBusinessRefId() + 1);
-        fails(IllegalStateException.class, () -> binder.bindOpportunityRetry(request, "h3-retry-instance"), "retry binding rejects different opportunity");
+        fails(IllegalStateException.class, () -> binder.bindOpportunityRetry(request, result), "retry binding rejects different opportunity");
         request.getVariables().put("businessRefId", approval.getBusinessRefId());
-        fails(IllegalStateException.class, () -> binder.bindOpportunityRetry(request, java.util.Map.of("accepted", true)), "retry binding cannot substitute accepted for an actual instance");
+        fails(IllegalStateException.class, () -> binder.bindOpportunityRetry(request, new ProcessStartResult(null, result.getProcessNo())), "retry binding requires an instance even when the process number is present");
         equal(null, fixture.mapper(CrmApprovalMapper.class).selectById(approval.getApprovalId()).getInstanceId(), "invalid retries have not bound an instance");
-        binder.bindOpportunityRetry(request, java.util.Map.of("processInstanceId", "h3-retry-instance"));
+        binder.bindOpportunityRetry(request, result);
         equal("h3-retry-instance", fixture.mapper(CrmApprovalMapper.class).selectById(approval.getApprovalId()).getInstanceId(), "successful retry persists workflow binding");
-        binder.bindOpportunityRetry(request, java.util.Map.of("instanceId", "h3-retry-instance"));
+        binder.bindOpportunityRetry(request, result);
         equal("h3-retry-instance", fixture.mapper(CrmApprovalMapper.class).selectById(approval.getApprovalId()).getInstanceId(), "same retry binding is idempotent");
-        fails(IllegalStateException.class, () -> binder.bindOpportunityRetry(request, "different-instance"), "retry cannot replace existing bound instance");
+        fails(IllegalStateException.class, () -> binder.bindOpportunityRetry(request, new ProcessStartResult("different-instance", result.getProcessNo())), "retry cannot replace existing bound instance");
     }
 
     private CrmOpportunity input(CrmCustomer customer) {

@@ -6,7 +6,7 @@ function Get-HEnhancementDemoExpression($definition, $column, [hashtable]$indexe
     if ($table -eq 'hr_training_course' -and $name -in @('skill_id', 'target_level')) { return 'NULL' }
     if ($table -eq 'oa_contract' -and $name -in @('portal_term_ids', 'portal_milestone_ids', 'portal_payment_schedule_ids')) { return 'NULL' }
     if ($table -eq 'crm_sales_target') {
-        if ($name -eq 'calculation_basis') { return "'OWNER_V1'" }
+        if ($name -eq 'calculation_basis') { return "'TEAM_V2'" }
         if ($name -eq 'currency') { return "'CNY'" }
     }
     if ($table -eq 'wf_task' -and $name -in @('agent_setting_id','proxy_user_id','execution_context')) { return 'NULL' }

@@ -204,7 +204,7 @@ def prepare(client):
             raise RuntimeError("Environment values cannot contain newlines or Compose interpolation")
         write_remote(sftp, "runtime.env", "".join(f"{key}={value}\n" for key, value in values.items()), 0o600)
         write_remote(sftp, "runtime-compose.json", json.dumps(compose(classpaths), indent=2))
-        nginx = (ROOT / "docker/frontend/nginx.conf").read_text(encoding="utf-8-sig")
+        nginx = (ROOT / "deploy/frontend/nginx.conf").read_text(encoding="utf-8-sig")
         # The server already owns ports 80/443; expose this LAN deployment on 18080.
         start = nginx.index("server {", nginx.index("server {") + 1)
         nginx = nginx[:nginx.index("server {")] + nginx[start:]

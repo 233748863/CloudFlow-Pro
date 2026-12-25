@@ -9,7 +9,7 @@ import json
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-DB = ROOT / "cloudflow-backend/DB"
+DB = ROOT / "cloudflow-backend/db"
 
 
 def schema():
@@ -75,7 +75,7 @@ COMMON = dict(
     borrow_id="oa_license_borrow", vehicle_expense_id="oa_vehicle_expense", schedule_event_id="oa_schedule_event",
     message_record_id="sys_message_record", delivery_id="sys_message_delivery", job_id="sys_job", job_log_id="sys_job_log",
     client_id="sys_oauth2_client", dataset_id="sys_report_dataset", chart_id="sys_report_chart", dashboard_id="sys_report_dashboard",
-    package_id="sys_tenant_package", sync_id="sys_tenant_package_sync", activity_id="crm_activity", follow_up_id="crm_follow_up",
+    package_id="sys_tenant_package", sync_id="sys_tenant_package_sync", activity_id="crm_activity", price_book_id="crm_price_book",
     campaign_id="crm_campaign", mass_email_id="crm_mass_email", crm_email_id="crm_email_record", product_id="crm_product",
     competitor_id="crm_competitor", lost_reason_id="crm_lost_reason", territory_id="crm_territory", sla_policy_id="crm_sla_policy",
     skill_id="hr_skill", kra_id="hr_appraisal_kra", cycle_id="hr_appraisal_cycle", advance_id="hr_employee_advance",
@@ -116,8 +116,8 @@ overrides("sys_im_user_mapping sys_im_dept_mapping sys_im_todo_mapping sys_im_sy
 overrides("sys_portal_user", ref_biz_id="crm_contact")
 overrides("sys_import_error", task_id="sys_import_task")
 overrides("sys_oauth2_client", logo_file_id="sys_file")
-overrides("wf_process_definition", template_id="wf_template")
-overrides("wf_template", category_id="wf_template_category")
+overrides("wf_process_definition", template_id="wf_template", category_id="wf_process_category")
+overrides("wf_template", category_id="wf_process_category")
 overrides("wf_template_archive", workflow_id="wf_process_definition")
 overrides("wf_task_delegation", setting_id="wf_agent_setting")
 overrides("hr_lifecycle_detail hr_lifecycle_task", application_id="hr_lifecycle_application")
@@ -136,6 +136,8 @@ overrides("hr_severance_rule_slab hr_final_settlement", rule_id="hr_severance_ru
 overrides("hr_advance_repayment hr_final_settlement hr_leave_ledger crm_deal_event crm_deal_allocation", reversal_of_id="SELF")
 overrides("hr_salary_slip", reserved_settlement_id="hr_final_settlement")
 overrides("oa_asset", category_id="oa_asset_category")
+overrides("oa_asset_stocktake", scope_category_id="oa_asset_category")
+overrides("oa_asset_stocktake_item", stocktake_id="oa_asset_stocktake", movement_id="oa_asset_movement")
 overrides("oa_supplier", category_id="oa_supplier_category")
 overrides("oa_consumable", category_id=None, default_supplier_id="oa_supplier")
 overrides("oa_contract oa_contract_template_term", template_id="oa_contract_template")
@@ -167,6 +169,7 @@ overrides("oa_contract", our_signee_id="sys_user")
 overrides("oa_contract_payment_schedule", payee_id="oa_supplier")
 overrides("oa_meeting_minutes", organizer_id="sys_user")
 overrides("crm_lead", converted_customer_id="crm_customer")
+overrides("crm_renewal", renewed_opportunity_id="crm_opportunity", renewed_contract_id="oa_contract")
 overrides("crm_service_ticket", portal_contact_id="crm_contact")
 overrides("hr_contract_signature", contract_id="hr_employee_contract")
 overrides("oa_timesheet_detail", task_id="oa_project_task")
@@ -190,6 +193,7 @@ BUSINESS.update({
     "EXPENSE_CLAIM": "biz_expense_claim", "PAYMENT_REQUEST": "biz_payment_request",
     "TRAVEL_APPLY": "biz_business_trip", "PURCHASE_REQUEST": "biz_purchase_request",
     "HR_RESIGNATION": "hr_lifecycle_application", "HR_CONTRACT_RENEW": "hr_employee_contract",
+    "HR_CONTRACT_EXPIRED": "hr_employee_contract", "HR_CONTRACT_EXPIRING": "hr_employee_contract",
     "HR_OVERTIME": "hr_overtime_request", "HR_SETTLEMENT": "hr_final_settlement",
     "HR_ADVANCE": "hr_employee_advance", "HR_REFERRAL": "hr_employee_referral",
     "SEAL_APPLY": "oa_seal_application", "SEAL_RENEWAL": "oa_seal_renewal",
@@ -248,6 +252,7 @@ polymorphic("hr_performance_assignment", "assignee_id", "assignee_type", {"EMPLO
 # disappear from the relationship audit.
 OPAQUE = set("trace_id service_id aggregate_id provider_message_id corp_id agent_id im_user_id im_open_id im_union_id im_dept_id im_parent_dept_id im_todo_id refresh_family_id gateway_id node_id field_id device_id timezone_id esign_transaction_id trigger_event_id disabled_release_event_id".split())
 OPAQUE_BY_TABLE = {
+    "wf_task": {"countersign_group_id"},
     "wf_gateway_activation": {"gateway_id"}, "wf_parallel_join": {"gateway_id"},
     "hr_employee_skill": {"current_skill_id"}, "hr_final_settlement": {"active_lifecycle_id"},
     "crm_deal_team": {"current_member_id"},

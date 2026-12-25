@@ -10,6 +10,8 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
 import com.cloudflow.common.config.MybatisPlusConfig;
 import com.cloudflow.common.core.context.UserContext;
+import com.cloudflow.common.core.context.UserDataScopeSnapshot;
+import com.cloudflow.common.core.domain.ProcessStartResult;
 import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.datascope.DataScopeHandle;
 import com.cloudflow.common.datascope.RedisDataScopeHandle;
@@ -133,7 +135,7 @@ public final class CrmOperationsDatabaseChecks {
         configuration.addMappers("com.cloudflow.common.event.outbox"); configuration.addMappers("com.cloudflow.common.audit.mapper");
         MybatisPlusConfig pluginConfiguration = new MybatisPlusConfig(new TenantConfigProperties());
         DataScopeHandle dataScopeHandle = new RedisDataScopeHandle(new UserDataScopeStore(null) {
-            @Override public <T> T get(Long tenantId, Long userId) { return null; }
+            @Override public UserDataScopeSnapshot get(Long tenantId, Long userId) { return null; }
         });
         set(pluginConfiguration, "dataScopeHandle", dataScopeHandle);
         MybatisSqlSessionFactoryBean factory = new MybatisSqlSessionFactoryBean();
@@ -164,9 +166,9 @@ public final class CrmOperationsDatabaseChecks {
             if (values[0] instanceof InternalWorkflowStartDTO request) {
                 String instanceId = "crm-workflow-" + request.getVariables().get("approvalId");
                 if (com.cloudflow.crm.constant.CrmBusinessTypes.CRM_REFUND.equals(request.getVariables().get("businessType"))) refundWorkflow.start(request, instanceId);
-                return R.ok(instanceId);
+                return R.ok(new ProcessStartResult(instanceId, "WF-" + instanceId));
             }
-            return R.ok("crm-quote-workflow");
+            return R.ok(new ProcessStartResult("crm-quote-workflow", "WF-CRM-QUOTE"));
         }));
         beans.put(RemoteOaService.class, proxy(RemoteOaService.class, (method, values) -> {
             if ("createContract".equals(method)) return R.ok(900000L + contractCalls.incrementAndGet());
@@ -197,6 +199,7 @@ public final class CrmOperationsDatabaseChecks {
         register(CrmSlaClock.class); register(CrmSlaPriorityCatalog.class); register(CrmSlaPolicyService.class); register(CrmSlaService.class);
         register(com.cloudflow.crm.service.opportunity.CrmSalesStageService.class);
         register(com.cloudflow.crm.service.opportunity.CrmOpportunityAccessService.class);
+        register(com.cloudflow.crm.service.deal.CrmCommissionOutbox.class);
         register(com.cloudflow.crm.service.deal.CrmDealLedgerService.class);
         register(com.cloudflow.crm.service.opportunity.CrmOpportunityReopenLedgerService.class);
         register(com.cloudflow.crm.service.opportunity.CrmOpportunityReopenFinanceService.class);
