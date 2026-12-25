@@ -16,8 +16,8 @@ FROM nginx:alpine
 RUN apk add --no-cache openssl
 
 # 复制自定义 nginx 配置（替换默认配置）
-COPY docker/frontend/nginx.conf /etc/nginx/conf.d/default.conf
-COPY docker/frontend/entrypoint.sh /entrypoint.sh
+COPY deploy/frontend/nginx.conf /etc/nginx/conf.d/default.conf
+COPY deploy/frontend/entrypoint.sh /entrypoint.sh
 
 # 复制前端构建产物
 COPY --from=builder /app/dist /usr/share/nginx/html

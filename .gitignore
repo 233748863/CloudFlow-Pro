@@ -43,6 +43,8 @@ __pycache__/
 .codex-temp/
 .codex-run/
 
+#本地联调与 ui-vault 缓存
+.ui-vault-cache/
 # 本地联调产物
 captcha_*.png
 *-smoke.png
