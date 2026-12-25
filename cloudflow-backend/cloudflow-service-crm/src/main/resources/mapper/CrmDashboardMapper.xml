@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.crm.mapper.CrmDashboardMapper">
+
+    <select id="selectOverviewMetrics" resultType="com.cloudflow.crm.domain.vo.CrmDashboardOverviewVO$KpiMetricsVO">
+        SELECT
+            (SELECT COUNT(*) FROM crm_customer c
+             WHERE c.deleted = 0 AND c.tenant_id = #{tenantId} AND COALESCE(c.pool_flag, 0) = 0
+               <if test="dataScope != null and dataScope.sql != null and dataScope.sql != ''">
+                   AND ${dataScope.sql}
+               </if>
+            ) AS totalCustomers,
+            (SELECT COUNT(*) FROM crm_customer c
+             WHERE c.deleted = 0 AND c.tenant_id = #{tenantId} AND c.pool_flag = 1
+            ) AS poolCustomers,
+            (SELECT COUNT(*) FROM crm_lead l
+             WHERE l.deleted = 0 AND l.tenant_id = #{tenantId} AND l.status NOT IN ('CONVERTED', 'CLOSED')
+               <if test="dataScope != null and dataScope.sql != null and dataScope.sql != ''">
+                   AND ${dataScope.sql}
+               </if>
+            ) AS activeLeads,
+            (SELECT COUNT(*) FROM crm_opportunity o
+             WHERE o.deleted = 0 AND o.tenant_id = #{tenantId} AND o.stage NOT IN ('WON', 'LOST')
+               <if test="dataScope != null and dataScope.sql != null and dataScope.sql != ''">
+                   AND ${dataScope.sql}
+               </if>
+            ) AS openOpportunities,
+            (SELECT COALESCE(SUM(o.expected_amount), 0) FROM crm_opportunity o
+             WHERE o.deleted = 0 AND o.tenant_id = #{tenantId} AND o.stage NOT IN ('WON', 'LOST')
+               <if test="dataScope != null and dataScope.sql != null and dataScope.sql != ''">
+                   AND ${dataScope.sql}
+               </if>
+            ) AS pipelineAmount,
+            (SELECT COALESCE(SUM(o.expected_amount), 0) FROM crm_opportunity o
+             WHERE o.deleted = 0 AND o.tenant_id = #{tenantId} AND o.stage = 'WON'
+               AND o.update_time &gt;= #{monthStart}
+               <if test="dataScope != null and dataScope.sql != null and dataScope.sql != ''">
+                   AND ${dataScope.sql}
+               </if>
+            ) AS wonAmountThisMonth,
+            (SELECT COALESCE(SUM(r.outstanding_amount), 0) FROM crm_receivable r
+             WHERE r.deleted = 0 AND r.tenant_id = #{tenantId} AND r.outstanding_amount &gt; 0
+               <if test="dataScope != null and dataScope.sql != null and dataScope.sql != ''">
+                   AND ${dataScope.sql}
+               </if>
+            ) AS pendingReceivableAmount,
+            (SELECT COALESCE(SUM(r.outstanding_amount), 0) FROM crm_receivable r
+             WHERE r.deleted = 0 AND r.tenant_id = #{tenantId} AND r.outstanding_amount &gt; 0
+               AND r.due_date &lt; #{today}
+               <if test="dataScope != null and dataScope.sql != null and dataScope.sql != ''">
+                   AND ${dataScope.sql}
+               </if>
+            ) AS overdueReceivableAmount,
+            (SELECT COALESCE(SUM(rr.amount), 0) FROM crm_receipt_record rr
+             INNER JOIN crm_receivable r ON r.receivable_id = rr.receivable_id AND r.deleted = 0
+             WHERE rr.deleted = 0 AND rr.tenant_id = #{tenantId}
+               AND rr.receipt_date &gt;= #{monthStart}
+               <if test="dataScope != null and dataScope.sql != null and dataScope.sql != ''">
+                   AND ${dataScope.sql}
+               </if>
+            ) AS receivedAmountThisMonth,
+            (SELECT COUNT(*) FROM crm_service_ticket t
+             WHERE t.deleted = 0 AND t.tenant_id = #{tenantId}
+               AND t.status NOT IN ('RESOLVED', 'CLOSED')
+               <if test="dataScope != null and dataScope.sql != null and dataScope.sql != ''">
+                   AND ${dataScope.sql}
+               </if>
+            ) AS openTicketCount,
+            (SELECT COUNT(*) FROM crm_service_ticket t
+             WHERE t.deleted = 0 AND t.tenant_id = #{tenantId}
+               AND t.status NOT IN ('RESOLVED', 'CLOSED')
+               AND t.due_time IS NOT NULL AND t.due_time &lt; #{now}
+               <if test="dataScope != null and dataScope.sql != null and dataScope.sql != ''">
+                   AND ${dataScope.sql}
+               </if>
+            ) AS overdueTicketCount,
+            (SELECT COUNT(*) FROM crm_renewal rn
+             WHERE rn.deleted = 0 AND rn.tenant_id = #{tenantId}
+               AND rn.status NOT IN ('WON', 'LOST', 'CLOSED')
+               AND rn.current_expire_date BETWEEN #{today} AND #{renewalEnd}
+               <if test="dataScope != null and dataScope.sql != null and dataScope.sql != ''">
+                   AND ${dataScope.sql}
+               </if>
+            ) AS expiringRenewalCount
+    </select>
+
+    <select id="selectOpportunityFunnel" resultType="com.cloudflow.crm.domain.vo.CrmDashboardOverviewVO$StageSummaryVO">
+        SELECT
+            o.stage AS stage,
+            COUNT(*) AS count,
+            COALESCE(SUM(o.expected_amount), 0) AS totalAmount,
+            COALESCE(SUM(o.expected_amount * COALESCE(o.win_rate, 0) / 100), 0) AS weightedAmount
+        FROM crm_opportunity o
+        WHERE o.deleted = 0
+          AND o.tenant_id = #{tenantId}
+          <if test="dataScope != null and dataScope.sql != null and dataScope.sql != ''">
+              AND ${dataScope.sql}
+          </if>
+        GROUP BY o.stage
+    </select>
+
+</mapper>

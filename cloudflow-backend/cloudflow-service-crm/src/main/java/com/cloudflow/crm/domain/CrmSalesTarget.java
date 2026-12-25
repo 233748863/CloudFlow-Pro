@@ -1,7 +1,6 @@
 package com.cloudflow.crm.domain;
 
 import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.Version;
@@ -45,23 +44,4 @@ public class CrmSalesTarget implements Serializable {
     private String updateBy;
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime updateTime;
-
-    @TableField(exist = false)
-    @JsonFormat(shape = JsonFormat.Shape.STRING)
-    private BigDecimal achievedAmount;
-
-    @TableField(exist = false)
-    @JsonFormat(shape = JsonFormat.Shape.STRING)
-    private BigDecimal completionRate;
-
-    @TableField(exist = false)
-    @JsonFormat(shape = JsonFormat.Shape.STRING)
-    private BigDecimal gapAmount;
-
-    @TableField(exist = false)
-    @JsonFormat(shape = JsonFormat.Shape.STRING)
-    private BigDecimal baselineAmount;
-
-    @TableField(exist = false)
-    private String periodLabel;
 }

@@ -4,6 +4,7 @@
     <select id="lockById" resultType="com.cloudflow.crm.domain.CrmLead">
         SELECT * FROM crm_lead WHERE lead_id = #{leadId} AND deleted = 0 FOR UPDATE
     </select>
+
     <select id="selectAllByDataScope" resultType="com.cloudflow.crm.domain.CrmLead">
         SELECT * FROM crm_lead WHERE deleted = 0
     </select>
@@ -12,7 +13,7 @@
         SELECT *
         FROM crm_lead
         <where>
-            deleted = '0'
+            deleted = 0
             <if test="query != null">
                 <if test="query.leadName != null and query.leadName != ''">
                     AND lead_name LIKE CONCAT('%', #{query.leadName}, '%')
@@ -32,20 +33,127 @@
                 <if test="query.ownerId != null">
                     AND owner_id = #{query.ownerId}
                 </if>
-                <if test="query.qualificationStatus != null and query.qualificationStatus != ''">AND qualification_status = #{query.qualificationStatus}</if>
-                <if test="query.territoryId != null">AND territory_id = #{query.territoryId}</if>
-                <if test="query.marketSegment != null and query.marketSegment != ''">AND market_segment = #{query.marketSegment}</if>
-                <if test="query.industry != null and query.industry != ''">AND industry = #{query.industry}</if>
-                <if test="query.campaignId != null">AND campaign_id = #{query.campaignId}</if>
-                <if test="query.scoreMin != null">AND lead_score &gt;= #{query.scoreMin}</if>
-                <if test="query.scoreMax != null">AND lead_score &lt;= #{query.scoreMax}</if>
+                <if test="query.territoryId != null">
+                    AND territory_id = #{query.territoryId}
+                </if>
+                <if test="query.marketSegment != null and query.marketSegment != ''">
+                    AND market_segment = #{query.marketSegment}
+                </if>
+                <if test="query.industry != null and query.industry != ''">
+                    AND industry = #{query.industry}
+                </if>
+                <if test="query.source != null and query.source != ''">
+                    AND source = #{query.source}
+                </if>
+                <if test="query.campaignId != null">
+                    AND campaign_id = #{query.campaignId}
+                </if>
+                <if test="query.scoreMin != null">
+                    AND lead_score &gt;= #{query.scoreMin}
+                </if>
+                <if test="query.scoreMax != null">
+                    AND lead_score &lt;= #{query.scoreMax}
+                </if>
             </if>
         </where>
-        ORDER BY <if test="query != null and query.scoreOrder == 'DESC'">lead_score DESC,</if>
-                 <if test="query != null and query.scoreOrder == 'ASC'">lead_score ASC,</if> update_time DESC, lead_id DESC
+        ORDER BY
+        <if test="query != null and query.scoreOrder == 'DESC'">lead_score DESC,</if>
+        <if test="query != null and query.scoreOrder == 'ASC'">lead_score ASC,</if>
+        update_time DESC, lead_id DESC
     </select>
 
     <select id="selectByIdWithDataScope" resultType="com.cloudflow.crm.domain.CrmLead">
         SELECT * FROM crm_lead WHERE lead_id = #{leadId} AND deleted = 0
+    </select>
+
+    <update id="updateLeadOptimistic">
+        UPDATE crm_lead
+        SET lead_name = #{lead.leadName},
+            company_name = #{lead.companyName},
+            contact_name = #{lead.contactName},
+            mobile = #{lead.mobile},
+            phone = #{lead.phone},
+            email = #{lead.email},
+            source = #{lead.source},
+            industry = #{lead.industry},
+            status = #{lead.status},
+            owner_id = #{lead.ownerId},
+            owner_name = #{lead.ownerName},
+            dept_id = #{lead.deptId},
+            dept_name = #{lead.deptName},
+            next_follow_up_time = #{lead.nextFollowUpTime},
+            last_follow_up_time = #{lead.lastFollowUpTime},
+            remark = #{lead.remark},
+            annual_revenue = #{lead.annualRevenue},
+            employee_scale = #{lead.employeeScale},
+            market_segment = #{lead.marketSegment},
+            territory_id = #{lead.territoryId},
+            job_title = #{lead.jobTitle},
+            website = #{lead.website},
+            campaign_id = #{lead.campaignId},
+            unsubscribe_flag = #{lead.unsubscribeFlag},
+            unsubscribe_time = #{lead.unsubscribeTime},
+            lead_score = #{lead.leadScore},
+            score_updated_time = #{lead.scoreUpdatedTime},
+            version = version + 1,
+            update_by = #{lead.updateBy},
+            update_time = #{lead.updateTime}
+        WHERE lead_id = #{lead.leadId}
+          AND tenant_id = #{lead.tenantId}
+          AND version = #{expectedVersion}
+          AND deleted = 0
+    </update>
+
+    <update id="updateLeadQualification">
+        UPDATE crm_lead
+        SET status = #{status},
+            qualified_by = #{qualifiedBy},
+            qualified_by_name = #{qualifiedByName},
+            qualified_time = #{qualifiedTime},
+            disqualify_reason = #{disqualifyReason},
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE lead_id = #{leadId}
+          AND version = #{expectedVersion}
+          AND deleted = 0
+    </update>
+
+    <update id="updateLeadUnsubscribe">
+        UPDATE crm_lead
+        SET unsubscribe_flag = #{unsubscribeFlag},
+            unsubscribe_time = #{unsubscribeTime},
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE lead_id = #{leadId}
+          AND version = #{expectedVersion}
+          AND deleted = 0
+    </update>
+
+    <select id="selectByCampaignAndCreateTimeRange" resultType="com.cloudflow.crm.domain.CrmLead">
+        SELECT *
+        FROM crm_lead
+        WHERE tenant_id = #{tenantId}
+          AND campaign_id = #{campaignId}
+          AND deleted = 0
+          AND create_time &gt;= #{from}
+          AND create_time &lt; #{endExclusive}
+    </select>
+
+    <select id="countByCampaignId" resultType="long">
+        SELECT COUNT(1)
+        FROM crm_lead
+        WHERE tenant_id = #{tenantId}
+          AND campaign_id = #{campaignId}
+          AND deleted = 0
+    </select>
+
+    <select id="countByTerritoryId" resultType="long">
+        SELECT COUNT(1)
+        FROM crm_lead
+        WHERE tenant_id = #{tenantId}
+          AND territory_id = #{territoryId}
+          AND deleted = 0
     </select>
 </mapper>

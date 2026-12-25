@@ -8,6 +8,7 @@ import com.cloudflow.crm.constant.CrmConstants;
 import com.cloudflow.crm.domain.CrmSalesTarget;
 import com.cloudflow.crm.domain.dto.CrmSalesTargetWriteDTO;
 import com.cloudflow.crm.domain.vo.CrmSalesTargetPreviewVO;
+import com.cloudflow.crm.domain.vo.CrmSalesTargetVO;
 import com.cloudflow.crm.domain.vo.HrEmployeeSummaryVO;
 import com.cloudflow.crm.exception.CrmBusinessException;
 import com.cloudflow.crm.mapper.CrmSalesTargetMapper;
@@ -17,6 +18,8 @@ import com.cloudflow.crm.service.deal.CrmDealPolicy;
 import com.cloudflow.crm.service.deal.CrmReceiptAchievementService;
 import com.cloudflow.crm.service.deal.CrmReceiptAchievementService.Amounts;
 import com.cloudflow.crm.service.deal.CrmReceiptAchievementService.Scope;
+import com.cloudflow.crm.service.remote.CrmAuthSupportHelper;
+import com.cloudflow.crm.service.remote.RemoteAuthCrmClient;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -42,45 +45,51 @@ public class CrmSalesTargetServiceImpl implements ICrmSalesTargetService {
     private final CrmSalesTargetMapper targets;
     private final CrmReceiptAchievementService achievements;
     private final CrmDealMemberResolver members;
+    private final CrmAuthSupportHelper authSupport;
     private final ObjectMapper json;
 
     @Override
     @Transactional(readOnly = true)
-    public PageResult<CrmSalesTarget> queryPage(CrmSalesTarget query, PageQuery pageQuery) {
+    public PageResult<CrmSalesTargetVO> queryPage(CrmSalesTarget query, PageQuery pageQuery) {
         if (query != null) {
-            if (query.getCalculationBasis() != null) CrmReceiptAchievementService.basis(query.getCalculationBasis());
+            if (query.getCalculationBasis() != null && !query.getCalculationBasis().isBlank()) {
+                query.setCalculationBasis(CrmReceiptAchievementService.basis(query.getCalculationBasis()));
+            }
             if (query.getCurrency() != null) CrmDealPolicy.currency(query.getCurrency());
         }
         Scope scope = achievements.scope();
-        PageResult<CrmSalesTarget> result = PageResult.build(targets.selectPageByDataScope(pageQuery.build(), query, scope));
-        attach(result.getRows(), scope);
-        return result;
+        PageResult<CrmSalesTarget> page = PageResult.build(targets.selectPageByDataScope(pageQuery.build(), query, scope));
+        List<CrmSalesTargetVO> items = page.getItems() == null ? List.of() : page.getItems().stream().map(CrmSalesTargetVO::from).toList();
+        attach(items, scope);
+        return new PageResult<>(items, page.getTotal(), page.getPageNum(), page.getPageSize());
     }
 
     @Override
     @Transactional(readOnly = true)
-    public CrmSalesTarget detail(Long id) {
+    public CrmSalesTargetVO detail(Long id) {
         Scope scope = achievements.scope();
         CrmSalesTarget row = read(id, scope, false);
-        attach(List.of(row), scope);
-        return row;
+        CrmSalesTargetVO vo = CrmSalesTargetVO.from(row);
+        attach(List.of(vo), scope);
+        return vo;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public CrmSalesTarget creation(String requestKey) {
+    public CrmSalesTargetVO creation(String requestKey) {
         Scope scope = achievements.scope();
         CrmSalesTarget row = targets.byNumber(number(requestKey), scope.tenantId(), false);
         if (row == null) return null;
         verify(row, scope);
-        attach(List.of(row), scope);
-        return row;
+        CrmSalesTargetVO vo = CrmSalesTargetVO.from(row);
+        attach(List.of(vo), scope);
+        return vo;
     }
 
     @Override
     @Audit(name = "创建销售目标")
     @Transactional(rollbackFor = Exception.class)
-    public CrmSalesTarget createSalesTarget(CrmSalesTargetWriteDTO request) {
+    public CrmSalesTargetVO createSalesTarget(CrmSalesTargetWriteDTO request) {
         require(request);
         if (request.salesTargetId() != null || request.version() != null && request.version() != 0) throw invalid("新建目标不能指定已有记录或版本");
         Scope scope = achievements.scope();
@@ -95,14 +104,15 @@ public class CrmSalesTargetServiceImpl implements ICrmSalesTargetService {
             if (existing == null) throw duplicate;
             return sameCreation(existing, row, scope);
         }
-        attach(List.of(row), scope);
-        return row;
+        CrmSalesTargetVO vo = CrmSalesTargetVO.from(row);
+        attach(List.of(vo), scope);
+        return vo;
     }
 
     @Override
     @Audit(name = "更新销售目标")
     @Transactional(rollbackFor = Exception.class)
-    public CrmSalesTarget updateSalesTarget(CrmSalesTargetWriteDTO request) {
+    public CrmSalesTargetVO updateSalesTarget(CrmSalesTargetWriteDTO request) {
         require(request);
         Scope scope = achievements.scope();
         CrmSalesTarget previous = read(request.salesTargetId(), scope, true);
@@ -164,8 +174,7 @@ public class CrmSalesTargetServiceImpl implements ICrmSalesTargetService {
         String amount = request.targetAmount() == null ? "" : request.targetAmount().trim();
         if (!amount.matches("(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,2})?")) throw invalid("目标金额须为非负十进制金额，最多14位整数和2位小数");
         row.setTargetAmount(CrmRecordSupport.money(new BigDecimal(amount), "目标金额").setScale(2));
-        row.setCalculationBasis(CrmReceiptAchievementService.basis(request.calculationBasis() == null
-                ? previous == null ? "TEAM_V2" : previous.getCalculationBasis() : request.calculationBasis()));
+        row.setCalculationBasis(CrmReceiptAchievementService.basis(request.calculationBasis()));
         row.setCurrency(CrmDealPolicy.currency(request.currency() == null ? previous == null ? "CNY" : previous.getCurrency() : request.currency()));
         row.setStatus(CrmRecordSupport.code(request.status(), previous == null ? "ACTIVE" : previous.getStatus(), Set.of("ACTIVE", "INACTIVE"), "目标状态"));
         if (request.remark() != null && request.remark().length() > 500) throw invalid("目标备注最多500字符");
@@ -178,37 +187,40 @@ public class CrmSalesTargetServiceImpl implements ICrmSalesTargetService {
             row.setDeptId(owner.getDeptId()); row.setDeptName(owner.getDeptName());
         } else {
             if (request.deptId() == null || request.deptId() <= 0) throw invalid("部门目标须选择有效部门");
-            String name = targets.departmentName(request.deptId(), scope.tenantId());
-            if (name == null || name.isBlank()) throw invalid("部门不存在或已停用");
-            row.setDeptId(request.deptId()); row.setDeptName(name);
+            RemoteAuthCrmClient.DeptInfo dept = authSupport.getDept(request.deptId());
+            if (dept == null || !"0".equals(dept.getStatus()) || dept.getDeptName() == null || dept.getDeptName().isBlank()) {
+                throw invalid("部门不存在或已停用");
+            }
+            row.setDeptId(request.deptId()); row.setDeptName(dept.getDeptName());
         }
         if (!scope.allows(row.getOwnerId(), row.getDeptId())) throw invalid("无权设置该人员或部门的销售目标");
         return row;
     }
 
     private CrmSalesTargetPreviewVO compare(CrmSalesTarget previous, CrmSalesTarget proposed, Scope scope) {
-        Amounts owner = amount(proposed, "OWNER_V1", scope);
-        Amounts team = amount(proposed, "TEAM_V2", scope);
-        BigDecimal prior = previous == null ? new BigDecimal("0.00") : amount(previous, previous.getCalculationBasis(), scope).received();
+        Amounts team = amount(proposed, CrmReceiptAchievementService.BASIS_TEAM_V2, scope);
+        BigDecimal zeroOwner = new BigDecimal("0.00");
+        BigDecimal prior = previous == null ? new BigDecimal("0.00")
+                : amount(previous, CrmReceiptAchievementService.BASIS_TEAM_V2, scope).received();
         List<Object> content = new ArrayList<>(payload(proposed));
         content.addAll(Arrays.asList(scope.tenantId(), UserContext.getUserId(), previous == null ? null : previous.getSalesTargetId(),
                 previous == null ? null : previous.getVersion(), previous == null ? null : previous.getCalculationBasis(),
-                previous == null ? null : previous.getCurrency(), prior.toPlainString(), owner.received().toPlainString(),
+                previous == null ? null : previous.getCurrency(), prior.toPlainString(), zeroOwner.toPlainString(),
                 team.received().toPlainString(), team.baseline().toPlainString()));
         return new CrmSalesTargetPreviewVO(previous == null ? null : previous.getVersion(), previous == null ? null : previous.getCalculationBasis(),
                 previous == null ? null : previous.getCurrency(), proposed.getCalculationBasis(), proposed.getCurrency(), prior,
-                owner.received(), team.received(), team.baseline(), requiresConfirmation(previous, proposed), fingerprint(content));
+                zeroOwner, team.received(), team.baseline(), requiresConfirmation(previous, proposed), fingerprint(content));
     }
 
-    private void attach(List<CrmSalesTarget> rows, Scope scope) {
-        Map<String, List<CrmSalesTarget>> groups = rows.stream().collect(Collectors.groupingBy(this::group, LinkedHashMap::new, Collectors.toList()));
-        for (List<CrmSalesTarget> group : groups.values()) {
-            CrmSalesTarget sample = group.get(0);
-            List<Long> ids = group.stream().map(this::reference).filter(Objects::nonNull).distinct().toList();
-            Map<Long, Amounts> totals = achievements.summarize(sample.getDimensionType(), ids, start(sample), end(sample),
-                    sample.getCalculationBasis(), sample.getCurrency(), scope);
-            for (CrmSalesTarget row : group) {
-                Amounts actual = totals.getOrDefault(reference(row), Amounts.zero());
+    private void attach(List<CrmSalesTargetVO> rows, Scope scope) {
+        Map<String, List<CrmSalesTargetVO>> groups = rows.stream().collect(Collectors.groupingBy(this::groupVo, LinkedHashMap::new, Collectors.toList()));
+        for (List<CrmSalesTargetVO> group : groups.values()) {
+            CrmSalesTargetVO sample = group.get(0);
+            List<Long> ids = group.stream().map(this::referenceVo).filter(Objects::nonNull).distinct().toList();
+            Map<Long, Amounts> totals = achievements.summarize(sample.getDimensionType(), ids, startVo(sample), endVo(sample),
+                    CrmReceiptAchievementService.BASIS_TEAM_V2, sample.getCurrency(), scope);
+            for (CrmSalesTargetVO row : group) {
+                Amounts actual = totals.getOrDefault(referenceVo(row), Amounts.zero());
                 row.setAchievedAmount(actual.received()); row.setBaselineAmount(actual.baseline());
                 row.setGapAmount(row.getTargetAmount().subtract(actual.received()));
                 row.setCompletionRate(row.getTargetAmount().signum() == 0 ? new BigDecimal("0.00")
@@ -238,11 +250,12 @@ public class CrmSalesTargetServiceImpl implements ICrmSalesTargetService {
         return row;
     }
 
-    private CrmSalesTarget sameCreation(CrmSalesTarget existing, CrmSalesTarget proposed, Scope scope) {
+    private CrmSalesTargetVO sameCreation(CrmSalesTarget existing, CrmSalesTarget proposed, Scope scope) {
         verify(existing, scope);
         if (!payload(existing).equals(payload(proposed))) throw invalid("该操作标识已用于其他目标内容，请先核对原创建结果");
-        attach(List.of(existing), scope);
-        return existing;
+        CrmSalesTargetVO vo = CrmSalesTargetVO.from(existing);
+        attach(List.of(vo), scope);
+        return vo;
     }
 
     private List<Object> payload(CrmSalesTarget row) {
@@ -262,7 +275,8 @@ public class CrmSalesTargetServiceImpl implements ICrmSalesTargetService {
     }
 
     private Long reference(CrmSalesTarget row) { return "OWNER".equals(row.getDimensionType()) ? row.getOwnerId() : row.getDeptId(); }
-    private String group(CrmSalesTarget row) {
+    private Long referenceVo(CrmSalesTargetVO row) { return "OWNER".equals(row.getDimensionType()) ? row.getOwnerId() : row.getDeptId(); }
+    private String groupVo(CrmSalesTargetVO row) {
         return row.getDimensionType() + ":" + row.getPeriodType() + ":" + row.getTargetYear() + ":" + row.getTargetPeriod()
                 + ":" + row.getCalculationBasis() + ":" + row.getCurrency();
     }
@@ -272,6 +286,16 @@ public class CrmSalesTargetServiceImpl implements ICrmSalesTargetService {
     }
     private LocalDate end(CrmSalesTarget row) {
         LocalDate start = start(row);
+        int months = switch (row.getPeriodType()) { case "YEAR" -> 12; case "QUARTER" -> 3; default -> 1; };
+        LocalDate finalMonth = start.plusMonths(months - 1);
+        return finalMonth.withDayOfMonth(finalMonth.lengthOfMonth());
+    }
+    private LocalDate startVo(CrmSalesTargetVO row) {
+        int month = switch (row.getPeriodType()) { case "YEAR" -> 1; case "QUARTER" -> (row.getTargetPeriod() - 1) * 3 + 1; default -> row.getTargetPeriod(); };
+        return LocalDate.of(row.getTargetYear(), month, 1);
+    }
+    private LocalDate endVo(CrmSalesTargetVO row) {
+        LocalDate start = startVo(row);
         int months = switch (row.getPeriodType()) { case "YEAR" -> 12; case "QUARTER" -> 3; default -> 1; };
         LocalDate finalMonth = start.plusMonths(months - 1);
         return finalMonth.withDayOfMonth(finalMonth.lengthOfMonth());

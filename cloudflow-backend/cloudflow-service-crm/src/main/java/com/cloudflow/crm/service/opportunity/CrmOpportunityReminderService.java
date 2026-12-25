@@ -21,6 +21,7 @@ import com.cloudflow.crm.mapper.CrmOpportunityMapper;
 import com.cloudflow.crm.mapper.CrmSalesStageMapper;
 import com.cloudflow.crm.service.email.CrmEmailAccessService;
 import com.cloudflow.crm.service.impl.CrmRecordSupport;
+import com.cloudflow.crm.service.remote.CrmAuthSupportHelper;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
@@ -43,6 +44,7 @@ public class CrmOpportunityReminderService {
     private final CrmOpportunityMapper opportunities;
     private final CrmSalesStageService catalog;
     private final CrmEmailAccessService identities;
+    private final CrmAuthSupportHelper authSupport;
     private final OutboxEventMapper events;
     private final MessageSender messages;
     private final ObjectMapper json;
@@ -121,7 +123,7 @@ public class CrmOpportunityReminderService {
 
     private boolean recipientAvailable(CrmOpportunity opportunity) {
         try {
-            if (opportunity.getOwnerId() == null || !stages.recipientPermission(opportunity.getTenantId(), opportunity.getOwnerId())) return false;
+            if (opportunity.getOwnerId() == null || !authSupport.hasPermission(opportunity.getOwnerId(), "crm:opportunity:list")) return false;
             CrmEmailAccessService.Actor actor = identities.resolve(opportunity.getOwnerId());
             return opportunities.selectByIdWithDataScope(opportunity.getOpportunityId(), actor.scope("scope_dept_id", "scope_owner_id")) != null;
         } catch (CrmBusinessException unavailable) { return false; }

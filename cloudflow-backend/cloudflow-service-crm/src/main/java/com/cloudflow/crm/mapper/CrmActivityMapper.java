@@ -22,8 +22,11 @@ public interface CrmActivityMapper extends BaseMapper<CrmActivity> {
             @Param("userIds") List<Long> userIds);
     CrmActivity lockById(@Param("id") Long id);
     List<Long> selectPendingReminderActivities(@Param("now") LocalDateTime now);
-    int activeParticipantCount(@Param("tenantId") Long tenantId, @Param("userIds") List<Long> userIds);
     List<com.cloudflow.common.core.domain.ParticipantBusy> participantBusy(@Param("tenantId") Long tenantId,
             @Param("userIds") List<Long> userIds, @Param("viewerId") Long viewerId,
             @Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
+    List<CrmActivity> selectByCustomerId(@Param("customerId") Long customerId);
+    int migrateLeadActivitiesToCustomer(@Param("tenantId") Long tenantId, @Param("leadId") Long leadId,
+            @Param("customerId") Long customerId, @Param("customerName") String customerName,
+            @Param("opportunityId") Long opportunityId, @Param("updateBy") String updateBy);
 }

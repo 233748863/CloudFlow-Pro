@@ -27,6 +27,7 @@ public class CrmTargetList implements Serializable {
     private String sourceType;
     private String queryCondition;
     private Long ownerId;
+    private Long deptId;
     private String status;
     @TableField(fill = FieldFill.INSERT)
     private Integer deleted;

@@ -10,11 +10,12 @@ import com.cloudflow.crm.domain.CrmDealEvent;
 import com.cloudflow.crm.domain.CrmReceivable;
 import com.cloudflow.crm.mapper.CrmApprovalMapper;
 import com.cloudflow.crm.mapper.CrmReceivableMapper;
-import com.cloudflow.crm.mapper.CrmInvoiceReceiptMapper;
 import com.cloudflow.crm.service.ICrmCustomerService;
 import com.cloudflow.crm.service.receivable.CrmReceivableAccessService;
 import com.cloudflow.crm.service.receivable.CrmReceivableAmounts;
 import com.cloudflow.crm.service.receivable.CrmRefundService;
+import com.cloudflow.crm.service.remote.CrmOaSupportHelper;
+import com.cloudflow.crm.service.remote.RemoteOaCrmClient;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -35,7 +36,7 @@ public class CrmRefundApprovalHandler extends AbstractCrmApprovalHandler impleme
     private final CrmReceivableAccessService receivableAccess;
     private final CrmAuditTrail auditTrail;
     private final CrmRefundService refunds;
-    private final CrmInvoiceReceiptMapper invoices;
+    private final CrmOaSupportHelper oaSupport;
 
     public CrmRefundApprovalHandler(CrmApprovalMapper approvalMapper,
                                     ObjectMapper objectMapper,
@@ -44,14 +45,14 @@ public class CrmRefundApprovalHandler extends AbstractCrmApprovalHandler impleme
                                     CrmReceivableAccessService receivableAccess,
                                     CrmAuditTrail auditTrail,
                                     CrmRefundService refunds,
-                                    CrmInvoiceReceiptMapper invoices) {
+                                    CrmOaSupportHelper oaSupport) {
         super(approvalMapper, objectMapper);
         this.receivableMapper = receivableMapper;
         this.crmCustomerService = crmCustomerService;
         this.receivableAccess = receivableAccess;
         this.auditTrail = auditTrail;
         this.refunds = refunds;
-        this.invoices = invoices;
+        this.oaSupport = oaSupport;
     }
 
     @Override
@@ -82,7 +83,7 @@ public class CrmRefundApprovalHandler extends AbstractCrmApprovalHandler impleme
         CrmDealEvent reversal = refunds.applyRefund(receivable, approval, refundAmount);
         CrmReceivableAmounts.apply(receivable, received.subtract(refundAmount), receivable.getReceivedDate());
         if (receivable.getInvoiceId() != null) {
-            CrmInvoiceReceiptMapper.Invoice invoice = CrmRecordSupport.require(invoices.readInvoice(receivable.getInvoiceId(), receivable.getTenantId()), "退款计划的绑定发票无法核实");
+            RemoteOaCrmClient.InvoiceVO invoice = CrmRecordSupport.require(oaSupport.getInvoice(receivable.getInvoiceId()), "退款计划的绑定发票无法核实");
             receivable.setInvoiceStatus("VOID".equals(invoice.getStatus()) ? "VOID" : receivable.getReceivedAmount().signum() == 0 ? "BOUND"
                     : receivable.getReceivedAmount().compareTo(invoice.getGrossAmount()) >= 0 ? "WRITEOFF_FULL" : "WRITEOFF_PARTIAL");
         }

@@ -31,8 +31,6 @@ public class CrmCustomer implements Serializable {
     private String levelCode;
     private String source;
     private String customerTags;
-    @TableField(exist = false)
-    private String keyword;
     private Long ownerId;
     private String ownerName;
     private Long deptId;

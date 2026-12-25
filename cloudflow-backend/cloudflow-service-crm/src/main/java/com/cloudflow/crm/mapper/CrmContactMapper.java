@@ -11,4 +11,10 @@ public interface CrmContactMapper extends BaseMapper<CrmContact> {
             @org.apache.ibatis.annotations.Param("query") CrmContact query,
             @org.apache.ibatis.annotations.Param("dataScope") com.cloudflow.common.datascope.DataScope dataScope);
     java.util.List<CrmContact> selectAllByDataScope(@org.apache.ibatis.annotations.Param("dataScope") com.cloudflow.common.datascope.DataScope dataScope);
+
+    java.util.List<CrmContact> selectByCustomerId(@org.apache.ibatis.annotations.Param("tenantId") Long tenantId,
+                                                  @org.apache.ibatis.annotations.Param("customerId") Long customerId);
+
+    java.util.List<CrmContact> selectActiveByCustomerId(@org.apache.ibatis.annotations.Param("tenantId") Long tenantId,
+                                                        @org.apache.ibatis.annotations.Param("customerId") Long customerId);
 }

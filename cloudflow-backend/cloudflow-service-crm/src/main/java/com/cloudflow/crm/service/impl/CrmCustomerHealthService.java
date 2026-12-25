@@ -3,8 +3,8 @@ package com.cloudflow.crm.service.impl;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.crm.constant.CrmConstants;
+import com.cloudflow.crm.domain.CrmActivity;
 import com.cloudflow.crm.domain.CrmCustomer;
-import com.cloudflow.crm.domain.CrmFollowUp;
 import com.cloudflow.crm.domain.CrmReceivable;
 import com.cloudflow.crm.domain.CrmRenewal;
 import com.cloudflow.crm.domain.CrmServiceTicket;
@@ -23,14 +23,29 @@ import java.util.List;
 public class CrmCustomerHealthService {
     private final CrmCustomerMapper customerMapper;
 
-    /** 调用方完成客户访问校验后，复用其已加载的有效记录。 */
+    /**
+     * 纯只读健康度计算，供工作台 GET 视图调用，严禁产生任何写库副作用。
+     */
+    public List<CrmHealthReasonItemVO> evaluate(CrmCustomer customer, List<CrmActivity> activities,
+                                                List<CrmRenewal> renewals, List<CrmReceivable> receivables,
+                                                List<CrmServiceTicket> tickets) {
+        CrmHealthCalculator.HealthSnapshot snapshot = CrmHealthCalculator.calculate(
+                customer.getCustomerId(), activities, renewals, receivables, tickets, LocalDateTime.now());
+        customer.setHealthLevel(snapshot.level());
+        customer.setHealthReason(snapshot.summary());
+        customer.setLastFollowUpTime(snapshot.lastFollowUp());
+        customer.setNextFollowUpTime(snapshot.nextFollowUp());
+        return snapshot.reasons();
+    }
+
+    /** 调用方完成客户访问校验后，复用其已加载的有效记录并持久化健康度快照（仅写路径调用）。 */
     @Transactional(rollbackFor = Exception.class)
-    public List<CrmHealthReasonItemVO> refresh(CrmCustomer customer, List<CrmFollowUp> followUps,
-                                              List<CrmRenewal> renewals, List<CrmReceivable> receivables,
-                                              List<CrmServiceTicket> tickets) {
+    public List<CrmHealthReasonItemVO> refresh(CrmCustomer customer, List<CrmActivity> activities,
+                                               List<CrmRenewal> renewals, List<CrmReceivable> receivables,
+                                               List<CrmServiceTicket> tickets) {
         LocalDateTime now = LocalDateTime.now();
         CrmHealthCalculator.HealthSnapshot snapshot = CrmHealthCalculator.calculate(
-                customer.getCustomerId(), followUps, renewals, receivables, tickets, now);
+                customer.getCustomerId(), activities, renewals, receivables, tickets, now);
         String operator = StringUtils.hasText(UserContext.getUserName()) ? UserContext.getUserName() : "system";
         LambdaUpdateWrapper<CrmCustomer> update = new LambdaUpdateWrapper<CrmCustomer>()
                 .eq(CrmCustomer::getCustomerId, customer.getCustomerId())

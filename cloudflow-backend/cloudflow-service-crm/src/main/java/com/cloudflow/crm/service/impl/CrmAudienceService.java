@@ -25,6 +25,7 @@ public class CrmAudienceService {
     private final CrmCustomerMapper customers;
     private final CrmLeadMapper leads;
     private final CrmContactMapper contacts;
+    private final CrmAudienceMapper audienceMapper;
     private final CrmTerritoryService territories;
 
     public record Candidate(CrmTargetListMember member, Long territoryId, String industry, String segment, String level, Integer score,
@@ -58,6 +59,33 @@ public class CrmAudienceService {
                     contact.getContactName(), customer.getCustomerName()));
         }
         return result;
+    }
+
+    public List<CrmTargetListMember> query(CrmAudienceCondition condition) {
+        return query(condition,
+                DataScopeUtils.listScope("dept_id", "owner_id"),
+                DataScopeUtils.listScope("dept_id", "owner_id"),
+                DataScopeUtils.listScope("scope_dept_id", "scope_owner_id"));
+    }
+
+    public List<CrmTargetListMember> query(CrmAudienceCondition condition, DataScope customerScope,
+            DataScope leadScope, DataScope contactScope) {
+        validate(condition);
+        List<Long> territoryIds = null;
+        if (condition.getTerritoryId() != null) {
+            territoryIds = territories.list(condition.getTerritoryId()).stream()
+                    .map(CrmTerritory::getTerritoryId)
+                    .toList();
+            if (territoryIds.isEmpty()) {
+                return List.of();
+            }
+        }
+        return switch (condition.getMemberType()) {
+            case "CUSTOMER" -> audienceMapper.queryCustomers(condition, territoryIds, customerScope);
+            case "LEAD" -> audienceMapper.queryLeads(condition, territoryIds, leadScope);
+            case "CONTACT" -> audienceMapper.queryContacts(condition, territoryIds, contactScope);
+            default -> List.of();
+        };
     }
 
     public List<CrmTargetListMember> query(CrmAudienceCondition condition, List<Candidate> candidates) {

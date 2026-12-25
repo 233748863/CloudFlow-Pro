@@ -31,6 +31,7 @@ public class CrmCampaign implements Serializable {
     private LocalDate endDate;
     private Long ownerId;
     private String ownerName;
+    private Long deptId;
     private String description;
     @JsonFormat(shape = JsonFormat.Shape.STRING)
     private BigDecimal budget;

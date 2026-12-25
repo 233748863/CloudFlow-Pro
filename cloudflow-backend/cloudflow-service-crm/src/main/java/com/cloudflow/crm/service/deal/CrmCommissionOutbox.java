@@ -1,12 +1,10 @@
 package com.cloudflow.crm.service.deal;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.event.commission.CommissionEvents;
 import com.cloudflow.common.event.commission.CommissionEvents.Fact;
 import com.cloudflow.common.event.commission.CommissionEvents.Request;
 import com.cloudflow.common.event.outbox.OutboxEvent;
-import com.cloudflow.common.event.outbox.OutboxEventMapper;
 import com.cloudflow.common.event.outbox.OutboxPublisher;
 import com.cloudflow.crm.exception.CrmBusinessException;
 import com.cloudflow.crm.mapper.CrmCommissionMapper;
@@ -23,7 +21,6 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @RequiredArgsConstructor
 public class CrmCommissionOutbox {
     private final CrmCommissionMapper sources;
-    private final OutboxEventMapper events;
     private final OutboxPublisher publisher;
     private final ObjectMapper json;
 
@@ -39,9 +36,8 @@ public class CrmCommissionOutbox {
         String operation = periodId == null ? "RECOVERY" : "POST";
         if (periodId == null && source.originalAllocationId() == null) throw new CrmBusinessException("原到账提成必须选择工资周期");
         String fingerprint = CommissionEvents.fingerprint(source);
-        for (OutboxEvent stored : events.selectList(new LambdaQueryWrapper<OutboxEvent>()
-                .eq(OutboxEvent::getTenantId, source.tenantId()).eq(OutboxEvent::getAggregateType, CommissionEvents.CRM)
-                .eq(OutboxEvent::getAggregateId, allocationId).eq(OutboxEvent::getEventType, CommissionEvents.REQUEST))) {
+        for (OutboxEvent stored : sources.selectCommissionRequests(
+                source.tenantId(), CommissionEvents.CRM, allocationId, CommissionEvents.REQUEST)) {
             Request prior = CommissionEvents.request(stored, source.tenantId(), json);
             if (!fingerprint.equals(prior.factDigest())) throw new CrmBusinessException("原提成通知与冻结分配不一致");
             if (!operation.equals(prior.operation())) continue;

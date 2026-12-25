@@ -131,4 +131,63 @@
         WHERE t.opportunity_id = #{opportunityId}
           AND t.deleted = '0'
     </select>
+
+    <select id="countByCampaignId" resultType="long">
+        SELECT COUNT(1)
+        FROM crm_opportunity
+        WHERE tenant_id = #{tenantId}
+          AND campaign_id = #{campaignId}
+          AND deleted = 0
+    </select>
+
+    <select id="selectStalledByCustomerIds" resultType="com.cloudflow.crm.domain.CrmOpportunity">
+        SELECT *
+        FROM crm_opportunity
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND customer_id IN
+          <foreach collection="customerIds" item="customerId" open="(" separator="," close=")">
+              #{customerId}
+          </foreach>
+          AND stage NOT IN ('WON', 'LOST')
+          AND (
+              stage_changed_time &lt; #{threshold}
+              OR (stage_changed_time IS NULL AND update_time &lt; #{threshold})
+              OR (stage_changed_time IS NULL AND update_time IS NULL AND create_time &lt; #{threshold})
+          )
+        ORDER BY stage_changed_time ASC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectBoardByCustomerIds" resultType="com.cloudflow.crm.domain.CrmOpportunity">
+        SELECT *
+        FROM crm_opportunity
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND customer_id IN
+          <foreach collection="customerIds" item="customerId" open="(" separator="," close=")">
+              #{customerId}
+          </foreach>
+        ORDER BY expected_amount DESC, update_time DESC
+    </select>
+
+    <select id="selectOpenByOwnerId" resultType="com.cloudflow.crm.domain.CrmOpportunity">
+        SELECT *
+        FROM crm_opportunity
+        WHERE tenant_id = #{tenantId}
+          AND owner_id = #{ownerId}
+          AND deleted = 0
+          AND stage NOT IN ('WON', 'LOST')
+        ORDER BY opportunity_id ASC
+    </select>
+
+    <select id="selectStalledOpenByFollowUp" resultType="com.cloudflow.crm.domain.CrmOpportunity">
+        SELECT *
+        FROM crm_opportunity
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND status = 'OPEN'
+          AND stage NOT IN ('WON', 'LOST')
+          AND (latest_follow_up_time &lt; #{threshold} OR latest_follow_up_time IS NULL)
+    </select>
 </mapper>

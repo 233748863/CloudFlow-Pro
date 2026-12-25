@@ -20,7 +20,6 @@
     </sql>
     <select id="aggregate" resultType="com.cloudflow.crm.domain.vo.CrmPerformanceAggregateRow">
         WITH
-        <if test="basis == 'TEAM_V2'">
         selected_facts AS (
             SELECT fact.tenant_id, fact.event_id,
                 <choose><when test="dimension == 'OWNER'">allocation.sales_user_id</when><otherwise>allocation.dept_id</otherwise></choose> AS target_id,
@@ -42,7 +41,7 @@
                 AND ((fact.event_type = 'WON' AND fact.biz_type = 'OPPORTUNITY')
                     OR (fact.event_type = 'CONTRACT' AND fact.biz_type = 'CONTRACT')
                     OR (fact.event_type = 'RECEIPT' AND fact.biz_type = 'RECEIVABLE'))
-            AND fact.occurred_time IS NOT NULL
+                AND fact.occurred_time IS NOT NULL
             <if test="start != null">AND fact.occurred_time &gt;= #{start}</if>
             <if test="end != null">AND fact.occurred_time &lt;= #{end}</if>
             <include refid="scopeFilter"><property name="owner" value="allocation.sales_user_id"/><property name="department" value="allocation.dept_id"/></include>
@@ -51,13 +50,23 @@
         ),
         current_receivables AS (
             SELECT receivable.tenant_id, receivable.receivable_id, receivable.owner_id,
-                owner.dept_id AS owner_dept_id, receivable.outstanding_amount
+                customer.dept_id AS owner_dept_id, receivable.outstanding_amount
             FROM crm_receivable receivable
-            LEFT JOIN sys_user owner ON owner.tenant_id = receivable.tenant_id AND owner.user_id = receivable.owner_id
-            LEFT JOIN oa_contract contract ON contract.tenant_id = receivable.tenant_id AND contract.contract_id = receivable.contract_id
+            LEFT JOIN crm_customer customer ON customer.tenant_id = receivable.tenant_id
+                AND customer.customer_id = receivable.customer_id AND customer.deleted = 0
             WHERE receivable.tenant_id = #{scope.tenantId} AND receivable.deleted = 0
                 AND COALESCE(receivable.outstanding_amount, 0) &lt;&gt; 0
-                AND CASE WHEN receivable.contract_id IS NULL THEN 'CNY' ELSE contract.currency END = #{currency}
+                AND COALESCE(
+                    (SELECT ev.currency FROM crm_deal_event ev
+                     WHERE ev.tenant_id = receivable.tenant_id AND ev.biz_type = 'CONTRACT'
+                       AND ev.biz_id = receivable.contract_id
+                     ORDER BY ev.event_id DESC LIMIT 1),
+                    (SELECT ev2.currency FROM crm_deal_event ev2
+                     WHERE ev2.tenant_id = receivable.tenant_id AND ev2.biz_type = 'RECEIVABLE'
+                       AND ev2.biz_id = receivable.receivable_id
+                     ORDER BY ev2.event_id DESC LIMIT 1),
+                    'CNY'
+                ) = #{currency}
         ),
         current_members AS (
             SELECT receivable.tenant_id, receivable.receivable_id, receivable.outstanding_amount,
@@ -97,11 +106,11 @@
                     THEN 1 ELSE 0 END AS invalid_allocation_count
             FROM current_rounding rounded
         ),
-        </if>
         contributions AS (
-            <choose>
-            <when test="basis == 'TEAM_V2'">
-            SELECT fact.tenant_id, fact.target_id, fact.won_opportunity_count, fact.allocated_won_count, fact.won_amount, fact.contract_amount, fact.received_amount, fact.outstanding_amount, fact.baseline_won_amount, fact.baseline_contract_amount, fact.baseline_received_amount, fact.customer_count, fact.follow_up_count, fact.invalid_allocation_count
+            SELECT fact.tenant_id, fact.target_id, fact.won_opportunity_count, fact.allocated_won_count, fact.won_amount,
+                fact.contract_amount, fact.received_amount, fact.outstanding_amount, fact.baseline_won_amount,
+                fact.baseline_contract_amount, fact.baseline_received_amount, fact.customer_count, fact.follow_up_count,
+                fact.invalid_allocation_count
             FROM selected_facts fact
             UNION ALL
             SELECT allocation.tenant_id,
@@ -122,65 +131,6 @@
             WHERE allocation.tenant_id = #{scope.tenantId}
             <include refid="scopeFilter"><property name="owner" value="allocation.sales_user_id"/><property name="department" value="allocation.dept_id"/></include>
             <include refid="targetFilter"><property name="owner" value="allocation.sales_user_id"/><property name="department" value="allocation.dept_id"/></include>
-            </when>
-            <otherwise>
-            SELECT opportunity.tenant_id,
-                <choose><when test="dimension == 'OWNER'">opportunity.owner_id</when><otherwise>opportunity.dept_id</otherwise></choose> AS target_id,
-                1 AS won_opportunity_count,
-                1.0000 AS allocated_won_count,
-                COALESCE(opportunity.expected_amount, 0) AS won_amount,
-                COALESCE(opportunity.expected_amount, 0) AS contract_amount,
-                0 AS received_amount,
-                0 AS outstanding_amount,
-                0 AS baseline_won_amount,
-                0 AS baseline_contract_amount,
-                0 AS baseline_received_amount,
-                0 AS customer_count,
-                0 AS follow_up_count,
-                0 AS invalid_allocation_count
-            FROM crm_opportunity opportunity
-            WHERE opportunity.tenant_id = #{scope.tenantId} AND opportunity.deleted = 0
-                AND opportunity.stage = 'WON' AND #{currency} = 'CNY'
-            AND COALESCE(opportunity.stage_changed_time, opportunity.update_time, opportunity.create_time) IS NOT NULL
-            <if test="start != null">AND COALESCE(opportunity.stage_changed_time, opportunity.update_time, opportunity.create_time) &gt;= #{start}</if>
-            <if test="end != null">AND COALESCE(opportunity.stage_changed_time, opportunity.update_time, opportunity.create_time) &lt;= #{end}</if>
-            <include refid="scopeFilter"><property name="owner" value="opportunity.owner_id"/><property name="department" value="opportunity.dept_id"/></include>
-            <include refid="targetFilter"><property name="owner" value="opportunity.owner_id"/><property name="department" value="opportunity.dept_id"/></include>
-            UNION ALL
-            SELECT receivable.tenant_id,
-                <choose><when test="dimension == 'OWNER'">receivable.owner_id</when><otherwise>customer.dept_id</otherwise></choose> AS target_id,
-                0 AS won_opportunity_count,
-                0 AS allocated_won_count,
-                0 AS won_amount,
-                0 AS contract_amount,
-                COALESCE(receivable.received_amount, 0) AS received_amount,
-                COALESCE(receivable.outstanding_amount, 0) AS outstanding_amount,
-                0 AS baseline_won_amount,
-                0 AS baseline_contract_amount,
-                0 AS baseline_received_amount,
-                0 AS customer_count,
-                0 AS follow_up_count,
-                0 AS invalid_allocation_count
-            FROM crm_receivable receivable
-            LEFT JOIN crm_customer customer ON customer.tenant_id = receivable.tenant_id AND customer.customer_id = receivable.customer_id AND customer.deleted = 0
-            LEFT JOIN oa_contract contract ON contract.tenant_id = receivable.tenant_id AND contract.contract_id = receivable.contract_id
-            WHERE receivable.tenant_id = #{scope.tenantId} AND receivable.deleted = 0
-                AND CASE WHEN receivable.contract_id IS NULL THEN 'CNY' ELSE contract.currency END = #{currency}
-                AND CASE
-                    WHEN COALESCE(receivable.received_amount, 0) &gt; 0 THEN
-                        CASE WHEN 1 = 1 AND receivable.received_date IS NOT NULL
-            <if test="start != null">AND receivable.received_date &gt;= #{start}</if>
-            <if test="end != null">AND receivable.received_date &lt;= #{end}</if> THEN 1 ELSE 0 END
-                    WHEN COALESCE(receivable.received_amount, 0) = 0 AND COALESCE(receivable.outstanding_amount, 0) &gt; 0 THEN
-                        CASE WHEN 1 = 1 AND COALESCE(receivable.update_time, receivable.create_time) IS NOT NULL
-            <if test="start != null">AND COALESCE(receivable.update_time, receivable.create_time) &gt;= #{start}</if>
-            <if test="end != null">AND COALESCE(receivable.update_time, receivable.create_time) &lt;= #{end}</if> THEN 1 ELSE 0 END
-                    ELSE 1
-                END = 1
-            <include refid="scopeFilter"><property name="owner" value="receivable.owner_id"/><property name="department" value="customer.dept_id"/></include>
-            <include refid="targetFilter"><property name="owner" value="receivable.owner_id"/><property name="department" value="customer.dept_id"/></include>
-            </otherwise>
-            </choose>
             UNION ALL
             SELECT customer.tenant_id,
                 <choose><when test="dimension == 'OWNER'">customer.owner_id</when><otherwise>customer.dept_id</otherwise></choose> AS target_id,
@@ -201,8 +151,8 @@
             <include refid="scopeFilter"><property name="owner" value="customer.owner_id"/><property name="department" value="customer.dept_id"/></include>
             <include refid="targetFilter"><property name="owner" value="customer.owner_id"/><property name="department" value="customer.dept_id"/></include>
             UNION ALL
-            SELECT followup.tenant_id,
-                <choose><when test="dimension == 'OWNER'">followup.owner_id</when><otherwise>customer.dept_id</otherwise></choose> AS target_id,
+            SELECT activity.tenant_id,
+                <choose><when test="dimension == 'OWNER'">activity.owner_id</when><otherwise>COALESCE(activity.dept_id, customer.dept_id)</otherwise></choose> AS target_id,
                 0 AS won_opportunity_count,
                 0 AS allocated_won_count,
                 0 AS won_amount,
@@ -215,14 +165,15 @@
                 0 AS customer_count,
                 1 AS follow_up_count,
                 0 AS invalid_allocation_count
-            FROM crm_follow_up followup
-            LEFT JOIN crm_customer customer ON customer.tenant_id = followup.tenant_id AND customer.customer_id = followup.customer_id AND customer.deleted = 0
-            WHERE followup.tenant_id = #{scope.tenantId} AND followup.deleted = 0
-            AND COALESCE(followup.follow_up_time, followup.create_time) IS NOT NULL
-            <if test="start != null">AND COALESCE(followup.follow_up_time, followup.create_time) &gt;= #{start}</if>
-            <if test="end != null">AND COALESCE(followup.follow_up_time, followup.create_time) &lt;= #{end}</if>
-            <include refid="scopeFilter"><property name="owner" value="followup.owner_id"/><property name="department" value="customer.dept_id"/></include>
-            <include refid="targetFilter"><property name="owner" value="followup.owner_id"/><property name="department" value="customer.dept_id"/></include>
+            FROM crm_activity activity
+            LEFT JOIN crm_customer customer ON customer.tenant_id = activity.tenant_id
+                AND customer.customer_id = activity.customer_id AND customer.deleted = 0
+            WHERE activity.tenant_id = #{scope.tenantId} AND activity.deleted = 0
+                AND COALESCE(activity.complete_time, activity.start_time, activity.create_time) IS NOT NULL
+            <if test="start != null">AND COALESCE(activity.complete_time, activity.start_time, activity.create_time) &gt;= #{start}</if>
+            <if test="end != null">AND COALESCE(activity.complete_time, activity.start_time, activity.create_time) &lt;= #{end}</if>
+            <include refid="scopeFilter"><property name="owner" value="activity.owner_id"/><property name="department" value="COALESCE(activity.dept_id, customer.dept_id)"/></include>
+            <include refid="targetFilter"><property name="owner" value="activity.owner_id"/><property name="department" value="COALESCE(activity.dept_id, customer.dept_id)"/></include>
         ),
         summary AS (
             SELECT contribution.tenant_id, contribution.target_id,
@@ -243,10 +194,7 @@
             GROUP BY contribution.tenant_id, contribution.target_id
         )
         SELECT metric.target_id,
-            <choose>
-                <when test="dimension == 'OWNER'">COALESCE(NULLIF(owner.nick_name, ''), NULLIF(owner.user_name, ''), CONCAT('#', metric.target_id))</when>
-                <otherwise>COALESCE(NULLIF(department.dept_name, ''), CONCAT('#', metric.target_id))</otherwise>
-            </choose> AS target_name,
+            CONCAT('#', metric.target_id) AS target_name,
             metric.won_opportunity_count,
             metric.allocated_won_count,
             metric.won_amount,
@@ -260,14 +208,6 @@
             metric.follow_up_count,
             MAX(metric.invalid_allocation_count) OVER () AS invalid_allocation_count
         FROM summary metric
-        <choose>
-            <when test="dimension == 'OWNER'">
-                LEFT JOIN sys_user owner ON owner.tenant_id = metric.tenant_id AND owner.user_id = metric.target_id
-            </when>
-            <otherwise>
-                LEFT JOIN sys_dept department ON department.tenant_id = metric.tenant_id AND department.dept_id = metric.target_id
-            </otherwise>
-        </choose>
         WHERE metric.tenant_id = #{scope.tenantId}
         <choose>
             <when test="limit != null">ORDER BY metric.received_amount DESC, metric.target_id ASC LIMIT #{limit}</when>

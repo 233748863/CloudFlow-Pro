@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.extension.service.IService;
 import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.crm.domain.CrmCustomer;
+import com.cloudflow.crm.domain.dto.CrmCustomerQueryDTO;
 
 /**
  * 客户域服务，仅负责 CrmCustomer 本身的 CRUD 与健康度刷新。
@@ -13,7 +14,7 @@ import com.cloudflow.crm.domain.CrmCustomer;
  */
 public interface ICrmCustomerService extends IService<CrmCustomer> {
 
-    PageResult<CrmCustomer> queryPage(CrmCustomer query, PageQuery pageQuery);
+    PageResult<CrmCustomer> queryPage(CrmCustomerQueryDTO query, PageQuery pageQuery);
 
     CrmCustomer getAccessibleCustomer(Long customerId);
 

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.crm.mapper.CrmOpportunityItemMapper">
+
+    <sql id="Base_Column_List">
+        item_id, tenant_id, opportunity_id, sort_no, product_id, product_no, product_name,
+        spec, unit, quantity, unit_price, discount_rate, tax_rate, line_amount, tax_amount,
+        remark, deleted, create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectByOpportunityId" resultType="com.cloudflow.crm.domain.CrmOpportunityItem">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_opportunity_item
+        WHERE tenant_id = #{tenantId}
+          AND opportunity_id = #{opportunityId}
+          AND deleted = 0
+        ORDER BY sort_no ASC, item_id ASC
+    </select>
+
+    <update id="softDeleteByOpportunityId">
+        UPDATE crm_opportunity_item
+        SET deleted = 1, update_by = #{updateBy}, update_time = NOW()
+        WHERE tenant_id = #{tenantId}
+          AND opportunity_id = #{opportunityId}
+          AND deleted = 0
+    </update>
+</mapper>

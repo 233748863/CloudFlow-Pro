@@ -1,6 +1,5 @@
 package com.cloudflow.crm.service.email.archive;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
@@ -25,7 +24,9 @@ import com.cloudflow.crm.mapper.CrmContactMapper;
 import com.cloudflow.crm.mapper.CrmEmailRecordMapper;
 import com.cloudflow.crm.service.email.CrmEmailSecurity;
 import com.cloudflow.crm.service.impl.CrmRecordSupport;
+import com.cloudflow.crm.service.remote.CrmAuthSupportHelper;
 import com.cloudflow.crm.service.remote.CrmMessageDeliveryClient;
+import com.cloudflow.crm.service.remote.RemoteAuthCrmClient;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -45,8 +46,10 @@ import org.springframework.web.multipart.MultipartFile;
 @RequiredArgsConstructor
 public class CrmEmailArchiveService {
     public static final String BUSINESS_TYPE = "CRM_EMAIL_ARCHIVE";
+    public static final String DIRECT_TEMPLATE_CODE = "CRM_EMAIL_DIRECT";
     private final CrmEmailRecordMapper records;
     private final CrmContactMapper contacts;
+    private final CrmAuthSupportHelper authSupport;
     private final CrmEmailArchiveAccess access;
     private final CrmEmailArchiveContent content;
     private final CrmEmailArchiveFiles files;
@@ -75,9 +78,8 @@ public class CrmEmailArchiveService {
         CrmEmailArchiveAccess.Actor actor = access.current("crm:email:list");
         CrmEmailArchiveAccess.Business business = access.business(actor, bizType, bizId);
         List<ContactChoice> choices = new ArrayList<>();
-        for (CrmContact contact : contacts.selectList(new LambdaQueryWrapper<CrmContact>().eq(CrmContact::getTenantId, CrmRecordSupport.tenantId())
-                .eq(CrmContact::getCustomerId, business.customer().getCustomerId()).eq(CrmContact::getStatus, "ACTIVE")
-                .eq(CrmContact::getDeleted, 0).orderByDesc(CrmContact::getPrimaryFlag).orderByAsc(CrmContact::getContactId))) {
+        for (CrmContact contact : contacts.selectActiveByCustomerId(
+                CrmRecordSupport.tenantId(), business.customer().getCustomerId())) {
             try { choices.add(new ContactChoice(contact.getContactId(), contact.getContactName(), CrmEmailSecurity.maskAddress(contact.getEmail()))); }
             catch (CrmBusinessException invalidAddress) { }
         }
@@ -123,13 +125,30 @@ public class CrmEmailArchiveService {
     public Outcome send(CrmEmailRequest request) {
         CrmEmailRecord saved = persist(request, false);
         if (!"DRAFT".equals(saved.getSendStatus())) return outcome(saved, "ALREADY_ACCEPTED", "该操作已登记；请查看真实投递状态，勿重复发送");
-        MessageEmailTemplate template;
-        try {
-            template = template(request.templateCode());
-            content.template(template);
-            if (!template.ready()) return outcome(saved, "CHANNEL_NOT_CONFIGURED", "邮件渠道未配置或停用，未发送邮件；草稿已保留");
-            CrmEmailSecurity.address(template.fromAddress());
-        } catch (CrmBusinessException invalid) { return outcome(saved, "CHANNEL_NOT_CONFIGURED", invalid.getMessage() + "；邮件未发送，草稿已保留"); }
+        String sendTemplateCode;
+        String fromAddress;
+        if (request.templateCode() != null && !request.templateCode().isBlank()) {
+            try {
+                MessageEmailTemplate template = template(request.templateCode());
+                content.template(template);
+                if (!template.ready()) return outcome(saved, "CHANNEL_NOT_CONFIGURED", "邮件渠道未配置或停用，未发送邮件；草稿已保留");
+                fromAddress = CrmEmailSecurity.address(template.fromAddress());
+                sendTemplateCode = template.templateCode();
+            } catch (CrmBusinessException invalid) {
+                return outcome(saved, "CHANNEL_NOT_CONFIGURED", invalid.getMessage() + "；邮件未发送，草稿已保留");
+            }
+        } else {
+            MessageEmailTemplate defaultTemplate = findDefaultReadyTemplate();
+            if (defaultTemplate != null) {
+                fromAddress = CrmEmailSecurity.address(defaultTemplate.fromAddress());
+                sendTemplateCode = defaultTemplate.templateCode();
+            } else {
+                fromAddress = null;
+                sendTemplateCode = DIRECT_TEMPLATE_CODE;
+            }
+        }
+        final String resolvedTemplateCode = sendTemplateCode;
+        final String resolvedFromAddress = fromAddress;
         try {
             return transactions.execute(status -> {
                 CrmEmailRecord record = records.lockById(CrmRecordSupport.tenantId(), saved.getEmailId());
@@ -139,12 +158,16 @@ public class CrmEmailArchiveService {
                 if (!sameContent(saved, record)) throw new CrmBusinessException("草稿已被修改，请重新打开后发送");
                 if (!"DRAFT".equals(record.getSendStatus())) return outcome(record, "ALREADY_ACCEPTED", "该操作已登记；请查看真实投递状态");
                 CrmEmailArchiveAccess.Business business = access.business(actor, record.getBizType(), record.getBizId());
-                CrmContact contact = access.contact(business, record.getContactId(), true);
-                if (!record.getToAddresses().equals(List.of(CrmEmailSecurity.address(contact.getEmail())))) throw new CrmBusinessException("联系人邮箱已变化，请重新核对草稿");
+                if (record.getContactId() != null) {
+                    access.contact(business, record.getContactId(), false);
+                }
+                if (record.getToAddresses() == null || record.getToAddresses().isEmpty()) {
+                    throw new CrmBusinessException("请填写至少一个收件邮箱");
+                }
                 files.attachments(record.getBizType(), record.getBizId(), record.getSenderUserId(), record.getAttachmentFileIds());
-                record.setFromAddress(CrmEmailSecurity.address(template.fromAddress()));
+                record.setFromAddress(resolvedFromAddress);
                 CrmEmailArchiveTracking.Pixel pixel = tracking.issue(record);
-                sender.send(message(record, template.templateCode(), pixel));
+                sender.send(message(record, resolvedTemplateCode, pixel));
                 record.setSendStatus("QUEUED"); CrmRecordSupport.touch(record); CrmRecordSupport.saved(records.updateById(record));
                 return outcome(record, "QUEUED", "邮件已排队，尚未确认发送；真实结果将自动回写归档");
             });
@@ -183,9 +206,13 @@ public class CrmEmailArchiveService {
 
     private CrmEmailRecord persistLocked(CrmEmailRequest request, boolean inbound) {
         CrmEmailArchiveAccess.Actor actor = access.current(inbound ? "crm:email:archive" : "crm:email:send");
-        CrmRecordSupport.require(records.lockOperator(CrmRecordSupport.tenantId(), actor.identity().userId()), "邮件操作人已失效");
+        RemoteAuthCrmClient.UserInfo operator = authSupport.getUserInfo(actor.identity().userId());
+        if (operator == null || !"0".equals(operator.getStatus())) {
+            throw new CrmBusinessException("邮件操作人已失效");
+        }
         CrmEmailArchiveAccess.Business business = access.business(actor, request.bizType(), request.bizId());
-        CrmContact contact = access.contact(business, request.contactId(), !inbound);
+        boolean hasExplicitTo = request.toAddresses() != null && !request.toAddresses().isEmpty();
+        CrmContact contact = access.contact(business, request.contactId(), !inbound && !hasExplicitTo);
         CrmEmailArchiveContent.Body body = inbound ? CrmEmailArchiveContent.clean(request.content()) : content.render(request.content(), business, contact);
         if (body.summary().isBlank()) throw new CrmBusinessException("邮件正文净化后为空");
         CrmEmailRecord candidate = new CrmEmailRecord();
@@ -203,11 +230,18 @@ public class CrmEmailArchiveService {
             candidate.setToAddresses(addresses(request.toAddresses(), true)); candidate.setCcAddresses(addresses(request.ccAddresses(), false));
             if (candidate.getCcAddresses().stream().anyMatch(candidate.getToAddresses()::contains)) throw new CrmBusinessException("收件和抄送邮箱不能重复");
         } else {
-            candidate.setToAddresses(List.of(CrmEmailSecurity.address(contact.getEmail()))); candidate.setCcAddresses(List.of());
-            if (request.fromAddress() != null && !request.fromAddress().isBlank() || request.ccAddresses() != null && !request.ccAddresses().isEmpty()
-                    || request.toAddresses() != null && !request.toAddresses().isEmpty() && !addresses(request.toAddresses(), true).equals(candidate.getToAddresses())) {
-                throw new CrmBusinessException("发件地址由消息中心确定，业务邮件发送至所选客户联系人");
+            if (request.fromAddress() != null && !request.fromAddress().isBlank()) {
+                throw new CrmBusinessException("发件地址由消息中心确定，不允许手工指定");
             }
+            List<String> toList = hasExplicitTo
+                    ? addresses(request.toAddresses(), true)
+                    : List.of(CrmEmailSecurity.address(contact.getEmail()));
+            List<String> ccList = addresses(request.ccAddresses(), false);
+            if (ccList.stream().anyMatch(toList::contains)) {
+                throw new CrmBusinessException("收件和抄送邮箱不能重复");
+            }
+            candidate.setToAddresses(toList);
+            candidate.setCcAddresses(ccList);
         }
         CrmEmailRecord existing = records.lockByOperation(CrmRecordSupport.tenantId(), request.requestKey());
         if (existing != null) {
@@ -232,6 +266,27 @@ public class CrmEmailArchiveService {
         return records.selectById(candidate.getEmailId());
     }
 
+    private MessageEmailTemplate findDefaultReadyTemplate() {
+        try {
+            R<List<MessageEmailTemplateChoice>> response = messages.templates();
+            if (response == null || !response.isSuccess() || response.getData() == null) {
+                return null;
+            }
+            for (MessageEmailTemplateChoice choice : response.getData()) {
+                R<MessageEmailTemplate> templateResponse = messages.template(choice.templateCode());
+                if (templateResponse != null && templateResponse.isSuccess() && templateResponse.getData() != null
+                        && templateResponse.getData().ready()
+                        && templateResponse.getData().fromAddress() != null
+                        && !templateResponse.getData().fromAddress().isBlank()) {
+                    return templateResponse.getData();
+                }
+            }
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+        return null;
+    }
+
     private MessageEmailTemplate template(String code) {
         if (code == null || !code.matches("[A-Za-z0-9_-]{1,100}")) throw new CrmBusinessException("CHANNEL_NOT_CONFIGURED: 请先选择可用的客户业务邮件模板");
         try {
@@ -253,11 +308,27 @@ public class CrmEmailArchiveService {
 
     public static MessageSendRequest message(CrmEmailRecord record, String templateCode, CrmEmailArchiveTracking.Pixel pixel) {
         Map<String, Object> params = new LinkedHashMap<>();
-        params.put("mailFromAddress", record.getFromAddress());
+        if (record.getFromAddress() != null && !record.getFromAddress().isBlank()) {
+            params.put("mailFromAddress", record.getFromAddress());
+        }
         params.put("attachmentIds", record.getAttachmentFileIds());
+        if (record.getCcAddresses() != null && !record.getCcAddresses().isEmpty()) {
+            params.put("ccAddresses", record.getCcAddresses());
+        }
         if (pixel != null) { params.put("archiveOpenToken", pixel.token()); params.put("archiveOpenOrigin", pixel.origin()); }
+        List<MessageReceiver> receivers = new ArrayList<>();
+        if (record.getToAddresses() != null) {
+            for (String toAddress : record.getToAddresses()) {
+                receivers.add(MessageReceiver.ofAddress("EMAIL", toAddress));
+            }
+        }
+        if (record.getCcAddresses() != null) {
+            for (String ccAddress : record.getCcAddresses()) {
+                receivers.add(MessageReceiver.ofAddress("EMAIL", ccAddress));
+            }
+        }
         return MessageSendRequest.builder().templateCode(templateCode).channelTypes(List.of(MessageChannelType.EMAIL))
-                .receivers(List.of(MessageReceiver.ofAddress("EMAIL", record.getToAddresses().get(0)))).params(params)
+                .receivers(List.copyOf(receivers)).params(params)
                 .category(MessageCategory.BIZ_REMINDER).bizType(BUSINESS_TYPE).bizId(String.valueOf(record.getEmailId()))
                 .traceId(BUSINESS_TYPE + ":" + record.getTenantId() + ":" + record.getEmailId())
                 .deduplicationKey(BUSINESS_TYPE + ":" + record.getTenantId() + ":" + MessagePayloadCodec.hash(record.getOperationKey()))
@@ -269,7 +340,7 @@ public class CrmEmailArchiveService {
             if (required) throw new CrmBusinessException("请填写至少一个收件邮箱");
             return List.of();
         }
-        if (values.size() > 50) throw new CrmBusinessException("手工归档每组邮箱最多50个");
+        if (values.size() > 50) throw new CrmBusinessException("每组邮箱最多50个");
         List<String> addresses = values.stream().map(CrmEmailSecurity::address).toList();
         if (new LinkedHashSet<>(addresses).size() != addresses.size()) throw new CrmBusinessException("邮箱不能重复");
         return addresses;

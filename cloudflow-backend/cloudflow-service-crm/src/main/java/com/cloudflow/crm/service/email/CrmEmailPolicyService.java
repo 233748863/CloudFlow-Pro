@@ -1,18 +1,28 @@
 package com.cloudflow.crm.service.email;
 
 import com.cloudflow.crm.exception.CrmBusinessException;
-import com.cloudflow.crm.mapper.CrmEmailPolicyMapper;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.Map;
-import java.util.Set;
+import com.cloudflow.crm.service.remote.CrmAuthSupportHelper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
 public class CrmEmailPolicyService {
-    private final CrmEmailPolicyMapper mapper;
+    private static final List<String> CONFIG_KEYS = List.of(
+            "crm.email.sendingEnabled",
+            "crm.email.trackingEnabled",
+            "crm.email.publicOrigin",
+            "crm.email.allowedHosts",
+            "crm.email.confirmationThreshold"
+    );
+
+    private final CrmAuthSupportHelper authSupport;
 
     public record Policy(boolean sendingEnabled, boolean trackingEnabled, String publicOrigin,
             Set<String> allowedHosts, int confirmationThreshold, String reason) {
@@ -28,9 +38,11 @@ public class CrmEmailPolicyService {
     public Policy get(Long tenantId) {
         if (tenantId == null || tenantId <= 0) throw new CrmBusinessException("邮件配置缺少租户身份");
         Map<String, String> settings = new LinkedHashMap<>();
-        for (Map<String, String> row : mapper.configuration(tenantId)) {
-            if (row.get("configKey") == null || row.get("configValue") == null) throw new CrmBusinessException("邮件配置无效");
-            if (settings.putIfAbsent(row.get("configKey"), row.get("configValue")) != null) throw new CrmBusinessException("邮件配置重复");
+        for (String key : CONFIG_KEYS) {
+            String value = authSupport.getConfig(key);
+            if (value != null) {
+                settings.put(key, value);
+            }
         }
         return parse(settings);
     }

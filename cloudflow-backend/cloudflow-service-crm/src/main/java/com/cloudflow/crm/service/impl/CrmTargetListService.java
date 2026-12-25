@@ -10,6 +10,7 @@ import com.cloudflow.common.datascope.DataScopeUtils;
 import com.cloudflow.crm.domain.*;
 import com.cloudflow.crm.domain.dto.CrmAudienceCondition;
 import com.cloudflow.crm.domain.dto.CrmTargetListRequest;
+import com.cloudflow.crm.domain.vo.HrEmployeeSummaryVO;
 import com.cloudflow.crm.mapper.*;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -39,7 +40,7 @@ public class CrmTargetListService {
 
     public Map<String, Object> detail(Long id) {
         CrmTargetList list = accessible(id);
-        List<CrmTargetListMember> current = currentMembers(list, audience.candidates());
+        List<CrmTargetListMember> current = currentMembers(list);
         return Map.of("list", list, "members", current.stream().map(CrmAudienceService::masked).toList(), "visibleMemberCount", current.size());
     }
 
@@ -56,20 +57,24 @@ public class CrmTargetListService {
         list.setStatus(CrmRecordSupport.code(list.getStatus(), "ACTIVE", Set.of("ACTIVE", "INACTIVE"), "名单状态"));
         Long ownerId = list.getOwnerId() == null ? previous == null ? UserContext.getUserId() : previous.getOwnerId() : list.getOwnerId();
         if (!Objects.equals(ownerId, previous == null ? UserContext.getUserId() : previous.getOwnerId()) && !StpUtil.hasPermission("crm:target-list:assign")) throw new CrmBusinessException("无权调整名单负责人");
-        if (!Objects.equals(ownerId, UserContext.getUserId())) references.user(ownerId);
         list.setOwnerId(CrmRecordSupport.require(ownerId, "负责人不能为空"));
-        List<CrmAudienceService.Candidate> candidates = audience.candidates();
+        if (Objects.equals(ownerId, UserContext.getUserId())) {
+            list.setDeptId(UserContext.getDeptId());
+        } else {
+            HrEmployeeSummaryVO owner = references.user(ownerId);
+            list.setDeptId(owner.getDeptId());
+        }
         List<CrmTargetListMember> current;
         if ("QUERY".equals(list.getSourceType())) {
             CrmAudienceCondition condition = request.getCondition() == null ? condition(list.getQueryCondition()) : request.getCondition();
-            current = audience.query(condition, candidates);
+            current = audience.query(condition);
             try { list.setQueryCondition(json.writeValueAsString(condition)); } catch (Exception exception) { throw new CrmBusinessException("名单条件保存失败", exception); }
         } else {
             list.setQueryCondition(null);
             List<CrmTargetListMember> requested = request.getMembers() == null ? previous == null ? List.of()
                     : members.selectList(new LambdaQueryWrapper<CrmTargetListMember>().eq(CrmTargetListMember::getListId, list.getListId()).eq(CrmTargetListMember::getDeleted, 0)) : request.getMembers();
             if (requested.size() > 10000) throw new CrmBusinessException("单个手工名单最多10000名成员");
-            Map<String, CrmTargetListMember> index = audience.index(candidates);
+            Map<String, CrmTargetListMember> index = audience.index(audience.candidates());
             current = requested.stream().map(member -> CrmRecordSupport.require(index.get(CrmAudienceService.key(member)), "名单成员不存在或无权访问"))
                     .collect(java.util.stream.Collectors.toMap(CrmAudienceService::key, member -> member, (first, second) -> first, java.util.LinkedHashMap::new)).values().stream().toList();
         }
@@ -77,6 +82,13 @@ public class CrmTargetListService {
         if (previous == null) mapper.insert(list); else CrmRecordSupport.saved(mapper.updateById(list));
         persistMembers(list.getListId(), current);
         return list;
+    }
+
+    public List<CrmTargetListMember> currentMembers(CrmTargetList list) {
+        if ("QUERY".equals(list.getSourceType())) {
+            return audience.query(condition(list.getQueryCondition()));
+        }
+        return currentMembers(list, audience.candidates());
     }
 
     public List<CrmTargetListMember> currentMembers(CrmTargetList list, List<CrmAudienceService.Candidate> candidates) {
@@ -90,7 +102,7 @@ public class CrmTargetListService {
     @Transactional(rollbackFor = Exception.class)
     public CrmTargetList refresh(Long id) {
         accessible(id); CrmTargetList list = mapper.lockById(id); assertWritable(list);
-        List<CrmTargetListMember> current = currentMembers(list, audience.candidates());
+        List<CrmTargetListMember> current = currentMembers(list);
         if ("QUERY".equals(list.getSourceType())) persistMembers(id, current);
         list.setMemberCount(current.size()); list.setOptedOutCount((int) current.stream().filter(member -> Integer.valueOf(1).equals(member.getOptedOutFlag())).count());
         CrmRecordSupport.touch(list); CrmRecordSupport.saved(mapper.updateById(list)); return list;
@@ -107,7 +119,7 @@ public class CrmTargetListService {
     @Audit(name = "导出CRM营销名单", highRisk = true)
     @Transactional(rollbackFor = Exception.class)
     public byte[] export(Long id) {
-        List<CrmTargetListMember> current = currentMembers(accessible(id), audience.candidates());
+        List<CrmTargetListMember> current = currentMembers(accessible(id));
         StringBuilder csv = new StringBuilder("\uFEFF类型,对象ID,名称,邮箱,电话,退订\r\n");
         for (CrmTargetListMember member : current.stream().map(CrmAudienceService::masked).toList()) csv.append(csvCell(member.getMemberType())).append(',').append(member.getMemberRefId()).append(',')
                 .append(csvCell(member.getMemberName())).append(',').append(csvCell(member.getEmail())).append(',').append(csvCell(member.getPhone())).append(',')

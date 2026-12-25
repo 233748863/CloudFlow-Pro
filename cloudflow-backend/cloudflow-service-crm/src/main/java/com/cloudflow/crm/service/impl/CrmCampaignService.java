@@ -11,6 +11,7 @@ import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.common.datascope.DataScopeUtils;
 import com.cloudflow.crm.domain.*;
 import com.cloudflow.crm.domain.dto.CrmCampaignRequest;
+import com.cloudflow.crm.domain.vo.HrEmployeeSummaryVO;
 import com.cloudflow.crm.mapper.*;
 import com.cloudflow.crm.service.email.CrmEmailAccessService;
 import com.cloudflow.crm.service.email.CrmEmailAudienceService;
@@ -72,7 +73,14 @@ public class CrmCampaignService {
         Long ownerId = campaign.getOwnerId() == null ? previous == null ? UserContext.getUserId() : previous.getOwnerId() : campaign.getOwnerId();
         if (!Objects.equals(ownerId, previous == null ? UserContext.getUserId() : previous.getOwnerId()) && !StpUtil.hasPermission("crm:campaign:assign")) throw new CrmBusinessException("无权调整营销负责人");
         campaign.setOwnerId(CrmRecordSupport.require(ownerId, "营销负责人不能为空"));
-        campaign.setOwnerName(Objects.equals(ownerId, UserContext.getUserId()) ? CrmRecordSupport.userName() : references.user(ownerId).getEmployeeName());
+        if (Objects.equals(ownerId, UserContext.getUserId())) {
+            campaign.setOwnerName(CrmRecordSupport.userName());
+            campaign.setDeptId(UserContext.getDeptId());
+        } else {
+            HrEmployeeSummaryVO owner = references.user(ownerId);
+            campaign.setOwnerName(owner.getEmployeeName());
+            campaign.setDeptId(owner.getDeptId());
+        }
         BeanWrapper target = new BeanWrapperImpl(campaign);
         BeanWrapper original = previous == null ? null : new BeanWrapperImpl(previous);
         for (String field : List.of("sentCount", "deliveredCount", "openedCount", "clickedCount", "bouncedCount", "unsubscribedCount", "leadCreatedCount", "opportunityCreatedCount", "wonOpportunityCount")) {
@@ -116,8 +124,11 @@ public class CrmCampaignService {
         if (mailTasks.selectCount(new LambdaQueryWrapper<CrmMassEmail>().eq(CrmMassEmail::getCampaignId, id).eq(CrmMassEmail::getDeleted, 0)) > 0) {
             throw new CrmBusinessException("活动已有邮件任务，请保留投递与退订记录并取消活动");
         }
-        if (leads.selectCount(new LambdaQueryWrapper<CrmLead>().eq(CrmLead::getCampaignId, id).eq(CrmLead::getDeleted, 0)) > 0
-                || opportunities.selectCount(new LambdaQueryWrapper<CrmOpportunity>().eq(CrmOpportunity::getCampaignId, id).eq(CrmOpportunity::getDeleted, 0)) > 0) throw new CrmBusinessException("活动已有来源记录，须保留归因链路，请取消活动");
+        Long tenantId = CrmRecordSupport.tenantId();
+        if (leads.countByCampaignId(tenantId, id) > 0
+                || opportunities.countByCampaignId(tenantId, id) > 0) {
+            throw new CrmBusinessException("活动已有来源记录，须保留归因链路，请取消活动");
+        }
         relations.deactivateChildren(id); CrmRecordSupport.saved(mapper.deleteById(id));
     }
 

@@ -18,4 +18,21 @@
             WHERE contact.deleted = 0 AND customer.deleted = 0 AND contact.status = 'ACTIVE'
         ) scoped
     </select>
+    <select id="selectByCustomerId" resultType="com.cloudflow.crm.domain.CrmContact">
+        SELECT *
+        FROM crm_contact
+        WHERE tenant_id = #{tenantId}
+          AND customer_id = #{customerId}
+          AND deleted = 0
+        ORDER BY primary_flag DESC, contact_id ASC
+    </select>
+    <select id="selectActiveByCustomerId" resultType="com.cloudflow.crm.domain.CrmContact">
+        SELECT *
+        FROM crm_contact
+        WHERE tenant_id = #{tenantId}
+          AND customer_id = #{customerId}
+          AND status = 'ACTIVE'
+          AND deleted = 0
+        ORDER BY primary_flag DESC, contact_id ASC
+    </select>
 </mapper>

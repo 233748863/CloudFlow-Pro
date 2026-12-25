@@ -41,10 +41,10 @@ public class CrmReferenceService {
         int pageNum = page.getPageNum() == null || page.getPageNum() < 1 ? 1 : page.getPageNum();
         int pageSize = (int) page.build().getSize();
         R<PageResult<RemoteOaService.ContractInfo>> response = remoteOaService.listContracts(pageNum, pageSize, customerId, null);
-        if (response == null || !response.isSuccess() || response.getData() == null || response.getData().getRows() == null) {
+        if (response == null || !response.isSuccess() || response.getData() == null || response.getData().getItems() == null) {
             throw new ServiceException("合同查询暂不可用，请稍后重试", 503);
         }
-        List<CrmReferenceService.ContractChoice> rows = response.getData().getRows().stream().map(contract -> {
+        List<CrmReferenceService.ContractChoice> rows = response.getData().getItems().stream().map(contract -> {
             if (contract == null || !Objects.equals(customerId, contract.getCustomerId())) {
                 throw new ServiceException("合同查询结果校验失败，请稍后重试", 503);
             }

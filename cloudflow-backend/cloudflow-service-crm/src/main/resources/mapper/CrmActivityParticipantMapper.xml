@@ -23,4 +23,14 @@
           attend_flag = VALUES(attend_flag), remark = VALUES(remark), deleted = 0,
           update_by = VALUES(update_by), update_time = VALUES(update_time)
     </insert>
+    <select id="countActiveUserParticipant" resultType="long">
+        SELECT COUNT(1)
+        FROM crm_activity_participant
+        WHERE tenant_id = #{tenantId}
+          AND activity_id = #{activityId}
+          AND deleted = 0
+          AND participant_type = 'USER'
+          AND participant_ref_id = #{participantRefId}
+          AND acceptance_status &lt;&gt; 'DECLINED'
+    </select>
 </mapper>

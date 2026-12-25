@@ -4,17 +4,75 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.datascope.DataScope;
 import com.cloudflow.crm.domain.CrmCustomer;
+import com.cloudflow.crm.domain.dto.CrmCustomerQueryDTO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import java.time.LocalDateTime;
+import java.util.List;
+
 @Mapper
 public interface CrmCustomerMapper extends BaseMapper<CrmCustomer> {
-    java.util.List<CrmCustomer> selectAllByDataScope(@Param("dataScope") DataScope dataScope);
+    List<CrmCustomer> selectAllByDataScope(@Param("dataScope") DataScope dataScope);
 
     Page<CrmCustomer> selectPageByDataScope(Page<CrmCustomer> page,
-                                            @Param("query") CrmCustomer query,
+                                            @Param("query") CrmCustomerQueryDTO query,
                                             @Param("dataScope") DataScope dataScope);
 
     CrmCustomer selectByIdWithDataScope(@Param("customerId") Long customerId,
                                         @Param("dataScope") DataScope dataScope);
+
+    Page<CrmCustomer> selectPoolPage(Page<CrmCustomer> page,
+                                     @Param("tenantId") Long tenantId,
+                                     @Param("customerName") String customerName,
+                                     @Param("industry") String industry,
+                                     @Param("levelCode") String levelCode,
+                                     @Param("customerTags") String customerTags);
+
+    int releaseToPoolAtomic(@Param("tenantId") Long tenantId,
+                            @Param("customerId") Long customerId,
+                            @Param("originalOwnerId") Long originalOwnerId,
+                            @Param("originalOwnerName") String originalOwnerName,
+                            @Param("updateBy") String updateBy,
+                            @Param("now") LocalDateTime now);
+
+    int claimFromPoolAtomic(@Param("tenantId") Long tenantId,
+                            @Param("customerId") Long customerId,
+                            @Param("ownerId") Long ownerId,
+                            @Param("ownerName") String ownerName,
+                            @Param("deptId") Long deptId,
+                            @Param("deptName") String deptName,
+                            @Param("updateBy") String updateBy,
+                            @Param("now") LocalDateTime now);
+
+    int assignOwnerAtomic(@Param("tenantId") Long tenantId,
+                          @Param("customerId") Long customerId,
+                          @Param("ownerId") Long ownerId,
+                          @Param("ownerName") String ownerName,
+                          @Param("deptId") Long deptId,
+                          @Param("deptName") String deptName,
+                          @Param("updateBy") String updateBy,
+                          @Param("now") LocalDateTime now);
+
+    long countOwnedActiveCustomers(@Param("tenantId") Long tenantId,
+                                   @Param("ownerId") Long ownerId);
+
+    List<CrmCustomer> selectAutoReleaseCandidates(@Param("tenantId") Long tenantId,
+                                                  @Param("threshold") LocalDateTime threshold,
+                                                  @Param("deptId") Long deptId,
+                                                  @Param("levelCode") String levelCode,
+                                                  @Param("customerTags") String customerTags);
+
+    int updateCustomerOptimistic(@Param("c") CrmCustomer customer);
+
+    List<CrmCustomer> selectStaleFollowByCustomerIds(@Param("tenantId") Long tenantId,
+                                                     @Param("customerIds") List<Long> customerIds,
+                                                     @Param("threshold") LocalDateTime threshold,
+                                                     @Param("limit") int limit);
+
+    List<CrmCustomer> selectFollowUpOverdue(@Param("tenantId") Long tenantId,
+                                            @Param("threshold") LocalDateTime threshold);
+
+    long countByTerritoryId(@Param("tenantId") Long tenantId,
+                            @Param("territoryId") Long territoryId);
 }

@@ -3,42 +3,39 @@ package com.cloudflow.crm.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.datascope.DataScopeUtils;
 import com.cloudflow.crm.config.CrmEventStreamConstants;
 import com.cloudflow.crm.constant.CrmConstants;
+import com.cloudflow.crm.domain.CrmActivity;
 import com.cloudflow.crm.domain.CrmCustomer;
-import com.cloudflow.crm.domain.CrmFollowUp;
+import com.cloudflow.crm.domain.dto.CrmCustomerQueryDTO;
 import com.cloudflow.crm.domain.CrmOpportunity;
 import com.cloudflow.crm.domain.CrmQuote;
 import com.cloudflow.crm.domain.CrmReceivable;
 import com.cloudflow.crm.domain.CrmRenewal;
 import com.cloudflow.crm.domain.CrmServiceTicket;
 import com.cloudflow.crm.domain.vo.HrEmployeeSummaryVO;
-import com.cloudflow.crm.service.CrmEventPublisher;
+import com.cloudflow.crm.mapper.CrmActivityMapper;
 import com.cloudflow.crm.mapper.CrmCustomerMapper;
-import com.cloudflow.crm.mapper.CrmFollowUpMapper;
 import com.cloudflow.crm.mapper.CrmOpportunityMapper;
 import com.cloudflow.crm.mapper.CrmQuoteMapper;
 import com.cloudflow.crm.mapper.CrmReceivableMapper;
 import com.cloudflow.crm.mapper.CrmRenewalMapper;
 import com.cloudflow.crm.mapper.CrmServiceTicketMapper;
+import com.cloudflow.crm.service.CrmEventPublisher;
 import com.cloudflow.crm.service.ICrmCustomerService;
 import com.cloudflow.crm.service.remote.RemoteHrService;
-import com.cloudflow.common.audit.annotation.Audit;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
-import java.util.Comparator;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -46,10 +43,6 @@ import java.util.Objects;
 
 /**
  * 客户域服务。仅负责 CrmCustomer 的 CRUD 与健康度刷新。
- *
- * <p>原来这里揉了工作台聚合、Dashboard、跨模块草稿等整整 1080 行；
- * 已拆分到 {@link CrmCustomerWorkspaceServiceImpl}（读聚合）
- * 与 {@link CrmCrossModuleDraftServiceImpl}（调 OA 的集成层）。
  */
 @Slf4j
 @Service
@@ -57,7 +50,7 @@ import java.util.Objects;
 public class CrmCustomerServiceImpl extends CrmServiceSupport<CrmCustomerMapper, CrmCustomer>
         implements ICrmCustomerService {
 
-    private final CrmFollowUpMapper followUpMapper;
+    private final CrmActivityMapper activityMapper;
     private final CrmOpportunityMapper opportunityMapper;
     private final CrmQuoteMapper quoteMapper;
     private final CrmRenewalMapper renewalMapper;
@@ -70,7 +63,7 @@ public class CrmCustomerServiceImpl extends CrmServiceSupport<CrmCustomerMapper,
     private final CrmCustomerHealthService healthService;
 
     @Override
-    public PageResult<CrmCustomer> queryPage(CrmCustomer query, PageQuery pageQuery) {
+    public PageResult<CrmCustomer> queryPage(CrmCustomerQueryDTO query, PageQuery pageQuery) {
         Page<CrmCustomer> page = baseMapper.selectPageByDataScope(
                 pageQuery.build(),
                 query,
@@ -102,7 +95,9 @@ public class CrmCustomerServiceImpl extends CrmServiceSupport<CrmCustomerMapper,
         Localize.fillCustomerDefaults(customer, currentTenantId(), currentUserName(), now());
         boolean saved = save(customer);
         if (saved) {
-            if (customer.getUnsubscribeFlag() == 1) audit.record("CRM_MARKETING_CONSENT", "CRM_CUSTOMER:" + customer.getCustomerId(), "退订=1", true);
+            if (customer.getUnsubscribeFlag() == 1) {
+                audit.record("CRM_MARKETING_CONSENT", "CRM_CUSTOMER:" + customer.getCustomerId(), "退订=1", true);
+            }
             publishCustomerCreated(customer);
             refreshHealth(customer.getCustomerId());
         }
@@ -119,9 +114,10 @@ public class CrmCustomerServiceImpl extends CrmServiceSupport<CrmCustomerMapper,
         validate(customer);
         CrmCustomer persisted = getAccessibleCustomer(customer.getCustomerId());
         CrmRecordSupport.update(customer, persisted);
-        if (customer.getUnsubscribeFlag() == null) customer.setUnsubscribeFlag(persisted.getUnsubscribeFlag());
+        if (customer.getUnsubscribeFlag() == null) {
+            customer.setUnsubscribeFlag(persisted.getUnsubscribeFlag());
+        }
         customer.setUnsubscribeFlag(CrmRecordSupport.flag(customer.getUnsubscribeFlag()));
-        // M1-4: 所有权校验
         DataScopeUtils.assertOwnership(persisted, CrmCustomer::getOwnerId, "客户");
         if (customer.getPoolFlag() != null && !Objects.equals(customer.getPoolFlag(), persisted.getPoolFlag())) {
             throw new IllegalArgumentException("客户公海状态变更请走客户领取/公海释放流程");
@@ -155,18 +151,15 @@ public class CrmCustomerServiceImpl extends CrmServiceSupport<CrmCustomerMapper,
         }
         customer.setUpdateBy(currentUserName());
         customer.setUpdateTime(now());
-        boolean updated = updateById(customer);
-        if (updated) {
-            baseMapper.update(null, new LambdaUpdateWrapper<CrmCustomer>().eq(CrmCustomer::getCustomerId, customer.getCustomerId())
-                    .set(CrmCustomer::getTerritoryId, customer.getTerritoryId()).set(CrmCustomer::getMarketSegment, customer.getMarketSegment())
-                    .set(CrmCustomer::getEmployeeScale, customer.getEmployeeScale()).set(CrmCustomer::getAnnualRevenue, customer.getAnnualRevenue())
-                    .set(CrmCustomer::getCampaignId, customer.getCampaignId()));
-            if (!Objects.equals(customer.getUnsubscribeFlag(), persisted.getUnsubscribeFlag())) {
-                audit.record("CRM_MARKETING_CONSENT", "CRM_CUSTOMER:" + customer.getCustomerId(), "退订=" + customer.getUnsubscribeFlag(), true);
-            }
-            refreshHealth(customer.getCustomerId());
+        int updatedRows = baseMapper.updateCustomerOptimistic(customer);
+        if (updatedRows <= 0) {
+            throw new IllegalStateException("客户数据已被他人修改，请刷新后重试");
         }
-        return updated;
+        if (!Objects.equals(customer.getUnsubscribeFlag(), persisted.getUnsubscribeFlag())) {
+            audit.record("CRM_MARKETING_CONSENT", "CRM_CUSTOMER:" + customer.getCustomerId(), "退订=" + customer.getUnsubscribeFlag(), true);
+        }
+        refreshHealth(customer.getCustomerId());
+        return true;
     }
 
     @Override
@@ -194,10 +187,6 @@ public class CrmCustomerServiceImpl extends CrmServiceSupport<CrmCustomerMapper,
         return true;
     }
 
-    /**
-     * 若传入了 ownerId（按约定是 sys_user.user_id），尝试从 HR 补齐员工名称与部门快照，
-     * 并拒绝已离职的员工担任客户归属。HR 服务不可用时仅打印日志，避免阻塞业务。
-     */
     private void enrichOwnerFromHr(CrmCustomer customer) {
         if (customer == null || customer.getOwnerId() == null) {
             return;
@@ -235,16 +224,19 @@ public class CrmCustomerServiceImpl extends CrmServiceSupport<CrmCustomerMapper,
         if (customer == null || !CrmConstants.DelFlag.NORMAL.equals(customer.getDeleted())) {
             return;
         }
-
-        List<CrmFollowUp> followUps = followUpMapper.selectList(new LambdaQueryWrapper<CrmFollowUp>()
-                .eq(CrmFollowUp::getCustomerId, customerId).eq(CrmFollowUp::getDeleted, CrmConstants.DelFlag.NORMAL));
+        List<CrmActivity> activities = activityMapper.selectList(new LambdaQueryWrapper<CrmActivity>()
+                .eq(CrmActivity::getCustomerId, customerId)
+                .eq(CrmActivity::getDeleted, CrmConstants.DelFlag.NORMAL));
         List<CrmRenewal> renewals = renewalMapper.selectList(new LambdaQueryWrapper<CrmRenewal>()
-                .eq(CrmRenewal::getCustomerId, customerId).eq(CrmRenewal::getDeleted, CrmConstants.DelFlag.NORMAL));
+                .eq(CrmRenewal::getCustomerId, customerId)
+                .eq(CrmRenewal::getDeleted, CrmConstants.DelFlag.NORMAL));
         List<CrmReceivable> receivables = receivableMapper.selectList(new LambdaQueryWrapper<CrmReceivable>()
-                .eq(CrmReceivable::getCustomerId, customerId).eq(CrmReceivable::getDeleted, CrmConstants.DelFlag.NORMAL));
+                .eq(CrmReceivable::getCustomerId, customerId)
+                .eq(CrmReceivable::getDeleted, CrmConstants.DelFlag.NORMAL));
         List<CrmServiceTicket> tickets = serviceTicketMapper.selectList(new LambdaQueryWrapper<CrmServiceTicket>()
-                .eq(CrmServiceTicket::getCustomerId, customerId).eq(CrmServiceTicket::getDeleted, CrmConstants.DelFlag.NORMAL));
-        healthService.refresh(customer, followUps, renewals, receivables, tickets);
+                .eq(CrmServiceTicket::getCustomerId, customerId)
+                .eq(CrmServiceTicket::getDeleted, CrmConstants.DelFlag.NORMAL));
+        healthService.refresh(customer, activities, renewals, receivables, tickets);
     }
 
     private void validate(CrmCustomer customer) {
@@ -275,7 +267,7 @@ public class CrmCustomerServiceImpl extends CrmServiceSupport<CrmCustomerMapper,
         if (!StringUtils.hasText(customerTags)) {
             return null;
         }
-        return java.util.Arrays.stream(customerTags.split("[,，]"))
+        return Arrays.stream(customerTags.split("[,，]"))
                 .map(String::trim)
                 .filter(StringUtils::hasText)
                 .distinct()

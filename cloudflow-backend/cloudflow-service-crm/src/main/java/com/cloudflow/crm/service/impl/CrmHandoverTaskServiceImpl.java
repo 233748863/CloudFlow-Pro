@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.crm.config.CrmEventStreamConstants;
 import com.cloudflow.crm.constant.CrmConstants;
+import com.cloudflow.crm.domain.CrmActivity;
 import com.cloudflow.crm.domain.CrmCustomer;
 import com.cloudflow.crm.domain.CrmHandoverTask;
 import com.cloudflow.crm.domain.CrmLead;
@@ -13,6 +14,7 @@ import com.cloudflow.crm.domain.CrmQuote;
 import com.cloudflow.crm.domain.CrmReceivable;
 import com.cloudflow.crm.domain.CrmRenewal;
 import com.cloudflow.crm.domain.CrmServiceTicket;
+import com.cloudflow.crm.mapper.CrmActivityMapper;
 import com.cloudflow.crm.mapper.CrmCustomerMapper;
 import com.cloudflow.crm.mapper.CrmHandoverTaskMapper;
 import com.cloudflow.crm.mapper.CrmLeadMapper;
@@ -51,6 +53,7 @@ public class CrmHandoverTaskServiceImpl implements ICrmHandoverTaskService {
     private final CrmReceivableMapper receivableMapper;
     private final CrmRenewalMapper renewalMapper;
     private final CrmServiceTicketMapper serviceTicketMapper;
+    private final CrmActivityMapper activityMapper;
     private final CrmDealHandoverService dealHandover;
     private final CrmDealMemberResolver dealMembers;
     private final CrmEventPublisher crmEventPublisher;
@@ -67,13 +70,7 @@ public class CrmHandoverTaskServiceImpl implements ICrmHandoverTaskService {
         if (!java.util.Objects.equals(effectiveTenantId, CrmRecordSupport.tenantId())) throw new IllegalArgumentException("交接租户与当前身份不一致");
         if (java.util.Objects.equals(fromOwnerUserId, successorUserId)) throw new IllegalArgumentException("接任人不能与原负责人相同");
         if (successorUserId != null) {
-            CrmHandoverTask completed = handoverTaskMapper.selectOne(new LambdaQueryWrapper<CrmHandoverTask>()
-                    .eq(CrmHandoverTask::getTenantId, effectiveTenantId)
-                    .eq(CrmHandoverTask::getBusinessType, "AUTO_REASSIGN")
-                    .eq(CrmHandoverTask::getBusinessId, 0L)
-                    .eq(CrmHandoverTask::getFromOwnerId, fromOwnerUserId)
-                    .eq(CrmHandoverTask::getStatus, "REASSIGNED")
-                    .eq(CrmHandoverTask::getDeleted, CrmConstants.DelFlag.NORMAL));
+            CrmHandoverTask completed = handoverTaskMapper.selectCompletedAutoReassign(effectiveTenantId, fromOwnerUserId);
             if (completed != null) {
                 if (!java.util.Objects.equals(successorUserId, completed.getToOwnerId())) {
                     throw new IllegalArgumentException("此离职交接已经完成，不能改为另一接任人");
@@ -92,7 +89,7 @@ public class CrmHandoverTaskServiceImpl implements ICrmHandoverTaskService {
         List<CrmLead> leads = leadMapper.selectList(new LambdaQueryWrapper<CrmLead>()
                 .eq(CrmLead::getDeleted, CrmConstants.DelFlag.NORMAL)
                 .eq(CrmLead::getOwnerId, fromOwnerUserId)
-                .notIn(CrmLead::getStatus, CrmConstants.LeadStatus.CONVERTED, CrmConstants.LeadStatus.CLOSED));
+                .notIn(CrmLead::getStatus, CrmConstants.LeadStatus.CONVERTED, CrmConstants.LeadStatus.DISQUALIFIED));
         for (CrmLead lead : leads) {
             pending.add(buildTask(effectiveTenantId, "CRM_LEAD", lead.getLeadId(), lead.getLeadName(),
                     fromOwnerUserId, fromOwnerName, fromDeptId, eventId));
@@ -154,10 +151,19 @@ public class CrmHandoverTaskServiceImpl implements ICrmHandoverTaskService {
                     fromOwnerUserId, fromOwnerName, fromDeptId, eventId));
         }
 
+        List<CrmActivity> activities = activityMapper.selectList(new LambdaQueryWrapper<CrmActivity>()
+                .eq(CrmActivity::getDeleted, CrmConstants.DelFlag.NORMAL)
+                .eq(CrmActivity::getOwnerId, fromOwnerUserId)
+                .in(CrmActivity::getStatus, "PLANNED", "IN_PROGRESS"));
+        for (CrmActivity activity : activities) {
+            pending.add(buildTask(effectiveTenantId, "CRM_ACTIVITY", activity.getActivityId(), activity.getSubject(),
+                    fromOwnerUserId, fromOwnerName, fromDeptId, eventId));
+        }
+
         int created = 0;
         for (CrmHandoverTask task : pending) {
             if (!java.util.Objects.equals(fromOwnerUserId, handoverTaskMapper.lockBusinessOwner(effectiveTenantId, task.getBusinessType(), task.getBusinessId()))) continue;
-            if (existsPending(task.getBusinessType(), task.getBusinessId(), task.getFromOwnerId())) {
+            if (existsPending(effectiveTenantId, task.getBusinessType(), task.getBusinessId(), task.getFromOwnerId())) {
                 continue;
             }
             handoverTaskMapper.insert(task);
@@ -186,7 +192,7 @@ public class CrmHandoverTaskServiceImpl implements ICrmHandoverTaskService {
         updated += updateOwner(leadMapper, new LambdaUpdateWrapper<CrmLead>()
                 .eq(CrmLead::getOwnerId, fromOwnerUserId)
                 .eq(CrmLead::getDeleted, CrmConstants.DelFlag.NORMAL)
-                .notIn(CrmLead::getStatus, CrmConstants.LeadStatus.CONVERTED, CrmConstants.LeadStatus.CLOSED)
+                .notIn(CrmLead::getStatus, CrmConstants.LeadStatus.CONVERTED, CrmConstants.LeadStatus.DISQUALIFIED)
                 .set(CrmLead::getOwnerId, successorUserId)
                 .set(CrmLead::getOwnerName, successorOwnerName)
                 .set(CrmLead::getUpdateTime, LocalDateTime.now())
@@ -200,25 +206,13 @@ public class CrmHandoverTaskServiceImpl implements ICrmHandoverTaskService {
                 .set(CrmCustomer::getUpdateBy, "hr-employee-left"));
         publishCustomerOwnerChangedBatch(tenantId, reassignedCustomers, fromOwnerUserId, fromOwnerName,
                 successorUserId, successorOwnerName, "AUTO_REASSIGN");
-        for (CrmOpportunity opportunity : opportunityMapper.selectList(new LambdaQueryWrapper<CrmOpportunity>()
-                .eq(CrmOpportunity::getOwnerId, fromOwnerUserId)
-                .eq(CrmOpportunity::getDeleted, CrmConstants.DelFlag.NORMAL)
-                .notIn(CrmOpportunity::getStage, CrmConstants.OpportunityStage.WON, CrmConstants.OpportunityStage.LOST)
-                .orderByAsc(CrmOpportunity::getOpportunityId))) {
+        for (CrmOpportunity opportunity : opportunityMapper.selectOpenByOwnerId(tenantId, fromOwnerUserId)) {
             updated += dealHandover.transfer("OPPORTUNITY", opportunity.getOpportunityId(), fromOwnerUserId, successorUserId);
         }
-        for (CrmQuote quote : quoteMapper.selectList(new LambdaQueryWrapper<CrmQuote>()
-                .eq(CrmQuote::getOwnerId, fromOwnerUserId)
-                .eq(CrmQuote::getDeleted, CrmConstants.DelFlag.NORMAL)
-                .notIn(CrmQuote::getStatus, CrmConstants.QuoteStatus.ACCEPTED, CrmConstants.QuoteStatus.EXPIRED)
-                .orderByAsc(CrmQuote::getQuoteId))) {
+        for (CrmQuote quote : quoteMapper.selectActiveByOwnerId(tenantId, fromOwnerUserId)) {
             updated += dealHandover.transfer("QUOTE", quote.getQuoteId(), fromOwnerUserId, successorUserId);
         }
-        for (CrmReceivable receivable : receivableMapper.selectList(new LambdaQueryWrapper<CrmReceivable>()
-                .eq(CrmReceivable::getOwnerId, fromOwnerUserId)
-                .eq(CrmReceivable::getDeleted, CrmConstants.DelFlag.NORMAL)
-                .ne(CrmReceivable::getStatus, CrmConstants.ReceivableStatus.RECEIVED)
-                .orderByAsc(CrmReceivable::getReceivableId))) {
+        for (CrmReceivable receivable : receivableMapper.selectUnreceivedByOwnerId(tenantId, fromOwnerUserId)) {
             updated += dealHandover.transfer("RECEIVABLE", receivable.getReceivableId(), fromOwnerUserId, successorUserId);
         }
         updated += updateOwner(renewalMapper, new LambdaUpdateWrapper<CrmRenewal>()
@@ -240,6 +234,14 @@ public class CrmHandoverTaskServiceImpl implements ICrmHandoverTaskService {
                 .set(CrmServiceTicket::getOwnerName, successorOwnerName)
                 .set(CrmServiceTicket::getUpdateTime, LocalDateTime.now())
                 .set(CrmServiceTicket::getUpdateBy, "hr-employee-left"));
+        updated += updateOwner(activityMapper, new LambdaUpdateWrapper<CrmActivity>()
+                .eq(CrmActivity::getOwnerId, fromOwnerUserId)
+                .eq(CrmActivity::getDeleted, CrmConstants.DelFlag.NORMAL)
+                .in(CrmActivity::getStatus, "PLANNED", "IN_PROGRESS")
+                .set(CrmActivity::getOwnerId, successorUserId)
+                .set(CrmActivity::getOwnerName, successorOwnerName)
+                .set(CrmActivity::getUpdateTime, LocalDateTime.now())
+                .set(CrmActivity::getUpdateBy, "hr-employee-left"));
 
         for (CrmHandoverTask task : handoverTaskMapper.lockPendingByOwner(tenantId, fromOwnerUserId)) {
             if (!java.util.Objects.equals(successorUserId, businessOwner(task))) continue;
@@ -286,6 +288,10 @@ public class CrmHandoverTaskServiceImpl implements ICrmHandoverTaskService {
             }
             case "CRM_SERVICE_TICKET" -> {
                 CrmServiceTicket record = serviceTicketMapper.selectById(task.getBusinessId());
+                yield record != null && CrmConstants.DelFlag.NORMAL.equals(record.getDeleted()) ? record.getOwnerId() : null;
+            }
+            case "CRM_ACTIVITY" -> {
+                CrmActivity record = activityMapper.selectById(task.getBusinessId());
                 yield record != null && CrmConstants.DelFlag.NORMAL.equals(record.getDeleted()) ? record.getOwnerId() : null;
             }
             default -> null;
@@ -367,7 +373,7 @@ public class CrmHandoverTaskServiceImpl implements ICrmHandoverTaskService {
                     .eq(CrmLead::getLeadId, task.getBusinessId())
                     .eq(CrmLead::getOwnerId, task.getFromOwnerId())
                     .eq(CrmLead::getDeleted, CrmConstants.DelFlag.NORMAL)
-                    .notIn(CrmLead::getStatus, CrmConstants.LeadStatus.CONVERTED, CrmConstants.LeadStatus.CLOSED)
+                    .notIn(CrmLead::getStatus, CrmConstants.LeadStatus.CONVERTED, CrmConstants.LeadStatus.DISQUALIFIED)
                     .set(CrmLead::getOwnerId, toOwnerUserId)
                     .set(CrmLead::getOwnerName, toOwnerName)
                     .set(CrmLead::getUpdateTime, now)
@@ -416,16 +422,22 @@ public class CrmHandoverTaskServiceImpl implements ICrmHandoverTaskService {
                     .set(CrmServiceTicket::getUpdateTime, now)
                     .set(CrmServiceTicket::getUpdateBy, "crm-handover"));
         }
+        if ("CRM_ACTIVITY".equals(businessType)) {
+            return activityMapper.update(null, new LambdaUpdateWrapper<CrmActivity>()
+                    .eq(CrmActivity::getActivityId, task.getBusinessId())
+                    .eq(CrmActivity::getOwnerId, task.getFromOwnerId())
+                    .eq(CrmActivity::getDeleted, CrmConstants.DelFlag.NORMAL)
+                    .in(CrmActivity::getStatus, "PLANNED", "IN_PROGRESS")
+                    .set(CrmActivity::getOwnerId, toOwnerUserId)
+                    .set(CrmActivity::getOwnerName, toOwnerName)
+                    .set(CrmActivity::getUpdateTime, now)
+                    .set(CrmActivity::getUpdateBy, "crm-handover"));
+        }
         throw new IllegalArgumentException("unsupported businessType: " + businessType);
     }
 
-    private boolean existsPending(String businessType, Long businessId, Long fromOwnerId) {
-        return handoverTaskMapper.selectCount(new LambdaQueryWrapper<CrmHandoverTask>()
-                .eq(CrmHandoverTask::getBusinessType, businessType)
-                .eq(CrmHandoverTask::getBusinessId, businessId)
-                .eq(CrmHandoverTask::getFromOwnerId, fromOwnerId)
-                .eq(CrmHandoverTask::getStatus, "PENDING")
-                .eq(CrmHandoverTask::getDeleted, CrmConstants.DelFlag.NORMAL)) > 0;
+    private boolean existsPending(Long tenantId, String businessType, Long businessId, Long fromOwnerId) {
+        return handoverTaskMapper.countPendingTask(tenantId, businessType, businessId, fromOwnerId) > 0;
     }
 
     private <T> int updateOwner(com.baomidou.mybatisplus.core.mapper.BaseMapper<T> mapper,

@@ -1,6 +1,5 @@
 package com.cloudflow.crm.service.opportunity;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.crm.domain.CrmOpportunity;
@@ -67,8 +66,7 @@ public class CrmOpportunityItemService {
     }
 
     private List<CrmOpportunityItem> rows(Long id) {
-        return items.selectList(new LambdaQueryWrapper<CrmOpportunityItem>().eq(CrmOpportunityItem::getOpportunityId, id)
-                .eq(CrmOpportunityItem::getDeleted, 0).orderByAsc(CrmOpportunityItem::getSortNo).orderByAsc(CrmOpportunityItem::getItemId));
+        return items.selectByOpportunityId(CrmRecordSupport.tenantId(), id);
     }
 
     private CrmOpportunityItem normalize(Long opportunityId, CrmOpportunityItemsRequest.Item request, int sortNo) {

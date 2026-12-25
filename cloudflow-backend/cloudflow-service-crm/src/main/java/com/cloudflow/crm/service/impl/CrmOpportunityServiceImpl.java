@@ -1,8 +1,7 @@
 package com.cloudflow.crm.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
@@ -13,23 +12,25 @@ import com.cloudflow.crm.constant.CrmConstants;
 import com.cloudflow.crm.domain.CrmOpportunity;
 import com.cloudflow.crm.domain.CrmQuote;
 import com.cloudflow.crm.domain.CrmSalesStage;
-import com.cloudflow.crm.domain.vo.HrEmployeeSummaryVO;
 import com.cloudflow.crm.domain.vo.CrmOpportunityBoardCardVO;
 import com.cloudflow.crm.domain.vo.CrmOpportunityBoardColumnVO;
+import com.cloudflow.crm.domain.vo.HrEmployeeSummaryVO;
+import com.cloudflow.crm.exception.CrmBusinessException;
 import com.cloudflow.crm.mapper.CrmOpportunityMapper;
 import com.cloudflow.crm.mapper.CrmQuoteMapper;
 import com.cloudflow.crm.service.CrmEventPublisher;
 import com.cloudflow.crm.service.ICrmCustomerService;
 import com.cloudflow.crm.service.ICrmOpportunityService;
-import com.cloudflow.crm.service.remote.RemoteOaService;
 import com.cloudflow.crm.service.opportunity.CrmOpportunityAccessService;
 import com.cloudflow.crm.service.opportunity.CrmOpportunityStagePolicy;
 import com.cloudflow.crm.service.opportunity.CrmOpportunityWriteService;
 import com.cloudflow.crm.service.opportunity.CrmSalesStageService;
-import com.cloudflow.common.audit.annotation.Audit;
+import com.cloudflow.crm.service.remote.RemoteOaService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
@@ -80,7 +81,7 @@ public class CrmOpportunityServiceImpl extends CrmServiceSupport<CrmOpportunityM
     public boolean createOpportunity(CrmOpportunity opportunity) {
         CrmRecordSupport.require(opportunity, "商机不能为空");
         CrmOpportunity saved = writes.create(opportunity, owner(opportunity.getOwnerId() == null ? UserContext.getUserId() : opportunity.getOwnerId()));
-        org.springframework.beans.BeanUtils.copyProperties(saved, opportunity);
+        BeanUtils.copyProperties(saved, opportunity);
         return true;
     }
 
@@ -109,12 +110,17 @@ public class CrmOpportunityServiceImpl extends CrmServiceSupport<CrmOpportunityM
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public boolean winOpportunity(Long opportunityId, Long competitorId, Integer version) {
         CrmOpportunity opportunity = getAccessibleOpportunity(opportunityId);
         DataScopeUtils.assertOwnership(opportunity, CrmOpportunity::getOwnerId, "商机");
         CrmOpportunityStagePolicy.version(version, opportunity);
-        if (CrmConstants.OpportunityStage.WON.equals(opportunity.getStage())) return true;
-        if (CrmConstants.OpportunityStage.LOST.equals(opportunity.getStage())) throw new IllegalArgumentException("已输单商机不能直接赢单");
+        if (CrmConstants.OpportunityStage.WON.equals(opportunity.getStage())) {
+            return true;
+        }
+        if (CrmConstants.OpportunityStage.LOST.equals(opportunity.getStage())) {
+            throw new IllegalArgumentException("已输单商机不能直接赢单");
+        }
         CrmQuote acceptedQuote = findAcceptedQuote(opportunityId);
         if (acceptedQuote == null || acceptedQuote.getContractId() == null) {
             RemoteOaService.ContractDraftRequest draft = buildContractDraftRequest(opportunity, acceptedQuote);
@@ -128,50 +134,35 @@ public class CrmOpportunityServiceImpl extends CrmServiceSupport<CrmOpportunityM
     }
 
     /**
-     * 赢单后确保有合同草稿：优先复用已接受报价的 contractId；
-     * 否则基于商机直接落合同草稿，返回合同 ID。
-     * 合同真正审批通过后由 3.2 的事件触发后续项目/预算。
+     * 赢单后确保存在 OA 合同草稿：优先复用已接受报价的 contractId；
+     * 否则基于商机调用 OA 落合同草稿；若 OA 不可用或建草稿失败则显式抛出异常回滚，严禁吞错造成孤儿赢单。
      */
     private Long ensureContractDraft(CrmOpportunity opportunity) {
-        try {
-            CrmQuote existingQuote = findAcceptedQuote(opportunity.getOpportunityId());
-            if (existingQuote != null && existingQuote.getContractId() != null) {
-                return existingQuote.getContractId();
-            }
-            RemoteOaService.ContractDraftRequest request = buildContractDraftRequest(opportunity, existingQuote);
-            R<Long> response = remoteOaService.createContract("true", CrmConstants.SERVICE_NAME, request);
-            if (response == null || !response.isSuccess() || response.getData() == null) {
-                log.warn("商机赢单自动建合同失败: opportunityId={}, msg={}",
-                        opportunity.getOpportunityId(),
-                        response != null ? response.getMsg() : "no response");
-                return null;
-            }
-            Long contractId = response.getData();
-            if (existingQuote != null) {
-                LambdaUpdateWrapper<CrmQuote> wrapper = new LambdaUpdateWrapper<CrmQuote>()
-                        .eq(CrmQuote::getQuoteId, existingQuote.getQuoteId())
-                        .set(CrmQuote::getContractId, contractId)
-                        .set(CrmQuote::getUpdateBy, currentUserName())
-                        .set(CrmQuote::getUpdateTime, now());
-                quoteMapper.update(null, wrapper);
-            }
-            return contractId;
-        } catch (Exception ex) {
-            log.warn("商机赢单自动建合同异常: opportunityId={}", opportunity.getOpportunityId(), ex);
-            return null;
+        CrmQuote existingQuote = findAcceptedQuote(opportunity.getOpportunityId());
+        if (existingQuote != null && existingQuote.getContractId() != null) {
+            return existingQuote.getContractId();
         }
+        RemoteOaService.ContractDraftRequest request = buildContractDraftRequest(opportunity, existingQuote);
+        R<Long> response = remoteOaService.createContract("true", CrmConstants.SERVICE_NAME, request);
+        if (response == null || !response.isSuccess() || response.getData() == null) {
+            String message = response != null && StringUtils.hasText(response.getMsg())
+                    ? response.getMsg() : "OA 合同服务暂时不可用";
+            throw new CrmBusinessException("商机赢单自动生成 OA 合同草稿失败：" + message);
+        }
+        Long contractId = response.getData();
+        if (existingQuote != null) {
+            Integer expectedVersion = existingQuote.getVersion();
+            existingQuote.setContractId(contractId);
+            existingQuote.setUpdateBy(currentUserName());
+            existingQuote.setUpdateTime(now());
+            quoteMapper.writeContractLink(existingQuote, expectedVersion);
+        }
+        return contractId;
     }
 
     private CrmQuote findAcceptedQuote(Long opportunityId) {
-        List<CrmQuote> quotes = quoteMapper.selectList(new LambdaQueryWrapper<CrmQuote>()
-                .eq(CrmQuote::getDeleted, CrmConstants.DelFlag.NORMAL)
-                .eq(CrmQuote::getOpportunityId, opportunityId)
-                .in(CrmQuote::getStatus,
-                        CrmConstants.QuoteStatus.ACCEPTED,
-                        CrmConstants.QuoteStatus.APPROVED,
-                        CrmConstants.QuoteStatus.SENT)
-                .orderByDesc(CrmQuote::getUpdateTime));
-        return quotes.isEmpty() ? null : quotes.get(0);
+        List<CrmQuote> quotes = quoteMapper.selectAcceptedByOpportunityId(opportunityId);
+        return quotes == null || quotes.isEmpty() ? null : quotes.get(0);
     }
 
     private RemoteOaService.ContractDraftRequest buildContractDraftRequest(CrmOpportunity opportunity, CrmQuote quote) {
@@ -262,7 +253,7 @@ public class CrmOpportunityServiceImpl extends CrmServiceSupport<CrmOpportunityM
     @Override
     public List<CrmOpportunityBoardColumnVO> getBoard() {
         List<CrmOpportunity> opportunities = baseMapper.selectPageByDataScope(
-                new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(1, Long.MAX_VALUE),
+                new Page<>(1, Long.MAX_VALUE),
                 new CrmOpportunity(),
                 DataScopeUtils.listScope(SCOPE_DEPT_COLUMN, SCOPE_OWNER_COLUMN)).getRecords();
         Map<String, CrmOpportunityBoardColumnVO> columns = new LinkedHashMap<>();
@@ -318,7 +309,9 @@ public class CrmOpportunityServiceImpl extends CrmServiceSupport<CrmOpportunityM
     private CrmOpportunityWriteService.Owner owner(Long userId) {
         CrmRecordSupport.require(userId, "商机负责人不能为空");
         HrEmployeeSummaryVO employee = references.user(userId);
-        if (!Objects.equals(userId, employee.getUserId())) throw new IllegalArgumentException("商机负责人校验失败");
+        if (!Objects.equals(userId, employee.getUserId())) {
+            throw new IllegalArgumentException("商机负责人校验失败");
+        }
         return new CrmOpportunityWriteService.Owner(userId, employee.getEmployeeName(), employee.getDeptId(), employee.getDeptName());
     }
 

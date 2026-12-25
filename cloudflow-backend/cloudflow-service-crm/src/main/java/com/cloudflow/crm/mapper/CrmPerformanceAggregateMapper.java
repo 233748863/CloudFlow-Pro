@@ -11,6 +11,6 @@ import org.apache.ibatis.annotations.Param;
 public interface CrmPerformanceAggregateMapper {
     List<CrmPerformanceAggregateRow> aggregate(@Param("dimension") String dimension, @Param("ids") List<Long> ids,
             @Param("start") LocalDateTime start, @Param("end") LocalDateTime end,
-            @Param("basis") String basis, @Param("currency") String currency, @Param("limit") Integer limit,
+            @Param("currency") String currency, @Param("limit") Integer limit,
             @Param("scope") Scope scope);
 }

@@ -18,6 +18,8 @@ public final class CrmPortalTicketPolicy {
     public static final String TICKET_FILES = "CRM_PORTAL_TICKET";
     public static final Set<String> PUBLIC_STATUSES = Set.of("PENDING_ASSIGNMENT", "OPEN", "IN_PROGRESS",
             "WAITING_CUSTOMER", "RESOLVED", "CLOSED");
+    public static final Set<String> ALLOWED_SEVERITIES = Set.of("P1", "P2", "P3", "P4");
+    public static final Set<String> ALLOWED_ISSUE_TYPES = Set.of("PRODUCT", "SERVICE", "OTHER");
 
     private CrmPortalTicketPolicy() { }
 
@@ -26,6 +28,18 @@ public final class CrmPortalTicketPolicy {
         requestKey(request.getRequestKey());
         request.setTitle(text(request.getTitle(), 120, "工单标题"));
         request.setDescription(text(request.getDescription(), 1000, "问题描述"));
+        String severity = request.getSeverity() == null || request.getSeverity().isBlank()
+                ? "P3" : request.getSeverity().trim();
+        if (!ALLOWED_SEVERITIES.contains(severity)) {
+            throw new ServiceException("工单优先级仅支持 P1/P2/P3/P4", 400);
+        }
+        request.setSeverity(severity);
+        String issueType = request.getIssueType() == null || request.getIssueType().isBlank()
+                ? "OTHER" : request.getIssueType().trim();
+        if (!ALLOWED_ISSUE_TYPES.contains(issueType)) {
+            throw new ServiceException("问题类型仅支持 PRODUCT/SERVICE/OTHER", 400);
+        }
+        request.setIssueType(issueType);
         List<Long> files = request.getFileIds();
         if (files == null || files.size() > 10 || files.stream().anyMatch(fileId -> fileId == null || fileId <= 0)
                 || new HashSet<>(files).size() != files.size()) {

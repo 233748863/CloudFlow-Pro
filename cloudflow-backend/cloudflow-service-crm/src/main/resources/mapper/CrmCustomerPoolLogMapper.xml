@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.crm.mapper.CrmCustomerPoolLogMapper">
+
+    <sql id="Base_Column_List">
+        log_id, tenant_id, customer_id, customer_name, action_type,
+        from_owner_id, from_owner_name, to_owner_id, to_owner_name,
+        rule_id, reason, deleted, create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectLogPage" resultType="com.cloudflow.crm.domain.CrmCustomerPoolLog">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_customer_pool_log
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="customerId != null">
+            AND customer_id = #{customerId}
+        </if>
+        ORDER BY create_time DESC, log_id DESC
+    </select>
+</mapper>

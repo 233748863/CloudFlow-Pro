@@ -4,16 +4,21 @@ import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
+import com.cloudflow.common.core.exception.ServiceException;
 import com.cloudflow.common.datascope.DataScopeUtils;
 import com.cloudflow.crm.domain.CrmCustomer;
 import com.cloudflow.crm.domain.CrmServiceTicket;
+import com.cloudflow.crm.domain.dto.CrmServiceTicketQueryDTO;
 import com.cloudflow.crm.mapper.CrmServiceTicketMapper;
 import com.cloudflow.crm.service.ICrmCustomerService;
 import com.cloudflow.crm.service.ICrmServiceTicketService;
+import com.cloudflow.crm.service.remote.CrmAuthSupportHelper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
@@ -24,9 +29,11 @@ public class CrmServiceTicketServiceImpl extends CrmServiceSupport<CrmServiceTic
     private final ICrmCustomerService crmCustomerService;
     private final CrmSlaService slaService;
     private final CrmReferenceService references;
+    private final CrmAuthSupportHelper authSupport;
+    private final CrmAuditTrail audit;
 
     @Override
-    public PageResult<CrmServiceTicket> queryPage(CrmServiceTicket query, PageQuery pageQuery) {
+    public PageResult<CrmServiceTicket> queryPage(CrmServiceTicketQueryDTO query, PageQuery pageQuery) {
         return PageResult.build(baseMapper.selectPageByDataScope(pageQuery.build(), query,
                 DataScopeUtils.listScope("scope_dept_id", "scope_owner_id")));
     }
@@ -92,11 +99,32 @@ public class CrmServiceTicketServiceImpl extends CrmServiceSupport<CrmServiceTic
     @Audit(name = "解决CRM工单与SLA")
     @Transactional(rollbackFor = Exception.class)
     public boolean resolveTicket(Long ticketId, String solution) {
+        return resolveTicket(ticketId, solution, false);
+    }
+
+    @Override
+    @Audit(name = "解决CRM工单与SLA")
+    @Transactional(rollbackFor = Exception.class)
+    public boolean resolveTicket(Long ticketId, String solution, boolean syncToPortal) {
         CrmServiceTicket ticket = writable(ticketId);
         if ("CLOSED".equals(ticket.getStatus())) throw new IllegalArgumentException("工单已关闭");
-        if ("RESOLVED".equals(ticket.getStatus())) return true;
-        String oldStatus = ticket.getStatus(); ticket.setStatus("RESOLVED");
+        boolean needPublishPortal = syncToPortal && ticket.getPortalContactId() != null;
+        if ("RESOLVED".equals(ticket.getStatus()) && !needPublishPortal) return true;
+        String oldStatus = ticket.getStatus();
+        ticket.setStatus("RESOLVED");
         if (solution != null) ticket.setSolution(solution);
+        if (needPublishPortal) {
+            List<String> perms = authSupport.listUserPermissions(UserContext.getUserId());
+            if (!perms.contains("*:*:*") && !perms.contains("crm:portal:solution:publish")) {
+                throw new ServiceException("无权同步发布客户工单对外方案", 403);
+            }
+            String portalContent = CrmPortalTicketPolicy.text(
+                    solution != null ? solution : ticket.getSolution(), 10000, "对外解决方案");
+            ticket.setPortalSolution(portalContent);
+            ticket.setPortalSolutionTime(LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS));
+            audit.record("PORTAL_TICKET_SOLUTION_PUBLISHED", ticketId.toString(),
+                    "解决工单同步对外方案=" + portalContent, false);
+        }
         slaService.change(ticket, oldStatus, ticket.getSeverity(), true);
         if (ticket.getResolvedTime() == null) ticket.setResolvedTime(LocalDateTime.now());
         return persist(ticket);

@@ -61,14 +61,15 @@ public final class CrmConstants {
         public static final String INACTIVE = "INACTIVE";
     }
 
-    /** 线索状态。 */
+    /** 线索统一生命周期状态。 */
     public static final class LeadStatus {
         private LeadStatus() {}
         public static final String NEW = "NEW";
-        public static final String FOLLOWING = "FOLLOWING";
+        public static final String CONTACTED = "CONTACTED";
+        public static final String QUALIFYING = "QUALIFYING";
         public static final String QUALIFIED = "QUALIFIED";
+        public static final String DISQUALIFIED = "DISQUALIFIED";
         public static final String CONVERTED = "CONVERTED";
-        public static final String CLOSED = "CLOSED";
     }
 
     /** 产品状态。 */
@@ -210,6 +211,7 @@ public final class CrmConstants {
         private NoPrefix() {}
         public static final String LEAD = "XS";
         public static final String CUSTOMER = "KH";
+        public static final String OPPORTUNITY = "SJ";
         public static final String PRODUCT = "CP";
         public static final String PRICE_BOOK = "JM";
         public static final String SALES_TARGET = "MB";

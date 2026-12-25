@@ -2,21 +2,25 @@ package com.cloudflow.crm.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.cloudflow.common.core.domain.PageResult;
-import com.cloudflow.common.core.domain.R;
+import com.cloudflow.common.core.context.UserContext;
+import com.cloudflow.common.datascope.DataScope;
+import com.cloudflow.common.datascope.DataScopeUtils;
+import com.cloudflow.common.redis.core.SysDictHelper;
 import com.cloudflow.crm.constant.CrmConstants;
+import com.cloudflow.crm.domain.CrmActivity;
 import com.cloudflow.crm.domain.CrmContact;
 import com.cloudflow.crm.domain.CrmCustomer;
-import com.cloudflow.crm.domain.CrmFollowUp;
 import com.cloudflow.crm.domain.CrmOpportunity;
 import com.cloudflow.crm.domain.CrmQuote;
 import com.cloudflow.crm.domain.CrmReceivable;
 import com.cloudflow.crm.domain.CrmRenewal;
 import com.cloudflow.crm.domain.CrmServiceTicket;
+import com.cloudflow.crm.domain.dto.CrmCustomerQueryDTO;
 import com.cloudflow.crm.domain.vo.CrmCustomerWorkspaceVO;
+import com.cloudflow.crm.domain.vo.CrmRenewalVO;
+import com.cloudflow.crm.domain.vo.CrmDashboardOverviewVO;
 import com.cloudflow.crm.domain.vo.CrmDashboardSummaryVO;
 import com.cloudflow.crm.domain.vo.CrmDashboardWorkplaceVO;
-import com.cloudflow.crm.domain.vo.CrmHealthReasonItemVO;
 import com.cloudflow.crm.domain.vo.CrmLinkSummaryVO;
 import com.cloudflow.crm.domain.vo.CrmOpportunityBoardCardVO;
 import com.cloudflow.crm.domain.vo.CrmOpportunityBoardColumnVO;
@@ -28,9 +32,10 @@ import com.cloudflow.crm.domain.vo.RemoteBudgetLinkVO;
 import com.cloudflow.crm.domain.vo.RemoteContractLinkVO;
 import com.cloudflow.crm.domain.vo.RemoteInvoiceLinkVO;
 import com.cloudflow.crm.domain.vo.RemoteProjectLinkVO;
+import com.cloudflow.crm.mapper.CrmActivityMapper;
 import com.cloudflow.crm.mapper.CrmContactMapper;
 import com.cloudflow.crm.mapper.CrmCustomerMapper;
-import com.cloudflow.crm.mapper.CrmFollowUpMapper;
+import com.cloudflow.crm.mapper.CrmDashboardMapper;
 import com.cloudflow.crm.mapper.CrmOpportunityMapper;
 import com.cloudflow.crm.mapper.CrmQuoteMapper;
 import com.cloudflow.crm.mapper.CrmReceivableMapper;
@@ -38,9 +43,8 @@ import com.cloudflow.crm.mapper.CrmRenewalMapper;
 import com.cloudflow.crm.mapper.CrmServiceTicketMapper;
 import com.cloudflow.crm.service.ICrmCustomerService;
 import com.cloudflow.crm.service.ICrmCustomerWorkspaceService;
-import com.cloudflow.crm.service.remote.RemoteOaService;
-import com.cloudflow.common.datascope.DataScopeUtils;
-import com.cloudflow.common.audit.annotation.Audit;
+import com.cloudflow.crm.service.remote.CrmOaSupportHelper;
+import com.cloudflow.crm.service.remote.RemoteOaCrmClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -51,16 +55,16 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 
 /**
- * 客户工作台与 Dashboard 聚合。
- * 只做读模型组装，写操作交给 {@link ICrmCustomerService} / {@link com.cloudflow.crm.service.ICrmCrossModuleDraftService}。
+ * 客户工作台与 CRM 驾驶舱聚合服务（纯只读）。
+ * 1) 严禁在 GET 路径写库（健康度走 evaluate 纯内存计算）；
+ * 2) 跨模块 OA 预算改为按 projectIds 批量单次查询，远程异常显式写入 degradedModules；
+ * 3) 驾驶舱总览采用单 SQL 聚合（CrmDashboardMapper.xml），彻底根除 N+1 循环。
  */
 @Slf4j
 @Service
@@ -70,35 +74,34 @@ public class CrmCustomerWorkspaceServiceImpl implements ICrmCustomerWorkspaceSer
     private final ICrmCustomerService crmCustomerService;
     private final CrmCustomerMapper customerMapper;
     private final CrmContactMapper contactMapper;
-    private final CrmFollowUpMapper followUpMapper;
+    private final CrmActivityMapper activityMapper;
     private final CrmOpportunityMapper opportunityMapper;
     private final CrmQuoteMapper quoteMapper;
     private final CrmReceivableMapper receivableMapper;
     private final CrmRenewalMapper renewalMapper;
     private final CrmServiceTicketMapper serviceTicketMapper;
-    private final RemoteOaService remoteOaService;
-    private final com.cloudflow.common.redis.core.SysDictHelper sysDictHelper;
+    private final CrmDashboardMapper dashboardMapper;
+    private final CrmOaSupportHelper oaSupport;
+    private final SysDictHelper sysDictHelper;
     private final CrmLostAnalysisService lostAnalysisService;
     private final CrmCustomerHealthService healthService;
 
     @Override
     public CrmCustomerWorkspaceVO getWorkspace(Long customerId) {
-        return buildWorkspace(requireCustomer(customerId));
+        return buildWorkspace(crmCustomerService.getAccessibleCustomer(customerId));
     }
 
     private CrmCustomerWorkspaceVO buildWorkspace(CrmCustomer customer) {
         Long customerId = customer.getCustomerId();
+        Long tenantId = customer.getTenantId() != null ? customer.getTenantId() : CrmRecordSupport.tenantId();
         CrmCustomerWorkspaceVO workspace = new CrmCustomerWorkspaceVO();
+        List<String> degradedModules = new ArrayList<>();
         workspace.setCustomer(customer);
-        workspace.setContacts(contactMapper.selectList(new LambdaQueryWrapper<CrmContact>()
-                .eq(CrmContact::getCustomerId, customerId)
-                .eq(CrmContact::getDeleted, CrmConstants.DelFlag.NORMAL)
-                .orderByDesc(CrmContact::getPrimaryFlag)
-                .orderByAsc(CrmContact::getContactId)));
-        workspace.setFollowUps(followUpMapper.selectList(new LambdaQueryWrapper<CrmFollowUp>()
-                .eq(CrmFollowUp::getCustomerId, customerId)
-                .eq(CrmFollowUp::getDeleted, CrmConstants.DelFlag.NORMAL)
-                .orderByDesc(CrmFollowUp::getFollowUpTime)));
+        workspace.setContacts(contactMapper.selectByCustomerId(tenantId, customerId));
+        workspace.setActivities(activityMapper.selectList(new LambdaQueryWrapper<CrmActivity>()
+                .eq(CrmActivity::getCustomerId, customerId)
+                .eq(CrmActivity::getDeleted, CrmConstants.DelFlag.NORMAL)
+                .orderByDesc(CrmActivity::getStartTime)));
         workspace.setOpportunities(opportunityMapper.selectList(new LambdaQueryWrapper<CrmOpportunity>()
                 .eq(CrmOpportunity::getCustomerId, customerId)
                 .eq(CrmOpportunity::getDeleted, CrmConstants.DelFlag.NORMAL)
@@ -115,18 +118,21 @@ public class CrmCustomerWorkspaceServiceImpl implements ICrmCustomerWorkspaceSer
                 .eq(CrmRenewal::getCustomerId, customerId)
                 .eq(CrmRenewal::getDeleted, CrmConstants.DelFlag.NORMAL)
                 .orderByAsc(CrmRenewal::getCurrentExpireDate));
-        renewals.forEach(r -> CrmRenewalRiskEvaluator.enrich(r, sysDictHelper));
-        workspace.setRenewals(renewals);
+        List<CrmRenewalVO> renewalVos = renewals.stream().map(CrmRenewalVO::from).toList();
+        CrmRenewalRiskEvaluator.enrichAll(renewalVos, sysDictHelper);
+        workspace.setRenewals(renewalVos);
         workspace.setTickets(serviceTicketMapper.selectList(new LambdaQueryWrapper<CrmServiceTicket>()
                 .eq(CrmServiceTicket::getCustomerId, customerId)
                 .eq(CrmServiceTicket::getDeleted, CrmConstants.DelFlag.NORMAL)
                 .orderByDesc(CrmServiceTicket::getUpdateTime)));
-        workspace.setHealthReasons(healthService.refresh(customer, workspace.getFollowUps(), renewals,
+        // 纯只读计算，零写库副作用
+        workspace.setHealthReasons(healthService.evaluate(customer, workspace.getActivities(), renewals,
                 workspace.getReceivables(), workspace.getTickets()));
-        workspace.setContracts(loadContracts(customerId));
-        workspace.setInvoices(loadInvoices(customerId));
-        workspace.setProjects(loadProjects(customerId));
-        workspace.setBudgets(loadBudgets(workspace.getProjects()));
+        workspace.setContracts(loadContracts(customerId, degradedModules));
+        workspace.setInvoices(loadInvoices(customerId, degradedModules));
+        workspace.setProjects(loadProjects(customerId, degradedModules));
+        workspace.setBudgets(loadBudgetsBatch(workspace.getProjects(), degradedModules));
+        workspace.setDegradedModules(degradedModules);
         workspace.setCrossModuleTodos(buildCrossModuleTodos(workspace));
         workspace.setCrossModuleRisks(buildCrossModuleRisks(customer, workspace));
         workspace.setLinkSummary(buildLinkSummary(workspace));
@@ -134,105 +140,158 @@ public class CrmCustomerWorkspaceServiceImpl implements ICrmCustomerWorkspaceSer
     }
 
     @Override
+    public CrmDashboardOverviewVO getDashboardOverview() {
+        Long tenantId = UserContext.getTenantId();
+        LocalDate today = LocalDate.now();
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime monthStart = today.withDayOfMonth(1).atStartOfDay();
+        DataScope dataScope = DataScopeUtils.listScope("dept_id", "owner_id");
+
+        CrmDashboardOverviewVO overview = new CrmDashboardOverviewVO();
+        CrmDashboardOverviewVO.KpiMetricsVO metrics = dashboardMapper.selectOverviewMetrics(
+                tenantId, monthStart, today, today.plusDays(90), now, dataScope);
+        if (metrics != null) {
+            overview.setTotalCustomers(metrics.getTotalCustomers());
+            overview.setPoolCustomers(metrics.getPoolCustomers());
+            overview.setActiveLeads(metrics.getActiveLeads());
+            overview.setOpenOpportunities(metrics.getOpenOpportunities());
+            overview.setPipelineAmount(safeAmount(metrics.getPipelineAmount()));
+            overview.setWonAmountThisMonth(safeAmount(metrics.getWonAmountThisMonth()));
+            overview.setPendingReceivableAmount(safeAmount(metrics.getPendingReceivableAmount()));
+            overview.setOverdueReceivableAmount(safeAmount(metrics.getOverdueReceivableAmount()));
+            overview.setReceivedAmountThisMonth(safeAmount(metrics.getReceivedAmountThisMonth()));
+            overview.setOpenTicketCount(metrics.getOpenTicketCount());
+            overview.setOverdueTicketCount(metrics.getOverdueTicketCount());
+            overview.setExpiringRenewalCount(metrics.getExpiringRenewalCount());
+        }
+
+        List<CrmDashboardOverviewVO.StageSummaryVO> rawFunnel = dashboardMapper.selectOpportunityFunnel(tenantId, dataScope);
+        Map<String, CrmDashboardOverviewVO.StageSummaryVO> funnelMap = new LinkedHashMap<>();
+        for (String stage : List.of(
+                CrmConstants.OpportunityStage.LEAD,
+                CrmConstants.OpportunityStage.QUALIFIED,
+                CrmConstants.OpportunityStage.PROPOSAL,
+                CrmConstants.OpportunityStage.NEGOTIATION,
+                CrmConstants.OpportunityStage.WON,
+                CrmConstants.OpportunityStage.LOST)) {
+            CrmDashboardOverviewVO.StageSummaryVO item = new CrmDashboardOverviewVO.StageSummaryVO();
+            item.setStage(stage);
+            item.setStageLabel(resolveStageLabel(stage));
+            item.setCount(0L);
+            item.setTotalAmount(BigDecimal.ZERO);
+            item.setWeightedAmount(BigDecimal.ZERO);
+            funnelMap.put(stage, item);
+        }
+        if (rawFunnel != null) {
+            for (CrmDashboardOverviewVO.StageSummaryVO row : rawFunnel) {
+                CrmDashboardOverviewVO.StageSummaryVO target = funnelMap.computeIfAbsent(row.getStage(), stage -> {
+                    CrmDashboardOverviewVO.StageSummaryVO created = new CrmDashboardOverviewVO.StageSummaryVO();
+                    created.setStage(stage);
+                    created.setStageLabel(resolveStageLabel(stage));
+                    return created;
+                });
+                target.setCount(row.getCount());
+                target.setTotalAmount(safeAmount(row.getTotalAmount()));
+                target.setWeightedAmount(safeAmount(row.getWeightedAmount()));
+            }
+        }
+        overview.setFunnel(new ArrayList<>(funnelMap.values()));
+
+        List<Long> accessibleCustomerIds = accessibleCustomerIds(200);
+        overview.setAgingBuckets(buildAgingBuckets(accessibleCustomerIds));
+        overview.setTodos(buildLightweightTodos(accessibleCustomerIds));
+        overview.setRisks(buildLightweightRisks(accessibleCustomerIds, today, now));
+        return overview;
+    }
+
+    @Override
     public CrmDashboardSummaryVO getDashboardSummary() {
         CrmDashboardSummaryVO summary = new CrmDashboardSummaryVO();
         summary.setLostAnalysis(lostAnalysisService.report(null, null));
-        List<CrmCustomer> customers = accessibleCustomers(200);
-        List<Long> accessibleCustomerIds = customers.stream().map(CrmCustomer::getCustomerId).toList();
+        List<Long> accessibleCustomerIds = accessibleCustomerIds(200);
         summary.setFunnel(buildOpportunityBoard(accessibleCustomerIds));
         if (accessibleCustomerIds.isEmpty()) {
-            summary.setPendingQuotes(List.of());
             summary.setAgingBuckets(buildAgingBuckets(accessibleCustomerIds));
-            summary.setRenewalWindows(List.of());
-            summary.setHighSeverityTickets(List.of());
-            summary.setStaleFollowCustomers(List.of());
-            summary.setStalledOpportunities(List.of());
-            summary.setCrossModuleTodos(List.of());
-            summary.setCrossModuleRisks(List.of());
-            summary.setBudgetAlerts(List.of());
-            summary.setInvoiceExceptions(List.of());
             return summary;
         }
-        summary.setPendingQuotes(quoteMapper.selectList(new LambdaQueryWrapper<CrmQuote>()
-                        .eq(CrmQuote::getDeleted, CrmConstants.DelFlag.NORMAL)
-                        .in(CrmQuote::getCustomerId, accessibleCustomerIds)
-                        .in(CrmQuote::getStatus, List.of(
-                                CrmConstants.QuoteStatus.PENDING,
-                                CrmConstants.QuoteStatus.APPROVED,
-                                CrmConstants.QuoteStatus.SENT))
-                        .orderByDesc(CrmQuote::getUpdateTime)
-                        .last("LIMIT 8")));
+        Long tenantId = CrmRecordSupport.tenantId();
+        summary.setPendingQuotes(quoteMapper.selectPendingByCustomerIds(tenantId, accessibleCustomerIds, 8));
         summary.setAgingBuckets(buildAgingBuckets(accessibleCustomerIds));
 
         LocalDate today = LocalDate.now();
-        List<CrmRenewal> renewals = renewalMapper.selectList(new LambdaQueryWrapper<CrmRenewal>()
-                .eq(CrmRenewal::getDeleted, CrmConstants.DelFlag.NORMAL)
-                .in(CrmRenewal::getCustomerId, accessibleCustomerIds)
-                .between(CrmRenewal::getCurrentExpireDate, today, today.plusDays(90))
-                .orderByAsc(CrmRenewal::getCurrentExpireDate)
-                .last("LIMIT 10"));
-        renewals.forEach(item -> CrmRenewalRiskEvaluator.enrich(item, sysDictHelper));
+        LocalDateTime now = LocalDateTime.now();
+        List<CrmRenewalVO> renewals = renewalMapper.selectExpiringByCustomerIds(
+                tenantId, accessibleCustomerIds, today, today.plusDays(90), 10)
+                .stream().map(CrmRenewalVO::from).toList();
+        CrmRenewalRiskEvaluator.enrichAll(renewals, sysDictHelper);
         summary.setRenewalWindows(renewals);
-        summary.setHighSeverityTickets(serviceTicketMapper.selectList(new LambdaQueryWrapper<CrmServiceTicket>()
-                        .eq(CrmServiceTicket::getDeleted, CrmConstants.DelFlag.NORMAL)
-                        .in(CrmServiceTicket::getCustomerId, accessibleCustomerIds)
-                        .in(CrmServiceTicket::getSeverity,
-                        CrmConstants.TicketSeverity.P2,
-                        CrmConstants.TicketSeverity.P1)
-                        .notIn(CrmServiceTicket::getStatus,
-                                CrmConstants.TicketStatus.RESOLVED,
-                                CrmConstants.TicketStatus.CLOSED)
-                        .orderByDesc(CrmServiceTicket::getUpdateTime)
-                        .last("LIMIT 10")));
-        summary.setStaleFollowCustomers(customerMapper.selectList(new LambdaQueryWrapper<CrmCustomer>()
-                        .eq(CrmCustomer::getDeleted, CrmConstants.DelFlag.NORMAL)
-                        .in(CrmCustomer::getCustomerId, accessibleCustomerIds)
-                        .and(query -> query.isNull(CrmCustomer::getLastFollowUpTime)
-                                .or().lt(CrmCustomer::getLastFollowUpTime, today.minusDays(6).atStartOfDay()))
-                        .orderByAsc(CrmCustomer::getLastFollowUpTime)
-                        .last("LIMIT 10")));
-        summary.setStalledOpportunities(opportunityMapper.selectList(new LambdaQueryWrapper<CrmOpportunity>()
-                        .eq(CrmOpportunity::getDeleted, CrmConstants.DelFlag.NORMAL)
-                        .in(CrmOpportunity::getCustomerId, accessibleCustomerIds)
-                        .notIn(CrmOpportunity::getStage,
-                                CrmConstants.OpportunityStage.WON,
-                                CrmConstants.OpportunityStage.LOST)
-                        .apply("COALESCE(stage_changed_time, update_time, create_time) < {0}",
-                                today.minusDays(13).atStartOfDay())
-                        .orderByAsc(CrmOpportunity::getStageChangedTime)
-                        .last("LIMIT 10")));
-        List<CrmCustomerWorkspaceVO> workspaces = customers.stream().limit(8).map(this::buildWorkspace).toList();
-        summary.setCrossModuleTodos(buildDashboardTodos(workspaces));
-        summary.setCrossModuleRisks(buildDashboardRisks(workspaces));
-        summary.setBudgetAlerts(loadBudgetAlerts(workspaces));
-        summary.setInvoiceExceptions(loadInvoiceExceptions(workspaces));
+        summary.setHighSeverityTickets(serviceTicketMapper.selectHighSeverityOpenByCustomerIds(
+                tenantId, accessibleCustomerIds, 10));
+        summary.setStaleFollowCustomers(customerMapper.selectStaleFollowByCustomerIds(
+                tenantId, accessibleCustomerIds, today.minusDays(6).atStartOfDay(), 10));
+        LocalDateTime stalledThreshold = today.minusDays(13).atStartOfDay();
+        summary.setStalledOpportunities(opportunityMapper.selectStalledByCustomerIds(
+                tenantId, accessibleCustomerIds, stalledThreshold, 10));
+        // 不再遍历 buildWorkspace，改由轻量单表查询汇总待办与风险
+        summary.setCrossModuleTodos(buildLightweightTodos(accessibleCustomerIds));
+        summary.setCrossModuleRisks(buildLightweightRisks(accessibleCustomerIds, today, now));
         return summary;
     }
 
     @Override
     public CrmDashboardWorkplaceVO getDashboardWorkplace() {
-        CrmDashboardWorkplaceVO summary = new CrmDashboardWorkplaceVO();
-        List<CrmCustomer> customers = accessibleCustomers(200);
-        List<CrmCustomerWorkspaceVO> workspaces = customers.stream().limit(8).map(this::buildWorkspace).toList();
-        summary.setTodos(buildDashboardTodos(workspaces));
-        summary.setRisks(buildDashboardRisks(workspaces));
-        summary.setActivities(buildDashboardActivities(customers.stream().map(CrmCustomer::getCustomerId).toList()));
-        return summary;
+        CrmDashboardWorkplaceVO workplace = new CrmDashboardWorkplaceVO();
+        List<Long> accessibleCustomerIds = accessibleCustomerIds(200);
+        LocalDate today = LocalDate.now();
+        LocalDateTime now = LocalDateTime.now();
+        workplace.setTodos(buildLightweightTodos(accessibleCustomerIds));
+        workplace.setRisks(buildLightweightRisks(accessibleCustomerIds, today, now));
+        workplace.setActivities(buildDashboardActivities(accessibleCustomerIds));
+        return workplace;
     }
 
-    private CrmCustomer requireCustomer(Long customerId) {
-        return crmCustomerService.getAccessibleCustomer(customerId);
+    private List<CrmWorkspaceTodoItemVO> buildLightweightTodos(List<Long> accessibleCustomerIds) {
+        if (accessibleCustomerIds.isEmpty()) {
+            return List.of();
+        }
+        Long tenantId = CrmRecordSupport.tenantId();
+        List<CrmWorkspaceTodoItemVO> todos = new ArrayList<>();
+        quoteMapper.selectPendingByCustomerIds(tenantId, accessibleCustomerIds, 4)
+                .forEach(item -> todos.add(todo("quote-" + item.getQuoteId(), "CRM", "CRM 报价",
+                        item.getQuoteName(), "报价待继续推进", item.getStatus(),
+                        "/crm/opportunities", item.getQuoteId(), "CRM_QUOTE")));
+        receivableMapper.selectOutstandingByCustomerIds(tenantId, accessibleCustomerIds, 4)
+                .forEach(item -> todos.add(todo("receivable-" + item.getReceivableId(), "CRM", "CRM 回款",
+                        item.getReceivableName(), "回款未完成或待确认", item.getStatus(),
+                        "/crm/receivables", item.getReceivableId(), "CRM_RECEIVABLE")));
+        return todos.stream().limit(8).toList();
+    }
+
+    private List<CrmWorkspaceRiskItemVO> buildLightweightRisks(List<Long> accessibleCustomerIds, LocalDate today, LocalDateTime now) {
+        if (accessibleCustomerIds.isEmpty()) {
+            return List.of();
+        }
+        Long tenantId = CrmRecordSupport.tenantId();
+        List<CrmWorkspaceRiskItemVO> risks = new ArrayList<>();
+        receivableMapper.selectOverdueByCustomerIds(tenantId, accessibleCustomerIds, today, 4)
+                .forEach(item -> risks.add(risk("receivable-" + item.getReceivableId(), "CRM", "逾期回款",
+                        item.getReceivableName(), "计划回款日 " + item.getDueDate() + " 已逾期",
+                        CrmConstants.HealthLevel.RED, item.getStatus(),
+                        "/crm/receivables", item.getReceivableId(), "CRM_RECEIVABLE")));
+        serviceTicketMapper.selectSlaRiskOpenByCustomerIds(tenantId, accessibleCustomerIds, now, 4)
+                .forEach(item -> risks.add(risk("ticket-" + item.getTicketId(), "CRM", "工单SLA风险",
+                        item.getTicketTitle(), "严重度 " + item.getSeverity() + " / 状态 " + item.getStatus(),
+                        CrmConstants.HealthLevel.RED, item.getStatus(),
+                        "/crm/service", item.getTicketId(), "CRM_SERVICE_TICKET")));
+        return risks.stream().limit(8).toList();
     }
 
     private List<CrmOpportunityBoardColumnVO> buildOpportunityBoard(List<Long> accessibleCustomerIds) {
         if (accessibleCustomerIds.isEmpty()) {
             return defaultOpportunityBoardColumns();
         }
-        List<CrmOpportunity> opportunities = opportunityMapper.selectList(new LambdaQueryWrapper<CrmOpportunity>()
-                .eq(CrmOpportunity::getDeleted, CrmConstants.DelFlag.NORMAL)
-                .in(CrmOpportunity::getCustomerId, accessibleCustomerIds)
-                .orderByDesc(CrmOpportunity::getExpectedAmount)
-                .orderByDesc(CrmOpportunity::getUpdateTime));
+        List<CrmOpportunity> opportunities = opportunityMapper.selectBoardByCustomerIds(
+                CrmRecordSupport.tenantId(), accessibleCustomerIds);
         Map<String, CrmOpportunityBoardColumnVO> columns = new LinkedHashMap<>();
         for (String stage : List.of(
                 CrmConstants.OpportunityStage.LEAD,
@@ -261,8 +320,7 @@ public class CrmCustomerWorkspaceServiceImpl implements ICrmCustomerWorkspaceSer
             card.setStageStayDays((int) ChronoUnit.DAYS.between(pivotDate, today));
             column.getItems().add(card);
             column.setCount(column.getCount() + 1);
-            column.setTotalAmount(column.getTotalAmount().add(
-                    item.getExpectedAmount() == null ? BigDecimal.ZERO : item.getExpectedAmount()));
+            column.setTotalAmount(column.getTotalAmount().add(safeAmount(item.getExpectedAmount())));
         }
         return new ArrayList<>(columns.values());
     }
@@ -312,13 +370,10 @@ public class CrmCustomerWorkspaceServiceImpl implements ICrmCustomerWorkspaceSer
         return CrmReceivableAging.summarize(receivables, tiers, LocalDate.now());
     }
 
-    private List<RemoteProjectLinkVO> loadProjects(Long customerId) {
+    private List<RemoteProjectLinkVO> loadProjects(Long customerId, List<String> degradedModules) {
         try {
-            R<PageResult<RemoteOaService.ProjectInfo>> response = remoteOaService.listProjects(1, 50, customerId, null);
-            if (response == null || !response.isSuccess() || response.getData() == null || response.getData().getRows() == null) {
-                return new ArrayList<>();
-            }
-            return response.getData().getRows().stream().map(item -> {
+            List<RemoteOaCrmClient.ProjectVO> items = oaSupport.listProjectsByCustomer(customerId);
+            return items.stream().map(item -> {
                 RemoteProjectLinkVO project = new RemoteProjectLinkVO();
                 project.setProjectId(item.getProjectId());
                 project.setProjectNo(item.getProjectNo());
@@ -333,18 +388,16 @@ public class CrmCustomerWorkspaceServiceImpl implements ICrmCustomerWorkspaceSer
                 return project;
             }).toList();
         } catch (Exception ex) {
-            log.warn("loadProjects failed, customerId={}", customerId, ex);
+            log.warn("loadProjects degraded, customerId={}, err={}", customerId, ex.getMessage());
+            degradedModules.add("OA_PROJECT");
             return new ArrayList<>();
         }
     }
 
-    private List<RemoteContractLinkVO> loadContracts(Long customerId) {
+    private List<RemoteContractLinkVO> loadContracts(Long customerId, List<String> degradedModules) {
         try {
-            R<PageResult<RemoteOaService.ContractInfo>> response = remoteOaService.listContracts(1, 50, customerId, null);
-            if (response == null || !response.isSuccess() || response.getData() == null || response.getData().getRows() == null) {
-                return new ArrayList<>();
-            }
-            return response.getData().getRows().stream().map(item -> {
+            List<RemoteOaCrmClient.ContractVO> items = oaSupport.listContractsByCustomer(customerId);
+            return items.stream().map(item -> {
                 RemoteContractLinkVO contract = new RemoteContractLinkVO();
                 contract.setContractId(item.getContractId());
                 contract.setContractNo(item.getContractNo());
@@ -358,18 +411,16 @@ public class CrmCustomerWorkspaceServiceImpl implements ICrmCustomerWorkspaceSer
                 return contract;
             }).toList();
         } catch (Exception ex) {
-            log.warn("loadContracts failed, customerId={}", customerId, ex);
+            log.warn("loadContracts degraded, customerId={}, err={}", customerId, ex.getMessage());
+            degradedModules.add("OA_CONTRACT");
             return new ArrayList<>();
         }
     }
 
-    private List<RemoteInvoiceLinkVO> loadInvoices(Long customerId) {
+    private List<RemoteInvoiceLinkVO> loadInvoices(Long customerId, List<String> degradedModules) {
         try {
-            R<PageResult<RemoteOaService.InvoiceInfo>> response = remoteOaService.listInvoices(1, 100, null, null, null, customerId);
-            if (response == null || !response.isSuccess() || response.getData() == null || response.getData().getRows() == null) {
-                return new ArrayList<>();
-            }
-            return response.getData().getRows().stream().map(item -> {
+            List<RemoteOaCrmClient.InvoiceVO> items = oaSupport.listInvoicesByCustomer(customerId);
+            return items.stream().limit(20).map(item -> {
                 RemoteInvoiceLinkVO invoice = new RemoteInvoiceLinkVO();
                 invoice.setInvoiceId(item.getInvoiceId());
                 invoice.setInvoiceDirection(item.getInvoiceDirection());
@@ -383,44 +434,45 @@ public class CrmCustomerWorkspaceServiceImpl implements ICrmCustomerWorkspaceSer
                 invoice.setContractNo(item.getContractNo());
                 invoice.setExternalLinkUrl(item.getExternalLinkUrl());
                 return invoice;
-            }).limit(20).toList();
+            }).toList();
         } catch (Exception ex) {
-            log.warn("loadInvoices failed, customerId={}", customerId, ex);
+            log.warn("loadInvoices degraded, customerId={}, err={}", customerId, ex.getMessage());
+            degradedModules.add("OA_INVOICE");
             return new ArrayList<>();
         }
     }
 
-    private List<RemoteBudgetLinkVO> loadBudgets(List<RemoteProjectLinkVO> projects) {
-        List<RemoteBudgetLinkVO> result = new ArrayList<>();
-        for (RemoteProjectLinkVO project : projects) {
-            if (project.getProjectId() == null) {
-                continue;
-            }
-            try {
-                R<PageResult<RemoteOaService.BudgetInfo>> response = remoteOaService.listBudgets(1, 20, project.getProjectId(), null);
-                if (response == null || !response.isSuccess() || response.getData() == null || response.getData().getRows() == null) {
-                    continue;
-                }
-                result.addAll(response.getData().getRows().stream().map(item -> {
-                    RemoteBudgetLinkVO budget = new RemoteBudgetLinkVO();
-                    budget.setBudgetId(item.getBudgetId());
-                    budget.setBudgetNo(item.getBudgetNo());
-                    budget.setBudgetName(item.getBudgetName());
-                    budget.setProjectId(item.getProjectId());
-                    budget.setProjectName(item.getProjectName());
-                    budget.setTotalAmount(item.getTotalAmount());
-                    budget.setReservedAmount(item.getReservedAmount());
-                    budget.setActualAmount(item.getActualAmount());
-                    budget.setAvailableAmount(item.getAvailableAmount());
-                    budget.setStatus(item.getStatus());
-                    budget.setThresholdStatus(item.getThresholdStatus());
-                    return budget;
-                }).toList());
-            } catch (Exception ex) {
-                log.warn("loadBudgets failed, projectId={}", project.getProjectId(), ex);
-            }
+    private List<RemoteBudgetLinkVO> loadBudgetsBatch(List<RemoteProjectLinkVO> projects, List<String> degradedModules) {
+        List<Long> projectIds = projects.stream()
+                .map(RemoteProjectLinkVO::getProjectId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        if (projectIds.isEmpty()) {
+            return new ArrayList<>();
         }
-        return result;
+        try {
+            List<RemoteOaCrmClient.BudgetVO> items = oaSupport.listBudgetsByProjects(projectIds);
+            return items.stream().map(item -> {
+                RemoteBudgetLinkVO budget = new RemoteBudgetLinkVO();
+                budget.setBudgetId(item.getBudgetId());
+                budget.setBudgetNo(item.getBudgetNo());
+                budget.setBudgetName(item.getBudgetName());
+                budget.setProjectId(item.getProjectId());
+                budget.setProjectName(item.getProjectName());
+                budget.setTotalAmount(item.getTotalAmount());
+                budget.setReservedAmount(item.getReservedAmount());
+                budget.setActualAmount(item.getActualAmount());
+                budget.setAvailableAmount(item.getAvailableAmount());
+                budget.setStatus(item.getStatus());
+                budget.setThresholdStatus(item.getThresholdStatus());
+                return budget;
+            }).toList();
+        } catch (Exception ex) {
+            log.warn("loadBudgetsBatch degraded, projectIds={}, err={}", projectIds, ex.getMessage());
+            degradedModules.add("OA_BUDGET");
+            return new ArrayList<>();
+        }
     }
 
     private List<CrmWorkspaceTodoItemVO> buildCrossModuleTodos(CrmCustomerWorkspaceVO workspace) {
@@ -430,7 +482,7 @@ public class CrmCustomerWorkspaceServiceImpl implements ICrmCustomerWorkspaceSer
                 .limit(3)
                 .forEach(item -> todos.add(todo("quote-" + item.getQuoteId(), "CRM", "CRM 报价",
                         item.getQuoteName(), "报价待继续推进", item.getStatus(),
-                        "/office/crm/quotes", item.getQuoteId(), "CRM_QUOTE")));
+                        "/crm/opportunities", item.getQuoteId(), "CRM_QUOTE")));
         workspace.getContracts().stream()
                 .filter(item -> isContractTodoStatus(item.getStatus()))
                 .limit(3)
@@ -455,7 +507,7 @@ public class CrmCustomerWorkspaceServiceImpl implements ICrmCustomerWorkspaceSer
                 .limit(3)
                 .forEach(item -> todos.add(todo("receivable-" + item.getReceivableId(), "CRM", "CRM 回款",
                         item.getReceivableName(), "回款未完成或待确认", item.getStatus(),
-                        "/office/crm/receivables", item.getReceivableId(), "CRM_RECEIVABLE")));
+                        "/crm/receivables", item.getReceivableId(), "CRM_RECEIVABLE")));
         return todos.stream().limit(8).toList();
     }
 
@@ -465,7 +517,7 @@ public class CrmCustomerWorkspaceServiceImpl implements ICrmCustomerWorkspaceSer
                 .filter(item -> !CrmConstants.HealthLevel.GREEN.equalsIgnoreCase(item.getLevel()))
                 .forEach(item -> risks.add(risk(item.getCode(), "CRM", "客户健康", item.getName(),
                         customer.getHealthReason(), item.getLevel(), "OPEN",
-                        "/office/crm/customer/" + customer.getCustomerId(), customer.getCustomerId(), "CRM_CUSTOMER")));
+                        "/crm/customers/" + customer.getCustomerId(), customer.getCustomerId(), "CRM_CUSTOMER")));
         workspace.getBudgets().stream()
                 .filter(item -> isBudgetThresholdRisk(item.getThresholdStatus()))
                 .forEach(item -> risks.add(risk("budget-" + item.getBudgetId(), "OA", "预算阈值",
@@ -498,30 +550,15 @@ public class CrmCustomerWorkspaceServiceImpl implements ICrmCustomerWorkspaceSer
         return summary;
     }
 
-    private List<CrmWorkspaceTodoItemVO> buildDashboardTodos(List<CrmCustomerWorkspaceVO> workspaces) {
-        return workspaces.stream().flatMap(workspace -> workspace.getCrossModuleTodos().stream()).limit(8).toList();
-    }
-
-    private List<CrmWorkspaceRiskItemVO> buildDashboardRisks(List<CrmCustomerWorkspaceVO> workspaces) {
-        return workspaces.stream().flatMap(workspace -> workspace.getCrossModuleRisks().stream()).limit(8).toList();
-    }
-
-    private List<RemoteBudgetLinkVO> loadBudgetAlerts(List<CrmCustomerWorkspaceVO> workspaces) {
-        return workspaces.stream().flatMap(workspace -> workspace.getBudgets().stream())
-                .filter(item -> isBudgetThresholdRisk(item.getThresholdStatus())).limit(8).toList();
-    }
-
-    private List<RemoteInvoiceLinkVO> loadInvoiceExceptions(List<CrmCustomerWorkspaceVO> workspaces) {
-        return workspaces.stream().flatMap(workspace -> workspace.getInvoices().stream())
-                .filter(item -> isInvoiceExceptionStatus(item.getStatus())).limit(8).toList();
-    }
-
-    private List<CrmCustomer> accessibleCustomers(int limit) {
+    private List<Long> accessibleCustomerIds(int limit) {
         Page<CrmCustomer> page = customerMapper.selectPageByDataScope(
                 new Page<>(1, Math.max(1, limit), false),
-                new CrmCustomer(),
+                new CrmCustomerQueryDTO(),
                 DataScopeUtils.listScope("dept_id", "owner_id"));
-        return page.getRecords() == null ? List.of() : page.getRecords();
+        if (page.getRecords() == null) {
+            return List.of();
+        }
+        return page.getRecords().stream().map(CrmCustomer::getCustomerId).toList();
     }
 
     private List<CrmWorkspaceActivityItemVO> buildDashboardActivities(List<Long> accessibleCustomerIds) {
@@ -529,11 +566,26 @@ public class CrmCustomerWorkspaceServiceImpl implements ICrmCustomerWorkspaceSer
             return List.of();
         }
         List<CrmWorkspaceActivityItemVO> activities = new ArrayList<>();
-        quoteMapper.selectList(new LambdaQueryWrapper<CrmQuote>()
+        activityMapper.selectPage(new Page<>(1, 4, false), new LambdaQueryWrapper<CrmActivity>()
+                        .eq(CrmActivity::getDeleted, CrmConstants.DelFlag.NORMAL)
+                        .in(CrmActivity::getCustomerId, accessibleCustomerIds)
+                        .orderByDesc(CrmActivity::getUpdateTime))
+                .getRecords()
+                .forEach(item -> activities.add(activity(
+                        "activity-crm-" + item.getActivityId(),
+                        "CRM", "客户活动",
+                        item.getSubject(),
+                        "活动类型 " + item.getActivityType() + " · 状态 " + item.getStatus(),
+                        item.getOwnerName(),
+                        item.getUpdateTime() != null ? item.getUpdateTime() : item.getCreateTime(),
+                        "/crm/service",
+                        item.getActivityId(),
+                        "CRM_ACTIVITY")));
+        quoteMapper.selectPage(new Page<>(1, 4, false), new LambdaQueryWrapper<CrmQuote>()
                         .eq(CrmQuote::getDeleted, CrmConstants.DelFlag.NORMAL)
                         .in(CrmQuote::getCustomerId, accessibleCustomerIds)
-                        .orderByDesc(CrmQuote::getUpdateTime)
-                        .last("LIMIT 4"))
+                        .orderByDesc(CrmQuote::getUpdateTime))
+                .getRecords()
                 .forEach(item -> activities.add(activity(
                         "activity-quote-" + item.getQuoteId(),
                         "CRM", "CRM 报价",
@@ -541,29 +593,18 @@ public class CrmCustomerWorkspaceServiceImpl implements ICrmCustomerWorkspaceSer
                         "报价状态变更为 " + item.getStatus(),
                         item.getOwnerName(),
                         item.getUpdateTime() != null ? item.getUpdateTime() : item.getCreateTime(),
-                        "/office/crm/quotes",
+                        "/crm/opportunities",
                         item.getQuoteId(),
                         "CRM_QUOTE")));
-        receivableMapper.selectList(new LambdaQueryWrapper<CrmReceivable>()
-                        .eq(CrmReceivable::getDeleted, CrmConstants.DelFlag.NORMAL)
-                        .in(CrmReceivable::getCustomerId, accessibleCustomerIds)
-                        .orderByDesc(CrmReceivable::getUpdateTime)
-                        .last("LIMIT 4"))
-                .forEach(item -> activities.add(activity(
-                        "activity-receivable-" + item.getReceivableId(),
-                        "CRM", "CRM 回款",
-                        item.getReceivableName(),
-                        "回款状态 " + item.getStatus() + "，发票状态 " + item.getInvoiceStatus(),
-                        item.getOwnerName(),
-                        item.getUpdateTime() != null ? item.getUpdateTime() : item.getCreateTime(),
-                        "/office/crm/receivables",
-                        item.getReceivableId(),
-                        "CRM_RECEIVABLE")));
         return activities.stream()
                 .sorted(Comparator.comparing(CrmWorkspaceActivityItemVO::getEventTime,
                         Comparator.nullsLast(Comparator.reverseOrder())))
                 .limit(8)
                 .toList();
+    }
+
+    private BigDecimal safeAmount(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
     }
 
     private CrmWorkspaceTodoItemVO todo(String id, String module, String sourceLabel, String title,
@@ -657,11 +698,5 @@ public class CrmCustomerWorkspaceServiceImpl implements ICrmCustomerWorkspaceSer
         return CrmConstants.RiskLevel.HIGH.equals(riskLevel)
                 || CrmConstants.RiskLevel.RED.equals(riskLevel)
                 || CrmConstants.RiskLevel.MEDIUM.equals(riskLevel);
-    }
-
-    private boolean isInvoiceExceptionStatus(String status) {
-        return CrmConstants.InvoiceStatus.BOUND.equals(status)
-                || CrmConstants.InvoiceStatus.WRITEOFF_PARTIAL.equals(status)
-                || CrmConstants.InvoiceStatus.VOID.equals(status);
     }
 }

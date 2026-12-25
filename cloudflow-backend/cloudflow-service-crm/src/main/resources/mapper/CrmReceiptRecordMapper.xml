@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.crm.mapper.CrmReceiptRecordMapper">
+
+    <sql id="Base_Column_List">
+        receipt_id, tenant_id, receivable_id, customer_id, contract_id, receipt_no,
+        amount, currency, receipt_date, payment_method, voucher_no, invoice_id,
+        status, owner_id, owner_name, remark, deleted, version,
+        create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectByReceivableId" resultType="com.cloudflow.crm.domain.CrmReceiptRecord">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_receipt_record
+        WHERE tenant_id = #{tenantId}
+          AND receivable_id = #{receivableId}
+          AND deleted = 0
+        ORDER BY receipt_date DESC, receipt_id DESC
+    </select>
+
+    <select id="sumConfirmedAmount" resultType="java.math.BigDecimal">
+        SELECT COALESCE(SUM(amount), 0)
+        FROM crm_receipt_record
+        WHERE tenant_id = #{tenantId}
+          AND receivable_id = #{receivableId}
+          AND status = 'CONFIRMED'
+          AND deleted = 0
+    </select>
+</mapper>

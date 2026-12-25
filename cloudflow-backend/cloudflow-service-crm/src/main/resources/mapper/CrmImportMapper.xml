@@ -33,20 +33,12 @@
             AND opportunity.opportunity_name LIKE CONCAT('%', #{keyword}, '%')
         </if>
     </select>
-    <select id="owners" resultType="com.cloudflow.common.excel.importing.ImportReference">
-        SELECT employee.employee_no AS code, employee.name AS name, employee.user_id AS value
-        FROM hr_employee employee INNER JOIN sys_user account ON account.user_id = employee.user_id AND account.tenant_id = employee.tenant_id
-        WHERE employee.tenant_id = #{tenantId} AND account.tenant_id = #{tenantId} AND employee.deleted = 0
-            AND employee.employee_status NOT IN ('RESIGNED', 'TERMINATED') AND account.deleted = 0 AND account.status = '0'
-        ORDER BY employee.id
-    </select>
-    <select id="levels" resultType="com.cloudflow.common.excel.importing.ImportReference">
-        SELECT dict_value AS code, dict_label AS name, dict_value AS value
-        FROM sys_dict_data WHERE tenant_id IN (0, #{tenantId}) AND dict_type = 'crm_customer_level' AND status = '0'
-        ORDER BY dict_sort, dict_code
-    </select>
     <select id="existingCustomers" resultType="java.lang.String">
-        SELECT customer_code FROM crm_customer WHERE tenant_id = #{tenantId} AND customer_code IN
+        SELECT customer_code FROM crm_customer WHERE tenant_id = #{tenantId} AND deleted = 0 AND customer_code IN
         <foreach collection="codes" item="code" open="(" separator="," close=")">#{code}</foreach>
+    </select>
+    <select id="existingLeadMobiles" resultType="java.lang.String">
+        SELECT mobile FROM crm_lead WHERE tenant_id = #{tenantId} AND deleted = 0 AND mobile IN
+        <foreach collection="mobiles" item="mobile" open="(" separator="," close=")">#{mobile}</foreach>
     </select>
 </mapper>

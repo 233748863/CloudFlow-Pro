@@ -3,55 +3,27 @@
         PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.crm.mapper.CrmCustomerMapper">
+
+    <sql id="Base_Column_List">
+        customer_id, tenant_id, customer_code, customer_name, customer_type, industry,
+        level_code, source, customer_tags, owner_id, owner_name, dept_id, dept_name,
+        phone, email, website, province, city, address, credit_code,
+        health_level, health_reason, last_follow_up_time, next_follow_up_time,
+        pool_flag, pooled_time, original_owner_id, original_owner_name,
+        remark, status, territory_id, market_segment, employee_scale, annual_revenue,
+        unsubscribe_flag, campaign_id, version, deleted, create_by, create_time, update_by, update_time
+    </sql>
+
     <select id="selectAllByDataScope" resultType="com.cloudflow.crm.domain.CrmCustomer">
-        SELECT * FROM crm_customer WHERE deleted = 0
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_customer
+        WHERE deleted = 0
     </select>
 
     <select id="selectPageByDataScope" resultType="com.cloudflow.crm.domain.CrmCustomer">
-        SELECT customer_id,
-               tenant_id,
-               customer_code,
-               customer_name,
-               customer_type,
-               industry,
-               level_code,
-               source,
-               customer_tags,
-               owner_id,
-               owner_name,
-               dept_id,
-               dept_name,
-               phone,
-               email,
-               website,
-               province,
-               city,
-               address,
-               credit_code,
-               health_level,
-               health_reason,
-               last_follow_up_time,
-               next_follow_up_time,
-               pool_flag,
-               pooled_time,
-               original_owner_id,
-               original_owner_name,
-               remark,
-               status,
-               territory_id,
-               market_segment,
-               employee_scale,
-               annual_revenue,
-               unsubscribe_flag,
-               campaign_id,
-               version,
-               deleted,
-               create_by,
-               create_time,
-               update_by,
-               update_time
+        SELECT <include refid="Base_Column_List"/>
         FROM crm_customer
-        WHERE deleted = '0'
+        WHERE deleted = 0
         <if test="query != null and query.keyword != null and query.keyword != ''">
             AND (customer_name LIKE CONCAT('%', #{query.keyword}, '%')
                 OR customer_code LIKE CONCAT('%', #{query.keyword}, '%')
@@ -80,50 +52,180 @@
     </select>
 
     <select id="selectByIdWithDataScope" resultType="com.cloudflow.crm.domain.CrmCustomer">
-        SELECT customer_id,
-               tenant_id,
-               customer_code,
-               customer_name,
-               customer_type,
-               industry,
-               level_code,
-               source,
-               customer_tags,
-               owner_id,
-               owner_name,
-               dept_id,
-               dept_name,
-               phone,
-               email,
-               website,
-               province,
-               city,
-               address,
-               credit_code,
-               health_level,
-               health_reason,
-               last_follow_up_time,
-               next_follow_up_time,
-               pool_flag,
-               pooled_time,
-               original_owner_id,
-               original_owner_name,
-               remark,
-               status,
-               territory_id,
-               market_segment,
-               employee_scale,
-               annual_revenue,
-               unsubscribe_flag,
-               campaign_id,
-               version,
-               deleted,
-               create_by,
-               create_time,
-               update_by,
-               update_time
+        SELECT <include refid="Base_Column_List"/>
         FROM crm_customer
         WHERE customer_id = #{customerId}
-          AND deleted = '0'
+          AND deleted = 0
+    </select>
+
+    <select id="selectPoolPage" resultType="com.cloudflow.crm.domain.CrmCustomer">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_customer
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND pool_flag = '1'
+        <if test="customerName != null and customerName != ''">
+            AND customer_name LIKE CONCAT('%', #{customerName}, '%')
+        </if>
+        <if test="industry != null and industry != ''">
+            AND industry = #{industry}
+        </if>
+        <if test="levelCode != null and levelCode != ''">
+            AND level_code = #{levelCode}
+        </if>
+        <if test="customerTags != null and customerTags != ''">
+            AND customer_tags LIKE CONCAT('%', #{customerTags}, '%')
+        </if>
+        ORDER BY pooled_time DESC, customer_id DESC
+    </select>
+
+    <update id="releaseToPoolAtomic">
+        UPDATE crm_customer
+        SET pool_flag = '1',
+            status = 'POOL',
+            pooled_time = #{now},
+            original_owner_id = #{originalOwnerId},
+            original_owner_name = #{originalOwnerName},
+            owner_id = NULL,
+            owner_name = NULL,
+            dept_id = NULL,
+            dept_name = NULL,
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = #{now}
+        WHERE tenant_id = #{tenantId}
+          AND customer_id = #{customerId}
+          AND deleted = 0
+          AND pool_flag = '0'
+    </update>
+
+    <update id="claimFromPoolAtomic">
+        UPDATE crm_customer
+        SET pool_flag = '0',
+            status = 'ACTIVE',
+            pooled_time = NULL,
+            owner_id = #{ownerId},
+            owner_name = #{ownerName},
+            dept_id = #{deptId},
+            dept_name = #{deptName},
+            last_follow_up_time = #{now},
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = #{now}
+        WHERE tenant_id = #{tenantId}
+          AND customer_id = #{customerId}
+          AND deleted = 0
+          AND pool_flag = '1'
+    </update>
+
+    <update id="assignOwnerAtomic">
+        UPDATE crm_customer
+        SET pool_flag = '0',
+            status = 'ACTIVE',
+            pooled_time = NULL,
+            owner_id = #{ownerId},
+            owner_name = #{ownerName},
+            dept_id = #{deptId},
+            dept_name = #{deptName},
+            last_follow_up_time = #{now},
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = #{now}
+        WHERE tenant_id = #{tenantId}
+          AND customer_id = #{customerId}
+          AND deleted = 0
+    </update>
+
+    <select id="countOwnedActiveCustomers" resultType="long">
+        SELECT COUNT(1)
+        FROM crm_customer
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND pool_flag = '0'
+          AND owner_id = #{ownerId}
+    </select>
+
+    <select id="selectAutoReleaseCandidates" resultType="com.cloudflow.crm.domain.CrmCustomer">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_customer
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND pool_flag = '0'
+          AND owner_id IS NOT NULL
+          AND (last_follow_up_time &lt; #{threshold} OR last_follow_up_time IS NULL)
+        <if test="deptId != null">
+            AND dept_id = #{deptId}
+        </if>
+        <if test="levelCode != null and levelCode != ''">
+            AND level_code = #{levelCode}
+        </if>
+        <if test="customerTags != null and customerTags != ''">
+            AND customer_tags LIKE CONCAT('%', #{customerTags}, '%')
+        </if>
+    </select>
+
+    <update id="updateCustomerOptimistic">
+        UPDATE crm_customer
+        SET customer_name = #{c.customerName},
+            customer_type = #{c.customerType},
+            industry = #{c.industry},
+            source = #{c.source},
+            customer_tags = #{c.customerTags},
+            dept_id = #{c.deptId},
+            dept_name = #{c.deptName},
+            phone = #{c.phone},
+            email = #{c.email},
+            website = #{c.website},
+            province = #{c.province},
+            city = #{c.city},
+            address = #{c.address},
+            credit_code = #{c.creditCode},
+            remark = #{c.remark},
+            status = #{c.status},
+            territory_id = #{c.territoryId},
+            market_segment = #{c.marketSegment},
+            employee_scale = #{c.employeeScale},
+            annual_revenue = #{c.annualRevenue},
+            unsubscribe_flag = #{c.unsubscribeFlag},
+            campaign_id = #{c.campaignId},
+            version = version + 1,
+            update_by = #{c.updateBy},
+            update_time = #{c.updateTime}
+        WHERE customer_id = #{c.customerId}
+          AND tenant_id = #{c.tenantId}
+          AND version = #{c.version}
+          AND deleted = 0
+    </update>
+
+    <select id="selectStaleFollowByCustomerIds" resultType="com.cloudflow.crm.domain.CrmCustomer">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_customer
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND customer_id IN
+          <foreach collection="customerIds" item="customerId" open="(" separator="," close=")">
+              #{customerId}
+          </foreach>
+          AND (last_follow_up_time IS NULL OR last_follow_up_time &lt; #{threshold})
+        ORDER BY last_follow_up_time ASC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectFollowUpOverdue" resultType="com.cloudflow.crm.domain.CrmCustomer">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_customer
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND pool_flag = '0'
+          AND owner_id IS NOT NULL
+          AND (last_follow_up_time &lt; #{threshold} OR last_follow_up_time IS NULL)
+    </select>
+
+    <select id="countByTerritoryId" resultType="long">
+        SELECT COUNT(1)
+        FROM crm_customer
+        WHERE tenant_id = #{tenantId}
+          AND territory_id = #{territoryId}
+          AND deleted = 0
     </select>
 </mapper>

@@ -15,6 +15,7 @@ import com.cloudflow.crm.domain.CrmOpportunity;
 import com.cloudflow.crm.mapper.CrmImportMapper;
 import com.cloudflow.crm.service.ICrmOpportunityService;
 import com.cloudflow.crm.service.opportunity.CrmSalesStageService;
+import com.cloudflow.crm.service.remote.CrmHrSupportHelper;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -39,6 +40,7 @@ public class OpportunityImport implements ImportDefinition<OpportunityImport.Row
     private final ICrmOpportunityService service;
     private final CrmSalesStageService stages;
     private final ImportIdentity identity;
+    private final CrmHrSupportHelper hrSupport;
 
     @Override public String bizType() { return "OPPORTUNITY"; }
     @Override public String bizName() { return "商机"; }
@@ -85,7 +87,10 @@ public class OpportunityImport implements ImportDefinition<OpportunityImport.Row
     public void prepare(ImportContext context) {
         requireIdentity(context, permission());
         context.addReferences(CUSTOMERS, imports.opportunityCustomers(context.getTenantId(), DataScopeUtils.listScope("scope_dept_id", "scope_owner_id")));
-        context.addReferences(OWNERS, imports.owners(context.getTenantId()));
+        List<ImportReference> owners = hrSupport.listActiveOwners().stream()
+                .map(owner -> new ImportReference(owner.getEmployeeNo(), owner.getEmployeeName(), owner.getUserId()))
+                .toList();
+        context.addReferences(OWNERS, owners);
         context.addReferences(CONTACTS, imports.opportunityContacts(context.getTenantId(), DataScopeUtils.listScope("scope_dept_id", "scope_owner_id")));
         context.addReferences(STAGES, stages.options().stream()
                 .map(stage -> new ImportReference(stage.getStageCode(), stage.getStageName(), stage.getStageCode())).toList());

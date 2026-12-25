@@ -12,7 +12,6 @@ import com.cloudflow.common.message.api.MessageSendRequest;
 import com.cloudflow.common.message.api.MessageSourceCheck;
 import com.cloudflow.common.message.api.MessageSourceResult;
 import com.cloudflow.common.message.security.MessagePayloadCodec;
-import com.cloudflow.crm.domain.CrmContact;
 import com.cloudflow.crm.domain.CrmEmailRecord;
 import com.cloudflow.crm.exception.CrmBusinessException;
 import com.cloudflow.crm.mapper.CrmEmailRecordMapper;
@@ -58,13 +57,17 @@ public class CrmEmailArchiveSource {
         CrmEmailArchiveAccess.Actor actor = access.resolve(record.getSenderUserId(), "crm:email:send");
         access.record(actor, record.getEmailId());
         CrmEmailArchiveAccess.Business business = access.business(actor, record.getBizType(), record.getBizId());
-        CrmContact contact = access.contact(business, record.getContactId(), true);
+        if (record.getContactId() != null) {
+            access.contact(business, record.getContactId(), false);
+        }
         if (!Objects.equals(business.customer().getCustomerId(), record.getCustomerId())
-                || !record.getToAddresses().equals(List.of(CrmEmailSecurity.address(contact.getEmail())))) throw invalid();
-        R<MessageEmailTemplate> response = messages.template(request.getTemplateCode());
-        if (response == null || !response.isSuccess() || response.getData() == null) throw new IllegalStateException("客户邮件配置暂不可用");
-        content.template(response.getData());
-        if (!response.getData().ready() || !Objects.equals(record.getFromAddress(), response.getData().fromAddress())) throw invalid();
+                || record.getToAddresses() == null || record.getToAddresses().isEmpty()) throw invalid();
+        if (!CrmEmailArchiveService.DIRECT_TEMPLATE_CODE.equals(request.getTemplateCode())) {
+            R<MessageEmailTemplate> response = messages.template(request.getTemplateCode());
+            if (response == null || !response.isSuccess() || response.getData() == null) throw new IllegalStateException("客户邮件配置暂不可用");
+            content.template(response.getData());
+            if (!response.getData().ready() || (record.getFromAddress() != null && !Objects.equals(record.getFromAddress(), response.getData().fromAddress()))) throw invalid();
+        }
         CrmEmailArchiveTracking.Pixel pixel = pixel(request);
         if (pixel != null) tracking.bind(record, pixel);
         if (record.getMessageRecordId() == null) {

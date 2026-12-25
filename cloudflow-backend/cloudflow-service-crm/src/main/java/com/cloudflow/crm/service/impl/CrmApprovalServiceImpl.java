@@ -2,7 +2,6 @@ package com.cloudflow.crm.service.impl;
 
 import com.cloudflow.common.core.domain.ProcessStartResult;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.R;
@@ -177,14 +176,12 @@ public class CrmApprovalServiceImpl implements ICrmApprovalService {
      * 避免 @RepeatSubmit 时间窗过后重复拖拽产生多条审批单与工作流实例。
      */
     private boolean hasPendingDowngradeApproval(Long opportunityId) {
-        LambdaQueryWrapper<CrmApproval> wrapper = new LambdaQueryWrapper<CrmApproval>()
-                .eq(CrmApproval::getBusinessType, CrmBusinessTypes.CRM_OPPORTUNITY_DOWNGRADE)
-                .eq(CrmApproval::getBusinessRefType, "CRM_OPPORTUNITY")
-                .eq(CrmApproval::getBusinessRefId, opportunityId)
-                .eq(CrmApproval::getStatus, CrmConstants.QuoteStatus.PENDING)
-                .eq(CrmApproval::getDeleted, CrmConstants.DelFlag.NORMAL);
-        Long pending = approvalMapper.selectCount(wrapper);
-        return pending != null && pending > 0;
+        long pending = approvalMapper.countPendingByBusinessRef(
+                CrmRecordSupport.tenantId(),
+                CrmBusinessTypes.CRM_OPPORTUNITY_DOWNGRADE,
+                "CRM_OPPORTUNITY",
+                opportunityId);
+        return pending > 0;
     }
 
     @Override
@@ -203,10 +200,10 @@ public class CrmApprovalServiceImpl implements ICrmApprovalService {
         }
         if (reason != null && reason.length() > 500) throw new IllegalArgumentException("退款原因最多500字符");
         CrmDealEvent receipt = refunds.select(receivable, receiptEventId, refundAmount);
-        if (approvalMapper.selectCount(new LambdaQueryWrapper<CrmApproval>()
-                .eq(CrmApproval::getBusinessType, CrmBusinessTypes.CRM_REFUND).eq(CrmApproval::getBusinessRefType, "CRM_RECEIVABLE")
-                .eq(CrmApproval::getBusinessRefId, receivableId).eq(CrmApproval::getStatus, "PENDING").eq(CrmApproval::getDeleted, 0)) > 0)
+        if (approvalMapper.countPendingByBusinessRef(
+                CrmRecordSupport.tenantId(), CrmBusinessTypes.CRM_REFUND, "CRM_RECEIVABLE", receivableId) > 0) {
             throw new IllegalArgumentException("当前回款计划已有待处理退款审批");
+        }
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("receivableId", receivableId);
         payload.put("customerId", receivable.getCustomerId());

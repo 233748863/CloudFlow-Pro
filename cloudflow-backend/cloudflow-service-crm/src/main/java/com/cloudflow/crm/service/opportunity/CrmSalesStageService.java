@@ -7,6 +7,7 @@ import com.cloudflow.crm.domain.dto.CrmSalesStageRequest;
 import com.cloudflow.crm.exception.CrmBusinessException;
 import com.cloudflow.crm.mapper.CrmSalesStageMapper;
 import com.cloudflow.crm.service.impl.CrmRecordSupport;
+import com.cloudflow.crm.service.remote.CrmAuthSupportHelper;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -20,6 +21,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @RequiredArgsConstructor
 public class CrmSalesStageService {
     private final CrmSalesStageMapper stages;
+    private final CrmAuthSupportHelper authSupport;
 
     public List<CrmSalesStage> list() {
         return stages.selectList(new LambdaQueryWrapper<CrmSalesStage>().eq(CrmSalesStage::getDeleted, 0)
@@ -37,7 +39,9 @@ public class CrmSalesStageService {
     @Transactional(rollbackFor = Exception.class)
     public CrmSalesStage save(CrmSalesStageRequest request) {
         CrmRecordSupport.require(request, "阶段配置不能为空");
-        CrmRecordSupport.require(stages.lockTenant(CrmRecordSupport.tenantId()), "当前租户不可用");
+        if (!authSupport.isTenantActive(CrmRecordSupport.tenantId())) {
+            throw new CrmBusinessException("当前租户不可用");
+        }
         List<CrmSalesStage> catalog = new ArrayList<>(stages.lockCatalog(CrmRecordSupport.tenantId()));
         CrmSalesStage persisted = request.stageId() == null ? null : catalog.stream().filter(stage -> Objects.equals(stage.getStageId(), request.stageId()))
                 .findFirst().orElseThrow(() -> new CrmBusinessException("阶段不存在或无权访问"));

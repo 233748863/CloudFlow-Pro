@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.crm.mapper.CrmAssignmentRuleMapper">
+
+    <sql id="Base_Column_List">
+        rule_id, tenant_id, rule_name, rule_type, priority, status, inactive_days, max_per_owner,
+        dept_id, dept_name, customer_level, customer_tags, assign_strategy, territory_id, industry,
+        source, candidate_user_ids, last_assigned_user_id, effective_start, effective_end, remark,
+        deleted, version, create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectActiveByType" resultType="com.cloudflow.crm.domain.CrmAssignmentRule">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_assignment_rule
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND status = 'ACTIVE'
+          AND rule_type = #{ruleType}
+        ORDER BY priority ASC, rule_id ASC
+    </select>
+
+    <select id="selectRulePage" resultType="com.cloudflow.crm.domain.CrmAssignmentRule">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_assignment_rule
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="ruleType != null and ruleType != ''">
+            AND rule_type = #{ruleType}
+        </if>
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND rule_name LIKE CONCAT('%', #{keyword}, '%')
+        </if>
+        ORDER BY priority ASC, rule_id DESC
+    </select>
+
+    <update id="updateLastAssignedUser">
+        UPDATE crm_assignment_rule
+        SET last_assigned_user_id = #{userId}, update_time = NOW()
+        WHERE tenant_id = #{tenantId}
+          AND rule_id = #{ruleId}
+          AND deleted = 0
+    </update>
+</mapper>

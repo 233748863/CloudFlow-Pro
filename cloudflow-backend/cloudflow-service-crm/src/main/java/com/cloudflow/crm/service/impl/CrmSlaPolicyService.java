@@ -37,6 +37,11 @@ public class CrmSlaPolicyService {
                 .orderByAsc(CrmSlaPolicy::getPriority, CrmSlaPolicy::getPolicyId)));
     }
 
+    public List<HolidayCalendar> listEnabledCalendars() {
+        return calendarMapper.selectList(new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<HolidayCalendar>()
+                .eq("status", "ENABLED").eq("deleted", 0).orderByDesc("default_flag"));
+    }
+
     public CrmSlaPolicyRequest detail(Long id) {
         CrmSlaPolicyRequest result = new CrmSlaPolicyRequest();
         result.setPolicy(CrmRecordSupport.require(policyMapper.selectById(id), "SLA策略不存在"));

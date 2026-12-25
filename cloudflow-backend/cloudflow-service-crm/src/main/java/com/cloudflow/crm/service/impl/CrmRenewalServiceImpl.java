@@ -15,6 +15,7 @@ import com.cloudflow.crm.constant.CrmBusinessTypes;
 import com.cloudflow.crm.constant.CrmConstants;
 import com.cloudflow.crm.domain.CrmCustomer;
 import com.cloudflow.crm.domain.CrmRenewal;
+import com.cloudflow.crm.domain.vo.CrmRenewalVO;
 import com.cloudflow.crm.domain.dto.InternalWorkflowStartDTO;
 import com.cloudflow.crm.event.CrmRenewalSubmittedEvent;
 import com.cloudflow.crm.mapper.CrmRenewalMapper;
@@ -34,6 +35,7 @@ import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 @Slf4j
@@ -53,22 +55,21 @@ public class CrmRenewalServiceImpl extends CrmServiceSupport<CrmRenewalMapper, C
     private final ObjectMapper objectMapper;
 
     @Override
-    public PageResult<CrmRenewal> queryPage(CrmRenewal query, PageQuery pageQuery) {
-        PageResult<CrmRenewal> result = PageResult.build(baseMapper.selectPageByDataScope(
+    public PageResult<CrmRenewalVO> queryPage(CrmRenewal query, PageQuery pageQuery) {
+        PageResult<CrmRenewal> page = PageResult.build(baseMapper.selectPageByDataScope(
                 pageQuery.build(),
                 query,
                 DataScopeUtils.listScope(SCOPE_DEPT_COLUMN, SCOPE_OWNER_COLUMN)));
-        if (result.getRows() != null) {
-            CrmRenewalRiskEvaluator.enrichAll(result.getRows(), sysDictHelper);
-        }
-        return result;
+        List<CrmRenewalVO> items = page.getItems() == null ? List.of() : page.getItems().stream().map(CrmRenewalVO::from).toList();
+        CrmRenewalRiskEvaluator.enrichAll(items, sysDictHelper);
+        return new PageResult<>(items, page.getTotal(), page.getPageNum(), page.getPageSize());
     }
 
     @Override
-    public CrmRenewal getRenewalInfo(Long renewalId) {
-        CrmRenewal renewal = getAccessibleRenewal(renewalId);
-        CrmRenewalRiskEvaluator.enrich(renewal, sysDictHelper);
-        return renewal;
+    public CrmRenewalVO getRenewalInfo(Long renewalId) {
+        CrmRenewalVO vo = CrmRenewalVO.from(getAccessibleRenewal(renewalId));
+        CrmRenewalRiskEvaluator.enrich(vo, sysDictHelper);
+        return vo;
     }
 
     @Override

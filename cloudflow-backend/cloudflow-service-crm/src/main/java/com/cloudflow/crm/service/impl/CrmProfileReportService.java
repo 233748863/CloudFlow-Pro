@@ -1,54 +1,72 @@
 package com.cloudflow.crm.service.impl;
 
-import com.cloudflow.crm.exception.CrmBusinessException;
-
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.cloudflow.common.datascope.DataScope;
+import com.cloudflow.common.datascope.DataScopeHandle;
 import com.cloudflow.common.datascope.DataScopeUtils;
-import com.cloudflow.crm.domain.CrmCustomer;
-import com.cloudflow.crm.domain.CrmLead;
-import com.cloudflow.crm.domain.CrmTerritory;
-import com.cloudflow.crm.mapper.CrmCustomerMapper;
-import com.cloudflow.crm.mapper.CrmLeadMapper;
-import com.cloudflow.crm.mapper.CrmTerritoryMapper;
+import com.cloudflow.crm.exception.CrmBusinessException;
+import com.cloudflow.crm.mapper.CrmProfileReportMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Function;
-import java.util.stream.Collectors;
+import java.util.TreeSet;
 
 @Service
 @RequiredArgsConstructor
 public class CrmProfileReportService {
-    private final CrmLeadMapper leads;
-    private final CrmCustomerMapper customers;
-    private final CrmTerritoryMapper territories;
+    private final CrmProfileReportMapper reportMapper;
+    private final DataScopeHandle dataScopeHandle;
 
     public Map<String, Object> report(String dimension) {
-        if (!Set.of("territory", "segment", "industry", "score").contains(dimension)) throw new CrmBusinessException("分层统计维度无效");
-        List<CrmLead> leadRows = leads.selectAllByDataScope(DataScopeUtils.listScope("dept_id", "owner_id"));
-        List<CrmCustomer> customerRows = customers.selectAllByDataScope(DataScopeUtils.listScope("dept_id", "owner_id"));
-        Map<Long, String> names = territories.selectList(new LambdaQueryWrapper<CrmTerritory>().eq(CrmTerritory::getDeleted, 0))
-                .stream().collect(Collectors.toMap(CrmTerritory::getTerritoryId, CrmTerritory::getTerritoryName));
+        if (!Set.of("territory", "segment", "industry", "score").contains(dimension)) {
+            throw new CrmBusinessException("分层统计维度无效");
+        }
+        DataScope scope = DataScopeUtils.listScope("dept_id", "owner_id");
+        boolean allScope = Boolean.TRUE.equals(dataScopeHandle.calcScope(scope));
+        Long scopeUserId = scope.getUserId();
+        List<Long> scopeDeptIds = scope.getDeptList();
+
         Map<String, Long> funnel = new LinkedHashMap<>();
-        for (String stage : List.of("UNQUALIFIED", "QUALIFYING", "QUALIFIED", "DISQUALIFIED", "CONVERTED")) funnel.put(stage, 0L);
-        for (CrmLead lead : leadRows) funnel.merge(lead.getConvertedCustomerId() == null ? lead.getQualificationStatus() : "CONVERTED", 1L, Long::sum);
-        Function<CrmLead, String> leadKey = lead -> label(switch (dimension) {
-            case "territory" -> names.get(lead.getTerritoryId()); case "segment" -> lead.getMarketSegment();
-            case "industry" -> lead.getIndustry(); default -> scoreBucket(lead.getLeadScore());
-        });
-        Function<CrmCustomer, String> customerKey = customer -> label(switch (dimension) {
-            case "territory" -> names.get(customer.getTerritoryId()); case "segment" -> customer.getMarketSegment();
-            case "industry" -> customer.getIndustry(); default -> "不适用";
-        });
-        Map<String, Long> leadCounts = leadRows.stream().collect(Collectors.groupingBy(leadKey, LinkedHashMap::new, Collectors.counting()));
-        Map<String, Long> customerCounts = "score".equals(dimension) ? Map.of() : customerRows.stream().collect(Collectors.groupingBy(customerKey, LinkedHashMap::new, Collectors.counting()));
-        Set<String> keys = new java.util.TreeSet<>(leadCounts.keySet()); keys.addAll(customerCounts.keySet());
-        return Map.of("funnel", funnel, "distribution", keys.stream().map(key -> Map.of("name", key,
-                "leads", leadCounts.getOrDefault(key, 0L), "customers", customerCounts.getOrDefault(key, 0L))).toList());
+        for (String stage : List.of("NEW", "CONTACTED", "QUALIFYING", "QUALIFIED", "DISQUALIFIED", "CONVERTED")) {
+            funnel.put(stage, 0L);
+        }
+        for (CrmProfileReportMapper.BucketCount row : reportMapper.selectLeadFunnel(allScope, scopeUserId, scopeDeptIds)) {
+            if (row != null && row.getBucket() != null) {
+                funnel.merge(row.getBucket(), row.getCnt() == null ? 0L : row.getCnt(), Long::sum);
+            }
+        }
+
+        Map<String, Long> leadCounts = toCountMap(reportMapper.selectLeadDistribution(dimension, allScope, scopeUserId, scopeDeptIds));
+        Map<String, Long> customerCounts = "score".equals(dimension)
+                ? Map.of()
+                : toCountMap(reportMapper.selectCustomerDistribution(dimension, allScope, scopeUserId, scopeDeptIds));
+
+        Set<String> keys = new TreeSet<>(leadCounts.keySet());
+        keys.addAll(customerCounts.keySet());
+        List<Map<String, Object>> distribution = keys.stream()
+                .map(key -> Map.<String, Object>of(
+                        "name", key,
+                        "leads", leadCounts.getOrDefault(key, 0L),
+                        "customers", customerCounts.getOrDefault(key, 0L)))
+                .toList();
+        return Map.of("funnel", funnel, "distribution", distribution);
     }
-    private String label(String value) { return value == null || value.isBlank() ? "未设置" : value; }
-    private String scoreBucket(Integer score) { return score == null || score <= 0 ? "0及以下" : score <= 30 ? "1-30" : score <= 60 ? "31-60" : score <= 100 ? "61-100" : "100以上"; }
+
+    private Map<String, Long> toCountMap(List<CrmProfileReportMapper.BucketCount> rows) {
+        Map<String, Long> map = new LinkedHashMap<>();
+        if (rows == null) {
+            return map;
+        }
+        for (CrmProfileReportMapper.BucketCount row : rows) {
+            if (row == null) {
+                continue;
+            }
+            String key = (row.getBucket() == null || row.getBucket().isBlank()) ? "未设置" : row.getBucket();
+            map.merge(key, row.getCnt() == null ? 0L : row.getCnt(), Long::sum);
+        }
+        return map;
+    }
 }

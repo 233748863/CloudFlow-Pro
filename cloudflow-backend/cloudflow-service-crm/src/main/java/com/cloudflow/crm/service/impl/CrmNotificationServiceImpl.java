@@ -3,7 +3,6 @@ package com.cloudflow.crm.service.impl;
 import com.cloudflow.common.job.annotation.JobHandler;
 import com.cloudflow.common.job.model.JobResult;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.message.api.MessageSender;
 import com.cloudflow.common.job.annotation.DistributedJob;
 import com.cloudflow.common.redis.config.RuntimeSysConfigService;
@@ -23,7 +22,6 @@ import com.cloudflow.crm.service.ICrmNotificationService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashSet;
@@ -109,11 +107,7 @@ public class CrmNotificationServiceImpl implements ICrmNotificationService {
     public int dispatchFollowUpOverdue() {
         int inactiveDays = followUpInactiveDays();
         LocalDateTime threshold = LocalDateTime.now().minusDays(inactiveDays);
-        List<CrmCustomer> rows = customerMapper.selectList(new LambdaQueryWrapper<CrmCustomer>()
-                .eq(CrmCustomer::getDeleted, CrmConstants.DelFlag.NORMAL)
-                .eq(CrmCustomer::getPoolFlag, CrmConstants.CustomerPoolFlag.OUT_OF_POOL)
-                .isNotNull(CrmCustomer::getOwnerId)
-                .and(w -> w.lt(CrmCustomer::getLastFollowUpTime, threshold).or().isNull(CrmCustomer::getLastFollowUpTime)));
+        List<CrmCustomer> rows = customerMapper.selectFollowUpOverdue(CrmRecordSupport.tenantId(), threshold);
         int count = 0;
         for (CrmCustomer customer : rows) {
             String title = "跟进逾期提醒：" + customer.getCustomerName();
@@ -132,12 +126,7 @@ public class CrmNotificationServiceImpl implements ICrmNotificationService {
     public int dispatchReceivableDue() {
         LocalDate today = LocalDate.now();
         LocalDate windowEnd = today.plusDays(receivableLookAheadDays());
-        List<CrmReceivable> rows = receivableMapper.selectList(new LambdaQueryWrapper<CrmReceivable>()
-                .eq(CrmReceivable::getDeleted, CrmConstants.DelFlag.NORMAL)
-                .ne(CrmReceivable::getStatus, CrmConstants.ReceivableStatus.RECEIVED)
-                .gt(CrmReceivable::getOutstandingAmount, BigDecimal.ZERO)
-                .isNotNull(CrmReceivable::getDueDate)
-                .le(CrmReceivable::getDueDate, windowEnd));
+        List<CrmReceivable> rows = receivableMapper.selectDueBeforeOrOn(CrmRecordSupport.tenantId(), windowEnd);
         int count = 0;
         for (CrmReceivable receivable : rows) {
             boolean overdue = receivable.getDueDate().isBefore(today);
@@ -159,12 +148,7 @@ public class CrmNotificationServiceImpl implements ICrmNotificationService {
     public int dispatchStalledOpportunity() {
         int stalledDays = opportunityStalledDays();
         LocalDateTime threshold = LocalDateTime.now().minusDays(stalledDays);
-        List<CrmOpportunity> rows = opportunityMapper.selectList(new LambdaQueryWrapper<CrmOpportunity>()
-                .eq(CrmOpportunity::getDeleted, CrmConstants.DelFlag.NORMAL)
-                .eq(CrmOpportunity::getStatus, CrmConstants.OpportunityStatus.OPEN)
-                .ne(CrmOpportunity::getStage, CrmConstants.OpportunityStage.WON)
-                .ne(CrmOpportunity::getStage, CrmConstants.OpportunityStage.LOST)
-                .and(w -> w.lt(CrmOpportunity::getLatestFollowUpTime, threshold).or().isNull(CrmOpportunity::getLatestFollowUpTime)));
+        List<CrmOpportunity> rows = opportunityMapper.selectStalledOpenByFollowUp(CrmRecordSupport.tenantId(), threshold);
         int count = 0;
         for (CrmOpportunity opportunity : rows) {
             String title = "商机停滞提醒：" + opportunity.getOpportunityName();

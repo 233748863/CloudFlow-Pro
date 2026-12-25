@@ -24,14 +24,4 @@
             AND business_ref_type = 'CRM_RECEIVABLE' AND business_ref_id = #{id} AND status = 'PENDING' AND deleted = 0
         ORDER BY approval_id LIMIT 1
     </select>
-    <select id="readCurrency" resultType="java.lang.String">
-        SELECT currency FROM oa_contract WHERE tenant_id = #{tenantId} AND contract_id = #{id} AND deleted = 0
-    </select>
-    <select id="lockCurrency" resultType="java.lang.String">
-        SELECT currency FROM oa_contract WHERE tenant_id = #{tenantId} AND contract_id = #{id} AND deleted = 0 FOR SHARE
-    </select>
-    <select id="lockContractSource" resultType="com.cloudflow.crm.mapper.CrmReceiptMapper$ContractSource">
-        SELECT contract_id, tenant_id, customer_id, contract_no, owner_id, currency FROM oa_contract
-        WHERE tenant_id = #{tenantId} AND contract_id = #{id} AND deleted = 0 FOR SHARE
-    </select>
 </mapper>

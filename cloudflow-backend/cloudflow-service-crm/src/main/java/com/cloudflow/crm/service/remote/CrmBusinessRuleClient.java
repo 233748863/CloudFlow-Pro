@@ -6,7 +6,7 @@ import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.*;
 import java.math.BigDecimal;
 
-@FeignClient(name = "cloudflow-auth", contextId = "crmBusinessRuleClient", path = "/inner/auth/crm-rules")
+@FeignClient(name = "cloudflow-auth", contextId = "crmBusinessRuleClient", path = "/inner/auth/rules")
 public interface CrmBusinessRuleClient {
     @GetMapping("/effective/{code}")
     R<Rule> effective(@PathVariable("code") String code);

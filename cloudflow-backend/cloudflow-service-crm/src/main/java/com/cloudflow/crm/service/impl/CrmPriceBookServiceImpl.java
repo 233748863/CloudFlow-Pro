@@ -19,7 +19,7 @@ public class CrmPriceBookServiceImpl extends CrmServiceSupport<CrmPriceBookMappe
     @Override
     public PageResult<CrmPriceBook> queryPage(CrmPriceBook query, PageQuery pageQuery) {
         return PageResult.build(baseMapper.selectPageByDataScope(
-                pageQuery.build(), query, DataScopeUtils.userOnlyScope("owner_id")));
+                pageQuery.build(), query, DataScopeUtils.skip()));
     }
 
     @Override

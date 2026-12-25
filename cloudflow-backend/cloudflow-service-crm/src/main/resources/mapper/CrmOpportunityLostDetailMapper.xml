@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.crm.mapper.CrmOpportunityLostDetailMapper">
+
+    <sql id="Base_Column_List">
+        detail_id, tenant_id, opportunity_id, lost_reason_id, competitor_id,
+        amount_lost, is_primary_flag, remark, deleted, create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectByOpportunityId" resultType="com.cloudflow.crm.domain.CrmOpportunityLostDetail">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_opportunity_lost_detail
+        WHERE tenant_id = #{tenantId}
+          AND opportunity_id = #{opportunityId}
+          AND deleted = 0
+        ORDER BY is_primary_flag DESC, detail_id ASC
+    </select>
+</mapper>

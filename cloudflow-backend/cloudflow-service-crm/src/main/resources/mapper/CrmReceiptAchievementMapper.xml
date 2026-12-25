@@ -20,25 +20,4 @@
         IN <foreach collection="ids" item="targetId" open="(" separator="," close=")">#{targetId}</foreach>
         GROUP BY allocation.sales_user_id, allocation.dept_id
     </select>
-    <select id="owner" resultType="com.cloudflow.crm.domain.vo.CrmReceiptAchievementRow">
-        SELECT receivable.owner_id, customer.dept_id, COALESCE(SUM(receivable.received_amount), 0) AS received_amount,
-            0 AS baseline_amount
-        FROM crm_receivable receivable
-        LEFT JOIN crm_customer customer ON customer.customer_id = receivable.customer_id
-            AND customer.tenant_id = receivable.tenant_id AND customer.deleted = 0
-        LEFT JOIN oa_contract contract ON contract.contract_id = receivable.contract_id AND contract.tenant_id = receivable.tenant_id
-        WHERE receivable.tenant_id = #{scope.tenantId} AND receivable.deleted = 0
-            AND receivable.received_date &gt;= #{start} AND receivable.received_date &lt;= #{end}
-            AND CASE WHEN receivable.contract_id IS NULL THEN 'CNY' ELSE contract.currency END = #{currency}
-        <if test="!scope.all">
-            AND (1 = 0
-                <if test="scope.userId != null">OR receivable.owner_id = #{scope.userId}</if>
-                <if test="scope.deptIds != null and !scope.deptIds.isEmpty()">OR customer.dept_id IN
-                    <foreach collection="scope.deptIds" item="departmentId" open="(" separator="," close=")">#{departmentId}</foreach>
-                </if>)
-        </if>
-        <choose><when test="dimension == 'OWNER'">AND receivable.owner_id</when><otherwise>AND customer.dept_id</otherwise></choose>
-        IN <foreach collection="ids" item="targetId" open="(" separator="," close=")">#{targetId}</foreach>
-        GROUP BY receivable.owner_id, customer.dept_id
-    </select>
 </mapper>

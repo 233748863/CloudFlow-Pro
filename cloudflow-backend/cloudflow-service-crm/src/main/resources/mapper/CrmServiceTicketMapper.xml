@@ -8,6 +8,15 @@
         SELECT * FROM crm_service_ticket WHERE ticket_id = #{id} AND deleted = 0 FOR UPDATE
     </select>
 
+    <select id="selectActiveSlaTicketIds" resultType="java.lang.Long">
+        SELECT ticket_id
+        FROM crm_service_ticket
+        WHERE deleted = 0
+          AND sla_policy_id IS NOT NULL
+          AND sla_status != 'NOT_APPLICABLE'
+          AND status NOT IN ('RESOLVED', 'CLOSED')
+    </select>
+
     <select id="selectPageByDataScope" resultType="com.cloudflow.crm.domain.CrmServiceTicket">
         <bind name="currentUserId" value="@com.cloudflow.common.core.context.UserContext@getUserId()" />
         <bind name="currentDeptId" value="@com.cloudflow.common.core.context.UserContext@getDeptId()" />
@@ -135,5 +144,35 @@
         <if test="query.severity != null and query.severity != ''">AND ticket.severity = #{query.severity}</if>
         <if test="query.start != null">AND ticket.opened_time &gt;= #{query.start}</if>
         <if test="query.end != null">AND ticket.opened_time &lt; DATE_ADD(#{query.end}, INTERVAL 1 DAY)</if>
+    </select>
+
+    <select id="selectHighSeverityOpenByCustomerIds" resultType="com.cloudflow.crm.domain.CrmServiceTicket">
+        SELECT *
+        FROM crm_service_ticket
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND customer_id IN
+          <foreach collection="customerIds" item="customerId" open="(" separator="," close=")">
+              #{customerId}
+          </foreach>
+          AND severity IN ('P1', 'P2')
+          AND status NOT IN ('RESOLVED', 'CLOSED')
+        ORDER BY update_time DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectSlaRiskOpenByCustomerIds" resultType="com.cloudflow.crm.domain.CrmServiceTicket">
+        SELECT *
+        FROM crm_service_ticket
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND customer_id IN
+          <foreach collection="customerIds" item="customerId" open="(" separator="," close=")">
+              #{customerId}
+          </foreach>
+          AND status NOT IN ('RESOLVED', 'CLOSED')
+          AND (severity IN ('P1', 'P2') OR due_time &lt; #{now})
+        ORDER BY due_time ASC
+        LIMIT #{limit}
     </select>
 </mapper>

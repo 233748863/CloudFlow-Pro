@@ -1,6 +1,5 @@
 package com.cloudflow.crm.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
@@ -17,6 +16,7 @@ import com.cloudflow.crm.domain.CrmReceivable;
 import com.cloudflow.crm.domain.dto.CrmReceivableWriteoffDTO;
 import com.cloudflow.crm.domain.dto.ReceivableInvoiceSyncDTO;
 import com.cloudflow.crm.domain.vo.CrmReceivableAgingBucketVO;
+import com.cloudflow.crm.domain.vo.CrmReceivableVO;
 import com.cloudflow.crm.mapper.CrmReceivableMapper;
 import com.cloudflow.crm.mapper.CrmApprovalMapper;
 import com.cloudflow.crm.mapper.CrmDealEventMapper;
@@ -32,7 +32,8 @@ import com.cloudflow.crm.service.receivable.CrmReceivableAccessService;
 import com.cloudflow.crm.service.receivable.CrmReceivableAmounts;
 import com.cloudflow.crm.service.receivable.CrmInvoiceReceiptService;
 import com.cloudflow.crm.service.receivable.CrmReceivableReceiptService;
-import com.cloudflow.crm.mapper.CrmInvoiceReceiptMapper;
+import com.cloudflow.crm.service.remote.CrmOaSupportHelper;
+import com.cloudflow.crm.service.remote.RemoteOaCrmClient;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.exception.ServiceException;
 import lombok.RequiredArgsConstructor;
@@ -73,7 +74,8 @@ public class CrmReceivableServiceImpl extends CrmServiceSupport<CrmReceivableMap
     private final CrmApprovalMapper approvals;
     private final CrmAuditTrail auditTrail;
     private final CrmInvoiceReceiptService invoiceReceipts;
-    private final CrmInvoiceReceiptMapper invoiceSources;
+    private final CrmOaSupportHelper oaSupport;
+    private final CrmCreditService creditService;
     private final CrmReceivableReceiptService receiptFacts;
 
     @Override
@@ -85,8 +87,30 @@ public class CrmReceivableServiceImpl extends CrmServiceSupport<CrmReceivableMap
     }
 
     @Override
+    public PageResult<CrmReceivableVO> queryVoPage(CrmReceivable query, PageQuery pageQuery) {
+        return PageResult.build(baseMapper.selectVoPageByDataScope(
+                pageQuery.build(),
+                query,
+                DataScopeUtils.listScope(SCOPE_DEPT_COLUMN, SCOPE_OWNER_COLUMN)));
+    }
+
+    @Override
     public CrmReceivable getAccessibleReceivable(Long receivableId) {
         return access.read(receivableId);
+    }
+
+    @Override
+    public CrmReceivableVO getReceivableDetail(Long receivableId) {
+        if (receivableId == null) {
+            throw new IllegalArgumentException("回款ID不能为空");
+        }
+        CrmReceivableVO vo = baseMapper.selectVoByIdWithDataScope(
+                receivableId,
+                DataScopeUtils.listScope(SCOPE_DEPT_COLUMN, SCOPE_OWNER_COLUMN));
+        if (vo == null) {
+            throw new IllegalArgumentException("回款计划不存在");
+        }
+        return vo;
     }
 
     @Override
@@ -95,6 +119,10 @@ public class CrmReceivableServiceImpl extends CrmServiceSupport<CrmReceivableMap
         validate(receivable);
         validateNewSettlement(receivable);
         fillBindingSnapshot(receivable);
+        if (receivable.getContractId() == null) {
+            creditService.check(receivable.getCustomerId(), receivable.getPlannedAmount(), "CNY",
+                    "CRM_RECEIVABLE_CREATE", receivable.getCustomerId());
+        }
         if (!StringUtils.hasText(receivable.getReceivableNo())) {
             receivable.setReceivableNo(CrmConstants.NoPrefix.RECEIVABLE + IdUtils.simpleUUID());
         }
@@ -135,7 +163,7 @@ public class CrmReceivableServiceImpl extends CrmServiceSupport<CrmReceivableMap
             initialTeam = receivableTeams.prepareCreate(persisted);
         }
         BigDecimal received = CrmReceivableAmounts.received(persisted);
-        if (receivable.getPlannedAmount().compareTo(received.add(invoiceSources.pendingAmount(persisted.getReceivableId(), persisted.getTenantId()))) < 0)
+        if (receivable.getPlannedAmount().compareTo(received.add(oaSupport.getPendingInvoiceAmount(persisted.getReceivableId()))) < 0)
             throw new IllegalArgumentException("计划金额不能小于已到账及等待同步的真实发票收款");
         persisted.setReceivableName(receivable.getReceivableName());
         persisted.setPlannedAmount(receivable.getPlannedAmount());
@@ -285,17 +313,16 @@ public class CrmReceivableServiceImpl extends CrmServiceSupport<CrmReceivableMap
     }
 
     private boolean hasHistory(CrmReceivable record) {
+        Long tenantId = record.getTenantId() != null ? record.getTenantId() : CrmRecordSupport.tenantId();
         return CrmReceivableAmounts.received(record).signum() > 0 || record.getInvoiceId() != null
-                || !invoiceSources.boundInvoices(record.getReceivableId(), record.getTenantId()).isEmpty()
+                || !oaSupport.listInvoicesByReceivable(record.getReceivableId()).isEmpty()
                 || !teamRecords.lockVersions("RECEIVABLE", record.getReceivableId()).isEmpty()
-                || events.selectCount(new LambdaQueryWrapper<CrmDealEvent>().eq(CrmDealEvent::getBizType, "RECEIVABLE")
-                        .eq(CrmDealEvent::getBizId, record.getReceivableId())) > 0
-                || approvals.selectCount(new LambdaQueryWrapper<CrmApproval>().eq(CrmApproval::getBusinessRefType, "CRM_RECEIVABLE")
-                        .eq(CrmApproval::getBusinessRefId, record.getReceivableId())) > 0;
+                || events.countByBiz(tenantId, "RECEIVABLE", record.getReceivableId()) > 0
+                || approvals.countByBusinessRef(tenantId, "CRM_RECEIVABLE", record.getReceivableId()) > 0;
     }
 
     private void requireCrmReceiptEntry(CrmReceivable receivable) {
-        if (receivable.getInvoiceId() != null || !invoiceSources.boundInvoices(receivable.getReceivableId(), receivable.getTenantId()).isEmpty())
+        if (receivable.getInvoiceId() != null || !oaSupport.listInvoicesByReceivable(receivable.getReceivableId()).isEmpty())
             throw new IllegalArgumentException("回款计划已绑定发票，请在发票页面登记实际收款；CRM只查看到账结果");
     }
 
@@ -381,15 +408,15 @@ public class CrmReceivableServiceImpl extends CrmServiceSupport<CrmReceivableMap
         receivable.setCustomerName(customer.getCustomerName());
         if (receivable.getContractId() != null) {
             if (receivable.getContractId() <= 0) throw new IllegalArgumentException("合同ID无效");
-            R<RemoteOaService.ContractInfo> result;
+            RemoteOaCrmClient.ContractVO contract;
             try {
-                result = remoteOaService.getContract(receivable.getContractId());
-            } catch (Exception unavailable) {
+                contract = oaSupport.getContract(receivable.getContractId());
+            } catch (RuntimeException unavailable) {
                 throw new ServiceException("合同服务暂不可用，回款计划未保存", 503);
             }
-            if (result == null || !result.isSuccess() || result.getData() == null)
+            if (contract == null) {
                 throw new ServiceException("合同服务暂不可用或合同不可访问，回款计划未保存", 503);
-            RemoteOaService.ContractInfo contract = result.getData();
+            }
             if (!Objects.equals(contract.getContractId(), receivable.getContractId()) || !Objects.equals(contract.getCustomerId(), customer.getCustomerId()))
                 throw new IllegalArgumentException("合同与回款计划必须属于同一客户");
             receivable.setContractNo(CrmRecordSupport.text(contract.getContractNo(), 50, "合同编号"));

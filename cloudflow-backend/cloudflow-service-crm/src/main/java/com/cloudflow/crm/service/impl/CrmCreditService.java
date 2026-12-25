@@ -133,9 +133,8 @@ public class CrmCreditService {
     }
 
     private CrmApproval pending(Long customerId) {
-        List<CrmApproval> rows = approvalMapper.selectList(new LambdaQueryWrapper<CrmApproval>()
-                .eq(CrmApproval::getBusinessType, CrmBusinessTypes.CRM_CUSTOMER_CREDIT)
-                .eq(CrmApproval::getBusinessRefId, customerId).eq(CrmApproval::getStatus, "PENDING").eq(CrmApproval::getDeleted, 0));
+        List<CrmApproval> rows = approvalMapper.selectPendingByBusinessTypeAndRefId(
+                CrmRecordSupport.tenantId(), CrmBusinessTypes.CRM_CUSTOMER_CREDIT, customerId);
         return rows.isEmpty() ? null : rows.get(0);
     }
 }

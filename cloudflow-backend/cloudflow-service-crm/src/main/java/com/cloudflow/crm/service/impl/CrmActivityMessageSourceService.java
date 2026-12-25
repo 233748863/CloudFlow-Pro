@@ -79,11 +79,10 @@ public class CrmActivityMessageSourceService {
                     || !Integer.valueOf(1).equals(reminder.getSentFlag()) || reminder.getSendTime() == null
                     || !request.safeChannelTypes().get(0).name().equals(reminder.getChannelType())
                     || activity.getStartTime().minusMinutes(reminder.getRemindMinutesBefore()).isAfter(LocalDateTime.now())) return denied("SOURCE_EXPIRED");
-            if (!Objects.equals(activity.getOwnerId(), receiver.getReceiverId()) && participants.selectCount(new LambdaQueryWrapper<CrmActivityParticipant>()
-                    .eq(CrmActivityParticipant::getActivityId, activityId).eq(CrmActivityParticipant::getTenantId, tenantId)
-                    .eq(CrmActivityParticipant::getDeleted, 0)
-                    .eq(CrmActivityParticipant::getParticipantType, "USER").eq(CrmActivityParticipant::getParticipantRefId, receiver.getReceiverId())
-                    .ne(CrmActivityParticipant::getAcceptanceStatus, "DECLINED")) == 0) return denied("SOURCE_RECIPIENT_REMOVED");
+            if (!Objects.equals(activity.getOwnerId(), receiver.getReceiverId())
+                    && participants.countActiveUserParticipant(tenantId, activityId, receiver.getReceiverId()) == 0) {
+                return denied("SOURCE_RECIPIENT_REMOVED");
+            }
             return new MessageSourceResult(true, null);
         } catch (IllegalArgumentException | JsonProcessingException invalid) { return denied("SOURCE_INVALID"); }
     }

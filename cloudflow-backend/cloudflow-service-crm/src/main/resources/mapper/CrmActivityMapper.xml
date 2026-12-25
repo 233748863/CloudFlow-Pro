@@ -71,29 +71,53 @@
           AND DATE_SUB(activity.start_time, INTERVAL reminder.remind_minutes_before MINUTE) &lt;= #{now}
         ORDER BY activity.activity_id
     </select>
-    <select id="activeParticipantCount" resultType="int">
-        SELECT COUNT(*) FROM sys_user WHERE tenant_id = #{tenantId} AND deleted = 0 AND status = '0'
-        AND user_id IN <foreach collection="userIds" item="userId" open="(" close=")" separator=",">#{userId}</foreach>
-    </select>
     <sql id="busyVisible">
         (activity.owner_id = #{viewerId} OR EXISTS (SELECT 1 FROM crm_activity_participant viewer
             WHERE viewer.tenant_id = activity.tenant_id AND viewer.activity_id = activity.activity_id
                 AND viewer.deleted = 0 AND viewer.participant_type = 'USER' AND viewer.participant_ref_id = #{viewerId}))
     </sql>
     <select id="participantBusy" resultType="com.cloudflow.common.core.domain.ParticipantBusy">
-        SELECT account.user_id, 'CRM' AS module,
-            CASE WHEN <include refid="busyVisible"/> THEN activity.activity_id ELSE NULL END AS business_id,
-            CASE WHEN <include refid="busyVisible"/> THEN activity.subject ELSE '忙碌时段' END AS title,
-            <include refid="busyVisible"/> AS details_visible, activity.start_time, activity.end_time
-        FROM crm_activity activity JOIN sys_user account ON account.tenant_id = activity.tenant_id
-            AND account.deleted = 0 AND account.status = '0'
-            AND account.user_id IN <foreach collection="userIds" item="userId" open="(" close=")" separator=",">#{userId}</foreach>
-        WHERE activity.tenant_id = #{tenantId} AND activity.deleted = 0 AND activity.status IN ('PLANNED', 'IN_PROGRESS')
-            AND activity.start_time &lt; #{end} AND activity.end_time &gt; #{start}
-            AND (activity.owner_id = account.user_id OR EXISTS (SELECT 1 FROM crm_activity_participant participant
-                WHERE participant.tenant_id = activity.tenant_id AND participant.activity_id = activity.activity_id
-                    AND participant.deleted = 0 AND participant.participant_type = 'USER'
-                    AND participant.participant_ref_id = account.user_id AND participant.acceptance_status != 'DECLINED'))
-        ORDER BY activity.start_time, activity.activity_id, account.user_id
+        SELECT busy.user_id, busy.module, busy.business_id, busy.title, busy.details_visible, busy.start_time, busy.end_time
+        FROM (
+            SELECT activity.owner_id AS user_id, 'CRM' AS module,
+                CASE WHEN <include refid="busyVisible"/> THEN activity.activity_id ELSE NULL END AS business_id,
+                CASE WHEN <include refid="busyVisible"/> THEN activity.subject ELSE '忙碌时段' END AS title,
+                <include refid="busyVisible"/> AS details_visible, activity.start_time, activity.end_time,
+                activity.activity_id AS sort_activity_id
+            FROM crm_activity activity
+            WHERE activity.tenant_id = #{tenantId} AND activity.deleted = 0 AND activity.status IN ('PLANNED', 'IN_PROGRESS')
+                AND activity.start_time &lt; #{end} AND activity.end_time &gt; #{start}
+                AND activity.owner_id IN <foreach collection="userIds" item="userId" open="(" close=")" separator=",">#{userId}</foreach>
+            UNION ALL
+            SELECT participant.participant_ref_id AS user_id, 'CRM' AS module,
+                CASE WHEN <include refid="busyVisible"/> THEN activity.activity_id ELSE NULL END AS business_id,
+                CASE WHEN <include refid="busyVisible"/> THEN activity.subject ELSE '忙碌时段' END AS title,
+                <include refid="busyVisible"/> AS details_visible, activity.start_time, activity.end_time,
+                activity.activity_id AS sort_activity_id
+            FROM crm_activity activity
+            INNER JOIN crm_activity_participant participant ON participant.tenant_id = activity.tenant_id
+                AND participant.activity_id = activity.activity_id AND participant.deleted = 0
+                AND participant.participant_type = 'USER' AND participant.acceptance_status != 'DECLINED'
+                AND participant.participant_ref_id != activity.owner_id
+                AND participant.participant_ref_id IN <foreach collection="userIds" item="userId" open="(" close=")" separator=",">#{userId}</foreach>
+            WHERE activity.tenant_id = #{tenantId} AND activity.deleted = 0 AND activity.status IN ('PLANNED', 'IN_PROGRESS')
+                AND activity.start_time &lt; #{end} AND activity.end_time &gt; #{start}
+        ) busy
+        ORDER BY busy.start_time, busy.sort_activity_id, busy.user_id
     </select>
+    <select id="selectByCustomerId" resultType="com.cloudflow.crm.domain.CrmActivity">
+        SELECT * FROM crm_activity
+        WHERE customer_id = #{customerId} AND deleted = 0
+        ORDER BY start_time DESC, activity_id DESC
+    </select>
+    <update id="migrateLeadActivitiesToCustomer">
+        UPDATE crm_activity
+        SET biz_type = <choose><when test="opportunityId != null">'OPPORTUNITY'</when><otherwise>'CUSTOMER'</otherwise></choose>,
+            biz_id = <choose><when test="opportunityId != null">#{opportunityId}</when><otherwise>#{customerId}</otherwise></choose>,
+            customer_id = #{customerId},
+            customer_name = #{customerName},
+            update_by = #{updateBy},
+            update_time = NOW()
+        WHERE tenant_id = #{tenantId} AND biz_type = 'LEAD' AND biz_id = #{leadId} AND deleted = 0
+    </update>
 </mapper>

@@ -12,4 +12,12 @@ public interface CrmHandoverTaskMapper extends BaseMapper<CrmHandoverTask> {
     Long lockBusinessOwner(@org.apache.ibatis.annotations.Param("tenantId") Long tenantId,
                            @org.apache.ibatis.annotations.Param("businessType") String businessType,
                            @org.apache.ibatis.annotations.Param("id") Long id);
+
+    CrmHandoverTask selectCompletedAutoReassign(@org.apache.ibatis.annotations.Param("tenantId") Long tenantId,
+                                                @org.apache.ibatis.annotations.Param("fromOwnerId") Long fromOwnerId);
+
+    long countPendingTask(@org.apache.ibatis.annotations.Param("tenantId") Long tenantId,
+                          @org.apache.ibatis.annotations.Param("businessType") String businessType,
+                          @org.apache.ibatis.annotations.Param("businessId") Long businessId,
+                          @org.apache.ibatis.annotations.Param("fromOwnerId") Long fromOwnerId);
 }

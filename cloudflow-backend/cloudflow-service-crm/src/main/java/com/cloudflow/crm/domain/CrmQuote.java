@@ -2,7 +2,6 @@ package com.cloudflow.crm.domain;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.Version;
 import com.fasterxml.jackson.annotation.JsonFormat;
@@ -12,7 +11,6 @@ import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.List;
 
 @Data
 @TableName("crm_quote")
@@ -28,13 +26,11 @@ public class CrmQuote implements Serializable {
     private String customerName;
     private Long opportunityId;
     private String opportunityName;
+    private Long priceBookId;
     private String quoteName;
     private BigDecimal totalAmount;
     private BigDecimal taxAmount;
     private String currency;
-    @TableField(exist = false)
-    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
-    private Boolean currencyLocked;
     @JsonFormat(pattern = "yyyy-MM-dd")
     private LocalDate validUntil;
     private Long ownerId;
@@ -43,8 +39,6 @@ public class CrmQuote implements Serializable {
     private String contractNo;
     private String attachmentUrl;
     private String remark;
-    @TableField(exist = false)
-    private List<CrmQuoteLine> quoteLines;
     private String status;
     private Integer deleted;
     @Version

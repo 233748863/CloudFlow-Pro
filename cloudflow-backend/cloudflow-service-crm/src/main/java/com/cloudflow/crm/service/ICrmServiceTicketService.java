@@ -4,10 +4,11 @@ import com.baomidou.mybatisplus.extension.service.IService;
 import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.crm.domain.CrmServiceTicket;
+import com.cloudflow.crm.domain.dto.CrmServiceTicketQueryDTO;
 
 public interface ICrmServiceTicketService extends IService<CrmServiceTicket> {
 
-    PageResult<CrmServiceTicket> queryPage(CrmServiceTicket query, PageQuery pageQuery);
+    PageResult<CrmServiceTicket> queryPage(CrmServiceTicketQueryDTO query, PageQuery pageQuery);
 
     CrmServiceTicket getAccessibleTicket(Long ticketId);
 
@@ -16,6 +17,8 @@ public interface ICrmServiceTicketService extends IService<CrmServiceTicket> {
     boolean updateTicket(CrmServiceTicket ticket);
 
     boolean resolveTicket(Long ticketId, String solution);
+
+    boolean resolveTicket(Long ticketId, String solution, boolean syncToPortal);
 
     boolean closeTicket(Long ticketId);
 

@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.crm.mapper.CrmPriceBookEntryMapper">
+
+    <sql id="Base_Column_List">
+        entry_id, tenant_id, price_book_id, product_id, product_no, product_name,
+        list_price, min_discount_rate, currency, status, remark, deleted, version,
+        create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectByPriceBookId" resultType="com.cloudflow.crm.domain.CrmPriceBookEntry">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_price_book_entry
+        WHERE tenant_id = #{tenantId}
+          AND price_book_id = #{priceBookId}
+          AND deleted = 0
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND (product_name LIKE CONCAT('%', #{keyword}, '%')
+              OR product_no LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        ORDER BY entry_id ASC
+    </select>
+
+    <select id="selectByBookAndProduct" resultType="com.cloudflow.crm.domain.CrmPriceBookEntry">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_price_book_entry
+        WHERE tenant_id = #{tenantId}
+          AND price_book_id = #{priceBookId}
+          AND product_id = #{productId}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectByBookAndProductIds" resultType="com.cloudflow.crm.domain.CrmPriceBookEntry">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_price_book_entry
+        WHERE tenant_id = #{tenantId}
+          AND price_book_id = #{priceBookId}
+          AND deleted = 0
+          AND status = 'ACTIVE'
+          AND product_id IN
+          <foreach collection="productIds" item="pid" open="(" separator="," close=")">
+              #{pid}
+          </foreach>
+    </select>
+
+    <update id="softDeleteByIds">
+        UPDATE crm_price_book_entry
+        SET deleted = 1, update_by = #{updateBy}, update_time = NOW()
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND entry_id IN
+          <foreach collection="ids" item="id" open="(" separator="," close=")">
+              #{id}
+          </foreach>
+    </update>
+</mapper>

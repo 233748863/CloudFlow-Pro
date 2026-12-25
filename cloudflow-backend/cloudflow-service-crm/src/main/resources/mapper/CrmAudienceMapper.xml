@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.crm.mapper.CrmAudienceMapper">
+
+    <select id="queryCustomers" resultType="com.cloudflow.crm.domain.CrmTargetListMember">
+        SELECT 'CUSTOMER' AS member_type,
+               c.customer_id AS member_ref_id,
+               c.customer_name AS member_name,
+               c.email,
+               c.phone,
+               CASE WHEN c.unsubscribe_flag = 1 THEN 1 ELSE 0 END AS opted_out_flag,
+               c.dept_id,
+               c.owner_id
+        FROM crm_customer c
+        WHERE c.deleted = 0
+        <if test="territoryIds != null and !territoryIds.isEmpty()">
+            AND c.territory_id IN
+            <foreach collection="territoryIds" item="territoryId" open="(" separator="," close=")">#{territoryId}</foreach>
+        </if>
+        <if test="condition.industry != null and condition.industry != ''">
+            AND c.industry = #{condition.industry}
+        </if>
+        <if test="condition.marketSegment != null and condition.marketSegment != ''">
+            AND c.market_segment = #{condition.marketSegment}
+        </if>
+        <if test="condition.levelCode != null and condition.levelCode != ''">
+            AND c.level_code = #{condition.levelCode}
+        </if>
+        ORDER BY c.customer_id ASC
+    </select>
+
+    <select id="queryLeads" resultType="com.cloudflow.crm.domain.CrmTargetListMember">
+        SELECT 'LEAD' AS member_type,
+               l.lead_id AS member_ref_id,
+               l.lead_name AS member_name,
+               l.email,
+               l.mobile AS phone,
+               CASE WHEN l.unsubscribe_flag = 1 THEN 1 ELSE 0 END AS opted_out_flag,
+               l.dept_id,
+               l.owner_id
+        FROM crm_lead l
+        WHERE l.deleted = 0
+        <if test="territoryIds != null and !territoryIds.isEmpty()">
+            AND l.territory_id IN
+            <foreach collection="territoryIds" item="territoryId" open="(" separator="," close=")">#{territoryId}</foreach>
+        </if>
+        <if test="condition.industry != null and condition.industry != ''">
+            AND l.industry = #{condition.industry}
+        </if>
+        <if test="condition.marketSegment != null and condition.marketSegment != ''">
+            AND l.market_segment = #{condition.marketSegment}
+        </if>
+        <if test="condition.levelCode != null and condition.levelCode != ''">
+            AND 1 = 0
+        </if>
+        <if test="condition.scoreMin != null">
+            AND l.lead_score IS NOT NULL AND l.lead_score &gt;= #{condition.scoreMin}
+        </if>
+        <if test="condition.scoreMax != null">
+            AND l.lead_score IS NOT NULL AND l.lead_score &lt;= #{condition.scoreMax}
+        </if>
+        ORDER BY l.lead_id ASC
+    </select>
+
+    <select id="queryContacts" resultType="com.cloudflow.crm.domain.CrmTargetListMember">
+        SELECT 'CONTACT' AS member_type,
+               ct.contact_id AS member_ref_id,
+               ct.contact_name AS member_name,
+               ct.email,
+               ct.mobile AS phone,
+               CASE WHEN c.unsubscribe_flag = 1 THEN 1 ELSE 0 END AS opted_out_flag,
+               c.dept_id AS scope_dept_id,
+               c.owner_id AS scope_owner_id
+        FROM crm_contact ct
+        INNER JOIN crm_customer c ON c.customer_id = ct.customer_id AND c.tenant_id = ct.tenant_id AND c.deleted = 0
+        WHERE ct.deleted = 0
+        <if test="territoryIds != null and !territoryIds.isEmpty()">
+            AND c.territory_id IN
+            <foreach collection="territoryIds" item="territoryId" open="(" separator="," close=")">#{territoryId}</foreach>
+        </if>
+        <if test="condition.industry != null and condition.industry != ''">
+            AND c.industry = #{condition.industry}
+        </if>
+        <if test="condition.marketSegment != null and condition.marketSegment != ''">
+            AND c.market_segment = #{condition.marketSegment}
+        </if>
+        <if test="condition.levelCode != null and condition.levelCode != ''">
+            AND c.level_code = #{condition.levelCode}
+        </if>
+        ORDER BY ct.contact_id ASC
+    </select>
+
+</mapper>

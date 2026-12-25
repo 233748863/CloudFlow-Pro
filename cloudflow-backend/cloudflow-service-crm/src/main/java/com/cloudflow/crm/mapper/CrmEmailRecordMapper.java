@@ -18,7 +18,5 @@ public interface CrmEmailRecordMapper extends BaseMapper<CrmEmailRecord> {
             @Param("businessTypes") List<String> businessTypes, @Param("dataScope") DataScope dataScope);
     CrmEmailRecord lockById(@Param("tenantId") Long tenantId, @Param("emailId") Long emailId);
     CrmEmailRecord lockByOperation(@Param("tenantId") Long tenantId, @Param("operationKey") String operationKey);
-    Long lockOperator(@Param("tenantId") Long tenantId, @Param("userId") Long userId);
-    List<String> permissions(@Param("tenantId") Long tenantId, @Param("userId") Long userId);
     int observeOpen(@Param("tenantId") Long tenantId, @Param("emailId") Long emailId);
 }

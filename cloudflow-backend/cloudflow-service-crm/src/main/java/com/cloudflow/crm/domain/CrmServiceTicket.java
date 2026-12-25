@@ -42,8 +42,6 @@ public class CrmServiceTicket implements Serializable {
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     @TableField(updateStrategy = com.baomidou.mybatisplus.annotation.FieldStrategy.ALWAYS)
     private LocalDateTime portalSolutionTime;
-    @TableField(exist = false)
-    private Boolean portalQueue;
     private String attachmentUrl;
     private String status;
     private Long slaPolicyId;

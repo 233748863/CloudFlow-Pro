@@ -19,32 +19,32 @@ public class RemoteHrFallbackFactory implements FallbackFactory<RemoteHrService>
         return new RemoteHrService() {
             @Override
             public R<HrEmployeeSummaryVO> getEmployee(Long employeeId) {
-                log.warn("HR 服务不可用，无法查询员工: employeeId={}", employeeId);
-                return R.ok(null);
+                log.error("HR 服务不可用，无法查询员工: employeeId={}", employeeId);
+                return R.fail("HR 服务暂时不可用，无法查询员工信息");
             }
 
             @Override
             public R<HrEmployeeSummaryVO> getEmployeeByUserId(Long userId) {
-                log.warn("HR 服务不可用，无法按 userId 查询员工: userId={}", userId);
-                return R.ok(null);
+                log.error("HR 服务不可用，无法按 userId 查询员工: userId={}", userId);
+                return R.fail("HR 服务暂时不可用，无法查询员工信息");
             }
 
             @Override
             public R<List<HrEmployeeSummaryVO>> listEmployees(List<Long> ids) {
-                log.warn("HR 服务不可用，批量查询员工降级为空列表");
-                return R.ok(List.of());
+                log.error("HR 服务不可用，批量查询员工失败");
+                return R.fail("HR 服务暂时不可用，无法批量查询员工");
             }
 
             @Override
             public R<List<HrEmployeeSummaryVO>> listEmployeesByUserIds(List<Long> userIds) {
-                log.warn("HR 服务不可用，按 userIds 批量查询员工失败");
-                return R.fail("员工服务暂不可用，请稍后重试");
+                log.error("HR 服务不可用，按 userIds 批量查询员工失败");
+                return R.fail("HR 服务暂时不可用，无法按用户ID查询员工");
             }
 
             @Override
             public R<List<HrDeptSummaryVO>> listDepartments(List<Long> ids) {
-                log.warn("HR 服务不可用，部门查询降级为空列表");
-                return R.ok(List.of());
+                log.error("HR 服务不可用，批量查询部门失败");
+                return R.fail("HR 服务暂时不可用，无法查询部门信息");
             }
         };
     }

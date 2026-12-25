@@ -9,15 +9,15 @@ import com.cloudflow.common.event.outbox.OutboxEvent;
 import com.cloudflow.common.event.outbox.OutboxEventMapper;
 import com.cloudflow.crm.domain.CrmReceivable;
 import com.cloudflow.crm.exception.CrmBusinessException;
-import com.cloudflow.crm.mapper.CrmInvoiceReceiptMapper;
 import com.cloudflow.crm.mapper.CrmReceivableMapper;
-import com.cloudflow.crm.mapper.CrmReceiptMapper;
 import com.cloudflow.crm.service.ICrmCustomerService;
 import com.cloudflow.crm.service.deal.CrmDealLedgerService;
 import com.cloudflow.crm.service.deal.CrmDealPolicy;
 import com.cloudflow.crm.service.impl.CrmAuditTrail;
 import com.cloudflow.crm.service.impl.CrmRecordSupport;
 import com.cloudflow.crm.service.opportunity.CrmSalesAmounts;
+import com.cloudflow.crm.service.remote.CrmOaSupportHelper;
+import com.cloudflow.crm.service.remote.RemoteOaCrmClient;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -35,13 +35,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class CrmInvoiceReceiptService {
     private final OutboxEventMapper outbox;
     private final ObjectMapper json;
-    private final CrmInvoiceReceiptMapper invoices;
+    private final CrmOaSupportHelper oaSupport;
     private final CrmReceivableAccessService access;
     private final CrmReceivableMapper receivables;
     private final CrmDealLedgerService ledger;
     private final ICrmCustomerService customers;
     private final CrmAuditTrail audit;
-    private final CrmReceiptMapper receiptSources;
 
     @Audit(name = "按真实发票来源同步回款", highRisk = true)
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
@@ -66,20 +65,27 @@ public class CrmInvoiceReceiptService {
         if (!Objects.equals(source.getReceivableId(), receivableId)) throw invalid("发票来源与回款计划不一致");
         CrmReceivable record = access.lockInternal(receivableId);
         CrmReceivableAmounts.active(record); CrmReceivableAmounts.version(record, record.getVersion());
-        CrmInvoiceReceiptMapper.Invoice invoice = invoices.readInvoice(source.getInvoiceId(), record.getTenantId());
+        RemoteOaCrmClient.InvoiceVO invoice = oaSupport.getInvoice(source.getInvoiceId());
         if (invoice == null || !Objects.equals(invoice.getReceivableId(), receivableId)
                 || !Objects.equals(record.getCustomerId(), source.getCustomerId()) || !Objects.equals(record.getContractId(), source.getContractId())
                 || !Objects.equals(invoice.getCustomerId(), record.getCustomerId()) || !Objects.equals(invoice.getContractId(), record.getContractId())
                 || record.getInvoiceId() != null && !Objects.equals(record.getInvoiceId(), invoice.getInvoiceId())
-                || invoice.getVersion() < source.getInvoiceVersion() || record.getVersion() < source.getReceivableVersion()
-                || invoice.getGrossAmount().compareTo(source.getGrossAmount()) != 0)
+                || invoice.getVersion() == null || invoice.getVersion() < source.getInvoiceVersion() || record.getVersion() < source.getReceivableVersion()
+                || invoice.getGrossAmount() == null || invoice.getGrossAmount().compareTo(source.getGrossAmount()) != 0)
             throw invalid("发票来源、版本或真实绑定无法核实");
         BigDecimal previousAmount = CrmReceivableAmounts.received(record);
         BigDecimal received = previousAmount;
         if ("RECEIPT".equals(source.getOperation())) {
             verifyWriteoff(source);
-            String currency = CrmDealPolicy.currency(record.getContractId() == null ? "CNY"
-                    : receiptSources.lockCurrency(record.getContractId(), record.getTenantId()));
+            String rawCurrency = "CNY";
+            if (record.getContractId() != null) {
+                RemoteOaCrmClient.ContractVO contract = oaSupport.getContract(record.getContractId());
+                if (contract == null || !Objects.equals(contract.getTenantId(), record.getTenantId())) {
+                    throw invalid("关联合同不存在或不可访问");
+                }
+                rawCurrency = contract.getCurrency();
+            }
+            String currency = CrmDealPolicy.currency(rawCurrency);
             if (!Objects.equals(currency, source.getCurrency())) throw invalid("发票收款币种与原回款合同不一致");
             String key = InvoiceReceiptSource.receiptKey(source.getInvoiceId(), source.getWriteoffId());
             boolean alreadyRecorded = ledger.find(key) != null;
@@ -154,10 +160,11 @@ public class CrmInvoiceReceiptService {
     }
 
     private void verifyWriteoff(InvoiceReceiptSource source) {
-        CrmInvoiceReceiptMapper.Writeoff writeoff = invoices.readWriteoff(source.getWriteoffId(), source.getTenantId());
+        RemoteOaCrmClient.WriteoffVO writeoff = oaSupport.getWriteoff(source.getWriteoffId());
         if (writeoff == null || !Objects.equals(writeoff.getInvoiceId(), source.getInvoiceId())
                 || !Objects.equals(writeoff.getBusinessId(), source.getReceivableId()) || !"CRM_RECEIVABLE".equals(writeoff.getBusinessType())
-                || writeoff.getWriteoffAmount().compareTo(source.getReceiptAmount()) != 0 || !Objects.equals(writeoff.getWriteoffDate(), source.getReceiptDate()))
+                || writeoff.getAmount() == null || writeoff.getAmount().compareTo(source.getReceiptAmount()) != 0
+                || !Objects.equals(writeoff.getWriteoffDate(), source.getReceiptDate()))
             throw invalid("发票收款来源与真实核销记录不一致");
     }
 

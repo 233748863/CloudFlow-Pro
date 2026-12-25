@@ -1,17 +1,31 @@
 package com.cloudflow.crm.controller;
 
+import cn.dev33.satoken.annotation.SaCheckLogin;
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.idempotent.annotation.RepeatSubmit;
 import com.cloudflow.common.log.annotation.SysLog;
 import com.cloudflow.crm.domain.CrmQuote;
+import com.cloudflow.crm.domain.dto.CrmQuoteFromOpportunityDTO;
+import com.cloudflow.crm.domain.dto.CrmQuoteQueryDTO;
+import com.cloudflow.crm.domain.dto.CrmQuoteSaveDTO;
+import com.cloudflow.crm.domain.vo.CrmQuoteVO;
 import com.cloudflow.crm.service.ICrmQuoteService;
+import com.cloudflow.crm.support.CrmControllerConverter;
 import lombok.RequiredArgsConstructor;
-import cn.dev33.satoken.annotation.SaCheckLogin;
-import cn.dev33.satoken.annotation.SaCheckPermission;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @RestController
@@ -24,13 +38,13 @@ public class CrmQuoteController {
 
     @GetMapping("/list")
     @SaCheckPermission("crm:quote:list")
-    public R<PageResult<CrmQuote>> list(CrmQuote query, PageQuery pageQuery) {
-        return R.ok(crmQuoteService.queryPage(query, pageQuery));
+    public R<PageResult<CrmQuoteVO>> list(CrmQuoteQueryDTO query, PageQuery pageQuery) {
+        return R.ok(crmQuoteService.queryVoPage(CrmControllerConverter.toQuoteQueryEntity(query), pageQuery));
     }
 
     @GetMapping("/{id}")
     @SaCheckPermission("crm:quote:list")
-    public R<CrmQuote> getInfo(@PathVariable("id") Long id) {
+    public R<CrmQuoteVO> getInfo(@PathVariable("id") Long id) {
         try {
             return R.ok(crmQuoteService.getQuoteDetail(id));
         } catch (IllegalArgumentException e) {
@@ -39,13 +53,29 @@ public class CrmQuoteController {
     }
 
     @SysLog("新增CRM报价")
-    // M0-8: 防重复提交
     @RepeatSubmit
     @PostMapping
     @SaCheckPermission("crm:quote:add")
-    public R<Void> add(@RequestBody CrmQuote quote) {
+    public R<Void> add(@RequestBody CrmQuoteSaveDTO quote) {
         try {
-            return R.result(crmQuoteService.createQuote(quote));
+            return R.result(crmQuoteService.createQuote(
+                    CrmControllerConverter.toQuoteEntity(quote),
+                    CrmControllerConverter.toQuoteLineEntities(quote)));
+        } catch (IllegalArgumentException e) {
+            return R.fail(e.getMessage());
+        }
+    }
+
+    @SysLog("从商机生成CRM报价")
+    @RepeatSubmit
+    @PostMapping("/from-opportunity/{opportunityId}")
+    @SaCheckPermission("crm:quote:add")
+    public R<CrmQuoteVO> createFromOpportunity(@PathVariable("opportunityId") Long opportunityId,
+                                               @RequestParam(value = "priceBookId", required = false) Long priceBookId,
+                                               @RequestBody(required = false) CrmQuoteFromOpportunityDTO body) {
+        Long effectivePriceBookId = body != null && body.getPriceBookId() != null ? body.getPriceBookId() : priceBookId;
+        try {
+            return R.ok(crmQuoteService.createQuoteFromOpportunity(opportunityId, effectivePriceBookId));
         } catch (IllegalArgumentException e) {
             return R.fail(e.getMessage());
         }
@@ -54,18 +84,19 @@ public class CrmQuoteController {
     @SysLog("修改CRM报价")
     @PutMapping
     @SaCheckPermission("crm:quote:edit")
-    public R<Void> edit(@RequestBody CrmQuote quote) {
+    public R<Void> edit(@RequestBody CrmQuoteSaveDTO quote) {
         try {
-            return R.result(crmQuoteService.updateQuote(quote));
+            return R.result(crmQuoteService.updateQuote(
+                    CrmControllerConverter.toQuoteEntity(quote),
+                    CrmControllerConverter.toQuoteLineEntities(quote)));
         } catch (IllegalArgumentException e) {
             return R.fail(e.getMessage());
         }
     }
 
     @SysLog("提交CRM报价审批")
-    // M0-8: 防重复提交
     @RepeatSubmit
-    @PostMapping("/submit/{id}")
+    @PostMapping({"/submit/{id}", "/{id}/submit-approval"})
     @SaCheckPermission("crm:quote:submit")
     public R<Void> submit(@PathVariable("id") Long id) {
         try {
@@ -76,6 +107,7 @@ public class CrmQuoteController {
     }
 
     @SysLog("发送CRM报价")
+    @RepeatSubmit
     @PostMapping("/{id}/send")
     @SaCheckPermission("crm:quote:send")
     public R<Void> send(@PathVariable("id") Long id) {
@@ -87,7 +119,6 @@ public class CrmQuoteController {
     }
 
     @SysLog("接受CRM报价")
-    // M0-8: 防重复提交
     @RepeatSubmit
     @PostMapping("/{id}/accept")
     @SaCheckPermission("crm:quote:accept")
@@ -100,6 +131,7 @@ public class CrmQuoteController {
     }
 
     @SysLog("CRM报价过期")
+    @RepeatSubmit
     @PostMapping("/{id}/expire")
     @SaCheckPermission("crm:quote:expire")
     public R<Void> expire(@PathVariable("id") Long id) {
@@ -126,6 +158,7 @@ public class CrmQuoteController {
     @DeleteMapping("/{ids}")
     @SaCheckPermission("crm:quote:remove")
     public R<Void> remove(@PathVariable("ids") List<Long> ids) {
+        List<CrmQuote> updates = new ArrayList<>();
         for (Long id : ids) {
             try {
                 crmQuoteService.getAccessibleQuote(id);
@@ -135,8 +168,9 @@ public class CrmQuoteController {
             CrmQuote quote = new CrmQuote();
             quote.setQuoteId(id);
             quote.setDeleted(1);
-            crmQuoteService.updateById(quote);
+            updates.add(quote);
         }
+        crmQuoteService.updateBatchById(updates);
         return R.ok();
     }
 }

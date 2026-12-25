@@ -29,6 +29,12 @@ public class CrmAssignmentRule implements Serializable {
     private String deptName;
     private String customerLevel;
     private String customerTags;
+    private String assignStrategy;
+    private Long territoryId;
+    private String industry;
+    private String source;
+    private String candidateUserIds;
+    private Long lastAssignedUserId;
     private LocalDate effectiveStart;
     private LocalDate effectiveEnd;
     private String remark;

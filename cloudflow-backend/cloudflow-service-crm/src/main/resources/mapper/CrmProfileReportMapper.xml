@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.crm.mapper.CrmProfileReportMapper">
+
+    <sql id="leadScope">
+        <if test="!allScope">
+            <choose>
+                <when test="scopeUserId != null and scopeDeptIds != null and !scopeDeptIds.isEmpty()">
+                    AND (l.owner_id = #{scopeUserId} OR l.dept_id IN
+                    <foreach collection="scopeDeptIds" item="deptId" open="(" separator="," close=")">#{deptId}</foreach>)
+                </when>
+                <when test="scopeUserId != null">
+                    AND l.owner_id = #{scopeUserId}
+                </when>
+                <when test="scopeDeptIds != null and !scopeDeptIds.isEmpty()">
+                    AND l.dept_id IN
+                    <foreach collection="scopeDeptIds" item="deptId" open="(" separator="," close=")">#{deptId}</foreach>
+                </when>
+                <otherwise>
+                    AND 1 = 0
+                </otherwise>
+            </choose>
+        </if>
+    </sql>
+
+    <sql id="customerScope">
+        <if test="!allScope">
+            <choose>
+                <when test="scopeUserId != null and scopeDeptIds != null and !scopeDeptIds.isEmpty()">
+                    AND (c.owner_id = #{scopeUserId} OR c.dept_id IN
+                    <foreach collection="scopeDeptIds" item="deptId" open="(" separator="," close=")">#{deptId}</foreach>)
+                </when>
+                <when test="scopeUserId != null">
+                    AND c.owner_id = #{scopeUserId}
+                </when>
+                <when test="scopeDeptIds != null and !scopeDeptIds.isEmpty()">
+                    AND c.dept_id IN
+                    <foreach collection="scopeDeptIds" item="deptId" open="(" separator="," close=")">#{deptId}</foreach>
+                </when>
+                <otherwise>
+                    AND 1 = 0
+                </otherwise>
+            </choose>
+        </if>
+    </sql>
+
+    <select id="selectLeadFunnel" resultType="com.cloudflow.crm.mapper.CrmProfileReportMapper$BucketCount">
+        SELECT CASE WHEN l.converted_customer_id IS NOT NULL THEN 'CONVERTED'
+                    ELSE COALESCE(NULLIF(l.status, ''), 'NEW') END AS bucket,
+               COUNT(*) AS cnt
+        FROM crm_lead l
+        WHERE l.deleted = 0
+        <include refid="leadScope"/>
+        GROUP BY CASE WHEN l.converted_customer_id IS NOT NULL THEN 'CONVERTED'
+                      ELSE COALESCE(NULLIF(l.status, ''), 'NEW') END
+    </select>
+
+    <select id="selectLeadDistribution" resultType="com.cloudflow.crm.mapper.CrmProfileReportMapper$BucketCount">
+        SELECT
+        <choose>
+            <when test="dimension == 'territory'">
+                COALESCE(NULLIF(t.territory_name, ''), '未设置')
+            </when>
+            <when test="dimension == 'segment'">
+                COALESCE(NULLIF(l.market_segment, ''), '未设置')
+            </when>
+            <when test="dimension == 'industry'">
+                COALESCE(NULLIF(l.industry, ''), '未设置')
+            </when>
+            <otherwise>
+                CASE WHEN l.lead_score IS NULL OR l.lead_score &lt;= 0 THEN '0及以下'
+                     WHEN l.lead_score &lt;= 30 THEN '1-30'
+                     WHEN l.lead_score &lt;= 60 THEN '31-60'
+                     WHEN l.lead_score &lt;= 100 THEN '61-100'
+                     ELSE '100以上' END
+            </otherwise>
+        </choose> AS bucket,
+        COUNT(*) AS cnt
+        FROM crm_lead l
+        <if test="dimension == 'territory'">
+            LEFT JOIN crm_territory t ON t.territory_id = l.territory_id AND t.tenant_id = l.tenant_id AND t.deleted = 0
+        </if>
+        WHERE l.deleted = 0
+        <include refid="leadScope"/>
+        GROUP BY bucket
+    </select>
+
+    <select id="selectCustomerDistribution" resultType="com.cloudflow.crm.mapper.CrmProfileReportMapper$BucketCount">
+        SELECT
+        <choose>
+            <when test="dimension == 'territory'">
+                COALESCE(NULLIF(t.territory_name, ''), '未设置')
+            </when>
+            <when test="dimension == 'segment'">
+                COALESCE(NULLIF(c.market_segment, ''), '未设置')
+            </when>
+            <when test="dimension == 'industry'">
+                COALESCE(NULLIF(c.industry, ''), '未设置')
+            </when>
+            <otherwise>
+                '不适用'
+            </otherwise>
+        </choose> AS bucket,
+        COUNT(*) AS cnt
+        FROM crm_customer c
+        <if test="dimension == 'territory'">
+            LEFT JOIN crm_territory t ON t.territory_id = c.territory_id AND t.tenant_id = c.tenant_id AND t.deleted = 0
+        </if>
+        WHERE c.deleted = 0
+        <include refid="customerScope"/>
+        GROUP BY bucket
+    </select>
+
+</mapper>

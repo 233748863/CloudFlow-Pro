@@ -1,7 +1,7 @@
 package com.cloudflow.crm.service.impl;
 
 import com.cloudflow.crm.constant.CrmConstants;
-import com.cloudflow.crm.domain.CrmFollowUp;
+import com.cloudflow.crm.domain.CrmActivity;
 import com.cloudflow.crm.domain.CrmReceivable;
 import com.cloudflow.crm.domain.CrmRenewal;
 import com.cloudflow.crm.domain.CrmServiceTicket;
@@ -16,19 +16,32 @@ import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
-/** 依据本次读取的有效业务记录计算健康状态，计算过程不再访问数据库。 */
+/**
+ * 依据本次读取的有效业务记录计算健康状态，计算过程不再访问数据库。
+ * 统一以 crm_activity 作为客户互动事实源（替代已删除的 crm_follow_up）。
+ */
 final class CrmHealthCalculator {
     private CrmHealthCalculator() { }
 
-    static HealthSnapshot calculate(Long customerId, List<CrmFollowUp> followUps,
+    static HealthSnapshot calculate(Long customerId, List<CrmActivity> activities,
                                     List<CrmRenewal> renewals, List<CrmReceivable> receivables,
                                     List<CrmServiceTicket> tickets, LocalDateTime now) {
         LocalDate today = now.toLocalDate();
-        LocalDateTime lastFollowUp = followUps.stream().map(CrmFollowUp::getFollowUpTime)
-                .filter(Objects::nonNull).max(Comparator.naturalOrder()).orElse(null);
-        LocalDateTime nextFollowUp = followUps.stream().map(CrmFollowUp::getNextFollowUpTime)
-                .filter(Objects::nonNull).filter(time -> !time.isBefore(now))
-                .min(Comparator.naturalOrder()).orElse(null);
+        LocalDateTime lastActivity = activities.stream()
+                .filter(item -> !"CANCELLED".equalsIgnoreCase(item.getStatus()))
+                .map(item -> item.getCompleteTime() != null ? item.getCompleteTime()
+                        : (item.getStartTime() != null ? item.getStartTime() : item.getCreateTime()))
+                .filter(Objects::nonNull)
+                .filter(time -> !time.isAfter(now))
+                .max(Comparator.naturalOrder())
+                .orElse(null);
+        LocalDateTime nextActivity = activities.stream()
+                .filter(item -> "PLANNED".equalsIgnoreCase(item.getStatus()) || "IN_PROGRESS".equalsIgnoreCase(item.getStatus()))
+                .map(CrmActivity::getStartTime)
+                .filter(Objects::nonNull)
+                .filter(time -> !time.isBefore(now))
+                .min(Comparator.naturalOrder())
+                .orElse(null);
         LocalDate renewalDate = renewals.stream()
                 .filter(item -> !CrmConstants.RenewalStatus.LOST.equalsIgnoreCase(item.getStatus()))
                 .map(CrmHealthCalculator::resolveRenewalDate).filter(Objects::nonNull)
@@ -38,7 +51,7 @@ final class CrmHealthCalculator {
                 .filter(item -> item.getOutstandingAmount() != null && item.getOutstandingAmount().signum() > 0)
                 .mapToLong(item -> ChronoUnit.DAYS.between(item.getDueDate(), today)).max().orElse(0);
         List<CrmHealthReasonItemVO> reasons = new ArrayList<>();
-        String customerLink = "/office/crm/customer/" + customerId;
+        String customerLink = "/crm/customers/" + customerId;
         if (renewalDate != null) {
             long days = ChronoUnit.DAYS.between(today, renewalDate);
             if (days <= 90) {
@@ -71,9 +84,9 @@ final class CrmHealthCalculator {
             reasons.add(reason("TICKET", "SLA_OVERDUE", "存在SLA已超时未关闭工单",
                     CrmConstants.HealthLevel.RED, customerLink + "#ticket"));
         }
-        if (lastFollowUp == null || ChronoUnit.DAYS.between(lastFollowUp.toLocalDate(), today) >= 30) {
-            reasons.add(reason("FOLLOW_UP", "STALE_FOLLOW_UP", "30天未跟进",
-                    CrmConstants.HealthLevel.YELLOW, customerLink + "#follow-up"));
+        if (lastActivity == null || ChronoUnit.DAYS.between(lastActivity.toLocalDate(), today) >= 30) {
+            reasons.add(reason("ACTIVITY", "STALE_ACTIVITY", "30天未开展客户跟进活动",
+                    CrmConstants.HealthLevel.YELLOW, customerLink + "#activity"));
         }
         if (reasons.isEmpty()) {
             reasons.add(reason("HEALTH", "NORMAL", "状态正常", CrmConstants.HealthLevel.GREEN, customerLink));
@@ -82,7 +95,7 @@ final class CrmHealthCalculator {
                 ? CrmConstants.HealthLevel.RED : reasons.get(0).getLevel();
         String summary = reasons.stream().filter(item -> level.equals(item.getLevel()))
                 .map(CrmHealthReasonItemVO::getName).collect(Collectors.joining("；"));
-        return new HealthSnapshot(lastFollowUp, nextFollowUp, level, summary, List.copyOf(reasons));
+        return new HealthSnapshot(lastActivity, nextActivity, level, summary, List.copyOf(reasons));
     }
 
     static LocalDate resolveRenewalDate(CrmRenewal renewal) {

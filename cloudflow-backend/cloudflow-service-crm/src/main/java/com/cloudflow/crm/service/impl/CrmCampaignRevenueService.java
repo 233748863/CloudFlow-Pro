@@ -47,16 +47,16 @@ public class CrmCampaignRevenueService {
         CrmCampaign campaign = CrmRecordSupport.require(campaigns.lockById(id), "营销活动不存在");
         int windowDays = configuration.getConfigInt("crm.campaign.attribution.window.days", 30);
         if (windowDays < 0 || windowDays > 3650) throw new CrmBusinessException("营销归因窗口须为0至3650天");
+        Long tenantId = campaign.getTenantId() != null ? campaign.getTenantId() : CrmRecordSupport.tenantId();
         LocalDateTime from = campaign.getStartDate().atStartOfDay();
         LocalDateTime endExclusive = campaign.getEndDate().plusDays(windowDays + 1L).atStartOfDay();
-        List<CrmLead> campaignLeads = leads.selectList(new LambdaQueryWrapper<CrmLead>().eq(CrmLead::getCampaignId, id).eq(CrmLead::getDeleted, 0)
-                .ge(CrmLead::getCreateTime, from).lt(CrmLead::getCreateTime, endExclusive));
+        List<CrmLead> campaignLeads = leads.selectByCampaignAndCreateTimeRange(tenantId, id, from, endExclusive);
         Set<Long> customerIds = campaignLeads.stream().map(CrmLead::getConvertedCustomerId).filter(Objects::nonNull).collect(Collectors.toSet());
         List<CrmOpportunity> attributed = customerIds.isEmpty() ? List.of() : opportunities.selectList(new LambdaQueryWrapper<CrmOpportunity>()
                 .eq(CrmOpportunity::getCampaignId, id).eq(CrmOpportunity::getDeleted, 0).in(CrmOpportunity::getCustomerId, customerIds));
         Map<Long, CrmOpportunity> won = attributed.stream().filter(opportunity -> "WON".equals(opportunity.getStage()))
                 .collect(Collectors.toMap(CrmOpportunity::getOpportunityId, Function.identity()));
-        BigDecimal revenue = received(won);
+        BigDecimal revenue = received(tenantId, won);
         CrmRecordSupport.money(revenue, "活动归因收入");
         BigDecimal roi = roi(revenue, campaign.getActualCost());
         CrmRecordSupport.saved(campaigns.update(null, new LambdaUpdateWrapper<CrmCampaign>().eq(CrmCampaign::getCampaignId, id)
@@ -67,12 +67,11 @@ public class CrmCampaignRevenueService {
         return campaigns.selectById(id);
     }
 
-    private BigDecimal received(Map<Long, CrmOpportunity> won) {
+    private BigDecimal received(Long tenantId, Map<Long, CrmOpportunity> won) {
         if (won.isEmpty()) return BigDecimal.ZERO;
-        Set<Long> customerIds = won.values().stream().map(CrmOpportunity::getCustomerId).collect(Collectors.toSet());
-        List<CrmReceivable> rows = receivables.selectList(new LambdaQueryWrapper<CrmReceivable>().eq(CrmReceivable::getDeleted, 0)
-                .in(CrmReceivable::getCustomerId, customerIds).notIn(CrmReceivable::getStatus, "CANCELLED", "CLOSED")
-                .isNotNull(CrmReceivable::getContractId).gt(CrmReceivable::getReceivedAmount, BigDecimal.ZERO));
+        Set<Long> customerIds = won.values().stream().map(CrmOpportunity::getCustomerId).filter(Objects::nonNull).collect(Collectors.toSet());
+        if (customerIds.isEmpty()) return BigDecimal.ZERO;
+        List<CrmReceivable> rows = receivables.selectAttributedReceivedByCustomerIds(tenantId, customerIds);
         if (rows.isEmpty()) return BigDecimal.ZERO;
         List<CrmQuote> linkedQuotes = quotes.selectList(new LambdaQueryWrapper<CrmQuote>().eq(CrmQuote::getDeleted, 0).in(CrmQuote::getOpportunityId, won.keySet()));
         Set<Long> quoteIds = linkedQuotes.stream().map(CrmQuote::getQuoteId).collect(Collectors.toSet());

@@ -7,6 +7,8 @@ import com.cloudflow.crm.mapper.CrmPerformanceAggregateMapper;
 import com.cloudflow.crm.service.ICrmPerformanceQueryService;
 import com.cloudflow.crm.service.deal.CrmDealPolicy;
 import com.cloudflow.crm.service.deal.CrmReceiptAchievementService;
+import com.cloudflow.crm.service.remote.CrmAuthSupportHelper;
+import com.cloudflow.crm.service.remote.RemoteAuthCrmClient;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -14,7 +16,11 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
@@ -26,6 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class CrmPerformanceQueryServiceImpl implements ICrmPerformanceQueryService {
     private final CrmPerformanceAggregateMapper amounts;
     private final CrmReceiptAchievementService receiptScopes;
+    private final CrmAuthSupportHelper authSupport;
 
     @Override
     public List<CrmPerformanceSummaryVO> summarizeByOwner(List<Long> ownerIds, String startDate, String endDate,
@@ -54,7 +61,7 @@ public class CrmPerformanceQueryServiceImpl implements ICrmPerformanceQueryServi
     private List<CrmPerformanceSummaryVO> aggregate(String dimension, List<Long> ids, String startDate, String endDate,
             String calculationBasis, String currency, Integer limit) {
         CrmReceiptAchievementService.Scope scope = receiptScopes.scope();
-        String selectedBasis = CrmReceiptAchievementService.basis(calculationBasis == null ? "OWNER_V1" : calculationBasis);
+        String selectedBasis = CrmReceiptAchievementService.basis(calculationBasis);
         String selectedCurrency = CrmDealPolicy.currency(currency == null ? "CNY" : currency);
         if (ids != null && (ids.size() > 200 || ids.stream().anyMatch(identifier -> identifier == null || identifier <= 0))) {
             throw invalid("一次销售业绩查询最多指定200个有效对象");
@@ -62,10 +69,13 @@ public class CrmPerformanceQueryServiceImpl implements ICrmPerformanceQueryServi
         List<Long> selectedIds = ids == null ? List.of() : ids.stream().distinct().toList();
         LocalDate start = date(startDate);
         LocalDate end = date(endDate);
-        if (start != null && end != null && start.isAfter(end)) throw invalid("销售业绩起始日期不能晚于结束日期");
+        if (start != null && end != null && start.isAfter(end)) {
+            throw invalid("销售业绩起始日期不能晚于结束日期");
+        }
         LocalDateTime from = start == null ? null : start.atStartOfDay();
         LocalDateTime until = end == null ? null : end.atTime(LocalTime.of(23, 59, 59));
-        List<CrmPerformanceAggregateRow> rows = amounts.aggregate(dimension, selectedIds, from, until, selectedBasis, selectedCurrency, limit, scope);
+        List<CrmPerformanceAggregateRow> rows = amounts.aggregate(dimension, selectedIds, from, until, selectedCurrency, limit, scope);
+        Map<Long, String> targetNames = resolveTargetNames(dimension, rows);
         List<CrmPerformanceSummaryVO> result = new ArrayList<>();
         for (CrmPerformanceAggregateRow row : rows) {
             if (row.getTargetId() == null || row.getTargetId() <= 0 || !selectedIds.isEmpty() && !selectedIds.contains(row.getTargetId())) {
@@ -76,6 +86,7 @@ public class CrmPerformanceQueryServiceImpl implements ICrmPerformanceQueryServi
             }
             CrmPerformanceSummaryVO value = new CrmPerformanceSummaryVO();
             BeanUtils.copyProperties(row, value);
+            value.setTargetName(targetNames.getOrDefault(row.getTargetId(), "#" + row.getTargetId()));
             value.setDimension(dimension);
             value.setCalculationBasis(selectedBasis);
             value.setCurrency(selectedCurrency);
@@ -92,17 +103,61 @@ public class CrmPerformanceQueryServiceImpl implements ICrmPerformanceQueryServi
         return List.copyOf(result);
     }
 
+    private Map<Long, String> resolveTargetNames(String dimension, List<CrmPerformanceAggregateRow> rows) {
+        if (rows == null || rows.isEmpty()) {
+            return Map.of();
+        }
+        Set<Long> targetIds = new LinkedHashSet<>();
+        for (CrmPerformanceAggregateRow row : rows) {
+            if (row != null && row.getTargetId() != null && row.getTargetId() > 0) {
+                targetIds.add(row.getTargetId());
+            }
+        }
+        if (targetIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, String> names = new HashMap<>();
+        if ("DEPT".equals(dimension)) {
+            List<RemoteAuthCrmClient.DeptInfo> depts = authSupport.listDeptTree();
+            for (RemoteAuthCrmClient.DeptInfo dept : depts) {
+                if (dept != null && dept.getDeptId() != null && dept.getDeptName() != null && !dept.getDeptName().isBlank()) {
+                    names.put(dept.getDeptId(), dept.getDeptName());
+                }
+            }
+            return names;
+        }
+        for (Long userId : targetIds) {
+            RemoteAuthCrmClient.UserInfo user = authSupport.getUserInfo(userId);
+            if (user != null) {
+                String label = user.getNickName() != null && !user.getNickName().isBlank()
+                        ? user.getNickName() : user.getUserName();
+                if (label != null && !label.isBlank()) {
+                    names.put(userId, label);
+                }
+            }
+        }
+        return names;
+    }
+
     private static int rankLimit(int limit) {
-        if (limit < 1 || limit > 200) throw invalid("销售业绩排行数量须在1至200之间");
+        if (limit < 1 || limit > 200) {
+            throw invalid("销售业绩排行数量须在1至200之间");
+        }
         return limit;
     }
 
     private static LocalDate date(String value) {
-        if (value == null || value.isBlank()) return null;
+        if (value == null || value.isBlank()) {
+            return null;
+        }
         try {
-            if (!value.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")) throw new DateTimeParseException("Invalid date", value, 0);
+            if (!value.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")) {
+                throw new DateTimeParseException("Invalid date", value, 0);
+            }
             LocalDate date = LocalDate.parse(value);
-            if (date.getYear() < 1000 || date.getYear() > 9999) throw new DateTimeParseException("Invalid year", value, 0);
+            if (date.getYear() < 1000 || date.getYear() > 9999) {
+                throw new DateTimeParseException("Invalid year", value, 0);
+            }
             return date;
         } catch (DateTimeParseException invalidDate) {
             throw invalid("销售业绩日期须为1000至9999年内的有效日期");

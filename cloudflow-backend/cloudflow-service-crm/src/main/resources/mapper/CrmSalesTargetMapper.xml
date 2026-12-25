@@ -36,9 +36,6 @@
         SELECT * FROM crm_sales_target WHERE tenant_id = #{tenantId} AND target_no = #{number}
         <if test="lock">FOR UPDATE</if>
     </select>
-    <select id="departmentName" resultType="java.lang.String">
-        SELECT dept_name FROM sys_dept WHERE tenant_id = #{tenantId} AND dept_id = #{id} AND deleted = 0 AND status = '0'
-    </select>
     <update id="write">
         UPDATE crm_sales_target SET target_name = #{row.targetName}, dimension_type = #{row.dimensionType},
             period_type = #{row.periodType}, target_year = #{row.targetYear}, target_period = #{row.targetPeriod},

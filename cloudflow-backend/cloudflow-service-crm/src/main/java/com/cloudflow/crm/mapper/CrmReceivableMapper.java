@@ -4,8 +4,13 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.datascope.DataScope;
 import com.cloudflow.crm.domain.CrmReceivable;
+import com.cloudflow.crm.domain.vo.CrmReceivableVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+
+import java.time.LocalDate;
+import java.util.Collection;
+import java.util.List;
 
 @Mapper
 public interface CrmReceivableMapper extends BaseMapper<CrmReceivable> {
@@ -21,6 +26,31 @@ public interface CrmReceivableMapper extends BaseMapper<CrmReceivable> {
                                               @Param("query") CrmReceivable query,
                                               @Param("dataScope") DataScope dataScope);
 
+    Page<CrmReceivableVO> selectVoPageByDataScope(Page<CrmReceivableVO> page,
+                                                  @Param("query") CrmReceivable query,
+                                                  @Param("dataScope") DataScope dataScope);
+
     CrmReceivable selectByIdWithDataScope(@Param("receivableId") Long receivableId,
                                           @Param("dataScope") DataScope dataScope);
+
+    CrmReceivableVO selectVoByIdWithDataScope(@Param("receivableId") Long receivableId,
+                                              @Param("dataScope") DataScope dataScope);
+
+    List<CrmReceivable> selectAttributedReceivedByCustomerIds(@Param("tenantId") Long tenantId,
+                                                              @Param("customerIds") Collection<Long> customerIds);
+
+    List<CrmReceivable> selectOutstandingByCustomerIds(@Param("tenantId") Long tenantId,
+                                                       @Param("customerIds") List<Long> customerIds,
+                                                       @Param("limit") int limit);
+
+    List<CrmReceivable> selectOverdueByCustomerIds(@Param("tenantId") Long tenantId,
+                                                   @Param("customerIds") List<Long> customerIds,
+                                                   @Param("today") LocalDate today,
+                                                   @Param("limit") int limit);
+
+    List<CrmReceivable> selectUnreceivedByOwnerId(@Param("tenantId") Long tenantId,
+                                                  @Param("ownerId") Long ownerId);
+
+    List<CrmReceivable> selectDueBeforeOrOn(@Param("tenantId") Long tenantId,
+                                            @Param("windowEnd") LocalDate windowEnd);
 }

@@ -12,6 +12,8 @@ import com.cloudflow.crm.mapper.CrmDealEventMapper;
 import com.cloudflow.crm.mapper.CrmReceiptMapper;
 import com.cloudflow.crm.service.deal.CrmDealLedgerService;
 import com.cloudflow.crm.service.deal.CrmDealPolicy;
+import com.cloudflow.crm.service.remote.CrmOaSupportHelper;
+import com.cloudflow.crm.service.remote.RemoteOaCrmClient;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -27,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class CrmRefundService {
     private final CrmReceivableAccessService access;
     private final CrmReceiptMapper receipts;
+    private final CrmOaSupportHelper oaSupport;
     private final CrmDealEventMapper events;
     private final CrmDealLedgerService ledger;
     private final ObjectMapper json;
@@ -42,7 +45,7 @@ public class CrmRefundService {
         if (page == null || page.getPageNum() == null || page.getPageNum() < 1) throw invalid("收款记录页码无效");
         if (receiptEventId != null && receiptEventId <= 0) throw invalid("原收款记录ID无效");
         CrmReceivable record = access.read(id);
-        String currency = CrmDealPolicy.currency(record.getContractId() == null ? "CNY" : receipts.readCurrency(record.getContractId(), record.getTenantId()));
+        String currency = resolveCurrency(record);
         BigDecimal received = CrmReceivableAmounts.received(record);
         BigDecimal untracked = received.subtract(receipts.netReceived(id, record.getTenantId(), currency));
         if (untracked.signum() < 0) throw invalid("到账明细与累计不一致，请先核对原记录");
@@ -64,7 +67,7 @@ public class CrmRefundService {
     @Transactional(propagation = Propagation.MANDATORY, rollbackFor = Exception.class)
     public CrmDealEvent select(CrmReceivable record, Long receiptEventId, BigDecimal amount) {
         if (receiptEventId == null || receiptEventId <= 0) throw invalid("请选择原收款记录");
-        String currency = CrmDealPolicy.currency(record.getContractId() == null ? "CNY" : receipts.lockCurrency(record.getContractId(), record.getTenantId()));
+        String currency = resolveCurrency(record);
         CrmDealEvent source = events.lockById(receiptEventId);
         if (source == null || !Objects.equals(source.getTenantId(), record.getTenantId())
                 || !Objects.equals(source.getBizId(), record.getReceivableId()) || !Objects.equals(source.getCustomerId(), record.getCustomerId())
@@ -105,6 +108,17 @@ public class CrmRefundService {
         String reason = approval.getRemark() == null || approval.getRemark().isBlank() ? "批准退款" : approval.getRemark();
         return ledger.refund(new CrmDealLedgerService.Refund(source.getEventId(), "CRM_RECEIVABLE_REFUND:" + approval.getApprovalId(),
                 amount, approval.getUpdateTime(), evidence.path("originalVersion").intValue(), reason, evidence));
+    }
+
+    private String resolveCurrency(CrmReceivable record) {
+        if (record.getContractId() == null) {
+            return CrmDealPolicy.currency("CNY");
+        }
+        RemoteOaCrmClient.ContractVO contract = oaSupport.getContract(record.getContractId());
+        if (contract == null || !Objects.equals(contract.getTenantId(), record.getTenantId())) {
+            throw invalid("关联合同不存在或不可访问");
+        }
+        return CrmDealPolicy.currency(contract.getCurrency());
     }
 
     private static CrmBusinessException invalid(String message) { return new CrmBusinessException(message); }

@@ -58,20 +58,6 @@
     <select id="lockByOperation" resultMap="record">
         SELECT * FROM crm_email_record WHERE tenant_id = #{tenantId} AND operation_key = #{operationKey} FOR UPDATE
     </select>
-    <select id="permissions" resultType="java.lang.String">
-        SELECT DISTINCT menu.perms FROM sys_user account
-        JOIN sys_tenant tenant_entry ON tenant_entry.tenant_id = account.tenant_id AND tenant_entry.deleted = 0 AND tenant_entry.status = '0'
-        JOIN sys_user_role membership ON membership.tenant_id = account.tenant_id AND membership.user_id = account.user_id
-        JOIN sys_role role_entry ON role_entry.role_id = membership.role_id AND role_entry.tenant_id = account.tenant_id
-            AND role_entry.deleted = 0 AND role_entry.status = '0'
-        JOIN sys_role_menu grant_entry ON grant_entry.tenant_id = account.tenant_id AND grant_entry.role_id = role_entry.role_id
-        JOIN sys_menu menu ON menu.menu_id = grant_entry.menu_id AND menu.status = '0'
-        WHERE account.tenant_id = #{tenantId} AND account.user_id = #{userId} AND account.deleted = 0 AND account.status = '0'
-            AND (tenant_entry.expire_time IS NULL OR tenant_entry.expire_time &gt; NOW()) AND menu.perms IS NOT NULL AND menu.perms != ''
-    </select>
-    <select id="lockOperator" resultType="java.lang.Long">
-        SELECT user_id FROM sys_user WHERE tenant_id = #{tenantId} AND user_id = #{userId} AND status = '0' AND deleted = 0 FOR UPDATE
-    </select>
     <update id="observeOpen">
         UPDATE crm_email_record SET read_flag = 1, read_time = NOW(), update_by = 'email-observation', update_time = NOW()
         WHERE tenant_id = #{tenantId} AND email_id = #{emailId} AND direction = 'OUTBOUND' AND read_flag = 0

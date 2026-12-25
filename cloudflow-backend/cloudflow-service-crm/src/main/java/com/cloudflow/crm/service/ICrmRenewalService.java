@@ -4,12 +4,13 @@ import com.baomidou.mybatisplus.extension.service.IService;
 import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.crm.domain.CrmRenewal;
+import com.cloudflow.crm.domain.vo.CrmRenewalVO;
 
 public interface ICrmRenewalService extends IService<CrmRenewal> {
 
-    PageResult<CrmRenewal> queryPage(CrmRenewal query, PageQuery pageQuery);
+    PageResult<CrmRenewalVO> queryPage(CrmRenewal query, PageQuery pageQuery);
 
-    CrmRenewal getRenewalInfo(Long renewalId);
+    CrmRenewalVO getRenewalInfo(Long renewalId);
 
     CrmRenewal getAccessibleRenewal(Long renewalId);
 

@@ -11,7 +11,6 @@ import org.apache.ibatis.annotations.Param;
 
 @Mapper
 public interface CrmSalesStageMapper extends BaseMapper<CrmSalesStage> {
-    Long lockTenant(@Param("tenantId") Long tenantId);
     List<CrmSalesStage> lockCatalog(@Param("tenantId") Long tenantId);
     CrmContact lockContact(@Param("tenantId") Long tenantId, @Param("contactId") Long contactId, @Param("customerId") Long customerId);
     int referenced(@Param("tenantId") Long tenantId, @Param("stageCode") String stageCode);
@@ -19,5 +18,4 @@ public interface CrmSalesStageMapper extends BaseMapper<CrmSalesStage> {
     CrmOpportunityStageHistory latestHistory(@Param("tenantId") Long tenantId, @Param("opportunityId") Long opportunityId);
     List<Long> pendingNoticeIds(@Param("tenantId") Long tenantId, @Param("afterId") Long afterId, @Param("now") LocalDateTime now);
     int refreshDurations(@Param("tenantId") Long tenantId, @Param("now") LocalDateTime now);
-    boolean recipientPermission(@Param("tenantId") Long tenantId, @Param("userId") Long userId);
 }

@@ -4,18 +4,26 @@ import com.baomidou.mybatisplus.extension.service.IService;
 import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.crm.domain.CrmQuote;
+import com.cloudflow.crm.domain.CrmQuoteLine;
+import com.cloudflow.crm.domain.vo.CrmQuoteVO;
+
+import java.util.List;
 
 public interface ICrmQuoteService extends IService<CrmQuote> {
 
     PageResult<CrmQuote> queryPage(CrmQuote query, PageQuery pageQuery);
 
-    CrmQuote getQuoteDetail(Long quoteId);
+    PageResult<CrmQuoteVO> queryVoPage(CrmQuote query, PageQuery pageQuery);
+
+    CrmQuoteVO getQuoteDetail(Long quoteId);
 
     CrmQuote getAccessibleQuote(Long quoteId);
 
-    boolean createQuote(CrmQuote quote);
+    boolean createQuote(CrmQuote quote, List<CrmQuoteLine> lines);
 
-    boolean updateQuote(CrmQuote quote);
+    CrmQuoteVO createQuoteFromOpportunity(Long opportunityId, Long priceBookId);
+
+    boolean updateQuote(CrmQuote quote, List<CrmQuoteLine> lines);
 
     boolean submitQuote(Long quoteId);
 

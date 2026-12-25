@@ -13,7 +13,6 @@ public interface CrmSalesTargetMapper extends BaseMapper<CrmSalesTarget> {
             @Param("query") CrmSalesTarget query, @Param("scope") Scope scope);
     CrmSalesTarget accessible(@Param("id") Long id, @Param("scope") Scope scope, @Param("lock") boolean lock);
     CrmSalesTarget byNumber(@Param("number") String number, @Param("tenantId") Long tenantId, @Param("lock") boolean lock);
-    String departmentName(@Param("id") Long id, @Param("tenantId") Long tenantId);
     int write(@Param("row") CrmSalesTarget row);
     int markDeleted(@Param("row") CrmSalesTarget row);
 }

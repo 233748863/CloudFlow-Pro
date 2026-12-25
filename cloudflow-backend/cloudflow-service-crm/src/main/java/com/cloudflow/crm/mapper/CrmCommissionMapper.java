@@ -3,6 +3,7 @@ package com.cloudflow.crm.mapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.datascope.DataScope;
 import com.cloudflow.common.event.commission.CommissionEvents.Fact;
+import com.cloudflow.common.event.outbox.OutboxEvent;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -15,17 +16,16 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface CrmCommissionMapper {
     Fact source(@Param("tenantId") Long tenantId, @Param("allocationId") Long allocationId);
+    List<OutboxEvent> selectCommissionRequests(@Param("tenantId") Long tenantId,
+                                               @Param("aggregateType") String aggregateType,
+                                               @Param("aggregateId") Long aggregateId,
+                                               @Param("eventType") String eventType);
     Page<Row> page(Page<Row> page, @Param("tenantId") Long tenantId, @Param("filters") Filters filters,
             @Param("includeCommission") boolean includeCommission, @Param("dataScope") DataScope dataScope);
-    PayrollBinding payroll(@Param("tenantId") Long tenantId, @Param("compChangeId") Long compChangeId);
-    String approval(@Param("tenantId") Long tenantId, @Param("allocationId") Long allocationId);
-    List<Choice> periods(@Param("tenantId") Long tenantId);
-    List<Choice> components(@Param("tenantId") Long tenantId);
 
     record Filters(LocalDate startDate, LocalDate endDate, String currency, String eventType, String bizType, Long bizId) { }
     record Choice(Long id, String name) { }
-    record PayrollBinding(Long compChangeId, String sourceBizType, String sourceBizId, Long employeeId, Integer deleted,
-            Long payrollPeriodId, Long salaryComponentId, String status, String auditJson) { }
+
     @Data
     @JsonInclude(JsonInclude.Include.NON_NULL)
     class Row {

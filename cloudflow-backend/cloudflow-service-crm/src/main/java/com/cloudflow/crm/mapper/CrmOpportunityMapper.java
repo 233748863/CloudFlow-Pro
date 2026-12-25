@@ -7,6 +7,9 @@ import com.cloudflow.crm.domain.CrmOpportunity;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import java.time.LocalDateTime;
+import java.util.List;
+
 @Mapper
 public interface CrmOpportunityMapper extends BaseMapper<CrmOpportunity> {
     CrmOpportunity lockById(@Param("id") Long id);
@@ -21,4 +24,21 @@ public interface CrmOpportunityMapper extends BaseMapper<CrmOpportunity> {
 
     CrmOpportunity selectByIdWithDataScope(@Param("opportunityId") Long opportunityId,
                                            @Param("dataScope") DataScope dataScope);
+
+    long countByCampaignId(@Param("tenantId") Long tenantId,
+                           @Param("campaignId") Long campaignId);
+
+    List<CrmOpportunity> selectStalledByCustomerIds(@Param("tenantId") Long tenantId,
+                                                    @Param("customerIds") List<Long> customerIds,
+                                                    @Param("threshold") LocalDateTime threshold,
+                                                    @Param("limit") int limit);
+
+    List<CrmOpportunity> selectBoardByCustomerIds(@Param("tenantId") Long tenantId,
+                                                  @Param("customerIds") List<Long> customerIds);
+
+    List<CrmOpportunity> selectOpenByOwnerId(@Param("tenantId") Long tenantId,
+                                             @Param("ownerId") Long ownerId);
+
+    List<CrmOpportunity> selectStalledOpenByFollowUp(@Param("tenantId") Long tenantId,
+                                                     @Param("threshold") LocalDateTime threshold);
 }

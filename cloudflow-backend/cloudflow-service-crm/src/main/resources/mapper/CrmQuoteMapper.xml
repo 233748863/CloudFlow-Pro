@@ -6,39 +6,60 @@
 
     <sql id="currencyLocked">
         (EXISTS(SELECT 1 FROM crm_deal_team team WHERE team.tenant_id = t.tenant_id AND team.biz_type = 'QUOTE' AND team.biz_id = t.quote_id)
-        OR EXISTS(SELECT 1 FROM oa_contract contract JOIN crm_deal_team team
-            ON team.tenant_id = contract.tenant_id AND team.biz_type = 'CONTRACT' AND team.biz_id = contract.contract_id
-            WHERE contract.tenant_id = t.tenant_id AND contract.source_type = 'CRM_QUOTE' AND contract.source_id = t.quote_id))
+        OR t.contract_id IS NOT NULL)
     </sql>
-    <select id="lockCreatedContract" resultType="com.cloudflow.crm.mapper.CrmQuoteMapper$ContractLink">
-        SELECT contract_id, customer_id, contract_no, currency FROM oa_contract
-        WHERE contract_id = #{contractId} AND tenant_id = #{tenantId} AND source_type = 'CRM_QUOTE' AND source_id = #{id} AND deleted = 0 FOR SHARE
-    </select>
-    <select id="lockConvertedContracts" resultType="java.lang.Long">
-        SELECT contract.contract_id FROM oa_contract contract JOIN crm_deal_team team
-            ON team.tenant_id = contract.tenant_id AND team.biz_type = 'CONTRACT' AND team.biz_id = contract.contract_id
-        WHERE contract.tenant_id = #{tenantId} AND contract.source_type = 'CRM_QUOTE' AND contract.source_id = #{id} FOR SHARE
-    </select>
+
     <update id="writeContractLink">
         UPDATE crm_quote SET contract_id = #{record.contractId}, contract_no = #{record.contractNo}, version = version + 1,
             update_by = #{record.updateBy}, update_time = #{record.updateTime}
         WHERE quote_id = #{record.quoteId} AND tenant_id = #{record.tenantId} AND deleted = 0 AND contract_id IS NULL AND version = #{expectedVersion}
     </update>
+
     <update id="acceptLinkedContract">
         UPDATE crm_quote SET status = 'ACCEPTED', version = version + 1, update_by = #{record.updateBy}, update_time = #{record.updateTime}
         WHERE quote_id = #{record.quoteId} AND tenant_id = #{record.tenantId} AND deleted = 0 AND contract_id = #{record.contractId}
             AND status IN ('APPROVED', 'SENT') AND version = #{expectedVersion}
     </update>
 
+    <update id="bindInstanceIdIfBlank">
+        UPDATE crm_quote
+        SET instance_id = #{instanceId},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE quote_id = #{quoteId}
+          AND (instance_id IS NULL OR instance_id = '')
+          AND deleted = 0
+    </update>
+
+    <select id="selectDueQuotesForExpire" resultType="com.cloudflow.crm.domain.CrmQuote">
+        SELECT *
+        FROM crm_quote
+        WHERE deleted = 0
+          AND valid_until IS NOT NULL
+          AND valid_until &lt; #{today}
+          AND status IN ('DRAFT', 'PENDING', 'APPROVED', 'REJECTED', 'SENT')
+    </select>
+
+    <select id="selectAcceptedByOpportunityId" resultType="com.cloudflow.crm.domain.CrmQuote">
+        SELECT *
+        FROM crm_quote
+        WHERE deleted = 0
+          AND opportunity_id = #{opportunityId}
+          AND status IN ('ACCEPTED', 'APPROVED', 'SENT')
+        ORDER BY update_time DESC, quote_id DESC
+    </select>
+
     <select id="lockById" resultType="com.cloudflow.crm.domain.CrmQuote">
         SELECT * FROM crm_quote WHERE quote_id = #{id} AND deleted = 0 FOR UPDATE
     </select>
+
     <select id="lockAccessible" resultType="com.cloudflow.crm.domain.CrmQuote">
         SELECT quote.*, customer.dept_id AS scope_dept_id, customer.owner_id AS scope_owner_id
         FROM crm_quote quote JOIN crm_customer customer ON customer.customer_id = quote.customer_id
             AND customer.tenant_id = quote.tenant_id AND customer.deleted = 0
         WHERE quote.quote_id = #{id} AND quote.tenant_id = #{tenantId} AND quote.deleted = 0 FOR UPDATE
     </select>
+
     <update id="writeOwner">
         UPDATE crm_quote SET owner_id = #{record.ownerId}, owner_name = #{record.ownerName},
             version = version + 1, update_by = #{record.updateBy}, update_time = #{record.updateTime}
@@ -54,12 +75,12 @@
                t.customer_name,
                t.opportunity_id,
                t.opportunity_name,
+               t.price_book_id,
                t.quote_name,
                t.total_amount,
                t.tax_amount,
                t.currency,
                t.version,
-               <include refid="currencyLocked"/> AS currency_locked,
                t.valid_until,
                t.owner_id,
                t.owner_name,
@@ -76,8 +97,56 @@
                c.dept_id AS scope_dept_id,
                c.owner_id AS scope_owner_id
         FROM crm_quote t
-                 INNER JOIN crm_customer c ON c.customer_id = t.customer_id AND c.deleted = '0'
-        WHERE t.deleted = '0'
+                 INNER JOIN crm_customer c ON c.customer_id = t.customer_id AND c.deleted = 0
+        WHERE t.deleted = 0
+        <if test="query != null and query.customerId != null">
+            AND t.customer_id = #{query.customerId}
+        </if>
+        <if test="query != null and query.opportunityId != null">
+            AND t.opportunity_id = #{query.opportunityId}
+        </if>
+        <if test="query != null and query.quoteName != null and query.quoteName != ''">
+            AND t.quote_name LIKE CONCAT('%', #{query.quoteName}, '%')
+        </if>
+        <if test="query != null and query.status != null and query.status != ''">
+            AND t.status = #{query.status}
+        </if>
+        ORDER BY t.update_time DESC
+    </select>
+
+    <select id="selectVoPageByDataScope" resultType="com.cloudflow.crm.domain.vo.CrmQuoteVO">
+        SELECT t.quote_id,
+               t.tenant_id,
+               t.instance_id,
+               t.quote_no,
+               t.customer_id,
+               t.customer_name,
+               t.opportunity_id,
+               t.opportunity_name,
+               t.price_book_id,
+               t.quote_name,
+               t.total_amount,
+               t.tax_amount,
+               t.currency,
+               t.version,
+               <include refid="currencyLocked"/> AS currency_locked,
+               t.valid_until,
+               t.owner_id,
+               t.owner_name,
+               t.contract_id,
+               t.contract_no,
+               t.attachment_url,
+               t.remark,
+               t.status,
+               t.create_by,
+               t.create_time,
+               t.update_by,
+               t.update_time,
+               c.dept_id AS scope_dept_id,
+               c.owner_id AS scope_owner_id
+        FROM crm_quote t
+                 INNER JOIN crm_customer c ON c.customer_id = t.customer_id AND c.deleted = 0
+        WHERE t.deleted = 0
         <if test="query != null and query.customerId != null">
             AND t.customer_id = #{query.customerId}
         </if>
@@ -102,12 +171,12 @@
                t.customer_name,
                t.opportunity_id,
                t.opportunity_name,
+               t.price_book_id,
                t.quote_name,
                t.total_amount,
                t.tax_amount,
                t.currency,
                t.version,
-               <include refid="currencyLocked"/> AS currency_locked,
                t.valid_until,
                t.owner_id,
                t.owner_name,
@@ -124,8 +193,68 @@
                c.dept_id AS scope_dept_id,
                c.owner_id AS scope_owner_id
         FROM crm_quote t
-                 INNER JOIN crm_customer c ON c.customer_id = t.customer_id AND c.deleted = '0'
+                 INNER JOIN crm_customer c ON c.customer_id = t.customer_id AND c.deleted = 0
         WHERE t.quote_id = #{quoteId}
-          AND t.deleted = '0'
+          AND t.deleted = 0
+    </select>
+
+    <select id="selectVoByIdWithDataScope" resultType="com.cloudflow.crm.domain.vo.CrmQuoteVO">
+        SELECT t.quote_id,
+               t.tenant_id,
+               t.instance_id,
+               t.quote_no,
+               t.customer_id,
+               t.customer_name,
+               t.opportunity_id,
+               t.opportunity_name,
+               t.price_book_id,
+               t.quote_name,
+               t.total_amount,
+               t.tax_amount,
+               t.currency,
+               t.version,
+               <include refid="currencyLocked"/> AS currency_locked,
+               t.valid_until,
+               t.owner_id,
+               t.owner_name,
+               t.contract_id,
+               t.contract_no,
+               t.attachment_url,
+               t.remark,
+               t.status,
+               t.create_by,
+               t.create_time,
+               t.update_by,
+               t.update_time,
+               c.dept_id AS scope_dept_id,
+               c.owner_id AS scope_owner_id
+        FROM crm_quote t
+                 INNER JOIN crm_customer c ON c.customer_id = t.customer_id AND c.deleted = 0
+        WHERE t.quote_id = #{quoteId}
+          AND t.deleted = 0
+    </select>
+
+    <select id="selectPendingByCustomerIds" resultType="com.cloudflow.crm.domain.CrmQuote">
+        SELECT *
+        FROM crm_quote
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND customer_id IN
+          <foreach collection="customerIds" item="customerId" open="(" separator="," close=")">
+              #{customerId}
+          </foreach>
+          AND status IN ('PENDING', 'APPROVED', 'SENT')
+        ORDER BY update_time DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectActiveByOwnerId" resultType="com.cloudflow.crm.domain.CrmQuote">
+        SELECT *
+        FROM crm_quote
+        WHERE tenant_id = #{tenantId}
+          AND owner_id = #{ownerId}
+          AND deleted = 0
+          AND status NOT IN ('ACCEPTED', 'EXPIRED')
+        ORDER BY quote_id ASC
     </select>
 </mapper>

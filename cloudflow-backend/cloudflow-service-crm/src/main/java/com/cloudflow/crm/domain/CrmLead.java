@@ -1,8 +1,8 @@
 package com.cloudflow.crm.domain;
 
 import com.baomidou.mybatisplus.annotation.FieldFill;
-import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.Version;
@@ -43,7 +43,6 @@ public class CrmLead implements Serializable {
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime convertedTime;
     private String remark;
-    private String qualificationStatus;
     private Long qualifiedBy;
     private String qualifiedByName;
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
@@ -63,12 +62,6 @@ public class CrmLead implements Serializable {
     private Integer leadScore;
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime scoreUpdatedTime;
-    @TableField(exist = false)
-    private Integer scoreMin;
-    @TableField(exist = false)
-    private Integer scoreMax;
-    @TableField(exist = false)
-    private String scoreOrder;
     @TableField(fill = FieldFill.INSERT)
     private Integer deleted;
     @Version

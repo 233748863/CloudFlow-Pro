@@ -4,4 +4,31 @@
     <select id="lockById" resultType="com.cloudflow.crm.domain.CrmApproval">
         SELECT * FROM crm_approval WHERE approval_id = #{id} AND deleted = 0 FOR UPDATE
     </select>
+    <select id="countPendingByBusinessRef" resultType="long">
+        SELECT COUNT(1)
+        FROM crm_approval
+        WHERE tenant_id = #{tenantId}
+          AND business_type = #{businessType}
+          AND business_ref_type = #{businessRefType}
+          AND business_ref_id = #{businessRefId}
+          AND status = 'PENDING'
+          AND deleted = 0
+    </select>
+    <select id="selectPendingByBusinessTypeAndRefId" resultType="com.cloudflow.crm.domain.CrmApproval">
+        SELECT *
+        FROM crm_approval
+        WHERE tenant_id = #{tenantId}
+          AND business_type = #{businessType}
+          AND business_ref_id = #{businessRefId}
+          AND status = 'PENDING'
+          AND deleted = 0
+    </select>
+    <select id="countByBusinessRef" resultType="long">
+        SELECT COUNT(1)
+        FROM crm_approval
+        WHERE tenant_id = #{tenantId}
+          AND business_ref_type = #{businessRefType}
+          AND business_ref_id = #{businessRefId}
+          AND deleted = 0
+    </select>
 </mapper>

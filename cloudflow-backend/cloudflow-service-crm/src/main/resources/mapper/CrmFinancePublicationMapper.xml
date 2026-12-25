@@ -42,19 +42,14 @@
         <if test="locked">FOR UPDATE</if>
     </select>
     <sql id="activeIdentity">
-        SELECT 1 FROM sys_portal_user portal_user
-        JOIN crm_contact contact ON contact.tenant_id = portal_user.tenant_id
-            AND contact.contact_id = portal_user.ref_biz_id AND contact.customer_id = portal_user.customer_id
+        SELECT 1 FROM crm_contact contact
         JOIN crm_customer customer ON customer.tenant_id = contact.tenant_id AND customer.customer_id = contact.customer_id
-        JOIN sys_tenant tenant ON tenant.tenant_id = portal_user.tenant_id
-        WHERE portal_user.tenant_id = #{identity.tenantId} AND portal_user.portal_user_id = #{identity.portalUserId}
-            AND portal_user.customer_id = #{identity.customerId} AND portal_user.ref_biz_id = #{identity.contactId}
-            AND portal_user.user_type = 'CUSTOMER_CONTACT' AND portal_user.ref_biz_type = 'CRM_CONTACT'
-            AND portal_user.status = 'ACTIVE' AND portal_user.deleted = 0
-            AND portal_user.session_version = #{identity.sessionVersion}
-            AND contact.version = #{identity.contactVersion} AND contact.status = 'ACTIVE' AND contact.deleted = 0
-            AND customer.status = 'ACTIVE' AND customer.deleted = 0 AND tenant.status = '0' AND tenant.deleted = 0
-            AND (tenant.expire_time IS NULL OR tenant.expire_time &gt; CURRENT_TIMESTAMP)
+        WHERE contact.tenant_id = #{identity.tenantId}
+            AND contact.contact_id = #{identity.contactId}
+            AND contact.customer_id = #{identity.customerId}
+            AND contact.version = #{identity.contactVersion}
+            AND contact.status = 'ACTIVE' AND contact.deleted = 0
+            AND customer.status = 'ACTIVE' AND customer.deleted = 0
     </sql>
     <select id="activeIdentity" resultType="boolean">SELECT EXISTS(<include refid="activeIdentity"/>)</select>
     <sql id="portalScope">
@@ -71,30 +66,6 @@
     <select id="portalDetail" resultMap="state">
         SELECT <include refid="stateColumns"/> FROM <include refid="recordSource"/>
         WHERE <include refid="portalScope"/> AND record.receivable_id = #{id}
-    </select>
-    <sql id="fileColumns">file.file_id, file.file_name, file.file_size, file.file_type AS extension</sql>
-    <sql id="fileBinding">
-        file.tenant_id = record.tenant_id AND file.biz_type = 'PORTAL_FINANCE_RECEIVABLE'
-        AND file.biz_id = CAST(record.receivable_id AS CHAR) AND file.access_type = 'PRIVATE'
-        AND file.portal_owner_id IS NULL AND file.deleted = 0
-    </sql>
-    <select id="availableFiles" resultType="com.cloudflow.common.core.domain.PortalFinanceAttachment">
-        SELECT <include refid="fileColumns"/> FROM crm_receivable record JOIN sys_file file ON <include refid="fileBinding"/>
-        WHERE record.tenant_id = #{tenantId} AND record.receivable_id = #{id} AND record.deleted = 0
-            AND file.create_by = #{uploader}
-        <if test="selected != null">
-            <choose><when test="selected.size() > 0">AND file.file_id IN
-                <foreach collection="selected" item="fileId" open="(" close=")" separator=",">#{fileId}</foreach>
-            </when><otherwise>AND 1 = 0</otherwise></choose>
-        </if>
-        <choose><when test="locked">FOR UPDATE</when><otherwise>ORDER BY file.file_id</otherwise></choose>
-    </select>
-    <select id="publicFiles" resultType="com.cloudflow.common.core.domain.PortalFinanceAttachment">
-        SELECT <include refid="fileColumns"/> FROM <include refid="recordSource"/>
-        JOIN sys_file file ON <include refid="fileBinding"/>
-        WHERE <include refid="portalScope"/> AND record.receivable_id = #{id}
-            AND JSON_CONTAINS(record.portal_file_ids, JSON_QUOTE(CAST(file.file_id AS CHAR)))
-        ORDER BY file.file_id
     </select>
     <update id="publish">
         UPDATE crm_receivable SET portal_public_version = version + 1, portal_published_by = #{userId},

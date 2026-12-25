@@ -2,32 +2,46 @@ package com.cloudflow.crm.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.cloudflow.common.audit.annotation.Audit;
+import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.common.datascope.DataScopeUtils;
-import com.cloudflow.crm.constant.CrmConstants;
-import com.cloudflow.crm.domain.CrmCustomer;
-import com.cloudflow.crm.domain.CrmLead;
-import com.cloudflow.crm.domain.dto.CrmLeadConvertDTO;
-import com.cloudflow.crm.domain.vo.HrEmployeeSummaryVO;
-import com.cloudflow.crm.mapper.CrmCustomerMapper;
-import com.cloudflow.crm.mapper.CrmLeadMapper;
-import com.cloudflow.crm.service.ICrmCustomerService;
-import com.cloudflow.crm.service.ICrmLeadService;
-import com.cloudflow.common.audit.annotation.Audit;
+import com.cloudflow.common.event.core.BusinessEventEnvelope;
+import com.cloudflow.common.event.outbox.OutboxPublisher;
 import com.cloudflow.common.redis.lock.DistributedLock;
 import com.cloudflow.common.statemachine.core.StateMachine;
 import com.cloudflow.common.statemachine.core.StateMachineRegistry;
-import com.cloudflow.crm.enums.CrmLeadStatus;
+import com.cloudflow.crm.constant.CrmConstants;
+import com.cloudflow.crm.domain.CrmContact;
+import com.cloudflow.crm.domain.CrmCustomer;
+import com.cloudflow.crm.domain.CrmLead;
+import com.cloudflow.crm.domain.CrmOpportunity;
+import com.cloudflow.crm.domain.CrmSalesStage;
+import com.cloudflow.crm.domain.dto.CrmLeadConvertDTO;
+import com.cloudflow.crm.domain.dto.CrmLeadQueryDTO;
+import com.cloudflow.crm.domain.vo.HrEmployeeSummaryVO;
 import com.cloudflow.crm.enums.CrmLeadEvent;
-import com.cloudflow.common.event.outbox.OutboxPublisher;
-import com.cloudflow.common.event.core.BusinessEventEnvelope;
+import com.cloudflow.crm.enums.CrmLeadStatus;
 import com.cloudflow.crm.event.LeadConvertedEvent;
+import com.cloudflow.crm.exception.CrmBusinessException;
+import com.cloudflow.crm.mapper.CrmActivityMapper;
+import com.cloudflow.crm.mapper.CrmCustomerMapper;
+import com.cloudflow.crm.mapper.CrmLeadMapper;
+import com.cloudflow.crm.service.ICrmContactService;
+import com.cloudflow.crm.service.ICrmCustomerService;
+import com.cloudflow.crm.service.ICrmLeadService;
+import com.cloudflow.crm.service.ICrmOpportunityService;
+import com.cloudflow.crm.service.opportunity.CrmSalesStageService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -36,6 +50,7 @@ public class CrmLeadServiceImpl extends CrmServiceSupport<CrmLeadMapper, CrmLead
 
     private final ICrmCustomerService crmCustomerService;
     private final CrmCustomerMapper customerMapper;
+    private final CrmActivityMapper activityMapper;
     private final StateMachineRegistry stateMachineRegistry;
     private final OutboxPublisher outboxPublisher;
     private final ObjectMapper objectMapper;
@@ -44,11 +59,13 @@ public class CrmLeadServiceImpl extends CrmServiceSupport<CrmLeadMapper, CrmLead
     private final CrmRuleService rules;
     private final CrmReferenceService references;
     private final CrmAuditTrail audit;
-    private final com.cloudflow.crm.service.ICrmContactService contacts;
-    private final com.cloudflow.crm.service.ICrmOpportunityService opportunities;
+    private final ICrmContactService contacts;
+    private final ICrmOpportunityService opportunities;
+    private final CrmAutoAssignmentEngine autoAssignmentEngine;
+    private final CrmSalesStageService salesStageService;
 
     @Override
-    public PageResult<CrmLead> queryPage(CrmLead query, PageQuery pageQuery) {
+    public PageResult<CrmLead> queryPage(CrmLeadQueryDTO query, PageQuery pageQuery) {
         return PageResult.build(baseMapper.selectPageByDataScope(
                 pageQuery.build(), query, DataScopeUtils.listScope("dept_id", "owner_id")));
     }
@@ -58,15 +75,31 @@ public class CrmLeadServiceImpl extends CrmServiceSupport<CrmLeadMapper, CrmLead
     public boolean createLead(CrmLead lead) {
         validate(lead);
         CrmRecordSupport.create(lead, "leadId");
-        lead.setQualificationStatus("UNQUALIFIED"); lead.setQualifiedBy(null); lead.setQualifiedByName(null);
-        lead.setQualifiedTime(null); lead.setDisqualifyReason(null); lead.setConvertedCustomerId(null); lead.setConvertedTime(null);
+        lead.setQualifiedBy(null);
+        lead.setQualifiedByName(null);
+        lead.setQualifiedTime(null);
+        lead.setDisqualifyReason(null);
+        lead.setConvertedCustomerId(null);
+        lead.setConvertedTime(null);
         lead.setStatus(CrmConstants.LeadStatus.NEW);
-        fillOwner(lead);
+
+        boolean autoAssigned = false;
+        if (lead.getOwnerId() == null) {
+            CrmAutoAssignmentEngine.AssignmentResult assigned = autoAssignmentEngine.assignLead(
+                    lead.getTenantId(), lead);
+            if (assigned != null && assigned.ownerId() != null) {
+                lead.setOwnerId(assigned.ownerId());
+                autoAssigned = true;
+            }
+        }
+        fillOwner(lead, autoAssigned);
         lead.setUnsubscribeFlag(CrmRecordSupport.flag(lead.getUnsubscribeFlag()));
         lead.setUnsubscribeTime(lead.getUnsubscribeFlag() == 1 ? now() : null);
         scores.score(lead);
         boolean saved = save(lead);
-        if (saved && lead.getUnsubscribeFlag() == 1) audit.record("CRM_MARKETING_CONSENT", "CRM_LEAD:" + lead.getLeadId(), "退订=1", true);
+        if (saved && lead.getUnsubscribeFlag() == 1) {
+            audit.record("CRM_MARKETING_CONSENT", "CRM_LEAD:" + lead.getLeadId(), "退订=1", true);
+        }
         return saved;
     }
 
@@ -79,21 +112,29 @@ public class CrmLeadServiceImpl extends CrmServiceSupport<CrmLeadMapper, CrmLead
         }
         validate(lead);
         CrmLead persisted = references.lead(lead.getLeadId());
+        Integer expectedVersion = lead.getVersion() != null ? lead.getVersion() : persisted.getVersion();
         CrmRecordSupport.update(lead, persisted);
-        lead.setQualificationStatus(persisted.getQualificationStatus()); lead.setQualifiedBy(persisted.getQualifiedBy());
-        lead.setQualifiedByName(persisted.getQualifiedByName()); lead.setQualifiedTime(persisted.getQualifiedTime());
+        lead.setQualifiedBy(persisted.getQualifiedBy());
+        lead.setQualifiedByName(persisted.getQualifiedByName());
+        lead.setQualifiedTime(persisted.getQualifiedTime());
         lead.setDisqualifyReason(persisted.getDisqualifyReason());
-        if (lead.getOwnerId() == null) lead.setOwnerId(persisted.getOwnerId());
-        if (!java.util.Objects.equals(lead.getOwnerId(), persisted.getOwnerId()) && !cn.dev33.satoken.stp.StpUtil.hasPermission("crm:lead:assign")) {
+        if (lead.getOwnerId() == null) {
+            lead.setOwnerId(persisted.getOwnerId());
+        }
+        if (!Objects.equals(lead.getOwnerId(), persisted.getOwnerId())
+                && !cn.dev33.satoken.stp.StpUtil.hasPermission("crm:lead:assign")) {
             throw new IllegalArgumentException("无权调整线索负责人");
         }
-        fillOwner(lead);
-        if (lead.getUnsubscribeFlag() == null) lead.setUnsubscribeFlag(persisted.getUnsubscribeFlag());
+        fillOwner(lead, false);
+        if (lead.getUnsubscribeFlag() == null) {
+            lead.setUnsubscribeFlag(persisted.getUnsubscribeFlag());
+        }
         lead.setUnsubscribeFlag(CrmRecordSupport.flag(lead.getUnsubscribeFlag()));
-        boolean consentChanged = !java.util.Objects.equals(lead.getUnsubscribeFlag(), persisted.getUnsubscribeFlag());
-        lead.setUnsubscribeTime(lead.getUnsubscribeFlag() == 1 ? consentChanged ? now() : persisted.getUnsubscribeTime() : null);
+        boolean consentChanged = !Objects.equals(lead.getUnsubscribeFlag(), persisted.getUnsubscribeFlag());
+        lead.setUnsubscribeTime(lead.getUnsubscribeFlag() == 1
+                ? (consentChanged ? now() : persisted.getUnsubscribeTime())
+                : null);
         scores.score(lead);
-        // M1-4: 所有权校验
         DataScopeUtils.assertOwnership(persisted, CrmLead::getOwnerId, "线索");
         lead.setTenantId(persisted.getTenantId());
         lead.setLeadNo(persisted.getLeadNo());
@@ -101,24 +142,25 @@ public class CrmLeadServiceImpl extends CrmServiceSupport<CrmLeadMapper, CrmLead
             lead.setConvertedCustomerId(persisted.getConvertedCustomerId());
             lead.setConvertedTime(persisted.getConvertedTime());
             lead.setStatus(CrmConstants.LeadStatus.CONVERTED);
+        } else {
+            lead.setStatus(persisted.getStatus());
         }
         lead.setUpdateBy(currentUserName());
         lead.setUpdateTime(now());
-        boolean updated = updateById(lead);
-        if (updated) {
-            baseMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<CrmLead>()
-                    .eq(CrmLead::getLeadId, lead.getLeadId()).set(CrmLead::getTerritoryId, lead.getTerritoryId())
-                    .set(CrmLead::getMarketSegment, lead.getMarketSegment()).set(CrmLead::getEmployeeScale, lead.getEmployeeScale())
-                    .set(CrmLead::getAnnualRevenue, lead.getAnnualRevenue()).set(CrmLead::getCampaignId, lead.getCampaignId())
-                    .set(CrmLead::getUnsubscribeTime, lead.getUnsubscribeTime()));
-            if (consentChanged) audit.record("CRM_MARKETING_CONSENT", "CRM_LEAD:" + lead.getLeadId(), "退订=" + lead.getUnsubscribeFlag(), true);
+
+        int rows = baseMapper.updateLeadOptimistic(lead, expectedVersion);
+        if (rows <= 0) {
+            throw new CrmBusinessException("线索已被修改，请刷新后重试");
         }
-        return updated;
+        if (consentChanged) {
+            audit.record("CRM_MARKETING_CONSENT", "CRM_LEAD:" + lead.getLeadId(),
+                    "退订=" + lead.getUnsubscribeFlag(), true);
+        }
+        return true;
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    // M1-5: 防并发冲突
     @DistributedLock(key = "'lead:' + #request.leadId")
     public Long convertLead(CrmLeadConvertDTO request) {
         if (request == null || request.getLeadId() == null) {
@@ -126,7 +168,6 @@ public class CrmLeadServiceImpl extends CrmServiceSupport<CrmLeadMapper, CrmLead
         }
         references.lead(request.getLeadId());
         CrmLead lead = CrmRecordSupport.require(baseMapper.lockById(request.getLeadId()), "线索不存在");
-        // M1-4: 所有权校验
         DataScopeUtils.assertOwnership(lead, CrmLead::getOwnerId, "线索");
         if (!CrmConstants.DelFlag.NORMAL.equals(lead.getDeleted())) {
             throw new IllegalArgumentException("线索不存在");
@@ -135,15 +176,16 @@ public class CrmLeadServiceImpl extends CrmServiceSupport<CrmLeadMapper, CrmLead
             return lead.getConvertedCustomerId();
         }
         rules.evaluate("crm.lead.qualify.required", "BLOCK", "CRM_LEAD_CONVERT", lead.getLeadId(),
-                "QUALIFIED".equals(lead.getQualificationStatus()) ? java.math.BigDecimal.ZERO : java.math.BigDecimal.ONE,
-                java.math.BigDecimal.ZERO, false, "线索尚未通过资质评估，请先完成评估");
+                CrmConstants.LeadStatus.QUALIFIED.equals(lead.getStatus()) ? BigDecimal.ZERO : BigDecimal.ONE,
+                BigDecimal.ZERO, false, "线索尚未通过资质评估，请先完成评估");
 
         StateMachine<CrmLeadStatus, CrmLeadEvent> stateMachine = stateMachineRegistry.require("CrmLead");
         CrmLeadStatus currentStatus = CrmLeadStatus.valueOf(lead.getStatus());
         CrmLeadStatus newStatus = stateMachine.fire(currentStatus, CrmLeadEvent.CONVERT);
 
         CrmCustomer customer = new CrmCustomer();
-        customer.setCustomerName(StringUtils.hasText(request.getCustomerName()) ? request.getCustomerName() : defaultCustomerName(lead));
+        customer.setCustomerName(StringUtils.hasText(request.getCustomerName())
+                ? request.getCustomerName() : defaultCustomerName(lead));
         customer.setCustomerType(request.getCustomerType());
         customer.setIndustry(StringUtils.hasText(request.getIndustry()) ? request.getIndustry() : lead.getIndustry());
         customer.setSource(StringUtils.hasText(request.getSource()) ? request.getSource() : lead.getSource());
@@ -152,7 +194,8 @@ public class CrmLeadServiceImpl extends CrmServiceSupport<CrmLeadMapper, CrmLead
         customer.setOwnerName(StringUtils.hasText(request.getOwnerName()) ? request.getOwnerName() : lead.getOwnerName());
         customer.setDeptId(lead.getDeptId());
         customer.setDeptName(lead.getDeptName());
-        customer.setPhone(StringUtils.hasText(request.getPhone()) ? request.getPhone() : firstNonBlank(lead.getMobile(), lead.getPhone()));
+        customer.setPhone(StringUtils.hasText(request.getPhone())
+                ? request.getPhone() : firstNonBlank(lead.getMobile(), lead.getPhone()));
         customer.setEmail(StringUtils.hasText(request.getEmail()) ? request.getEmail() : lead.getEmail());
         customer.setWebsite(StringUtils.hasText(request.getWebsite()) ? request.getWebsite() : lead.getWebsite());
         customer.setProvince(request.getProvince());
@@ -163,42 +206,76 @@ public class CrmLeadServiceImpl extends CrmServiceSupport<CrmLeadMapper, CrmLead
         CrmProfileService.mapLeadToCustomer(lead, customer);
         crmCustomerService.createCustomer(customer);
 
-        CrmCustomer persistedCustomer = customerMapper.selectPage(new Page<>(1, 1, false), new LambdaQueryWrapper<CrmCustomer>()
-                .eq(CrmCustomer::getTenantId, currentTenantId())
-                .eq(CrmCustomer::getCustomerCode, customer.getCustomerCode()))
+        CrmCustomer persistedCustomer = customerMapper.selectPage(new Page<>(1, 1, false),
+                new LambdaQueryWrapper<CrmCustomer>()
+                        .eq(CrmCustomer::getTenantId, currentTenantId())
+                        .eq(CrmCustomer::getCustomerCode, customer.getCustomerCode()))
                 .getRecords().stream().findFirst().orElse(null);
         if (persistedCustomer == null || persistedCustomer.getCustomerId() == null) {
             throw new IllegalStateException("线索转客户失败");
         }
-        com.cloudflow.crm.domain.CrmContact contact = new com.cloudflow.crm.domain.CrmContact();
+
+        CrmContact contact = new CrmContact();
         if (StringUtils.hasText(lead.getContactName())) {
-            contact.setCustomerId(persistedCustomer.getCustomerId()); contact.setContactName(lead.getContactName());
-            contact.setMobile(lead.getMobile()); contact.setPhone(lead.getPhone()); contact.setEmail(lead.getEmail());
-            contact.setPosition(lead.getJobTitle()); contact.setPrimaryFlag(1);
-            if (!contacts.createContact(contact)) throw new IllegalStateException("转化联系人创建失败");
+            contact.setCustomerId(persistedCustomer.getCustomerId());
+            contact.setContactName(lead.getContactName());
+            contact.setMobile(lead.getMobile());
+            contact.setPhone(lead.getPhone());
+            contact.setEmail(lead.getEmail());
+            contact.setPosition(lead.getJobTitle());
+            contact.setPrimaryFlag(1);
+            if (!contacts.createContact(contact)) {
+                throw new IllegalStateException("转化联系人创建失败");
+            }
         }
+
+        Long createdOpportunityId = null;
         if (Boolean.TRUE.equals(request.getCreateOpportunity())) {
-            com.cloudflow.crm.domain.CrmOpportunity opportunity = new com.cloudflow.crm.domain.CrmOpportunity();
-            opportunity.setCustomerId(persistedCustomer.getCustomerId()); opportunity.setContactId(contact.getContactId());
-            opportunity.setContactName(contact.getContactName()); opportunity.setCampaignId(lead.getCampaignId());
-            opportunity.setSource(lead.getSource()); opportunity.setOwnerId(persistedCustomer.getOwnerId());
-            opportunity.setOpportunityName(StringUtils.hasText(request.getOpportunityName()) ? request.getOpportunityName() : lead.getLeadName());
+            CrmOpportunity opportunity = new CrmOpportunity();
+            opportunity.setCustomerId(persistedCustomer.getCustomerId());
+            opportunity.setContactId(contact.getContactId());
+            opportunity.setContactName(contact.getContactName());
+            opportunity.setCampaignId(lead.getCampaignId());
+            opportunity.setSource(lead.getSource());
+            opportunity.setOwnerId(persistedCustomer.getOwnerId());
+            opportunity.setOpportunityName(StringUtils.hasText(request.getOpportunityName())
+                    ? request.getOpportunityName() : lead.getLeadName());
             opportunity.setExpectedAmount(CrmRecordSupport.money(request.getExpectedAmount(), "预计金额"));
             opportunity.setExpectedSignDate(request.getExpectedSignDate());
-            if (!opportunities.createOpportunity(opportunity)) throw new IllegalStateException("转化商机创建失败");
+            List<CrmSalesStage> activeStages = salesStageService.options();
+            for (CrmSalesStage stage : activeStages) {
+                if (!Integer.valueOf(1).equals(stage.getIsWonFlag())
+                        && !Integer.valueOf(1).equals(stage.getIsLostFlag())) {
+                    opportunity.setStage(stage.getStageCode());
+                    if (stage.getDefaultWinRate() != null) {
+                        opportunity.setWinRate(stage.getDefaultWinRate());
+                    }
+                    break;
+                }
+            }
+            if (!opportunities.createOpportunity(opportunity)) {
+                throw new IllegalStateException("转化商机创建失败");
+            }
+            createdOpportunityId = opportunity.getOpportunityId();
         }
+
+        activityMapper.migrateLeadActivitiesToCustomer(
+                lead.getTenantId(),
+                lead.getLeadId(),
+                persistedCustomer.getCustomerId(),
+                persistedCustomer.getCustomerName(),
+                createdOpportunityId,
+                currentUserName());
 
         lead.setConvertedCustomerId(persistedCustomer.getCustomerId());
         lead.setConvertedTime(now());
-
-        // M1-6: 使用状态机进行状态转换
         lead.setStatus(newStatus.name());
-
         lead.setUpdateBy(currentUserName());
         lead.setUpdateTime(now());
-        if (!updateById(lead)) throw new IllegalStateException("线索已修改，转化已回滚");
+        if (!updateById(lead)) {
+            throw new IllegalStateException("线索已修改，转化已回滚");
+        }
 
-        // M1-7: 发布事件到 Outbox
         LeadConvertedEvent event = new LeadConvertedEvent();
         event.setLeadId(lead.getLeadId());
         event.setLeadNo(lead.getLeadNo());
@@ -235,7 +312,8 @@ public class CrmLeadServiceImpl extends CrmServiceSupport<CrmLeadMapper, CrmLead
         if (!StringUtils.hasText(lead.getLeadName())) {
             throw new IllegalArgumentException("线索名称不能为空");
         }
-        profiles.validate(lead.getTerritoryId(), lead.getMarketSegment(), lead.getEmployeeScale(), lead.getAnnualRevenue(), lead.getCampaignId());
+        profiles.validate(lead.getTerritoryId(), lead.getMarketSegment(),
+                lead.getEmployeeScale(), lead.getAnnualRevenue(), lead.getCampaignId());
         if (!StringUtils.hasText(lead.getLeadNo())) {
             lead.setLeadNo(Localize.nextNo(CrmConstants.NoPrefix.LEAD));
         }
@@ -248,15 +326,24 @@ public class CrmLeadServiceImpl extends CrmServiceSupport<CrmLeadMapper, CrmLead
         return StringUtils.hasText(lead.getCompanyName()) ? lead.getCompanyName() : lead.getLeadName();
     }
 
-    private void fillOwner(CrmLead lead) {
-        Long currentId = com.cloudflow.common.core.context.UserContext.getUserId();
-        if (lead.getOwnerId() == null) lead.setOwnerId(currentId);
-        if (java.util.Objects.equals(lead.getOwnerId(), currentId)) {
-            lead.setOwnerName(currentUserName()); lead.setDeptId(com.cloudflow.common.core.context.UserContext.getDeptId());
-            lead.setDeptName(com.cloudflow.common.core.context.UserContext.getDeptName());
+    private void fillOwner(CrmLead lead, boolean autoAssigned) {
+        Long currentId = UserContext.getUserId();
+        if (lead.getOwnerId() == null) {
+            lead.setOwnerId(currentId);
+        }
+        if (Objects.equals(lead.getOwnerId(), currentId)) {
+            lead.setOwnerName(currentUserName());
+            lead.setDeptId(UserContext.getDeptId());
+            lead.setDeptName(UserContext.getDeptName());
         } else {
-            if (lead.getLeadId() == null && !cn.dev33.satoken.stp.StpUtil.hasPermission("crm:lead:assign")) throw new IllegalArgumentException("无权给他人创建线索");
-            HrEmployeeSummaryVO owner = references.user(lead.getOwnerId()); lead.setOwnerName(owner.getEmployeeName()); lead.setDeptId(owner.getDeptId()); lead.setDeptName(owner.getDeptName());
+            if (!autoAssigned && lead.getLeadId() == null
+                    && !cn.dev33.satoken.stp.StpUtil.hasPermission("crm:lead:assign")) {
+                throw new IllegalArgumentException("无权给他人创建线索");
+            }
+            HrEmployeeSummaryVO owner = references.user(lead.getOwnerId());
+            lead.setOwnerName(owner.getEmployeeName());
+            lead.setDeptId(owner.getDeptId());
+            lead.setDeptName(owner.getDeptName());
         }
     }
 

@@ -1,0 +1,347 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.crm.mapper.CrmCustomerViewMapper">
+
+    <select id="selectCustomerPage" resultType="com.cloudflow.crm.domain.vo.customer.CrmCustomerListItemVO">
+        SELECT c.customer_id AS customerId,
+               c.customer_code AS customerCode,
+               c.customer_name AS customerName,
+               c.customer_type AS customerType,
+               c.industry AS industry,
+               c.level_code AS levelCode,
+               c.source AS source,
+               c.customer_tags AS customerTags,
+               c.owner_id AS ownerId,
+               c.owner_name AS ownerName,
+               c.dept_name AS deptName,
+               c.territory_id AS territoryId,
+               t.territory_name AS territoryName,
+               c.phone AS phone,
+               c.province AS province,
+               c.city AS city,
+               c.health_level AS healthLevel,
+               c.health_reason AS healthReason,
+               c.status AS status,
+               c.pool_flag AS poolFlag,
+               c.pooled_time AS pooledTime,
+               c.last_follow_up_time AS lastFollowUpTime,
+               c.next_follow_up_time AS nextFollowUpTime,
+               COALESCE(ct.contact_count, 0) AS contactCount,
+               COALESCE(op.open_opp_count, 0) AS openOpportunityCount,
+               COALESCE(op.open_opp_amount, 0) AS openOpportunityAmount,
+               COALESCE(rv.outstanding_amount, 0) AS outstandingReceivableAmount,
+               COALESCE(rv.overdue_count, 0) AS overdueReceivableCount,
+               cr.credit_limit AS creditLimit,
+               cr.status AS creditStatus,
+               c.update_time AS updateTime
+        FROM crm_customer c
+        LEFT JOIN crm_territory t
+            ON t.territory_id = c.territory_id AND t.tenant_id = c.tenant_id AND t.deleted = 0
+        LEFT JOIN (
+            SELECT customer_id, COUNT(1) AS contact_count
+            FROM crm_contact
+            WHERE tenant_id = #{tenantId} AND deleted = 0
+            GROUP BY customer_id
+        ) ct ON ct.customer_id = c.customer_id
+        LEFT JOIN (
+            SELECT customer_id,
+                   COUNT(1) AS open_opp_count,
+                   SUM(COALESCE(expected_amount, 0)) AS open_opp_amount
+            FROM crm_opportunity
+            WHERE tenant_id = #{tenantId}
+              AND deleted = 0
+              AND stage NOT IN ('WON', 'LOST')
+            GROUP BY customer_id
+        ) op ON op.customer_id = c.customer_id
+        LEFT JOIN (
+            SELECT customer_id,
+                   SUM(COALESCE(outstanding_amount, 0)) AS outstanding_amount,
+                   SUM(CASE WHEN COALESCE(outstanding_amount, 0) &gt; 0 AND due_date IS NOT NULL AND due_date &lt; CURDATE() THEN 1 ELSE 0 END) AS overdue_count
+            FROM crm_receivable
+            WHERE tenant_id = #{tenantId} AND deleted = 0
+            GROUP BY customer_id
+        ) rv ON rv.customer_id = c.customer_id
+        LEFT JOIN (
+            SELECT cr1.customer_id, cr1.credit_limit, cr1.status
+            FROM crm_customer_credit cr1
+            INNER JOIN (
+                SELECT customer_id, MAX(credit_id) AS max_id
+                FROM crm_customer_credit
+                WHERE tenant_id = #{tenantId} AND deleted = 0
+                GROUP BY customer_id
+            ) cr2 ON cr1.credit_id = cr2.max_id
+        ) cr ON cr.customer_id = c.customer_id
+        WHERE c.tenant_id = #{tenantId}
+          AND c.deleted = 0
+        <if test="query != null and query.filterView != null">
+            <choose>
+                <when test="query.filterView == 'MINE'">
+                    AND COALESCE(c.pool_flag, '0') = '0'
+                    AND c.owner_id = #{userId}
+                </when>
+                <when test="query.filterView == 'KEY'">
+                    AND COALESCE(c.pool_flag, '0') = '0'
+                    AND (UPPER(COALESCE(c.level_code, '')) IN ('A', 'VIP', 'KA', 'S', 'STRATEGIC')
+                         OR COALESCE(c.customer_tags, '') LIKE '%重点%'
+                         OR COALESCE(c.customer_tags, '') LIKE '%核心%')
+                </when>
+                <when test="query.filterView == 'POOL_RISK'">
+                    AND COALESCE(c.pool_flag, '0') = '0'
+                    AND (c.last_follow_up_time IS NULL
+                         OR c.last_follow_up_time &lt; DATE_SUB(NOW(), INTERVAL 7 DAY))
+                </when>
+                <when test="query.filterView == 'CREDIT_WARN'">
+                    AND (COALESCE(rv.overdue_count, 0) &gt; 0
+                         OR UPPER(COALESCE(cr.status, '')) IN ('FROZEN', 'WARNING', 'OVERDUE', 'BLOCKED')
+                         OR UPPER(COALESCE(c.health_level, '')) IN ('RISK', 'HIGH_RISK', 'DANGER', 'RED'))
+                </when>
+                <when test="query.filterView == 'POOL'">
+                    AND c.pool_flag = '1'
+                </when>
+            </choose>
+        </if>
+        <if test="query != null and query.keyword != null and query.keyword != ''">
+            AND (c.customer_name LIKE CONCAT('%', #{query.keyword}, '%')
+                 OR c.customer_code LIKE CONCAT('%', #{query.keyword}, '%')
+                 OR c.owner_name LIKE CONCAT('%', #{query.keyword}, '%')
+                 OR c.phone LIKE CONCAT('%', #{query.keyword}, '%')
+                 OR c.customer_tags LIKE CONCAT('%', #{query.keyword}, '%'))
+        </if>
+        <if test="query != null and query.levelCode != null and query.levelCode != ''">
+            AND c.level_code = #{query.levelCode}
+        </if>
+        <if test="query != null and query.healthLevel != null and query.healthLevel != ''">
+            AND c.health_level = #{query.healthLevel}
+        </if>
+        <if test="query != null and query.territoryId != null">
+            AND c.territory_id = #{query.territoryId}
+        </if>
+        <if test="query != null and query.industry != null and query.industry != ''">
+            AND c.industry = #{query.industry}
+        </if>
+        <choose>
+            <when test="query != null and query.orderBy == 'openOpportunityAmount' and query.orderDirection == 'ASC'">
+                ORDER BY COALESCE(op.open_opp_amount, 0) ASC, c.customer_id DESC
+            </when>
+            <when test="query != null and query.orderBy == 'openOpportunityAmount'">
+                ORDER BY COALESCE(op.open_opp_amount, 0) DESC, c.customer_id DESC
+            </when>
+            <when test="query != null and query.orderBy == 'lastFollowUpTime' and query.orderDirection == 'ASC'">
+                ORDER BY c.last_follow_up_time ASC, c.customer_id DESC
+            </when>
+            <when test="query != null and query.orderBy == 'lastFollowUpTime'">
+                ORDER BY c.last_follow_up_time DESC, c.customer_id DESC
+            </when>
+            <otherwise>
+                ORDER BY c.update_time DESC, c.customer_id DESC
+            </otherwise>
+        </choose>
+    </select>
+
+    <select id="selectFilterCounts" resultType="com.cloudflow.crm.domain.vo.customer.CrmCustomerPageVO$FilterCounts">
+        SELECT COUNT(1) AS allCount,
+               SUM(CASE WHEN COALESCE(c.pool_flag, '0') = '0' AND c.owner_id = #{userId} THEN 1 ELSE 0 END) AS mineCount,
+               SUM(CASE WHEN COALESCE(c.pool_flag, '0') = '0'
+                             AND (UPPER(COALESCE(c.level_code, '')) IN ('A', 'VIP', 'KA', 'S', 'STRATEGIC')
+                                  OR COALESCE(c.customer_tags, '') LIKE '%重点%'
+                                  OR COALESCE(c.customer_tags, '') LIKE '%核心%')
+                        THEN 1 ELSE 0 END) AS keyCount,
+               SUM(CASE WHEN COALESCE(c.pool_flag, '0') = '0'
+                             AND (c.last_follow_up_time IS NULL
+                                  OR c.last_follow_up_time &lt; DATE_SUB(NOW(), INTERVAL 7 DAY))
+                        THEN 1 ELSE 0 END) AS poolRiskCount,
+               SUM(CASE WHEN COALESCE(rv.overdue_count, 0) &gt; 0
+                             OR UPPER(COALESCE(cr.status, '')) IN ('FROZEN', 'WARNING', 'OVERDUE', 'BLOCKED')
+                             OR UPPER(COALESCE(c.health_level, '')) IN ('RISK', 'HIGH_RISK', 'DANGER', 'RED')
+                        THEN 1 ELSE 0 END) AS creditWarnCount,
+               SUM(CASE WHEN c.pool_flag = '1' THEN 1 ELSE 0 END) AS poolCount
+        FROM crm_customer c
+        LEFT JOIN (
+            SELECT customer_id,
+                   SUM(CASE WHEN COALESCE(outstanding_amount, 0) &gt; 0 AND due_date IS NOT NULL AND due_date &lt; CURDATE() THEN 1 ELSE 0 END) AS overdue_count
+            FROM crm_receivable
+            WHERE tenant_id = #{tenantId} AND deleted = 0
+            GROUP BY customer_id
+        ) rv ON rv.customer_id = c.customer_id
+        LEFT JOIN (
+            SELECT cr1.customer_id, cr1.status
+            FROM crm_customer_credit cr1
+            INNER JOIN (
+                SELECT customer_id, MAX(credit_id) AS max_id
+                FROM crm_customer_credit
+                WHERE tenant_id = #{tenantId} AND deleted = 0
+                GROUP BY customer_id
+            ) cr2 ON cr1.credit_id = cr2.max_id
+        ) cr ON cr.customer_id = c.customer_id
+        WHERE c.tenant_id = #{tenantId}
+          AND c.deleted = 0
+    </select>
+
+    <select id="selectTerritoryOptions" resultType="com.cloudflow.crm.domain.vo.customer.CrmCustomerPageVO$TerritoryOption">
+        SELECT territory_id AS territoryId,
+               territory_code AS territoryCode,
+               territory_name AS territoryName
+        FROM crm_territory
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND (status IS NULL OR status IN ('0', 'ACTIVE', 'ENABLED'))
+        ORDER BY sort_no ASC, territory_id ASC
+    </select>
+
+    <select id="selectCustomerOverview" resultType="com.cloudflow.crm.domain.vo.customer.CrmCustomerDrawerVO$Overview">
+        SELECT c.customer_id AS customerId,
+               c.customer_code AS customerCode,
+               c.customer_name AS customerName,
+               c.customer_type AS customerType,
+               c.industry AS industry,
+               c.level_code AS levelCode,
+               c.source AS source,
+               c.customer_tags AS customerTags,
+               c.owner_id AS ownerId,
+               c.owner_name AS ownerName,
+               c.dept_name AS deptName,
+               c.territory_id AS territoryId,
+               t.territory_name AS territoryName,
+               c.phone AS phone,
+               c.website AS website,
+               c.province AS province,
+               c.city AS city,
+               c.address AS address,
+               c.market_segment AS marketSegment,
+               c.employee_scale AS employeeScale,
+               c.annual_revenue AS annualRevenue,
+               c.health_level AS healthLevel,
+               c.health_reason AS healthReason,
+               c.status AS status,
+               c.pool_flag AS poolFlag,
+               c.last_follow_up_time AS lastFollowUpTime,
+               c.next_follow_up_time AS nextFollowUpTime,
+               c.remark AS remark,
+               c.version AS version,
+               c.create_time AS createTime,
+               c.update_time AS updateTime
+        FROM crm_customer c
+        LEFT JOIN crm_territory t
+            ON t.territory_id = c.territory_id AND t.tenant_id = c.tenant_id AND t.deleted = 0
+        WHERE c.tenant_id = #{tenantId}
+          AND c.customer_id = #{customerId}
+          AND c.deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectContacts" resultType="com.cloudflow.crm.domain.vo.customer.CrmCustomerDrawerVO$ContactItem">
+        SELECT contact_id AS contactId,
+               contact_name AS contactName,
+               position AS position,
+               department AS department,
+               mobile AS mobile,
+               phone AS phone,
+               email AS email,
+               primary_flag AS primaryFlag,
+               status AS status
+        FROM crm_contact
+        WHERE tenant_id = #{tenantId}
+          AND customer_id = #{customerId}
+          AND deleted = 0
+        ORDER BY COALESCE(primary_flag, 0) DESC, contact_id ASC
+    </select>
+
+    <select id="selectActivities" resultType="com.cloudflow.crm.domain.vo.customer.CrmCustomerDrawerVO$ActivityItem">
+        SELECT activity_id AS activityId,
+               activity_no AS activityNo,
+               activity_type AS activityType,
+               subject AS subject,
+               description AS description,
+               status AS status,
+               priority AS priority,
+               owner_name AS ownerName,
+               location AS location,
+               result_summary AS resultSummary,
+               next_action AS nextAction,
+               overdue_flag AS overdueFlag,
+               start_time AS startTime,
+               complete_time AS completeTime
+        FROM crm_activity
+        WHERE tenant_id = #{tenantId}
+          AND customer_id = #{customerId}
+          AND deleted = 0
+        ORDER BY COALESCE(start_time, create_time) DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectOpportunities" resultType="com.cloudflow.crm.domain.vo.customer.CrmCustomerDrawerVO$OpportunityItem">
+        SELECT opportunity_id AS opportunityId,
+               opportunity_name AS opportunityName,
+               stage AS stage,
+               expected_amount AS expectedAmount,
+               win_rate AS winRate,
+               expected_sign_date AS expectedSignDate,
+               owner_name AS ownerName,
+               status AS status,
+               update_time AS updateTime
+        FROM crm_opportunity
+        WHERE tenant_id = #{tenantId}
+          AND customer_id = #{customerId}
+          AND deleted = 0
+        ORDER BY update_time DESC
+    </select>
+
+    <select id="selectQuotes" resultType="com.cloudflow.crm.domain.vo.customer.CrmCustomerDrawerVO$QuoteItem">
+        SELECT quote_id AS quoteId,
+               quote_no AS quoteNo,
+               quote_name AS quoteName,
+               opportunity_name AS opportunityName,
+               total_amount AS totalAmount,
+               currency AS currency,
+               valid_until AS validUntil,
+               owner_name AS ownerName,
+               contract_no AS contractNo,
+               status AS status,
+               update_time AS updateTime
+        FROM crm_quote
+        WHERE tenant_id = #{tenantId}
+          AND customer_id = #{customerId}
+          AND deleted = 0
+        ORDER BY update_time DESC
+    </select>
+
+    <select id="selectReceivables" resultType="com.cloudflow.crm.domain.vo.customer.CrmCustomerDrawerVO$ReceivableItem">
+        SELECT receivable_id AS receivableId,
+               receivable_no AS receivableNo,
+               receivable_name AS receivableName,
+               contract_no AS contractNo,
+               planned_amount AS plannedAmount,
+               received_amount AS receivedAmount,
+               outstanding_amount AS outstandingAmount,
+               due_date AS dueDate,
+               received_date AS receivedDate,
+               invoice_status AS invoiceStatus,
+               status AS status
+        FROM crm_receivable
+        WHERE tenant_id = #{tenantId}
+          AND customer_id = #{customerId}
+          AND deleted = 0
+        ORDER BY due_date ASC, receivable_id DESC
+    </select>
+
+    <select id="selectCreditInfo" resultType="com.cloudflow.crm.domain.vo.customer.CrmCustomerDrawerVO$CreditInfo">
+        SELECT credit_id AS creditId,
+               credit_limit AS creditLimit,
+               overdue_threshold AS overdueThreshold,
+               currency AS currency,
+               status AS status,
+               bypass_flag AS bypassFlag,
+               effective_start AS effectiveStart,
+               effective_end AS effectiveEnd,
+               remark AS remark
+        FROM crm_customer_credit
+        WHERE tenant_id = #{tenantId}
+          AND customer_id = #{customerId}
+          AND deleted = 0
+        ORDER BY credit_id DESC
+        LIMIT 1
+    </select>
+
+</mapper>

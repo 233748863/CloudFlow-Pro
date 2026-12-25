@@ -2,7 +2,6 @@ package com.cloudflow.crm.domain;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.Version;
 import com.fasterxml.jackson.annotation.JsonFormat;
@@ -37,13 +36,11 @@ public class CrmRenewal implements Serializable {
     private LocalDate nextExpireDate;
     private Long ownerId;
     private String ownerName;
+    private Long renewedOpportunityId;
+    private Long renewedContractId;
     private String summary;
     private String remark;
     private String status;
-    @TableField(exist = false)
-    private String riskLevel;
-    @TableField(exist = false)
-    private String riskReason;
     private Integer deleted;
     @Version
     private Integer version;

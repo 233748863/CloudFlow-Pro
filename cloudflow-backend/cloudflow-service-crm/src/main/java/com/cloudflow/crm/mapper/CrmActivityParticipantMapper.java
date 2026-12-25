@@ -11,4 +11,7 @@ public interface CrmActivityParticipantMapper extends BaseMapper<CrmActivityPart
     List<CrmActivityParticipant> lockActiveByActivity(@Param("activityId") Long activityId);
     int deactivateByActivity(@Param("activityId") Long activityId);
     int upsertParticipant(@Param("participant") CrmActivityParticipant participant);
+    long countActiveUserParticipant(@Param("tenantId") Long tenantId,
+                                    @Param("activityId") Long activityId,
+                                    @Param("participantRefId") Long participantRefId);
 }

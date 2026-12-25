@@ -7,9 +7,12 @@ import com.cloudflow.common.excel.importing.ImportDefinition;
 import com.cloudflow.common.excel.importing.ImportError;
 import com.cloudflow.common.excel.importing.ImportHandler;
 import com.cloudflow.common.excel.importing.ImportKeys;
+import com.cloudflow.common.excel.importing.ImportReference;
 import com.cloudflow.crm.domain.CrmCustomer;
 import com.cloudflow.crm.mapper.CrmImportMapper;
 import com.cloudflow.crm.service.ICrmCustomerService;
+import com.cloudflow.crm.service.remote.CrmAuthSupportHelper;
+import com.cloudflow.crm.service.remote.CrmHrSupportHelper;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
@@ -23,6 +26,8 @@ import org.springframework.stereotype.Component;
 public class CustomerImport implements ImportDefinition<CrmCustomer>, ImportHandler<CrmCustomer> {
     private final CrmImportMapper imports;
     private final ICrmCustomerService service;
+    private final CrmHrSupportHelper hrSupport;
+    private final CrmAuthSupportHelper authSupport;
 
     @Override public String bizType() { return "CUSTOMER"; }
     @Override public String bizName() { return "客户"; }
@@ -53,8 +58,14 @@ public class CustomerImport implements ImportDefinition<CrmCustomer>, ImportHand
 
     @Override
     public void prepare(ImportContext context) {
-        context.addReferences("CUSTOMER_OWNER", imports.owners(context.getTenantId()));
-        context.addReferences("CUSTOMER_LEVEL", imports.levels(context.getTenantId()));
+        List<ImportReference> owners = hrSupport.listActiveOwners().stream()
+                .map(owner -> new ImportReference(owner.getEmployeeNo(), owner.getEmployeeName(), owner.getUserId()))
+                .toList();
+        List<ImportReference> levels = authSupport.listDictItems("crm_customer_level").stream()
+                .map(item -> new ImportReference(item.getDictValue(), item.getDictLabel(), item.getDictValue()))
+                .toList();
+        context.addReferences("CUSTOMER_OWNER", owners);
+        context.addReferences("CUSTOMER_LEVEL", levels);
     }
 
     @Override

@@ -2,28 +2,12 @@ package com.cloudflow.crm.service.email.archive;
 
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
-import com.cloudflow.common.tenant.quota.TenantQuotaService;
 import com.cloudflow.common.message.api.MessageAttachment;
-import com.cloudflow.crm.domain.CrmEmailPrivateFile;
+import com.cloudflow.common.tenant.quota.TenantQuotaService;
 import com.cloudflow.crm.exception.CrmBusinessException;
-import com.cloudflow.crm.mapper.CrmEmailPrivateFileMapper;
 import com.cloudflow.crm.service.impl.CrmRecordSupport;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.LinkOption;
-import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
-import java.security.MessageDigest;
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.HexFormat;
-import java.util.List;
-import java.util.Locale;
-import java.util.Objects;
-import java.util.Set;
-import java.util.UUID;
+import com.cloudflow.crm.service.remote.CrmAuthSupportHelper;
+import com.cloudflow.crm.service.remote.RemoteAuthCrmClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -37,13 +21,29 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class CrmEmailArchiveFiles {
     private static final String FILE_TYPE = "CRM_EMAIL_ATTACHMENT";
     private static final int MAXIMUM_BYTES = 10 * 1024 * 1024;
-    private final CrmEmailPrivateFileMapper files;
+    private final CrmAuthSupportHelper authSupport;
     private final TenantQuotaService tenantQuotas;
     @Value("${cloudflow.crm.private-storage-dir:${user.home}/.cloudflow/crm/private}")
     private String baseDirectory;
@@ -71,14 +71,20 @@ public class CrmEmailArchiveFiles {
                 }
             });
             Files.write(target, bytes, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
-            CrmEmailPrivateFile file = new CrmEmailPrivateFile();
-            file.setTenantId(CrmRecordSupport.tenantId()); file.setFileName(name); file.setFilePath(target.toString());
-            file.setUrl(""); file.setStorageType("LOCAL"); file.setFileSize((long) bytes.length); file.setFileType(FILE_TYPE);
-            file.setFileHash(hash(bytes)); file.setAccessType("PRIVATE"); file.setBizType(FILE_TYPE); file.setBizId(business.type() + ":" + business.id());
-            file.setCreateBy(String.valueOf(CrmRecordSupport.require(UserContext.getUserId(), "上传人未登录"))); file.setCreateTime(LocalDateTime.now()); file.setDeleted(0);
-            CrmRecordSupport.saved(files.insert(file));
-            tenantQuotas.refreshStorage(file.getTenantId());
-            return new FileInfo(file.getFileId(), name, bytes.length);
+            RemoteAuthCrmClient.PrivateFileCreateRequest req = new RemoteAuthCrmClient.PrivateFileCreateRequest();
+            req.setFileName(name);
+            req.setStoragePath(target.toString());
+            req.setUrl("");
+            req.setStorageType("LOCAL");
+            req.setFileSize((long) bytes.length);
+            req.setFileType(FILE_TYPE);
+            req.setFileHash(hash(bytes));
+            req.setBizType(FILE_TYPE);
+            req.setBizId(business.type() + ":" + business.id());
+            req.setUploaderId(String.valueOf(CrmRecordSupport.require(UserContext.getUserId(), "上传人未登录")));
+            Long fileId = authSupport.registerPrivateFile(req);
+            tenantQuotas.refreshStorage(CrmRecordSupport.tenantId());
+            return new FileInfo(fileId, name, bytes.length);
         } catch (java.io.IOException failure) { throw new IllegalStateException("客户邮件附件保存失败"); }
     }
 
@@ -88,8 +94,8 @@ public class CrmEmailArchiveFiles {
         List<MessageAttachment> result = new ArrayList<>();
         long total = 0;
         for (Long fileId : identifiers) {
-            CrmEmailPrivateFile file = metadata(bizType, bizId, fileId);
-            if (uploaderId != null && !Objects.equals(file.getCreateBy(), String.valueOf(uploaderId))) throw invalid();
+            RemoteAuthCrmClient.FileInfo file = metadata(bizType, bizId, fileId);
+            if (uploaderId != null && !Objects.equals(file.getUploaderId(), String.valueOf(uploaderId))) throw invalid();
             byte[] bytes = bytes(file);
             total += bytes.length;
             if (total > MAXIMUM_BYTES) throw invalid();
@@ -100,33 +106,33 @@ public class CrmEmailArchiveFiles {
 
     public List<FileInfo> info(String bizType, Long bizId, List<Long> fileIds) {
         return (fileIds == null ? List.<Long>of() : fileIds).stream().map(fileId -> {
-            CrmEmailPrivateFile file = metadata(bizType, bizId, fileId);
+            RemoteAuthCrmClient.FileInfo file = metadata(bizType, bizId, fileId);
             return new FileInfo(file.getFileId(), file.getFileName(), file.getFileSize());
         }).toList();
     }
 
     @Audit(name = "读取客户邮件私有附件")
     public ResponseEntity<byte[]> download(String bizType, Long bizId, Long fileId) {
-        CrmEmailPrivateFile file = metadata(bizType, bizId, fileId);
+        RemoteAuthCrmClient.FileInfo file = metadata(bizType, bizId, fileId);
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_OCTET_STREAM)
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(file.getFileName(), StandardCharsets.UTF_8).build().toString())
                 .header(HttpHeaders.CACHE_CONTROL, "no-store").header("X-Content-Type-Options", "nosniff").body(bytes(file));
     }
 
-    private CrmEmailPrivateFile metadata(String bizType, Long bizId, Long fileId) {
-        CrmEmailPrivateFile file = files.selectById(fileId);
-        if (file == null || !Objects.equals(file.getTenantId(), CrmRecordSupport.tenantId()) || !Integer.valueOf(0).equals(file.getDeleted())
-                || !FILE_TYPE.equals(file.getFileType()) || !FILE_TYPE.equals(file.getBizType()) || !"PRIVATE".equals(file.getAccessType())
+    private RemoteAuthCrmClient.FileInfo metadata(String bizType, Long bizId, Long fileId) {
+        RemoteAuthCrmClient.FileInfo file = authSupport.getFile(fileId);
+        if (file == null || !FILE_TYPE.equals(file.getFileType()) || !FILE_TYPE.equals(file.getBizType())
+                || !"PRIVATE".equals(file.getAccessType())
                 || !Objects.equals(bizType + ":" + bizId, file.getBizId()) || !"LOCAL".equals(file.getStorageType())
                 || file.getFileSize() == null || file.getFileSize() <= 0 || file.getFileSize() > MAXIMUM_BYTES) throw invalid();
         filename(file.getFileName());
         return file;
     }
 
-    private byte[] bytes(CrmEmailPrivateFile file) {
+    private byte[] bytes(RemoteAuthCrmClient.FileInfo file) {
         try {
             Path root = root(false);
-            Path stored = Path.of(file.getFilePath()).toAbsolutePath().normalize();
+            Path stored = Path.of(file.getStoragePath()).toAbsolutePath().normalize();
             if (!stored.startsWith(root) || Files.isSymbolicLink(stored) || !Files.isRegularFile(stored, LinkOption.NOFOLLOW_LINKS)) throw invalid();
             Path target = stored.toRealPath();
             if (!target.startsWith(root) || Files.size(target) != file.getFileSize() || Files.size(target) > MAXIMUM_BYTES) throw invalid();

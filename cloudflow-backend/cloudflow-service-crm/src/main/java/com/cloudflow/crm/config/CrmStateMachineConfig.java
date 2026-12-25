@@ -9,8 +9,7 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 
 /**
- * CRM 模块状态机注册配置
- * M1-6: 状态机迁移
+ * CRM 模块统一状态机注册配置（单一线索生命周期：NEW -> CONTACTED -> QUALIFYING -> QUALIFIED -> DISQUALIFIED / CONVERTED）
  */
 @Component
 @RequiredArgsConstructor
@@ -20,18 +19,23 @@ public class CrmStateMachineConfig implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        // M1-6: 注册 CRM 线索状态机
         StateMachine<CrmLeadStatus, CrmLeadEvent> crmLeadSM =
-            StateMachine.builder("CrmLead", CrmLeadStatus.class, CrmLeadEvent.class)
-                .transition(CrmLeadStatus.NEW, CrmLeadEvent.CONTACT, CrmLeadStatus.CONTACTED)
-                .transition(CrmLeadStatus.CONTACTED, CrmLeadEvent.QUALIFY, CrmLeadStatus.QUALIFIED)
-                .transition(CrmLeadStatus.NEW, CrmLeadEvent.CONVERT, CrmLeadStatus.CONVERTED)
-                .transition(CrmLeadStatus.CONTACTED, CrmLeadEvent.CONVERT, CrmLeadStatus.CONVERTED)
-                .transition(CrmLeadStatus.QUALIFIED, CrmLeadEvent.CONVERT, CrmLeadStatus.CONVERTED)
-                .transition(CrmLeadStatus.NEW, CrmLeadEvent.INVALIDATE, CrmLeadStatus.INVALID)
-                .transition(CrmLeadStatus.CONTACTED, CrmLeadEvent.INVALIDATE, CrmLeadStatus.INVALID)
-                .transition(CrmLeadStatus.QUALIFIED, CrmLeadEvent.INVALIDATE, CrmLeadStatus.INVALID)
-                .build();
+                StateMachine.builder("CrmLead", CrmLeadStatus.class, CrmLeadEvent.class)
+                        .transition(CrmLeadStatus.NEW, CrmLeadEvent.CONTACT, CrmLeadStatus.CONTACTED)
+                        .transition(CrmLeadStatus.NEW, CrmLeadEvent.START_QUALIFY, CrmLeadStatus.QUALIFYING)
+                        .transition(CrmLeadStatus.CONTACTED, CrmLeadEvent.START_QUALIFY, CrmLeadStatus.QUALIFYING)
+                        .transition(CrmLeadStatus.NEW, CrmLeadEvent.QUALIFY, CrmLeadStatus.QUALIFIED)
+                        .transition(CrmLeadStatus.CONTACTED, CrmLeadEvent.QUALIFY, CrmLeadStatus.QUALIFIED)
+                        .transition(CrmLeadStatus.QUALIFYING, CrmLeadEvent.QUALIFY, CrmLeadStatus.QUALIFIED)
+                        .transition(CrmLeadStatus.NEW, CrmLeadEvent.DISQUALIFY, CrmLeadStatus.DISQUALIFIED)
+                        .transition(CrmLeadStatus.CONTACTED, CrmLeadEvent.DISQUALIFY, CrmLeadStatus.DISQUALIFIED)
+                        .transition(CrmLeadStatus.QUALIFYING, CrmLeadEvent.DISQUALIFY, CrmLeadStatus.DISQUALIFIED)
+                        .transition(CrmLeadStatus.QUALIFIED, CrmLeadEvent.DISQUALIFY, CrmLeadStatus.DISQUALIFIED)
+                        .transition(CrmLeadStatus.NEW, CrmLeadEvent.CONVERT, CrmLeadStatus.CONVERTED)
+                        .transition(CrmLeadStatus.CONTACTED, CrmLeadEvent.CONVERT, CrmLeadStatus.CONVERTED)
+                        .transition(CrmLeadStatus.QUALIFYING, CrmLeadEvent.CONVERT, CrmLeadStatus.CONVERTED)
+                        .transition(CrmLeadStatus.QUALIFIED, CrmLeadEvent.CONVERT, CrmLeadStatus.CONVERTED)
+                        .build();
         registry.register(crmLeadSM);
     }
 }

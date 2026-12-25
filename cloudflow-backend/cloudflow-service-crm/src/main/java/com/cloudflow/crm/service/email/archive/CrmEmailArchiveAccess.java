@@ -17,6 +17,7 @@ import com.cloudflow.crm.mapper.CrmQuoteMapper;
 import com.cloudflow.crm.mapper.CrmServiceTicketMapper;
 import com.cloudflow.crm.service.email.CrmEmailAccessService;
 import com.cloudflow.crm.service.impl.CrmRecordSupport;
+import com.cloudflow.crm.service.remote.CrmAuthSupportHelper;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -30,6 +31,7 @@ public class CrmEmailArchiveAccess {
     private static final Map<String, String> BUSINESS_PERMISSIONS = Map.of("CUSTOMER", "crm:customer:list",
             "OPPORTUNITY", "crm:opportunity:list", "QUOTE", "crm:quote:list", "TICKET", "crm:ticket:list");
     private final CrmEmailAccessService identities;
+    private final CrmAuthSupportHelper authSupport;
     private final CrmEmailRecordMapper records;
     private final CrmCustomerMapper customers;
     private final CrmOpportunityMapper opportunities;
@@ -40,9 +42,12 @@ public class CrmEmailArchiveAccess {
     public record Actor(CrmEmailAccessService.Actor identity, Set<String> permissions) {
         public Actor { permissions = Set.copyOf(permissions); }
         public void require(String permission) {
-            if (!permissions.contains(permission)) throw denied();
+            if (!permissions.contains("*:*:*") && !permissions.contains(permission)) throw denied();
         }
         public List<String> businessTypes() {
+            if (permissions.contains("*:*:*")) {
+                return BUSINESS_PERMISSIONS.keySet().stream().sorted().toList();
+            }
             return BUSINESS_PERMISSIONS.entrySet().stream().filter(entry -> permissions.contains(entry.getValue())).map(Map.Entry::getKey).sorted().toList();
         }
     }
@@ -52,7 +57,7 @@ public class CrmEmailArchiveAccess {
 
     public Actor resolve(Long userId, String permission) {
         CrmEmailAccessService.Actor identity = identities.resolve(userId);
-        CrmEmailArchiveAccess.Actor actor = new Actor(identity, Set.copyOf(records.permissions(CrmRecordSupport.tenantId(), userId)));
+        CrmEmailArchiveAccess.Actor actor = new Actor(identity, Set.copyOf(authSupport.listUserPermissions(userId)));
         actor.require(permission);
         return actor;
     }

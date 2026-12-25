@@ -13,7 +13,7 @@ import com.cloudflow.crm.domain.CrmSlaPriority;
 import com.cloudflow.crm.domain.CrmSlaStatusRule;
 import com.cloudflow.crm.mapper.CrmServiceTicketMapper;
 import com.cloudflow.crm.mapper.CrmSlaPolicyMapper;
-import com.cloudflow.crm.mapper.CrmStaffMapper;
+import com.cloudflow.crm.service.remote.CrmAuthSupportHelper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -31,7 +31,7 @@ public class CrmSlaService {
     private final CrmSlaPolicyService policies;
     private final CrmSlaPolicyMapper policyMapper;
     private final CrmServiceTicketMapper ticketMapper;
-    private final CrmStaffMapper staffMapper;
+    private final CrmAuthSupportHelper authSupport;
     private final MessageSender messageSender;
     private final RuntimeSysConfigService config;
     private final TransactionTemplate transactionTemplate;
@@ -150,9 +150,7 @@ public class CrmSlaService {
     }
 
     private int scan(boolean breachesOnly) {
-        List<Long> ids = ticketMapper.selectList(new LambdaQueryWrapper<CrmServiceTicket>()
-                .select(CrmServiceTicket::getTicketId).isNotNull(CrmServiceTicket::getSlaPolicyId)
-                .ne(CrmServiceTicket::getSlaStatus, "NOT_APPLICABLE")).stream().map(CrmServiceTicket::getTicketId).toList();
+        List<Long> ids = ticketMapper.selectActiveSlaTicketIds();
         int count = 0;
         List<RuntimeException> failures = new ArrayList<>();
         for (Long id : ids) {
@@ -216,11 +214,20 @@ public class CrmSlaService {
     }
 
     private boolean notice(CrmServiceTicket ticket, String type, String title, String content, boolean includeLeader) {
-        if (ticket.getOwnerId() == null) return false;
-        Set<Long> receivers = new LinkedHashSet<>(); receivers.add(ticket.getOwnerId());
-        if (includeLeader) {
-            Long leader = leader(ticket.getOwnerId());
-            if (leader != null) receivers.add(leader);
+        Set<Long> receivers = new LinkedHashSet<>();
+        if (ticket.getOwnerId() == null) {
+            List<Long> dispatchers = authSupport.listUserIdsByPermission("crm:ticket:edit");
+            if (dispatchers.isEmpty()) {
+                log.warn("未分配工单{}找不到具备分派权限的客服主管，跳过SLA告警", ticket.getTicketId());
+                return false;
+            }
+            receivers.addAll(dispatchers);
+        } else {
+            receivers.add(ticket.getOwnerId());
+            if (includeLeader) {
+                Long leader = leader(ticket.getOwnerId());
+                if (leader != null) receivers.add(leader);
+            }
         }
         String reference = ticket.getTicketId() == null ? ticket.getTicketNo() : String.valueOf(ticket.getTicketId());
         String fullTitle = title + "：" + ticket.getTicketTitle();
@@ -229,24 +236,15 @@ public class CrmSlaService {
                 .category(MessageCategory.BIZ_REMINDER).bizType("CRM_TICKET_SLA").bizId(reference + ":" + type)
                 .deduplicationKey("sla:" + reference + ":" + type).title(fullTitle).content(content)
                 .params(Map.of("title", fullTitle, "content", content))
-                .linkUrl("/office/crm?tab=ticket&ticketId=" + reference).build());
+                .linkUrl("/crm/activities?tab=ticket&ticketId=" + reference).build());
         return true;
     }
 
     private Long leader(Long userId) {
-        Long tenantId = CrmRecordSupport.tenantId();
-        Long deptId = staffMapper.selectUserDept(userId, tenantId);
-        Set<Long> visited = new HashSet<>();
-        while (deptId != null && deptId > 0 && visited.add(deptId)) {
-            CrmStaffMapper.Department department = staffMapper.selectDepartment(deptId, tenantId);
-            if (department == null) return null;
-            if (department.getLeaderUserId() != null && !department.getLeaderUserId().equals(userId)) {
-                Long leaderId = staffMapper.selectLeaderUser(department.getLeaderUserId(), tenantId);
-                if (leaderId != null) return leaderId;
-            }
-            deptId = department.getParentId();
+        Long leaderId = authSupport.findLeaderUserId(userId);
+        if (leaderId == null) {
+            log.warn("工单负责人{}未配置可唯一识别的上级，SLA告警仅发负责人", userId);
         }
-        log.warn("工单负责人{}未配置可唯一识别的上级，SLA告警仅发负责人", userId);
-        return null;
+        return leaderId;
     }
 }

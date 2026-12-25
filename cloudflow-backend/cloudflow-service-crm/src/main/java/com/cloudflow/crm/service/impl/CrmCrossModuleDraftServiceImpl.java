@@ -9,7 +9,6 @@ import com.cloudflow.crm.service.ICrmCustomerService;
 import com.cloudflow.crm.service.ICrmReceivableService;
 import com.cloudflow.crm.service.receivable.CrmReceivableAccessService;
 import com.cloudflow.crm.service.remote.RemoteOaService;
-import com.cloudflow.common.audit.annotation.Audit;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,9 +20,7 @@ import java.util.Objects;
 
 /**
  * 统一收口 CRM 调 OA 的跨模块草稿 / 绑定 / 作废 / 回款确认。
- *
- * <p>历史上这些逻辑散落在 {@link CrmCustomerServiceImpl}（1080 行），
- * 本身属于集成层而非客户域，拆出这里便于后续接入审批、事件发布与观测。
+ * 合同草稿仅允许从报价单转合同或商机赢单创建，已物理移除孤立客户级裸建合同草稿入口。
  */
 @Service
 @RequiredArgsConstructor
@@ -33,36 +30,6 @@ public class CrmCrossModuleDraftServiceImpl implements ICrmCrossModuleDraftServi
     private final ICrmReceivableService receivableService;
     private final CrmReceivableAccessService receivableAccess;
     private final RemoteOaService remoteOaService;
-    private final CrmCreditService creditService;
-
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    public Long createContractDraft(Long customerId, RemoteOaService.ContractDraftRequest request) {
-        CrmCustomer customer = requireCustomer(customerId);
-        RemoteOaService.ContractDraftRequest payload = request == null ? new RemoteOaService.ContractDraftRequest() : request;
-        payload.setCustomerId(customerId);
-        payload.setCustomerName(customer.getCustomerName());
-        payload.setSourceType("CRM_CUSTOMER");
-        payload.setSourceId(customerId);
-        if (!StringUtils.hasText(payload.getCounterpartyName())) {
-            payload.setCounterpartyName(customer.getCustomerName());
-        }
-        if (!StringUtils.hasText(payload.getContractName())) {
-            payload.setContractName(customer.getCustomerName() + "合同草稿");
-        }
-        if (!StringUtils.hasText(payload.getContractType())) {
-            payload.setContractType("SALES");
-        }
-        if (payload.getAmount() == null) {
-            payload.setAmount(BigDecimal.ZERO);
-        }
-        creditService.check(customerId, payload.getAmount(), payload.getCurrency(), "CRM_CUSTOMER_CONTRACT", customerId);
-        R<Long> response = remoteOaService.createContract("true", CrmConstants.SERVICE_NAME, payload);
-        if (response == null || !response.isSuccess() || response.getData() == null) {
-            throw new IllegalArgumentException(response != null ? response.getMsg() : "生成合同草稿失败");
-        }
-        return response.getData();
-    }
 
     @Override
     @Transactional(rollbackFor = Exception.class)

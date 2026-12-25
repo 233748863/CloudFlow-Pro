@@ -9,11 +9,12 @@ import com.cloudflow.crm.domain.dto.CrmDealTeamRequest;
 import com.cloudflow.crm.domain.vo.CrmDealTeamView;
 import com.cloudflow.crm.exception.CrmBusinessException;
 import com.cloudflow.crm.mapper.CrmDealTeamMapper;
-import com.cloudflow.crm.mapper.CrmReceiptMapper;
 import com.cloudflow.crm.mapper.CrmReceivableMapper;
 import com.cloudflow.crm.service.impl.CrmRecordSupport;
 import com.cloudflow.crm.service.receivable.CrmReceivableAccessService;
 import com.cloudflow.crm.service.receivable.CrmReceivableAmounts;
+import com.cloudflow.crm.service.remote.CrmOaSupportHelper;
+import com.cloudflow.crm.service.remote.RemoteOaCrmClient;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,7 +30,7 @@ public class CrmReceivableTeamService {
     private static final String BUSINESS = "RECEIVABLE";
     private final CrmReceivableAccessService access;
     private final CrmReceivableMapper receivables;
-    private final CrmReceiptMapper receipts;
+    private final CrmOaSupportHelper oaSupport;
     private final CrmDealTeamMapper teamRecords;
     private final CrmDealTeamStore teams;
     private final CrmDealMemberResolver members;
@@ -43,16 +44,16 @@ public class CrmReceivableTeamService {
         if (record.getContractId() == null) {
             resolved = owner(record.getOwnerId() == null ? UserContext.getUserId() : record.getOwnerId());
         } else {
-            CrmReceiptMapper.ContractSource contract = receipts.lockContractSource(record.getContractId(), CrmRecordSupport.tenantId());
-            if (contract == null || !Objects.equals(contract.tenantId(), CrmRecordSupport.tenantId())
-                    || !Objects.equals(contract.contractId(), record.getContractId()) || !Objects.equals(contract.customerId(), record.getCustomerId()))
+            RemoteOaCrmClient.ContractVO contract = oaSupport.getContract(record.getContractId());
+            if (contract == null || !Objects.equals(contract.getTenantId(), CrmRecordSupport.tenantId())
+                    || !Objects.equals(contract.getContractId(), record.getContractId()) || !Objects.equals(contract.getCustomerId(), record.getCustomerId()))
                 throw invalid("来源合同不存在或与回款计划不属于同一客户");
-            CrmDealPolicy.currency(contract.currency());
-            CrmDealTeamStore.Current current = teams.inspect("CONTRACT", contract.contractId());
-            requireCurrent("CONTRACT", contract.contractId(), current);
-            CrmDealTeamStore.Snapshot snapshot = teams.lock("CONTRACT", contract.contractId(), contract.ownerId(), current.version());
+            CrmDealPolicy.currency(contract.getCurrency());
+            CrmDealTeamStore.Current current = teams.inspect("CONTRACT", contract.getContractId());
+            requireCurrent("CONTRACT", contract.getContractId(), current);
+            CrmDealTeamStore.Snapshot snapshot = teams.lock("CONTRACT", contract.getContractId(), contract.getOwnerId(), current.version());
             resolved = snapshot.resolved(); sourceVersion = snapshot.version();
-            record.setContractNo(CrmRecordSupport.text(contract.contractNo(), 50, "合同编号"));
+            record.setContractNo(CrmRecordSupport.text(contract.getContractNo(), 50, "合同编号"));
         }
         record.setOwnerId(resolved.owner().userId());
         record.setOwnerName(CrmRecordSupport.text(resolved.owner().name(), 64, "负责人姓名"));
@@ -140,8 +141,14 @@ public class CrmReceivableTeamService {
     }
 
     private String currency(CrmReceivable record, boolean lock) {
-        return CrmDealPolicy.currency(record.getContractId() == null ? "CNY"
-                : lock ? receipts.lockCurrency(record.getContractId(), record.getTenantId()) : receipts.readCurrency(record.getContractId(), record.getTenantId()));
+        if (record.getContractId() == null) {
+            return CrmDealPolicy.currency("CNY");
+        }
+        RemoteOaCrmClient.ContractVO contract = oaSupport.getContract(record.getContractId());
+        if (contract == null || !Objects.equals(contract.getTenantId(), record.getTenantId())) {
+            throw invalid("关联合同不存在或不可访问");
+        }
+        return CrmDealPolicy.currency(contract.getCurrency());
     }
 
     private CrmDealMemberResolver.Resolved owner(Long userId) {

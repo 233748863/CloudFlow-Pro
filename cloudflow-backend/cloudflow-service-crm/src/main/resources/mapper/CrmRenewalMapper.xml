@@ -79,4 +79,18 @@
         WHERE t.renewal_id = #{renewalId}
           AND t.deleted = '0'
     </select>
+
+    <select id="selectExpiringByCustomerIds" resultType="com.cloudflow.crm.domain.CrmRenewal">
+        SELECT *
+        FROM crm_renewal
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND customer_id IN
+          <foreach collection="customerIds" item="customerId" open="(" separator="," close=")">
+              #{customerId}
+          </foreach>
+          AND current_expire_date BETWEEN #{startDate} AND #{endDate}
+        ORDER BY current_expire_date ASC
+        LIMIT #{limit}
+    </select>
 </mapper>

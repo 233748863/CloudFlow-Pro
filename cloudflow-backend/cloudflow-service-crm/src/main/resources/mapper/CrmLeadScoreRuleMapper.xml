@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.crm.mapper.CrmLeadScoreRuleMapper">
+
+    <sql id="Base_Column_List">
+        rule_id, tenant_id, rule_name, field_name, `operator`, field_value, score,
+        enabled_flag, sort_no, deleted, version, create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectEnabledRules" resultType="com.cloudflow.crm.domain.CrmLeadScoreRule">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_lead_score_rule
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND enabled_flag = 1
+        ORDER BY sort_no ASC, rule_id ASC
+    </select>
+
+    <select id="selectAllRules" resultType="com.cloudflow.crm.domain.CrmLeadScoreRule">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_lead_score_rule
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        ORDER BY sort_no ASC, rule_id ASC
+    </select>
+</mapper>

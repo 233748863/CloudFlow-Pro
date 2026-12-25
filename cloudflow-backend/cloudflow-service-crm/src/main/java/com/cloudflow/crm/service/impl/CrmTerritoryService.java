@@ -78,8 +78,9 @@ public class CrmTerritoryService {
         List<CrmTerritory> tree = mapper.lockTree();
         CrmRecordSupport.require(tree.stream().filter(item -> item.getTerritoryId().equals(id)).findFirst().orElse(null), "区域不存在");
         if (tree.stream().anyMatch(item -> item.getParentId().equals(id))) throw new CrmBusinessException("请先移动或删除子区域");
-        if (leads.selectCount(new LambdaQueryWrapper<CrmLead>().eq(CrmLead::getTerritoryId, id).eq(CrmLead::getDeleted, 0)) > 0
-                || customers.selectCount(new LambdaQueryWrapper<CrmCustomer>().eq(CrmCustomer::getTerritoryId, id).eq(CrmCustomer::getDeleted, 0)) > 0) {
+        Long tenantId = CrmRecordSupport.tenantId();
+        if (leads.countByTerritoryId(tenantId, id) > 0
+                || customers.countByTerritoryId(tenantId, id) > 0) {
             throw new CrmBusinessException("区域已被线索或客户使用，请停用");
         }
         CrmRecordSupport.saved(mapper.deleteById(id));

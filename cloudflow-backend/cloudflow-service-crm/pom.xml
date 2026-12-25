@@ -27,10 +27,6 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
-        <dependency>
-            <groupId>cn.dev33</groupId>
-            <artifactId>sa-token-spring-boot3-starter</artifactId>
-        </dependency>
 
         <dependency>
             <groupId>org.springframework.cloud</groupId>
@@ -44,38 +40,11 @@
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-starter-circuitbreaker-resilience4j</artifactId>
         </dependency>
-        <dependency>
-            <groupId>io.github.openfeign</groupId>
-            <artifactId>feign-core</artifactId>
-        </dependency>
 
+        <!-- 统一公共 Web 底座 + 按需可选公共模块 -->
         <dependency>
             <groupId>com.cloudflow</groupId>
-            <artifactId>cloudflow-common-security</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.cloudflow</groupId>
-            <artifactId>cloudflow-common-core</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.cloudflow</groupId>
-            <artifactId>cloudflow-common-redis</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.cloudflow</groupId>
-            <artifactId>cloudflow-common-data</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.cloudflow</groupId>
-            <artifactId>cloudflow-common-datasource</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.cloudflow</groupId>
-            <artifactId>cloudflow-common-log</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.cloudflow</groupId>
-            <artifactId>cloudflow-common-audit</artifactId>
+            <artifactId>cloudflow-common-web-starter</artifactId>
         </dependency>
         <dependency>
             <groupId>com.cloudflow</groupId>
@@ -87,55 +56,15 @@
         </dependency>
         <dependency>
             <groupId>com.cloudflow</groupId>
-            <artifactId>cloudflow-common-sensitive</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.cloudflow</groupId>
             <artifactId>cloudflow-common-excel</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.cloudflow</groupId>
-            <artifactId>cloudflow-common-oss</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.cloudflow</groupId>
-            <artifactId>cloudflow-common-idempotent</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.cloudflow</groupId>
-            <artifactId>cloudflow-common-ratelimiter</artifactId>
         </dependency>
         <dependency>
             <groupId>com.cloudflow</groupId>
             <artifactId>cloudflow-common-workflow-callback</artifactId>
         </dependency>
-        <!-- M1-6: 状态机框架 -->
-        <dependency>
-            <groupId>com.cloudflow</groupId>
-            <artifactId>cloudflow-common-statemachine</artifactId>
-        </dependency>
-        <!-- M1-7: Outbox 事件发布 -->
-        <dependency>
-            <groupId>com.cloudflow</groupId>
-            <artifactId>cloudflow-common-event</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.cloudflow</groupId>
-            <artifactId>cloudflow-common-message</artifactId>
-        </dependency>
         <dependency>
             <groupId>com.cloudflow</groupId>
             <artifactId>cloudflow-common-holiday</artifactId>
-        </dependency>
-        <!-- 配置敏感信息密文化（yaml 中 ENC(...) 占位的启动期解密） -->
-        <dependency>
-            <groupId>com.cloudflow</groupId>
-            <artifactId>cloudflow-common-config-secret</artifactId>
-        </dependency>
-
-        <dependency>
-            <groupId>org.springframework.data</groupId>
-            <artifactId>spring-data-redis</artifactId>
         </dependency>
 
         <dependency>

@@ -2,7 +2,7 @@ package com.cloudflow.crm.service.impl;
 
 import com.cloudflow.common.redis.core.SysDictHelper;
 import com.cloudflow.crm.constant.CrmConstants;
-import com.cloudflow.crm.domain.CrmRenewal;
+import com.cloudflow.crm.domain.vo.CrmRenewalVO;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -29,21 +29,21 @@ final class CrmRenewalRiskEvaluator {
     private CrmRenewalRiskEvaluator() {
     }
 
-    static void enrich(CrmRenewal renewal, SysDictHelper sysDictHelper) {
+    static void enrich(CrmRenewalVO renewal, SysDictHelper sysDictHelper) {
         if (renewal == null) {
             return;
         }
         enrichAll(List.of(renewal), sysDictHelper);
     }
 
-    static void enrichAll(List<CrmRenewal> renewals, SysDictHelper sysDictHelper) {
+    static void enrichAll(List<CrmRenewalVO> renewals, SysDictHelper sysDictHelper) {
         if (renewals == null || renewals.isEmpty()) {
             return;
         }
         LocalDate today = LocalDate.now();
         List<SysDictHelper.DictItem> tiers = List.of();
         boolean tiersLoaded = false;
-        for (CrmRenewal renewal : renewals) {
+        for (CrmRenewalVO renewal : renewals) {
             if (!tiersLoaded && requiresExpiryTiers(renewal, today)) {
                 tiers = sortedTiers(sysDictHelper);
                 tiersLoaded = true;
@@ -52,7 +52,7 @@ final class CrmRenewalRiskEvaluator {
         }
     }
 
-    private static boolean requiresExpiryTiers(CrmRenewal renewal, LocalDate today) {
+    private static boolean requiresExpiryTiers(CrmRenewalVO renewal, LocalDate today) {
         if (renewal == null || renewal.getCurrentExpireDate() == null || renewal.getCurrentExpireDate().isBefore(today)) {
             return false;
         }
@@ -75,7 +75,7 @@ final class CrmRenewalRiskEvaluator {
         return sorted;
     }
 
-    private static void enrich(CrmRenewal renewal, List<SysDictHelper.DictItem> sorted, LocalDate today) {
+    private static void enrich(CrmRenewalVO renewal, List<SysDictHelper.DictItem> sorted, LocalDate today) {
         if (renewal == null) {
             return;
         }

@@ -20,7 +20,7 @@ import com.cloudflow.crm.domain.dto.CrmActivityRequest;
 import com.cloudflow.crm.domain.vo.CrmActivityDetailVO;
 import com.cloudflow.crm.domain.vo.CrmTimelineItemVO;
 import com.cloudflow.crm.mapper.*;
-import com.cloudflow.crm.service.ICrmFollowUpService;
+import com.cloudflow.crm.service.remote.CrmAuthSupportHelper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,7 +46,7 @@ public class CrmActivityService {
     private final CrmTimelineMapper timelineMapper;
     private final CrmReferenceService references;
     private final DataScopeHandle dataScopeHandle;
-    private final ICrmFollowUpService followUpService;
+    private final CrmAuthSupportHelper authSupportHelper;
     private final com.cloudflow.crm.mapper.CrmOpportunityMapper opportunityMapper;
 
     public PageResult<CrmActivity> page(CrmActivityQuery query, PageQuery page) {
@@ -117,7 +117,6 @@ public class CrmActivityService {
         if (activity.getActivityId() == null) {
             CrmRecordSupport.create(activity, "activityId");
             activity.setActivityNo(Localize.nextNo("HD"));
-            activity.setFollowUpId(null);
             activity.setCompleteTime(null);
         } else {
             writable(activity.getActivityId());
@@ -125,7 +124,6 @@ public class CrmActivityService {
             assertWritable(original);
             CrmRecordSupport.update(activity, original);
             activity.setActivityNo(original.getActivityNo());
-            activity.setFollowUpId(original.getFollowUpId());
             activity.setCompleteTime(original.getCompleteTime());
             previousReminders = reminders(activity.getActivityId());
             if (TERMINAL_STATUSES.contains(original.getStatus()) && !Objects.equals(original.getStatus(), activity.getStatus())) {
@@ -151,7 +149,7 @@ public class CrmActivityService {
             }
             saveReminders(activity, requestedReminders, rescheduled ? List.of() : previousReminders);
         }
-        if ("COMPLETED".equals(activity.getStatus())) completeLinks(activity, request.isGenerateFollowUp());
+        if ("COMPLETED".equals(activity.getStatus())) completeLinks(activity);
         return detail(activity.getActivityId());
     }
 
@@ -252,27 +250,13 @@ public class CrmActivityService {
                 .eq(CrmActivityReminder::getActivityId, activity.getActivityId()).in(CrmActivityReminder::getReminderId, removed));
     }
 
-    private void completeLinks(CrmActivity activity, boolean generateFollowUp) {
+    private void completeLinks(CrmActivity activity) {
         if ("OPPORTUNITY".equals(activity.getBizType())) {
             opportunityMapper.update(null, new LambdaUpdateWrapper<com.cloudflow.crm.domain.CrmOpportunity>()
                     .eq(com.cloudflow.crm.domain.CrmOpportunity::getOpportunityId, activity.getBizId())
                     .and(condition -> condition.isNull(com.cloudflow.crm.domain.CrmOpportunity::getLatestFollowUpTime)
                             .or().lt(com.cloudflow.crm.domain.CrmOpportunity::getLatestFollowUpTime, activity.getCompleteTime()))
                     .set(com.cloudflow.crm.domain.CrmOpportunity::getLatestFollowUpTime, activity.getCompleteTime()));
-        }
-        if (generateFollowUp && activity.getFollowUpId() == null) {
-            if (activity.getCustomerId() == null) throw new CrmBusinessException("生成跟进记录需要关联客户");
-            CrmFollowUp followUp = new CrmFollowUp();
-            followUp.setCustomerId(activity.getCustomerId());
-            if ("OPPORTUNITY".equals(activity.getBizType())) followUp.setOpportunityId(activity.getBizId());
-            followUp.setFollowUpType("CALL".equals(activity.getActivityType()) ? "PHONE" : "VISIT");
-            followUp.setFollowUpTime(activity.getCompleteTime());
-            followUp.setContent(CrmRecordSupport.text(activity.getResultSummary(), 1000, "结果纪要"));
-            followUp.setResultSummary(activity.getResultSummary());
-            followUp.setOwnerId(activity.getOwnerId()); followUp.setOwnerName(activity.getOwnerName());
-            if (!followUpService.createFollowUp(followUp)) throw new IllegalStateException("创建跟进记录失败");
-            activity.setFollowUpId(followUp.getFollowUpId());
-            CrmRecordSupport.saved(activityMapper.updateById(activity));
         }
         if (activity.getCustomerId() != null) {
             customerMapper.update(null, new LambdaUpdateWrapper<CrmCustomer>().eq(CrmCustomer::getCustomerId, activity.getCustomerId())
@@ -391,14 +375,39 @@ public class CrmActivityService {
 
     public PageResult<CrmTimelineItemVO> timeline(Long customerId, String type, PageQuery page) {
         references.customer(customerId);
-        List<CrmTimelineItemVO> items = timelineMapper.selectCustomerTimeline(customerId, CrmRecordSupport.tenantId(), UserContext.getUserId(),
-                DataScopeUtils.listScope("dept_id", "owner_id")).stream()
-                .filter(item -> type == null || type.isBlank() || type.equals(item.getType()))
-                .sorted(Comparator.comparing(CrmTimelineItemVO::getEventTime, Comparator.nullsLast(Comparator.reverseOrder()))
-                        .thenComparing(CrmTimelineItemVO::getType).thenComparing(CrmTimelineItemVO::getSourceId, Comparator.reverseOrder())).toList();
-        Page<Object> paging = page.build();
-        int from = (int) Math.min(items.size(), Math.max(0, paging.offset()));
-        int to = (int) Math.min(items.size(), from + paging.getSize());
-        return new PageResult<>(items.subList(from, to), items.size(), paging.getCurrent(), paging.getSize());
+        Long userId = UserContext.getUserId();
+        List<String> emailBizTypes = resolveEmailBizTypes(userId);
+        String normalizedType = (type == null || type.isBlank()) ? null : type.trim();
+        Page<CrmTimelineItemVO> result = timelineMapper.selectCustomerTimelinePage(
+                page.build(),
+                customerId,
+                CrmRecordSupport.tenantId(),
+                userId,
+                normalizedType,
+                emailBizTypes,
+                DataScopeUtils.listScope("dept_id", "owner_id"));
+        return PageResult.build(result);
+    }
+
+    private List<String> resolveEmailBizTypes(Long userId) {
+        Set<String> perms = new HashSet<>(authSupportHelper.listUserPermissions(userId));
+        boolean allPerms = perms.contains("*:*:*");
+        if (!allPerms && !perms.contains("crm:email:list")) {
+            return List.of();
+        }
+        List<String> bizTypes = new ArrayList<>();
+        if (allPerms || perms.contains("crm:customer:list")) {
+            bizTypes.add("CUSTOMER");
+        }
+        if (allPerms || perms.contains("crm:opportunity:list")) {
+            bizTypes.add("OPPORTUNITY");
+        }
+        if (allPerms || perms.contains("crm:quote:list")) {
+            bizTypes.add("QUOTE");
+        }
+        if (allPerms || perms.contains("crm:ticket:list")) {
+            bizTypes.add("TICKET");
+        }
+        return bizTypes;
     }
 }

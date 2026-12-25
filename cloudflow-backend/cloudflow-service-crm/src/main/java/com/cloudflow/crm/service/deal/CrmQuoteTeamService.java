@@ -12,6 +12,7 @@ import com.cloudflow.crm.mapper.CrmDealTeamMapper;
 import com.cloudflow.crm.mapper.CrmQuoteMapper;
 import com.cloudflow.crm.service.impl.CrmRecordSupport;
 import com.cloudflow.crm.service.opportunity.CrmOpportunityAccessService;
+import com.cloudflow.crm.service.remote.CrmOaSupportHelper;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -31,6 +32,7 @@ public class CrmQuoteTeamService {
     private final CrmDealTeamStore teams;
     private final CrmDealMemberResolver members;
     private final CrmOpportunityAccessService opportunities;
+    private final CrmOaSupportHelper oaSupport;
 
     public record Initial(CrmDealMemberResolver.Resolved resolved, Integer sourceVersion) { }
 
@@ -123,7 +125,8 @@ public class CrmQuoteTeamService {
     public void validateCurrency(CrmQuote persisted, CrmQuote requested) {
         if (requested.getCurrency() == null || requested.getCurrency().isBlank()) requested.setCurrency(persisted.getCurrency());
         String currency = CrmDealPolicy.currency(requested.getCurrency());
-        boolean converted = !quotes.lockConvertedContracts(persisted.getQuoteId(), persisted.getTenantId()).isEmpty();
+        boolean converted = persisted.getContractId() != null
+                || !oaSupport.listContractsBySource("CRM_QUOTE", persisted.getQuoteId()).isEmpty();
         if (!Objects.equals(currency, persisted.getCurrency()) && (converted || !records.lockVersions(BUSINESS, persisted.getQuoteId()).isEmpty()))
             throw invalid("报价已有历史分成记录，币种已锁定；换币种请另建报价");
         if (requested.getContractId() != null && !Objects.equals(requested.getContractId(), persisted.getContractId())

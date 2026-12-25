@@ -54,7 +54,6 @@ public class CrmActivity implements Serializable {
     private LocalDateTime completeTime;
     private Integer overdueFlag;
     private String attachmentUrl;
-    private Long followUpId;
     @TableField(fill = FieldFill.INSERT)
     private Integer deleted;
     @Version

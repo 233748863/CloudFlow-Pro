@@ -4,9 +4,12 @@ import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.ParticipantBusy;
 import com.cloudflow.common.core.exception.ServiceException;
 import com.cloudflow.crm.mapper.CrmActivityMapper;
+import com.cloudflow.crm.service.remote.CrmAuthSupportHelper;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -14,6 +17,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class CrmParticipantBusyService {
     private final CrmActivityMapper activities;
+    private final CrmAuthSupportHelper authSupport;
 
     public List<ParticipantBusy> query(List<Long> userIds, LocalDateTime start, LocalDateTime end) {
         Long viewerId = UserContext.getUserId();
@@ -25,7 +29,10 @@ public class CrmParticipantBusyService {
                 || userIds.stream().anyMatch(userId -> userId == null || userId <= 0)) throw new ServiceException("参与者范围无效");
         List<Long> requested = userIds.stream().distinct().sorted().toList();
         Long tenantId = CrmRecordSupport.tenantId();
-        if (activities.activeParticipantCount(tenantId, requested) != requested.size()) throw new ServiceException("参与者不存在或不属于当前租户", 403);
+        Set<Long> activeIds = new HashSet<>(authSupport.filterActiveUserIds(requested));
+        if (activeIds.size() != requested.size() || !activeIds.containsAll(requested)) {
+            throw new ServiceException("参与者不存在或不属于当前租户", 403);
+        }
         return activities.participantBusy(tenantId, requested, viewerId, start, end);
     }
 }

@@ -10,12 +10,23 @@ import com.cloudflow.crm.domain.CrmActivity;
 import com.cloudflow.crm.domain.dto.CrmActivityQuery;
 import com.cloudflow.crm.domain.dto.CrmActivityRequest;
 import com.cloudflow.crm.domain.vo.CrmActivityDetailVO;
+import com.cloudflow.crm.domain.vo.CrmActivityVO;
 import com.cloudflow.crm.domain.vo.CrmTimelineItemVO;
 import com.cloudflow.crm.service.impl.CrmActivityService;
 import com.cloudflow.crm.service.impl.CrmReferenceService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/activity")
@@ -25,8 +36,10 @@ public class CrmActivityController {
 
     @GetMapping({"/list", "/calendar"})
     @SaCheckPermission("crm:activity:list")
-    public R<PageResult<CrmActivity>> list(CrmActivityQuery query, PageQuery page) {
-        return R.ok(service.page(query, page));
+    public R<PageResult<CrmActivityVO>> list(CrmActivityQuery query, PageQuery page) {
+        PageResult<CrmActivity> result = service.page(query, page);
+        List<CrmActivityVO> rows = result.getItems().stream().map(CrmActivityVO::from).toList();
+        return R.ok(new PageResult<>(rows, result.getTotal(), result.getPageNum(), result.getPageSize()));
     }
 
     @GetMapping("/contracts")
@@ -37,7 +50,9 @@ public class CrmActivityController {
 
     @GetMapping("/{id}")
     @SaCheckPermission("crm:activity:list")
-    public R<CrmActivityDetailVO> detail(@PathVariable Long id) { return R.ok(service.detail(id)); }
+    public R<CrmActivityDetailVO> detail(@PathVariable Long id) {
+        return R.ok(service.detail(id));
+    }
 
     @PostMapping
     @RepeatSubmit
@@ -53,7 +68,9 @@ public class CrmActivityController {
     @SysLog("修改CRM活动")
     @SaCheckPermission("crm:activity:edit")
     public R<CrmActivityDetailVO> update(@Valid @RequestBody CrmActivityRequest request) {
-        if (request.getActivity().getActivityId() == null) return R.fail("活动ID不能为空");
+        if (request.getActivity().getActivityId() == null) {
+            return R.fail("活动ID不能为空");
+        }
         return R.ok(service.save(request));
     }
 
@@ -86,13 +103,17 @@ public class CrmActivityController {
     @SysLog("回复CRM活动邀请")
     @SaCheckPermission("crm:activity:list")
     public R<Void> respond(@PathVariable Long id, @RequestBody Response request) {
-        service.respond(id, request.acceptanceStatus()); return R.ok();
+        service.respond(id, request.acceptanceStatus());
+        return R.ok();
     }
 
     @DeleteMapping("/{id}")
     @SysLog("删除CRM活动")
     @SaCheckPermission("crm:activity:remove")
-    public R<Void> delete(@PathVariable Long id) { service.delete(id); return R.ok(); }
+    public R<Void> delete(@PathVariable Long id) {
+        service.delete(id);
+        return R.ok();
+    }
 
     @GetMapping("/customer/{customerId}/timeline")
     @SaCheckPermission("crm:customer:list")

@@ -1,13 +1,11 @@
 package com.cloudflow.crm.service.impl;
 
-import com.cloudflow.common.core.domain.ProcessStartResult;
-
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.cloudflow.common.audit.annotation.Audit;
+import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
+import com.cloudflow.common.core.domain.ProcessStartResult;
 import com.cloudflow.common.core.domain.R;
-import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.datascope.DataScopeUtils;
 import com.cloudflow.common.event.core.BusinessEventEnvelope;
 import com.cloudflow.common.event.outbox.OutboxPublisher;
@@ -15,20 +13,30 @@ import com.cloudflow.common.workflow.callback.config.WorkflowCallbackConstants;
 import com.cloudflow.crm.constant.CrmBusinessTypes;
 import com.cloudflow.crm.constant.CrmConstants;
 import com.cloudflow.crm.domain.CrmCustomer;
+import com.cloudflow.crm.domain.CrmOpportunity;
+import com.cloudflow.crm.domain.CrmOpportunityItem;
+import com.cloudflow.crm.domain.CrmPriceBookEntry;
 import com.cloudflow.crm.domain.CrmProduct;
 import com.cloudflow.crm.domain.CrmQuote;
 import com.cloudflow.crm.domain.CrmQuoteLine;
+import com.cloudflow.crm.domain.vo.CrmQuoteLineVO;
+import com.cloudflow.crm.domain.vo.CrmQuoteVO;
+import com.cloudflow.crm.support.CrmControllerConverter;
 import com.cloudflow.crm.domain.dto.InternalWorkflowStartDTO;
 import com.cloudflow.crm.event.CrmQuoteSubmittedEvent;
+import com.cloudflow.crm.exception.CrmBusinessException;
+import com.cloudflow.crm.mapper.CrmOpportunityItemMapper;
 import com.cloudflow.crm.mapper.CrmProductMapper;
 import com.cloudflow.crm.mapper.CrmQuoteLineMapper;
 import com.cloudflow.crm.mapper.CrmQuoteMapper;
 import com.cloudflow.crm.service.ICrmCustomerService;
 import com.cloudflow.crm.service.ICrmQuoteService;
+import com.cloudflow.crm.service.deal.CrmQuoteAccessService;
+import com.cloudflow.crm.service.deal.CrmQuoteContractLinkService;
 import com.cloudflow.crm.service.deal.CrmQuoteTeamService;
+import com.cloudflow.crm.service.opportunity.CrmOpportunityAccessService;
 import com.cloudflow.crm.service.remote.RemoteOaService;
 import com.cloudflow.crm.service.remote.RemoteWorkflowService;
-import com.cloudflow.common.audit.annotation.Audit;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -39,11 +47,13 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 @Slf4j
 @Service
@@ -59,12 +69,15 @@ public class CrmQuoteServiceImpl extends CrmServiceSupport<CrmQuoteMapper, CrmQu
     private final RemoteOaService remoteOaService;
     private final CrmProductMapper productMapper;
     private final CrmQuoteLineMapper quoteLineMapper;
+    private final CrmOpportunityItemMapper opportunityItemMapper;
+    private final CrmOpportunityAccessService opportunityAccess;
+    private final CrmPriceBookEntryService priceBookEntryService;
     private final OutboxPublisher outboxPublisher;
     private final ObjectMapper objectMapper;
     private final CrmCreditService creditService;
-    private final com.cloudflow.crm.service.deal.CrmQuoteAccessService quoteAccess;
-    private final com.cloudflow.crm.service.deal.CrmQuoteTeamService quoteTeams;
-    private final com.cloudflow.crm.service.deal.CrmQuoteContractLinkService contractLinks;
+    private final CrmQuoteAccessService quoteAccess;
+    private final CrmQuoteTeamService quoteTeams;
+    private final CrmQuoteContractLinkService contractLinks;
 
     @Override
     public PageResult<CrmQuote> queryPage(CrmQuote query, PageQuery pageQuery) {
@@ -75,10 +88,30 @@ public class CrmQuoteServiceImpl extends CrmServiceSupport<CrmQuoteMapper, CrmQu
     }
 
     @Override
-    public CrmQuote getQuoteDetail(Long quoteId) {
-        CrmQuote quote = getAccessibleQuote(quoteId);
-        quote.setQuoteLines(listQuoteLines(quoteId));
-        return quote;
+    public PageResult<CrmQuoteVO> queryVoPage(CrmQuote query, PageQuery pageQuery) {
+        return PageResult.build(baseMapper.selectVoPageByDataScope(
+                pageQuery.build(),
+                query,
+                DataScopeUtils.listScope(SCOPE_DEPT_COLUMN, SCOPE_OWNER_COLUMN)));
+    }
+
+    @Override
+    public CrmQuoteVO getQuoteDetail(Long quoteId) {
+        if (quoteId == null) {
+            throw new IllegalArgumentException("报价ID不能为空");
+        }
+        CrmQuoteVO vo = baseMapper.selectVoByIdWithDataScope(
+                quoteId,
+                DataScopeUtils.listScope(SCOPE_DEPT_COLUMN, SCOPE_OWNER_COLUMN));
+        if (vo == null) {
+            throw new IllegalArgumentException("报价不存在");
+        }
+        List<CrmQuoteLineVO> lineVos = listQuoteLines(quoteId).stream()
+                .map(CrmControllerConverter::toQuoteLineVO)
+                .toList();
+        vo.setQuoteLines(lineVos);
+        vo.setLines(lineVos);
+        return vo;
     }
 
     @Override
@@ -97,11 +130,14 @@ public class CrmQuoteServiceImpl extends CrmServiceSupport<CrmQuoteMapper, CrmQu
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public boolean createQuote(CrmQuote quote) {
+    public boolean createQuote(CrmQuote quote, List<CrmQuoteLine> lines) {
         CrmRecordSupport.require(quote, "报价不能为空");
-        if (quote.getContractId() != null || StringUtils.hasText(quote.getContractNo())) throw new IllegalArgumentException("新报价不能直接关联合同");
+        if (quote.getContractId() != null || StringUtils.hasText(quote.getContractNo())) {
+            throw new IllegalArgumentException("新报价不能直接关联合同");
+        }
+        quote.setStatus(CrmConstants.QuoteStatus.DRAFT);
         fillCustomerSnapshot(quote);
-        prepareQuoteForSave(quote);
+        List<CrmQuoteLine> normalizedLines = prepareQuoteForSave(quote, lines);
         if (!StringUtils.hasText(quote.getQuoteNo())) {
             quote.setQuoteNo(Localize.nextNo(CrmConstants.NoPrefix.QUOTE));
         }
@@ -114,27 +150,91 @@ public class CrmQuoteServiceImpl extends CrmServiceSupport<CrmQuoteMapper, CrmQu
         if (!saved || quote.getQuoteId() == null) {
             return false;
         }
-        saveQuoteLines(quote.getQuoteId(), quote.getQuoteLines());
+        saveQuoteLines(quote.getQuoteId(), normalizedLines);
         quoteTeams.initialize(quote, initialTeam);
         return true;
     }
 
     @Override
+    @Audit(name = "从商机一键生成报价单")
+    @Transactional(rollbackFor = Exception.class)
+    public CrmQuoteVO createQuoteFromOpportunity(Long opportunityId, Long priceBookId) {
+        CrmOpportunity opportunity = opportunityAccess.read(opportunityId);
+        if (CrmConstants.OpportunityStage.LOST.equals(opportunity.getStage())) {
+            throw new CrmBusinessException("已输单商机不能生成报价单");
+        }
+        List<CrmOpportunityItem> items = opportunityItemMapper.selectByOpportunityId(CrmRecordSupport.tenantId(), opportunityId);
+        CrmQuote quote = new CrmQuote();
+        quote.setCustomerId(opportunity.getCustomerId());
+        quote.setCustomerName(opportunity.getCustomerName());
+        quote.setOpportunityId(opportunity.getOpportunityId());
+        quote.setOpportunityName(opportunity.getOpportunityName());
+        quote.setPriceBookId(priceBookId);
+        quote.setQuoteName(opportunity.getOpportunityName() + " 报价单");
+        quote.setCurrency("CNY");
+        quote.setOwnerId(opportunity.getOwnerId());
+        quote.setOwnerName(opportunity.getOwnerName());
+        quote.setValidUntil(LocalDate.now().plusDays(30));
+        quote.setStatus(CrmConstants.QuoteStatus.DRAFT);
+
+        List<CrmQuoteLine> lines = new ArrayList<>();
+        int sortNo = 1;
+        for (CrmOpportunityItem item : items) {
+            CrmQuoteLine line = new CrmQuoteLine();
+            line.setSortNo(item.getSortNo() != null ? item.getSortNo() : sortNo);
+            sortNo++;
+            line.setProductId(item.getProductId());
+            line.setProductNo(item.getProductNo());
+            line.setProductName(item.getProductName());
+            line.setSpec(item.getSpec());
+            line.setUnit(item.getUnit());
+            line.setQuantity(item.getQuantity() != null ? item.getQuantity() : BigDecimal.ONE);
+            line.setDiscountRate(item.getDiscountRate() != null ? item.getDiscountRate() : new BigDecimal("100"));
+            line.setTaxRate(item.getTaxRate() != null ? item.getTaxRate() : BigDecimal.ZERO);
+            line.setRemark(item.getRemark());
+
+            BigDecimal resolvedPrice = item.getUnitPrice();
+            if (priceBookId != null && item.getProductId() != null) {
+                CrmPriceBookEntry entry = priceBookEntryService.findByPriceBookAndProduct(priceBookId, item.getProductId());
+                if (entry != null && "ACTIVE".equals(entry.getStatus())) {
+                    resolvedPrice = entry.getListPrice();
+                    if (entry.getMinDiscountRate() != null
+                            && line.getDiscountRate().compareTo(entry.getMinDiscountRate()) < 0) {
+                        throw new CrmBusinessException("产品 " + item.getProductName()
+                                + " 折扣率低于价目表允许下限(" + entry.getMinDiscountRate() + "%)");
+                    }
+                }
+            }
+            line.setUnitPrice(resolvedPrice != null ? resolvedPrice : BigDecimal.ZERO);
+            lines.add(line);
+        }
+        if (lines.isEmpty()) {
+            quote.setTotalAmount(opportunity.getExpectedAmount() != null ? opportunity.getExpectedAmount() : BigDecimal.ZERO);
+        }
+        createQuote(quote, lines);
+        return getQuoteDetail(quote.getQuoteId());
+    }
+
+    @Override
     @Transactional(rollbackFor = Exception.class)
     @Audit(name = "更新报价")
-    public boolean updateQuote(CrmQuote quote) {
+    public boolean updateQuote(CrmQuote quote, List<CrmQuoteLine> lines) {
         if (quote == null || quote.getQuoteId() == null) {
             throw new IllegalArgumentException("报价ID不能为空");
         }
         CrmQuote persisted = quoteAccess.lock(quote.getQuoteId());
+        if (!CrmConstants.QuoteStatus.DRAFT.equals(persisted.getStatus())
+                && !CrmConstants.QuoteStatus.REJECTED.equals(persisted.getStatus())) {
+            throw new CrmBusinessException("仅草稿或已驳回报价允许修改明细与金额");
+        }
         CrmRecordSupport.update(quote, persisted);
         quoteTeams.validateCurrency(persisted, quote);
-        if (StringUtils.hasText(quote.getStatus()) && !java.util.Objects.equals(quote.getStatus(), persisted.getStatus()))
-            throw new com.cloudflow.crm.exception.CrmBusinessException("报价状态须通过对应业务操作变更");
+        if (StringUtils.hasText(quote.getStatus()) && !Objects.equals(quote.getStatus(), persisted.getStatus())) {
+            throw new CrmBusinessException("报价状态须通过对应业务操作变更");
+        }
         quote.setStatus(persisted.getStatus());
         fillCustomerSnapshot(quote);
-        prepareQuoteForSave(quote);
-        // M1-4: 所有权校验
+        List<CrmQuoteLine> normalizedLines = prepareQuoteForSave(quote, lines);
         DataScopeUtils.assertOwnership(persisted, CrmQuote::getOwnerId, "报价");
         quote.setTenantId(persisted.getTenantId());
         if (!StringUtils.hasText(quote.getQuoteNo())) {
@@ -152,9 +252,9 @@ public class CrmQuoteServiceImpl extends CrmServiceSupport<CrmQuoteMapper, CrmQu
         quoteTeams.synchronize(quote, persisted);
         boolean updated = updateById(quote);
         if (!updated) {
-            throw new com.cloudflow.crm.exception.CrmBusinessException("报价已被修改，请刷新后重试");
+            throw new CrmBusinessException("报价已被修改，请刷新后重试");
         }
-        replaceQuoteLines(quote.getQuoteId(), quote.getQuoteLines());
+        replaceQuoteLines(quote.getQuoteId(), normalizedLines);
         return true;
     }
 
@@ -164,7 +264,7 @@ public class CrmQuoteServiceImpl extends CrmServiceSupport<CrmQuoteMapper, CrmQu
         CrmQuote quote = getAccessibleQuote(quoteId);
         if (!CrmConstants.QuoteStatus.DRAFT.equals(quote.getStatus())
                 && !CrmConstants.QuoteStatus.REJECTED.equals(quote.getStatus())) {
-            throw new IllegalArgumentException("只有草稿或已驳回报价可以提交审批");
+            throw new CrmBusinessException("只有草稿或已驳回报价可以提交审批");
         }
 
         creditService.check(quote.getCustomerId(), quote.getTotalAmount(), quote.getCurrency(), "CRM_QUOTE_SUBMIT", quoteId);
@@ -226,13 +326,8 @@ public class CrmQuoteServiceImpl extends CrmServiceSupport<CrmQuoteMapper, CrmQu
         if (!StringUtils.hasText(instanceId)) {
             throw new IllegalStateException("启动 CRM 报价流程未返回实例ID: quoteId=" + current.getQuoteId());
         }
-        LambdaUpdateWrapper<CrmQuote> wrapper = new LambdaUpdateWrapper<>();
-        wrapper.eq(CrmQuote::getQuoteId, current.getQuoteId())
-                .and(w -> w.isNull(CrmQuote::getInstanceId).or().eq(CrmQuote::getInstanceId, ""))
-                .set(CrmQuote::getInstanceId, instanceId)
-                .set(CrmQuote::getUpdateBy, StringUtils.hasText(current.getOwnerName()) ? current.getOwnerName() : "event-consumer")
-                .set(CrmQuote::getUpdateTime, now());
-        update(null, wrapper);
+        String operator = StringUtils.hasText(current.getOwnerName()) ? current.getOwnerName() : "event-consumer";
+        baseMapper.bindInstanceIdIfBlank(current.getQuoteId(), instanceId, operator, now());
     }
 
     private void startQuoteWorkflowAfterCommit(Long quoteId) {
@@ -259,12 +354,12 @@ public class CrmQuoteServiceImpl extends CrmServiceSupport<CrmQuoteMapper, CrmQu
     }
 
     @Override
+    @Audit(name = "发送已审批报价给客户")
+    @Transactional(rollbackFor = Exception.class)
     public boolean sendQuote(Long quoteId) {
         CrmQuote quote = getAccessibleQuote(quoteId);
-        if (!CrmConstants.QuoteStatus.APPROVED.equals(quote.getStatus())
-                && !CrmConstants.QuoteStatus.REJECTED.equals(quote.getStatus())
-                && !CrmConstants.QuoteStatus.DRAFT.equals(quote.getStatus())) {
-            throw new IllegalArgumentException("当前报价状态不允许发送");
+        if (!CrmConstants.QuoteStatus.APPROVED.equals(quote.getStatus())) {
+            throw new CrmBusinessException("仅审批通过(APPROVED)的报价允许发送给客户，草稿或已驳回报价必须先提交审批");
         }
         quote.setStatus(CrmConstants.QuoteStatus.SENT);
         quote.setUpdateBy(currentUserName());
@@ -277,11 +372,14 @@ public class CrmQuoteServiceImpl extends CrmServiceSupport<CrmQuoteMapper, CrmQu
     }
 
     @Override
+    @Audit(name = "确认客户接受报价并转合同")
+    @Transactional(rollbackFor = Exception.class)
     public boolean acceptQuote(Long quoteId) {
         CrmQuote quote = getAccessibleQuote(quoteId);
         if (!CrmConstants.QuoteStatus.APPROVED.equals(quote.getStatus())
-                && !CrmConstants.QuoteStatus.SENT.equals(quote.getStatus()) && !CrmConstants.QuoteStatus.ACCEPTED.equals(quote.getStatus())) {
-            throw new IllegalArgumentException("当前报价状态不允许接受");
+                && !CrmConstants.QuoteStatus.SENT.equals(quote.getStatus())
+                && !CrmConstants.QuoteStatus.ACCEPTED.equals(quote.getStatus())) {
+            throw new CrmBusinessException("仅已审批通过或已发送的报价允许接受");
         }
         if (quote.getContractId() == null) {
             createContractDraft(quoteId);
@@ -294,8 +392,14 @@ public class CrmQuoteServiceImpl extends CrmServiceSupport<CrmQuoteMapper, CrmQu
     }
 
     @Override
+    @Audit(name = "从已审批报价生成OA合同草稿")
     public Long createContractDraft(Long quoteId) {
         CrmQuote quote = getAccessibleQuote(quoteId);
+        if (!CrmConstants.QuoteStatus.APPROVED.equals(quote.getStatus())
+                && !CrmConstants.QuoteStatus.SENT.equals(quote.getStatus())
+                && !CrmConstants.QuoteStatus.ACCEPTED.equals(quote.getStatus())) {
+            throw new CrmBusinessException("仅审批通过(APPROVED)、已发送(SENT)或已接受(ACCEPTED)的报价允许转合同草稿");
+        }
         if (quote.getContractId() != null) {
             return contractLinks.link(quoteId, quote.getContractId());
         }
@@ -318,20 +422,21 @@ public class CrmQuoteServiceImpl extends CrmServiceSupport<CrmQuoteMapper, CrmQu
 
         R<Long> response = remoteOaService.createContract("true", "cloudflow-service-crm", request);
         if (response == null || !response.isSuccess()) {
-            throw new IllegalArgumentException(response != null ? response.getMsg() : "生成合同草稿失败");
+            throw new CrmBusinessException(response != null ? response.getMsg() : "生成合同草稿失败");
         }
         Long contractId = response.getData();
         if (contractId == null) {
-            throw new IllegalArgumentException("OA 合同草稿返回ID为空");
+            throw new CrmBusinessException("OA 合同草稿返回ID为空");
         }
         return contractLinks.link(quoteId, contractId);
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public boolean expireQuote(Long quoteId) {
         CrmQuote quote = getAccessibleQuote(quoteId);
         if (CrmConstants.QuoteStatus.ACCEPTED.equals(quote.getStatus())) {
-            throw new IllegalArgumentException("已接受报价不能设为过期");
+            throw new CrmBusinessException("已接受报价不能设为过期");
         }
         quote.setStatus(CrmConstants.QuoteStatus.EXPIRED);
         quote.setUpdateBy(currentUserName());
@@ -345,16 +450,7 @@ public class CrmQuoteServiceImpl extends CrmServiceSupport<CrmQuoteMapper, CrmQu
 
     @Transactional(rollbackFor = Exception.class)
     public int expireDueQuotes() {
-        List<CrmQuote> dueQuotes = baseMapper.selectList(new LambdaQueryWrapper<CrmQuote>()
-                .eq(CrmQuote::getDeleted, CrmConstants.DelFlag.NORMAL)
-                .isNotNull(CrmQuote::getValidUntil)
-                .lt(CrmQuote::getValidUntil, LocalDate.now())
-                .in(CrmQuote::getStatus,
-                        CrmConstants.QuoteStatus.DRAFT,
-                        CrmConstants.QuoteStatus.PENDING,
-                        CrmConstants.QuoteStatus.APPROVED,
-                        CrmConstants.QuoteStatus.REJECTED,
-                        CrmConstants.QuoteStatus.SENT));
+        List<CrmQuote> dueQuotes = baseMapper.selectDueQuotesForExpire(LocalDate.now());
         int expired = 0;
         for (CrmQuote quote : dueQuotes) {
             quote.setStatus(CrmConstants.QuoteStatus.EXPIRED);
@@ -368,12 +464,12 @@ public class CrmQuoteServiceImpl extends CrmServiceSupport<CrmQuoteMapper, CrmQu
         return expired;
     }
 
-    private void prepareQuoteForSave(CrmQuote quote) {
+    private List<CrmQuoteLine> prepareQuoteForSave(CrmQuote quote, List<CrmQuoteLine> lines) {
         validate(quote);
-        List<CrmQuoteLine> normalizedLines = normalizeQuoteLines(quote.getQuoteLines());
-        quote.setQuoteLines(normalizedLines);
+        List<CrmQuoteLine> normalizedLines = normalizeQuoteLines(lines, quote.getPriceBookId());
         quote.setTotalAmount(sumLineAmount(normalizedLines, quote.getTotalAmount()));
         quote.setTaxAmount(sumTaxAmount(normalizedLines, quote.getTaxAmount()));
+        return normalizedLines;
     }
 
     private void validate(CrmQuote quote) {
@@ -394,7 +490,7 @@ public class CrmQuoteServiceImpl extends CrmServiceSupport<CrmQuoteMapper, CrmQu
         }
     }
 
-    private List<CrmQuoteLine> normalizeQuoteLines(List<CrmQuoteLine> lines) {
+    private List<CrmQuoteLine> normalizeQuoteLines(List<CrmQuoteLine> lines, Long priceBookId) {
         if (lines == null || lines.isEmpty()) {
             return new ArrayList<>();
         }
@@ -405,7 +501,7 @@ public class CrmQuoteServiceImpl extends CrmServiceSupport<CrmQuoteMapper, CrmQu
                 continue;
             }
             applyLineDefaults(line, sortNo++);
-            fillProductSnapshot(line);
+            fillProductSnapshot(line, priceBookId);
             if (!StringUtils.hasText(line.getProductName())) {
                 throw new IllegalArgumentException("报价行产品名称不能为空");
             }
@@ -438,14 +534,14 @@ public class CrmQuoteServiceImpl extends CrmServiceSupport<CrmQuoteMapper, CrmQu
         BigDecimal discountRate = line.getDiscountRate() == null ? new BigDecimal("100") : line.getDiscountRate();
         return unitPrice.multiply(quantity)
                 .multiply(discountRate)
-                .divide(new BigDecimal("100"), 2, java.math.RoundingMode.HALF_UP);
+                .divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
     }
 
     private BigDecimal calcTaxAmount(CrmQuoteLine line) {
         BigDecimal lineAmount = line.getLineAmount() == null ? calcLineAmount(line) : line.getLineAmount();
         BigDecimal taxRate = line.getTaxRate() == null ? BigDecimal.ZERO : line.getTaxRate();
         return lineAmount.multiply(taxRate)
-                .divide(new BigDecimal("100"), 2, java.math.RoundingMode.HALF_UP);
+                .divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
     }
 
     private BigDecimal sumLineAmount(List<CrmQuoteLine> lines, BigDecimal fallback) {
@@ -470,11 +566,25 @@ public class CrmQuoteServiceImpl extends CrmServiceSupport<CrmQuoteMapper, CrmQu
         return total;
     }
 
-    private void fillProductSnapshot(CrmQuoteLine line) {
+    private void fillProductSnapshot(CrmQuoteLine line, Long priceBookId) {
         if (line.getProductId() == null) {
             return;
         }
-        CrmProduct product = getProductById(line.getProductId());
+        if (priceBookId != null) {
+            CrmPriceBookEntry entry = priceBookEntryService.findByPriceBookAndProduct(priceBookId, line.getProductId());
+            if (entry != null && "ACTIVE".equals(entry.getStatus())) {
+                if (line.getUnitPrice() == null || BigDecimal.ZERO.compareTo(line.getUnitPrice()) == 0) {
+                    line.setUnitPrice(entry.getListPrice());
+                }
+                if (entry.getMinDiscountRate() != null
+                        && line.getDiscountRate() != null
+                        && line.getDiscountRate().compareTo(entry.getMinDiscountRate()) < 0) {
+                    throw new CrmBusinessException("产品折扣率(" + line.getDiscountRate()
+                            + "%)低于价目表允许下限(" + entry.getMinDiscountRate() + "%)");
+                }
+            }
+        }
+        CrmProduct product = productMapper.selectById(line.getProductId());
         if (product == null || !CrmConstants.DelFlag.NORMAL.equals(product.getDeleted())) {
             return;
         }
@@ -496,16 +606,8 @@ public class CrmQuoteServiceImpl extends CrmServiceSupport<CrmQuoteMapper, CrmQu
         if (line.getUnitPrice() == null || BigDecimal.ZERO.compareTo(line.getUnitPrice()) == 0) {
             line.setUnitPrice(product.getStandardPrice() == null ? BigDecimal.ZERO : product.getStandardPrice());
         }
-        if (line.getLineAmount() == null || BigDecimal.ZERO.compareTo(line.getLineAmount()) == 0) {
-            line.setLineAmount(calcLineAmount(line));
-        }
-        if (line.getTaxAmount() == null || BigDecimal.ZERO.compareTo(line.getTaxAmount()) == 0) {
-            line.setTaxAmount(calcTaxAmount(line));
-        }
-    }
-
-    private CrmProduct getProductById(Long productId) {
-        return productMapper.selectById(productId);
+        line.setLineAmount(calcLineAmount(line));
+        line.setTaxAmount(calcTaxAmount(line));
     }
 
     private void saveQuoteLines(Long quoteId, List<CrmQuoteLine> lines) {
@@ -520,15 +622,12 @@ public class CrmQuoteServiceImpl extends CrmServiceSupport<CrmQuoteMapper, CrmQu
     }
 
     private void replaceQuoteLines(Long quoteId, List<CrmQuoteLine> lines) {
-        quoteLineMapper.delete(new LambdaQueryWrapper<CrmQuoteLine>().eq(CrmQuoteLine::getQuoteId, quoteId));
+        quoteLineMapper.softDeleteByQuoteId(CrmRecordSupport.tenantId(), quoteId, CrmRecordSupport.userName());
         saveQuoteLines(quoteId, lines);
     }
 
     private List<CrmQuoteLine> listQuoteLines(Long quoteId) {
-        return quoteLineMapper.selectList(new LambdaQueryWrapper<CrmQuoteLine>()
-                .eq(CrmQuoteLine::getQuoteId, quoteId)
-                .eq(CrmQuoteLine::getDeleted, CrmConstants.DelFlag.NORMAL)
-                .orderByAsc(CrmQuoteLine::getSortNo));
+        return quoteLineMapper.selectByQuoteId(CrmRecordSupport.tenantId(), quoteId);
     }
 
     private void fillCustomerSnapshot(CrmQuote quote) {
@@ -538,7 +637,6 @@ public class CrmQuoteServiceImpl extends CrmServiceSupport<CrmQuoteMapper, CrmQu
         CrmCustomer customer = crmCustomerService.getAccessibleCustomer(quote.getCustomerId());
         quote.setCustomerName(customer.getCustomerName());
     }
-
 
     private void publishQuoteSubmittedEvent(CrmQuote quote, CrmQuoteSubmittedEvent event) {
         try {

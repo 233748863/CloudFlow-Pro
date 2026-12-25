@@ -32,7 +32,30 @@
             <when test="businessType == 'CRM_SERVICE_TICKET'">
                 SELECT owner_id FROM crm_service_ticket WHERE tenant_id = #{tenantId} AND ticket_id = #{id} AND deleted = 0 AND status NOT IN ('RESOLVED', 'CLOSED') FOR UPDATE
             </when>
+            <when test="businessType == 'CRM_ACTIVITY'">
+                SELECT owner_id FROM crm_activity WHERE tenant_id = #{tenantId} AND activity_id = #{id} AND deleted = 0 AND status IN ('PLANNED', 'IN_PROGRESS') FOR UPDATE
+            </when>
             <otherwise>SELECT NULL WHERE 1 = 0</otherwise>
         </choose>
+    </select>
+    <select id="selectCompletedAutoReassign" resultType="com.cloudflow.crm.domain.CrmHandoverTask">
+        SELECT *
+        FROM crm_handover_task
+        WHERE tenant_id = #{tenantId}
+          AND business_type = 'AUTO_REASSIGN'
+          AND business_id = 0
+          AND from_owner_id = #{fromOwnerId}
+          AND status = 'REASSIGNED'
+          AND deleted = 0
+    </select>
+    <select id="countPendingTask" resultType="long">
+        SELECT COUNT(1)
+        FROM crm_handover_task
+        WHERE tenant_id = #{tenantId}
+          AND business_type = #{businessType}
+          AND business_id = #{businessId}
+          AND from_owner_id = #{fromOwnerId}
+          AND status = 'PENDING'
+          AND deleted = 0
     </select>
 </mapper>
