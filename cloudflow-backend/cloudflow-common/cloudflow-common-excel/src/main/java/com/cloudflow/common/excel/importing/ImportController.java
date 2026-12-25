@@ -5,14 +5,12 @@ import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.excel.importing.model.ImportPreview;
 import com.cloudflow.common.excel.importing.model.ImportTask;
+import com.cloudflow.common.excel.importing.model.ImportTaskVO;
 import com.cloudflow.common.idempotent.annotation.RepeatSubmit;
 import com.cloudflow.common.log.annotation.SysLog;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.ContentDisposition;
@@ -25,6 +23,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+
 @RestController
 @RequestMapping("/system/import")
 @ConditionalOnProperty(name = "cloudflow.import.enabled", havingValue = "true")
@@ -36,14 +38,20 @@ public class ImportController {
 
     @GetMapping("/types")
     @SaCheckPermission("system:import:list")
-    public R<List<ImportEngine.Business>> types() { return R.ok(engine.businesses()); }
+    public R<List<ImportEngine.Business>> types() {
+        return R.ok(engine.businesses());
+    }
 
     @GetMapping("/list")
     @SaCheckPermission("system:import:list")
-    public R<PageResult<ImportTask>> list(@RequestParam(required = false) String bizType,
+    public R<PageResult<ImportTaskVO>> list(@RequestParam(required = false) String bizType,
             @RequestParam(required = false) String status, @RequestParam(defaultValue = "1") int pageNum,
             @RequestParam(defaultValue = "20") int pageSize) {
-        return R.ok(engine.page(bizType, status, pageNum, pageSize));
+        PageResult<ImportTask> entityPage = engine.page(bizType, status, pageNum, pageSize);
+        List<ImportTaskVO> items = entityPage.getItems() == null
+                ? List.of()
+                : entityPage.getItems().stream().map(ImportTaskVO::fromEntity).toList();
+        return R.ok(PageResult.of(items, entityPage.getTotal(), entityPage.getPageNum(), entityPage.getPageSize()));
     }
 
     @GetMapping("/{bizType}/template")
@@ -58,24 +66,28 @@ public class ImportController {
     @SaCheckPermission("system:import:execute")
     @RepeatSubmit
     @SysLog("上传导入文件")
-    public R<ImportTask> upload(@PathVariable String bizType, @RequestParam("file") MultipartFile file) throws IOException {
-        return R.ok(engine.upload(bizType, file));
+    public R<ImportTaskVO> upload(@PathVariable String bizType, @RequestParam("file") MultipartFile file) throws IOException {
+        return R.ok(ImportTaskVO.fromEntity(engine.upload(bizType, file)));
     }
 
     @GetMapping("/{taskId}")
     @SaCheckPermission("system:import:list")
-    public R<ImportTask> status(@PathVariable long taskId) { return R.ok(engine.status(taskId)); }
+    public R<ImportTaskVO> status(@PathVariable long taskId) {
+        return R.ok(ImportTaskVO.fromEntity(engine.status(taskId)));
+    }
 
     @PostMapping("/{taskId}/validate")
     @SaCheckPermission("system:import:execute")
     @RepeatSubmit
     @SysLog("校验导入文件")
-    public R<ImportTask> validate(@PathVariable long taskId) { return R.ok(engine.validate(taskId)); }
+    public R<ImportTaskVO> validate(@PathVariable long taskId) {
+        return R.ok(ImportTaskVO.fromEntity(engine.validate(taskId)));
+    }
 
     @GetMapping("/{taskId}/preview")
     @SaCheckPermission("system:import:list")
     public R<ImportPreview> preview(@PathVariable long taskId, @RequestParam(defaultValue = "1") int pageNum,
-                                  @RequestParam(defaultValue = "20") int pageSize) throws IOException {
+                                    @RequestParam(defaultValue = "20") int pageSize) throws IOException {
         return R.ok(engine.preview(taskId, pageNum, pageSize));
     }
 
@@ -83,15 +95,17 @@ public class ImportController {
     @SaCheckPermission("system:import:execute")
     @RepeatSubmit
     @SysLog("执行批量导入")
-    public R<ImportTask> execute(@PathVariable long taskId, @Valid @RequestBody ExecutionRequest request) {
-        return R.ok(engine.execute(taskId, request.skipInvalidRows()));
+    public R<ImportTaskVO> execute(@PathVariable long taskId, @Valid @RequestBody ExecutionRequest request) {
+        return R.ok(ImportTaskVO.fromEntity(engine.execute(taskId, request.skipInvalidRows())));
     }
 
     @PostMapping("/{taskId}/cancel")
     @SaCheckPermission("system:import:execute")
     @RepeatSubmit
     @SysLog("取消批量导入")
-    public R<ImportTask> cancel(@PathVariable long taskId) { return R.ok(engine.cancel(taskId)); }
+    public R<ImportTaskVO> cancel(@PathVariable long taskId) {
+        return R.ok(ImportTaskVO.fromEntity(engine.cancel(taskId)));
+    }
 
     @GetMapping("/{taskId}/file")
     @SaCheckPermission("system:import:list")

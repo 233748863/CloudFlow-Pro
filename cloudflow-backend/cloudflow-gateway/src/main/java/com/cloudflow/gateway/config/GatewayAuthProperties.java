@@ -1,9 +1,9 @@
 package com.cloudflow.gateway.config;
 
-import com.cloudflow.common.redis.config.RuntimeSysConfigService;
 import com.cloudflow.common.redis.config.SysConfigChangeEvent;
 import com.cloudflow.common.redis.config.SysConfigChangeListener;
 import com.cloudflow.common.redis.config.SysConfigKeys;
+import com.cloudflow.gateway.reactive.ReactiveSysConfigService;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,7 +23,7 @@ import java.util.concurrent.CompletableFuture;
 public class GatewayAuthProperties implements SysConfigChangeListener {
 
     @Autowired(required = false)
-    private RuntimeSysConfigService runtimeSysConfigService;
+    private ReactiveSysConfigService reactiveSysConfigService;
 
     private volatile List<String> effectiveWhitelist = DEFAULT_WHITELIST;
 
@@ -31,6 +31,9 @@ public class GatewayAuthProperties implements SysConfigChangeListener {
      * 默认白名单兜底：当外部配置缺失或被清空时，确保登录/注册/验证码/公告/WebSocket 不会被锁死。
      */
     public static final List<String> DEFAULT_WHITELIST = List.of(
+            "/auth/bootstrap",
+            "/auth/session/login",
+            "/auth/session/totp-verify",
             "/auth/login",
             "/auth/login/totp",
             "/auth/register",
@@ -59,11 +62,11 @@ public class GatewayAuthProperties implements SysConfigChangeListener {
     }
 
     private void refreshWhitelist() {
-        if (runtimeSysConfigService == null) {
+        if (reactiveSysConfigService == null) {
             effectiveWhitelist = DEFAULT_WHITELIST;
             return;
         }
-        List<String> configuredWhitelist = runtimeSysConfigService.getCsv(SysConfigKeys.GATEWAY_AUTH_WHITELIST, List.of());
+        List<String> configuredWhitelist = reactiveSysConfigService.getCsv(SysConfigKeys.GATEWAY_AUTH_WHITELIST, List.of());
         if (configuredWhitelist.isEmpty()) {
             effectiveWhitelist = DEFAULT_WHITELIST;
             return;

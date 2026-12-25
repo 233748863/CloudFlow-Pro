@@ -4,6 +4,7 @@ import com.cloudflow.common.log.aspect.SysLogAspect;
 import com.cloudflow.common.log.config.CloudFlowLogProperties;
 import com.cloudflow.common.log.event.SysLogListener;
 import com.cloudflow.common.log.mapper.SysLogMapper;
+import com.cloudflow.common.log.util.SpringContextHolder;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -33,6 +34,11 @@ import org.springframework.scheduling.annotation.EnableAsync;
 @MapperScan("com.cloudflow.common.log.mapper")
 @ConditionalOnProperty(prefix = "cloudflow.log", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class LogAutoConfiguration {
+
+    @Bean
+    public SpringContextHolder logSpringContextHolder() {
+        return new SpringContextHolder();
+    }
 
     @Bean
     public ApiErrorLogListener apiErrorLogListener(SysApiErrorLogMapper mapper) {

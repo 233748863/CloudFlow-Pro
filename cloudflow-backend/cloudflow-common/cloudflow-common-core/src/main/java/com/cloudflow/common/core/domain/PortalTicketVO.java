@@ -11,6 +11,8 @@ public class PortalTicketVO {
     private String ticketNo;
     private String title;
     private String description;
+    private String severity;
+    private String issueType;
     private String status;
     private String slaStatus;
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")

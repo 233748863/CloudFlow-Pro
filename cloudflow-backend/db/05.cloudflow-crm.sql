@@ -21,7 +21,7 @@ CREATE TABLE crm_lead (
   email              VARCHAR(100)    DEFAULT NULL COMMENT '联系邮箱',
   source             VARCHAR(30)     DEFAULT NULL COMMENT '线索来源(ADS/CHANNEL/EVENT/REFERRAL)',
   industry           VARCHAR(64)     DEFAULT NULL COMMENT '行业',
-  status             VARCHAR(20)     DEFAULT 'NEW' COMMENT '线索状态',
+  status             VARCHAR(20)     DEFAULT 'NEW' COMMENT '线索生命周期状态(NEW/CONTACTED/QUALIFYING/QUALIFIED/DISQUALIFIED/CONVERTED)',
   owner_id           BIGINT(20)      DEFAULT NULL COMMENT '负责人ID',
   owner_name         VARCHAR(64)     DEFAULT NULL COMMENT '负责人姓名',
   dept_id            BIGINT(20)      DEFAULT NULL COMMENT '部门ID',
@@ -31,7 +31,6 @@ CREATE TABLE crm_lead (
   converted_customer_id BIGINT(20)   DEFAULT NULL COMMENT '转化后的客户ID',
   converted_time     DATETIME        DEFAULT NULL COMMENT '转化时间',
   remark             VARCHAR(500)    DEFAULT NULL COMMENT '备注',
-  qualification_status VARCHAR(20) NOT NULL DEFAULT 'UNQUALIFIED' COMMENT '资质状态(UNQUALIFIED/QUALIFYING/QUALIFIED/DISQUALIFIED)',
   qualified_by       BIGINT(20)      DEFAULT NULL COMMENT '资质判定人ID',
   qualified_by_name  VARCHAR(64)     DEFAULT NULL COMMENT '资质判定人姓名',
   qualified_time     DATETIME        DEFAULT NULL COMMENT '资质判定时间',
@@ -58,7 +57,6 @@ CREATE TABLE crm_lead (
   KEY idx_crm_lead_owner (tenant_id, owner_id),
   KEY idx_crm_lead_status (tenant_id, status),
   KEY idx_crm_lead_company (tenant_id, company_name),
-  KEY idx_crm_lead_qualification (tenant_id, qualification_status),
   KEY idx_crm_lead_territory (tenant_id, territory_id),
   KEY idx_crm_lead_segment (tenant_id, market_segment),
   KEY idx_crm_lead_score (tenant_id, lead_score),
@@ -117,6 +115,31 @@ CREATE TABLE crm_price_book (
   KEY idx_crm_price_book_status (tenant_id, status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='CRM价目表';
 
+DROP TABLE IF EXISTS crm_price_book_entry;
+CREATE TABLE crm_price_book_entry (
+  entry_id           BIGINT(20)      NOT NULL AUTO_INCREMENT COMMENT '价目表明细ID',
+  tenant_id          BIGINT(20)      NOT NULL DEFAULT 100000 COMMENT '租户ID',
+  price_book_id      BIGINT(20)      NOT NULL COMMENT '价目表ID',
+  product_id         BIGINT(20)      NOT NULL COMMENT '产品ID',
+  product_no         VARCHAR(50)     DEFAULT NULL COMMENT '产品编号快照',
+  product_name       VARCHAR(120)    NOT NULL COMMENT '产品名称快照',
+  list_price         DECIMAL(16,2)   NOT NULL DEFAULT 0.00 COMMENT '价目表标准单价',
+  min_discount_rate  DECIMAL(5,2)    NOT NULL DEFAULT 70.00 COMMENT '最低允许折扣率(0-100)',
+  currency           VARCHAR(10)     NOT NULL DEFAULT 'CNY' COMMENT '币种',
+  status             VARCHAR(20)     NOT NULL DEFAULT 'ACTIVE' COMMENT '状态(ACTIVE/INACTIVE)',
+  remark             VARCHAR(500)    DEFAULT NULL COMMENT '备注',
+  deleted            TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '逻辑删除(0=未删除 1=已删除)',
+  version            INT             NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  create_by          VARCHAR(64)     DEFAULT '' COMMENT '创建者',
+  create_time        DATETIME        DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_by          VARCHAR(64)     DEFAULT '' COMMENT '更新者',
+  update_time        DATETIME        DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (entry_id),
+  UNIQUE KEY uk_crm_price_book_entry (tenant_id, price_book_id, product_id),
+  KEY idx_crm_pbe_book (tenant_id, price_book_id, status),
+  KEY idx_crm_pbe_product (tenant_id, product_id)
+) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COMMENT='CRM价目表明细表';
+
 DROP TABLE IF EXISTS crm_quote_line;
 CREATE TABLE crm_quote_line (
   quote_line_id      BIGINT(20)      NOT NULL AUTO_INCREMENT COMMENT '报价行ID',
@@ -161,7 +184,7 @@ CREATE TABLE crm_sales_target (
   owner_id            BIGINT(20)      DEFAULT NULL COMMENT '负责人ID',
   owner_name          VARCHAR(64)     DEFAULT NULL COMMENT '负责人姓名',
   target_amount       DECIMAL(16,2)   NOT NULL COMMENT '目标金额',
-  calculation_basis  VARCHAR(20)     NOT NULL DEFAULT 'OWNER_V1' COMMENT 'OWNER_V1保留旧口径或TEAM_V2新分成口径',
+  calculation_basis  VARCHAR(20)     NOT NULL DEFAULT 'TEAM_V2' COMMENT 'TEAM_V2团队分成口径',
   currency           VARCHAR(10)     NOT NULL DEFAULT 'CNY' COMMENT '考核币种',
   status              VARCHAR(20)     DEFAULT 'ACTIVE' COMMENT '状态(ACTIVE/INACTIVE)',
   remark              VARCHAR(500)    DEFAULT NULL COMMENT '备注',
@@ -264,30 +287,6 @@ CREATE TABLE crm_contact (
   KEY idx_crm_contact_name (tenant_id, contact_name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='CRM联系人表';
 
-DROP TABLE IF EXISTS crm_follow_up;
-CREATE TABLE crm_follow_up (
-  follow_up_id       BIGINT(20)      NOT NULL AUTO_INCREMENT COMMENT '跟进ID',
-  tenant_id          BIGINT(20)      DEFAULT 100000 COMMENT '租户ID',
-  customer_id        BIGINT(20)      NOT NULL COMMENT '客户ID',
-  opportunity_id     BIGINT(20)      DEFAULT NULL COMMENT '商机ID',
-  follow_up_type     VARCHAR(30)     DEFAULT 'VISIT' COMMENT '跟进类型(PHONE/VISIT)',
-  follow_up_time     DATETIME        NOT NULL COMMENT '跟进时间',
-  next_follow_up_time DATETIME       DEFAULT NULL COMMENT '下次跟进时间',
-  content            VARCHAR(1000)   NOT NULL COMMENT '跟进内容',
-  result_summary     VARCHAR(500)    DEFAULT NULL COMMENT '跟进结果',
-  attachment_url     VARCHAR(1000)   DEFAULT NULL COMMENT '附件地址',
-  owner_id           BIGINT(20)      DEFAULT NULL COMMENT '跟进人ID',
-  owner_name         VARCHAR(64)     DEFAULT NULL COMMENT '跟进人姓名',
-  deleted            TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '逻辑删除(0=未删除 1=已删除)',
-  create_by          VARCHAR(64)     DEFAULT '' COMMENT '创建者',
-  create_time        DATETIME        DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  update_by          VARCHAR(64)     DEFAULT '' COMMENT '更新者',
-  update_time        DATETIME        DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-  PRIMARY KEY (follow_up_id),
-  KEY idx_crm_follow_customer (tenant_id, customer_id),
-  KEY idx_crm_follow_opportunity (tenant_id, opportunity_id),
-  KEY idx_crm_follow_time (tenant_id, follow_up_time)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='CRM跟进记录表';
 
 DROP TABLE IF EXISTS crm_opportunity;
 CREATE TABLE crm_opportunity (
@@ -343,6 +342,7 @@ CREATE TABLE crm_quote (
   customer_name      VARCHAR(120)    DEFAULT NULL COMMENT '客户名称快照',
   opportunity_id     BIGINT(20)      DEFAULT NULL COMMENT '商机ID',
   opportunity_name   VARCHAR(120)    DEFAULT NULL COMMENT '商机名称快照',
+  price_book_id      BIGINT(20)      DEFAULT NULL COMMENT '采用价目表ID',
   quote_name         VARCHAR(120)    NOT NULL COMMENT '报价名称',
   total_amount       DECIMAL(16,2)   NOT NULL COMMENT '报价总金额',
   tax_amount         DECIMAL(16,2)   DEFAULT 0.00 COMMENT '税额',
@@ -408,6 +408,36 @@ CREATE TABLE crm_receivable (
   CONSTRAINT chk_crm_receivable_portal_publication CHECK ( (portal_public_version IS NULL AND portal_published_by IS NULL AND portal_published_time IS NULL AND portal_file_ids IS NULL) OR (portal_public_version IS NOT NULL AND portal_public_version >= 0 AND portal_public_version <= version AND portal_published_by IS NOT NULL AND portal_published_time IS NOT NULL AND portal_file_ids IS NOT NULL AND JSON_TYPE(portal_file_ids) = 'ARRAY') )
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='CRM回款计划表';
 
+DROP TABLE IF EXISTS crm_receipt_record;
+CREATE TABLE crm_receipt_record (
+  receipt_id         BIGINT(20)      NOT NULL AUTO_INCREMENT COMMENT '回款认领流水ID',
+  tenant_id          BIGINT(20)      NOT NULL DEFAULT 100000 COMMENT '租户ID',
+  receivable_id      BIGINT(20)      NOT NULL COMMENT '关联回款计划ID',
+  customer_id        BIGINT(20)      NOT NULL COMMENT '客户ID',
+  contract_id        BIGINT(20)      DEFAULT NULL COMMENT '关联合同ID',
+  receipt_no         VARCHAR(50)     NOT NULL COMMENT '水单认领编号',
+  amount             DECIMAL(16,2)   NOT NULL COMMENT '本次认领金额',
+  currency           VARCHAR(10)     NOT NULL DEFAULT 'CNY' COMMENT '币种',
+  receipt_date       DATE            NOT NULL COMMENT '到账日期',
+  payment_method     VARCHAR(30)     DEFAULT 'BANK_TRANSFER' COMMENT '收款方式(BANK_TRANSFER/ALIPAY/WECHAT/CHECK/OTHER)',
+  voucher_no         VARCHAR(100)    DEFAULT NULL COMMENT '银行水单/凭证号',
+  invoice_id         BIGINT(20)      DEFAULT NULL COMMENT '关联OA发票ID',
+  status             VARCHAR(20)     NOT NULL DEFAULT 'CONFIRMED' COMMENT '状态(CONFIRMED/REVERSED)',
+  owner_id           BIGINT(20)      DEFAULT NULL COMMENT '认领人ID',
+  owner_name         VARCHAR(64)     DEFAULT NULL COMMENT '认领人姓名',
+  remark             VARCHAR(500)    DEFAULT NULL COMMENT '备注',
+  deleted            TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '逻辑删除(0=未删除 1=已删除)',
+  version            INT             NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  create_by          VARCHAR(64)     DEFAULT '' COMMENT '创建者',
+  create_time        DATETIME        DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_by          VARCHAR(64)     DEFAULT '' COMMENT '更新者',
+  update_time        DATETIME        DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (receipt_id),
+  UNIQUE KEY uk_crm_receipt_no (tenant_id, receipt_no),
+  KEY idx_crm_receipt_receivable (tenant_id, receivable_id, status),
+  KEY idx_crm_receipt_customer (tenant_id, customer_id, receipt_date)
+) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COMMENT='CRM分批回款认领记录表';
+
 DROP TABLE IF EXISTS crm_renewal;
 CREATE TABLE crm_renewal (
   renewal_id         BIGINT(20)      NOT NULL AUTO_INCREMENT COMMENT '续约ID',
@@ -425,6 +455,8 @@ CREATE TABLE crm_renewal (
   next_expire_date   DATE            DEFAULT NULL COMMENT '续约后到期日期',
   owner_id           BIGINT(20)      DEFAULT NULL COMMENT '负责人ID',
   owner_name         VARCHAR(64)     DEFAULT NULL COMMENT '负责人姓名',
+  renewed_opportunity_id BIGINT(20)  DEFAULT NULL COMMENT '续签生成的商机ID',
+  renewed_contract_id BIGINT(20)     DEFAULT NULL COMMENT '续签生成的OA合同ID',
   summary            VARCHAR(500)    DEFAULT NULL COMMENT '续约摘要',
   remark             VARCHAR(500)    DEFAULT NULL COMMENT '备注',
   status             VARCHAR(20)     DEFAULT 'PLANNED' COMMENT '续约状态(PLANNED/NEGOTIATING/PENDING/WON/LOST/CLOSED)',
@@ -598,6 +630,12 @@ CREATE TABLE crm_assignment_rule (
   dept_name           VARCHAR(64)     DEFAULT NULL COMMENT '部门名称',
   customer_level      VARCHAR(20)     DEFAULT NULL COMMENT '仅对指定客户等级生效(NORMAL/KEY/VIP)',
   customer_tags       VARCHAR(255)    DEFAULT NULL COMMENT '匹配客户标签（逗号分隔）',
+  assign_strategy     VARCHAR(20)     DEFAULT 'ROUND_ROBIN' COMMENT '派单策略(ROUND_ROBIN/WEIGHTED/TERRITORY)',
+  territory_id        BIGINT(20)      DEFAULT NULL COMMENT '匹配销售区域ID',
+  industry            VARCHAR(64)     DEFAULT NULL COMMENT '匹配行业',
+  source              VARCHAR(30)     DEFAULT NULL COMMENT '匹配线索来源',
+  candidate_user_ids  VARCHAR(1000)   DEFAULT NULL COMMENT '候选负责人ID及权重列表',
+  last_assigned_user_id BIGINT(20)    DEFAULT NULL COMMENT '轮询上次分配负责人ID',
   effective_start     DATE            DEFAULT NULL COMMENT '生效开始日期',
   effective_end       DATE            DEFAULT NULL COMMENT '生效结束日期',
   remark              VARCHAR(500)    DEFAULT NULL COMMENT '备注',
@@ -642,7 +680,6 @@ CREATE TABLE crm_activity (
   complete_time      DATETIME        DEFAULT NULL COMMENT '完成时间',
   overdue_flag       TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '任务是否逾期',
   attachment_url     VARCHAR(1000)   DEFAULT NULL COMMENT '附件',
-  follow_up_id       BIGINT(20)      DEFAULT NULL COMMENT '关联生成的跟进记录ID',
   deleted            TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '逻辑删除(0=未删除 1=已删除)',
   version            INT             NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
   create_by          VARCHAR(64)     DEFAULT '' COMMENT '创建者',
@@ -923,6 +960,7 @@ CREATE TABLE crm_campaign (
   end_date           DATE            DEFAULT NULL COMMENT '活动结束日期',
   owner_id           BIGINT(20)      DEFAULT NULL COMMENT '负责人ID',
   owner_name         VARCHAR(64)     DEFAULT NULL COMMENT '负责人姓名',
+  dept_id            BIGINT(20)      DEFAULT NULL COMMENT '负责人部门ID',
   description        VARCHAR(2000)   DEFAULT NULL COMMENT '活动说明',
   budget             DECIMAL(16,2)   NOT NULL DEFAULT 0.00 COMMENT '预算金额',
   actual_cost        DECIMAL(16,2)   NOT NULL DEFAULT 0.00 COMMENT '实际成本',
@@ -965,6 +1003,7 @@ CREATE TABLE crm_target_list (
   source_type        VARCHAR(20)     NOT NULL DEFAULT 'MANUAL' COMMENT '名单来源(MANUAL/QUERY)',
   query_condition    JSON            DEFAULT NULL COMMENT '条件筛选配置JSON',
   owner_id           BIGINT(20)      DEFAULT NULL COMMENT '负责人ID',
+  dept_id            BIGINT(20)      DEFAULT NULL COMMENT '负责人部门ID',
   status             VARCHAR(20)     NOT NULL DEFAULT 'ACTIVE' COMMENT '状态(ACTIVE/INACTIVE)',
   deleted            TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '逻辑删除(0=未删除 1=已删除)',
   version            INT             NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',

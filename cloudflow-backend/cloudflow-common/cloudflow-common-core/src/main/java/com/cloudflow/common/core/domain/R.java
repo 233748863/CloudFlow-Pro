@@ -1,8 +1,14 @@
 package com.cloudflow.common.core.domain;
 
+import com.cloudflow.common.core.context.TraceContext;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Data;
+import org.slf4j.MDC;
+
 import java.io.Serializable;
+import java.util.ArrayList;
+import java.util.List;
 
 @Data
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -15,6 +21,10 @@ public class R<T> implements Serializable {
     private int code;
     private String msg;
     private T data;
+    private String traceId;
+
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    private List<RuleWarningVO> warnings;
 
     public static <T> R<T> ok() {
         return restResult(null, SUCCESS, "操作成功");
@@ -50,11 +60,40 @@ public class R<T> implements Serializable {
         return this.code == SUCCESS;
     }
 
+    /**
+     * 追加单条业务规则告警（不篡改 msg 文本）
+     */
+    public R<T> addWarning(RuleWarningVO warning) {
+        if (warning == null) {
+            return this;
+        }
+        if (this.warnings == null) {
+            this.warnings = new ArrayList<>();
+        }
+        this.warnings.add(warning);
+        return this;
+    }
+
+    /**
+     * 批量追加业务规则告警（不篡改 msg 文本）
+     */
+    public R<T> addWarnings(List<RuleWarningVO> items) {
+        if (items == null || items.isEmpty()) {
+            return this;
+        }
+        if (this.warnings == null) {
+            this.warnings = new ArrayList<>(items.size());
+        }
+        this.warnings.addAll(items);
+        return this;
+    }
+
     private static <T> R<T> restResult(T data, int code, String msg) {
         R<T> apiResult = new R<>();
         apiResult.setCode(code);
         apiResult.setData(data);
         apiResult.setMsg(msg);
+        apiResult.setTraceId(MDC.get(TraceContext.MDC_KEY));
         return apiResult;
     }
 }

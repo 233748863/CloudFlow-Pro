@@ -19,6 +19,10 @@
             <artifactId>cloudflow-common-core</artifactId>
         </dependency>
         <dependency>
+            <groupId>cn.hutool</groupId>
+            <artifactId>hutool-crypto</artifactId>
+        </dependency>
+        <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
         </dependency>
@@ -27,11 +31,6 @@
             <groupId>com.baomidou</groupId>
             <artifactId>mybatis-plus-spring-boot3-starter</artifactId>
             <scope>provided</scope>
-        </dependency>
-        <!-- Hutool 加密工具 -->
-        <dependency>
-            <groupId>cn.hutool</groupId>
-            <artifactId>hutool-all</artifactId>
         </dependency>
         <!-- Spring Boot 基础注解（@ConfigurationProperties 等） -->
         <dependency>
@@ -45,5 +44,3 @@
     </dependencies>
 
 </project>
-
-

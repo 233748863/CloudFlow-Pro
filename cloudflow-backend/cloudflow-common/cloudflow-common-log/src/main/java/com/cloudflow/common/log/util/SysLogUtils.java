@@ -1,6 +1,5 @@
 package com.cloudflow.common.log.util;
 
-import cn.hutool.extra.spring.SpringUtil;
 import com.cloudflow.common.core.context.TraceContext;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.utils.IpUtils;
@@ -47,7 +46,7 @@ public final class SysLogUtils {
         entry.setTraceId(TraceContext.currentOrCreate());
         entry.setCreateTime(LocalDateTime.now());
         if (!sensitive) entry.setCreateBy(LogSanitizer.limit(UserContext.getUserName(), 64));
-        entry.setServiceName(LogSanitizer.limit(SpringUtil.getProperty("spring.application.name"), 64));
+        entry.setServiceName(LogSanitizer.limit(SpringContextHolder.getProperty("spring.application.name"), 64));
         entry.setServiceId(entry.getServiceName());
         Long tenantId = UserContext.getTenantId();
         if (tenantId == null) tenantId = TenantContext.getTenantId();
@@ -78,13 +77,13 @@ public final class SysLogUtils {
             request.removeAttribute(LogSanitizer.REQUEST_PARAMS_ATTRIBUTE);
             return null;
         }
-        CloudFlowLogProperties properties = SpringUtil.getBean(CloudFlowLogProperties.class);
+        CloudFlowLogProperties properties = SpringContextHolder.getBean(CloudFlowLogProperties.class);
         if (!properties.isRequestEnabled()) return null;
         Object captured = request.getAttribute(LogSanitizer.REQUEST_PARAMS_ATTRIBUTE);
         if (captured instanceof String value) return value;
         if (request.getParameterMap().isEmpty()) return null;
         Object params = SensitiveUtils.maskRequestParams(new HashMap<>(request.getParameterMap()), properties.getExcludeFields());
-        return LogSanitizer.json(params, SpringUtil.getBean(ObjectMapper.class), Math.min(16000, Math.max(256, properties.getMaxLength())));
+        return LogSanitizer.json(params, SpringContextHolder.getBean(ObjectMapper.class), Math.min(16000, Math.max(256, properties.getMaxLength())));
     }
 
     public static HttpServletRequest currentRequest() {

@@ -5,6 +5,7 @@ import com.cloudflow.common.holiday.api.HolidayCalendarService;
 import com.cloudflow.common.holiday.api.HolidayCalendarCalculation;
 import com.cloudflow.common.holiday.api.EmployeeCalendarCalculationBatch;
 import com.cloudflow.common.holiday.domain.DayTypeInfo;
+import com.cloudflow.common.holiday.domain.EmployeeCalendarAssignment;
 import com.cloudflow.common.holiday.domain.EmployeeCalendarDay;
 import com.cloudflow.common.holiday.domain.HolidayCalendar;
 import com.cloudflow.common.holiday.domain.HolidayDate;
@@ -239,7 +240,7 @@ public class HolidayCalendarServiceImpl implements HolidayCalendarService, Smart
         if (dates.isEmpty()) return new EmployeeCalendarCalculationBatch(List.of(), Map.of());
         // Read within the caller's transaction. Do not share this snapshot across requests or tenants.
         List<EmployeeCalendarDay> assigned = hasShiftCalendarColumn()
-                ? resolverMapper.selectEmployeeCalendarDays(employeeId, dates, tenantId())
+                ? resolveEmployeeCalendarDays(employeeId, dates, tenantId())
                 : dates.stream().map(date -> new EmployeeCalendarDay(date, null, null)).toList();
         Long fallback = null;
         if (assigned.stream().anyMatch(day -> day.calendarId() == null)) {
@@ -260,6 +261,30 @@ public class HolidayCalendarServiceImpl implements HolidayCalendarService, Smart
         }
         if (result.size() != new java.util.HashSet<>(dates).size()) throw new ServiceException("员工日历日期解析不完整");
         return new EmployeeCalendarCalculationBatch(assigned, result);
+    }
+
+    private List<EmployeeCalendarDay> resolveEmployeeCalendarDays(Long employeeId, List<LocalDate> dates, Long tenantId) {
+        if (dates == null || dates.isEmpty()) {
+            return List.of();
+        }
+        List<LocalDate> orderedDates = new java.util.ArrayList<>(dates);
+        java.util.Collections.sort(orderedDates);
+        List<EmployeeCalendarAssignment> assignments = resolverMapper.selectEmployeeCalendarAssignments(
+                employeeId, orderedDates.get(0), orderedDates.get(orderedDates.size() - 1), tenantId);
+        List<EmployeeCalendarDay> result = new java.util.ArrayList<>(orderedDates.size());
+        for (LocalDate date : orderedDates) {
+            Long shiftId = null;
+            Long calendarId = null;
+            for (EmployeeCalendarAssignment assignment : assignments) {
+                if (assignment.includes(date)) {
+                    shiftId = assignment.shiftId();
+                    calendarId = assignment.calendarId();
+                    break;
+                }
+            }
+            result.add(new EmployeeCalendarDay(date, shiftId, calendarId));
+        }
+        return result;
     }
 
     public void evictCalendar(Long calendarId, Integer year) {

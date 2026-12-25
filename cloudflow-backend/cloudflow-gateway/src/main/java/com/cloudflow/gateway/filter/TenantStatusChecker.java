@@ -2,10 +2,10 @@ package com.cloudflow.gateway.filter;
 
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.benmanes.caffeine.cache.Cache;
-import com.cloudflow.common.redis.config.RuntimeSysConfigService;
 import com.cloudflow.common.redis.config.SysConfigChangeEvent;
 import com.cloudflow.common.redis.config.SysConfigChangeListener;
 import com.cloudflow.common.redis.config.SysConfigKeys;
+import com.cloudflow.gateway.reactive.ReactiveSysConfigService;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -37,23 +37,23 @@ public class TenantStatusChecker implements SysConfigChangeListener {
     private static final String AUTH_SERVICE_NAME = "cloudflow-auth";
 
     private final WebClient webClient;
-    private final RuntimeSysConfigService runtimeSysConfigService;
+    private final ReactiveSysConfigService reactiveSysConfigService;
 
     private Cache<Long, Boolean> cache;
 
     public TenantStatusChecker(WebClient.Builder tenantStatusWebClientBuilder,
-                               RuntimeSysConfigService runtimeSysConfigService) {
+                               ReactiveSysConfigService reactiveSysConfigService) {
         this.webClient = tenantStatusWebClientBuilder.build();
-        this.runtimeSysConfigService = runtimeSysConfigService;
+        this.reactiveSysConfigService = reactiveSysConfigService;
     }
 
     @PostConstruct
     public void init() {
         this.cache = Caffeine.newBuilder()
-                .expireAfterWrite(Duration.ofSeconds(runtimeSysConfigService.getLong(
+                .expireAfterWrite(Duration.ofSeconds(reactiveSysConfigService.getLong(
                         SysConfigKeys.GATEWAY_TENANT_STATUS_CACHE_SECONDS,
                         60L)))
-                .maximumSize(runtimeSysConfigService.getLong(
+                .maximumSize(reactiveSysConfigService.getLong(
                         SysConfigKeys.GATEWAY_TENANT_STATUS_CACHE_MAX_SIZE,
                         1024L))
                 .build();
@@ -75,7 +75,7 @@ public class TenantStatusChecker implements SysConfigChangeListener {
                 .uri("http://" + AUTH_SERVICE_NAME + "/inner/auth/tenant/status/{id}", tenantId)
                 .retrieve()
                 .bodyToMono(TenantStatusResponse.class)
-                .timeout(Duration.ofSeconds(runtimeSysConfigService.getLong(
+                .timeout(Duration.ofSeconds(reactiveSysConfigService.getLong(
                         SysConfigKeys.GATEWAY_TENANT_STATUS_TIMEOUT_SECONDS,
                         3L)))
                 .map(response -> !Boolean.FALSE.equals(response.data().available()))

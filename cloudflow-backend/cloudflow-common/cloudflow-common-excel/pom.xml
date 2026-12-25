@@ -56,16 +56,10 @@
             <artifactId>cloudflow-common-core</artifactId>
         </dependency>
 
-        <!-- FastExcel Core：当前模块直接使用了读取/写入/转换相关核心 API -->
+        <!-- FastExcel Core：收口于 common-excel 模块 -->
         <dependency>
             <groupId>cn.idev.excel</groupId>
             <artifactId>fastexcel-core</artifactId>
-        </dependency>
-
-        <!-- Hutool：Excel 工具类里直接使用了集合和 ID 工具 -->
-        <dependency>
-            <groupId>cn.hutool</groupId>
-            <artifactId>hutool-all</artifactId>
         </dependency>
 
         <!-- Jakarta Servlet API -->
@@ -88,8 +82,6 @@
             <artifactId>lombok</artifactId>
             <scope>provided</scope>
         </dependency>
-
-        <!-- 单元测试 -->
     </dependencies>
 
 </project>

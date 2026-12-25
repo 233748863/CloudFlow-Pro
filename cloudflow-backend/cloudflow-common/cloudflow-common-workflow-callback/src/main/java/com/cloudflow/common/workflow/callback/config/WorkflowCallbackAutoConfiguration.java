@@ -57,7 +57,7 @@ public class WorkflowCallbackAutoConfiguration {
         return new DefaultWorkflowCallbackDispatcher(handlers);
     }
 
-    @Bean
+    @Bean(destroyMethod = "stop")
     @ConditionalOnMissingBean(name = "workflowApprovalCallbackContainer")
     public StreamMessageListenerContainer<String, MapRecord<String, String, String>>
             workflowApprovalCallbackContainer(RedisConnectionFactory factory) {

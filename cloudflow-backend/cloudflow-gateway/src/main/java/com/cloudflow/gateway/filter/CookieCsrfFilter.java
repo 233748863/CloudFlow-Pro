@@ -1,6 +1,6 @@
 package com.cloudflow.gateway.filter;
 
-import com.cloudflow.common.security.cookie.AuthCookieSupport;
+import com.cloudflow.common.security.cookie.AuthCookieConstants;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
@@ -37,6 +37,9 @@ public class CookieCsrfFilter implements GlobalFilter, Ordered {
     );
 
     private static final List<String> EXCLUDE_PATHS = List.of(
+            "/auth/bootstrap",
+            "/auth/session/login",
+            "/auth/session/totp-verify",
             "/auth/login",
             "/auth/login/totp",
             "/auth/register",
@@ -57,8 +60,8 @@ public class CookieCsrfFilter implements GlobalFilter, Ordered {
             return chain.filter(exchange);
         }
 
-        String csrfCookie = cookieValue(exchange, AuthCookieSupport.CSRF_COOKIE_NAME);
-        String csrfHeader = request.getHeaders().getFirst(AuthCookieSupport.CSRF_HEADER_NAME);
+        String csrfCookie = cookieValue(exchange, AuthCookieConstants.CSRF_COOKIE_NAME);
+        String csrfHeader = request.getHeaders().getFirst(AuthCookieConstants.CSRF_HEADER_NAME);
 
         if (StringUtils.hasText(csrfCookie)) {
             return constantTimeEquals(csrfCookie, csrfHeader)
@@ -85,7 +88,7 @@ public class CookieCsrfFilter implements GlobalFilter, Ordered {
                 return true;
             }
         }
-        return !StringUtils.hasText(cookieValue(request, AuthCookieSupport.AUTH_COOKIE_NAME));
+        return !StringUtils.hasText(cookieValue(request, AuthCookieConstants.AUTH_COOKIE_NAME));
     }
 
     private Mono<Void> forbidden(ServerWebExchange exchange) {

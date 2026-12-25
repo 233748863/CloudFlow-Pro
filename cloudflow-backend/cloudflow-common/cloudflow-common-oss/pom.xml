@@ -59,12 +59,6 @@
             <artifactId>sdk-core</artifactId>
         </dependency>
 
-        <!-- Hutool：上传流与文件名生成工具 -->
-        <dependency>
-            <groupId>cn.hutool</groupId>
-            <artifactId>hutool-all</artifactId>
-        </dependency>
-
         <!-- Lombok -->
         <dependency>
             <groupId>org.projectlombok</groupId>

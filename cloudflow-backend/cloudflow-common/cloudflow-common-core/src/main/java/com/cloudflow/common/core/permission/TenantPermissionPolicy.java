@@ -6,6 +6,12 @@ import java.util.Set;
 public interface TenantPermissionPolicy {
     Entitlement current(Long tenantId);
 
+    default void evict(Long tenantId) {
+    }
+
+    default void evictAll() {
+    }
+
     default Set<String> intersect(Long tenantId, Collection<String> rolePermissions) {
         Entitlement entitlement = current(tenantId);
         return PermissionIntersection.retain(rolePermissions, entitlement.restricted() ? entitlement.permissions() : null);

@@ -21,6 +21,10 @@ public class PortalTicketRequest {
     private String title;
     @NotBlank @Size(max = 1000)
     private String description;
+    @Pattern(regexp = "P1|P2|P3|P4")
+    private String severity;
+    @Pattern(regexp = "PRODUCT|SERVICE|OTHER")
+    private String issueType;
     @NotNull @Size(max = 10)
     private List<@NotNull @Positive Long> fileIds = List.of();
 

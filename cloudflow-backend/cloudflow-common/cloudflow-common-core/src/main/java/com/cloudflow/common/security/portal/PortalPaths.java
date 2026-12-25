@@ -12,7 +12,7 @@ public final class PortalPaths {
     public static boolean publicEndpoint(String method, String path) {
         return path != null && ("POST".equals(method)
                 && path.matches("/portal/" + TENANT + "/(login|register|activate)")
-                || "GET".equals(method) && path.matches("/portal/" + TENANT + "/status"));
+                || "GET".equals(method) && path.matches("/portal/" + TENANT + "/(status|bootstrap)"));
     }
 
     public static boolean supported(String method, String path) {
@@ -33,12 +33,13 @@ public final class PortalPaths {
     }
 
     private static boolean ticketEndpoint(String method, String path) {
-        return "POST".equals(method) && "/portal/crm/ticket".equals(path)
+        return "POST".equals(method) && path != null && ("/portal/crm/ticket".equals(path)
+                    || path.matches("/portal/crm/ticket/[1-9][0-9]{0,18}/(reply|confirm-close)"))
                 || "GET".equals(method) && path != null && (path.matches("/portal/crm/ticket/(list|[1-9][0-9]{0,18})")
                     || path.matches("/portal/crm/ticket/submission/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"));
     }
 
     public static String publicGroup(String path) {
-        return path.endsWith("/login") ? "login" : path.endsWith("/status") ? "status" : "activate";
+        return path.endsWith("/login") ? "login" : (path.endsWith("/status") || path.endsWith("/bootstrap")) ? "status" : "activate";
     }
 }

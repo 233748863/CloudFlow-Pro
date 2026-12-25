@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.common.log.mapper.SysLogMapper">
+
+    <sql id="Base_Column_List">
+        log_id, tenant_id, trace_id, service_name, request_method, request_url, duration_ms,
+        result_code, client_ip, slow_flag, log_type, title, service_id, remote_addr,
+        user_agent, request_uri, method, params, time, exception, create_by, create_time
+    </sql>
+
+    <select id="selectOperationLogPage" resultType="com.cloudflow.common.log.domain.SysLogEntity">
+        SELECT <include refid="Base_Column_List" />
+        FROM sys_log
+        <where>
+            <if test="title != null and title != ''">
+                AND title LIKE CONCAT('%', #{title}, '%')
+            </if>
+            <if test="createBy != null and createBy != ''">
+                AND create_by LIKE CONCAT('%', #{createBy}, '%')
+            </if>
+            <if test="logType != null and logType != ''">
+                AND log_type = #{logType}
+            </if>
+            <if test="requestUri != null and requestUri != ''">
+                AND (request_uri LIKE CONCAT('%', #{requestUri}, '%') OR request_url LIKE CONCAT('%', #{requestUri}, '%'))
+            </if>
+            <if test="startTime != null">
+                AND create_time &gt;= #{startTime}
+            </if>
+            <if test="endTime != null">
+                AND create_time &lt;= #{endTime}
+            </if>
+        </where>
+        ORDER BY create_time DESC, log_id DESC
+    </select>
+
+    <select id="selectOperationLogTrend" resultType="com.cloudflow.common.log.domain.LogTrendAggregate">
+        SELECT DATE_FORMAT(create_time, '%Y-%m-%d') AS date,
+               SUM(CASE WHEN log_type = '9' THEN 0 ELSE 1 END) AS success,
+               SUM(CASE WHEN log_type = '9' THEN 1 ELSE 0 END) AS fail
+        FROM sys_log
+        WHERE create_time &gt;= #{startTime}
+        GROUP BY DATE_FORMAT(create_time, '%Y-%m-%d')
+        ORDER BY date ASC
+    </select>
+
+    <select id="selectByTraceIdPage" resultType="com.cloudflow.common.log.domain.SysLogEntity">
+        SELECT <include refid="Base_Column_List" />
+        FROM sys_log
+        WHERE tenant_id = #{tenantId}
+          AND trace_id = #{traceId}
+        ORDER BY create_time ASC, log_id ASC
+    </select>
+
+</mapper>

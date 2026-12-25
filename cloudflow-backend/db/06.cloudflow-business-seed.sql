@@ -300,14 +300,10 @@ DELETE FROM cloud_flow_db.oa_seal WHERE seal_id BETWEEN 9000 AND 9999;
 DELETE FROM cloud_flow_db.oa_license WHERE license_id BETWEEN 9000 AND 9999;
 
 DELETE FROM cloud_flow_db.wf_process_category
-WHERE category_id IN (1, 2, 3, 4, 5, 10, 11, 12, 13, 14, 20, 21, 22, 30, 31, 32);
+WHERE category_id IN (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 20, 21, 22, 30, 31, 32);
 
 DELETE FROM cloud_flow_db.wf_template
 WHERE id LIKE 'tpl-%';
-
-DELETE FROM cloud_flow_db.wf_template_category
-WHERE id LIKE 'cat-%'
-  AND tenant_id IS NULL;
 
 DELETE FROM cloud_flow_db.wf_task_read
 WHERE task_id LIKE 'test_task_%'
@@ -557,9 +553,6 @@ WHERE project_id BETWEEN 9301 AND 9399
    OR project_no IN ('PRJ202605080001', 'PRJ202605080002')
    OR contract_id IN (9201, 9202);
 
-DELETE FROM cloud_flow_db.crm_follow_up
-WHERE follow_up_id BETWEEN 8801 AND 8899;
-
 DELETE FROM cloud_flow_db.crm_contact
 WHERE contact_id BETWEEN 8801 AND 8899;
 
@@ -591,6 +584,9 @@ WHERE rule_id BETWEEN 8901 AND 8919;
 DELETE FROM cloud_flow_db.crm_sales_target
 WHERE sales_target_id BETWEEN 8901 AND 8919
    OR target_no IN ('MB202605080001', 'MB202605080002', 'MB202605080003', 'MB202605080004');
+
+DELETE FROM cloud_flow_db.crm_price_book_entry
+WHERE entry_id BETWEEN 8901 AND 8919;
 
 DELETE FROM cloud_flow_db.crm_price_book
 WHERE price_book_id BETWEEN 8901 AND 8919
@@ -632,11 +628,11 @@ WHERE invoice_id BETWEEN 8801 AND 8899
 
 -- 1. 初始化租户
 INSERT IGNORE INTO cloud_flow_db.sys_tenant (tenant_id, tenant_code, tenant_name, status, user_limit, storage_limit, storage_used, deleted, expire_time, create_time)
-VALUES (100000, 'xinyuan', '默认租户', '0', 100, 10240, 0, '0', DATE_ADD(NOW(), INTERVAL 1 YEAR), NOW());
+VALUES (100000, 'xinyuan', '星源云流数字科技有限公司', '0', 100, 10240, 0, '0', DATE_ADD(NOW(), INTERVAL 1 YEAR), NOW());
 
 -- 2. 初始化部门数据
 INSERT IGNORE INTO cloud_flow_db.sys_dept (dept_id, tenant_id, parent_id, ancestors, dept_name, order_num, leader_user_id, phone, email, status, deleted, create_by, create_time, update_by, update_time) VALUES
-(100, 100000, 0, '0', 'CloudFlow 科技', 0, 1, '15888888888', 'admin@cloudflow.com', '0', '0', 'admin', NOW(), '', null);
+(100, 100000, 0, '0', '星源云流数字科技有限公司', 0, 1, '15888888888', 'admin@cloudflow.com', '0', '0', 'admin', NOW(), '', null);
 
 INSERT IGNORE INTO cloud_flow_db.sys_dept (dept_id, tenant_id, parent_id, ancestors, dept_name, order_num, leader_user_id, phone, email, status, deleted, create_by, create_time, update_by, update_time) VALUES
 (101, 100000, 100, '0,100', '研发部', 1, 2, '15888888888', 'zhang_san@cloudflow.com', '0', '0', 'admin', NOW(), '', null);
@@ -757,9 +753,9 @@ INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_
 -- ═══════════════════════════════════════════════════
 
 -- 工作台 (parent_id=1)
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(100, '仪表盘',     1, 1, '/',                    'pages/Dashboard',              NULL, 0, 0, 'C', '0', '0', 'oa:workplace:view',       'LayoutDashboard', 'admin', NOW(), '', null, '仪表盘');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(100, '仪表盘',     1, 1, '/dashboard',                    'pages/workplace/WorkplacePage',              NULL, 0, 0, 'C', '0', '0', 'oa:workplace:view',       'LayoutDashboard', 'admin', NOW(), '', null, '仪表盘');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(101, '我的日程',   1, 2, '/schedule',            'pages/SchedulePage',           NULL, 0, 0, 'C', '0', '0', 'oa:schedule:list',        'Calendar',        'admin', NOW(), '', null, '我的日程');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(101, '我的日程',   1, 2, '/schedule',            'pages/oa/schedule/ScheduleCalendarPage',           NULL, 0, 0, 'C', '0', '0', 'oa:schedule:list',        'Calendar',        'admin', NOW(), '', null, '我的日程');
 
 -- 办公协同 (parent_id=2)
 INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(202, '日常办公',   2, 1, '/collaboration',       NULL, NULL, 0, 0, 'M', '0', '0', '', 'BriefcaseBusiness', 'admin', NOW(), '', null, '会议、公告、通讯录与知识库分组');
@@ -770,58 +766,66 @@ INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_
 
 INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(277, '项目合同',   2, 4, '/projects-contracts',  NULL, NULL, 0, 0, 'M', '0', '0', '', 'FolderKanban',    'admin', NOW(), '', null, '项目、合同与阈值分组');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(200, '会议室',     202, 1, '/meeting-room',        'pages/MeetingRoomPage',        NULL, 0, 0, 'C', '0', '0', 'oa:meeting-room:list',  'Monitor',         'admin', NOW(), '', null, '会议室管理');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(200, '会议室',     202, 1, '/meeting-room',        'pages/oa/meeting/MeetingCenterPage',        NULL, 0, 0, 'C', '0', '0', 'oa:meeting-room:list',  'Monitor',         'admin', NOW(), '', null, '会议室管理');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(201, '公告中心',   202, 2, '/announcement',        'pages/AnnouncementPage',       NULL, 0, 0, 'C', '0', '0', 'oa:announcement:list', 'Megaphone',       'admin', NOW(), '', null, '公告中心');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(201, '公告中心',   202, 2, '/announcement',        'pages/workplace/MessageInboxPage',       NULL, 0, 0, 'C', '0', '0', 'oa:announcement:list', 'Megaphone',       'admin', NOW(), '', null, '公告中心');
 
 -- 流程中心 (parent_id=3)
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(300, '发起流程',   3, 1, '/workplace',           'pages/Workplace',              NULL, 0, 0, 'C', '0', '0', 'workflow:process:start',             'PlayCircle',      'admin', NOW(), '', null, '发起流程');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(300, '发起申请',   3, 1, '/workflow/launch',     'pages/workflow/LaunchCatalogPage', NULL, 0, 0, 'C', '0', '0', 'workflow:process:start',         'PlayCircle',      'admin', NOW(), '', null, '流程发起申请大厅');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(301, '我的申请',   3, 2, '/my-apps',             'pages/TaskListPage',           NULL, 0, 0, 'C', '0', '0', 'workflow:process:mine',            'FileText',        'admin', NOW(), '', null, '我的申请');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(301, '我的申请',   3, 2, '/workflow/tasks',      'pages/workflow/ApprovalCenterPage', 'tab=INITIATED', 0, 0, 'C', '1', '1', 'workflow:process:mine', 'FileText', 'admin', NOW(), '', null, '已收口至审批中心');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(302, '审批待办',   3, 3, '/tasks',               'pages/TaskListPage',           NULL, 0, 0, 'C', '0', '0', 'workflow:task:todo',             'CheckCircle2',    'admin', NOW(), '', null, '审批待办');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(302, '审批中心',   3, 2, '/workflow/tasks',      'pages/workflow/ApprovalCenterPage', NULL, 0, 0, 'C', '0', '0', 'workflow:task:list',             'CheckCircle2',    'admin', NOW(), '', null, '待办/已办/我发起的/抄送/草稿与代理审批中心');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(303, '抄送我的',   3, 4, '/my-copies',           'pages/CopyListPage',           NULL, 0, 0, 'C', '0', '0', 'workflow:copy:list',         'MailOpen',        'admin', NOW(), '', null, '抄送我的');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(303, '抄送我的',   3, 4, '/workflow/tasks',      'pages/workflow/ApprovalCenterPage', 'tab=CC', 0, 0, 'C', '1', '1', 'workflow:copy:list',         'MailOpen',        'admin', NOW(), '', null, '已收口至审批中心');
 
 -- 流程管理 (parent_id=4)
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(400, '流程设计',   4, 1, '/workflow',            'pages/WorkflowDesign',         NULL, 0, 0, 'C', '0', '0', 'workflow:definition:list',   'GitMerge',        'admin', NOW(), '', null, '流程设计');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(400, '流程设计器', 4, 2, '/workflow/designer',   'pages/workflow/ProcessDesignerPage', NULL, 0, 0, 'C', '0', '0', 'workflow:definition:list',   'GitMerge',        'admin', NOW(), '', null, '一体化流程画布与字段权限仿真设计器');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(401, '流程监控',   4, 2, '/workflow/monitor',    'pages/WorkflowMonitor',        NULL, 0, 0, 'C', '0', '0', 'workflow:monitor:list',      'Monitor',         'admin', NOW(), '', null, '流程监控');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(401, '流程监控',   4, 4, '/workflow/monitor',    'pages/workflow/WorkflowMonitorPage', NULL, 0, 0, 'C', '0', '0', 'workflow:monitor:list',      'Monitor',         'admin', NOW(), '', null, '运行大盘/实例检索/超时异常告警与效能分析');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(402, '发布管理',   4, 3, '/workflow/deploy',     'pages/DeployManagement',       NULL, 0, 0, 'C', '0', '0', 'workflow:deploy:list',       'Rocket',          'admin', NOW(), '', null, '发布管理');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(402, '发布管理',   4, 9, '/workflow/definitions','pages/workflow/ProcessManagePage', NULL, 0, 0, 'C', '1', '1', 'workflow:deploy:list',       'Rocket',          'admin', NOW(), '', null, '已收口至流程定义与治理');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(403, '表单设计',   4, 4, '/forms',              'pages/FormDesign',             NULL, 0, 0, 'C', '0', '0', 'workflow:form:list',         'FormInput',       'admin', NOW(), '', null, '表单设计');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(403, '低代码表单', 4, 3, '/workflow/forms',      'pages/workflow/FormManagePage', NULL, 0, 0, 'C', '0', '0', 'workflow:form:list',         'FormInput',       'admin', NOW(), '', null, '低代码表单管理与设计器');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(404, '批量编辑',   4, 5, '/workflow/management', 'pages/admin/ProcessManagement', NULL, 0, 0, 'C', '0', '0', 'workflow:definition:list',   'Settings',        'admin', NOW(), '', null, '流程批量管理（分类、标签）');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(404, '流程治理',   4, 1, '/workflow/definitions','pages/workflow/ProcessManagePage', NULL, 0, 0, 'C', '0', '0', 'workflow:definition:list',   'Settings',        'admin', NOW(), '', null, '流程定义、分类树、版本回滚与热迁移治理');
+
+UPDATE cloud_flow_db.sys_menu
+SET menu_name = '流程设计器', path = '/workflow/designer', component = 'pages/workflow/ProcessDesignerPage', update_by = 'admin', update_time = NOW()
+WHERE menu_id = 400;
+
+UPDATE cloud_flow_db.sys_menu
+SET menu_name = '流程治理', path = '/workflow/definitions', component = 'pages/workflow/ProcessManagePage', update_by = 'admin', update_time = NOW()
+WHERE menu_id = 404;
 
 -- 行政管理 (parent_id=5)
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(500, '组织架构',   5, 1, '/users',              'pages/OrgStructurePage',       NULL, 0, 0, 'C', '0', '0', 'system:dept:list',       'Users',           'admin', NOW(), '', null, '组织架构');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(500, '组织架构',   5, 1, '/system/users',              'pages/system/organization/OrganizationUsersPage',       NULL, 0, 0, 'C', '0', '0', 'system:dept:list',       'Users',           'admin', NOW(), '', null, '组织架构');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(501, '资产管理',   5, 2, '/admin/asset',        'pages/admin/asset/AssetList',  NULL, 0, 0, 'C', '0', '0', 'oa:asset:list',           'Package',         'admin', NOW(), '', null, '资产管理');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(501, '资产管理',   5, 2, '/admin/asset',        'pages/oa/asset/AssetWorkspacePage',  NULL, 0, 0, 'C', '0', '0', 'oa:asset:list',           'Package',         'admin', NOW(), '', null, '资产管理');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(502, '车辆管理',   5, 3, '/admin/vehicle/list', 'pages/admin/vehicle/VehicleList', NULL, 0, 0, 'C', '0', '0', 'oa:vehicle:list',      'Car',             'admin', NOW(), '', null, '车辆管理');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(502, '车辆管理',   5, 3, '/admin/vehicle/list', 'pages/oa/vehicle/VehicleCenterPage', NULL, 0, 0, 'C', '0', '0', 'oa:vehicle:list',      'Car',             'admin', NOW(), '', null, '车辆管理');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(503, '用车申请',   5, 4, '/admin/vehicle/booking', 'pages/admin/vehicle/VehicleBooking', NULL, 0, 0, 'C', '0', '0', 'oa:vehicle:booking', 'Car',          'admin', NOW(), '', null, '用车申请');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(503, '用车申请',   5, 4, '/admin/vehicle/booking', 'pages/oa/vehicle/VehicleCenterPage', NULL, 0, 0, 'C', '1', '0', 'oa:vehicle:booking', 'Car',          'admin', NOW(), '', null, '用车申请');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(504, '用车记录',   5, 5, '/admin/vehicle/usage', 'pages/admin/vehicle/VehicleUsageList', NULL, 0, 0, 'C', '0', '0', 'oa:vehicle:usage',   'Car',             'admin', NOW(), '', null, '用车记录');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(504, '用车记录',   5, 5, '/admin/vehicle/usage', 'pages/oa/vehicle/VehicleCenterPage', NULL, 0, 0, 'C', '1', '0', 'oa:vehicle:usage',   'Car',             'admin', NOW(), '', null, '用车记录');
 
 
 UPDATE cloud_flow_db.sys_menu
-SET menu_name = '车辆管理', parent_id = 5, order_num = 3, path = '/admin/vehicle/list', component = 'pages/admin/vehicle/VehicleList', query = NULL, menu_type = 'C', visible = '0', status = '0', perms = 'oa:vehicle:list', icon = 'Car', update_by = 'admin', update_time = NOW(), remark = '车辆管理'
+SET menu_name = '车辆中心', parent_id = 5, order_num = 3, path = '/admin/vehicle/list', component = 'pages/oa/vehicle/VehicleCenterPage', query = NULL, menu_type = 'C', visible = '0', status = '0', perms = 'oa:vehicle:list', icon = 'Car', update_by = 'admin', update_time = NOW(), remark = '车辆管理'
 WHERE menu_id = 502;
 
 UPDATE cloud_flow_db.sys_menu
-SET menu_name = '用车申请', parent_id = 5, order_num = 4, path = '/admin/vehicle/booking', component = 'pages/admin/vehicle/VehicleBooking', query = NULL, menu_type = 'C', visible = '0', status = '0', perms = 'oa:vehicle:booking', icon = 'Car', update_by = 'admin', update_time = NOW(), remark = '用车申请'
+SET menu_name = '用车申请', parent_id = 5, order_num = 4, path = '/admin/vehicle/booking', component = 'pages/oa/vehicle/VehicleCenterPage', query = NULL, menu_type = 'C', visible = '1', status = '0', perms = 'oa:vehicle:booking', icon = 'Car', update_by = 'admin', update_time = NOW(), remark = '用车申请'
 WHERE menu_id = 503;
 
 UPDATE cloud_flow_db.sys_menu
-SET menu_name = '用车记录', parent_id = 5, order_num = 5, path = '/admin/vehicle/usage', component = 'pages/admin/vehicle/VehicleUsageList', query = NULL, menu_type = 'C', visible = '0', status = '0', perms = 'oa:vehicle:usage', icon = 'Car', update_by = 'admin', update_time = NOW(), remark = '用车记录'
+SET menu_name = '用车记录', parent_id = 5, order_num = 5, path = '/admin/vehicle/usage', component = 'pages/oa/vehicle/VehicleCenterPage', query = NULL, menu_type = 'C', visible = '1', status = '0', perms = 'oa:vehicle:usage', icon = 'Car', update_by = 'admin', update_time = NOW(), remark = '用车记录'
 WHERE menu_id = 504;
 
 -- 系统管理 (parent_id=6)
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(600, '用户管理',   6, 1, '/system/users',       'pages/system/UserList',        NULL, 0, 0, 'C', '0', '0', 'system:user:list',           'Users',           'admin', NOW(), '', null, '用户管理');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(600, '用户管理',   6, 1, '/system/users',       'pages/system/organization/OrganizationUsersPage',        NULL, 0, 0, 'C', '0', '0', 'system:user:list',           'Users',           'admin', NOW(), '', null, '用户管理');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(601, '角色管理',   6, 2, '/system/roles',       'pages/system/RoleList',        NULL, 0, 0, 'C', '0', '0', 'system:role:list',           'ShieldCheck',     'admin', NOW(), '', null, '角色管理');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(601, '角色管理',   6, 2, '/system/roles',       'pages/system/access/RolePermissionPage',        NULL, 0, 0, 'C', '0', '0', 'system:role:list',           'ShieldCheck',     'admin', NOW(), '', null, '角色管理');
 
 INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(618, '角色查询',   601, 1, '',                   NULL,                             NULL, 0, 0, 'F', '0', '0', 'system:role:query',          '#',               'admin', NOW(), '', null, '角色查询权限');
 
@@ -831,41 +835,40 @@ INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_
 
 INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(621, '角色删除',   601, 4, '',                   NULL,                             NULL, 0, 0, 'F', '0', '0', 'system:role:remove',         '#',               'admin', NOW(), '', null, '角色删除权限');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(602, '菜单管理',   6, 3, '/system/menus',       'pages/system/MenuList',        NULL, 0, 0, 'C', '0', '0', 'system:menu:list',           'LayoutDashboard', 'admin', NOW(), '', null, '菜单管理');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(602, '菜单管理',   6, 3, '/system/menus',       'pages/system/access/MenuManagePage',        NULL, 0, 0, 'C', '0', '0', 'system:menu:list',           'LayoutDashboard', 'admin', NOW(), '', null, '菜单管理');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(603, '文件管理',   6, 4, '/system/files',       'pages/system/FileList',        NULL, 0, 0, 'C', '0', '0', 'system:file:list',           'FileArchive',     'admin', NOW(), '', null, '文件管理');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(603, '文件管理',   6, 4, '/system/file',       'pages/system/storage/FileManagePage',        NULL, 0, 0, 'C', '0', '0', 'system:file:list',           'FileArchive',     'admin', NOW(), '', null, '文件管理');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(604, '流程代码生成', 6, 5, '/code',               'pages/CodeGeneration',         NULL, 0, 0, 'C', '0', '0', 'system:code:list',           'Code',            'admin', NOW(), '', null, '读已发布流程定义生成 Java/SQL（与 1330 表结构代码生成是两回事）');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(605, '租户管理',   6, 6, '/system/tenant',      'pages/system/TenantList',      NULL, 0, 0, 'C', '0', '0', 'system:tenant:list',         'Building2',       'admin', NOW(), '', null, '租户管理');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(605, '租户管理',   6, 6, '/system/tenant',      'pages/system/tenant/TenantManagePage',      NULL, 0, 0, 'C', '0', '0', 'system:tenant:list',         'Building2',       'admin', NOW(), '', null, '租户管理');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(606, '操作日志',   6, 7, '/system/log',         'pages/system/OperationLogPage', NULL, 0, 0, 'C', '0', '0', 'system:log:list',           'ScrollText',      'admin', NOW(), '', null, '操作日志');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(606, '操作日志',   6, 7, '/system/log/operation',         'pages/system/security/LogAuditCenterPage', NULL, 0, 0, 'C', '0', '0', 'system:log:list',           'ScrollText',      'admin', NOW(), '', null, '操作日志');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(607, '审计日志',   6, 8, '/system/audit-log',   'pages/system/AuditLogPage',    NULL, 0, 0, 'C', '0', '0', 'system:audit:list',          'ClipboardList',   'admin', NOW(), '', null, '审计日志');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(607, '审计日志',   6, 8, '/system/log/audit',   'pages/system/security/LogAuditCenterPage',    NULL, 0, 0, 'C', '0', '0', 'system:audit:list',          'ClipboardList',   'admin', NOW(), '', null, '审计日志');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(608, '岗位管理',   6, 9, '/system/post',        'pages/system/PostList',        NULL, 0, 0, 'C', '0', '0', 'system:post:list',           'Landmark',        'admin', NOW(), '', null, '岗位管理');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(608, '岗位管理',   6, 9, '/system/post',        'pages/system/organization/OrganizationUsersPage',        NULL, 0, 0, 'C', '0', '0', 'system:post:list',           'Landmark',        'admin', NOW(), '', null, '岗位管理');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(609, '参数配置',   6, 10, '/system/config',     'pages/system/ConfigList',      NULL, 0, 0, 'C', '0', '0', 'system:config:list',         'SlidersHorizontal','admin', NOW(), '', null, '参数配置');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(609, '参数配置',   6, 10, '/system/config',     'pages/system/config/ParamConfigPage',      NULL, 0, 0, 'C', '0', '0', 'system:config:list',         'SlidersHorizontal','admin', NOW(), '', null, '参数配置');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(610, '缓存监控',   6, 11, '/system/cache',      'pages/system/CacheMonitor',    NULL, 0, 0, 'C', '0', '0', 'system:cache:list',          'DatabaseZap',     'admin', NOW(), '', null, '缓存监控');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(610, '缓存监控',   6, 11, '/system/cache',      'pages/system/security/ObservabilityPage',    NULL, 0, 0, 'C', '0', '0', 'system:cache:list',          'DatabaseZap',     'admin', NOW(), '', null, '缓存监控');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(611, '字典管理',   6, 12, '/system/dict',       'pages/admin/DictPage',         NULL, 0, 0, 'C', '0', '0', 'system:dict:list',           'BookOpen',        'admin', NOW(), '', null, '字典管理');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(611, '字典管理',   6, 12, '/system/dict',       'pages/system/config/DictManagePage',         NULL, 0, 0, 'C', '0', '0', 'system:dict:list',           'BookOpen',        'admin', NOW(), '', null, '字典管理');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(612, '流程分类',   4, 6, '/workflow/category',  'pages/admin/ProcessCategoryPage', NULL, 0, 0, 'C', '0', '0', 'workflow:category:list',  'FolderTree',      'admin', NOW(), '', null, '流程分类管理');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(612, '流程分类',   4, 6, '/workflow/definitions','pages/workflow/ProcessManagePage', NULL, 0, 0, 'C', '1', '1', 'workflow:category:list',  'FolderTree',      'admin', NOW(), '', null, '已收口至流程治理分类树');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(613, '模板库',     3, 5, '/templates',          'pages/TemplateLibrary',        NULL, 0, 0, 'C', '0', '0', 'workflow:template:list',  'Sparkles',        'admin', NOW(), '', null, '流程模板库');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(613, '模板市场',   3, 3, '/workflow/templates', 'pages/workflow/TemplateMarketPage', NULL, 0, 0, 'C', '0', '0', 'workflow:template:list',  'Sparkles',        'admin', NOW(), '', null, '流程模板市场与维护');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(614, '流程导入',   4, 7, '/workflow/import',    'pages/admin/WorkflowImport',   NULL, 0, 0, 'C', '0', '0', 'workflow:import:manage',  'Upload',          'admin', NOW(), '', null, '流程导入');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(614, '流程导入',   4, 7, '/workflow/definitions','pages/workflow/ProcessManagePage', NULL, 0, 0, 'C', '1', '1', 'workflow:import:manage',  'Upload',          'admin', NOW(), '', null, '已收口至流程治理导入导出');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(615, '归档管理',   4, 8, '/workflow/archived',  'pages/admin/ArchivedWorkflows', NULL, 0, 0, 'C', '0', '0', NULL,                      'Archive',         'admin', NOW(), '', null, '归档流程管理');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(615, '归档管理',   4, 8, '/workflow/definitions','pages/workflow/ProcessManagePage', NULL, 0, 0, 'C', '1', '1', NULL,                      'Archive',         'admin', NOW(), '', null, '已收口至流程治理归档抽屉');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(616, '登录日志',   6, 13, '/system/login-log',   'pages/system/LoginLogPage',     NULL, 0, 0, 'C', '0', '0', 'system:login-log:list',    'LogIn',           'admin', NOW(), '', null, '登录日志');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(616, '登录日志',   6, 13, '/system/log/login',   'pages/system/security/LogAuditCenterPage',     NULL, 0, 0, 'C', '0', '0', 'system:login-log:list',    'LogIn',           'admin', NOW(), '', null, '登录日志');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(617, '在线用户',   6, 14, '/system/online',      'pages/system/OnlineUserPage',   NULL, 0, 0, 'C', '0', '0', 'system:online:list',       'Monitor',         'admin', NOW(), '', null, '在线用户管理');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(617, '在线用户',   6, 14, '/system/online',      'pages/system/security/AccessControlPage',   NULL, 0, 0, 'C', '0', '0', 'system:online:list',       'Monitor',         'admin', NOW(), '', null, '在线用户管理');
 
 INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(622, '强制下线',   617, 1, '',                   NULL,                             NULL, 0, 0, 'F', '0', '0', 'system:online:forceLogout', '#',              'admin', NOW(), '', null, '在线用户强制下线权限');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(630, '规则中心',   6, 15, '/system/rules',       'pages/system/BusinessRulePage', NULL, 0, 0, 'C', '0', '0', 'system:rule:list',         'ListChecks',      'admin', NOW(), '', null, '业务规则阈值配置');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(630, '规则中心',   6, 15, '/system/rules',       'pages/system/config/BusinessRulePage', NULL, 0, 0, 'C', '0', '0', 'system:rule:list',         'ListChecks',      'admin', NOW(), '', null, '业务规则阈值配置');
 
 INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(631, '规则编辑',   630, 1, '',                   NULL,                             NULL, 0, 0, 'F', '0', '0', 'system:rule:edit',         '#',               'admin', NOW(), '', null, '业务规则编辑权限');
 
@@ -875,9 +878,9 @@ INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_
 
 INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(634, '规则回滚',   630, 4, '',                   NULL,                             NULL, 0, 0, 'F', '0', '0', 'system:rule:rollback',     '#',               'admin', NOW(), '', null, '业务规则回滚权限');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(635, '审计台账',   6, 16, '/system/audit-events','pages/system/AuditEventPage',     NULL, 0, 0, 'C', '0', '0', 'system:audit:events',      'FileClock',       'admin', NOW(), '', null, 'OA业务审计台账');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(635, '审计台账',   6, 16, '/system/logs','pages/system/security/LogAuditCenterPage',     NULL, 0, 0, 'C', '0', '0', 'system:audit:events',      'FileClock',       'admin', NOW(), '', null, 'OA业务审计台账');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(640, 'API限流',     6, 17, '/system/api-ratelimit','pages/system/ApiRateLimitPage',  NULL, 0, 0, 'C', '0', '0', 'system:apiRateLimit:list', 'GaugeCircle',     'admin', NOW(), '', null, 'API动态限流规则');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(640, 'API限流',     6, 17, '/system/api-ratelimit','pages/system/security/AccessControlPage',  NULL, 0, 0, 'C', '0', '0', 'system:apiRateLimit:list', 'GaugeCircle',     'admin', NOW(), '', null, 'API动态限流规则');
 
 INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(641, '限流新增',   640, 1, '',                   NULL,                             NULL, 0, 0, 'F', '0', '0', 'system:apiRateLimit:add',    '#',               'admin', NOW(), '', null, 'API限流规则新增');
 
@@ -899,27 +902,27 @@ INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_
 -- 办公协同(parent_id=2)扩展菜单：出差申请、通讯录
 
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(205, '出差申请',   203, 1, '/office/business-trip',     'pages/BusinessTripPage',       NULL, 0, 0, 'C', '0', '0', 'oa:trip:list',          'Plane',           'admin', NOW(), '', null, '出差申请');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(205, '出差申请',   203, 1, '/office/business-trip',     'pages/oa/finance/ExpensePaymentCenterPage',       NULL, 0, 0, 'C', '1', '0', 'oa:trip:list',          'Plane',           'admin', NOW(), '', null, '出差申请');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(206, '通讯录',     202, 3, '/office/contact',           'pages/ContactPage',            NULL, 0, 0, 'C', '0', '0', 'oa:contact:list',       'BookUser',        'admin', NOW(), '', null, '企业通讯录');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(206, '通讯录',     202, 3, '/office/contact',           'pages/oa/directory/EmployeeDirectoryPage',            NULL, 0, 0, 'C', '0', '0', 'oa:contact:list',       'BookUser',        'admin', NOW(), '', null, '企业通讯录');
 
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(208, '报销申请',   204, 1, '/expense/claim',            'pages/ExpenseClaimPage',       NULL, 0, 0, 'C', '0', '0', 'oa:expense:list',       'Receipt',         'admin', NOW(), '', null, '报销申请');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(208, '报销申请',   204, 1, '/expense/claim',            'pages/oa/finance/ExpensePaymentCenterPage',       NULL, 0, 0, 'C', '0', '0', 'oa:expense:list',       'Receipt',         'admin', NOW(), '', null, '报销申请');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(209, '付款申请',   204, 2, '/payment/request',          'pages/PaymentRequestPage',     NULL, 0, 0, 'C', '0', '0', 'oa:payment:list',       'WalletCards',     'admin', NOW(), '', null, '付款申请');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(209, '付款申请',   204, 2, '/payment/request',          'pages/oa/finance/ExpensePaymentCenterPage',     NULL, 0, 0, 'C', '1', '0', 'oa:payment:list',       'WalletCards',     'admin', NOW(), '', null, '付款申请');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(210, '知识库',     202, 4, '/office/knowledge',        'pages/KnowledgePage',          NULL, 0, 0, 'C', '0', '0', 'oa:knowledge:list',     'BookOpen',        'admin', NOW(), '', null, '制度文档知识库');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(210, '知识库',     202, 4, '/office/knowledge',        'pages/oa/knowledge/KnowledgeBasePage',          NULL, 0, 0, 'C', '0', '0', 'oa:knowledge:list',     'BookOpen',        'admin', NOW(), '', null, '制度文档知识库');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(211, '采购申请',   203, 2, '/office/purchase-request', 'pages/PurchaseRequestPage',   NULL, 0, 0, 'C', '0', '0', 'oa:purchase:list',      'ShoppingCart',    'admin', NOW(), '', null, '行政采购申请');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(211, '采购申请',   203, 2, '/office/purchase-request', 'pages/oa/procurement/ProcurementRfqPage',   NULL, 0, 0, 'C', '0', '0', 'oa:purchase:list',      'ShoppingCart',    'admin', NOW(), '', null, '行政采购申请');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(212, '用印申请',   203, 3, '/office/seal-application', 'pages/SealApplicationPage',   NULL, 0, 0, 'C', '0', '0', 'oa:seal:list',          'Stamp',           'admin', NOW(), '', null, '用印申请');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(212, '用印申请',   203, 3, '/office/seal-application', 'pages/oa/seal-license/SealLicenseCenterPage',   NULL, 0, 0, 'C', '1', '0', 'oa:seal:list',          'Stamp',           'admin', NOW(), '', null, '用印申请');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(213, '证照借用',   203, 4, '/office/license-borrow',   'pages/LicenseBorrowPage',     NULL, 0, 0, 'C', '0', '0', 'oa:license:list',       'BadgeCheck',      'admin', NOW(), '', null, '证照借用申请');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(214, '项目管理',   277, 1, '/office/project',          'pages/ProjectManagementPage', NULL, 0, 0, 'C', '0', '0', 'oa:project:list',       'FolderKanban',    'admin', NOW(), '', null, '项目立项、里程碑与甘特图');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(215, '预算管理',   204, 3, '/office/budget',           'pages/BudgetManagementPage',  NULL, 0, 0, 'C', '0', '0', 'oa:budget:list',        'Banknote',        'admin', NOW(), '', null, '部门与项目预算管理');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(216, '发票管理',   204, 4, '/office/invoice',          'pages/InvoiceManagementPage', NULL, 0, 0, 'C', '0', '0', 'oa:invoice:list',       'Receipt',         'admin', NOW(), '', null, '发票录入、外链与核销');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(213, '证照借用',   203, 4, '/office/license-borrow',   'pages/oa/seal-license/SealLicenseCenterPage',     NULL, 0, 0, 'C', '1', '0', 'oa:license:list',       'BadgeCheck',      'admin', NOW(), '', null, '证照借用申请');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(214, '项目管理',   277, 1, '/office/project',          'pages/oa/project/ProjectWorkspacePage', NULL, 0, 0, 'C', '0', '0', 'oa:project:list',       'FolderKanban',    'admin', NOW(), '', null, '项目立项、里程碑与甘特图');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(215, '预算管理',   204, 3, '/office/budget',           'pages/oa/finance/BudgetCenterPage',  NULL, 0, 0, 'C', '0', '0', 'oa:budget:list',        'Banknote',        'admin', NOW(), '', null, '部门与项目预算管理');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(216, '发票管理',   204, 4, '/office/invoice',          'pages/oa/finance/InvoiceCenterPage', NULL, 0, 0, 'C', '0', '0', 'oa:invoice:list',       'Receipt',         'admin', NOW(), '', null, '发票录入、外链与核销');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(217, '合同台账',   277, 2, '/office/contracts',        'pages/ContractPage',          NULL, 0, 0, 'C', '0', '0', 'oa:contract:list',      'FileSignature',   'admin', NOW(), '', null, '合同审批、用印与归档台账');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(217, '合同台账',   277, 2, '/office/contracts',        'pages/oa/contract/ContractCenterPage',          NULL, 0, 0, 'C', '0', '0', 'oa:contract:list',      'FileSignature',   'admin', NOW(), '', null, '合同审批、用印与归档台账');
 INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(218, '会议室新增',   200, 1, '', NULL, NULL, 0, 0, 'F', '0', '0', 'oa:meeting-room:add', '#', 'admin', NOW(), '', NULL, '新增会议室');
 INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(219, '会议室编辑',   200, 2, '', NULL, NULL, 0, 0, 'F', '0', '0', 'oa:meeting-room:edit', '#', 'admin', NOW(), '', NULL, '编辑会议室');
 INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(220, '会议室删除',   200, 3, '', NULL, NULL, 0, 0, 'F', '0', '0', 'oa:meeting-room:remove', '#', 'admin', NOW(), '', NULL, '删除会议室');
@@ -981,22 +984,22 @@ INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_
 INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(276, '合同绑定用印', 217, 6, '', NULL, NULL, 0, 0, 'F', '0', '0', 'oa:contract:link-seal', '#', 'admin', NOW(), '', NULL, '绑定合同用印');
 
 -- 行政管理(parent_id=5)扩展菜单：访客管理、值班排班、供应商、耗材
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(506, '访客管理',   5, 7, '/admin/visitor',            'pages/VisitorPage',            NULL, 0, 0, 'C', '0', '0', 'oa:visitor:list',        'UserCheck',       'admin', NOW(), '', null, '访客预约管理');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(506, '访客管理',   5, 7, '/admin/visitor',            'pages/oa/admin/VisitorManagePage',            NULL, 0, 0, 'C', '0', '0', 'oa:visitor:list',        'UserCheck',       'admin', NOW(), '', null, '访客预约管理');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(507, '值班排班',   5, 8, '/admin/duty-schedule',      'pages/DutySchedulePage',       NULL, 0, 0, 'C', '0', '0', 'oa:duty:list',           'CalendarClock',   'admin', NOW(), '', null, '值班排班管理');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(507, '值班排班',   5, 8, '/admin/duty-schedule',      'pages/oa/admin/DutyRosterPage',       NULL, 0, 0, 'C', '0', '0', 'oa:duty:list',           'CalendarClock',   'admin', NOW(), '', null, '值班排班管理');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(508, '供应商管理', 5, 9, '/admin/supplier',           'pages/admin/supplier/SupplierPage', NULL, 0, 0, 'C', '0', '0', 'oa:supplier:list', 'Handshake',       'admin', NOW(), '', null, '行政采购供应商管理');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(508, '供应商管理', 5, 9, '/admin/supplier',           'pages/oa/procurement/SupplierWorkspacePage', NULL, 0, 0, 'C', '0', '0', 'oa:supplier:list', 'Handshake',       'admin', NOW(), '', null, '行政采购供应商管理');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(509, '耗材管理',   5, 10, '/admin/consumable',         'pages/admin/consumable/ConsumablePage', NULL, 0, 0, 'C', '0', '0', 'oa:consumable:list', 'Package',       'admin', NOW(), '', null, '行政采购耗材目录与库存管理');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(509, '耗材管理',   5, 10, '/admin/consumable',         'pages/oa/consumable/ConsumableCenterPage', NULL, 0, 0, 'C', '0', '0', 'oa:consumable:list', 'Package',       'admin', NOW(), '', null, '行政采购耗材目录与库存管理');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(510, '印章台账',   5, 11, '/admin/seal',               'pages/admin/seal-license/SealListPage', NULL, 0, 0, 'C', '0', '0', 'oa:seal:list',       'Stamp',           'admin', NOW(), '', null, '印章台账管理');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(510, '印章台账',   5, 11, '/admin/seal',               'pages/oa/seal-license/SealLicenseCenterPage', NULL, 0, 0, 'C', '0', '0', 'oa:seal:list',       'Stamp',           'admin', NOW(), '', null, '印章台账管理');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(511, '证照台账',   5, 12, '/admin/license',            'pages/admin/seal-license/LicenseListPage', NULL, 0, 0, 'C', '0', '0', 'oa:license:list', 'BadgeCheck',      'admin', NOW(), '', null, '证照台账管理');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(511, '证照台账',   5, 12, '/admin/license',            'pages/oa/seal-license/SealLicenseCenterPage', NULL, 0, 0, 'C', '1', '0', 'oa:license:list', 'BadgeCheck',      'admin', NOW(), '', null, '证照台账管理');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(512, '借还管理',   5, 13, '/admin/borrow-management',  'pages/admin/seal-license/BorrowManagementPage', NULL, 0, 0, 'C', '0', '0', 'oa:borrow:list', 'RotateCcw',     'admin', NOW(), '', null, '用印证照借还管理');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(512, '借还管理',   5, 13, '/admin/borrow-management',  'pages/oa/seal-license/SealLicenseCenterPage', NULL, 0, 0, 'C', '1', '0', 'oa:borrow:list', 'RotateCcw',     'admin', NOW(), '', null, '用印证照借还管理');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(513, '风险中心',   5, 14, '/admin/risk-alerts',        'pages/admin/RiskAlertPage',    NULL, 0, 0, 'C', '0', '0', 'oa:risk:list',          'ShieldAlert',     'admin', NOW(), '', null, '合同、审批与用印风险中心');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(514, '项目WBS',    5, 15, '/admin/project-wbs',       'pages/ProjectManagementPage', NULL, 0, 0, 'C', '0', '0', 'oa:project:wbs',         'GitBranch',       'admin', NOW(), '', null, '项目WBS任务管理');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(513, '风险中心',   5, 14, '/admin/risk-alerts',        'pages/oa/contract/ContractCenterPage',    NULL, 0, 0, 'C', '1', '0', 'oa:risk:list',          'ShieldAlert',     'admin', NOW(), '', null, '合同、审批与用印风险中心');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(514, '项目WBS',    5, 15, '/admin/project-wbs',       'pages/oa/project/ProjectWorkspacePage', NULL, 0, 0, 'C', '1', '0', 'oa:project:wbs',         'GitBranch',       'admin', NOW(), '', null, '项目WBS任务管理');
 INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(515, '资产新增',   501, 1, '', NULL, NULL, 0, 0, 'F', '0', '0', 'oa:asset:add', '#', 'admin', NOW(), '', NULL, '新增资产');
 INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(516, '资产编辑',   501, 2, '', NULL, NULL, 0, 0, 'F', '0', '0', 'oa:asset:edit', '#', 'admin', NOW(), '', NULL, '编辑资产');
 INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(517, '资产删除',   501, 3, '', NULL, NULL, 0, 0, 'F', '0', '0', 'oa:asset:remove', '#', 'admin', NOW(), '', NULL, '删除资产');
@@ -1070,19 +1073,19 @@ INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_
 INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(585, '证照借用提交', 213, 4, '', NULL, NULL, 0, 0, 'F', '0', '0', 'oa:license:submit', '#', 'admin', NOW(), '', NULL, '提交证照借用申请');
 INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(586, '证照借用取消', 213, 5, '', NULL, NULL, 0, 0, 'F', '0', '0', 'oa:license:cancel', '#', 'admin', NOW(), '', NULL, '取消证照借用申请');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(800, '客户管理',   8, 1, '/office/crm/customers',        'pages/CrmManagementPage',        NULL,              0, 0, 'C', '0', '0', 'crm:customer:list',         'Building2',       'admin', NOW(), '', null, '客户主数据与健康度');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(801, '商机管理',   8, 2, '/office/crm/opportunities',    'pages/CrmManagementPage',        NULL,              0, 0, 'C', '0', '0', 'crm:opportunity:list',      'Target',          'admin', NOW(), '', null, 'CRM商机推进');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(802, '报价管理',   8, 3, '/office/crm/quotes',           'pages/CrmManagementPage',        NULL,              0, 0, 'C', '0', '0', 'crm:quote:list',            'FileText',        'admin', NOW(), '', null, 'CRM报价与审批');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(803, '回款管理',   8, 4, '/office/crm/receivables',      'pages/CrmManagementPage',        NULL,              0, 0, 'C', '0', '0', 'crm:receivable:list',       'WalletCards',     'admin', NOW(), '', null, 'CRM回款计划与跟踪');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(804, '续约管理',   8, 5, '/office/crm/renewals',         'pages/CrmManagementPage',        NULL,              0, 0, 'C', '0', '0', 'crm:renewal:list',          'RefreshCcw',      'admin', NOW(), '', null, 'CRM续约评审');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(805, '服务工单',   8, 6, '/office/crm/tickets',          'pages/CrmManagementPage',        NULL,              0, 0, 'C', '0', '0', 'crm:ticket:list',           'LifeBuoy',        'admin', NOW(), '', null, 'CRM售后工单');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(806, '销售仪表盘', 8, 0, '/office/crm',                   'pages/CrmManagementPage',        NULL,              0, 0, 'C', '0', '0', 'crm:dashboard:view',        'Gauge',           'admin', NOW(), '', null, '销售业绩与经营协同总览');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(807, '线索池',     8, 7, '/office/crm/leads',             'pages/CrmLeadPage',              NULL, 0, 0, 'C', '0', '0', 'crm:lead:list',             'Sparkles',        'admin', NOW(), '', null, '线索录入、分派与转客户');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(808, '产品库',     8, 8, '/office/crm/products',          'pages/CrmProductPage',           NULL, 0, 0, 'C', '0', '0', 'crm:product:list',          'Boxes',           'admin', NOW(), '', null, 'CRM产品主数据');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(809, '价目表',     8, 9, '/office/crm/price-books',       'pages/CrmPriceBookPage',         NULL, 0, 0, 'C', '0', '0', 'crm:price-book:list',       'BookOpenText',    'admin', NOW(), '', null, 'CRM价目表与生效周期');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(810, '销售目标',   8, 10,'/office/crm/sales-targets',     'pages/CrmSalesTargetPage',       NULL, 0, 0, 'C', '0', '0', 'crm:sales-target:list',     'Goal',            'admin', NOW(), '', null, '部门/个人销售配额与完成率');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(811, '客户公海',   8, 11,'/office/crm/customer-pool',     'pages/CrmCustomerPoolPage',      NULL, 0, 0, 'C', '0', '0', 'crm:customer-pool:list',    'Anchor',          'admin', NOW(), '', null, '客户公海释放、抢单与指派');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(812, '分配规则',   8, 12,'/office/crm/assignment-rules',  'pages/CrmAssignmentRulePage',    NULL, 0, 0, 'C', '0', '0', 'crm:assignment-rule:list',  'ListOrdered',     'admin', NOW(), '', null, '客户分配与自动回收规则');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(800, '客户360与公海', 8, 3, '/crm/customers',               'pages/crm/CrmCustomerWorkspacePage',       NULL, 0, 0, 'C', '0', '0', 'crm:customer:list',         'Building2',       'admin', NOW(), '', null, '客户主数据、360工作台、公海池与分派规则');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(801, '商机与报价',   8, 4, '/crm/opportunities',           'pages/crm/CrmOpportunityQuotePage',        NULL, 0, 0, 'C', '0', '0', 'crm:opportunity:list',      'Target',          'admin', NOW(), '', null, 'CRM商机推进、销售阶段、团队分成与报价单');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(802, '报价管理',     8, 30, '/crm/opportunities',          'pages/crm/CrmOpportunityQuotePage',        NULL, 0, 0, 'C', '1', '0', 'crm:quote:list',            'FileText',        'admin', NOW(), '', null, '已并入商机与报价工作台');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(803, '回款续约与绩效', 8, 6, '/crm/receivables',           'pages/crm/CrmReceivablePerformancePage',   NULL, 0, 0, 'C', '0', '0', 'crm:receivable:list',       'WalletCards',     'admin', NOW(), '', null, '回款计划、水单认领、续约评审、销售目标与提成');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(804, '续约管理',     8, 31, '/crm/receivables',            'pages/crm/CrmReceivablePerformancePage',   NULL, 0, 0, 'C', '1', '0', 'crm:renewal:list',          'RefreshCcw',      'admin', NOW(), '', null, '已并入回款续约与绩效工作台');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(805, '互动与客服工单', 8, 7, '/crm/service',               'pages/crm/CrmActivityTicketPage',          NULL, 0, 0, 'C', '0', '0', 'crm:ticket:list',           'LifeBuoy',        'admin', NOW(), '', null, '客户活动、邮件归档、售后工单与SLA策略');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(806, '销售仪表盘',   8, 1, '/crm/dashboard',               'pages/crm/CrmDashboardPage',               NULL, 0, 0, 'C', '0', '0', 'crm:dashboard:view',        'Gauge',           'admin', NOW(), '', null, '销售业绩与经营协同总览');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(807, '线索与营销',   8, 2, '/crm/leads',                   'pages/crm/CrmMarketingLeadPage',           NULL, 0, 0, 'C', '0', '0', 'crm:lead:list',             'Sparkles',        'admin', NOW(), '', null, '线索池、批量导入、自动评分、营销活动与目标名单');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(808, '产品与价目表', 8, 5, '/crm/products',                'pages/crm/CrmProductPricePage',            NULL, 0, 0, 'C', '0', '0', 'crm:product:list',          'Boxes',           'admin', NOW(), '', null, 'CRM产品主数据、价目表与价格明细');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(809, '价目表',       8, 32, '/crm/products',               'pages/crm/CrmProductPricePage',            NULL, 0, 0, 'C', '1', '0', 'crm:price-book:list',       'BookOpenText',    'admin', NOW(), '', null, '已并入产品与价目表工作台');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(810, '销售目标',     8, 33, '/crm/receivables',            'pages/crm/CrmReceivablePerformancePage',   NULL, 0, 0, 'C', '1', '0', 'crm:sales-target:list',     'Goal',            'admin', NOW(), '', null, '已并入回款续约与绩效工作台');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(811, '客户公海',     8, 34, '/crm/customers',              'pages/crm/CrmCustomerWorkspacePage',       NULL, 0, 0, 'C', '1', '0', 'crm:customer-pool:list',    'Anchor',          'admin', NOW(), '', null, '已并入客户360与公海工作台');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(812, '分配规则',     8, 35, '/crm/customers',              'pages/crm/CrmCustomerWorkspacePage',       NULL, 0, 0, 'C', '1', '0', 'crm:assignment-rule:list',  'ListOrdered',     'admin', NOW(), '', null, '已并入客户360与公海工作台');
 INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(813, '客户新增',   800, 1, '', NULL, NULL, 0, 0, 'F', '0', '0', 'crm:customer:add', '#', 'admin', NOW(), '', null, '新增客户');
 INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(814, '客户编辑',   800, 2, '', NULL, NULL, 0, 0, 'F', '0', '0', 'crm:customer:edit', '#', 'admin', NOW(), '', null, '编辑客户');
 INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(815, '客户删除',   800, 3, '', NULL, NULL, 0, 0, 'F', '0', '0', 'crm:customer:remove', '#', 'admin', NOW(), '', null, '删除客户');
@@ -1154,9 +1157,9 @@ INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_
 INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(884, '交接关闭',   8, 21, '', NULL, NULL, 0, 0, 'F', '0', '0', 'crm:handover-task:close', '#', 'admin', NOW(), '', null, '关闭交接待办');
 
 -- 流程管理(parent_id=4)扩展菜单：Phase 2 监控告警功能（2026-02-22新增）
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(700, '告警管理',   4, 7, '/workflow/alerts',          'pages/AlertList',              NULL, 0, 0, 'C', '0', '0', 'workflow:alert:list',       'Bell',            'admin', NOW(), '', null, '查看和处理超时告警和异常告警');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(700, '告警管理',   4, 7, '/workflow/monitor',         'pages/workflow/WorkflowMonitorPage', 'tab=ALERTS', 0, 0, 'C', '1', '1', 'workflow:alert:list', 'Bell',      'admin', NOW(), '', null, '已收口至流程监控告警Tab');
 
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(701, '性能统计',   4, 8, '/workflow/performance',     'pages/PerformanceStats',       NULL, 0, 0, 'C', '0', '0', 'workflow:performance:view', 'BarChart3',       'admin', NOW(), '', null, '查看流程执行性能统计和趋势分析');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(701, '性能统计',   4, 8, '/workflow/monitor',         'pages/workflow/WorkflowMonitorPage', 'tab=PERFORMANCE', 0, 0, 'C', '1', '1', 'workflow:performance:view', 'BarChart3', 'admin', NOW(), '', null, '已收口至流程监控效能Tab');
 
 -- 7. 初始化岗位数据
 INSERT IGNORE INTO cloud_flow_db.sys_post (post_id, tenant_id, post_code, post_name, post_sort, status, create_by, create_time, update_by, update_time, remark) VALUES(1, 100000, 'ceo',      '董事长',     1, '0', 'admin', NOW(), '', null, '公司最高管理者');
@@ -1508,52 +1511,52 @@ INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_
 INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(727, '绩效管理',   7, 8, '/hr/performance',        'pages/hr/HrPerformancePage', NULL, 0, 0, 'C', '0', '0', 'hr:performance:list',     'Target',          'admin', NOW(), '', NULL, '绩效目标、结果与调薪');
 -- HR ESS（员工自助）菜单
 INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(728, '员工自助',       7,  9, '/hr/ess',                    'pages/hr/HrEssPortalPage',                NULL, 0, 0, 'C', '0', '0', 'hr:ess:view',             'IdCard',          'admin', NOW(), '', NULL, '员工自助门户');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(729, '我的工资条',     7, 10, '/hr/ess/slips',              'pages/hr/ess/HrEssSalarySlipPage',        NULL, 0, 0, 'C', '0', '0', 'hr:ess:slip:view',        'Wallet',          'admin', NOW(), '', NULL, '月度工资条查看与确认');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(730, '证明开具',       7, 11, '/hr/ess/certificates',       'pages/hr/ess/HrEssCertificatePage',       NULL, 0, 0, 'C', '0', '0', 'hr:ess:cert:apply',       'FileCheck2',      'admin', NOW(), '', NULL, '在职/收入/社保等证明开具');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(731, '个人信息',       7, 12, '/hr/ess/profile',            'pages/hr/ess/HrEssProfilePage',           NULL, 0, 0, 'C', '0', '0', 'hr:ess:profile:edit',     'UserCog',         'admin', NOW(), '', NULL, '银行卡、家庭成员、紧急联系人');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(732, '假期余额',       7, 13, '/hr/ess/leave-balance',      'pages/hr/ess/HrEssLeaveBalancePage',      NULL, 0, 0, 'C', '0', '0', 'hr:ess:leave:view',       'CalendarCheck2',  'admin', NOW(), '', NULL, '员工假期额度与申请历史');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(733, '社保公积金',     7, 14, '/hr/ess/benefit',            'pages/hr/ess/HrEssBenefitPage',           NULL, 0, 0, 'C', '0', '0', 'hr:ess:benefit:view',     'Landmark',        'admin', NOW(), '', NULL, '社保公积金月度明细');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(734, '电子合同',       7, 15, '/hr/ess/contract',           'pages/hr/ess/HrEssContractPage',          NULL, 0, 0, 'C', '0', '0', 'hr:ess:contract:sign',    'FileSignature',   'admin', NOW(), '', NULL, '员工劳动合同签署');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(729, '我的工资条',     7, 10, '/hr/ess',              'pages/hr/ess/HrEssSalarySlipPage',        NULL, 0, 0, 'C', '0', '0', 'hr:ess:slip:view',        'Wallet',          'admin', NOW(), '', NULL, '月度工资条查看与确认');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(730, '证明开具',       7, 11, '/hr/ess',       'pages/hr/ess/HrEssCertificatePage',       NULL, 0, 0, 'C', '0', '0', 'hr:ess:cert:apply',       'FileCheck2',      'admin', NOW(), '', NULL, '在职/收入/社保等证明开具');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(731, '个人信息',       7, 12, '/hr/ess',            'pages/hr/ess/HrEssProfilePage',           NULL, 0, 0, 'C', '0', '0', 'hr:ess:profile:edit',     'UserCog',         'admin', NOW(), '', NULL, '银行卡、家庭成员、紧急联系人');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(732, '假期余额',       7, 13, '/hr/ess',      'pages/hr/ess/HrEssLeaveBalancePage',      NULL, 0, 0, 'C', '0', '0', 'hr:ess:leave:view',       'CalendarCheck2',  'admin', NOW(), '', NULL, '员工假期额度与申请历史');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(733, '社保公积金',     7, 14, '/hr/ess',            'pages/hr/ess/HrEssBenefitPage',           NULL, 0, 0, 'C', '0', '0', 'hr:ess:benefit:view',     'Landmark',        'admin', NOW(), '', NULL, '社保公积金月度明细');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(734, '电子合同',       7, 15, '/hr/ess',           'pages/hr/ess/HrEssContractPage',          NULL, 0, 0, 'C', '0', '0', 'hr:ess:contract:sign',    'FileSignature',   'admin', NOW(), '', NULL, '员工劳动合同签署');
 -- HR 培训管理菜单
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(735, '培训计划',       7, 16, '/hr/training/plans',         'pages/hr/HrTrainingPlanPage',             NULL, 0, 0, 'C', '0', '0', 'hr:training:plan:list',   'ClipboardList',   'admin', NOW(), '', NULL, '年度/季度/部门/临时培训计划');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(736, '课程库',         7, 17, '/hr/training/courses',       'pages/hr/HrTrainingCoursePage',           NULL, 0, 0, 'C', '0', '0', 'hr:training:course:list', 'BookOpen',        'admin', NOW(), '', NULL, '课程、分类与讲师管理');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(737, '培训班次',       7, 18, '/hr/training/sessions',      'pages/hr/HrTrainingSessionPage',          NULL, 0, 0, 'C', '0', '0', 'hr:training:session:list','CalendarRange',   'admin', NOW(), '', NULL, '开班/签到/结业');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(738, '培训报名',       7, 19, '/hr/training/enrollments',   'pages/hr/HrTrainingEnrollmentPage',       NULL, 0, 0, 'C', '0', '0', 'hr:training:enroll:list', 'UserPlus',        'admin', NOW(), '', NULL, '员工报名与审批');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(739, '在线考试',       7, 20, '/hr/training/exams',         'pages/hr/HrTrainingExamPage',             NULL, 0, 0, 'C', '0', '0', 'hr:training:exam:list',   'GraduationCap',   'admin', NOW(), '', NULL, '题库、试卷与作答');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(740, '培训证书',       7, 21, '/hr/training/certificates',  'pages/hr/HrTrainingCertificatePage',      NULL, 0, 0, 'C', '0', '0', 'hr:training:cert:list',   'Award',           'admin', NOW(), '', NULL, '证书颁发与吊销');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(741, '培训档案',       7, 22, '/hr/training/archive',       'pages/hr/HrTrainingArchivePage',          NULL, 0, 0, 'C', '0', '0', 'hr:training:archive:view','History',         'admin', NOW(), '', NULL, '员工培训档案与学时');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(735, '培训计划',       7, 16, '/hr/training',         'pages/hr/HrTrainingPlanPage',             NULL, 0, 0, 'C', '0', '0', 'hr:training:plan:list',   'ClipboardList',   'admin', NOW(), '', NULL, '年度/季度/部门/临时培训计划');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(736, '课程库',         7, 17, '/hr/training',       'pages/hr/HrTrainingCoursePage',           NULL, 0, 0, 'C', '0', '0', 'hr:training:course:list', 'BookOpen',        'admin', NOW(), '', NULL, '课程、分类与讲师管理');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(737, '培训班次',       7, 18, '/hr/training',      'pages/hr/HrTrainingSessionPage',          NULL, 0, 0, 'C', '0', '0', 'hr:training:session:list','CalendarRange',   'admin', NOW(), '', NULL, '开班/签到/结业');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(738, '培训报名',       7, 19, '/hr/training',   'pages/hr/HrTrainingEnrollmentPage',       NULL, 0, 0, 'C', '0', '0', 'hr:training:enroll:list', 'UserPlus',        'admin', NOW(), '', NULL, '员工报名与审批');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(739, '在线考试',       7, 20, '/hr/training',         'pages/hr/HrTrainingExamPage',             NULL, 0, 0, 'C', '0', '0', 'hr:training:exam:list',   'GraduationCap',   'admin', NOW(), '', NULL, '题库、试卷与作答');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(740, '培训证书',       7, 21, '/hr/training',  'pages/hr/HrTrainingCertificatePage',      NULL, 0, 0, 'C', '0', '0', 'hr:training:cert:list',   'Award',           'admin', NOW(), '', NULL, '证书颁发与吊销');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(741, '培训档案',       7, 22, '/hr/training',       'pages/hr/HrTrainingArchivePage',          NULL, 0, 0, 'C', '0', '0', 'hr:training:archive:view','History',         'admin', NOW(), '', NULL, '员工培训档案与学时');
 -- HR 人才盘点菜单（P0 人才盘点）
 INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(742, '人才盘点',       7, 23, '/hr/talent',                 'pages/hr/talent/HrTalentDashboardPage',   NULL, 0, 0, 'C', '0', '0', 'hr:talent:view',          'Target',          'admin', NOW(), '', NULL, '人才盘点工作台');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(743, '盘点活动',       7, 24, '/hr/talent/reviews',         'pages/hr/talent/HrTalentReviewPage',      NULL, 0, 0, 'C', '0', '0', 'hr:talent:review:list',   'ListChecks',      'admin', NOW(), '', NULL, '年度/周期/范围盘点活动');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(744, '九宫格校准',     7, 25, '/hr/talent/nine-box',        'pages/hr/talent/HrTalentNineBoxPage',     NULL, 0, 0, 'C', '0', '0', 'hr:talent:review:calibrate','Grid3x3',       'admin', NOW(), '', NULL, '业绩×潜力九宫格拖拽校准');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(745, '校准会议',       7, 26, '/hr/talent/calibration',     'pages/hr/talent/HrTalentCalibrationPage', NULL, 0, 0, 'C', '0', '0', 'hr:talent:review:session','Users',           'admin', NOW(), '', NULL, '校准会议与纪要');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(746, '继任计划',       7, 27, '/hr/talent/succession',      'pages/hr/talent/HrTalentSuccessionPage',  NULL, 0, 0, 'C', '0', '0', 'hr:talent:succession:list','GitBranch',      'admin', NOW(), '', NULL, '关键岗位继任计划');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(747, '人才池',         7, 28, '/hr/talent/pools',           'pages/hr/talent/HrTalentPoolPage',        NULL, 0, 0, 'C', '0', '0', 'hr:talent:pool:list',     'Layers',          'admin', NOW(), '', NULL, '人才池与成员维护');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(748, '培养行动',       7, 29, '/hr/talent/development',     'pages/hr/talent/HrTalentDevelopmentPage', NULL, 0, 0, 'C', '0', '0', 'hr:talent:dev:list',      'Sprout',          'admin', NOW(), '', NULL, '高潜培养行动与导师');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(749, '人才档案',       7, 30, '/hr/talent/archive',         'pages/hr/talent/HrTalentArchivePage',     NULL, 0, 0, 'C', '0', '0', 'hr:talent:archive:view',  'Contact',         'admin', NOW(), '', NULL, '单员工人才纵览');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(743, '盘点活动',       7, 24, '/hr/talent',         'pages/hr/talent/HrTalentReviewPage',      NULL, 0, 0, 'C', '0', '0', 'hr:talent:review:list',   'ListChecks',      'admin', NOW(), '', NULL, '年度/周期/范围盘点活动');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(744, '九宫格校准',     7, 25, '/hr/talent',        'pages/hr/talent/HrTalentNineBoxPage',     NULL, 0, 0, 'C', '0', '0', 'hr:talent:review:calibrate','Grid3x3',       'admin', NOW(), '', NULL, '业绩×潜力九宫格拖拽校准');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(745, '校准会议',       7, 26, '/hr/talent',     'pages/hr/talent/HrTalentCalibrationPage', NULL, 0, 0, 'C', '0', '0', 'hr:talent:review:session','Users',           'admin', NOW(), '', NULL, '校准会议与纪要');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(746, '继任计划',       7, 27, '/hr/talent',      'pages/hr/talent/HrTalentSuccessionPage',  NULL, 0, 0, 'C', '0', '0', 'hr:talent:succession:list','GitBranch',      'admin', NOW(), '', NULL, '关键岗位继任计划');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(747, '人才池',         7, 28, '/hr/talent',           'pages/hr/talent/HrTalentPoolPage',        NULL, 0, 0, 'C', '0', '0', 'hr:talent:pool:list',     'Layers',          'admin', NOW(), '', NULL, '人才池与成员维护');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(748, '培养行动',       7, 29, '/hr/talent',     'pages/hr/talent/HrTalentDevelopmentPage', NULL, 0, 0, 'C', '0', '0', 'hr:talent:dev:list',      'Sprout',          'admin', NOW(), '', NULL, '高潜培养行动与导师');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(749, '人才档案',       7, 30, '/hr/talent',         'pages/hr/talent/HrTalentArchivePage',     NULL, 0, 0, 'C', '0', '0', 'hr:talent:archive:view',  'Contact',         'admin', NOW(), '', NULL, '单员工人才纵览');
 -- HR 福利与商城（P0 福利管理）
 INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(750, '福利与商城',     7, 31, '/hr/benefit',                NULL,                                      NULL, 0, 0, 'M', '1', '0', 'hr:benefit:view',         'Gift',            'admin', NOW(), '', NULL, '福利申领与积分商城权限分组');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(751, '我的福利',       7, 31, '/hr/benefit-mine',           'pages/hr/benefit/HrBenefitMinePage',      NULL, 0, 0, 'C', '0', '0', 'hr:benefit:mine',         'HeartHandshake',  'admin', NOW(), '', NULL, '员工自助福利总览');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(752, '福利申领审批',   7, 32, '/hr/benefit-requests',       'pages/hr/benefit/HrBenefitRequestPage',   NULL, 0, 0, 'C', '0', '0', 'hr:benefit:request:list', 'ClipboardCheck',  'admin', NOW(), '', NULL, '福利申领台账');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(753, '积分账户',       7, 33, '/hr/benefit-points',         'pages/hr/benefit/HrPointAccountPage',     NULL, 0, 0, 'C', '0', '0', 'hr:benefit:point:view',   'Coins',           'admin', NOW(), '', NULL, '积分账户与流水');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(754, '积分商城',       7, 34, '/hr/benefit-mall',           'pages/hr/benefit/HrMallPage',             NULL, 0, 0, 'C', '0', '0', 'hr:benefit:mall:browse',  'ShoppingBag',     'admin', NOW(), '', NULL, '商品浏览与下单');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(755, '兑换订单',       7, 35, '/hr/benefit-orders',         'pages/hr/benefit/HrMallOrderPage',        NULL, 0, 0, 'C', '0', '0', 'hr:benefit:order:list',   'PackageCheck',    'admin', NOW(), '', NULL, '订单状态机与发货');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(751, '我的福利',       7, 31, '/hr/benefits',           'pages/hr/benefit/HrBenefitMinePage',      NULL, 0, 0, 'C', '0', '0', 'hr:benefit:mine',         'HeartHandshake',  'admin', NOW(), '', NULL, '员工自助福利总览');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(752, '福利申领审批',   7, 32, '/hr/benefits',       'pages/hr/benefit/HrBenefitRequestPage',   NULL, 0, 0, 'C', '0', '0', 'hr:benefit:request:list', 'ClipboardCheck',  'admin', NOW(), '', NULL, '福利申领台账');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(753, '积分账户',       7, 33, '/hr/mall',         'pages/hr/benefit/HrPointAccountPage',     NULL, 0, 0, 'C', '0', '0', 'hr:benefit:point:view',   'Coins',           'admin', NOW(), '', NULL, '积分账户与流水');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(754, '积分商城',       7, 34, '/hr/mall',           'pages/hr/benefit/HrMallPage',             NULL, 0, 0, 'C', '0', '0', 'hr:benefit:mall:browse',  'ShoppingBag',     'admin', NOW(), '', NULL, '商品浏览与下单');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(755, '兑换订单',       7, 35, '/hr/mall',         'pages/hr/benefit/HrMallOrderPage',        NULL, 0, 0, 'C', '0', '0', 'hr:benefit:order:list',   'PackageCheck',    'admin', NOW(), '', NULL, '订单状态机与发货');
 -- HR 工伤管理（P0 劳动关系）
 INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(756, '工伤管理',       7, 36, '/hr/work-injury',            NULL,                                      NULL, 0, 0, 'M', '1', '0', 'hr:injury:view',          'Stethoscope',     'admin', NOW(), '', NULL, '工伤申报/调查/医疗/赔偿/康复权限分组');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(757, '工伤申报',       7, 36, '/hr/work-injury-list',       'pages/hr/laborRelation/HrWorkInjuryPage',                 NULL, 0, 0, 'C', '0', '0', 'hr:injury:list',         'FileWarning',     'admin', NOW(), '', NULL, '工伤事件主表与时间线');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(758, '工伤调查',       7, 37, '/hr/work-injury-investigations','pages/hr/laborRelation/HrWorkInjuryInvestigationPage', NULL, 0, 0, 'C', '0', '0', 'hr:injury:investigate',  'Search',          'admin', NOW(), '', NULL, '现场调查与责任认定');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(759, '医疗记录',       7, 38, '/hr/work-injury-treatments', 'pages/hr/laborRelation/HrWorkInjuryTreatmentPage',        NULL, 0, 0, 'C', '0', '0', 'hr:injury:treatment',    'HeartPulse',      'admin', NOW(), '', NULL, '住院与诊断票据');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(760, '赔偿登记',       7, 39, '/hr/work-injury-compensations','pages/hr/laborRelation/HrWorkInjuryCompensationPage',    NULL, 0, 0, 'C', '0', '0', 'hr:injury:compensation', 'BadgeDollarSign', 'admin', NOW(), '', NULL, '赔偿项目登记与支付');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(761, '康复跟踪',       7, 40, '/hr/work-injury-rehabilitation','pages/hr/laborRelation/HrWorkInjuryRehabilitationPage', NULL, 0, 0, 'C', '0', '0', 'hr:injury:rehab',        'Activity',        'admin', NOW(), '', NULL, '康复返岗跟进');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(757, '工伤申报',       7, 36, '/hr/work-injuries',       'pages/hr/laborRelation/HrWorkInjuryPage',                 NULL, 0, 0, 'C', '0', '0', 'hr:injury:list',         'FileWarning',     'admin', NOW(), '', NULL, '工伤事件主表与时间线');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(758, '工伤调查',       7, 37, '/hr/work-injuries','pages/hr/laborRelation/HrWorkInjuryInvestigationPage', NULL, 0, 0, 'C', '0', '0', 'hr:injury:investigate',  'Search',          'admin', NOW(), '', NULL, '现场调查与责任认定');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(759, '医疗记录',       7, 38, '/hr/work-injuries', 'pages/hr/laborRelation/HrWorkInjuryTreatmentPage',        NULL, 0, 0, 'C', '0', '0', 'hr:injury:treatment',    'HeartPulse',      'admin', NOW(), '', NULL, '住院与诊断票据');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(760, '赔偿登记',       7, 39, '/hr/work-injuries','pages/hr/laborRelation/HrWorkInjuryCompensationPage',    NULL, 0, 0, 'C', '0', '0', 'hr:injury:compensation', 'BadgeDollarSign', 'admin', NOW(), '', NULL, '赔偿项目登记与支付');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(761, '康复跟踪',       7, 40, '/hr/work-injuries','pages/hr/laborRelation/HrWorkInjuryRehabilitationPage', NULL, 0, 0, 'C', '0', '0', 'hr:injury:rehab',        'Activity',        'admin', NOW(), '', NULL, '康复返岗跟进');
 -- HR 劳动争议（P0 劳动关系）
 INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(762, '劳动争议',       7, 41, '/hr/labor-dispute',          NULL,                                      NULL, 0, 0, 'M', '1', '0', 'hr:dispute:view',         'Scale',           'admin', NOW(), '', NULL, '争议受理/调解/仲裁权限分组');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(763, '争议台账',       7, 41, '/hr/labor-dispute-list',     'pages/hr/laborRelation/HrLaborDisputePage',        NULL, 0, 0, 'C', '0', '0', 'hr:dispute:list',        'Gavel',           'admin', NOW(), '', NULL, '争议受理与证据');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(764, '调解记录',       7, 42, '/hr/labor-dispute-mediations','pages/hr/laborRelation/HrDisputeMediationPage',   NULL, 0, 0, 'C', '0', '0', 'hr:dispute:mediation',   'Handshake',       'admin', NOW(), '', NULL, '调解过程与协议');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(765, '仲裁记录',       7, 43, '/hr/labor-dispute-arbitrations','pages/hr/laborRelation/HrDisputeArbitrationPage', NULL, 0, 0, 'C', '0', '0', 'hr:dispute:arbitration', 'Landmark',        'admin', NOW(), '', NULL, '仲裁案件与裁决');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(763, '争议台账',       7, 41, '/hr/labor-disputes',     'pages/hr/laborRelation/HrLaborDisputePage',        NULL, 0, 0, 'C', '0', '0', 'hr:dispute:list',        'Gavel',           'admin', NOW(), '', NULL, '争议受理与证据');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(764, '调解记录',       7, 42, '/hr/labor-disputes','pages/hr/laborRelation/HrDisputeMediationPage',   NULL, 0, 0, 'C', '0', '0', 'hr:dispute:mediation',   'Handshake',       'admin', NOW(), '', NULL, '调解过程与协议');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(765, '仲裁记录',       7, 43, '/hr/labor-disputes','pages/hr/laborRelation/HrDisputeArbitrationPage', NULL, 0, 0, 'C', '0', '0', 'hr:dispute:arbitration', 'Landmark',        'admin', NOW(), '', NULL, '仲裁案件与裁决');
 
 -- HR-P1-4 考勤异常申诉 + OA-P1-2 会议纪要 菜单种子
 INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(766, '考勤申诉',     7,    6, '/hr/attendance-appeals',     'pages/hr/HrAttendanceAppealPage',         NULL, 0, 0, 'C', '0', '0', 'hr:attendance:list',      'AlertTriangle',   'admin', NOW(), '', NULL, '考勤异常申诉受理与审核');
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(280, '会议纪要',     202, 5, '/office/meeting-minutes',    'pages/MeetingMinutesPage',                NULL, 0, 0, 'C', '0', '0', 'oa:meeting:list',         'FileText',        'admin', NOW(), '', NULL, '会议纪要 / 决议项 → 工作任务派发');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(280, '会议纪要',     202, 5, '/office/meeting-minutes',    'pages/oa/meeting/MeetingCenterPage',                NULL, 0, 0, 'C', '1', '0', 'oa:meeting:list',         'FileText',        'admin', NOW(), '', NULL, '会议纪要 / 决议项 → 工作任务派发');
 
 -- 权限统一收口功能节点（原 07 迁移并入种子）
 INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES
@@ -1787,7 +1790,7 @@ INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_
 (1207, '法律条款新增',   6, 98, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:legal:add',              '#', 'admin', NOW(), '', NULL, '法律条款管理新增权限'),
 (1208, '法律条款编辑',   6, 99, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:legal:edit',             '#', 'admin', NOW(), '', NULL, '法律条款管理编辑权限'),
 (1209, '用户黑名单编辑', 650, 3, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:userBlacklist:edit',    '#', 'admin', NOW(), '', NULL, '用户黑名单修改与解除权限'),
-(1210, 'AI 产物生成',   604, 1, '', NULL, NULL, 0, 0, 'F', '1', '0', 'workflow:ai:generate',          '#', 'admin', NOW(), '', NULL, '源码生成页调用后端 AI 代理生成 SQL/配置/Java 产物的权限');
+(1210, 'AI 产物生成',   1330, 1, '', NULL, NULL, 0, 0, 'F', '1', '0', 'workflow:ai:generate',          '#', 'admin', NOW(), '', NULL, '源码生成页调用后端 AI 代理生成 SQL/配置/Java 产物的权限');
 
 INSERT IGNORE INTO cloud_flow_db.sys_role_menu (role_id, menu_id, tenant_id)
 SELECT role_id, menu_id, tenant_id
@@ -3117,7 +3120,7 @@ INSERT IGNORE INTO cloud_flow_db.sys_dict_type (`dict_name`, `dict_type`, `remar
 ('OA访客状态', 'oa_visitor_status', '待确认/审批中/流程失败/已拒绝/确认/到访/离场/取消'),
 ('工作流监控操作', 'wf_monitor_action', '启动/完成/驳回/撤回/创建/发布'),
 ('OA车辆状态', 'oa_vehicle_status', '可用/已预约/使用中/维修中/已报废'),
-('OA车辆用车状态', 'oa_vehicle_usage_status', '待审批/已批准/已驳回/进行中/已完成/已取消'),
+('OA车辆用车状态', 'oa_vehicle_usage_status', '草稿/审批中/已批准/已驳回/进行中/已完成/已取消'),
 ('OA合同金额档位', 'oa_contract_amount_tier', 'T1基础/T2中等/T3高额'),
 ('OA合同审批角色', 'oa_contract_approver_role', '部门经理/VP/CEO'),
 ('OA合同阈值状态', 'oa_contract_threshold_status', '生效/停用');
@@ -3878,12 +3881,13 @@ INSERT IGNORE INTO cloud_flow_db.sys_dict_data (`dict_sort`, `dict_label`, `dict
 (4, '维修中', '4', 'oa_vehicle_status', 'warning'),
 (5, '已报废', '5', 'oa_vehicle_status', 'danger');
 INSERT IGNORE INTO cloud_flow_db.sys_dict_data (`dict_sort`, `dict_label`, `dict_value`, `dict_type`, `list_class`) VALUES
-(1, '待审批', '0', 'oa_vehicle_usage_status', 'warning'),
-(2, '已批准', '1', 'oa_vehicle_usage_status', 'success'),
-(3, '已驳回', '2', 'oa_vehicle_usage_status', 'danger'),
-(4, '进行中', '3', 'oa_vehicle_usage_status', 'info'),
-(5, '已完成', '4', 'oa_vehicle_usage_status', 'default'),
-(6, '已取消', '5', 'oa_vehicle_usage_status', 'default');
+(1, '草稿', 'DRAFT', 'oa_vehicle_usage_status', 'default'),
+(2, '审批中', 'APPROVING', 'oa_vehicle_usage_status', 'warning'),
+(3, '已批准', 'APPROVED', 'oa_vehicle_usage_status', 'success'),
+(4, '已驳回', 'REJECTED', 'oa_vehicle_usage_status', 'danger'),
+(5, '进行中', 'IN_USE', 'oa_vehicle_usage_status', 'info'),
+(6, '已完成', 'COMPLETED', 'oa_vehicle_usage_status', 'default'),
+(7, '已取消', 'CANCELLED', 'oa_vehicle_usage_status', 'default');
 INSERT IGNORE INTO cloud_flow_db.sys_dict_data (`dict_sort`, `dict_label`, `dict_value`, `dict_type`, `list_class`) VALUES
 (1, 'T1 (基础档)', 'T1', 'oa_contract_amount_tier', 'info'),
 (2, 'T2 (中等档)', 'T2', 'oa_contract_amount_tier', 'warning'),
@@ -4376,6 +4380,10 @@ INSERT IGNORE INTO cloud_flow_db.wf_process_category (`category_id`, `parent_id`
 (3, 0, '财务管理',     'finance',       'DollarSign',   3, '0'),
 (4, 0, '行政管理',     'admin',         'Building',     4, '0'),
 (5, 0, '项目管理',     'project',       'FolderKanban', 5, '0'),
+(6, 0, '销售业务',     'sales',         'TrendingUp',   6, '0'),
+(7, 0, 'IT运维',       'it',            'Cpu',          7, '0'),
+(8, 0, '行业专属',     'industry',      'Layers',       8, '0'),
+(9, 0, '其他通用',     'other',         'MoreHorizontal', 9, '0'),
 (10, 2, '请假管理',    'hr_leave',      'Calendar',     1, '0'),
 (11, 2, '加班管理',    'hr_overtime',   'Clock',        2, '0'),
 (12, 1, '出差管理',    'oa_trip',       'Plane',        3, '0'),
@@ -4389,7 +4397,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_process_category (`category_id`, `parent_id`
 (32, 4, '通知管理',    'adm_notice',    'Bell',         3, '0');
 
 -- 表单定义
-INSERT IGNORE INTO cloud_flow_db.wf_form_definition (form_id, form_name, fields_json, create_time) VALUES
+INSERT IGNORE INTO cloud_flow_db.wf_form_definition (form_id, form_name, form_schema, create_time) VALUES
 ('form_reimburse', '财务报销表单', '[{"id":"f1","type":"SELECT","label":"报销类型","required":true,"options":["差旅费","招待费","办公费","团建费"]},{"id":"f2","type":"NUMBER","label":"报销金额","required":true},{"id":"f3","type":"DATE","label":"发生日期","required":true},{"id":"f4","type":"TEXTAREA","label":"费用明细说明","required":true}]', NOW()),
 ('form_payment', '对公付款申请表单', '[{"id":"p1","type":"TEXT","label":"收款方名称","required":true},{"id":"p2","type":"TEXT","label":"银行账号","required":true},{"id":"p3","type":"NUMBER","label":"付款金额","required":true},{"id":"p4","type":"TEXT","label":"合同编号","required":false}]', NOW()),
 ('form_leave', '请假申请表单', '[{"id":"l1","type":"SELECT","label":"请假类型","required":true,"options":["年假","事假","病假","婚假","产假"]},{"id":"l2","type":"DATE","label":"开始时间","required":true},{"id":"l3","type":"DATE","label":"结束时间","required":true},{"id":"l4","type":"NUMBER","label":"共计天数","required":true},{"id":"l5","type":"TEXTAREA","label":"请假事由","required":true}]', NOW()),
@@ -4397,7 +4405,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_form_definition (form_id, form_name, fields_
 ('form_recruit', '招聘申请表单', '[{"id":"r1","type":"TEXT","label":"招聘岗位","required":true},{"id":"r2","type":"NUMBER","label":"招聘人数","required":true},{"id":"r3","type":"SELECT","label":"职级","required":true,"options":["P5","P6","P7","P8"]},{"id":"r4","type":"TEXTAREA","label":"岗位职责","required":true},{"id":"r5","type":"NUMBER","label":"预算薪资（千元）","required":true}]', NOW());
 
 -- 通用流程表单定义
-INSERT IGNORE INTO cloud_flow_db.wf_form_definition (form_id, form_name, fields_json, create_time) VALUES
+INSERT IGNORE INTO cloud_flow_db.wf_form_definition (form_id, form_name, form_schema, create_time) VALUES
 ('form_attendance_appeal', '补卡/外勤审批表单', '[{"id":"appealType","type":"SELECT","label":"申请类型","required":true,"options":["补卡","外勤"]},{"id":"appealDate","type":"DATE","label":"申请日期","required":true},{"id":"timePoint","type":"TEXT","label":"异常时间点","required":true},{"id":"reason","type":"TEXTAREA","label":"申请说明","required":true}]', NOW()),
 ('form_overtime_request', '加班审批表单', '[{"id":"overtimeDate","type":"DATE","label":"加班日期","required":true},{"id":"hours","type":"NUMBER","label":"加班时长（小时）","required":true},{"id":"workContent","type":"TEXTAREA","label":"加班内容","required":true},{"id":"compensationType","type":"SELECT","label":"补偿方式","required":true,"options":["调休","加班费"]}]', NOW()),
 ('form_expense_claim', '报销审批表单', '[{"id":"expenseType","type":"SELECT","label":"费用类型","required":true,"options":["差旅费","交通费","招待费","办公费","其他"]},{"id":"amount","type":"NUMBER","label":"报销金额","required":true},{"id":"occurDate","type":"DATE","label":"发生日期","required":true},{"id":"description","type":"TEXTAREA","label":"费用说明","required":true}]', NOW()),
@@ -4643,19 +4651,11 @@ INSERT IGNORE INTO cloud_flow_db.wf_process_copy (
 -- =========================================================
 --
 -- =========================================================
--- 统一的系统模板分类（平台级，tenant_id 为空）
-INSERT IGNORE INTO cloud_flow_db.wf_template_category (id, name, description, order_num, tenant_id) VALUES
-('cat-office', '行政办公', '日常行政、通用审批与办公协同流程模板', 1, NULL),
-('cat-finance', '财务', '费用、付款、预算等财务流程模板', 2, NULL),
-('cat-hr', '人事', '入转调离、培训成长等人事流程模板', 3, NULL),
-('cat-sales', '销售业务', '报价、折扣、合同等销售流程模板', 4, NULL),
-('cat-it', 'IT运维', '权限、发布、故障等 IT 运维流程模板', 5, NULL),
-('cat-industry', '行业专属', '行业场景下的专业流程模板', 6, NULL),
-('cat-other', '其他', '项目、清单等通用补充流程模板', 7, NULL);
+-- 模板分类已统一归口至 wf_process_category（category_id 1=OA办公,2=人事,3=财务,6=销售,7=IT运维,8=行业,9=其他）
 
 -- 统一的系统模板库（平台级，tenant_id 为空）
 INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-leave-001', '请假审批', '员工提交 → 部门经理审批 → 完成', 'cat-hr',
+('tpl-leave-001', '请假审批', '员工提交 → 部门经理审批 → 完成', 2,
 '["请假","人事","模板"]',
 '{
   "nodes": [
@@ -4692,7 +4692,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id
 1, 'active', 'system', NULL);
 
 INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-contract-001', '合同审批', '起草 → 法务审核 → 总经理签发 → 盖章归档', 'cat-office',
+('tpl-contract-001', '合同审批', '起草 → 法务审核 → 总经理签发 → 盖章归档', 1,
 '["合同","行政办公","模板"]',
 '{
   "nodes": [
@@ -4754,7 +4754,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id
 1, 'active', 'system', NULL);
 
 INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-seal-001', '用印申请', '申请用印 → 部门审批 → 行政盖章 → 完成', 'cat-office',
+('tpl-seal-001', '用印申请', '申请用印 → 部门审批 → 行政盖章 → 完成', 1,
 '["用印","行政办公","模板"]',
 '{
   "nodes": [
@@ -4803,7 +4803,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id
 1, 'active', 'system', NULL);
 
 INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-travel-001', '出差申请', '提交出差 → 部门审批 → 总经理审批 → 完成', 'cat-office',
+('tpl-travel-001', '出差申请', '提交出差 → 部门审批 → 总经理审批 → 完成', 1,
 '["出差","行政办公","模板"]',
 '{
   "nodes": [
@@ -4852,7 +4852,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id
 1, 'active', 'system', NULL);
 
 INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-vehicle-001', '用车申请', '申请用车 → 行政审批 → 车辆调度 → 完成', 'cat-office',
+('tpl-vehicle-001', '用车申请', '申请用车 → 行政审批 → 车辆调度 → 完成', 1,
 '["用车","行政办公","模板"]',
 '{
   "nodes": [
@@ -4902,7 +4902,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id
 1, 'active', 'system', NULL);
 
 INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-reimbursement-001', '报销审批', '提交报销 → 部门经理 → 财务审核 → 完成', 'cat-finance',
+('tpl-reimbursement-001', '报销审批', '提交报销 → 部门经理 → 财务审核 → 完成', 3,
 '["报销","财务","模板"]',
 '{
   "nodes": [
@@ -4951,7 +4951,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id
 1, 'active', 'system', NULL);
 
 INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-purchase-001', '采购审批', '提交采购 → 金额判断 → 分级审批 → 完成', 'cat-finance',
+('tpl-purchase-001', '采购审批', '提交采购 → 金额判断 → 分级审批 → 完成', 3,
 '["采购","财务","模板"]',
 '{
   "nodes": [
@@ -5024,7 +5024,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id
 1, 'active', 'system', NULL);
 
 INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-payment-001', '付款申请', '提交付款 → 财务审核 → 总经理审批 → 出纳付款', 'cat-finance',
+('tpl-payment-001', '付款申请', '提交付款 → 财务审核 → 总经理审批 → 出纳付款', 3,
 '["付款","财务","模板"]',
 '{
   "nodes": [
@@ -5086,7 +5086,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id
 1, 'active', 'system', NULL);
 
 INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-budget-001', '预算审批', '编制预算 → 部门审核 → 财务审核 → 总经理批准', 'cat-finance',
+('tpl-budget-001', '预算审批', '编制预算 → 部门审核 → 财务审核 → 总经理批准', 3,
 '["预算","财务","模板"]',
 '{
   "nodes": [
@@ -5147,7 +5147,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id
 1, 'active', 'system', NULL);
 
 INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-onboarding-001', '入职审批', '提交入职 → HR审核 → 部门确认 → IT开通账号', 'cat-hr',
+('tpl-onboarding-001', '入职审批', '提交入职 → HR审核 → 部门确认 → IT开通账号', 2,
 '["入职","人事","模板"]',
 '{
   "nodes": [
@@ -5208,7 +5208,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id
 1, 'active', 'system', NULL);
 
 INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-resignation-001', '离职审批', '提交离职 → 部门审批 → HR审核 → 资产交接', 'cat-hr',
+('tpl-resignation-001', '离职审批', '提交离职 → 部门审批 → HR审核 → 资产交接', 2,
 '["离职","人事","模板"]',
 '{
   "nodes": [
@@ -5269,7 +5269,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id
 1, 'active', 'system', NULL);
 
 INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-promotion-001', '晋升审批', '提名推荐 → 部门审核 → HR评估 → 总经理批准', 'cat-hr',
+('tpl-promotion-001', '晋升审批', '提名推荐 → 部门审核 → HR评估 → 总经理批准', 2,
 '["晋升","人事","模板"]',
 '{
   "nodes": [
@@ -5330,7 +5330,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id
 1, 'active', 'system', NULL);
 
 INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-training-001', '培训申请', '提交培训 → 部门审批 → HR审核 → 完成', 'cat-hr',
+('tpl-training-001', '培训申请', '提交培训 → 部门审批 → HR审核 → 完成', 2,
 '["培训","人事","模板"]',
 '{
   "nodes": [
@@ -5379,7 +5379,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id
 1, 'active', 'system', NULL);
 
 INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-quote-001', '报价审批', '提交报价 → 销售主管 → 金额判断 → 分级审批', 'cat-sales',
+('tpl-quote-001', '报价审批', '提交报价 → 销售主管 → 金额判断 → 分级审批', 6,
 '["报价","销售业务","模板"]',
 '{
   "nodes": [
@@ -5452,7 +5452,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id
 1, 'active', 'system', NULL);
 
 INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-discount-001', '折扣审批', '申请折扣 → 销售总监 → 财务确认 → 完成', 'cat-sales',
+('tpl-discount-001', '折扣审批', '申请折扣 → 销售总监 → 财务确认 → 完成', 6,
 '["折扣","销售业务","模板"]',
 '{
   "nodes": [
@@ -5502,7 +5502,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id
 1, 'active', 'system', NULL);
 
 INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-server-001', '服务器申请', '提交申请 → IT审核 → 安全审查 → 运维部署', 'cat-it',
+('tpl-server-001', '服务器申请', '提交申请 → IT审核 → 安全审查 → 运维部署', 7,
 '["服务器","IT运维","模板"]',
 '{
   "nodes": [
@@ -5564,7 +5564,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id
 1, 'active', 'system', NULL);
 
 INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-permission-001', '权限申请', '提交权限 → 部门审批 → IT审核 → 安全确认', 'cat-it',
+('tpl-permission-001', '权限申请', '提交权限 → 部门审批 → IT审核 → 安全确认', 7,
 '["权限","IT运维","模板"]',
 '{
   "nodes": [
@@ -5625,7 +5625,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id
 1, 'active', 'system', NULL);
 
 INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-change-001', '变更发布', '提交变更 → 技术评审 → 测试验证 → 上线审批', 'cat-it',
+('tpl-change-001', '变更发布', '提交变更 → 技术评审 → 测试验证 → 上线审批', 7,
 '["变更发布","IT运维","模板"]',
 '{
   "nodes": [
@@ -5687,7 +5687,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id
 1, 'active', 'system', NULL);
 
 INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-medical-001', '医疗器械采购', '科室申请 → 设备科审核 → 院长审批 → 招标采购', 'cat-industry',
+('tpl-medical-001', '医疗器械采购', '科室申请 → 设备科审核 → 院长审批 → 招标采购', 8,
 '["医疗器械采购","行业专属","模板"]',
 '{
   "nodes": [
@@ -5749,7 +5749,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id
 1, 'active', 'system', NULL);
 
 INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-construction-001', '工程验收', '提交验收 → 监理审核 → 质检验收 → 甲方确认', 'cat-industry',
+('tpl-construction-001', '工程验收', '提交验收 → 监理审核 → 质检验收 → 甲方确认', 8,
 '["工程验收","行业专属","模板"]',
 '{
   "nodes": [
@@ -5811,7 +5811,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id
 1, 'active', 'system', NULL);
 
 INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-education-001', '课程审批', '教师提交 → 教研组审核 → 教务处审批 → 完成', 'cat-industry',
+('tpl-education-001', '课程审批', '教师提交 → 教研组审核 → 教务处审批 → 完成', 8,
 '["课程","行业专属","模板"]',
 '{
   "nodes": [
@@ -5860,7 +5860,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id
 1, 'active', 'system', NULL);
 
 INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-maintenance-001', '设备维修', '报修 → 维修主管派单 → 维修完成 → 验收确认', 'cat-industry',
+('tpl-maintenance-001', '设备维修', '报修 → 维修主管派单 → 维修完成 → 验收确认', 8,
 '["设备维修","行业专属","模板"]',
 '{
   "nodes": [
@@ -5921,7 +5921,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id
 1, 'active', 'system', NULL);
 
 INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-logistics-001', '发货审批', '创建发货单 → 仓库确认 → 物流安排 → 完成', 'cat-industry',
+('tpl-logistics-001', '发货审批', '创建发货单 → 仓库确认 → 物流安排 → 完成', 8,
 '["发货","行业专属","模板"]',
 '{
   "nodes": [
@@ -5971,7 +5971,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id
 1, 'active', 'system', NULL);
 
 INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-checklist-001', '审核清单', '提交清单 → 逐项审核 → 最终确认 → 完成', 'cat-other',
+('tpl-checklist-001', '审核清单', '提交清单 → 逐项审核 → 最终确认 → 完成', 9,
 '["审核清单","其他","模板"]',
 '{
   "nodes": [
@@ -6021,7 +6021,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id
 1, 'active', 'system', NULL);
 
 INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-purchase_advanced-001', '大额采购全流程', '部门审批 → 金额分级 → 多级审批 → 通知结果', 'cat-finance',
+('tpl-purchase_advanced-001', '大额采购全流程', '部门审批 → 金额分级 → 多级审批 → 通知结果', 3,
 '["大额采购","财务","模板"]',
 '{
   "nodes": [
@@ -6185,7 +6185,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id
 1, 'active', 'system', NULL);
 
 INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-project_approval-001', '项目立项审批', '部门审核 → 技术+财务并行评审 → 总经理审批 → 通知', 'cat-other',
+('tpl-project_approval-001', '项目立项审批', '部门审核 → 技术+财务并行评审 → 总经理审批 → 通知', 9,
 '["项目立项","其他","模板"]',
 '{
   "nodes": [
@@ -6307,7 +6307,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id
 1, 'active', 'system', NULL);
 
 INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-regularization-001', '员工转正审批', '定时提醒 → 部门评估 → HR审核 → 并行办理 → 通知', 'cat-hr',
+('tpl-regularization-001', '员工转正审批', '定时提醒 → 部门评估 → HR审核 → 并行办理 → 通知', 2,
 '["员工转正","人事","模板"]',
 '{
   "nodes": [
@@ -6451,7 +6451,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id
 1, 'active', 'system', NULL);
 
 INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-incident-001', 'IT故障处理', '自动分级 → 按级别分流 → 处理 → 验证确认', 'cat-it',
+('tpl-incident-001', 'IT故障处理', '自动分级 → 按级别分流 → 处理 → 验证确认', 7,
 '["IT故障","IT运维","模板"]',
 '{
   "nodes": [
@@ -6651,7 +6651,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id
 1, 'active', 'system', NULL);
 
 INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-sales_contract-001', '销售合同全流程', '销售审核 → 金额分级 → 法务审核 → 并行盖章 → 通知', 'cat-sales',
+('tpl-sales_contract-001', '销售合同全流程', '销售审核 → 金额分级 → 法务审核 → 并行盖章 → 通知', 6,
 '["销售合同","销售业务","模板"]',
 '{
   "nodes": [
@@ -6849,7 +6849,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id
 1, 'active', 'system', NULL);
 
 INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-bidding-001', '招标采购流程', '需求审核 → 生成标书 → 等待投标 → 并行评标 → 审批', 'cat-industry',
+('tpl-bidding-001', '招标采购流程', '需求审核 → 生成标书 → 等待投标 → 并行评标 → 审批', 8,
 '["招标采购","行业专属","模板"]',
 '{
   "nodes": [
@@ -7001,7 +7001,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id
 1, 'active', 'system', NULL);
 
 INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-safety_incident-001', '安全事故处理', '自动记录 → 并行处置+通知 → 事故调查 → 整改审批', 'cat-industry',
+('tpl-safety_incident-001', '安全事故处理', '自动记录 → 并行处置+通知 → 事故调查 → 整改审批', 8,
 '["安全事故","行业专属","模板"]',
 '{
   "nodes": [
@@ -7160,7 +7160,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id
 1, 'active', 'system', NULL);
 
 INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-leave_advanced-001', '请假全流程', '天数判断 → 分级审批 → 交接确认 → 定时提醒 → 通知', 'cat-hr',
+('tpl-leave_advanced-001', '请假全流程', '天数判断 → 分级审批 → 交接确认 → 定时提醒 → 通知', 2,
 '["请假","人事","模板"]',
 '{
   "nodes": [
@@ -7328,7 +7328,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id
 1, 'active', 'system', NULL);
 
 INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-deployment-001', '生产环境发布', '代码审查 → 自动构建 → 等待窗口 → 并行部署+监控 → 验证', 'cat-it',
+('tpl-deployment-001', '生产环境发布', '代码审查 → 自动构建 → 等待窗口 → 并行部署+监控 → 验证', 7,
 '["生产环境发布","IT运维","模板"]',
 '{
   "nodes": [
@@ -7504,7 +7504,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id
 
 -- HR ESS / 培训新增工作流模板（与 WorkflowBusinessTypeContributor 新增三个 businessType 对齐）
 INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-hr-cert-001', '证明开具审批', '员工提交 → 部门经理审批 → HR 出具 → 生成 PDF', 'cat-hr',
+('tpl-hr-cert-001', '证明开具审批', '员工提交 → 部门经理审批 → HR 出具 → 生成 PDF', 2,
 '["证明","人事","ESS","模板"]',
 '{
   "nodes": [
@@ -7553,7 +7553,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id
 1, 'active', 'system', NULL);
 
 INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-hr-contract-sign-001', '电子合同签署', 'HR 发起 → 员工签署 → HR 复核归档', 'cat-hr',
+('tpl-hr-contract-sign-001', '电子合同签署', 'HR 发起 → 员工签署 → HR 复核归档', 2,
 '["合同","签署","ESS","模板"]',
 '{
   "nodes": [
@@ -7603,7 +7603,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id
 1, 'active', 'system', NULL);
 
 INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-hr-training-enroll-001', '培训报名审批', '员工提交 → 部门经理审批 → HR 审核', 'cat-hr',
+('tpl-hr-training-enroll-001', '培训报名审批', '员工提交 → 部门经理审批 → HR 审核', 2,
 '["培训","报名","人事","模板"]',
 '{
   "nodes": [
@@ -7653,7 +7653,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id
 
 -- HR 人才盘点工作流模板（与 WorkflowBusinessTypeContributor 新增两个 businessType 对齐）
 INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-hr-talent-review-001', '人才盘点发布审批', 'HR 发起 → 部门总监审批 → 人事总监审批 → 发布', 'cat-hr',
+('tpl-hr-talent-review-001', '人才盘点发布审批', 'HR 发起 → 部门总监审批 → 人事总监审批 → 发布', 2,
 '["人才盘点","人事","模板"]',
 '{
   "nodes": [
@@ -7702,7 +7702,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id
 1, 'active', 'system', NULL);
 
 INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-hr-talent-succession-001', '继任计划发布审批', 'HR 发起 → 直属领导审批 → CEO 审批 → 发布', 'cat-hr',
+('tpl-hr-talent-succession-001', '继任计划发布审批', 'HR 发起 → 直属领导审批 → CEO 审批 → 发布', 2,
 '["继任","人才","人事","模板"]',
 '{
   "nodes": [
@@ -7752,7 +7752,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id
 
 -- HR 福利申领工作流模板（HR_BENEFIT_REQUEST）
 INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-hr-benefit-request-001', '福利申领审批', '员工发起 → 直属上级审批 → HR 审批 → 发放', 'cat-hr',
+('tpl-hr-benefit-request-001', '福利申领审批', '员工发起 → 直属上级审批 → HR 审批 → 发放', 2,
 '["福利","HR","模板"]',
 '{
   "nodes": [
@@ -7802,7 +7802,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id
 
 -- HR 积分商城高价值订单工作流模板（HR_MALL_ORDER）
 INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-hr-mall-order-001', '积分商城高价值订单审批', '员工下单 → HR 审批 → 发货', 'cat-hr',
+('tpl-hr-mall-order-001', '积分商城高价值订单审批', '员工下单 → HR 审批 → 发货', 2,
 '["积分","商城","HR","模板"]',
 '{
   "nodes": [
@@ -7841,7 +7841,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id
 
 -- HR 工伤认定工作流模板（HR_WORK_INJURY）
 INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-hr-work-injury-001', '工伤认定审批', 'HR 提交 → 部门负责人审批 → 法务/合规审批 → 确定伤残等级', 'cat-hr',
+('tpl-hr-work-injury-001', '工伤认定审批', 'HR 提交 → 部门负责人审批 → 法务/合规审批 → 确定伤残等级', 2,
 '["工伤","HR","模板"]',
 '{
   "nodes": [
@@ -7891,7 +7891,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id
 
 -- HR 劳动争议处理工作流模板（HR_LABOR_DISPUTE）
 INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-hr-labor-dispute-001', '劳动争议处理审批', 'HR 受理 → 法务介入 → 总经理审批', 'cat-hr',
+('tpl-hr-labor-dispute-001', '劳动争议处理审批', 'HR 受理 → 法务介入 → 总经理审批', 2,
 '["劳动争议","仲裁","HR","模板"]',
 '{
   "nodes": [
@@ -8293,19 +8293,19 @@ INSERT IGNORE INTO cloud_flow_db.oa_vehicle_usage (
 ) VALUES
 (9001, 100000, 9001, 2, 7, 1, DATE_ADD(NOW(), INTERVAL 1 DAY), DATE_ADD(DATE_ADD(NOW(), INTERVAL 1 DAY), INTERVAL 6 HOUR), '浦东新区星河集团总部', '总部地库 A 区', 1,
  '客户高层商务拜访及产品演示', 4, '李经理,张三,前端测试,后端测试', 28650.50, NULL, NULL, NULL,
- NULL, NULL, NULL, 'https://demo.cloudflow.local/files/vehicle/usage-9001-approval.pdf', '0', 'demo_inst_012', '0', 'li', DATE_SUB(NOW(), INTERVAL 3 HOUR), 'li', DATE_SUB(NOW(), INTERVAL 3 HOUR)),
+ NULL, NULL, NULL, 'https://demo.cloudflow.local/files/vehicle/usage-9001-approval.pdf', 'APPROVING', 'demo_inst_012', '0', 'li', DATE_SUB(NOW(), INTERVAL 3 HOUR), 'li', DATE_SUB(NOW(), INTERVAL 3 HOUR)),
 (9002, 100000, 9002, 4, 7, 1, DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 2 DAY) + INTERVAL 4 HOUR, '虹桥人才中心', '总部地库 B 区', 1,
  '招聘专场宣讲与候选人面谈接送', 3, '赵HR,行政接待,候选人代表', 15140.00, 15210.00, DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 2 DAY) + INTERVAL 4 HOUR,
- DATE_SUB(NOW(), INTERVAL 2 DAY) - INTERVAL 5 MINUTE, '行政安排司机接送候选人与物料', '已完成活动接送并归库', 'https://demo.cloudflow.local/files/vehicle/usage-9002-summary.pdf', '4', NULL, '0', 'zhao', DATE_SUB(NOW(), INTERVAL 3 DAY), 'zhao', DATE_SUB(NOW(), INTERVAL 2 DAY)),
+ DATE_SUB(NOW(), INTERVAL 2 DAY) - INTERVAL 5 MINUTE, '行政安排司机接送候选人与物料', '已完成活动接送并归库', 'https://demo.cloudflow.local/files/vehicle/usage-9002-summary.pdf', 'COMPLETED', NULL, '0', 'zhao', DATE_SUB(NOW(), INTERVAL 3 DAY), 'zhao', DATE_SUB(NOW(), INTERVAL 2 DAY)),
 (9003, 100000, 9003, 1, 7, 1, DATE_SUB(NOW(), INTERVAL 7 DAY), DATE_SUB(NOW(), INTERVAL 7 DAY) + INTERVAL 1 HOUR, '市区维修中心', '维修厂', 0,
  '送修车辆，处理异响与刹车保养', 1, '陈IT', 43080.00, 43120.00, DATE_SUB(NOW(), INTERVAL 7 DAY), DATE_SUB(NOW(), INTERVAL 7 DAY) + INTERVAL 1 HOUR,
- DATE_SUB(NOW(), INTERVAL 7 DAY) - INTERVAL 10 MINUTE, '送修前确认异响与保养项', '车辆已交付维修厂', 'https://demo.cloudflow.local/files/vehicle/maintenance/repair-order-9003.jpg', '4', NULL, '0', 'admin', DATE_SUB(NOW(), INTERVAL 8 DAY), 'admin', DATE_SUB(NOW(), INTERVAL 7 DAY)),
+ DATE_SUB(NOW(), INTERVAL 7 DAY) - INTERVAL 10 MINUTE, '送修前确认异响与保养项', '车辆已交付维修厂', 'https://demo.cloudflow.local/files/vehicle/maintenance/repair-order-9003.jpg', 'COMPLETED', NULL, '0', 'admin', DATE_SUB(NOW(), INTERVAL 8 DAY), 'admin', DATE_SUB(NOW(), INTERVAL 7 DAY)),
 (9004, 100000, 9001, 5, 7, 1, DATE_ADD(NOW(), INTERVAL 2 DAY), DATE_ADD(DATE_ADD(NOW(), INTERVAL 2 DAY), INTERVAL 5 HOUR), '浦东新区创新园区', '总部地库 A 区', 1,
  '客户现场演示与方案沟通', 3, '张三,前端测试,后端测试', 28650.50, NULL, NULL, NULL,
- NULL, NULL, NULL, 'https://demo.cloudflow.local/files/vehicle/usage-9004-approval.pdf', '0', NULL, '0', 'zhang', DATE_SUB(NOW(), INTERVAL 5 HOUR), 'zhang', DATE_SUB(NOW(), INTERVAL 5 HOUR)),
+ NULL, NULL, NULL, 'https://demo.cloudflow.local/files/vehicle/usage-9004-approval.pdf', 'DRAFT', NULL, '0', 'zhang', DATE_SUB(NOW(), INTERVAL 5 HOUR), 'zhang', DATE_SUB(NOW(), INTERVAL 5 HOUR)),
 (9005, 100000, 9002, 3, 7, 1, DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_SUB(NOW(), INTERVAL 1 DAY) + INTERVAL 3 HOUR, '静安区客户培训点', '总部地库 B 区', 1,
  '财务系统客户培训接送', 2, '王财务,客户代表', 15210.00, 15280.00, DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_SUB(NOW(), INTERVAL 1 DAY) + INTERVAL 3 HOUR,
- DATE_SUB(NOW(), INTERVAL 1 DAY) - INTERVAL 10 MINUTE, '安排司机按培训日程接送', '客户培训结束，车辆归位', 'https://demo.cloudflow.local/files/vehicle/usage-9005-summary.pdf', '4', NULL, '0', 'wang', DATE_SUB(NOW(), INTERVAL 2 DAY), 'wang', DATE_SUB(NOW(), INTERVAL 1 DAY));
+ DATE_SUB(NOW(), INTERVAL 1 DAY) - INTERVAL 10 MINUTE, '安排司机按培训日程接送', '客户培训结束，车辆归位', 'https://demo.cloudflow.local/files/vehicle/usage-9005-summary.pdf', 'COMPLETED', NULL, '0', 'wang', DATE_SUB(NOW(), INTERVAL 2 DAY), 'wang', DATE_SUB(NOW(), INTERVAL 1 DAY));
 
 INSERT IGNORE INTO cloud_flow_db.oa_vehicle_expense (
   expense_id, tenant_id, vehicle_id, usage_id, expense_type, amount, expense_date, description, receipt_url, create_by, create_time
@@ -9011,7 +9011,7 @@ INSERT IGNORE INTO cloud_flow_db.wf_deploy_impact (
 INSERT IGNORE INTO cloud_flow_db.wf_template (
   id, name, description, category_id, tags, definition, preview_image, created_by, created_at, updated_at, usage_count, is_system, status, tenant_id
 ) VALUES
-('demo_tpl_vehicle_001', '用车申请简化模板', '适用于短途接待用车的简化流程', 'cat-office',
+('demo_tpl_vehicle_001', '用车申请简化模板', '适用于短途接待用车的简化流程', 1,
  '["用车","行政","简化"]',
  '{"nodes":[{"id":"start","type":"START","title":"提交用车"},{"id":"approve","type":"APPROVAL","title":"直属上级审批","approverType":"ROLE","approverValue":"manager"},{"id":"end","type":"END","title":"结束"}],"edges":[{"id":"start->approve","source":"start","target":"approve"},{"id":"approve->end","source":"approve","target":"end"}]}',
  NULL, 'admin', DATE_SUB(NOW(), INTERVAL 12 DAY), DATE_SUB(NOW(), INTERVAL 2 DAY), 18, 0, 'active', 100000);
@@ -9426,7 +9426,7 @@ INSERT IGNORE INTO cloud_flow_db.oa_vehicle_usage (
  DATE_SUB(CURDATE(), INTERVAL 1 DAY) + INTERVAL 8 HOUR + INTERVAL 35 MINUTE,
  DATE_SUB(CURDATE(), INTERVAL 1 DAY) + INTERVAL 11 HOUR + INTERVAL 50 MINUTE,
  DATE_SUB(CURDATE(), INTERVAL 1 DAY) + INTERVAL 8 HOUR + INTERVAL 20 MINUTE, '行政根据验收接待计划安排司机接站。', '接待完成后按计划归库。',
- 'https://demo.cloudflow.local/files/vehicle/usage-9011-summary.pdf', '4', 'seed_inst_vehicle_ops_001',
+ 'https://demo.cloudflow.local/files/vehicle/usage-9011-summary.pdf', 'COMPLETED', 'seed_inst_vehicle_ops_001',
  '0', 'zhao', DATE_SUB(NOW(), INTERVAL 30 HOUR), 'chen', DATE_SUB(NOW(), INTERVAL 24 HOUR));
 
 INSERT IGNORE INTO cloud_flow_db.oa_vehicle_expense (
@@ -10004,7 +10004,7 @@ INSERT IGNORE INTO cloud_flow_db.oa_vehicle_usage (
  3, '吴思远,高牧,徐珂', 8320.00, 8568.00,
  DATE_SUB(CURDATE(), INTERVAL 3 DAY) + INTERVAL 8 HOUR + INTERVAL 15 MINUTE,
  DATE_SUB(CURDATE(), INTERVAL 3 DAY) + INTERVAL 17 HOUR + INTERVAL 45 MINUTE,
- DATE_SUB(CURDATE(), INTERVAL 3 DAY) + INTERVAL 7 HOUR + INTERVAL 50 MINUTE, '交付启动日优先派给实施司机。', '已按计划还车并归档现场问题清单。', 'https://demo.cloudflow.local/files/vehicle/usage-9012-summary.pdf', '4', NULL, '0', 'wu_delivery', DATE_SUB(NOW(), INTERVAL 70 HOUR), 'wu_delivery', DATE_SUB(NOW(), INTERVAL 60 HOUR)),
+ DATE_SUB(CURDATE(), INTERVAL 3 DAY) + INTERVAL 7 HOUR + INTERVAL 50 MINUTE, '交付启动日优先派给实施司机。', '已按计划还车并归档现场问题清单。', 'https://demo.cloudflow.local/files/vehicle/usage-9012-summary.pdf', 'COMPLETED', NULL, '0', 'wu_delivery', DATE_SUB(NOW(), INTERVAL 70 HOUR), 'wu_delivery', DATE_SUB(NOW(), INTERVAL 60 HOUR)),
 (9013, 100000, 9005, 13, 19, 1,
  DATE_SUB(CURDATE(), INTERVAL 2 DAY) + INTERVAL 9 HOUR,
  DATE_SUB(CURDATE(), INTERVAL 2 DAY) + INTERVAL 19 HOUR,
@@ -10012,7 +10012,7 @@ INSERT IGNORE INTO cloud_flow_db.oa_vehicle_usage (
  3, '何嘉树,彭骁,客户代表', 5620.00, 5896.00,
  DATE_SUB(CURDATE(), INTERVAL 2 DAY) + INTERVAL 9 HOUR + INTERVAL 10 MINUTE,
  DATE_SUB(CURDATE(), INTERVAL 2 DAY) + INTERVAL 18 HOUR + INTERVAL 30 MINUTE,
- DATE_SUB(CURDATE(), INTERVAL 2 DAY) + INTERVAL 8 HOUR + INTERVAL 45 MINUTE, '多人培训接送任务，统一派司机。', '培训结束后已回库。', 'https://demo.cloudflow.local/files/vehicle/usage-9013-summary.pdf', '4', NULL, '0', 'he_sales', DATE_SUB(NOW(), INTERVAL 52 HOUR), 'he_sales', DATE_SUB(NOW(), INTERVAL 42 HOUR)),
+ DATE_SUB(CURDATE(), INTERVAL 2 DAY) + INTERVAL 8 HOUR + INTERVAL 45 MINUTE, '多人培训接送任务，统一派司机。', '培训结束后已回库。', 'https://demo.cloudflow.local/files/vehicle/usage-9013-summary.pdf', 'COMPLETED', NULL, '0', 'he_sales', DATE_SUB(NOW(), INTERVAL 52 HOUR), 'he_sales', DATE_SUB(NOW(), INTERVAL 42 HOUR)),
 (9014, 100000, 9004, 12, 7, 1,
  DATE_SUB(CURDATE(), INTERVAL 1 DAY) + INTERVAL 13 HOUR,
  DATE_SUB(CURDATE(), INTERVAL 1 DAY) + INTERVAL 18 HOUR,
@@ -10020,7 +10020,7 @@ INSERT IGNORE INTO cloud_flow_db.oa_vehicle_usage (
  2, '郑雅宁,徐珂', 8568.00, 8692.00,
  DATE_SUB(CURDATE(), INTERVAL 1 DAY) + INTERVAL 13 HOUR + INTERVAL 20 MINUTE,
  DATE_SUB(CURDATE(), INTERVAL 1 DAY) + INTERVAL 17 HOUR + INTERVAL 40 MINUTE,
- DATE_SUB(CURDATE(), INTERVAL 1 DAY) + INTERVAL 12 HOUR + INTERVAL 50 MINUTE, '续约客户拜访按行政接待计划执行。', '已带回客户问题清单并归位车辆。', 'https://demo.cloudflow.local/files/vehicle/usage-9014-summary.pdf', '4', NULL, '0', 'zheng_cs', DATE_SUB(NOW(), INTERVAL 28 HOUR), 'zheng_cs', DATE_SUB(NOW(), INTERVAL 18 HOUR));
+ DATE_SUB(CURDATE(), INTERVAL 1 DAY) + INTERVAL 12 HOUR + INTERVAL 50 MINUTE, '续约客户拜访按行政接待计划执行。', '已带回客户问题清单并归位车辆。', 'https://demo.cloudflow.local/files/vehicle/usage-9014-summary.pdf', 'COMPLETED', NULL, '0', 'zheng_cs', DATE_SUB(NOW(), INTERVAL 28 HOUR), 'zheng_cs', DATE_SUB(NOW(), INTERVAL 18 HOUR));
 
 INSERT IGNORE INTO cloud_flow_db.oa_vehicle_expense (
   expense_id, tenant_id, vehicle_id, usage_id, expense_type, amount, expense_date, description, receipt_url, create_by, create_time
@@ -10387,17 +10387,6 @@ INSERT IGNORE INTO cloud_flow_db.crm_opportunity (
  DATE_ADD(CURDATE(), INTERVAL 40 DAY), 18, '彭骁', 117, '华东销售组', 8802, '邵经理', DATE_SUB(NOW(), INTERVAL 10 DAY),
  NULL, '交付满意度较高，正在推进二期扩展方案。', 'OPEN', '0', 'peng_sales', DATE_SUB(NOW(), INTERVAL 11 DAY), 'peng_sales', DATE_SUB(NOW(), INTERVAL 3 DAY));
 
-INSERT IGNORE INTO cloud_flow_db.crm_follow_up (
-  follow_up_id, tenant_id, customer_id, opportunity_id, follow_up_type, follow_up_time, next_follow_up_time,
-  content, result_summary, attachment_url, owner_id, owner_name, deleted, create_by, create_time, update_by, update_time
-) VALUES
-(8801, 100000, 8801, NULL, 'VISIT', DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_ADD(NOW(), INTERVAL 3 DAY),
- '客户成功团队现场复盘续约清单，确认回款与工单影响项。', '客户要求先关闭接口超时问题，再推进续约盖章。', NULL, 12, '郑雅宁', '0', 'zheng_cs', DATE_SUB(NOW(), INTERVAL 5 DAY), 'zheng_cs', DATE_SUB(NOW(), INTERVAL 5 DAY)),
-(8802, 100000, 8802, 8802, 'PHONE', DATE_SUB(NOW(), INTERVAL 10 DAY), DATE_ADD(NOW(), INTERVAL 10 DAY),
- '电话确认二期推广预算与培训排期。', '客户接受方案框架，需补充报价明细。', NULL, 18, '彭骁', '0', 'peng_sales', DATE_SUB(NOW(), INTERVAL 10 DAY), 'peng_sales', DATE_SUB(NOW(), INTERVAL 10 DAY)),
-(8803, 100000, 8803, 8801, 'VISIT', DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_ADD(NOW(), INTERVAL 5 DAY),
- '启衡软件现场完成升级方案演示。', '客户认可功能路线，要求补充实施资源计划。', NULL, 13, '何嘉树', '0', 'he_sales', DATE_SUB(NOW(), INTERVAL 2 DAY), 'he_sales', DATE_SUB(NOW(), INTERVAL 2 DAY));
-
 INSERT IGNORE INTO cloud_flow_db.crm_quote (
   quote_id, tenant_id, instance_id, quote_no, customer_id, customer_name, opportunity_id, opportunity_name,
   quote_name, total_amount, tax_amount, currency, valid_until, owner_id, owner_name, contract_id, contract_no,
@@ -10524,6 +10513,16 @@ INSERT IGNORE INTO cloud_flow_db.crm_price_book (
  18, '彭骁', '针对制造业客户的项目包与集成优惠。', '0', 'peng_sales', DATE_SUB(NOW(), INTERVAL 18 DAY), 'peng_sales', DATE_SUB(NOW(), INTERVAL 1 DAY)),
 (8903, 100000, 'JM202605080003', '2025 续约历史价目表', 'CNY', DATE_SUB(CURDATE(), INTERVAL 400 DAY), DATE_SUB(CURDATE(), INTERVAL 30 DAY), 'INACTIVE',
  12, '郑雅宁', '历史续约价，保留给续费比对场景。', '0', 'zheng_cs', DATE_SUB(NOW(), INTERVAL 40 DAY), 'zheng_cs', DATE_SUB(NOW(), INTERVAL 10 DAY));
+
+INSERT IGNORE INTO cloud_flow_db.crm_price_book_entry (
+  entry_id, tenant_id, price_book_id, product_id, product_no, product_name, list_price, min_discount_rate, currency,
+  status, remark, deleted, create_by, create_time, update_by, update_time
+) VALUES
+(8901, 100000, 8901, 8901, 'CP202605080001', 'CloudFlow CRM 专业版', 69800.00, 75.00, 'CNY', 'ACTIVE', '标准价目表 CRM 专业版年费', 0, 'sun_pm', DATE_SUB(NOW(), INTERVAL 24 DAY), 'sun_pm', DATE_SUB(NOW(), INTERVAL 2 DAY)),
+(8902, 100000, 8901, 8902, 'CP202605080002', 'CloudFlow 交付协同包', 42800.00, 80.00, 'CNY', 'ACTIVE', '标准价目表交付协同包年费', 0, 'sun_pm', DATE_SUB(NOW(), INTERVAL 24 DAY), 'sun_pm', DATE_SUB(NOW(), INTERVAL 2 DAY)),
+(8903, 100000, 8901, 8903, 'CP202605080003', 'CloudFlow OA 预算协同模块', 36800.00, 80.00, 'CNY', 'ACTIVE', '标准价目表预算协同模块年费', 0, 'sun_pm', DATE_SUB(NOW(), INTERVAL 24 DAY), 'sun_pm', DATE_SUB(NOW(), INTERVAL 2 DAY)),
+(8904, 100000, 8902, 8901, 'CP202605080001', 'CloudFlow CRM 专业版', 64800.00, 70.00, 'CNY', 'ACTIVE', '制造行业专项优惠价', 0, 'peng_sales', DATE_SUB(NOW(), INTERVAL 18 DAY), 'peng_sales', DATE_SUB(NOW(), INTERVAL 1 DAY)),
+(8905, 100000, 8902, 8902, 'CP202605080002', 'CloudFlow 交付协同包', 39800.00, 75.00, 'CNY', 'ACTIVE', '制造行业专项交付包优惠价', 0, 'peng_sales', DATE_SUB(NOW(), INTERVAL 18 DAY), 'peng_sales', DATE_SUB(NOW(), INTERVAL 1 DAY));
 
 INSERT IGNORE INTO cloud_flow_db.crm_sales_target (
   sales_target_id, tenant_id, target_no, target_name, dimension_type, period_type, target_year, target_period,
@@ -10729,11 +10728,11 @@ INSERT IGNORE INTO cloud_flow_db.sys_file (
 INSERT IGNORE INTO cloud_flow_db.wf_template (
   id, name, description, category_id, tags, definition, preview_image, created_by, created_at, updated_at, usage_count, is_system, status, tenant_id
 ) VALUES
-('seed_tpl_delivery_change_001', '交付上线变更审批', '交付申请 → 技术评审 → 测试备注 → 发布窗口审批 → 完成', 'cat-it',
+('seed_tpl_delivery_change_001', '交付上线变更审批', '交付申请 → 技术评审 → 测试备注 → 发布窗口审批 → 完成', 7,
  '["交付","上线","变更","运维"]',
  '{"nodes":[{"id":"start","type":"START","title":"提交变更申请"},{"id":"n1","type":"APPROVAL","title":"技术评审","approverType":"ROLE","approverValue":"admin"},{"id":"n2","type":"MANUAL","title":"记录测试验证备注","approverType":"INITIATOR"},{"id":"n3","type":"APPROVAL","title":"发布窗口审批","approverType":"ROLE","approverValue":"manager"},{"id":"end","type":"END","title":"流程结束"}],"edges":[{"id":"start->n1","source":"start","target":"n1"},{"id":"n1->n2","source":"n1","target":"n2"},{"id":"n2->n3","source":"n2","target":"n3"},{"id":"n3->end","source":"n3","target":"end"}]}',
  NULL, 'tang_ops', DATE_SUB(NOW(), INTERVAL 14 DAY), DATE_SUB(NOW(), INTERVAL 7 DAY), 11, 0, 'active', 100000),
-('seed_tpl_customer_renewal_001', '重点客户续约评审', '客户成功发起 → 销售复核 → 财务确认 → 总经理审批', 'cat-sales',
+('seed_tpl_customer_renewal_001', '重点客户续约评审', '客户成功发起 → 销售复核 → 财务确认 → 总经理审批', 6,
  '["续约","客户成功","销售","评审"]',
  '{"nodes":[{"id":"start","type":"START","title":"提交续约评审"},{"id":"n1","type":"APPROVAL","title":"销售复核","approverType":"USER","approverValue":"13"},{"id":"n2","type":"APPROVAL","title":"财务确认","approverType":"ROLE","approverValue":"finance"},{"id":"n3","type":"APPROVAL","title":"总经理审批","approverType":"ROLE","approverValue":"manager"},{"id":"end","type":"END","title":"流程结束"}],"edges":[{"id":"start->n1","source":"start","target":"n1"},{"id":"n1->n2","source":"n1","target":"n2"},{"id":"n2->n3","source":"n2","target":"n3"},{"id":"n3->end","source":"n3","target":"end"}]}',
  NULL, 'zheng_cs', DATE_SUB(NOW(), INTERVAL 6 DAY), DATE_SUB(NOW(), INTERVAL 6 DAY), 7, 0, 'active', 100000);
@@ -13490,18 +13489,18 @@ INSERT IGNORE INTO cloud_flow_db.crm_approval
 -- =========================================================
 
 -- GOV-P0-1 IP 黑白名单 (parent_id=6 系统治理)
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(645, 'IP黑白名单',     6, 18, '/system/ip-acl',           'pages/system/IpAclPage',           NULL, 0, 0, 'C', '0', '0', 'system:ipAcl:list',         'ShieldBan',       'admin', NOW(), '', null, 'IP 黑白名单 (GOV-P0-1)');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(645, 'IP黑白名单',     6, 18, '/system/ip-acl',           'pages/system/security/AccessControlPage',           NULL, 0, 0, 'C', '0', '0', 'system:ipAcl:list',         'ShieldBan',       'admin', NOW(), '', null, 'IP 黑白名单 (GOV-P0-1)');
 INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(646, '黑白名单新增', 645,  1, '',                         NULL,                                NULL, 0, 0, 'F', '0', '0', 'system:ipAcl:add',          '#',               'admin', NOW(), '', null, 'IP 黑白名单新增');
 INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(647, '黑白名单编辑', 645,  2, '',                         NULL,                                NULL, 0, 0, 'F', '0', '0', 'system:ipAcl:edit',         '#',               'admin', NOW(), '', null, 'IP 黑白名单编辑');
 INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(648, '黑白名单删除', 645,  3, '',                         NULL,                                NULL, 0, 0, 'F', '0', '0', 'system:ipAcl:remove',       '#',               'admin', NOW(), '', null, 'IP 黑白名单删除');
 
 -- GOV-P0-1 用户黑名单 (parent_id=6 系统治理)
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(650, '用户黑名单',     6, 19, '/system/user-blacklist',    'pages/system/UserBlacklistPage',    NULL, 0, 0, 'C', '0', '0', 'system:userBlacklist:list', 'UserX',           'admin', NOW(), '', null, '用户黑名单 (GOV-P0-1)');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(650, '用户黑名单',     6, 19, '/system/user-blacklist',    'pages/system/security/AccessControlPage',    NULL, 0, 0, 'C', '0', '0', 'system:userBlacklist:list', 'UserX',           'admin', NOW(), '', null, '用户黑名单 (GOV-P0-1)');
 INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(651, '用户拉黑',      650,  1, '',                         NULL,                                NULL, 0, 0, 'F', '0', '0', 'system:userBlacklist:add',  '#',               'admin', NOW(), '', null, '用户拉黑');
 INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(652, '解除拉黑',      650,  2, '',                         NULL,                                NULL, 0, 0, 'F', '0', '0', 'system:userBlacklist:remove','#',              'admin', NOW(), '', null, '解除用户拉黑');
 
 -- OA-P0-3 合同金额阈值 (parent_id=277 项目合同分组)
-INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(660, '合同金额阈值',   277, 3, '/oa/contract-threshold',    'pages/oa/ContractThresholdPage',    NULL, 0, 0, 'C', '0', '0', 'oa:contract:threshold:list','SlidersHorizontal','admin', NOW(), '', null, '合同金额审批阈值 (OA-P0-3)');
+INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(660, '合同金额阈值',   277, 3, '/oa/contract-threshold',    'pages/oa/contract/ContractCenterPage',    NULL, 0, 0, 'C', '1', '0', 'oa:contract:threshold:list','SlidersHorizontal','admin', NOW(), '', null, '合同金额审批阈值 (OA-P0-3)');
 INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(661, '阈值新增',      660,  1, '',                         NULL,                                NULL, 0, 0, 'F', '0', '0', 'oa:contract:threshold:add', '#',               'admin', NOW(), '', null, '合同阈值新增');
 INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(662, '阈值编辑',      660,  2, '',                         NULL,                                NULL, 0, 0, 'F', '0', '0', 'oa:contract:threshold:edit','#',               'admin', NOW(), '', null, '合同阈值编辑');
 INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark) VALUES(663, '阈值删除',      660,  3, '',                         NULL,                                NULL, 0, 0, 'F', '0', '0', 'oa:contract:threshold:remove','#',              'admin', NOW(), '', null, '合同阈值删除');
@@ -13564,19 +13563,19 @@ INSERT IGNORE INTO cloud_flow_db.sys_menu
    menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark)
 VALUES
  (1300, '消息中心', 6, 20, '/message', NULL, NULL, 0, 0, 'M', '0', '0', '', 'Bell', 'admin', NOW(), '', NULL, '统一消息中心'),
- (1301, '消息渠道', 1300, 1, '/message/channel', 'pages/system/message/Channel', NULL, 0, 0, 'C', '0', '0', 'system:message:channel:list', 'Send', 'admin', NOW(), '', NULL, '消息渠道配置'),
- (1302, '消息模板', 1300, 2, '/message/template', 'pages/system/message/Template', NULL, 0, 0, 'C', '0', '0', 'system:message:template:list', 'FileText', 'admin', NOW(), '', NULL, '消息模板管理'),
- (1303, '发送记录', 1300, 3, '/message/record', 'pages/system/message/Record', NULL, 0, 0, 'C', '0', '0', 'system:message:record:list', 'History', 'admin', NOW(), '', NULL, '消息发送记录'),
+ (1301, '消息渠道', 1300, 1, '/message/channel', 'pages/system/message/MessageAdminPage', NULL, 0, 0, 'C', '0', '0', 'system:message:channel:list', 'Send', 'admin', NOW(), '', NULL, '消息渠道配置'),
+ (1302, '消息模板', 1300, 2, '/message/template', 'pages/system/message/MessageAdminPage', NULL, 0, 0, 'C', '0', '0', 'system:message:template:list', 'FileText', 'admin', NOW(), '', NULL, '消息模板管理'),
+ (1303, '发送记录', 1300, 3, '/message/record', 'pages/system/message/MessageAdminPage', NULL, 0, 0, 'C', '0', '0', 'system:message:record:list', 'History', 'admin', NOW(), '', NULL, '消息发送记录'),
  (1304, '新增渠道', 1301, 1, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:message:channel:add', '#', 'admin', NOW(), '', NULL, '新增消息渠道'),
  (1305, '修改渠道', 1301, 2, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:message:channel:edit', '#', 'admin', NOW(), '', NULL, '修改消息渠道'),
  (1306, '删除渠道', 1301, 3, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:message:channel:remove', '#', 'admin', NOW(), '', NULL, '删除消息渠道'),
  (1307, '新增模板', 1302, 1, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:message:template:add', '#', 'admin', NOW(), '', NULL, '新增消息模板'),
  (1308, '修改模板', 1302, 2, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:message:template:edit', '#', 'admin', NOW(), '', NULL, '修改消息模板'),
  (1309, '删除模板', 1302, 3, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:message:template:remove', '#', 'admin', NOW(), '', NULL, '删除消息模板'),
- (1310, '定时任务', 6, 21, '/job', 'pages/system/job/Index', NULL, 0, 0, 'C', '0', '0', 'system:job:list', 'Clock3', 'admin', NOW(), '', NULL, '集中定时任务'),
+ (1310, '定时任务', 6, 21, '/system/job', 'pages/system/job/JobSchedulePage', NULL, 0, 0, 'C', '0', '0', 'system:job:list', 'Clock3', 'admin', NOW(), '', NULL, '集中定时任务'),
  -- 任务日志挂在系统管理下与定时任务平级：C 型菜单自带页面，一旦有 M/C 子节点，
  -- 前端 renderMenuNodes 会按「有子节点」渲染成纯展开行，定时任务自己的页面就永远点不开。
- (1311, '任务日志', 6, 22, '/job/log', 'pages/system/job/Log', NULL, 0, 0, 'C', '0', '0', 'system:job:log', 'ScrollText', 'admin', NOW(), '', NULL, '任务执行日志'),
+ (1311, '任务日志', 6, 22, '/system/job/log', 'pages/system/job/JobSchedulePage', NULL, 0, 0, 'C', '0', '0', 'system:job:log', 'ScrollText', 'admin', NOW(), '', NULL, '任务执行日志'),
  (1312, '重发消息', 1303, 1, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:message:record:resend', '#', 'admin', NOW(), '', NULL, '重发消息'),
  (1313, '新增任务', 1310, 2, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:job:add', '#', 'admin', NOW(), '', NULL, '新增定时任务'),
  (1314, '修改任务', 1310, 3, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:job:edit', '#', 'admin', NOW(), '', NULL, '修改定时任务'),
@@ -13584,13 +13583,13 @@ VALUES
  (1316, '触发任务', 1310, 5, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:job:trigger', '#', 'admin', NOW(), '', NULL, '手动触发任务'),
  (1317, '启停任务', 1310, 6, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:job:toggle', '#', 'admin', NOW(), '', NULL, '启停定时任务'),
  -- component 必须对应真实页面文件：磁盘上是 holiday/Calendar.tsx，原来写 holiday/Index 会 404「菜单页面未注册」。
- (1320, '节假日日历', 6, 23, '/holiday', 'pages/system/holiday/Calendar', NULL, 0, 0, 'C', '0', '0', 'system:holiday:list', 'CalendarDays', 'admin', NOW(), '', NULL, '节假日日历管理'),
+ (1320, '节假日日历', 6, 23, '/system/holiday', 'pages/system/holiday/HolidayCalendarPage', NULL, 0, 0, 'C', '0', '0', 'system:holiday:list', 'CalendarDays', 'admin', NOW(), '', NULL, '节假日日历管理'),
  (1321, '新增日历', 1320, 1, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:holiday:add', '#', 'admin', NOW(), '', NULL, '新增节假日日历'),
  (1322, '修改日历', 1320, 2, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:holiday:edit', '#', 'admin', NOW(), '', NULL, '修改节假日日历'),
  (1323, '删除日历', 1320, 3, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:holiday:remove', '#', 'admin', NOW(), '', NULL, '删除节假日日历'),
  (1324, '导入日期', 1320, 4, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:holiday:import', '#', 'admin', NOW(), '', NULL, '导入节假日明细'),
  (1325, '查询日历', 1320, 5, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:holiday:query', '#', 'admin', NOW(), '', NULL, '查询工作日'),
- (1330, '表结构代码生成', 6, 24, '/codegen', 'pages/system/codegen/Index', NULL, 0, 0, 'C', '0', '0', 'system:codegen:list', 'Code2', 'admin', NOW(), '', NULL, '数据库表后端代码生成'),
+ (1330, '表结构代码生成', 6, 24, '/system/codegen', 'pages/system/codegen/CodegenPage', NULL, 0, 0, 'C', '0', '0', 'system:codegen:list', 'Code2', 'admin', NOW(), '', NULL, '数据库表后端代码生成'),
  (1331, '导入表结构', 1330, 1, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:codegen:import', '#', 'admin', NOW(), '', NULL, '导入代码生成表结构'),
  (1332, '修改配置', 1330, 2, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:codegen:edit', '#', 'admin', NOW(), '', NULL, '修改代码生成配置'),
  (1333, '预览代码', 1330, 3, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:codegen:preview', '#', 'admin', NOW(), '', NULL, '预览生成代码'),
@@ -13657,17 +13656,12 @@ VALUES
  (108, 'oa', 'borrowOverdueScan', '扫描借用逾期', 'ONLINE', NOW(), 'seed', NOW(), 'seed', NOW()),
  (109, 'oa', 'licenseExpiryScan', '扫描证照到期', 'ONLINE', NOW(), 'seed', NOW(), 'seed', NOW()),
  (110, 'oa', 'contractRiskScan', '扫描合同风险', 'ONLINE', NOW(), 'seed', NOW(), 'seed', NOW()),
- (111, 'workflow', 'processBusinessReconcile', '流程业务对账', 'ONLINE', NOW(), 'seed', NOW(), 'seed', NOW()),
- (112, 'workflow', 'taskReminder', '任务催办扫描', 'ONLINE', NOW(), 'seed', NOW(), 'seed', NOW()),
- (113, 'workflow', 'taskTimeout', '任务超时扫描', 'ONLINE', NOW(), 'seed', NOW(), 'seed', NOW()),
  (114, 'workflow', 'timerScan', '定时节点扫描', 'ONLINE', NOW(), 'seed', NOW(), 'seed', NOW()),
  (115, 'workflow', 'deadlockDetection', '死锁检测', 'ONLINE', NOW(), 'seed', NOW(), 'seed', NOW()),
- (116, 'workflow', 'taskTimeoutCleanup', '清理任务超时键', 'ONLINE', NOW(), 'seed', NOW(), 'seed', NOW()),
  (117, 'workflow', 'timerScanCleanup', '清理定时节点键', 'ONLINE', NOW(), 'seed', NOW(), 'seed', NOW()),
  (118, 'workflow', 'anomalyDetect', '异常死锁检测', 'ONLINE', NOW(), 'seed', NOW(), 'seed', NOW()),
  (119, 'workflow', 'anomalyDetectDaily', '异常数据一致性检测', 'ONLINE', NOW(), 'seed', NOW(), 'seed', NOW()),
- (120, 'workflow', 'timeoutDetect', '任务超时检测', 'ONLINE', NOW(), 'seed', NOW(), 'seed', NOW()),
- (121, 'workflow', 'timeoutDetectSecondary', '流程超时检测', 'ONLINE', NOW(), 'seed', NOW(), 'seed', NOW()),
+ (120, 'workflow', 'wfTaskSlaScan', '任务与流程统一SLA巡检', 'ONLINE', NOW(), 'seed', NOW(), 'seed', NOW()),
  (122, 'workflow', 'txnConsistencyScan', '事务一致性扫描', 'ONLINE', NOW(), 'seed', NOW(), 'seed', NOW()),
  (123, 'workflow', 'txnConsistencyDaily', '事务一致性清理', 'ONLINE', NOW(), 'seed', NOW(), 'seed', NOW()),
  (124, 'auth', 'jobLogClean', '清理超保留期任务日志', 'ONLINE', NOW(), 'seed', NOW(), 'seed', NOW()),
@@ -13693,17 +13687,12 @@ VALUES
  (108,100000,'借用逾期扫描','OA','oa','borrowOverdueScan','CRON','0 0 9 * * ?',NULL,'ENABLED',0,'IGNORE',0,60,3,10,1800,300,0,1,1,'seed',NOW(),'seed',NOW()),
  (109,100000,'证照到期扫描','OA','oa','licenseExpiryScan','CRON','0 30 9 * * ?',NULL,'ENABLED',0,'IGNORE',0,60,3,10,1800,300,0,1,1,'seed',NOW(),'seed',NOW()),
  (110,100000,'合同风险扫描','OA','oa','contractRiskScan','CRON','0 0 9 * * ?',NULL,'ENABLED',0,'IGNORE',0,60,3,10,1800,300,0,1,1,'seed',NOW(),'seed',NOW()),
- (111,100000,'流程业务对账','WORKFLOW','workflow','processBusinessReconcile','CRON','0 */30 * * * ?',NULL,'ENABLED',0,'IGNORE',0,60,3,10,1800,300,0,1,1,'seed',NOW(),'seed',NOW()),
- (112,100000,'任务催办扫描','WORKFLOW','workflow','taskReminder','FIXED_RATE',NULL,300000,'ENABLED',0,'IGNORE',0,60,3,10,1800,300,1,0,1,'seed',NOW(),'seed',NOW()),
- (113,100000,'任务超时扫描','WORKFLOW','workflow','taskTimeout','FIXED_RATE',NULL,300000,'ENABLED',0,'IGNORE',0,60,3,10,1800,300,1,0,1,'seed',NOW(),'seed',NOW()),
  (114,100000,'定时节点扫描','WORKFLOW','workflow','timerScan','FIXED_RATE',NULL,180000,'ENABLED',0,'IGNORE',0,60,3,10,1800,300,1,0,1,'seed',NOW(),'seed',NOW()),
  (115,100000,'死锁检测','WORKFLOW','workflow','deadlockDetection','FIXED_DELAY',NULL,600000,'ENABLED',0,'IGNORE',0,60,3,10,1800,300,0,0,1,'seed',NOW(),'seed',NOW()),
- (116,100000,'清理任务超时键','WORKFLOW','workflow','taskTimeoutCleanup','CRON','0 0 2 * * ?',NULL,'ENABLED',0,'IGNORE',0,60,3,10,1800,300,0,1,1,'seed',NOW(),'seed',NOW()),
  (117,100000,'清理定时节点键','WORKFLOW','workflow','timerScanCleanup','CRON','0 0 3 * * ?',NULL,'ENABLED',0,'IGNORE',0,60,3,10,1800,300,0,1,1,'seed',NOW(),'seed',NOW()),
  (118,100000,'异常死锁检测','WORKFLOW','workflow','anomalyDetect','CRON','0 */10 * * * ?',NULL,'ENABLED',0,'IGNORE',0,60,3,10,1800,300,0,1,1,'seed',NOW(),'seed',NOW()),
  (119,100000,'异常数据检测','WORKFLOW','workflow','anomalyDetectDaily','CRON','0 0 */6 * * ?',NULL,'ENABLED',0,'IGNORE',0,60,3,10,1800,300,0,1,1,'seed',NOW(),'seed',NOW()),
- (120,100000,'任务超时检测','WORKFLOW','workflow','timeoutDetect','CRON','0 */5 * * * ?',NULL,'ENABLED',0,'IGNORE',0,60,3,10,1800,300,0,1,1,'seed',NOW(),'seed',NOW()),
- (121,100000,'流程超时检测','WORKFLOW','workflow','timeoutDetectSecondary','CRON','0 */5 * * * ?',NULL,'ENABLED',0,'IGNORE',0,60,3,10,1800,300,0,1,1,'seed',NOW(),'seed',NOW()),
+ (120,100000,'任务与流程统一SLA巡检','WORKFLOW','workflow','wfTaskSlaScan','CRON','0 */5 * * * ?',NULL,'ENABLED',0,'IGNORE',0,60,3,10,1800,300,1,0,1,'seed',NOW(),'seed',NOW()),
  (122,100000,'事务一致性扫描','WORKFLOW','workflow','txnConsistencyScan','FIXED_DELAY',NULL,60000,'ENABLED',0,'IGNORE',0,60,3,10,1800,300,0,1,1,'seed',NOW(),'seed',NOW()),
  (123,100000,'事务一致性清理','WORKFLOW','workflow','txnConsistencyDaily','CRON','0 0 2 * * ?',NULL,'ENABLED',0,'IGNORE',0,60,3,10,1800,300,0,1,1,'seed',NOW(),'seed',NOW()),
  (124,100000,'任务日志清理','AUTH','auth','jobLogClean','CRON','0 0 4 * * ?',NULL,'ENABLED',0,'IGNORE',0,60,3,10,1800,300,0,1,1,'seed',NOW(),'seed',NOW()),
@@ -13779,14 +13768,14 @@ WHERE quota.tenant_id=100000 AND quota.period_id=100
 INSERT IGNORE INTO cloud_flow_db.sys_menu
   (menu_id, menu_name, parent_id, order_num, path, component, menu_type, visible, status, perms, icon, create_by, create_time)
 VALUES
- (1450,'假期规则',7,30,'/hr/leave-rules','pages/hr/rules/HrLeaveRulesPage','C','0','0','hr:leave:list','CalendarRange','seed',NOW()),
+ (1450,'假期规则',7,30,'/hr/attendance','pages/hr/rules/HrLeaveRulesPage','C','0','0','hr:leave:list','CalendarRange','seed',NOW()),
  (1451,'假期配置',1450,1,'',NULL,'F','1','0','hr:leave:configure','#','seed',NOW()),
  (1452,'假期分配',1450,2,'',NULL,'F','1','0','hr:leave:assign','#','seed',NOW()),
  (1453,'额度调整',1450,3,'',NULL,'F','1','0','hr:leave:adjust','#','seed',NOW()),
  (1454,'考勤重算',725,10,'',NULL,'F','1','0','hr:attendance:recalculate','#','seed',NOW()),
  (1455,'考勤人工调整',725,11,'',NULL,'F','1','0','hr:attendance:adjust','#','seed',NOW()),
  (1456,'考勤封账',725,12,'',NULL,'F','1','0','hr:attendance:confirm','#','seed',NOW()),
- (1457,'我的考勤',7,31,'/hr/ess/attendance','pages/hr/ess/HrEssAttendancePage','C','0','0','hr:attendance:mine','Clock','seed',NOW()),
+ (1457,'我的考勤',7,31,'/hr/ess','pages/hr/ess/HrEssAttendancePage','C','0','0','hr:attendance:mine','Clock','seed',NOW()),
  (1458,'本人请假',732,10,'',NULL,'F','1','0','hr:leave:mine','#','seed',NOW()),
  (1459,'本人工资详情',729,10,'',NULL,'F','1','0','hr:payroll:mine','#','seed',NOW()),
  (1460,'薪资批次',7,32,'/hr/payroll','pages/hr/rules/HrPayrollPage','C','0','0','hr:payroll:list','Wallet','seed',NOW()),
@@ -13798,10 +13787,10 @@ VALUES
  (1466,'取消薪资批次',1460,6,'',NULL,'F','1','0','hr:payroll:cancel','#','seed',NOW()),
  (1467,'核验专项扣除',1460,7,'',NULL,'F','1','0','hr:payroll:verify','#','seed',NOW()),
  (1468,'工资补正',1460,8,'',NULL,'F','1','0','hr:payroll:correct','#','seed',NOW()),
- (1469,'我的专项扣除',7,33,'/hr/ess/tax-deductions','pages/hr/ess/HrEssTaxDeductionPage','C','0','0','hr:payroll:mine','Receipt','seed',NOW()),
+ (1469,'我的专项扣除',7,33,'/hr/ess','pages/hr/ess/HrEssTaxDeductionPage','C','0','0','hr:payroll:mine','Receipt','seed',NOW()),
  (1470,'申诉处理',7,34,'/hr/grievances','pages/hr/rules/HrGrievancePage','C','0','0','hr:grievance:manage:list','MessageSquare','seed',NOW()),
  (1471,'处理指定申诉',1470,1,'',NULL,'F','1','0','hr:grievance:manage:handle','#','seed',NOW()),
- (1472,'我的申诉',7,35,'/hr/ess/grievances','pages/hr/ess/HrEssGrievancePage','C','0','0','hr:grievance:mine:list','MessageCircle','seed',NOW()),
+ (1472,'我的申诉',7,35,'/hr/ess','pages/hr/ess/HrEssGrievancePage','C','0','0','hr:grievance:mine:list','MessageCircle','seed',NOW()),
  (1473,'提交本人申诉',1472,1,'',NULL,'F','1','0','hr:grievance:mine:create','#','seed',NOW()),
  (1474,'更新本人申诉',1472,2,'',NULL,'F','1','0','hr:grievance:mine:update','#','seed',NOW());
 
@@ -13914,37 +13903,37 @@ WHERE NOT EXISTS (SELECT 1 FROM cloud_flow_db.sys_dict_data existing WHERE exist
 
 -- BATCH_E_CUSTOMER_OPERATIONS
 INSERT IGNORE INTO cloud_flow_db.sys_menu (menu_id,menu_name,parent_id,order_num,path,component,menu_type,perms,icon,is_frame,is_cache,visible,status,create_by,create_time) VALUES
-(1550,'客户活动',8,20,'/office/crm/activity','pages/CrmActivityPage','C','crm:activity:list','CalendarDays',0,0,'0','0','seed',NOW()),
+(1550,'客户活动',8,40,'/crm/service','pages/crm/CrmActivityTicketPage','C','crm:activity:list','CalendarDays',0,0,'1','0','seed',NOW()),
 (1551,'客户活动-新增',1550,1,'',NULL,'F','crm:activity:add','#',0,0,'0','0','seed',NOW()),
 (1552,'客户活动-维护',1550,2,'',NULL,'F','crm:activity:edit','#',0,0,'0','0','seed',NOW()),
 (1553,'客户活动-删除',1550,3,'',NULL,'F','crm:activity:remove','#',0,0,'0','0','seed',NOW()),
 (1554,'客户活动-分派',1550,4,'',NULL,'F','crm:activity:assign','#',0,0,'0','0','seed',NOW()),
-(1560,'服务等级',8,30,'/office/crm/sla','pages/CrmSlaPage','C','crm:sla:list','Timer',0,0,'0','0','seed',NOW()),
+(1560,'服务等级',8,41,'/crm/service','pages/crm/CrmActivityTicketPage','C','crm:sla:list','Timer',0,0,'1','0','seed',NOW()),
 (1561,'服务等级-维护',1560,1,'',NULL,'F','crm:sla:edit','#',0,0,'0','0','seed',NOW()),
 (1562,'服务等级-报表',1560,2,'',NULL,'F','crm:sla:report','#',0,0,'0','0','seed',NOW()),
-(1570,'丢单与竞对',8,40,'/office/crm/lost-analysis','pages/CrmLostAnalysisPage','C','crm:lost:report','TrendingDown',0,0,'0','0','seed',NOW()),
+(1570,'丢单与竞对',8,42,'/crm/opportunities','pages/crm/CrmOpportunityQuotePage','C','crm:lost:report','TrendingDown',0,0,'1','0','seed',NOW()),
 (1571,'丢单与竞对-查询',1570,1,'',NULL,'F','crm:lost:list','#',0,0,'0','0','seed',NOW()),
 (1572,'丢单与竞对-维护',1570,2,'',NULL,'F','crm:lost:edit','#',0,0,'0','0','seed',NOW()),
-(1580,'客户信用',8,50,'/office/crm/credit','pages/CrmCreditPage','C','crm:credit:query','WalletCards',0,0,'0','0','seed',NOW()),
+(1580,'客户信用',8,43,'/crm/customers','pages/crm/CrmCustomerWorkspacePage','C','crm:credit:query','WalletCards',0,0,'1','0','seed',NOW()),
 (1581,'客户信用-维护',1580,1,'',NULL,'F','crm:credit:edit','#',0,0,'0','0','seed',NOW()),
 (1582,'客户信用-例外放行',1580,2,'',NULL,'F','crm:credit:bypass','#',0,0,'0','0','seed',NOW()),
-(1590,'销售区域',8,60,'/office/crm/territory','pages/CrmTerritoryPage','C','crm:territory:list','MapPin',0,0,'0','0','seed',NOW()),
+(1590,'销售区域',8,44,'/crm/customers','pages/crm/CrmCustomerWorkspacePage','C','crm:territory:list','MapPin',0,0,'1','0','seed',NOW()),
 (1591,'销售区域-维护',1590,1,'',NULL,'F','crm:territory:edit','#',0,0,'0','0','seed',NOW()),
 (1592,'销售区域-删除',1590,2,'',NULL,'F','crm:territory:remove','#',0,0,'0','0','seed',NOW()),
-(1600,'线索评分规则',8,70,'/office/crm/lead-score','pages/CrmLeadScorePage','C','crm:lead-score:list','ListChecks',0,0,'0','0','seed',NOW()),
+(1600,'线索评分规则',8,45,'/crm/leads','pages/crm/CrmMarketingLeadPage','C','crm:lead-score:list','ListChecks',0,0,'1','0','seed',NOW()),
 (1601,'线索评分规则-维护',1600,1,'',NULL,'F','crm:lead-score:edit','#',0,0,'0','0','seed',NOW()),
-(1610,'营销活动',8,80,'/office/crm/campaign','pages/CrmCampaignPage','C','crm:campaign:list','Megaphone',0,0,'0','0','seed',NOW()),
+(1610,'营销活动',8,46,'/crm/leads','pages/crm/CrmMarketingLeadPage','C','crm:campaign:list','Megaphone',0,0,'1','0','seed',NOW()),
 (1611,'营销活动-维护',1610,1,'',NULL,'F','crm:campaign:edit','#',0,0,'0','0','seed',NOW()),
 (1612,'营销活动-删除',1610,2,'',NULL,'F','crm:campaign:remove','#',0,0,'0','0','seed',NOW()),
 (1613,'营销活动-分派',1610,3,'',NULL,'F','crm:campaign:assign','#',0,0,'0','0','seed',NOW()),
 (1614,'营销活动-重算',1610,4,'',NULL,'F','crm:campaign:recalculate','#',0,0,'0','0','seed',NOW()),
 (1615,'营销活动-邮件发送',1610,5,'',NULL,'F','crm:campaign:send','#',0,0,'0','0','seed',NOW()),
-(1620,'营销目标名单',8,90,'/office/crm/target-list','pages/CrmTargetListPage','C','crm:target-list:list','Users',0,0,'0','0','seed',NOW()),
+(1620,'营销目标名单',8,47,'/crm/leads','pages/crm/CrmMarketingLeadPage','C','crm:target-list:list','Users',0,0,'1','0','seed',NOW()),
 (1621,'营销目标名单-维护',1620,1,'',NULL,'F','crm:target-list:edit','#',0,0,'0','0','seed',NOW()),
 (1622,'营销目标名单-删除',1620,2,'',NULL,'F','crm:target-list:remove','#',0,0,'0','0','seed',NOW()),
 (1623,'营销目标名单-分派',1620,3,'',NULL,'F','crm:target-list:assign','#',0,0,'0','0','seed',NOW()),
 (1624,'营销目标名单-导出',1620,4,'',NULL,'F','crm:target-list:export','#',0,0,'0','0','seed',NOW()),
-(1630,'客户分层分析',8,100,'/office/crm/profile-report','pages/CrmProfileReportPage','C','crm:profile:report','ChartColumn',0,0,'0','0','seed',NOW()),
+(1630,'客户分层分析',8,48,'/crm/dashboard','pages/crm/CrmDashboardPage','C','crm:profile:report','ChartColumn',0,0,'1','0','seed',NOW()),
 (1640,'线索资质判定',807,20,'',NULL,'F','crm:lead:qualify','#',0,0,'0','0','seed',NOW()),
 (1641,'线索评分重算',807,21,'',NULL,'F','crm:lead:score','#',0,0,'0','0','seed',NOW()),
 (1642,'线索分派',807,22,'',NULL,'F','crm:lead:assign','#',0,0,'0','0','seed',NOW()),
@@ -14083,7 +14072,6 @@ INSERT IGNORE INTO cloud_flow_db.sys_dict_type (tenant_id,dict_name,dict_type,st
 (100000,'客户活动类型','crm_activity_type','0','seed',NOW()),
 (100000,'工单优先级','crm_ticket_priority','0','seed',NOW()),
 (100000,'SLA默认分钟分档','crm_sla_priority_tier','0','seed',NOW()),
-(100000,'线索资质状态','crm_lead_qualification_status','0','seed',NOW()),
 (100000,'企业员工规模','crm_employee_scale','0','seed',NOW()),
 (100000,'客户细分市场','crm_market_segment','0','seed',NOW()),
 (100000,'营销活动类型','crm_campaign_type','0','seed',NOW()),
@@ -14110,10 +14098,6 @@ UNION ALL SELECT 1,'P1 紧急','P1','crm_sla_priority_tier','60','240'
 UNION ALL SELECT 2,'P2 高','P2','crm_sla_priority_tier','240','480'
 UNION ALL SELECT 3,'P3 中','P3','crm_sla_priority_tier','480','1440'
 UNION ALL SELECT 4,'P4 低','P4','crm_sla_priority_tier','1440','4320'
-UNION ALL SELECT 1,'未评估','UNQUALIFIED','crm_lead_qualification_status',NULL,NULL
-UNION ALL SELECT 2,'评估中','QUALIFYING','crm_lead_qualification_status',NULL,NULL
-UNION ALL SELECT 3,'合格','QUALIFIED','crm_lead_qualification_status',NULL,NULL
-UNION ALL SELECT 4,'不合格','DISQUALIFIED','crm_lead_qualification_status',NULL,NULL
 UNION ALL SELECT 1,'1-10人','1-10','crm_employee_scale',NULL,NULL
 UNION ALL SELECT 2,'11-50人','11-50','crm_employee_scale',NULL,NULL
 UNION ALL SELECT 3,'51-200人','51-200','crm_employee_scale',NULL,NULL
@@ -14258,18 +14242,18 @@ INSERT IGNORE INTO cloud_flow_db.wf_process_definition
 INSERT IGNORE INTO cloud_flow_db.sys_menu (
   menu_id, menu_name, parent_id, order_num, path, component, menu_type, perms, icon, is_frame, is_cache, visible, status, create_by, create_time
 ) VALUES
-(1650, '资产分类', 5, 30, '/admin/operations/asset-categories', 'pages/admin/operations/AssetCategoryPage', 'C', 'oa:asset:list', 'Boxes', 0, 0, '0', '0', 'seed', NOW()),
-(1651, '供应商分类', 5, 31, '/admin/operations/supplier-categories', 'pages/admin/operations/SupplierCategoryPage', 'C', 'oa:supplier:list', 'Building2', 0, 0, '0', '0', 'seed', NOW()),
-(1652, '工时活动与单价', 5, 32, '/admin/operations/activity-catalog', 'pages/admin/operations/ActivityCatalogPage', 'C', 'oa:activity-cost:list', 'Timer', 0, 0, '0', '0', 'seed', NOW()),
-(1653, '项目模板', 277, 33, '/office/project/templates', 'pages/admin/operations/ProjectTemplatePage', 'C', 'oa:project-template:list', 'LayoutTemplate', 0, 0, '0', '0', 'seed', NOW()),
-(1654, '项目工时', 277, 34, '/office/project/timesheets', 'pages/admin/operations/TimesheetPage', 'C', 'oa:timesheet:list', 'Clock', 0, 0, '0', '0', 'seed', NOW()),
-(1655, '合同条款模板', 277, 35, '/office/contracts/term-templates', 'pages/admin/operations/ContractTermTemplatePage', 'C', 'oa:contract-template:list', 'FileText', 0, 0, '0', '0', 'seed', NOW()),
-(1656, '询价比价', 203, 36, '/office/rfqs', 'pages/admin/operations/RfqPage', 'C', 'oa:rfq:list', 'Scale', 0, 0, '0', '0', 'seed', NOW()),
-(1657, '资产经营报表', 5, 37, '/admin/reports/assets', 'pages/admin/operations/OperationsReportPage', 'C', 'oa:asset:report', 'ChartColumn', 0, 0, '0', '0', 'seed', NOW()),
-(1658, '供应商经营报表', 5, 38, '/admin/reports/suppliers', 'pages/admin/operations/OperationsReportPage', 'C', 'oa:supplier:report', 'ChartColumn', 0, 0, '0', '0', 'seed', NOW()),
-(1659, '项目经营报表', 277, 39, '/admin/reports/projects', 'pages/admin/operations/OperationsReportPage', 'C', 'oa:project:report', 'ChartColumn', 0, 0, '0', '0', 'seed', NOW()),
-(1660, '合同履约报表', 277, 40, '/admin/reports/contracts', 'pages/admin/operations/OperationsReportPage', 'C', 'oa:contract:report', 'ChartColumn', 0, 0, '0', '0', 'seed', NOW()),
-(1661, '询价合规报表', 203, 41, '/admin/reports/rfqs', 'pages/admin/operations/OperationsReportPage', 'C', 'oa:rfq:report', 'ChartColumn', 0, 0, '0', '0', 'seed', NOW()),
+(1650, '资产分类', 5, 30, '/admin/operations/asset-categories', 'pages/oa/asset/AssetWorkspacePage', 'C', 'oa:asset:list', 'Boxes', 0, 0, '1', '0', 'seed', NOW()),
+(1651, '供应商分类', 5, 31, '/admin/operations/supplier-categories', 'pages/oa/procurement/SupplierWorkspacePage', 'C', 'oa:supplier:list', 'Building2', 0, 0, '1', '0', 'seed', NOW()),
+(1652, '工时活动与单价', 5, 32, '/admin/operations/activity-catalog', 'pages/oa/project/TimesheetCenterPage', 'C', 'oa:activity-cost:list', 'Timer', 0, 0, '1', '0', 'seed', NOW()),
+(1653, '项目模板', 277, 33, '/office/project/templates', 'pages/oa/project/ProjectWorkspacePage', 'C', 'oa:project-template:list', 'LayoutTemplate', 0, 0, '1', '0', 'seed', NOW()),
+(1654, '项目工时', 277, 34, '/office/project/timesheets', 'pages/oa/project/TimesheetCenterPage', 'C', 'oa:timesheet:list', 'Clock', 0, 0, '0', '0', 'seed', NOW()),
+(1655, '合同条款模板', 277, 35, '/office/contracts/term-templates', 'pages/oa/contract/ContractCenterPage', 'C', 'oa:contract-template:list', 'FileText', 0, 0, '1', '0', 'seed', NOW()),
+(1656, '询价比价', 203, 36, '/office/rfqs', 'pages/oa/procurement/ProcurementRfqPage', 'C', 'oa:rfq:list', 'Scale', 0, 0, '1', '0', 'seed', NOW()),
+(1657, '资产经营报表', 5, 37, '/admin/reports/assets', 'pages/oa/asset/AssetWorkspacePage', 'C', 'oa:asset:report', 'ChartColumn', 0, 0, '1', '0', 'seed', NOW()),
+(1658, '供应商经营报表', 5, 38, '/admin/reports/suppliers', 'pages/oa/procurement/SupplierWorkspacePage', 'C', 'oa:supplier:report', 'ChartColumn', 0, 0, '1', '0', 'seed', NOW()),
+(1659, '项目经营报表', 277, 39, '/admin/reports/projects', 'pages/oa/project/ProjectWorkspacePage', 'C', 'oa:project:report', 'ChartColumn', 0, 0, '1', '0', 'seed', NOW()),
+(1660, '合同履约报表', 277, 40, '/admin/reports/contracts', 'pages/oa/contract/ContractCenterPage', 'C', 'oa:contract:report', 'ChartColumn', 0, 0, '1', '0', 'seed', NOW()),
+(1661, '询价合规报表', 203, 41, '/admin/reports/rfqs', 'pages/oa/procurement/ProcurementRfqPage', 'C', 'oa:rfq:report', 'ChartColumn', 0, 0, '1', '0', 'seed', NOW()),
 (1662, '工时单价维护', 1652, 1, '', NULL, 'F', 'oa:activity-cost:edit', '#', 0, 0, '0', '0', 'seed', NOW()),
 (1663, '活动类型维护', 1652, 1, '', NULL, 'F', 'oa:activity-type:edit', '#', 0, 0, '0', '0', 'seed', NOW()),
 (1664, '资产分类维护', 1650, 1, '', NULL, 'F', 'oa:asset-category:edit', '#', 0, 0, '0', '0', 'seed', NOW()),
@@ -14311,7 +14295,11 @@ INSERT IGNORE INTO cloud_flow_db.sys_menu (
 (1700, '供应商准入审批', 508, 1, '', NULL, 'F', 'oa:supplier:govern', '#', 0, 0, '0', '0', 'seed', NOW()),
 (1701, '工时维护', 1654, 1, '', NULL, 'F', 'oa:timesheet:edit', '#', 0, 0, '0', '0', 'seed', NOW()),
 (1702, '工时删除', 1654, 1, '', NULL, 'F', 'oa:timesheet:remove', '#', 0, 0, '0', '0', 'seed', NOW()),
-(1703, '工时提交', 1654, 1, '', NULL, 'F', 'oa:timesheet:submit', '#', 0, 0, '0', '0', 'seed', NOW());
+(1703, '工时提交', 1654, 1, '', NULL, 'F', 'oa:timesheet:submit', '#', 0, 0, '0', '0', 'seed', NOW()),
+(1704, '资产盘点查看', 501, 2, '', NULL, 'F', 'oa:asset-stocktake:list', '#', 0, 0, '0', '0', 'seed', NOW()),
+(1705, '资产盘点新增', 501, 3, '', NULL, 'F', 'oa:asset-stocktake:add', '#', 0, 0, '0', '0', 'seed', NOW()),
+(1706, '资产盘点维护', 501, 4, '', NULL, 'F', 'oa:asset-stocktake:edit', '#', 0, 0, '0', '0', 'seed', NOW()),
+(1707, '资产盘点执行', 501, 5, '', NULL, 'F', 'oa:asset:stocktake', '#', 0, 0, '0', '0', 'seed', NOW());
 INSERT IGNORE INTO cloud_flow_db.sys_role_menu (role_id,menu_id,tenant_id)
 SELECT roles.role_id,menus.menu_id,roles.tenant_id FROM cloud_flow_db.sys_role roles CROSS JOIN cloud_flow_db.sys_menu menus
 WHERE roles.deleted=0 AND roles.status='0' AND roles.role_key='admin' AND menus.menu_id BETWEEN 1650 AND 1749;
@@ -14550,20 +14538,20 @@ INSERT IGNORE INTO cloud_flow_db.sys_menu
   (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache,
    menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark)
 VALUES
- (1750, '存储配置', 6, 30, '/system/file-config', 'pages/system/FileConfig', NULL, 0, 0, 'C', '0', '0', 'system:file:config:list', 'HardDrive', 'admin', NOW(), '', NULL, '批次G文件存储配置'),
+ (1750, '存储配置', 6, 30, '/system/file/config', 'pages/system/storage/FileManagePage', NULL, 0, 0, 'C', '0', '0', 'system:file:config:list', 'HardDrive', 'admin', NOW(), '', NULL, '批次G文件存储配置'),
  (1751, '新增存储配置', 1750, 1, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:file:config:add', '#', 'admin', NOW(), '', NULL, '新增存储配置'),
  (1752, '修改存储配置', 1750, 2, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:file:config:edit', '#', 'admin', NOW(), '', NULL, '修改及测试存储配置'),
  (1753, '删除存储配置', 1750, 3, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:file:config:remove', '#', 'admin', NOW(), '', NULL, '删除无引用存储配置'),
- (1754, '错误与请求追踪', 6, 31, '/system/observability', 'pages/system/Observability', NULL, 0, 0, 'C', '0', '0', 'system:log:error:list', 'Activity', 'admin', NOW(), '', NULL, '批次G错误日志与请求追踪'),
+ (1754, '错误与请求追踪', 6, 31, '/system/observability', 'pages/system/security/ObservabilityPage', NULL, 0, 0, 'C', '0', '0', 'system:log:error:list', 'Activity', 'admin', NOW(), '', NULL, '批次G错误日志与请求追踪'),
  (1755, '处理错误日志', 1754, 1, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:log:error:process', '#', 'admin', NOW(), '', NULL, '错误状态及处理说明'),
- (1756, '批量导入', 6, 32, '/system/import', 'pages/system/Import', NULL, 0, 0, 'C', '0', '0', 'system:import:list', 'FileSpreadsheet', 'admin', NOW(), '', NULL, '仅查询当前操作人的导入任务'),
+ (1756, '批量导入', 6, 32, '/system/import', 'pages/system/storage/ImportCenterPage', NULL, 0, 0, 'C', '0', '0', 'system:import:list', 'FileSpreadsheet', 'admin', NOW(), '', NULL, '仅查询当前操作人的导入任务'),
  (1757, '执行导入', 1756, 1, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:import:execute', '#', 'admin', NOW(), '', NULL, '另须具备对应业务导入权限'),
  (1758, '员工导入', 1756, 2, '', NULL, NULL, 0, 0, 'F', '1', '0', 'hr:employees:import', '#', 'admin', NOW(), '', NULL, '仅新增员工'),
  (1759, '客户导入', 1756, 3, '', NULL, NULL, 0, 0, 'F', '1', '0', 'crm:customer:import', '#', 'admin', NOW(), '', NULL, '仅新增客户'),
  (1760, '资产导入', 1756, 4, '', NULL, NULL, 0, 0, 'F', '1', '0', 'oa:asset:import', '#', 'admin', NOW(), '', NULL, '仅新增资产'),
  (1761, '供应商导入', 1756, 5, '', NULL, NULL, 0, 0, 'F', '1', '0', 'oa:supplier:import', '#', 'admin', NOW(), '', NULL, '仅新增供应商'),
  (1762, '业务基础选项查询', 6, 33, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:lookup:read', '#', 'admin', NOW(), '', NULL, '仅启用字典展示字段、五项客户端参数与本租户启用同事姓名部门，不包含管理信息或写权限'),
- (1763, '打印模板', 6, 34, '/system/print/template', 'pages/system/print/Template', NULL, 0, 0, 'C', '0', '0', 'system:print:template:list', 'Printer', 'admin', NOW(), '', NULL, 'G5打印模板管理'),
+ (1763, '打印模板', 6, 34, '/system/print/template', 'pages/system/storage/PrintTemplatePage', NULL, 0, 0, 'C', '0', '0', 'system:print:template:list', 'Printer', 'admin', NOW(), '', NULL, 'G5打印模板管理'),
  (1764, '维护打印模板', 1763, 1, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:print:template:edit', '#', 'admin', NOW(), '', NULL, '新增、修改、删除和上传打印模板'),
  (1765, '查询打印记录', 1763, 2, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:print:record:list', '#', 'admin', NOW(), '', NULL, '按业务、记录和操作人分页查询当前租户的打印记录');
 
@@ -14682,16 +14670,16 @@ INSERT INTO cloud_flow_db.sys_menu
  (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache,
   menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark)
 VALUES
-(1810, '耗材台账', 5, 1810, '/admin/consumable-ledger', 'pages/admin/ConsumableLedgerPage', NULL, 1, 0, 'C', '0', '0', 'oa:consumable-ledger:list', 'FileText', 'seed', NOW(), '', NULL, '批次H首轮确认范围'),
+(1810, '耗材台账', 5, 1810, '/admin/consumable-ledger', 'pages/oa/consumable/ConsumableCenterPage', NULL, 1, 0, 'C', '1', '0', 'oa:consumable-ledger:list', 'FileText', 'seed', NOW(), '', NULL, '批次H首轮确认范围'),
 (1811, '台账成本', 1810, 1811, '', NULL, NULL, 1, 0, 'F', '1', '0', 'oa:consumable-ledger:cost', 'FileText', 'seed', NOW(), '', NULL, '批次H首轮确认范围'),
 (1812, '台账冲正', 1810, 1812, '', NULL, NULL, 1, 0, 'F', '1', '0', 'oa:consumable-ledger:reverse', 'FileText', 'seed', NOW(), '', NULL, '批次H首轮确认范围'),
 (1813, '库存核对重算', 1810, 1813, '', NULL, NULL, 1, 0, 'F', '1', '0', 'oa:consumable-ledger:recalculate', 'FileText', 'seed', NOW(), '', NULL, '批次H首轮确认范围'),
 (1814, '盘盈盘亏调整', 509, 1814, '', NULL, NULL, 1, 0, 'F', '1', '0', 'oa:consumable:adjust', 'FileText', 'seed', NOW(), '', NULL, '批次H首轮确认范围'),
 (1815, '耗材报废', 509, 1815, '', NULL, NULL, 1, 0, 'F', '1', '0', 'oa:consumable:scrap', 'FileText', 'seed', NOW(), '', NULL, '批次H首轮确认范围'),
 (1816, '耗材退回', 1810, 1816, '', NULL, NULL, 1, 0, 'F', '1', '0', 'oa:consumable:return', 'FileText', 'seed', NOW(), '', NULL, '批次H首轮确认范围'),
-(1817, '耗材报表', 5, 1817, '/admin/consumable-reports', 'pages/admin/ConsumableReportsPage', NULL, 1, 0, 'C', '0', '0', 'oa:consumable-report:list', 'FileText', 'seed', NOW(), '', NULL, '批次H首轮确认范围'),
+(1817, '耗材报表', 5, 1817, '/admin/consumable-reports', 'pages/oa/consumable/ConsumableCenterPage', NULL, 1, 0, 'C', '1', '0', 'oa:consumable-report:list', 'FileText', 'seed', NOW(), '', NULL, '批次H首轮确认范围'),
 (1818, '耗材成本报表', 1817, 1818, '', NULL, NULL, 1, 0, 'F', '1', '0', 'oa:consumable-report:cost', 'FileText', 'seed', NOW(), '', NULL, '批次H首轮确认范围'),
-(1820, '耗材领用', 5, 1820, '/admin/consumable-request', 'pages/admin/ConsumableRequestPage', NULL, 1, 0, 'C', '0', '0', 'oa:consumable-request:list', 'FileText', 'seed', NOW(), '', NULL, '批次H首轮确认范围'),
+(1820, '耗材领用', 5, 1820, '/admin/consumable-request', 'pages/oa/consumable/ConsumableCenterPage', NULL, 1, 0, 'C', '1', '0', 'oa:consumable-request:list', 'FileText', 'seed', NOW(), '', NULL, '批次H首轮确认范围'),
 (1821, '领用详情', 1820, 1821, '', NULL, NULL, 1, 0, 'F', '1', '0', 'oa:consumable-request:query', 'FileText', 'seed', NOW(), '', NULL, '批次H首轮确认范围'),
 (1822, '新建领用', 1820, 1822, '', NULL, NULL, 1, 0, 'F', '1', '0', 'oa:consumable-request:add', 'FileText', 'seed', NOW(), '', NULL, '批次H首轮确认范围'),
 (1823, '编辑领用', 1820, 1823, '', NULL, NULL, 1, 0, 'F', '1', '0', 'oa:consumable-request:edit', 'FileText', 'seed', NOW(), '', NULL, '批次H首轮确认范围'),
@@ -14701,7 +14689,7 @@ VALUES
 (1827, '仓管队列', 1820, 1827, '', NULL, NULL, 1, 0, 'F', '1', '0', 'oa:consumable-request:dispatch', 'FileText', 'seed', NOW(), '', NULL, '批次H首轮确认范围'),
 (1828, '可领耗材查询', 1820, 1828, '', NULL, NULL, 1, 0, 'F', '1', '0', 'oa:consumable-request:lookup', 'FileText', 'seed', NOW(), '', NULL, '批次H首轮确认范围'),
 (1829, '部门领用查询', 1820, 1829, '', NULL, NULL, 1, 0, 'F', '1', '0', 'oa:consumable-request:dept-list', 'FileText', 'seed', NOW(), '', NULL, '批次H首轮确认范围'),
-(1830, '我的加班', 7, 1830, '/hr/ess/overtime', 'pages/OvertimeApplicationPage', NULL, 1, 0, 'C', '0', '0', 'hr:overtime:mine', 'FileText', 'seed', NOW(), '', NULL, '批次H首轮确认范围'),
+(1830, '我的加班', 7, 1830, '/hr/ess', 'pages/OvertimeApplicationPage', NULL, 1, 0, 'C', '0', '0', 'hr:overtime:mine', 'FileText', 'seed', NOW(), '', NULL, '批次H首轮确认范围'),
 (1831, '申请加班', 1830, 1831, '', NULL, NULL, 1, 0, 'F', '0', '0', 'hr:overtime:apply', 'FileText', 'seed', NOW(), '', NULL, '批次H首轮确认范围'),
 (1832, '撤回加班', 1830, 1832, '', NULL, NULL, 1, 0, 'F', '0', '0', 'hr:overtime:cancel', 'FileText', 'seed', NOW(), '', NULL, '批次H首轮确认范围'),
 (1833, '加班管理', 7, 1833, '/hr/overtime', 'pages/hr/HrOvertimePage', NULL, 1, 0, 'C', '0', '0', 'hr:overtime:list', 'FileText', 'seed', NOW(), '', NULL, '批次H首轮确认范围'),
@@ -14711,13 +14699,13 @@ VALUES
 (1837, '重试加班结算', 1833, 1837, '', NULL, NULL, 1, 0, 'F', '0', '0', 'hr:overtime:retry', 'FileText', 'seed', NOW(), '', NULL, '批次H首轮确认范围'),
 (1838, '处置结算异常', 1833, 1838, '', NULL, NULL, 1, 0, 'F', '0', '0', 'hr:overtime:resolve', 'FileText', 'seed', NOW(), '', NULL, '批次H首轮确认范围'),
 (1839, '导出加班记录', 1833, 1839, '', NULL, NULL, 1, 0, 'F', '0', '0', 'hr:overtime:export', 'FileText', 'seed', NOW(), '', NULL, '批次H首轮确认范围'),
-(1840, '加班规则', 7, 1840, '/hr/overtime-types', 'pages/hr/rules/HrOvertimeTypePage', NULL, 1, 0, 'C', '0', '0', 'hr:overtime-type:list', 'FileText', 'seed', NOW(), '', NULL, '批次H首轮确认范围'),
+(1840, '加班规则', 7, 1840, '/hr/overtime', 'pages/hr/rules/HrOvertimeTypePage', NULL, 1, 0, 'C', '0', '0', 'hr:overtime-type:list', 'FileText', 'seed', NOW(), '', NULL, '批次H首轮确认范围'),
 (1841, '新增加班类型', 1840, 1841, '', NULL, NULL, 1, 0, 'F', '0', '0', 'hr:overtime-type:add', 'FileText', 'seed', NOW(), '', NULL, '批次H首轮确认范围'),
 (1842, '调整加班规则', 1840, 1842, '', NULL, NULL, 1, 0, 'F', '0', '0', 'hr:overtime-type:edit', 'FileText', 'seed', NOW(), '', NULL, '批次H首轮确认范围'),
-(1843, '我的调班', 7, 1843, '/hr/ess/shift-requests', 'pages/hr/ess/HrEssShiftRequestPage', NULL, 1, 0, 'C', '0', '0', 'hr:shift-request:mine', 'FileText', 'seed', NOW(), '', NULL, '批次H首轮确认范围'),
+(1843, '我的调班', 7, 1843, '/hr/ess', 'pages/hr/ess/HrEssShiftRequestPage', NULL, 1, 0, 'C', '0', '0', 'hr:shift-request:mine', 'FileText', 'seed', NOW(), '', NULL, '批次H首轮确认范围'),
 (1844, '申请调班', 1843, 1844, '', NULL, NULL, 1, 0, 'F', '0', '0', 'hr:shift-request:apply', 'FileText', 'seed', NOW(), '', NULL, '批次H首轮确认范围'),
 (1845, '撤回调班', 1843, 1845, '', NULL, NULL, 1, 0, 'F', '0', '0', 'hr:shift-request:cancel', 'FileText', 'seed', NOW(), '', NULL, '批次H首轮确认范围'),
-(1846, '换班邀请', 7, 1846, '/hr/ess/shift-invitations', 'pages/hr/ess/HrEssShiftInvitationPage', NULL, 1, 0, 'C', '0', '0', 'hr:shift-request:respond', 'FileText', 'seed', NOW(), '', NULL, '批次H首轮确认范围'),
+(1846, '换班邀请', 7, 1846, '/hr/ess', 'pages/hr/ess/HrEssShiftInvitationPage', NULL, 1, 0, 'C', '0', '0', 'hr:shift-request:respond', 'FileText', 'seed', NOW(), '', NULL, '批次H首轮确认范围'),
 (1847, '调班管理', 7, 1847, '/hr/shift-requests', 'pages/hr/HrShiftRequestPage', NULL, 1, 0, 'C', '0', '0', 'hr:shift-request:list', 'FileText', 'seed', NOW(), '', NULL, '批次H首轮确认范围'),
 (1848, '重试调班应用', 1847, 1848, '', NULL, NULL, 1, 0, 'F', '0', '0', 'hr:shift-request:retry', 'FileText', 'seed', NOW(), '', NULL, '批次H首轮确认范围');
 
@@ -15409,16 +15397,16 @@ INSERT INTO cloud_flow_db.sys_menu
  (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache,
   menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark)
 VALUES
- (1950, '会议室占用看板', 5, 31, '/admin/meeting-board', 'pages/admin/MeetingBoardPage', NULL, 0, 0, 'C', '0', '0', 'oa:meeting:board', 'CalendarDays', 'seed', NOW(), '', NULL, 'H4：授权会议详情或仅忙碌时段'),
+ (1950, '会议室占用看板', 5, 31, '/admin/meeting-board', 'pages/oa/meeting/MeetingCenterPage', NULL, 0, 0, 'C', '1', '0', 'oa:meeting:board', 'CalendarDays', 'seed', NOW(), '', NULL, 'H4：授权会议详情或仅忙碌时段'),
  (1951, '配置会议室预约规则', 1950, 1, '', NULL, NULL, 0, 0, 'F', '1', '0', 'oa:meeting:room-manage', '#', 'seed', NOW(), '', NULL, 'H4：仅管理员和OA专员配置房间规则与照片'),
  (1952, '提交本人会议预约', 1959, 1, '', NULL, NULL, 0, 0, 'F', '1', '0', 'oa:meeting:book', '#', 'seed', NOW(), '', NULL, 'H4：仅发起和提交本人预约'),
  (1953, '编辑本人会议', 1959, 2, '', NULL, NULL, 0, 0, 'F', '1', '0', 'oa:meeting:edit-own', '#', 'seed', NOW(), '', NULL, 'H4：仅本人会议合法状态操作'),
  (1954, '取消本人预约', 1959, 3, '', NULL, NULL, 0, 0, 'F', '1', '0', 'oa:meeting:cancel-own', '#', 'seed', NOW(), '', NULL, 'H4：仅取消本人未开始预约'),
  (1955, '回应本人会议邀请', 1959, 4, '', NULL, NULL, 0, 0, 'F', '1', '0', 'oa:meeting:respond', '#', 'seed', NOW(), '', NULL, 'H4：仅当前受邀本人回应'),
  (1956, '管理会议状态', 1950, 2, '', NULL, NULL, 0, 0, 'F', '1', '0', 'oa:meeting:manage', '#', 'seed', NOW(), '', NULL, 'H4：管理员、经理和OA专员按数据范围管理'),
- (1957, '会议室使用统计', 5, 32, '/admin/meeting-usage', 'pages/admin/MeetingUsagePage', NULL, 0, 0, 'C', '0', '0', 'oa:meeting:usage', 'ChartColumn', 'seed', NOW(), '', NULL, 'H4：实际使用与预订占用分别核算'),
+ (1957, '会议室使用统计', 5, 32, '/admin/meeting-usage', 'pages/oa/meeting/MeetingCenterPage', NULL, 0, 0, 'C', '1', '0', 'oa:meeting:usage', 'ChartColumn', 'seed', NOW(), '', NULL, 'H4：实际使用与预订占用分别核算'),
  (1958, '管理本人周期会议', 1959, 5, '', NULL, NULL, 0, 0, 'F', '1', '0', 'oa:meeting:series', '#', 'seed', NOW(), '', NULL, 'H4：仅本人未来周期实例，预览后确认'),
- (1959, '我的会议邀请', 2, 16, '/office/my-meetings', 'pages/MeetingMinePage', NULL, 0, 0, 'C', '0', '0', 'oa:meeting:mine', 'CalendarCheck', 'seed', NOW(), '', NULL, 'H4：仅本人发起和本人受邀会议');
+ (1959, '我的会议邀请', 2, 16, '/office/my-meetings', 'pages/oa/meeting/MeetingCenterPage', NULL, 0, 0, 'C', '1', '0', 'oa:meeting:mine', 'CalendarCheck', 'seed', NOW(), '', NULL, 'H4：仅本人发起和本人受邀会议');
 
 INSERT INTO cloud_flow_db.sys_role_menu (role_id, menu_id, tenant_id)
 SELECT role.role_id, menu.menu_id, role.tenant_id FROM cloud_flow_db.sys_role role CROSS JOIN cloud_flow_db.sys_menu menu
@@ -15491,12 +15479,12 @@ INSERT INTO cloud_flow_db.sys_menu
  (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache,
   menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark)
 VALUES
- (1900, '销售阶段规则', 8, 35, '/crm/sales-stages', 'pages/crm/CrmSalesStagePage', NULL, 0, 0, 'C', '0', '0', 'crm:sales-stage:list', 'ListOrdered', 'seed', NOW(), '', NULL, 'H3：查看本租户阶段规则'),
+ (1900, '销售阶段规则', 8, 50, '/crm/opportunities', 'pages/crm/CrmOpportunityQuotePage', NULL, 0, 0, 'C', '1', '0', 'crm:sales-stage:list', 'ListOrdered', 'seed', NOW(), '', NULL, '已并入商机与报价工作台'),
  (1901, '维护销售阶段', 1900, 1, '', NULL, NULL, 0, 0, 'F', '1', '0', 'crm:sales-stage:manage', '#', 'seed', NOW(), '', NULL, 'H3：仅管理员、销售主管和营销运营维护'),
  (1902, '维护商机产品', 801, 10, '', NULL, NULL, 0, 0, 'F', '1', '0', 'crm:opportunity:items', '#', 'seed', NOW(), '', NULL, 'H3：仅管理员、销售主管和销售，仍须核验商机所有权'),
- (1903, '销售阶段分析', 8, 36, '/crm/stage-analysis', 'pages/crm/CrmStageAnalysisPage', NULL, 0, 0, 'C', '0', '0', 'crm:opportunity:stage-analysis', 'ChartColumn', 'seed', NOW(), '', NULL, 'H3：按授权范围统计真实进入和退出记录'),
+ (1903, '销售阶段分析', 8, 51, '/crm/opportunities', 'pages/crm/CrmOpportunityQuotePage', NULL, 0, 0, 'C', '1', '0', 'crm:opportunity:stage-analysis', 'ChartColumn', 'seed', NOW(), '', NULL, '已并入商机与报价工作台'),
  (1904, '恢复终态商机', 801, 11, '', NULL, NULL, 0, 0, 'F', '1', '0', 'crm:opportunity:stage-reopen', '#', 'seed', NOW(), '', NULL, 'H3：仅管理员及销售主管，按客户范围恢复并核验原事实冲正'),
- (1905, '销售团队分成', 8, 37, '/crm/deal-teams', 'pages/crm/CrmDealTeamPage', NULL, 0, 0, 'C', '0', '0', 'crm:deal-team:query', 'Users', 'seed', NOW(), '', NULL, 'H3：查看获准业务团队，不扩张客户或工资范围'),
+ (1905, '销售团队分成', 8, 52, '/crm/opportunities', 'pages/crm/CrmOpportunityQuotePage', NULL, 0, 0, 'C', '1', '0', 'crm:deal-team:query', 'Users', 'seed', NOW(), '', NULL, '已并入商机与报价工作台'),
  (1906, '维护分成团队', 1905, 1, '', NULL, NULL, 0, 0, 'F', '1', '0', 'crm:deal-team:manage', '#', 'seed', NOW(), '', NULL, 'H3：仅管理员、销售主管和营销运营，仍核验业务所有权');
 INSERT INTO cloud_flow_db.sys_role_menu (role_id, menu_id, tenant_id)
 SELECT role.role_id, menu.menu_id, role.tenant_id FROM cloud_flow_db.sys_role role CROSS JOIN cloud_flow_db.sys_menu menu
@@ -15519,7 +15507,7 @@ INSERT INTO cloud_flow_db.sys_menu
  (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache,
   menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark)
 VALUES
- (1907, '业绩与提成事实', 8, 38, '/crm/deal-allocations', 'pages/crm/CrmDealAllocationPage', NULL, 0, 0, 'C', '0', '0', 'crm:deal-allocation:list', 'Receipt', 'seed', NOW(), '', NULL, 'H3：按业务数据范围查看冻结分配，无核定权限时隐藏提成金额'),
+ (1907, '业绩与提成事实', 8, 53, '/crm/receivables', 'pages/crm/CrmReceivablePerformancePage', NULL, 0, 0, 'C', '1', '0', 'crm:deal-allocation:list', 'Receipt', 'seed', NOW(), '', NULL, '已并入回款续约与绩效工作台'),
  (1908, '核定并传送提成', 1907, 1, '', NULL, NULL, 0, 0, 'F', '1', '0', 'crm:commission:manage', '#', 'seed', NOW(), '', NULL, 'H3：仅管理员、财务及人事核定真实到账提成，实际发薪后记为已支付');
 INSERT INTO cloud_flow_db.sys_role_menu (role_id, menu_id, tenant_id)
 SELECT role.role_id, menu.menu_id, role.tenant_id FROM cloud_flow_db.sys_role role CROSS JOIN cloud_flow_db.sys_menu menu
@@ -15537,7 +15525,7 @@ INSERT INTO cloud_flow_db.sys_menu
  (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache,
   menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark)
 VALUES
- (1909, '客户邮件归档', 8, 38, '/crm/emails', 'pages/crm/CrmEmailPage', NULL, 0, 0, 'C', '0', '0', 'crm:email:list', 'Mail', 'seed', NOW(), '', NULL, 'H3：仅查看有权访问业务的邮件和私有附件'),
+ (1909, '客户邮件归档', 8, 54, '/crm/service', 'pages/crm/CrmActivityTicketPage', NULL, 0, 0, 'C', '1', '0', 'crm:email:list', 'Mail', 'seed', NOW(), '', NULL, '已并入互动与客服工单工作台'),
  (1910, '发送客户邮件', 1909, 1, '', NULL, NULL, 0, 0, 'F', '1', '0', 'crm:email:send', '#', 'seed', NOW(), '', NULL, 'H3：消息中心真实投递；未配置保留草稿且明确未发送'),
  (1911, '手工归档客户来信', 1909, 2, '', NULL, NULL, 0, 0, 'F', '1', '0', 'crm:email:archive', '#', 'seed', NOW(), '', NULL, 'H3：仅手工归档获准业务来信，不读取邮箱');
 INSERT INTO cloud_flow_db.sys_role_menu (role_id, menu_id, tenant_id)
@@ -15563,7 +15551,7 @@ INSERT INTO cloud_flow_db.sys_menu
  (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache,
   menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark)
 VALUES
- (1912, '客户门户账号', 8, 39, '/system/portal-users', 'pages/system/PortalUserPage', NULL, 0, 0, 'C', '0', '0', 'system:portal:user:list', 'UserRoundKey', 'seed', NOW(), '', NULL, 'H3：独立客户账号，仅限有权访问的客户联系人'),
+ (1912, '客户门户账号', 8, 39, '/system/portal-users', 'pages/system/integration/PortalAccountPage', NULL, 0, 0, 'C', '0', '0', 'system:portal:user:list', 'UserRoundKey', 'seed', NOW(), '', NULL, 'H3：独立客户账号，仅限有权访问的客户联系人'),
  (1913, '管理客户门户邀请', 1912, 1, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:portal:user:manage', '#', 'seed', NOW(), '', NULL, 'H3：可信邀请及停用重设；外部依赖未配置时明确停用');
 INSERT INTO cloud_flow_db.sys_role_menu (role_id, menu_id, tenant_id)
 SELECT role.role_id, menu.menu_id, role.tenant_id FROM cloud_flow_db.sys_role role CROSS JOIN cloud_flow_db.sys_menu menu
@@ -15663,7 +15651,7 @@ VALUES
  (1879, '评估员工技能', 1877, 2, '', NULL, NULL, 0, 0, 'F', '1', '0', 'hr:skill:assess', '#', 'seed', NOW(), '', NULL, 'H2：HR或主管管理范围内核实证据，禁止自审'),
  (1880, '提交本人技能自报', 1893, 1, '', NULL, NULL, 0, 0, 'F', '1', '0', 'hr:skill:self-submit', '#', 'seed', NOW(), '', NULL, 'H2：仅本人PENDING申请，不直接改变有效等级'),
  (1881, '岗位技能差距', 7, 51, '/hr/skill-gap', 'pages/hr/HrSkillGapPage', NULL, 0, 0, 'C', '0', '0', 'hr:skill:gap', 'ChartNoAxesColumn', 'seed', NOW(), '', NULL, 'H2：仅管理范围内在岗人员及有权报名的推荐课程'),
- (1893, '我的技能', 7, 52, '/hr/ess/skills', 'pages/hr/ess/HrEssSkillPage', NULL, 0, 0, 'C', '0', '0', 'hr:skill:own', 'GraduationCap', 'seed', NOW(), '', NULL, 'H2：本人技能证据及岗位差距，过期和撤销不恢复旧证据');
+ (1893, '我的技能', 7, 52, '/hr/ess', 'pages/hr/ess/HrEssSkillPage', NULL, 0, 0, 'C', '0', '0', 'hr:skill:own', 'GraduationCap', 'seed', NOW(), '', NULL, 'H2：本人技能证据及岗位差距，过期和撤销不恢复旧证据');
 INSERT INTO cloud_flow_db.sys_role_menu (role_id, menu_id, tenant_id)
 SELECT role.role_id, menu.menu_id, role.tenant_id FROM cloud_flow_db.sys_role role CROSS JOIN cloud_flow_db.sys_menu menu
 WHERE role.tenant_id = 100000 AND role.status = '0' AND role.deleted = 0
@@ -15691,7 +15679,7 @@ VALUES
  (1884, '推进绩效周期', 1882, 2, '', NULL, NULL, 0, 0, 'F', '1', '0', 'hr:appraisal:transition', '#', 'seed', NOW(), '', NULL, 'H2：按序检查前置条件并冻结依据'),
  (1885, '计算周期得分', 1882, 3, '', NULL, NULL, 0, 0, 'F', '1', '0', 'hr:appraisal:score', '#', 'seed', NOW(), '', NULL, 'H2：记录目标评分并从真实来源计算总分'),
  (1886, '校准绩效结果', 1882, 4, '', NULL, NULL, 0, 0, 'F', '1', '0', 'hr:appraisal:calibrate', '#', 'seed', NOW(), '', NULL, 'H2：范围内校准，保留计算原分及原因'),
- (1894, '我的绩效周期', 7, 53, '/hr/ess/appraisals', 'pages/hr/ess/HrEssAppraisalPage', NULL, 0, 0, 'C', '0', '0', 'hr:appraisal:own', 'Target', 'seed', NOW(), '', NULL, 'H2：仅本人读取，隐藏他人及评价人身份');
+ (1894, '我的绩效周期', 7, 53, '/hr/ess', 'pages/hr/ess/HrEssAppraisalPage', NULL, 0, 0, 'C', '0', '0', 'hr:appraisal:own', 'Target', 'seed', NOW(), '', NULL, 'H2：仅本人读取，隐藏他人及评价人身份');
 INSERT INTO cloud_flow_db.sys_role_menu (role_id, menu_id, tenant_id)
 SELECT role.role_id, menu.menu_id, role.tenant_id FROM cloud_flow_db.sys_role role CROSS JOIN cloud_flow_db.sys_menu menu
 WHERE role.tenant_id = 100000 AND role.status = '0' AND role.deleted = 0
@@ -15736,7 +15724,7 @@ INSERT INTO cloud_flow_db.sys_menu
   menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark)
 VALUES
  (1887, '员工内推管理', 7, 56, '/hr/referrals', 'pages/hr/HrReferralPage', NULL, 0, 0, 'C', '0', '0', 'hr:referral:list', 'Users', 'seed', NOW(), '', NULL, 'H2：受权HR查看范围内推荐与奖金进展'),
- (1888, '我的推荐', 7, 57, '/hr/ess/referrals', 'pages/hr/ess/HrEssReferralPage', NULL, 0, 0, 'C', '0', '0', 'hr:referral:own', 'Users', 'seed', NOW(), '', NULL, 'H2：仅本人推荐与私有简历'),
+ (1888, '我的推荐', 7, 57, '/hr/ess', 'pages/hr/ess/HrEssReferralPage', NULL, 0, 0, 'C', '0', '0', 'hr:referral:own', 'Users', 'seed', NOW(), '', NULL, 'H2：仅本人推荐与私有简历'),
  (1889, '提交本人推荐', 1888, 1, '', NULL, NULL, 0, 0, 'F', '1', '0', 'hr:referral:submit', '#', 'seed', NOW(), '', NULL, 'H2：本人推荐，联系方式统一防重'),
  (1890, '推荐转候选人', 1887, 1, '', NULL, NULL, 0, 0, 'F', '1', '0', 'hr:referral:convert', '#', 'seed', NOW(), '', NULL, 'H2：初筛通过后转为唯一候选人'),
  (1891, '审批推荐奖金', 1887, 2, '', NULL, NULL, 0, 0, 'F', '1', '0', 'hr:referral:bonus', '#', 'seed', NOW(), '', NULL, 'H2：核定奖金并发起审批，实际工资付款后标记已发'),
@@ -15895,7 +15883,7 @@ VALUES
  (1872, '保存本人借款', 1876, 1, '', NULL, NULL, 0, 0, 'F', '1', '0', 'hr:advance:apply', '#', 'seed', NOW(), '', NULL, 'H2：仅本人未提交草稿，不占额度，不产生放款'),
  (1874, '登记实际还款', 1871, 1, '', NULL, NULL, 0, 0, 'F', '1', '0', 'hr:advance:repay', '#', 'seed', NOW(), '', NULL, 'H2：核验真实私有凭据，禁止经办本人借款'),
  (1875, '核销借款', 1871, 2, '', NULL, NULL, 0, 0, 'F', '1', '0', 'hr:advance:writeoff', '#', 'seed', NOW(), '', NULL, 'H2：财务二次确认及独立审计，禁止经办本人借款'),
- (1876, '我的借款', 7, 55, '/hr/ess/advances', 'pages/hr/ess/HrEssAdvancePage', NULL, 0, 0, 'C', '0', '0', 'hr:advance:own', 'Wallet', 'seed', NOW(), '', NULL, 'H2：本人借款、还款及已入账私有凭据');
+ (1876, '我的借款', 7, 55, '/hr/ess', 'pages/hr/ess/HrEssAdvancePage', NULL, 0, 0, 'C', '0', '0', 'hr:advance:own', 'Wallet', 'seed', NOW(), '', NULL, 'H2：本人借款、还款及已入账私有凭据');
 INSERT INTO cloud_flow_db.sys_role_menu (role_id, menu_id, tenant_id)
 SELECT role.role_id, menu.menu_id, role.tenant_id FROM cloud_flow_db.sys_role role CROSS JOIN cloud_flow_db.sys_menu menu
 WHERE role.tenant_id = 100000 AND role.status = '0' AND role.deleted = 0
@@ -15978,7 +15966,7 @@ INSERT INTO cloud_flow_db.sys_menu
  (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache,
   menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark)
 VALUES
- (1973, '动态数据源', 6, 31, '/system/data-sources', 'pages/system/DataSourcePage', NULL, 0, 0, 'C', '0', '0', 'system:data-source:list', 'Database', 'seed', NOW(), '', NULL, 'H5：仅部署允许的平台身份，所有操作须五分钟内再次认证'),
+ (1973, '动态数据源', 6, 31, '/system/data-sources', 'pages/system/tenant/DataSourcePage', NULL, 0, 0, 'C', '0', '0', 'system:data-source:list', 'Database', 'seed', NOW(), '', NULL, 'H5：仅部署允许的平台身份，所有操作须五分钟内再次认证'),
  (1974, '管理数据源配置', 1973, 1, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:data-source:manage', '#', 'seed', NOW(), '', NULL, 'H5：网络名单及密码独立加密，禁止覆盖默认业务库'),
  (1975, '测试数据源连接', 1973, 2, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:data-source:test', '#', 'seed', NOW(), '', NULL, 'H5：专用只读账号及固定连接测试'),
  (1976, '注册停用数据源', 1973, 3, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:data-source:register', '#', 'seed', NOW(), '', NULL, 'H5：明确服务与二次确认，每实例核验采用版本');
@@ -16007,9 +15995,9 @@ INSERT INTO cloud_flow_db.sys_menu
  (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache,
   menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark)
 VALUES
- (1987, '第三方应用客户端', 6, 32, '/system/oauth2-clients', 'pages/system/OauthClientPage', NULL, 0, 0, 'C', '0', '0', 'system:oauth2:client:list', 'KeyRound', 'seed', NOW(), '', NULL, 'H5：仅部署允许的平台身份并须再次验证'),
+ (1987, '第三方应用客户端', 6, 32, '/system/oauth2-clients', 'pages/system/integration/OauthClientPage', NULL, 0, 0, 'C', '0', '0', 'system:oauth2:client:list', 'KeyRound', 'seed', NOW(), '', NULL, 'H5：仅部署允许的平台身份并须再次验证'),
  (1988, '管理第三方客户端', 1987, 1, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:oauth2:client:manage', '#', 'seed', NOW(), '', NULL, 'H5：客户端默认停用，仅注册的只读范围'),
- (1990, '我的第三方授权', 2, 22, '/workspace/oauth2-grants', 'pages/OauthGrantMinePage', NULL, 0, 0, 'C', '0', '0', 'system:oauth2:grant:list', 'ShieldCheck', 'seed', NOW(), '', NULL, 'H5：只查看本人同意记录'),
+ (1990, '我的第三方授权', 2, 22, '/workspace/oauth2-grants', 'pages/workplace/ProfilePage', NULL, 0, 0, 'C', '0', '0', 'system:oauth2:grant:list', 'ShieldCheck', 'seed', NOW(), '', NULL, 'H5：只查看本人同意记录'),
  (1989, '确认本人第三方授权', 1990, 1, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:oauth2:authorize', '#', 'seed', NOW(), '', NULL, 'H5：本人会话、精确回调、PKCE及当前权限交集'),
  (1991, '撤销本人第三方授权', 1990, 2, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:oauth2:grant:revoke', '#', 'seed', NOW(), '', NULL, 'H5：仅撤销本人同意及关联令牌');
 INSERT INTO cloud_flow_db.sys_role_menu (role_id, menu_id, tenant_id)
@@ -16033,10 +16021,10 @@ INSERT INTO cloud_flow_db.sys_menu
   menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark)
 VALUES
  (1977, '查看授权数据集', 1978, 24, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:report:dataset:list', '#', 'seed', NOW(), '', NULL, 'H5：仅共享报表定义，数据始终按查看者本人权限查询'),
- (1978, '我的自助图表', 2, 25, '/workspace/report-charts', 'pages/ReportChartPage', NULL, 0, 0, 'C', '0', '0', 'system:report:chart:list', 'ChartNoAxesCombined', 'seed', NOW(), '', NULL, 'H5：仅共享报表定义，数据始终按查看者本人权限查询'),
+ (1978, '我的自助图表', 2, 25, '/report/chart', 'pages/system/bi/BiDashboardPage', NULL, 0, 0, 'C', '0', '0', 'system:report:chart:list', 'ChartNoAxesCombined', 'seed', NOW(), '', NULL, 'H5：仅共享报表定义，数据始终按查看者本人权限查询'),
  (1979, '保存本人图表', 1978, 26, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:report:chart:save', '#', 'seed', NOW(), '', NULL, 'H5：仅共享报表定义，数据始终按查看者本人权限查询'),
  (1980, '删除本人图表', 1978, 27, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:report:chart:remove', '#', 'seed', NOW(), '', NULL, 'H5：仅共享报表定义，数据始终按查看者本人权限查询'),
- (1981, '我的仪表盘', 2, 28, '/workspace/report-dashboards', 'pages/ReportDashboardPage', NULL, 0, 0, 'C', '0', '0', 'system:report:dashboard:list', 'ChartNoAxesCombined', 'seed', NOW(), '', NULL, 'H5：仅共享报表定义，数据始终按查看者本人权限查询'),
+ (1981, '我的仪表盘', 2, 28, '/system/bi', 'pages/system/bi/BiDashboardPage', NULL, 0, 0, 'C', '0', '0', 'system:report:dashboard:list', 'ChartNoAxesCombined', 'seed', NOW(), '', NULL, 'H5：仅共享报表定义，数据始终按查看者本人权限查询'),
  (1982, '保存本人仪表盘', 1981, 29, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:report:dashboard:save', '#', 'seed', NOW(), '', NULL, 'H5：仅共享报表定义，数据始终按查看者本人权限查询'),
  (1983, '删除本人仪表盘', 1981, 30, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:report:dashboard:remove', '#', 'seed', NOW(), '', NULL, 'H5：仅共享报表定义，数据始终按查看者本人权限查询'),
  (1984, '分享本人报表定义', 1981, 31, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:report:share', '#', 'seed', NOW(), '', NULL, 'H5：仅共享报表定义，数据始终按查看者本人权限查询'),
@@ -16087,7 +16075,7 @@ INSERT INTO cloud_flow_db.sys_menu
  (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache,
   menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark)
 VALUES
- (1970, '租户套餐', 6, 30, '/system/tenant-packages', 'pages/system/TenantPackagePage', NULL, 0, 0, 'C', '0', '0', 'system:tenant-package:list', 'Building2', 'seed', NOW(), '', NULL, 'H5：平台身份及五分钟内再认证，按套餐与原角色交集控制功能'),
+ (1970, '租户套餐', 6, 30, '/system/tenant-packages', 'pages/system/tenant/TenantPackagePage', NULL, 0, 0, 'C', '0', '0', 'system:tenant-package:list', 'Building2', 'seed', NOW(), '', NULL, 'H5：平台身份及五分钟内再认证，按套餐与原角色交集控制功能'),
  (1971, '管理租户套餐', 1970, 1, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:tenant-package:manage', '#', 'seed', NOW(), '', NULL, 'H5：明确选择功能和配额，模板修改不自动同步租户'),
  (1972, '确认批量套餐同步', 1970, 2, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:tenant-package:sync', '#', 'seed', NOW(), '', NULL, 'H5：逐户预览、原操作者及摘要确认，保留覆盖与已应用项');
 INSERT INTO cloud_flow_db.sys_role_menu (role_id, menu_id, tenant_id)
@@ -16107,12 +16095,12 @@ INSERT INTO cloud_flow_db.sys_menu
  (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache,
   menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark)
 VALUES
- (1780, '企业通信配置', 6, 31, '/system/im/config', 'pages/system/ImConfigPage', NULL, 0, 0, 'C', '0', '0', 'system:im:config:list', 'MessageSquare', 'seed', NOW(), '', NULL, 'G4：本租户管理员与套餐交集，独立配置和停用原因'),
+ (1780, '企业通信配置', 6, 31, '/system/im/config', 'pages/system/integration/ImIntegrationPage', NULL, 0, 0, 'C', '0', '0', 'system:im:config:list', 'MessageSquare', 'seed', NOW(), '', NULL, 'G4：本租户管理员与套餐交集，独立配置和停用原因'),
  (1781, '管理通信配置', 1780, 1, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:im:config:manage', '#', 'seed', NOW(), '', NULL, 'G4：四项密钥独立动作、版本控制和事务审计'),
  (1782, '测试通信连接', 1780, 2, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:im:config:test', '#', 'seed', NOW(), '', NULL, 'G4：真实验证凭据，不返回访问令牌，不自动启用业务'),
  (1783, '预览组织同步', 1785, 1, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:im:sync:preview', '#', 'seed', NOW(), '', NULL, 'G4：显式范围、完整读取和加密报告，不执行组织写入'),
  (1784, '执行组织同步', 1785, 2, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:im:sync:run', '#', 'seed', NOW(), '', NULL, 'G4：确认精确版本与摘要，逐批复核管理员及套餐权限，安全清理后完成'),
- (1785, '通信同步记录', 6, 32, '/system/im/sync', 'pages/system/ImSyncPage', NULL, 0, 0, 'C', '0', '0', 'system:im:sync:list', 'History', 'seed', NOW(), '', NULL, 'G4：本租户管理员与套餐交集，独立读取预览与失败记录');
+ (1785, '通信同步记录', 6, 32, '/system/im/sync', 'pages/system/integration/ImIntegrationPage', NULL, 0, 0, 'C', '0', '0', 'system:im:sync:list', 'History', 'seed', NOW(), '', NULL, 'G4：本租户管理员与套餐交集，独立读取预览与失败记录');
 INSERT INTO cloud_flow_db.sys_role_menu (role_id, menu_id, tenant_id)
 SELECT 1, menu_id, 100000 FROM cloud_flow_db.sys_menu WHERE menu_id IN (1780, 1781, 1782, 1783, 1784, 1785);
 DROP TEMPORARY TABLE g4_im_config_guard;
@@ -16192,7 +16180,7 @@ INSERT INTO cloud_flow_db.sys_menu
  (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache,
   menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark)
 VALUES
- (1788, '我的通信绑定', 2, 35, '/workspace/im-bindings', 'pages/ImBindingMinePage', NULL, 0, 0, 'C', '0', '0', 'system:im:binding:mine', 'Link2', 'seed', NOW(), '', NULL, 'G4：仅本人查看，企业微信登录随本功能受套餐控制，未配置明确停用'),
+ (1788, '我的通信绑定', 2, 35, '/workspace/im-bindings', 'pages/workplace/ProfilePage', NULL, 0, 0, 'C', '0', '0', 'system:im:binding:mine', 'Link2', 'seed', NOW(), '', NULL, 'G4：仅本人查看，企业微信登录随本功能受套餐控制，未配置明确停用'),
  (1789, '绑定本人通信账号', 1788, 1, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:im:binding:bind', '#', 'seed', NOW(), '', NULL, 'G4：本人密码及已登记动态码、企业微信身份和最终确认，不能代他人绑定'),
  (1790, '解绑本人通信账号', 1788, 2, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:im:binding:unbind', '#', 'seed', NOW(), '', NULL, 'G4：本人重新验证与当前绑定版本核对，组织同步来源仅管理员通过管理入口解除');
 INSERT INTO cloud_flow_db.sys_role_menu (role_id, menu_id, tenant_id)
@@ -16215,7 +16203,7 @@ INSERT INTO cloud_flow_db.sys_menu
  (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache,
   menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark)
 VALUES
- (1786, '通信用户映射', 6, 33, '/system/im/bindings', 'pages/system/ImBindingPage', NULL, 0, 0, 'C', '0', '0', 'system:im:binding:list', 'Link2', 'seed', NOW(), '', NULL, 'G4：本租户管理员与套餐交集，查询通信绑定及停止管理记录'),
+ (1786, '通信用户映射', 6, 33, '/system/im/bindings', 'pages/system/integration/ImIntegrationPage', NULL, 0, 0, 'C', '0', '0', 'system:im:binding:list', 'Link2', 'seed', NOW(), '', NULL, 'G4：本租户管理员与套餐交集，查询通信绑定及停止管理记录'),
  (1787, '管理通信映射', 1786, 1, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:im:binding:manage', '#', 'seed', NOW(), '', NULL, 'G4：管理员重新验证后解除绑定或重新纳入，保留本地账号和事务审计');
 INSERT INTO cloud_flow_db.sys_role_menu (role_id, menu_id, tenant_id)
 SELECT 1, menu_id, 100000 FROM cloud_flow_db.sys_menu WHERE menu_id IN (1786,1787);
@@ -16273,3 +16261,121 @@ WHERE history.action IN ('APPROVE','REJECT') AND urge.create_time<=history.creat
   AND NOT EXISTS (SELECT 1 FROM cloud_flow_db.wf_task_urge later
     WHERE later.tenant_id=urge.tenant_id AND later.task_id=urge.task_id AND later.create_time<=history.create_time
       AND (later.create_time>urge.create_time OR (later.create_time=urge.create_time AND later.id>urge.id)));
+
+-- ============================================================================
+-- HR 重构菜单收敛：将 56+ HR 菜单收敛为 8 个管理工作台 + 1 个员工自助中心（visible='0'）
+-- 保留全部历史 menu_id 与 perms 不变，合并菜单设 visible='1' 并重定向 component。
+-- ============================================================================
+UPDATE cloud_flow_db.sys_menu
+SET visible = '1',
+    component = CASE
+      WHEN path LIKE '/hr/ess%' THEN 'pages/hr/HrEssCenterPage'
+      WHEN path LIKE '/hr/organization%' OR path LIKE '/hr/skill%' OR path LIKE '/hr/employee%' THEN 'pages/hr/HrPeopleOrgPage'
+      WHEN path LIKE '/hr/lifecycle%' OR path LIKE '/hr/final-settlement%' OR path LIKE '/hr/severance%' OR path LIKE '/hr/exit-interview%' THEN 'pages/hr/HrLifecycleSettlementPage'
+      WHEN path LIKE '/hr/recruitment%' OR path LIKE '/hr/referral%' THEN 'pages/hr/HrRecruitmentPage'
+      WHEN path LIKE '/hr/attendance%' OR path LIKE '/hr/overtime%' OR path LIKE '/hr/shift%' OR path LIKE '/hr/leave%' THEN 'pages/hr/HrAttendanceLeavePage'
+      WHEN path LIKE '/hr/compensation%' OR path LIKE '/hr/payroll%' OR path LIKE '/hr/salary%' OR path LIKE '/hr/advance%' OR path LIKE '/hr/benefit%' OR path LIKE '/hr/mall%' THEN 'pages/hr/HrPayrollAdvancePage'
+      WHEN path LIKE '/hr/performance%' OR path LIKE '/hr/appraisal%' OR path LIKE '/hr/training%' OR path LIKE '/hr/talent%' THEN 'pages/hr/HrPerformanceTalentPage'
+      WHEN path LIKE '/hr/grievance%' OR path LIKE '/hr/labor%' OR path LIKE '/hr/work-injur%' OR path LIKE '/hr/dispute%' THEN 'pages/hr/HrEmployeeRelationPage'
+      ELSE 'pages/hr/HrOverviewPage'
+    END
+WHERE parent_id = 7
+  AND menu_type = 'C'
+  AND menu_id NOT IN (720, 721, 724, 723, 725, 726, 727, 1470, 728);
+
+UPDATE cloud_flow_db.sys_menu SET menu_name='HR管理概览', order_num=1, path='/hr/overview', component='pages/hr/HrOverviewPage', visible='0' WHERE menu_id=720;
+UPDATE cloud_flow_db.sys_menu SET menu_name='组织与员工档案', order_num=2, path='/hr/people', component='pages/hr/HrPeopleOrgPage', visible='0' WHERE menu_id=721;
+UPDATE cloud_flow_db.sys_menu SET menu_name='入离职与人事异动', order_num=3, path='/hr/lifecycle', component='pages/hr/HrLifecycleSettlementPage', visible='0' WHERE menu_id=724;
+UPDATE cloud_flow_db.sys_menu SET menu_name='招聘与内推', order_num=4, path='/hr/recruitment', component='pages/hr/HrRecruitmentPage', visible='0' WHERE menu_id=723;
+UPDATE cloud_flow_db.sys_menu SET menu_name='考勤与假期', order_num=5, path='/hr/attendance', component='pages/hr/HrAttendanceLeavePage', visible='0' WHERE menu_id=725;
+UPDATE cloud_flow_db.sys_menu SET menu_name='薪酬借款与福利', order_num=6, path='/hr/payroll', component='pages/hr/HrPayrollAdvancePage', visible='0' WHERE menu_id=726;
+UPDATE cloud_flow_db.sys_menu SET menu_name='绩效培训与人才', order_num=7, path='/hr/performance', component='pages/hr/HrPerformanceTalentPage', visible='0' WHERE menu_id=727;
+UPDATE cloud_flow_db.sys_menu SET menu_name='员工关系与合规', order_num=8, path='/hr/relations', component='pages/hr/HrEmployeeRelationPage', visible='0' WHERE menu_id=1470;
+UPDATE cloud_flow_db.sys_menu SET menu_name='员工自助中心', order_num=9, path='/hr/ess', component='pages/hr/HrEssCenterPage', visible='0' WHERE menu_id=728;
+
+-- ============================================================================
+-- 全域重构工作台菜单收敛、演示账号初始化与前端路由守卫权限桥接
+-- 仅调整 visible、path、menu_name、component，保持 status='0'、perms 与 parent_id 不变
+-- ============================================================================
+UPDATE cloud_flow_db.sys_user SET pwd_reset_required = '0' WHERE tenant_id = 100000;
+
+UPDATE cloud_flow_db.sys_menu SET menu_name='消息与公告', path='/message/mine', component='pages/workplace/MessageInboxPage', visible='0' WHERE menu_id=201;
+UPDATE cloud_flow_db.sys_menu SET menu_name='会议中心', visible='0' WHERE menu_id=200;
+UPDATE cloud_flow_db.sys_menu SET menu_name='企业通讯录', visible='0' WHERE menu_id=206;
+UPDATE cloud_flow_db.sys_menu SET menu_name='采购与询价', visible='0' WHERE menu_id=211;
+UPDATE cloud_flow_db.sys_menu SET menu_name='差旅与费控', visible='0' WHERE menu_id=208;
+UPDATE cloud_flow_db.sys_menu SET menu_name='合同中心', visible='0' WHERE menu_id=217;
+UPDATE cloud_flow_db.sys_menu SET menu_name='印章与证照', visible='0' WHERE menu_id=510;
+UPDATE cloud_flow_db.sys_menu SET menu_name='组织与用户', path='/system/users', component='pages/system/organization/OrganizationUsersPage', visible='0' WHERE menu_id=600;
+UPDATE cloud_flow_db.sys_menu SET menu_name='文件与存储', path='/system/file', component='pages/system/storage/FileManagePage', visible='0' WHERE menu_id=603;
+UPDATE cloud_flow_db.sys_menu SET menu_name='日志与审计', path='/system/logs', component='pages/system/security/LogAuditCenterPage', visible='0' WHERE menu_id=606;
+UPDATE cloud_flow_db.sys_menu SET menu_name='访问与安全控制', path='/system/online', component='pages/system/security/AccessControlPage', visible='0' WHERE menu_id=617;
+UPDATE cloud_flow_db.sys_menu SET menu_name='消息治理', path='/message/channel', component='pages/system/message/MessageAdminPage', visible='0' WHERE menu_id=1301;
+UPDATE cloud_flow_db.sys_menu SET menu_name='任务调度', path='/system/job', component='pages/system/job/JobSchedulePage', visible='0' WHERE menu_id=1310;
+UPDATE cloud_flow_db.sys_menu SET menu_name='可观测与缓存监控', path='/system/observability', component='pages/system/security/ObservabilityPage', visible='0' WHERE menu_id=1754;
+UPDATE cloud_flow_db.sys_menu SET menu_name='企业通信集成', path='/system/im/config', component='pages/system/integration/ImIntegrationPage', visible='0' WHERE menu_id=1780;
+UPDATE cloud_flow_db.sys_menu SET menu_name='自助BI看板', path='/system/bi', component='pages/system/bi/BiDashboardPage', visible='0' WHERE menu_id=1981;
+
+UPDATE cloud_flow_db.sys_menu
+SET visible = '1'
+WHERE menu_id IN (500, 503, 504, 607, 608, 610, 616, 635, 640, 645, 650, 1302, 1303, 1311, 1750, 1785, 1786, 1788, 1800, 1850, 1978, 1990);
+
+INSERT IGNORE INTO cloud_flow_db.sys_menu
+  (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark)
+VALUES
+  (2101, '员工花名册路由权限', 721, 90, '', NULL, NULL, 0, 0, 'F', '1', '0', 'hr:employee:list', '#', 'seed', NOW(), '', NULL, '重构路由守卫权限桥接'),
+  (2102, '员工关系路由权限', 1470, 90, '', NULL, NULL, 0, 0, 'F', '1', '0', 'hr:grievance:list', '#', 'seed', NOW(), '', NULL, '重构路由守卫权限桥接'),
+  (2103, '员工福利路由权限', 726, 90, '', NULL, NULL, 0, 0, 'F', '1', '0', 'hr:benefit:list', '#', 'seed', NOW(), '', NULL, '重构路由守卫权限桥接'),
+  (2104, '培训管理路由权限', 727, 90, '', NULL, NULL, 0, 0, 'F', '1', '0', 'hr:training:list', '#', 'seed', NOW(), '', NULL, '重构路由守卫权限桥接'),
+  (2105, '人才盘点路由权限', 727, 91, '', NULL, NULL, 0, 0, 'F', '1', '0', 'hr:talent:list', '#', 'seed', NOW(), '', NULL, '重构路由守卫权限桥接'),
+  (2106, '工伤管理路由权限', 1470, 91, '', NULL, NULL, 0, 0, 'F', '1', '0', 'hr:work-injury:list', '#', 'seed', NOW(), '', NULL, '重构路由守卫权限桥接'),
+  (2107, '考勤申诉路由权限', 725, 90, '', NULL, NULL, 0, 0, 'F', '1', '0', 'hr:attendance:appeal:list', '#', 'seed', NOW(), '', NULL, '重构路由守卫权限桥接'),
+  (2108, '调度日志路由权限', 1311, 90, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:job:log:list', '#', 'seed', NOW(), '', NULL, '重构路由守卫权限桥接'),
+  (2109, '接口限流路由权限', 640, 90, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:ratelimit:list', '#', 'seed', NOW(), '', NULL, '重构路由守卫权限桥接'),
+  (2110, '用户黑名单路由权限', 650, 90, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:blacklist:list', '#', 'seed', NOW(), '', NULL, '重构路由守卫权限桥接'),
+  (2111, '可观测中心路由权限', 1754, 90, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:observability:list', '#', 'seed', NOW(), '', NULL, '重构路由守卫权限桥接'),
+  (2112, '线索分派路由权限', 807, 90, '', NULL, NULL, 0, 0, 'F', '1', '0', 'crm:assignment:list', '#', 'seed', NOW(), '', NULL, '重构路由守卫权限桥接'),
+  (2113, '销售提成路由权限', 803, 90, '', NULL, NULL, 0, 0, 'F', '1', '0', 'crm:commission:list', '#', 'seed', NOW(), '', NULL, '重构路由守卫权限桥接');
+
+INSERT IGNORE INTO cloud_flow_db.sys_role_menu (role_id, menu_id, tenant_id)
+SELECT DISTINCT rm.role_id, bridge.target_menu_id, rm.tenant_id
+FROM cloud_flow_db.sys_role_menu rm
+JOIN (
+  SELECT 721 AS src_menu_id, 2101 AS target_menu_id
+  UNION ALL SELECT 1470, 2102
+  UNION ALL SELECT 726, 2103
+  UNION ALL SELECT 727, 2104
+  UNION ALL SELECT 727, 2105
+  UNION ALL SELECT 1470, 2106
+  UNION ALL SELECT 725, 2107
+  UNION ALL SELECT 1311, 2108
+  UNION ALL SELECT 1310, 2108
+  UNION ALL SELECT 640, 2109
+  UNION ALL SELECT 650, 2110
+  UNION ALL SELECT 1754, 2111
+  UNION ALL SELECT 807, 2112
+  UNION ALL SELECT 812, 2112
+  UNION ALL SELECT 805, 1550
+  UNION ALL SELECT 806, 800
+  UNION ALL SELECT 635, 606
+  UNION ALL SELECT 607, 606
+  UNION ALL SELECT 616, 606
+  UNION ALL SELECT 1460, 726
+) bridge ON rm.menu_id = bridge.src_menu_id
+WHERE rm.tenant_id = 100000;
+
+INSERT IGNORE INTO cloud_flow_db.sys_role_menu (role_id, menu_id, tenant_id)
+SELECT r.role_id, 2113, r.tenant_id
+FROM cloud_flow_db.sys_role r
+WHERE r.tenant_id = 100000 AND r.deleted = 0 AND r.status = '0'
+  AND r.role_key IN ('admin', 'finance', 'hr', 'sales_manager');
+
+INSERT IGNORE INTO cloud_flow_db.sys_role_menu (role_id, menu_id, tenant_id)
+SELECT r.role_id, m.menu_id, r.tenant_id
+FROM cloud_flow_db.sys_role r
+CROSS JOIN (
+  SELECT 900 AS menu_id UNION ALL SELECT 901 UNION ALL SELECT 902
+  UNION ALL SELECT 904 UNION ALL SELECT 905 UNION ALL SELECT 906
+) m
+WHERE r.tenant_id = 100000 AND r.deleted = 0 AND r.status = '0';
+

@@ -26,11 +26,10 @@
             <artifactId>javers-core</artifactId>
         </dependency>
 
-        <!-- zjsonpatch（M0-5：JSON diff 生成） -->
+        <!-- zjsonpatch（M0-5：JSON diff 生成，版本由根 POM 统一管理） -->
         <dependency>
             <groupId>com.flipkart.zjsonpatch</groupId>
             <artifactId>zjsonpatch</artifactId>
-            <version>0.4.16</version>
         </dependency>
 
         <!-- Jackson（M0-5：JSON 序列化与 diff） -->
@@ -58,12 +57,6 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
             <scope>provided</scope>
-        </dependency>
-
-        <!-- Hutool：默认审计处理器里直接使用了 SpringUtil -->
-        <dependency>
-            <groupId>cn.hutool</groupId>
-            <artifactId>hutool-all</artifactId>
         </dependency>
 
         <!-- Lombok -->

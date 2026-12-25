@@ -5,21 +5,15 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.util.StringUtils;
 
-import java.security.SecureRandom;
-import java.util.Base64;
-
 /**
  * Authentication cookie helpers shared by MVC services.
  */
 public final class AuthCookieSupport {
 
-    public static final String AUTH_COOKIE_NAME = "Authorization";
-    public static final String CSRF_COOKIE_NAME = "XSRF-TOKEN";
-    public static final String CSRF_HEADER_NAME = "X-CSRF-Token";
-    public static final String SAME_SITE = "Lax";
-
-    private static final String BEARER_PREFIX = "Bearer ";
-    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+    public static final String AUTH_COOKIE_NAME = AuthCookieConstants.AUTH_COOKIE_NAME;
+    public static final String CSRF_COOKIE_NAME = AuthCookieConstants.CSRF_COOKIE_NAME;
+    public static final String CSRF_HEADER_NAME = AuthCookieConstants.CSRF_HEADER_NAME;
+    public static final String SAME_SITE = AuthCookieConstants.SAME_SITE;
 
     private AuthCookieSupport() {
     }
@@ -51,10 +45,7 @@ public final class AuthCookieSupport {
     }
 
     public static String unwrapBearerToken(String token) {
-        if (!StringUtils.hasText(token)) {
-            return null;
-        }
-        return token.startsWith(BEARER_PREFIX) ? token.substring(BEARER_PREFIX.length()) : token;
+        return AuthCookieConstants.unwrapBearerToken(token);
     }
 
     public static void addAuthCookies(HttpServletRequest request,
@@ -100,9 +91,7 @@ public final class AuthCookieSupport {
     }
 
     public static String newCsrfToken() {
-        byte[] bytes = new byte[32];
-        SECURE_RANDOM.nextBytes(bytes);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        return AuthCookieConstants.newCsrfToken();
     }
 
     private static String resolveCookieValue(HttpServletRequest request, String cookieName) {

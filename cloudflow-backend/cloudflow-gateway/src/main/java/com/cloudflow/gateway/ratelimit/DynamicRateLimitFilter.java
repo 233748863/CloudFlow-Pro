@@ -1,5 +1,6 @@
 package com.cloudflow.gateway.ratelimit;
 
+import com.cloudflow.gateway.filter.AuthFilter;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
@@ -10,7 +11,6 @@ import org.springframework.core.Ordered;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.data.redis.connection.ReactiveSubscription;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.data.redis.listener.ChannelTopic;
 import org.springframework.data.redis.listener.ReactiveRedisMessageListenerContainer;
@@ -32,18 +32,11 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * GOV-P1-1 API 动态限流过滤器（网关侧）。
+ * GOV-P1-1 API 动态限流过滤器（网关纯响应式版，order = -80）。
  *
- * <ul>
- *   <li>启动期从 Redis Hash {@code cloudflow:ratelimit:rules:active} 加载全量 ACTIVE 规则。</li>
- *   <li>订阅 Redis pubsub 通道 {@code cloudflow:ratelimit:rules}，收到 RELOAD 后即时刷新本地缓存。</li>
- *   <li>每个请求按 {@code priority} 升序匹配规则；命中后以 Redis Lua 原子完成计数与到期设置。</li>
- *   <li>超额行为：REJECT 直接 429；LOG 仅记日志放行；QUEUE 当前按 LOG 处理（后续可扩展为延迟放行）。</li>
- * </ul>
- *
- * <p>顺序 -150：位于 {@link com.cloudflow.gateway.filter.InnerPathBlockFilter} (-200) 之后、
- * {@link com.cloudflow.gateway.filter.AuthFilter} (-100) 之前；
- * 这样 inner 路径已先被 403、限流命中后无需再走鉴权浪费 Redis token 查询。
+ * <p>位于 {@link AuthFilter} (-100) 与 {@link com.cloudflow.gateway.acl.BlacklistFilter} (-90) 之后，
+ * 优先消费已验签的可信 {@code userId}/{@code tenantId}，且规则加载与计数全链路使用
+ * {@link ReactiveStringRedisTemplate} 非阻塞执行。</p>
  */
 @Slf4j
 @Component
@@ -63,9 +56,6 @@ public class DynamicRateLimitFilter implements GlobalFilter, Ordered {
     private final AtomicReference<List<SysApiRatelimitRuleSnapshot>> activeRulesRef = new AtomicReference<>(List.of());
 
     @Autowired
-    private StringRedisTemplate stringRedisTemplate;
-
-    @Autowired
     private ReactiveStringRedisTemplate reactiveStringRedisTemplate;
 
     @Autowired
@@ -76,40 +66,40 @@ public class DynamicRateLimitFilter implements GlobalFilter, Ordered {
 
     @PostConstruct
     public void init() {
-        reloadFromRedis();
+        reloadFromRedis().subscribe();
         reactiveRedisMessageListenerContainer.receive(ChannelTopic.of(REDIS_CHANNEL))
                 .map(ReactiveSubscription.Message::getMessage)
-                .doOnNext(msg -> {
-                    if (RELOAD_MESSAGE.equalsIgnoreCase(msg)) {
-                        reloadFromRedis();
-                    }
-                })
+                .flatMap(msg -> RELOAD_MESSAGE.equalsIgnoreCase(msg) ? reloadFromRedis() : Mono.empty())
                 .onErrorContinue((err, val) -> log.warn("API 限流规则订阅异常: {}", err.getMessage()))
                 .subscribe();
-        log.info("DynamicRateLimitFilter 已订阅 Redis 通道 {}, 当前生效规则数={}", REDIS_CHANNEL, activeRulesRef.get().size());
+        log.info("DynamicRateLimitFilter 已订阅 Redis 通道 {}", REDIS_CHANNEL);
     }
 
-    private void reloadFromRedis() {
-        try {
-            Map<Object, Object> entries = stringRedisTemplate.opsForHash().entries(REDIS_HASH_KEY);
-            List<SysApiRatelimitRuleSnapshot> snapshots = new ArrayList<>(entries.size());
-            for (Map.Entry<Object, Object> entry : entries.entrySet()) {
-                try {
-                    SysApiRatelimitRuleSnapshot rule = objectMapper.readValue(
-                            String.valueOf(entry.getValue()), SysApiRatelimitRuleSnapshot.class);
-                    if (rule != null && rule.getId() != null && StringUtils.hasText(rule.getPathPattern())) {
-                        snapshots.add(rule);
+    private Mono<Void> reloadFromRedis() {
+        return reactiveStringRedisTemplate.opsForHash().entries(REDIS_HASH_KEY)
+                .collectList()
+                .doOnNext(entries -> {
+                    List<SysApiRatelimitRuleSnapshot> snapshots = new ArrayList<>(entries.size());
+                    for (Map.Entry<Object, Object> entry : entries) {
+                        try {
+                            SysApiRatelimitRuleSnapshot rule = objectMapper.readValue(
+                                    String.valueOf(entry.getValue()), SysApiRatelimitRuleSnapshot.class);
+                            if (rule != null && rule.getId() != null && StringUtils.hasText(rule.getPathPattern())) {
+                                snapshots.add(rule);
+                            }
+                        } catch (Exception ex) {
+                            log.warn("解析 API 限流规则失败 key={} err={}", entry.getKey(), ex.getMessage());
+                        }
                     }
-                } catch (Exception ex) {
-                    log.warn("解析 API 限流规则失败 key={} err={}", entry.getKey(), ex.getMessage());
-                }
-            }
-            snapshots.sort(Comparator.comparingInt(r -> r.getPriority() == null ? 100 : r.getPriority()));
-            activeRulesRef.set(snapshots);
-            log.info("API 限流规则缓存已刷新, 规则数={}", snapshots.size());
-        } catch (Exception e) {
-            log.error("加载 API 限流规则失败", e);
-        }
+                    snapshots.sort(Comparator.comparingInt(r -> r.getPriority() == null ? 100 : r.getPriority()));
+                    activeRulesRef.set(snapshots);
+                    log.info("API 限流规则缓存已异步刷新, 规则数={}", snapshots.size());
+                })
+                .onErrorResume(err -> {
+                    log.error("异步加载 API 限流规则失败: {}", err.getMessage());
+                    return Mono.empty();
+                })
+                .then();
     }
 
     @Override
@@ -122,8 +112,9 @@ public class DynamicRateLimitFilter implements GlobalFilter, Ordered {
         ServerHttpRequest request = exchange.getRequest();
         String path = request.getURI().getPath();
         String method = request.getMethod() == null ? "GET" : request.getMethod().name();
+        Long verifiedTenantId = resolveVerifiedTenantId(exchange);
 
-        SysApiRatelimitRuleSnapshot hit = matchRule(rules, path, method);
+        SysApiRatelimitRuleSnapshot hit = matchRule(rules, path, method, verifiedTenantId);
         if (hit == null) {
             return chain.filter(exchange);
         }
@@ -151,9 +142,14 @@ public class DynamicRateLimitFilter implements GlobalFilter, Ordered {
                 });
     }
 
-    private SysApiRatelimitRuleSnapshot matchRule(List<SysApiRatelimitRuleSnapshot> rules, String path, String method) {
+    private SysApiRatelimitRuleSnapshot matchRule(List<SysApiRatelimitRuleSnapshot> rules, String path, String method, Long verifiedTenantId) {
         for (SysApiRatelimitRuleSnapshot rule : rules) {
             if (!"ACTIVE".equalsIgnoreCase(rule.getStatus())) {
+                continue;
+            }
+            Long ruleTenantId = rule.getTenantId();
+            if (ruleTenantId != null && ruleTenantId > 0L
+                    && (verifiedTenantId == null || !ruleTenantId.equals(verifiedTenantId))) {
                 continue;
             }
             String httpMethod = rule.getHttpMethod();
@@ -169,6 +165,22 @@ public class DynamicRateLimitFilter implements GlobalFilter, Ordered {
         return null;
     }
 
+    private Long resolveVerifiedTenantId(ServerWebExchange exchange) {
+        String verifiedTenant = exchange.getAttribute(AuthFilter.VERIFIED_TENANT_ID);
+        String candidate = verifiedTenant;
+        if (!StringUtils.hasText(candidate) && exchange.getRequest().getHeaders() != null) {
+            candidate = exchange.getRequest().getHeaders().getFirst("X-Tenant-Id");
+        }
+        if (!StringUtils.hasText(candidate)) {
+            return null;
+        }
+        try {
+            return Long.valueOf(candidate.trim());
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
+    }
+
     private String resolveDimensionKey(ServerWebExchange exchange, String dimension) {
         if (!StringUtils.hasText(dimension)) {
             dimension = "IP";
@@ -179,6 +191,10 @@ public class DynamicRateLimitFilter implements GlobalFilter, Ordered {
             case "USER":
                 return resolveUserKey(exchange);
             case "TENANT":
+                String verifiedTenant = exchange.getAttribute(AuthFilter.VERIFIED_TENANT_ID);
+                if (StringUtils.hasText(verifiedTenant)) {
+                    return verifiedTenant;
+                }
                 String tenantId = exchange.getRequest().getHeaders().getFirst("X-Tenant-Id");
                 return StringUtils.hasText(tenantId) ? tenantId : "anonymous";
             case "IP":
@@ -188,10 +204,13 @@ public class DynamicRateLimitFilter implements GlobalFilter, Ordered {
     }
 
     private String resolveUserKey(ServerWebExchange exchange) {
+        String verifiedUserId = exchange.getAttribute(AuthFilter.VERIFIED_USER_ID);
+        if (StringUtils.hasText(verifiedUserId)) {
+            return verifiedUserId;
+        }
         String authorization = exchange.getRequest().getHeaders().getFirst("Authorization");
         if (StringUtils.hasText(authorization) && authorization.startsWith("Bearer ")) {
             String token = authorization.substring(7);
-            // 用 token 末 16 位作 user 标识，避免直接依赖 Sa-Token 解析造成同步阻塞
             return token.length() <= 16 ? token : token.substring(token.length() - 16);
         }
         return resolveClientIp(exchange);
@@ -238,6 +257,6 @@ public class DynamicRateLimitFilter implements GlobalFilter, Ordered {
 
     @Override
     public int getOrder() {
-        return -150;
+        return -80;
     }
 }

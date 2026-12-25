@@ -35,6 +35,8 @@
         <module>cloudflow-common-event</module>
         <module>cloudflow-common-message</module>
         <module>cloudflow-common-holiday</module>
+        <module>cloudflow-common-pdf</module>
+        <module>cloudflow-common-web-starter</module>
         <module>cloudflow-common-static-rules</module>
     </modules>
 

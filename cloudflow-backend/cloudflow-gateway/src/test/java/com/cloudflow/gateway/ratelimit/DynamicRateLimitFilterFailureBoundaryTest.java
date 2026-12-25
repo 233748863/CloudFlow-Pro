@@ -74,6 +74,7 @@ class DynamicRateLimitFilterFailureBoundaryTest {
         when(exchange.getResponse()).thenReturn(response);
         when(request.getURI()).thenReturn(URI.create("http://localhost/auth/logout"));
         when(request.getMethod()).thenReturn(HttpMethod.POST);
+        when(request.getHeaders()).thenReturn(new HttpHeaders());
         when(response.getHeaders()).thenReturn(new HttpHeaders());
         when(response.bufferFactory()).thenReturn(DefaultDataBufferFactory.sharedInstance);
         when(response.writeWith(any())).thenReturn(Mono.empty());

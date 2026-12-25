@@ -21,10 +21,10 @@
             <scope>provided</scope>
         </dependency>
 
-        <!-- Hutool 工具集 -->
+        <!-- Hutool 精简子模块（仅保留 core 与 crypto，禁用 hutool-all） -->
         <dependency>
             <groupId>cn.hutool</groupId>
-            <artifactId>hutool-all</artifactId>
+            <artifactId>hutool-core</artifactId>
         </dependency>
 
         <!-- Spring Boot Web（provided，仅编译时需要，如 HttpServletRequest） -->

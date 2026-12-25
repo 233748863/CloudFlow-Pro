@@ -52,7 +52,7 @@
         <httpclient5.version>5.2.1</httpclient5.version>
         <dynamic-ds.version>4.3.1</dynamic-ds.version>
         <javers.version>7.6.2</javers.version>
-        <gson.version>2.11.0</gson.version>
+        <gson.version>2.13.1</gson.version>
         <jsqlparser.version>4.9</jsqlparser.version>
         <fastexcel.version>1.0.0</fastexcel.version>
         <poi.version>5.2.5</poi.version>
@@ -63,7 +63,10 @@
         <maven.enforcer.plugin.version>3.6.2</maven.enforcer.plugin.version>
         <maven.dependency.plugin.version>3.7.0</maven.dependency.plugin.version>
         <jsr305.version>3.0.2</jsr305.version>
-        <velocity.version>2.3</velocity.version>
+        <weixin-java.version>4.8.6.B</weixin-java.version>
+        <freemarker.version>2.3.32</freemarker.version>
+        <ip2region.version>2.7.0</ip2region.version>
+        <zjsonpatch.version>0.4.16</zjsonpatch.version>
         <ical4j.version>4.3.0</ical4j.version>
         <commons-lang3.version>3.18.0</commons-lang3.version>
         <commons-codec.version>1.17.0</commons-codec.version>
@@ -232,20 +235,50 @@
                 <artifactId>cloudflow-common-holiday</artifactId>
                 <version>${project.version}</version>
             </dependency>
+            <dependency>
+                <groupId>com.cloudflow</groupId>
+                <artifactId>cloudflow-common-pdf</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.cloudflow</groupId>
+                <artifactId>cloudflow-common-web-starter</artifactId>
+                <version>${project.version}</version>
+            </dependency>
 
             <!-- ==================== 第三方依赖版本管理 ==================== -->
-            <!-- Hutool 工具集 -->
+            <!-- Hutool 精简子模块（仅保留 core 与 crypto，禁用 hutool-all） -->
             <dependency>
                 <groupId>cn.hutool</groupId>
-                <artifactId>hutool-all</artifactId>
+                <artifactId>hutool-core</artifactId>
+                <version>${hutool.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.hutool</groupId>
+                <artifactId>hutool-crypto</artifactId>
                 <version>${hutool.version}</version>
             </dependency>
 
-            <!-- 代码生成器模板引擎 -->
+            <!-- 企业微信 SDK、Freemarker、IP 归属地、JSON Diff 统一版本收口 -->
             <dependency>
-                <groupId>org.apache.velocity</groupId>
-                <artifactId>velocity-engine-core</artifactId>
-                <version>${velocity.version}</version>
+                <groupId>com.github.binarywang</groupId>
+                <artifactId>weixin-java-cp</artifactId>
+                <version>${weixin-java.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.freemarker</groupId>
+                <artifactId>freemarker</artifactId>
+                <version>${freemarker.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.lionsoul</groupId>
+                <artifactId>ip2region</artifactId>
+                <version>${ip2region.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.flipkart.zjsonpatch</groupId>
+                <artifactId>zjsonpatch</artifactId>
+                <version>${zjsonpatch.version}</version>
             </dependency>
 
             <!-- Jackson：显式锁定关键组件，避免被 Spring Boot BOM 回落到较低版本 -->
@@ -584,6 +617,27 @@
                                 <ignoredUsedUndeclaredDependency>com.fasterxml.jackson.dataformat:*</ignoredUsedUndeclaredDependency>
                                 <ignoredUsedUndeclaredDependency>org.aspectj:aspectjweaver</ignoredUsedUndeclaredDependency>
                                 <ignoredUsedUndeclaredDependency>org.slf4j:slf4j-api</ignoredUsedUndeclaredDependency>
+                                <!-- 由 cloudflow-common-web-starter / common-core / common-excel / common-pdf / starter 合法导出的公共 API -->
+                                <ignoredUsedUndeclaredDependency>com.cloudflow:cloudflow-common-*</ignoredUsedUndeclaredDependency>
+                                <ignoredUsedUndeclaredDependency>cn.hutool:hutool-core</ignoredUsedUndeclaredDependency>
+                                <ignoredUsedUndeclaredDependency>cn.hutool:hutool-crypto</ignoredUsedUndeclaredDependency>
+                                <ignoredUsedUndeclaredDependency>org.springframework.data:spring-data-redis</ignoredUsedUndeclaredDependency>
+                                <ignoredUsedUndeclaredDependency>org.redisson:redisson</ignoredUsedUndeclaredDependency>
+                                <ignoredUsedUndeclaredDependency>org.redisson:redisson-spring-boot-starter</ignoredUsedUndeclaredDependency>
+                                <ignoredUsedUndeclaredDependency>io.github.openfeign:feign-core</ignoredUsedUndeclaredDependency>
+                                <ignoredUsedUndeclaredDependency>com.fasterxml.jackson.datatype:jackson-datatype-jsr310</ignoredUsedUndeclaredDependency>
+                                <ignoredUsedUndeclaredDependency>io.projectreactor:reactor-core</ignoredUsedUndeclaredDependency>
+                                <ignoredUsedUndeclaredDependency>org.reactivestreams:reactive-streams</ignoredUsedUndeclaredDependency>
+                                <ignoredUsedUndeclaredDependency>cn.idev.excel:fastexcel-core</ignoredUsedUndeclaredDependency>
+                                <ignoredUsedUndeclaredDependency>org.apache.poi:poi</ignoredUsedUndeclaredDependency>
+                                <ignoredUsedUndeclaredDependency>org.apache.poi:poi-ooxml</ignoredUsedUndeclaredDependency>
+                                <ignoredUsedUndeclaredDependency>com.openhtmltopdf:openhtmltopdf-core</ignoredUsedUndeclaredDependency>
+                                <ignoredUsedUndeclaredDependency>com.openhtmltopdf:openhtmltopdf-pdfbox</ignoredUsedUndeclaredDependency>
+                                <ignoredUsedUndeclaredDependency>org.jsoup:jsoup</ignoredUsedUndeclaredDependency>
+                                <ignoredUsedUndeclaredDependency>com.github.binarywang:weixin-java-common</ignoredUsedUndeclaredDependency>
+                                <ignoredUsedUndeclaredDependency>jakarta.mail:jakarta.mail-api</ignoredUsedUndeclaredDependency>
+                                <ignoredUsedUndeclaredDependency>org.eclipse.angus:jakarta.mail</ignoredUsedUndeclaredDependency>
+                                <ignoredUsedUndeclaredDependency>org.apache.httpcomponents.core5:httpcore5</ignoredUsedUndeclaredDependency>
                             </ignoredUsedUndeclaredDependencies>
                             <ignoredUnusedDeclaredDependencies>
                                 <!-- starter / bundle 型依赖本身通常不被源码直接 import，但必须保留为直接声明 -->

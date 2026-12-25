@@ -26,12 +26,6 @@
             <artifactId>spring-boot-starter-data-redis</artifactId>
         </dependency>
 
-        <!-- Redis 核心 API：当前模块直接使用 RedisTemplate、RedisCacheManager 等类型 -->
-        <dependency>
-            <groupId>org.springframework.data</groupId>
-            <artifactId>spring-data-redis</artifactId>
-        </dependency>
-
         <!-- Spring Data Commons：RedisStreamUtil 直接使用 Range 等公共类型 -->
         <dependency>
             <groupId>org.springframework.data</groupId>
@@ -43,27 +37,11 @@
             <groupId>org.redisson</groupId>
             <artifactId>redisson-spring-boot-starter</artifactId>
         </dependency>
-        <dependency>
-            <groupId>org.redisson</groupId>
-            <artifactId>redisson</artifactId>
-        </dependency>
 
         <!-- Spring AOP（@DistributedLock 切面需要） -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-aop</artifactId>
-        </dependency>
-
-        <!-- Jackson JavaTime：RedisConfig 里直接注册了 JavaTimeModule -->
-        <dependency>
-            <groupId>com.fasterxml.jackson.datatype</groupId>
-            <artifactId>jackson-datatype-jsr310</artifactId>
-        </dependency>
-
-        <!-- Hutool：租户缓存管理器里直接使用了 StrUtil -->
-        <dependency>
-            <groupId>cn.hutool</groupId>
-            <artifactId>hutool-all</artifactId>
         </dependency>
 
         <!-- Lombok -->
@@ -75,5 +53,3 @@
     </dependencies>
 
 </project>
-
-

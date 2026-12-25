@@ -1,9 +1,10 @@
 package com.cloudflow.gateway.filter;
 
 import com.cloudflow.common.core.constant.SecurityConstants;
-import com.cloudflow.common.security.cookie.AuthCookieSupport;
-import com.cloudflow.common.security.core.TokenService;
+import com.cloudflow.common.core.security.LoginSessionPrincipal;
+import com.cloudflow.common.security.cookie.AuthCookieConstants;
 import com.cloudflow.gateway.config.GatewayAuthProperties;
+import com.cloudflow.gateway.reactive.ReactiveSessionVerifier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,15 +28,12 @@ import reactor.core.scheduler.Schedulers;
 
 import java.net.URI;
 import java.time.Duration;
-import java.util.List;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -47,10 +45,14 @@ import static org.mockito.Mockito.when;
 
 class AuthFilterThreadBoundaryTest {
 
-    @Mock private TokenService tokenService;
-    @Mock private GatewayAuthProperties authProperties;
-    @Mock private TenantStatusChecker tenantStatusChecker;
-    @InjectMocks private AuthFilter filter;
+    @Mock
+    private ReactiveSessionVerifier sessionVerifier;
+    @Mock
+    private GatewayAuthProperties authProperties;
+    @Mock
+    private TenantStatusChecker tenantStatusChecker;
+    @InjectMocks
+    private AuthFilter filter;
 
     private AutoCloseable mocks;
     private ServerWebExchange exchange;
@@ -58,7 +60,7 @@ class AuthFilterThreadBoundaryTest {
     private ServerHttpResponse response;
     private GatewayFilterChain chain;
     private HttpHeaders requestHeaders;
-    private final AtomicReference<Thread> callerThread = new AtomicReference<>();
+    private Map<String, Object> attributes;
 
     @BeforeEach
     void setUp() {
@@ -67,19 +69,20 @@ class AuthFilterThreadBoundaryTest {
         request = mock(ServerHttpRequest.class);
         response = mock(ServerHttpResponse.class);
         chain = mock(GatewayFilterChain.class);
+        attributes = new HashMap<>();
         requestHeaders = new HttpHeaders();
         requestHeaders.setBearerAuth("valid-token");
         requestHeaders.set(SecurityConstants.TENANT_ID_HEADER, "100002");
         requestHeaders.set("X-User-Id", "forged-user");
         requestHeaders.set(SecurityConstants.INNER_CALL_HEADER, "forged-inner");
         LinkedMultiValueMap<String, HttpCookie> cookies = new LinkedMultiValueMap<>();
-        cookies.add(AuthCookieSupport.AUTH_COOKIE_NAME,
-                new HttpCookie(AuthCookieSupport.AUTH_COOKIE_NAME, "valid-token"));
-        cookies.add(AuthCookieSupport.CSRF_COOKIE_NAME,
-                new HttpCookie(AuthCookieSupport.CSRF_COOKIE_NAME, "csrf-value"));
+        cookies.add(AuthCookieConstants.AUTH_COOKIE_NAME,
+                new HttpCookie(AuthCookieConstants.AUTH_COOKIE_NAME, "valid-token"));
+        cookies.add(AuthCookieConstants.CSRF_COOKIE_NAME,
+                new HttpCookie(AuthCookieConstants.CSRF_COOKIE_NAME, "csrf-value"));
         when(exchange.getRequest()).thenReturn(request);
         when(exchange.getResponse()).thenReturn(response);
-        when(exchange.getAttributes()).thenReturn(new HashMap<>());
+        when(exchange.getAttributes()).thenReturn(attributes);
         when(request.getURI()).thenReturn(URI.create("http://localhost/auth/logout"));
         when(request.getMethod()).thenReturn(HttpMethod.POST);
         when(request.getHeaders()).thenReturn(requestHeaders);
@@ -96,18 +99,14 @@ class AuthFilterThreadBoundaryTest {
     }
 
     @Test
-    void validRequestVerifiesAndRefreshesCookiesOffCallbackThreadThenForwardsOnce() {
-        AtomicReference<Thread> verifyThread = new AtomicReference<>();
-        when(tokenService.verifyToken("valid-token")).thenAnswer(call -> {
-            assertBlockingWorkThread();
-            verifyThread.set(Thread.currentThread());
-            return Map.of("tenantId", 100001L);
-        });
-        when(tokenService.getExpirationSeconds()).thenAnswer(call -> {
-            assertBlockingWorkThread();
-            assertEquals(verifyThread.get(), Thread.currentThread());
-            return 1800L;
-        });
+    void validRequestVerifiesNonBlockingInjectsTrustedAttributesAndForwardsOnce() {
+        LoginSessionPrincipal principal = LoginSessionPrincipal.builder()
+                .userId(9001L)
+                .tenantId(100001L)
+                .username("admin")
+                .build();
+        when(sessionVerifier.verifyToken("valid-token")).thenReturn(Mono.just(principal));
+        when(sessionVerifier.getExpirationSeconds()).thenReturn(1800L);
         when(tenantStatusChecker.isAvailable(100001L)).thenReturn(Mono.just(true));
 
         HttpHeaders forwardedHeaders = new HttpHeaders();
@@ -128,12 +127,14 @@ class AuthFilterThreadBoundaryTest {
         when(exchangeBuilder.build()).thenReturn(forwardedExchange);
         when(chain.filter(forwardedExchange)).thenReturn(Mono.empty());
 
-        invokeFromRedisCallbackThread();
+        invokeFromNonBlockingThread();
 
         verify(chain).filter(forwardedExchange);
-        verify(tokenService).verifyToken("valid-token");
-        verify(tokenService).getExpirationSeconds();
+        verify(sessionVerifier).verifyToken("valid-token");
+        verify(sessionVerifier).getExpirationSeconds();
         verify(response, never()).setStatusCode(any());
+        assertEquals("9001", attributes.get(AuthFilter.VERIFIED_USER_ID));
+        assertEquals("100001", attributes.get(AuthFilter.VERIFIED_TENANT_ID));
         assertEquals("Bearer valid-token", forwardedHeaders.getFirst("Authorization"));
         assertEquals("100001", forwardedHeaders.getFirst(SecurityConstants.TENANT_ID_HEADER));
         assertNull(forwardedHeaders.getFirst("X-User-Id"));
@@ -142,52 +143,44 @@ class AuthFilterThreadBoundaryTest {
 
     @Test
     void invalidTokenStillReturnsUnauthorizedWithoutForwarding() {
-        when(tokenService.verifyToken("valid-token")).thenAnswer(call -> {
-            assertBlockingWorkThread();
-            return null;
-        });
+        when(sessionVerifier.verifyToken("valid-token")).thenReturn(Mono.empty());
 
-        invokeFromRedisCallbackThread();
+        invokeFromNonBlockingThread();
 
         verify(response).setStatusCode(HttpStatus.UNAUTHORIZED);
-        verify(response).addCookie(ResponseCookie.from(AuthCookieSupport.AUTH_COOKIE_NAME, "")
-                .httpOnly(true).secure(false).path("/").sameSite(AuthCookieSupport.SAME_SITE)
+        verify(response).addCookie(ResponseCookie.from(AuthCookieConstants.AUTH_COOKIE_NAME, "")
+                .httpOnly(true).secure(false).path("/").sameSite(AuthCookieConstants.SAME_SITE)
                 .maxAge(Duration.ZERO).build());
         verifyNoInteractions(chain, tenantStatusChecker);
-        verify(tokenService, never()).getExpirationSeconds();
+        verify(sessionVerifier, never()).getExpirationSeconds();
     }
 
     @Test
     void disabledTenantStillReturnsForbiddenWithoutForwarding() {
-        when(tokenService.verifyToken("valid-token")).thenAnswer(call -> {
-            assertBlockingWorkThread();
-            return Map.of("tenantId", 100001L);
-        });
-        when(tokenService.getExpirationSeconds()).thenReturn(1800L);
+        LoginSessionPrincipal principal = LoginSessionPrincipal.builder()
+                .userId(9001L)
+                .tenantId(100001L)
+                .username("admin")
+                .build();
+        when(sessionVerifier.verifyToken("valid-token")).thenReturn(Mono.just(principal));
+        when(sessionVerifier.getExpirationSeconds()).thenReturn(1800L);
         when(tenantStatusChecker.isAvailable(100001L)).thenReturn(Mono.just(false));
 
-        invokeFromRedisCallbackThread();
+        invokeFromNonBlockingThread();
 
         verify(response).setStatusCode(HttpStatus.FORBIDDEN);
         verifyNoInteractions(chain);
     }
 
-    private void invokeFromRedisCallbackThread() {
-        Scheduler callbackScheduler = Schedulers.newSingle("redisson-netty-auth-test");
+    private void invokeFromNonBlockingThread() {
+        Scheduler callbackScheduler = Schedulers.newSingle("gateway-netty-auth-test");
         try {
             Mono.defer(() -> {
-                callerThread.set(Thread.currentThread());
                 assertTrue(Schedulers.isInNonBlockingThread());
                 return filter.filter(exchange, chain);
             }).subscribeOn(callbackScheduler).block(Duration.ofSeconds(5));
         } finally {
             callbackScheduler.dispose();
         }
-    }
-
-    private void assertBlockingWorkThread() {
-        assertNotSame(callerThread.get(), Thread.currentThread());
-        assertFalse(Schedulers.isInNonBlockingThread());
-        assertFalse(Thread.currentThread().getName().startsWith("redisson-netty"));
     }
 }

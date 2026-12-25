@@ -14,31 +14,22 @@
     <description>CloudFlow 公共安全模块 - Sa-Token、TokenService、@Inner 注解、SecurityUtils</description>
 
     <dependencies>
-        <!-- 直接使用了 common-core 里的常量、上下文和响应对象 -->
         <dependency>
             <groupId>com.cloudflow</groupId>
             <artifactId>cloudflow-common-core</artifactId>
         </dependency>
 
-        <!-- 依赖 redis 模块（TokenService 需要 RedisCache） -->
         <dependency>
             <groupId>com.cloudflow</groupId>
             <artifactId>cloudflow-common-redis</artifactId>
         </dependency>
 
         <dependency>
-            <groupId>org.springframework.data</groupId>
-            <artifactId>spring-data-redis</artifactId>
-        </dependency>
-
-        <!-- Spring Boot Web（provided，InnerAspect 需要 HttpServletRequest） -->
-        <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
             <scope>provided</scope>
         </dependency>
 
-        <!-- WebSocket（provided，AbstractTokenHandshakeInterceptor 模板需要 HandshakeInterceptor） -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-websocket</artifactId>
@@ -51,20 +42,17 @@
             <scope>provided</scope>
         </dependency>
 
-        <!-- Sa-Token Servlet Starter（由各业务服务按需引入运行时能力） -->
         <dependency>
             <groupId>cn.dev33</groupId>
             <artifactId>sa-token-spring-boot3-starter</artifactId>
             <scope>provided</scope>
         </dependency>
 
-        <!-- Sa-Token Redis 持久化 -->
         <dependency>
             <groupId>cn.dev33</groupId>
             <artifactId>sa-token-redis-jackson</artifactId>
         </dependency>
 
-        <!-- Lombok -->
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
@@ -73,5 +61,3 @@
     </dependencies>
 
 </project>
-
-

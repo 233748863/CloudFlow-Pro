@@ -2,10 +2,15 @@ package com.cloudflow.common.redis.core;
 
 import com.cloudflow.common.redis.support.RuntimeContextBridge;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.Cursor;
+import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.ScanOptions;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.stereotype.Component;
+import java.nio.charset.StandardCharsets;
 import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
@@ -22,7 +27,7 @@ public class RedisCache {
         "user_menus:",            // 用户菜单树缓存
         "user:datascope:",        // 用户动态数据权限快照（key 内自带 tenantId）
         "sys:config:global:",     // 全局系统配置（不受租户隔离）
-        "sys:dict:data:"          // 字典数据（不受租户隔离）
+        "tenant:"                 // 显式携带租户ID的命名空间（如 tenant:{tenantId}:dict:* / tenant:entitlement:*）
         // 注意：租户级配置使用 "sys:config:tenant:" 前缀，走租户隔离
     };
 
@@ -244,13 +249,32 @@ public class RedisCache {
     }
 
     /**
-     * 获取匹配模式的所有Key
-     *
-     * @param pattern 匹配模式
-     * @return key集合
+     * 非阻塞 SCAN 扫描匹配模式的所有 Key（替代阻塞式 KEYS）。
      */
     public Collection<String> keys(final String pattern) {
-        return redisTemplate.keys(getTenantKey(pattern));
+        return scanKeys(getTenantKey(pattern), 5000);
+    }
+
+    /**
+     * 非阻塞 SCAN 扫描原始模式（不自动追加租户前缀）。
+     */
+    public Set<String> scanRawKeys(final String rawPattern, final int maxCount) {
+        return scanKeys(rawPattern, maxCount);
+    }
+
+    private Set<String> scanKeys(final String resolvedPattern, final int maxCount) {
+        int limit = maxCount > 0 ? maxCount : 5000;
+        Set<String> matched = new LinkedHashSet<>();
+        redisTemplate.execute((RedisCallback<Void>) connection -> {
+            ScanOptions options = ScanOptions.scanOptions().match(resolvedPattern).count(200).build();
+            try (Cursor<byte[]> cursor = connection.keyCommands().scan(options)) {
+                while (cursor.hasNext() && matched.size() < limit) {
+                    matched.add(new String(cursor.next(), StandardCharsets.UTF_8));
+                }
+            }
+            return null;
+        });
+        return matched;
     }
 
     /**

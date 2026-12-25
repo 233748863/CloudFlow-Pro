@@ -1,6 +1,6 @@
 package com.cloudflow.gateway.filter;
 
-import com.cloudflow.common.redis.config.RuntimeSysConfigService;
+import com.cloudflow.gateway.reactive.ReactiveSysConfigService;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.reactive.function.client.ClientResponse;
@@ -8,13 +8,19 @@ import org.springframework.web.reactive.function.client.ExchangeFunction;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Mono;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class TenantStatusCheckerTest {
     private TenantStatusChecker checker(ExchangeFunction exchange) {
-        RuntimeSysConfigService config = mock(RuntimeSysConfigService.class);
+        ReactiveSysConfigService config = mock(ReactiveSysConfigService.class);
         when(config.getLong(anyString(), anyLong())).thenAnswer(call -> call.getArgument(1));
         TenantStatusChecker checker = new TenantStatusChecker(WebClient.builder().exchangeFunction(exchange), config);
         checker.init();

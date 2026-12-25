@@ -64,6 +64,7 @@ public class SensitiveJsonSerializer extends StdSerializer<Object> implements Co
     private String maskValue(Object value) {
         String text = String.valueOf(value);
         return switch (sensitiveType) {
+            case NONE -> text;
             case SECRET -> SensitiveUtils.maskSecret(text);
             case SECRET_LAST_FOUR -> text.isBlank() ? text : text.length() <= 4 ? "****" : "****" + text.substring(text.length() - 4);
             case PHONE -> SensitiveUtils.maskPhone(text);

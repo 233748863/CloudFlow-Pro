@@ -177,6 +177,11 @@ CREATE TABLE oa_contract_template_term (
   template_id                  BIGINT(20)      NOT NULL COMMENT '合同模板ID(oa_contract_template.id)',
   term_no                      INT(11)         NOT NULL COMMENT '条款序号',
   term_category                VARCHAR(30)     NOT NULL DEFAULT 'OTHER' COMMENT '条款类别(DELIVERY/PAYMENT/SERVICE/QUALITY/CONFIDENTIALITY/IP/OTHER)',
+  term_kind                    VARCHAR(20)     NOT NULL DEFAULT 'CLAUSE' COMMENT '履约项类型(CLAUSE条款/MILESTONE里程碑/PAYMENT收付款计划)',
+  planned_amount               DECIMAL(16,2)   DEFAULT NULL COMMENT '计划收付款金额',
+  actual_amount                DECIMAL(16,2)   DEFAULT NULL COMMENT '实际收付款金额',
+  payment_ratio                DECIMAL(6,2)    DEFAULT NULL COMMENT '金额比例(%)',
+  invoice_id                   BIGINT(20)      DEFAULT NULL COMMENT '关联发票ID',
   term_content                 TEXT            NOT NULL COMMENT '条款内容',
   requirement                  TEXT            COMMENT '履约要求',
   responsible_party            VARCHAR(20)     NOT NULL COMMENT '责任方(OUR我方/COUNTERPARTY对方/BOTH双方)',
@@ -199,6 +204,11 @@ CREATE TABLE oa_contract_fulfilment_term (
   contract_id                  BIGINT(20)      NOT NULL COMMENT '合同ID',
   term_no                      INT(11)         NOT NULL COMMENT '条款序号',
   term_category                VARCHAR(30)     NOT NULL DEFAULT 'OTHER' COMMENT '条款类别(DELIVERY/PAYMENT/SERVICE/QUALITY/CONFIDENTIALITY/IP/OTHER)',
+  term_kind                    VARCHAR(20)     NOT NULL DEFAULT 'CLAUSE' COMMENT '履约项类型(CLAUSE条款/MILESTONE里程碑/PAYMENT收付款计划)',
+  planned_amount               DECIMAL(16,2)   DEFAULT NULL COMMENT '计划收付款金额',
+  actual_amount                DECIMAL(16,2)   DEFAULT NULL COMMENT '实际收付款金额',
+  payment_ratio                DECIMAL(6,2)    DEFAULT NULL COMMENT '金额比例(%)',
+  invoice_id                   BIGINT(20)      DEFAULT NULL COMMENT '关联发票ID',
   term_content                 TEXT            NOT NULL COMMENT '条款内容',
   requirement                  TEXT            COMMENT '履约要求',
   responsible_party            VARCHAR(20)     NOT NULL COMMENT '责任方(OUR我方/COUNTERPARTY对方/BOTH双方)',
@@ -1034,7 +1044,7 @@ CREATE TABLE oa_consumable_ledger (
   operation_hash            CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT '归一化请求SHA256摘要',
   source_ledger_id          BIGINT(20) NULL DEFAULT NULL COMMENT '正常退回对应的原领用台账ID',
   reversal_of_ledger_id     BIGINT(20) NULL DEFAULT NULL COMMENT '被整笔冲正的原台账ID',
-  asset_log_id              BIGINT(20) NOT NULL COMMENT '本笔对应的原通用日志ID',
+  asset_log_id              BIGINT(20) NULL DEFAULT NULL COMMENT '历史兼容原日志ID（重构后不再双写oa_asset_log）',
   beneficiary_id           BIGINT(20) NULL DEFAULT NULL COMMENT '实际领用人sys_user主键快照',
   beneficiary_name         VARCHAR(64) NULL DEFAULT NULL COMMENT '实际领用人姓名快照',
   dept_id                   BIGINT(20) NULL DEFAULT NULL COMMENT '领用归属部门ID快照',
@@ -1272,7 +1282,7 @@ CREATE TABLE oa_vehicle_usage (
   dispatch_remark   VARCHAR(500)    DEFAULT NULL COMMENT '派车备注',
   return_remark     VARCHAR(500)    DEFAULT NULL COMMENT '归还备注',
   attachment_url    VARCHAR(500)    DEFAULT NULL COMMENT '附件URL(多个用逗号分隔)',
-  status            CHAR(1)         DEFAULT '0' COMMENT '状态（0待审批 1已批准 2已驳回 3进行中 4已完成 5已取消）',
+  status            VARCHAR(20)     DEFAULT 'DRAFT' COMMENT '状态（DRAFT草稿/APPROVING审批中/APPROVED已批准/REJECTED已驳回/IN_USE进行中/COMPLETED已完成/CANCELLED已取消）',
   process_instance_id VARCHAR(64)   DEFAULT NULL COMMENT '流程实例ID',
   deleted           TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '逻辑删除(0=未删除 1=已删除)',
   version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
@@ -2890,6 +2900,68 @@ CREATE TABLE oa_contract_amount_threshold (
   KEY idx_contract_threshold_tenant (tenant_id, status, deleted),
   KEY idx_contract_threshold_range (tenant_id, threshold_min)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='OA合同金额审批阈值';
+
+-- ----------------------------
+-- 固定资产盘点主表
+-- ----------------------------
+DROP TABLE IF EXISTS oa_asset_stocktake;
+CREATE TABLE oa_asset_stocktake (
+  stocktake_id      BIGINT(20)      NOT NULL AUTO_INCREMENT COMMENT '盘点单ID',
+  tenant_id         BIGINT(20)      NOT NULL DEFAULT 100000 COMMENT '租户ID',
+  stocktake_no      VARCHAR(50)     NOT NULL COMMENT '盘点单号',
+  title             VARCHAR(120)    NOT NULL COMMENT '盘点计划名称',
+  scope_dept_id     BIGINT(20)      DEFAULT NULL COMMENT '盘点范围部门ID(空表示全部)',
+  scope_category_id BIGINT(20)      DEFAULT NULL COMMENT '盘点范围分类ID(空表示全部)',
+  plan_date         DATE            NOT NULL COMMENT '计划盘点日期',
+  status            VARCHAR(20)     NOT NULL DEFAULT 'DRAFT' COMMENT '状态(DRAFT草稿/IN_PROGRESS盘点中/COMPLETED已完成/CANCELLED已取消)',
+  total_count       INT(11)         NOT NULL DEFAULT 0 COMMENT '应盘资产总数',
+  matched_count     INT(11)         NOT NULL DEFAULT 0 COMMENT '相符数量',
+  surplus_count     INT(11)         NOT NULL DEFAULT 0 COMMENT '盘盈数量',
+  shortage_count    INT(11)         NOT NULL DEFAULT 0 COMMENT '盘亏数量',
+  owner_id          BIGINT(20)      DEFAULT NULL COMMENT '负责人ID',
+  owner_name        VARCHAR(64)     DEFAULT NULL COMMENT '负责人姓名',
+  remark            VARCHAR(500)    DEFAULT NULL COMMENT '备注',
+  completed_time    DATETIME        DEFAULT NULL COMMENT '盘点完成时间',
+  deleted           TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '逻辑删除(0=未删除 1=已删除)',
+  version           INT(11)         NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  create_by         VARCHAR(64)     DEFAULT '' COMMENT '创建者',
+  create_time       DATETIME        DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_by         VARCHAR(64)     DEFAULT '' COMMENT '更新者',
+  update_time       DATETIME        DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (stocktake_id),
+  UNIQUE KEY uk_asset_stocktake_no (tenant_id, stocktake_no),
+  KEY idx_asset_stocktake_status (tenant_id, status, deleted)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='OA固定资产盘点单';
+
+-- ----------------------------
+-- 固定资产盘点明细表
+-- ----------------------------
+DROP TABLE IF EXISTS oa_asset_stocktake_item;
+CREATE TABLE oa_asset_stocktake_item (
+  item_id               BIGINT(20)      NOT NULL AUTO_INCREMENT COMMENT '盘点明细ID',
+  tenant_id             BIGINT(20)      NOT NULL DEFAULT 100000 COMMENT '租户ID',
+  stocktake_id          BIGINT(20)      NOT NULL COMMENT '盘点单ID',
+  asset_id              BIGINT(20)      NOT NULL COMMENT '资产ID',
+  asset_code            VARCHAR(64)     DEFAULT NULL COMMENT '资产编码快照',
+  asset_name            VARCHAR(128)    DEFAULT NULL COMMENT '资产名称快照',
+  expected_location     VARCHAR(120)    DEFAULT NULL COMMENT '账面存放地点',
+  actual_location       VARCHAR(120)    DEFAULT NULL COMMENT '实盘存放地点',
+  expected_custodian_id BIGINT(20)      DEFAULT NULL COMMENT '账面保管人ID',
+  actual_custodian_id   BIGINT(20)      DEFAULT NULL COMMENT '实盘保管人ID',
+  check_result          VARCHAR(20)     NOT NULL DEFAULT 'PENDING' COMMENT '盘点结果(PENDING待盘/MATCHED相符/SURPLUS盘盈/SHORTAGE盘亏/DAMAGED损坏)',
+  checked_by            VARCHAR(64)     DEFAULT NULL COMMENT '盘点确认人',
+  checked_time          DATETIME        DEFAULT NULL COMMENT '盘点确认时间',
+  movement_id           BIGINT(20)      DEFAULT NULL COMMENT '盘亏自动生成的资产异动单ID',
+  remark                VARCHAR(500)    DEFAULT NULL COMMENT '盘点说明',
+  deleted               TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '逻辑删除(0=未删除 1=已删除)',
+  create_by             VARCHAR(64)     DEFAULT '' COMMENT '创建者',
+  create_time           DATETIME        DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_by             VARCHAR(64)     DEFAULT '' COMMENT '更新者',
+  update_time           DATETIME        DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (item_id),
+  KEY idx_asset_stocktake_item_main (tenant_id, stocktake_id, deleted),
+  KEY idx_asset_stocktake_item_asset (tenant_id, asset_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='OA固定资产盘点明细';
 
 SET FOREIGN_KEY_CHECKS = 1;
 

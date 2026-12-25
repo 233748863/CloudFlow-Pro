@@ -24,7 +24,6 @@
             <artifactId>cloudflow-common-redis</artifactId>
         </dependency>
 
-        <!-- MyBatis-Plus（outbox_event 表 CRUD） -->
         <dependency>
             <groupId>com.baomidou</groupId>
             <artifactId>mybatis-plus-spring-boot3-starter</artifactId>
@@ -33,11 +32,6 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter</artifactId>
-        </dependency>
-
-        <dependency>
-            <groupId>org.springframework.data</groupId>
-            <artifactId>spring-data-redis</artifactId>
         </dependency>
 
         <dependency>
@@ -53,5 +47,3 @@
     </dependencies>
 
 </project>
-
-

@@ -211,8 +211,10 @@ public class AuditLogArchiveService {
     }
 
     private ArchiveResult countCandidates(SysAuditArchivePolicyEntity policy, Long tenantId, LogSource source) {
-        String sql = "SELECT COUNT(*) FROM " + source.table() + " WHERE " + filter(source)
-                + source.timeColumn() + " < DATE_SUB(CURRENT_TIMESTAMP, INTERVAL ? DAY)";
+        String sql = """
+                SELECT COUNT(*) FROM %s
+                WHERE %s%s < DATE_SUB(CURRENT_TIMESTAMP, INTERVAL ? DAY)
+                """.formatted(source.table(), filter(source), source.timeColumn());
         try (Connection connection = dataSource.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
             int index = bindScope(statement, policy, tenantId, source);
             statement.setInt(index, policy.getRetainDays());
@@ -249,8 +251,10 @@ public class AuditLogArchiveService {
 
     private long maximumId(Connection connection, SysAuditArchivePolicyEntity policy, Long tenantId,
                            Timestamp cutoff, LogSource source) throws SQLException {
-        String sql = "SELECT COALESCE(MAX(" + source.idColumn() + "), 0) FROM " + source.table()
-                + " WHERE " + filter(source) + source.timeColumn() + " < ?";
+        String sql = """
+                SELECT COALESCE(MAX(%s), 0) FROM %s
+                WHERE %s%s < ?
+                """.formatted(source.idColumn(), source.table(), filter(source), source.timeColumn());
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             int index = bindScope(statement, policy, tenantId, source);
             statement.setTimestamp(index, cutoff);
@@ -263,9 +267,13 @@ public class AuditLogArchiveService {
 
     private List<Long> lockBatch(Connection connection, SysAuditArchivePolicyEntity policy, Long tenantId,
                                  Timestamp cutoff, long cursor, long maximum, LogSource source) throws SQLException {
-        String sql = "SELECT " + source.idColumn() + " FROM " + source.table() + " WHERE " + filter(source)
-                + source.timeColumn() + " < ? AND " + source.idColumn() + " > ? AND " + source.idColumn()
-                + " <= ? ORDER BY " + source.idColumn() + " LIMIT ? FOR UPDATE";
+        String sql = """
+                SELECT %s FROM %s
+                WHERE %s%s < ? AND %s > ? AND %s <= ?
+                ORDER BY %s LIMIT ? FOR UPDATE
+                """.formatted(
+                source.idColumn(), source.table(), filter(source), source.timeColumn(),
+                source.idColumn(), source.idColumn(), source.idColumn());
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             int index = bindScope(statement, policy, tenantId, source);
             statement.setTimestamp(index++, cutoff); statement.setLong(index++, cursor);

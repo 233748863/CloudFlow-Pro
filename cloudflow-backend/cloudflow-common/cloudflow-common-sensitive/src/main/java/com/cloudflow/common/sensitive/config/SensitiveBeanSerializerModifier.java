@@ -28,11 +28,13 @@ public class SensitiveBeanSerializerModifier extends BeanSerializerModifier {
             BeanPropertyWriter candidate = writer;
             Sensitive sensitive = findSensitive(writer);
             if (sensitive != null) {
-                candidate.assignSerializer(new SensitiveJsonSerializer(
-                    sensitive.type(),
-                    writer.getName(),
-                    Arrays.asList(sensitive.extraSensitiveFields())
-                ));
+                if (sensitive.type() != SensitiveType.NONE) {
+                    candidate.assignSerializer(new SensitiveJsonSerializer(
+                        sensitive.type(),
+                        writer.getName(),
+                        Arrays.asList(sensitive.extraSensitiveFields())
+                    ));
+                }
             } else if (supportsAutoMask(writer.getType()) && SensitiveUtils.isSensitiveField(writer.getName())) {
                 candidate.assignSerializer(new SensitiveJsonSerializer(SensitiveType.AUTO, writer.getName(), List.of()));
             }

@@ -14,28 +14,19 @@
     <description>CloudFlow 公共工作流回调模块 - 审批结果跨服务回写的统一 DTO、Handler、Stream 消费骨架</description>
 
     <dependencies>
-        <!-- UserContext / 通用上下文 -->
         <dependency>
             <groupId>com.cloudflow</groupId>
             <artifactId>cloudflow-common-core</artifactId>
         </dependency>
 
-        <!-- RedisStreamUtil 直接调用 -->
         <dependency>
             <groupId>com.cloudflow</groupId>
             <artifactId>cloudflow-common-redis</artifactId>
         </dependency>
 
-        <!-- Spring Boot 自动装配 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter</artifactId>
-        </dependency>
-
-        <!-- Redis Stream 监听器类型 -->
-        <dependency>
-            <groupId>org.springframework.data</groupId>
-            <artifactId>spring-data-redis</artifactId>
         </dependency>
 
         <dependency>
@@ -43,7 +34,6 @@
             <artifactId>spring-data-commons</artifactId>
         </dependency>
 
-        <!-- 事务注解 -->
         <dependency>
             <groupId>org.springframework</groupId>
             <artifactId>spring-tx</artifactId>
@@ -57,5 +47,3 @@
     </dependencies>
 
 </project>
-
-

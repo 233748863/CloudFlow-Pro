@@ -27,7 +27,8 @@ CREATE TABLE wf_process_definition (
   model_json        LONGTEXT COMMENT '流程模型JSON',
   status            VARCHAR(20)     DEFAULT 'DRAFT' COMMENT '状态',
   is_latest         TINYINT(1)      DEFAULT 1 COMMENT '是否最新版本',
-  category          VARCHAR(64)     DEFAULT NULL COMMENT '分类',
+  category_id       BIGINT(20)      DEFAULT NULL COMMENT '流程分类ID(关联wf_process_category)',
+  category          VARCHAR(64)     DEFAULT NULL COMMENT '分类编码快照',
   tags              VARCHAR(500)    DEFAULT NULL COMMENT '标签',
   start_permission_type VARCHAR(20) DEFAULT 'ALL' COMMENT '启动权限类型',
   start_permission_value TEXT COMMENT '启动权限值',
@@ -58,6 +59,7 @@ CREATE TABLE wf_process_definition (
   KEY idx_version (current_version),
   KEY idx_template_archived (template_id, is_archived) COMMENT '模板归档索引',
   KEY idx_current_version (current_version) COMMENT '当前版本索引',
+  KEY idx_category_id (category_id),
   KEY idx_category_status (category, status, is_archived) COMMENT '分类状态索引',
   UNIQUE KEY uk_proc_def_key_ver_tenant (process_key, version, tenant_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='流程定义表';
@@ -92,8 +94,7 @@ CREATE TABLE wf_form_definition (
   tenant_id         BIGINT(20)      DEFAULT 100000 COMMENT '租户ID',
   form_name         VARCHAR(64)     NOT NULL COMMENT '表单名称',
   form_key          VARCHAR(64)     DEFAULT NULL COMMENT '表单Key',
-  fields_json       LONGTEXT COMMENT '字段配置JSON',
-  form_schema       LONGTEXT COMMENT '表单Schema',
+  form_schema       LONGTEXT COMMENT '表单Schema JSON（唯一标准定义列）',
   status            VARCHAR(20)     DEFAULT 'ACTIVE' COMMENT '状态',
   version           INT             DEFAULT 1 COMMENT '版本号',
   version_lock      INT             NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
@@ -133,7 +134,9 @@ CREATE TABLE wf_process_instance (
   starter_left      TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '发起人是否已离职(0否 1是)',
   start_time        DATETIME        DEFAULT NULL COMMENT '开始时间',
   end_time          DATETIME        DEFAULT NULL COMMENT '结束时间',
-  variables         JSON            DEFAULT NULL COMMENT '流程变量',
+  form_data_json    JSON            DEFAULT NULL COMMENT '业务表单数据JSON',
+  engine_context_json JSON          DEFAULT NULL COMMENT '引擎运行时控制上下文JSON',
+  variables         JSON            DEFAULT NULL COMMENT '流程变量快照',
   priority          VARCHAR(20)     DEFAULT 'NORMAL' COMMENT '优先级',
   process_no        VARCHAR(64)     DEFAULT NULL COMMENT '流程编号',
   dept_id           BIGINT(20)      DEFAULT NULL COMMENT '部门ID',
@@ -178,12 +181,16 @@ CREATE TABLE wf_task (
   disabled_release_event_id VARCHAR(64) DEFAULT NULL COMMENT '账号停用释放来源事件ID',
   candidate_roles   VARCHAR(255)    DEFAULT NULL COMMENT '候选角色',
   task_type         VARCHAR(30)     NOT NULL DEFAULT 'APPROVAL' COMMENT '任务语义类型',
+  task_kind         VARCHAR(30)     NOT NULL DEFAULT 'NORMAL' COMMENT '任务形态(NORMAL/COUNTERSIGN/ADD_SIGN/CONSULT)',
+  parent_task_id    VARCHAR(64)     DEFAULT NULL COMMENT '父任务ID(加签/委派源任务)',
+  countersign_group_id VARCHAR(64)  DEFAULT NULL COMMENT '会签分组ID',
   status            VARCHAR(20)     DEFAULT 'TODO' COMMENT '状态',
   lock_version      INT             DEFAULT 1 COMMENT '乐观锁版本号',
   priority          VARCHAR(20)     DEFAULT 'NORMAL' COMMENT '优先级',
   is_timeout        TINYINT(1)      DEFAULT 0 COMMENT '是否超时',
   create_time       DATETIME        DEFAULT NULL COMMENT '创建时间',
   due_time          DATETIME        DEFAULT NULL COMMENT '截止时间',
+  next_check_time   DATETIME        DEFAULT NULL COMMENT '下次SLA巡检时间',
   PRIMARY KEY (task_id),
   KEY idx_assignee (assignee),
   KEY idx_instance (instance_id),
@@ -193,6 +200,9 @@ CREATE TABLE wf_task (
   KEY idx_instance_status (instance_id, status),
   KEY idx_status (status),
   KEY idx_create_time (create_time),
+  KEY idx_task_parent (parent_task_id),
+  KEY idx_task_cs_group (countersign_group_id),
+  KEY idx_task_sla (tenant_id, status, due_time, next_check_time),
   KEY idx_task_composite (assignee, status, create_time)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='任务表';
 
@@ -743,7 +753,7 @@ CREATE TABLE wf_template (
     id VARCHAR(64) PRIMARY KEY COMMENT '主键ID',
     name VARCHAR(200) NOT NULL COMMENT '名称',
     description TEXT COMMENT '描述',
-    category_id VARCHAR(64) COMMENT '分类ID',
+    category_id BIGINT(20) DEFAULT NULL COMMENT '流程分类ID(关联wf_process_category)',
     tags JSON COMMENT '标签',
     definition JSON NOT NULL COMMENT '定义内容',
     preview_image VARCHAR(500) COMMENT '预览图',
@@ -765,20 +775,8 @@ CREATE TABLE wf_template (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='工作流模板表';
 
 --
+-- wf_template_category 已物理废弃，全模块流程与模板统一归口至 wf_process_category
 DROP TABLE IF EXISTS wf_template_category;
-CREATE TABLE wf_template_category (
-    id VARCHAR(64) PRIMARY KEY COMMENT '主键ID',
-    name VARCHAR(100) NOT NULL COMMENT '名称',
-    description VARCHAR(500) COMMENT '描述',
-    parent_id VARCHAR(64) COMMENT '父级ID',
-    order_num INT DEFAULT 0 COMMENT '排序号',
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-    tenant_id BIGINT(20) DEFAULT NULL COMMENT '租户ID',
-    INDEX idx_parent (parent_id),
-    INDEX idx_tenant (tenant_id),
-    INDEX idx_parent_order (parent_id, order_num) COMMENT '父级排序索引'
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='模板分类表';
 
 -- C6: wf_template_version 已下线(版本体系统一到 wf_process_definition 多版本行,语义化版本等元数据在 definition 行新列)
 

@@ -27,35 +27,22 @@
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-starter-gateway</artifactId>
         </dependency>
-        <dependency>
-            <groupId>cn.dev33</groupId>
-            <artifactId>sa-token-reactor-spring-boot3-starter</artifactId>
-        </dependency>
         <!-- 负载均衡 -->
         <dependency>
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-starter-loadbalancer</artifactId>
         </dependency>
 
-        <!-- Caffeine：租户状态本地缓存（spring-cloud-starter-gateway 已含 WebFlux/WebClient） -->
+        <!-- Caffeine：租户状态本地缓存 -->
         <dependency>
             <groupId>com.github.ben-manes.caffeine</groupId>
             <artifactId>caffeine</artifactId>
         </dependency>
 
-        <!-- 公共安全模块（TokenService 用于 AuthFilter 校验 Token） -->
-        <!-- 传递依赖：common-security -> common-redis -> common-core -->
-        <dependency>
-            <groupId>com.cloudflow</groupId>
-            <artifactId>cloudflow-common-security</artifactId>
-        </dependency>
+        <!-- 纯无状态公共核心（常量/异常/LoginSessionPrincipal/路径策略） -->
         <dependency>
             <groupId>com.cloudflow</groupId>
             <artifactId>cloudflow-common-core</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.cloudflow</groupId>
-            <artifactId>cloudflow-common-redis</artifactId>
         </dependency>
 
         <!-- 配置敏感信息密文化（yaml 中 ENC(...) 占位的启动期解密） -->
@@ -64,24 +51,10 @@
             <artifactId>cloudflow-common-config-secret</artifactId>
         </dependency>
 
-        <!-- 响应式 Redis（Gateway 是 WebFlux，需要 reactive 版本） -->
+        <!-- 响应式 Redis（Gateway 纯非阻塞栈） -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-redis-reactive</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.data</groupId>
-            <artifactId>spring-data-redis</artifactId>
-        </dependency>
-
-        <!-- Gateway 过滤器和异常处理里直接使用了响应式 API -->
-        <dependency>
-            <groupId>io.projectreactor</groupId>
-            <artifactId>reactor-core</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.reactivestreams</groupId>
-            <artifactId>reactive-streams</artifactId>
         </dependency>
 
         <!-- Prometheus 指标导出 -->
@@ -106,11 +79,6 @@
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter-api</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.junit.jupiter</groupId>
-            <artifactId>junit-jupiter-engine</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>
