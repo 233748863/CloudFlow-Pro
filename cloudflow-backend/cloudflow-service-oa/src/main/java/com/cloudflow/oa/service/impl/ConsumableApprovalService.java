@@ -1,5 +1,7 @@
 package com.cloudflow.oa.service.impl;
 
+import com.cloudflow.oa.service.OaWorkflowBridgeService;
+
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.redis.core.SysConfigHelper;
 import com.cloudflow.common.workflow.callback.domain.ApprovalResultDTO;
@@ -43,7 +45,7 @@ public class ConsumableApprovalService {
     private final ConsumableLedgerService ledger;
     private final ConsumableTransactions transactions;
     private final ConsumableOperationSupport operations;
-    private final OaApprovalOutboxService outbox;
+    private final OaWorkflowBridgeService outbox;
     private final SysConfigHelper config;
     private final ConsumableRuleExecutor ruleExecutor;
     private final ObjectMapper json;
@@ -96,7 +98,7 @@ public class ConsumableApprovalService {
                 request.setSubmitTime(LocalDateTime.now());
                 if (prepared.approval()) {
                     Map<String, Object> variables = variables(request, policy, prepared.lines());
-                    String reservation = outbox.queue(ConsumableOperationSupport.BUSINESS_TYPE, id, request.getRequestNo(), "oa_consumable_request", variables);
+                    String reservation = outbox.submitApproval(ConsumableOperationSupport.BUSINESS_TYPE, id, request.getRequestNo(), "oa_consumable_request", variables);
                     frozen.put("reservation", reservation);
                     request.setInstanceId(reservation);
                     request.setStatus("APPROVING");
@@ -139,7 +141,7 @@ public class ConsumableApprovalService {
             OaRecordSupport.same(OaRecordSupport.tenantId(), result.getTenantId(), "审批回调租户不一致");
             OaRecordSupport.same(ConsumableOperationSupport.BUSINESS_TYPE, result.getBusinessType(), "审批业务类型不一致");
             OaConsumableRequest request = access.lock(result.getBusinessId());
-            if (!OaApprovalOutboxService.matches(request.getInstanceId(), result)) return null;
+            if (!outbox.matches(request.getInstanceId(), result)) return null;
             OaApprovalRequest submission = outbox.snapshot(result);
             verifyFrozen(request, submission);
             JsonNode frozen = read(request.getRuleSnapshot());

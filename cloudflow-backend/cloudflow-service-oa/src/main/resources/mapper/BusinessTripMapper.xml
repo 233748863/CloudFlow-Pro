@@ -35,4 +35,36 @@
         WHERE trip_no LIKE CONCAT('CC', DATE_FORMAT(NOW(), '%Y%m%d'), '%')
     </select>
 
+    <update id="softDeleteLocked">
+        UPDATE biz_business_trip
+        SET deleted = 1,
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE id = #{id}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+          AND version = #{expectedVersion}
+    </update>
+
+    <update id="bindInstance">
+        UPDATE biz_business_trip
+        SET instance_id = #{instanceId},
+            update_by = 'workflow-engine',
+            update_time = #{updateTime}
+        WHERE id = #{id}
+          AND instance_id = #{reservation}
+          AND deleted = 0
+    </update>
+
+    <update id="updateStatusByInstance">
+        UPDATE biz_business_trip
+        SET status = #{status},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE id = #{id}
+          AND instance_id = #{instanceId}
+          AND deleted = 0
+    </update>
+
 </mapper>

@@ -9,7 +9,8 @@ public final class OaBorrowConstants {
     }
 
     public static final String STATUS_DRAFT = "DRAFT";
-    public static final String STATUS_PENDING = "PENDING";
+    public static final String STATUS_APPROVING = "APPROVING";
+    public static final String STATUS_PENDING = STATUS_APPROVING;
     public static final String STATUS_APPROVED = "APPROVED";
     public static final String STATUS_REJECTED = "REJECTED";
     public static final String STATUS_BORROWED = "BORROWED";

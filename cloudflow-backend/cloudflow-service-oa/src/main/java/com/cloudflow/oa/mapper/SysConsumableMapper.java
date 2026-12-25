@@ -14,6 +14,8 @@ import java.util.List;
 public interface SysConsumableMapper extends BaseMapper<SysConsumable> {
 
     List<SysConsumable> selectLowStockList(@Param("tenantId") Long tenantId);
+    Page<SysConsumable> selectMaterialPage(Page<SysConsumable> page,
+            @Param("tenantId") Long tenantId, @Param("query") ConsumableQuery query);
     SysConsumable selectForUpdate(@Param("tenantId") Long tenantId, @Param("id") Long id);
     int updateBalance(@Param("record") SysConsumable record);
     int updateMaster(@Param("record") SysConsumable record);

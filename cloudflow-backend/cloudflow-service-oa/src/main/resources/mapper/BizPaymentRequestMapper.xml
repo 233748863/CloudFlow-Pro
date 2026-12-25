@@ -7,6 +7,11 @@
         WHERE id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
     </select>
 
+    <select id="selectForUpdate" resultType="com.cloudflow.oa.domain.BizPaymentRequest">
+        SELECT * FROM biz_payment_request
+        WHERE id = #{id} AND tenant_id = #{tenantId} AND deleted = 0 FOR UPDATE
+    </select>
+
     <select id="selectPageByDataScope" resultType="com.cloudflow.oa.domain.BizPaymentRequest">
         SELECT *
         FROM biz_payment_request
@@ -50,7 +55,7 @@
     </select>
 
     <select id="selectMonthlyPaymentByDept" resultType="map">
-        SELECT 
+        SELECT
             dept_name,
             SUM(amount) as total_amount,
             COUNT(*) as payment_count
@@ -61,5 +66,38 @@
         GROUP BY dept_name
         ORDER BY total_amount DESC
     </select>
+
+    <update id="softDeleteByTenantAndStatus">
+        UPDATE biz_payment_request
+        SET deleted = 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE id = #{id}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+          AND source_biz_type IS NULL
+          AND source_biz_id IS NULL
+          AND status IN ('DRAFT', 'REJECTED')
+    </update>
+
+    <update id="bindInstance">
+        UPDATE biz_payment_request
+        SET instance_id = #{instanceId},
+            update_by = 'workflow-engine',
+            update_time = #{updateTime}
+        WHERE id = #{id}
+          AND instance_id = #{reservation}
+          AND deleted = 0
+    </update>
+
+    <update id="updateStatusByInstance">
+        UPDATE biz_payment_request
+        SET status = #{status},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE id = #{id}
+          AND instance_id = #{instanceId}
+          AND deleted = 0
+    </update>
 
 </mapper>

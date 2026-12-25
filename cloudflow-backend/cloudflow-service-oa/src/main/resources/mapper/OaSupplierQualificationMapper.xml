@@ -6,4 +6,23 @@
         WHERE qualification_id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
         FOR UPDATE
     </select>
+
+    <select id="selectBySupplierId" resultType="com.cloudflow.oa.domain.OaSupplierQualification">
+        SELECT *
+        FROM oa_supplier_qualification
+        WHERE tenant_id = #{tenantId}
+          AND supplier_id = #{supplierId}
+          AND deleted = 0
+        ORDER BY expire_date ASC
+    </select>
+
+    <select id="selectExpirableForScan" resultType="com.cloudflow.oa.domain.OaSupplierQualification">
+        SELECT *
+        FROM oa_supplier_qualification
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND long_term_flag = 0
+          AND expire_date IS NOT NULL
+        ORDER BY supplier_id ASC, qualification_id ASC
+    </select>
 </mapper>

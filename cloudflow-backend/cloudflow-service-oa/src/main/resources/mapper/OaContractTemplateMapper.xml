@@ -1,7 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.oa.mapper.OaContractTemplateMapper">
+
     <select id="selectForUpdate" resultType="com.cloudflow.oa.domain.OaContractTemplate">
         SELECT * FROM oa_contract_template WHERE id = #{id} AND tenant_id = #{tenantId} AND deleted = 0 FOR UPDATE
     </select>
+
+    <select id="usageCounts" resultType="com.cloudflow.oa.mapper.OaContractTemplateMapper$Usage">
+        SELECT template_id AS templateId, COUNT(*) AS usageCount
+        FROM oa_contract
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND template_id IN
+          <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        GROUP BY template_id
+    </select>
+
 </mapper>

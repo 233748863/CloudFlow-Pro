@@ -35,12 +35,7 @@ public class OaEmployeeAssetDispositionService {
         if (asset == null || !Objects.equals(asset.getTenantId(), tenant) || !Integer.valueOf(0).equals(asset.getDeleted())) throw new IllegalArgumentException("资产不存在或不可核实");
         Long user = employee.getUserId();
         boolean released = !Objects.equals(asset.getCustodianId(), user) && !Objects.equals(asset.getOwnerId(), user);
-        List<OaAssetMovement> related = movements.selectList(new LambdaQueryWrapper<OaAssetMovement>()
-                .eq(OaAssetMovement::getTenantId, tenant).eq(OaAssetMovement::getAssetId, assetId).eq(OaAssetMovement::getDeleted, 0)
-                .eq(OaAssetMovement::getStatus, "COMPLETED").eq(OaAssetMovement::getFromCustodianId, user)
-                .in(OaAssetMovement::getPurpose, "RETURN", "TRANSFER", "SCRAP", "DISPOSE", "LOST")
-                .and(query -> query.isNull(OaAssetMovement::getToCustodianId).or().ne(OaAssetMovement::getToCustodianId, user))
-                .orderByDesc(OaAssetMovement::getUpdateTime).orderByDesc(OaAssetMovement::getMovementId));
+        List<OaAssetMovement> related = movements.selectCompletedDispositionByUser(tenant, assetId, user);
         if (released && related.isEmpty()) throw new IllegalArgumentException("资产责任已变化，但缺少该员工真实完成的处置记录");
         OaAssetMovement movement = related.isEmpty() ? null : related.get(0);
         OaEmployeeAssetDisposition.Movement evidence = movement == null ? null : new OaEmployeeAssetDisposition.Movement(

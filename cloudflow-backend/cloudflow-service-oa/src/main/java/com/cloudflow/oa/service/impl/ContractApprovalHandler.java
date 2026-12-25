@@ -3,13 +3,15 @@ package com.cloudflow.oa.service.impl;
 import com.cloudflow.common.redis.core.RedisStreamUtil;
 import com.cloudflow.common.workflow.callback.config.WorkflowCallbackConstants;
 import com.cloudflow.common.workflow.callback.domain.ApprovalResultDTO;
-import com.cloudflow.common.workflow.callback.handler.ApprovalResultHandler;
 import com.cloudflow.common.workflow.callback.util.WorkflowCallbackInstanceGuard;
 import com.cloudflow.oa.config.CrmEventStreamConstants;
 import com.cloudflow.oa.constant.OaBusinessTypes;
 import com.cloudflow.oa.domain.OaContract;
+import com.cloudflow.oa.domain.dto.OaApprovalRequest;
 import com.cloudflow.oa.mapper.OaContractMapper;
 import com.cloudflow.oa.service.IOaTraceEventService;
+import com.cloudflow.oa.service.OaApprovalParticipant;
+import com.cloudflow.oa.service.OaWorkflowBridgeService;
 import com.cloudflow.oa.util.OaContractConstants;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -24,21 +26,44 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * 合同审批结果处理器。
+ * 合同统一工作流参与者与审批结果处理器。
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class ContractApprovalHandler implements ApprovalResultHandler {
+public class ContractApprovalHandler implements OaApprovalParticipant {
+
+    private static final Set<String> APPROVABLE_STATUSES = Set.of(
+            "APPROVING", OaContractConstants.CONTRACT_STATUS_PENDING);
 
     private final OaContractMapper contractMapper;
     private final IOaTraceEventService oaTraceEventService;
     private final RedisStreamUtil redisStreamUtil;
     private final OaContractPerformanceService performance;
+    private final OaWorkflowBridgeService oaWorkflowBridgeService;
 
     @Override
     public String getSupportedBusinessType() {
         return OaBusinessTypes.CONTRACT;
+    }
+
+    @Override
+    public String currentInstance(Long businessId) {
+        OaContract contract = contractMapper.selectById(businessId);
+        return contract == null ? null : contract.getInstanceId();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void bindInstance(OaApprovalRequest request, String instanceId) {
+        int updated = contractMapper.bindInstance(
+                request.getBusinessId(),
+                request.getReservation(),
+                instanceId,
+                LocalDateTime.now());
+        if (updated > 0) {
+            oaWorkflowBridgeService.recordBinding(request, instanceId);
+        }
     }
 
     @Override
@@ -60,23 +85,33 @@ public class ContractApprovalHandler implements ApprovalResultHandler {
     }
 
     private OaContract updateStatus(ApprovalResultDTO dto, String status, String eventType, String eventTitle) {
-        if (dto == null || !Objects.equals(dto.getTenantId(), OaRecordSupport.tenantId()))
+        if (dto == null || !Objects.equals(dto.getTenantId(), OaRecordSupport.tenantId())) {
             throw new IllegalArgumentException("合同审批回写租户不一致");
+        }
         OaContract contract = contractMapper.selectForUpdate(dto.getBusinessId(), dto.getTenantId());
         if (contract == null || !Integer.valueOf(0).equals(contract.getDeleted())) {
             throw new IllegalStateException("未找到合同记录，businessId=" + dto.getBusinessId());
         }
+        if (OaWorkflowBridgeServiceImpl.isReservationToken(contract.getInstanceId())) {
+            oaWorkflowBridgeService.matches(contract.getInstanceId(), dto);
+        }
         if (WorkflowCallbackInstanceGuard.shouldSkipStaleCallback(
-                "合同", dto.getBusinessId(), contract.getInstanceId(), dto.getProcessInstanceId())) return null;
-        if (OaContractConstants.CONTRACT_STATUS_CANCELLED.equals(contract.getStatus())) return null;
+                "合同", dto.getBusinessId(), contract.getInstanceId(), dto.getProcessInstanceId())) {
+            return null;
+        }
+        if (OaContractConstants.CONTRACT_STATUS_CANCELLED.equals(contract.getStatus())) {
+            return null;
+        }
         if (Objects.equals(contract.getStatus(), status) || OaContractConstants.CONTRACT_STATUS_APPROVED.equals(status)
                 && Set.of("SEALING", "SEALED", "ACTIVE", "EXPIRED", "TERMINATED").contains(contract.getStatus())) {
             performance.synchronize(contract.getContractId());
             return null;
         }
-        if (!OaContractConstants.CONTRACT_STATUS_PENDING.equals(contract.getStatus()))
+        if (!APPROVABLE_STATUSES.contains(contract.getStatus())) {
             throw new IllegalStateException("合同当前状态与审批回写不一致，请核对原流程");
-        contract.setStatus(status); contract.setUpdateBy(WorkflowCallbackConstants.WORKFLOW_UPDATE_BY);
+        }
+        contract.setStatus(status);
+        contract.setUpdateBy(WorkflowCallbackConstants.WORKFLOW_UPDATE_BY);
         contract.setUpdateTime(LocalDateTime.now());
         OaRecordSupport.saved(contractMapper.updateById(contract));
         performance.synchronize(contract.getContractId());

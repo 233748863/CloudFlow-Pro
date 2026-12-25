@@ -1,5 +1,7 @@
 package com.cloudflow.oa.service.impl;
 
+import com.cloudflow.oa.service.OaWorkflowBridgeService;
+
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.exception.ServiceException;
 import com.cloudflow.oa.config.properties.OaProperties;
@@ -39,7 +41,7 @@ public class OaMeetingBookingService {
     private final OaMeetingReminderService reminders;
     private final OaMeetingCalendarService calendars;
     private final OaIdentityReferenceMapper identities;
-    private final OaApprovalOutboxService approvals;
+    private final OaWorkflowBridgeService approvals;
     private final OaMeetingWorkflowService meetingWorkflow;
     private final IOaTraceEventService trace;
     private final PlatformTransactionManager transactions;
@@ -248,7 +250,7 @@ public class OaMeetingBookingService {
             values.put("_hExcludedUserIds", List.of(event.getCreatorId().toString())); values.put("roomId", room.getRoomId().toString());
             values.put("meetingTitle", event.getTitle()); values.put("startTime", event.getStartTime().toString()); values.put("endTime", event.getEndTime().toString());
             values.put("scheduleVersion", event.getScheduleVersion());
-            event.setInstanceId(approvals.queue(BUSINESS_TYPE, event.getEventId(), "MEETING-" + event.getEventId(), "oa_meeting_booking", values));
+            event.setInstanceId(approvals.submitApproval(BUSINESS_TYPE, event.getEventId(), "MEETING-" + event.getEventId(), "oa_meeting_booking", values));
             event.setApprovalStatus("PENDING");
         }
         invitations.synchronize(event, invitations.userIds(event.getAttendees()));

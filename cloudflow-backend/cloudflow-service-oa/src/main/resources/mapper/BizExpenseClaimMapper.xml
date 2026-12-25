@@ -84,8 +84,8 @@
     </select>
 
     <select id="selectClaimWithItems" resultMap="ClaimWithItemsMap">
-        SELECT 
-            c.*, 
+        SELECT
+            c.*,
             i.id as item_id,
             i.claim_id,
             i.expense_type,
@@ -109,7 +109,7 @@
     </select>
 
     <select id="selectMonthlyExpenseByDept" resultType="map">
-        SELECT 
+        SELECT
             dept_name,
             SUM(total_amount) as total_amount,
             COUNT(*) as claim_count
@@ -122,7 +122,7 @@
     </select>
 
     <select id="selectMonthlyExpenseByCategory" resultType="map">
-        SELECT 
+        SELECT
             category,
             SUM(total_amount) as total_amount,
             COUNT(*) as claim_count
@@ -133,5 +133,35 @@
         GROUP BY category
         ORDER BY total_amount DESC
     </select>
+
+    <update id="softDeleteByTenant">
+        UPDATE biz_expense_claim
+        SET deleted = 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE id = #{id}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+    </update>
+
+    <update id="bindInstance">
+        UPDATE biz_expense_claim
+        SET instance_id = #{instanceId},
+            update_by = 'workflow-engine',
+            update_time = #{updateTime}
+        WHERE id = #{id}
+          AND instance_id = #{reservation}
+          AND deleted = 0
+    </update>
+
+    <update id="updateStatusByInstance">
+        UPDATE biz_expense_claim
+        SET status = #{status},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE id = #{id}
+          AND instance_id = #{instanceId}
+          AND deleted = 0
+    </update>
 
 </mapper>

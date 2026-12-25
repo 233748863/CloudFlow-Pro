@@ -1,5 +1,7 @@
 package com.cloudflow.oa.service.impl;
 
+import com.cloudflow.oa.service.OaWorkflowBridgeService;
+
 import com.cloudflow.common.workflow.callback.domain.ApprovalResultDTO;
 import com.cloudflow.oa.domain.OaAssetMovement;
 import com.cloudflow.oa.domain.dto.OaApprovalRequest;
@@ -14,7 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class AssetMovementApprovalHandler implements OaApprovalParticipant {
     private final OaAssetMovementMapper mapper;
     private final OaAssetOperationsService operations;
-    private final OaApprovalOutboxService approvals;
+    private final OaWorkflowBridgeService approvals;
 
     @Override
     public String getSupportedBusinessType() { return "OA_ASSET_MOVEMENT"; }

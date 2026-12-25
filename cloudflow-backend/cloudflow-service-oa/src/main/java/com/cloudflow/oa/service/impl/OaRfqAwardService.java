@@ -1,5 +1,7 @@
 package com.cloudflow.oa.service.impl;
 
+import com.cloudflow.oa.service.OaWorkflowBridgeService;
+
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.exception.ServiceException;
 import com.cloudflow.common.datascope.DataScopeUtils;
@@ -35,7 +37,7 @@ public class OaRfqAwardService implements OaApprovalParticipant {
     private final OaRfqAccessService access;
     private final OaSupplierGovernanceService governance;
     private final OaBusinessRuleService rules;
-    private final OaApprovalOutboxService approvals;
+    private final OaWorkflowBridgeService approvals;
     private final IOaTraceEventService trace;
     private final SysConfigHelper config;
     private final OaRfqAuditService audit;
@@ -60,7 +62,7 @@ public class OaRfqAwardService implements OaApprovalParticipant {
         if (!"CNY".equals(winner.getCurrency()) || winner.getTotalAmount().compareTo(threshold) > 0) {
             Map<String, Object> proposal = Map.of("quotationId", winner.getQuotationId(), "amount", winner.getTotalAmount().toPlainString(), "currency", winner.getCurrency(), "reason", reason,
                     "approverIds", List.of(access.approver().toString()), "title", rfq.getTitle());
-            rfq.setInstanceId(approvals.queue(getSupportedBusinessType(), id, rfq.getRfqNo(), "oa_rfq_award", proposal));
+            rfq.setInstanceId(approvals.submitApproval(getSupportedBusinessType(), id, rfq.getRfqNo(), "oa_rfq_award", proposal));
             OaRecordSupport.touch(rfq); OaRecordSupport.saved(rfqs.updateById(rfq));
             audit.record(OaRfqAuditService.Action.AWARD_REQUESTED, before, audit.snapshot(rfq, rfq),
                     Map.of("quotationId", winner.getQuotationId(), "reason", reason), null);
@@ -124,7 +126,7 @@ public class OaRfqAwardService implements OaApprovalParticipant {
     @Transactional(rollbackFor = Exception.class)
     public void handleApproved(ApprovalResultDTO result) {
         OaPurchaseRfq rfq = OaRecordSupport.active(rfqs.selectForUpdate(result.getBusinessId(), OaRecordSupport.tenantId()));
-        if (!OaApprovalOutboxService.matches(rfq.getInstanceId(), result) || !"COMPARING".equals(rfq.getStatus())) return;
+        if (!approvals.matches(rfq.getInstanceId(), result) || !"COMPARING".equals(rfq.getStatus())) return;
         OaRfqAuditService.Snapshot before = audit.snapshot(rfq, rfq);
         OaApprovalRequest proposal = approvals.snapshot(result); Map<String, Object> values = proposal.getVariables();
         Long quotationId = new BigDecimal(String.valueOf(values.get("quotationId"))).longValueExact();
@@ -149,7 +151,7 @@ public class OaRfqAwardService implements OaApprovalParticipant {
     @Transactional(rollbackFor = Exception.class)
     public void handleRejected(ApprovalResultDTO result) {
         OaPurchaseRfq rfq = OaRecordSupport.active(rfqs.selectForUpdate(result.getBusinessId(), OaRecordSupport.tenantId()));
-        if (!OaApprovalOutboxService.matches(rfq.getInstanceId(), result) || !"COMPARING".equals(rfq.getStatus())) return;
+        if (!approvals.matches(rfq.getInstanceId(), result) || !"COMPARING".equals(rfq.getStatus())) return;
         OaRfqAuditService.Snapshot before = audit.snapshot(rfq, rfq);
         OaApprovalRequest proposal = approvals.snapshot(result); finishWithoutAward(rfq, result.getApprovalComment(), proposal.getStartUserId());
         audit.record(OaRfqAuditService.Action.AWARD_REJECTED, before, audit.snapshot(rfq, rfq),

@@ -1,7 +1,74 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.oa.mapper.SysAssetMapper">
+
     <select id="selectForUpdate" resultType="com.cloudflow.oa.domain.SysAsset">
         SELECT * FROM oa_asset WHERE asset_id = #{id} AND tenant_id = #{tenantId} AND deleted = 0 FOR UPDATE
     </select>
+
+    <select id="selectAssetPage" resultType="com.cloudflow.oa.domain.SysAsset">
+        SELECT *
+        FROM oa_asset
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="query != null">
+            <if test="query.name != null and query.name != ''">
+                AND name LIKE CONCAT('%', #{query.name}, '%')
+            </if>
+            <if test="query.assetCode != null and query.assetCode != ''">
+                AND asset_code LIKE CONCAT('%', #{query.assetCode}, '%')
+            </if>
+            <if test="query.categoryId != null">
+                AND category_id = #{query.categoryId}
+            </if>
+            <if test="query.status != null and query.status != ''">
+                AND status = #{query.status}
+            </if>
+        </if>
+        ORDER BY asset_id DESC
+    </select>
+
+    <select id="countByCategoryId" resultType="long">
+        SELECT COUNT(*) FROM oa_asset WHERE category_id = #{categoryId} AND deleted = 0
+    </select>
+
+    <select id="selectActiveForStocktake" resultType="com.cloudflow.oa.domain.SysAsset">
+        SELECT *
+        FROM oa_asset
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="excludedStatuses != null and !excludedStatuses.isEmpty()">
+            AND status NOT IN
+            <foreach collection="excludedStatuses" item="st" open="(" separator="," close=")">
+                #{st}
+            </foreach>
+        </if>
+        <if test="scopeDeptId != null">
+            AND dept_id = #{scopeDeptId}
+        </if>
+        <if test="scopeCategoryId != null">
+            AND category_id = #{scopeCategoryId}
+        </if>
+        ORDER BY asset_id ASC
+    </select>
+
+    <select id="selectDueForDepreciation" resultType="com.cloudflow.oa.domain.SysAsset">
+        SELECT *
+        FROM oa_asset
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND depreciation_flag = 1
+          AND depreciation_completed_flag = 0
+          AND next_depreciation_date &lt;= #{dueDate}
+    </select>
+
+    <select id="selectOutstandingByUser" resultType="com.cloudflow.oa.domain.SysAsset">
+        SELECT *
+        FROM oa_asset
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND (custodian_id = #{userId} OR owner_id = #{userId})
+        ORDER BY asset_id ASC
+    </select>
+
 </mapper>

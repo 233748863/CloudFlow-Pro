@@ -1,9 +1,9 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.message.api.MessageReceiver;
 import com.cloudflow.common.message.api.MessageSendRequest;
@@ -12,11 +12,13 @@ import com.cloudflow.common.message.constant.MessageCategory;
 import com.cloudflow.common.message.constant.MessageChannelType;
 import com.cloudflow.oa.domain.SysAnnouncement;
 import com.cloudflow.oa.domain.SysAnnouncementRead;
-import com.cloudflow.oa.domain.vo.DynamicMapVO;
+import com.cloudflow.oa.domain.vo.AnnouncementManagePageVO;
+import com.cloudflow.oa.domain.vo.AnnouncementVO;
+import com.cloudflow.oa.domain.vo.ReadStatsVO;
+import com.cloudflow.oa.domain.vo.ReadUserVO;
 import com.cloudflow.oa.mapper.SysAnnouncementMapper;
 import com.cloudflow.oa.mapper.SysAnnouncementReadMapper;
 import com.cloudflow.oa.service.ISysAnnouncementService;
-import com.cloudflow.common.audit.annotation.Audit;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
@@ -26,11 +28,11 @@ import org.springframework.util.StringUtils;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -44,10 +46,6 @@ public class SysAnnouncementServiceImpl extends ServiceImpl<SysAnnouncementMappe
     @Autowired
     private SysAnnouncementReadMapper readMapper;
 
-    /**
-     * 公告仍由 OA 表承载内容与范围；发布成功后额外写统一消息 outbox，
-     * 让消息中心和实时铃铛可以感知同一条公告。
-     */
     @Autowired
     private MessageSender messageSender;
 
@@ -64,16 +62,7 @@ public class SysAnnouncementServiceImpl extends ServiceImpl<SysAnnouncementMappe
     @Override
     public List<SysAnnouncement> getPublicAnnouncements(Integer limit) {
         int pageSize = limit == null ? 20 : Math.min(Math.max(limit, 1), 50);
-        Page<SysAnnouncement> pageParam = new Page<>(1, pageSize, false);
-        LambdaQueryWrapper<SysAnnouncement> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(SysAnnouncement::getDeleted, 0)
-                .eq(SysAnnouncement::getStatus, "1")
-                .eq(SysAnnouncement::getScopeType, "ALL")
-                .and(w -> w.isNull(SysAnnouncement::getExpireTime)
-                        .or()
-                        .gt(SysAnnouncement::getExpireTime, LocalDateTime.now()))
-                .orderByDesc(SysAnnouncement::getIsTop, SysAnnouncement::getCreateTime);
-        List<SysAnnouncement> records = page(pageParam, wrapper).getRecords();
+        List<SysAnnouncement> records = baseMapper.selectPublicAnnouncements(LocalDateTime.now(), pageSize);
         records.forEach(item -> item.setIsRead(Boolean.FALSE));
         return records;
     }
@@ -105,7 +94,7 @@ public class SysAnnouncementServiceImpl extends ServiceImpl<SysAnnouncementMappe
         if (announcement.getTenantId() == null) {
             announcement.setTenantId(UserContext.getTenantId() == null ? 100000L : UserContext.getTenantId());
         }
-        announcement.setStatus("1"); // Published
+        announcement.setStatus("1");
         announcement.setPublishTime(LocalDateTime.now());
         announcement.setCreateTime(LocalDateTime.now());
         boolean saved = save(announcement);
@@ -121,7 +110,6 @@ public class SysAnnouncementServiceImpl extends ServiceImpl<SysAnnouncementMappe
                 .map(this::toMessageReceiver)
                 .filter(receiver -> receiver.getReceiverId() != null)
                 .toList();
-        // 消费侧默认展开上限为 500；公告按用户分片写入 outbox，避免大租户发布被整批拒绝。
         final int chunkSize = 500;
         for (int from = 0; from < receivers.size(); from += chunkSize) {
             int to = Math.min(from + chunkSize, receivers.size());
@@ -143,36 +131,14 @@ public class SysAnnouncementServiceImpl extends ServiceImpl<SysAnnouncementMappe
         }
         return true;
     }
-    
-    @Override
-    public DynamicMapVO getManageList(String title, String type, String status, Integer page, Integer size) {
-        Page<SysAnnouncement> pageParam = new Page<>(page, size);
-        LambdaQueryWrapper<SysAnnouncement> wrapper = new LambdaQueryWrapper<>();
-        
-        if (StringUtils.hasText(title)) {
-            wrapper.like(SysAnnouncement::getTitle, title);
-        }
-        if (StringUtils.hasText(type)) {
-            wrapper.eq(SysAnnouncement::getType, type);
-        }
-        if (StringUtils.hasText(status)) {
-            wrapper.eq(SysAnnouncement::getStatus, status);
-        }
-        
-        wrapper.eq(SysAnnouncement::getDeleted, "0");
-        wrapper.orderByDesc(SysAnnouncement::getIsTop, SysAnnouncement::getCreateTime);
-        
-        IPage<SysAnnouncement> result = page(pageParam, wrapper);
-        
-        Map<String, Object> response = new HashMap<>();
-        response.put("list", result.getRecords());
-        response.put("total", result.getTotal());
-        response.put("page", result.getCurrent());
-        response.put("size", result.getSize());
 
-        return DynamicMapVO.from(response);
+    @Override
+    public AnnouncementManagePageVO getManageList(String title, String type, String status, Integer page, Integer size) {
+        Page<SysAnnouncement> result = baseMapper.selectManagePage(new Page<>(page, size), title, type, status);
+        List<AnnouncementVO> items = result.getRecords().stream().map(AnnouncementVO::from).toList();
+        return new AnnouncementManagePageVO(items, result.getTotal(), result.getCurrent(), result.getSize());
     }
-    
+
     @Override
     @Transactional
     @CacheEvict(cacheNames = WORKPLACE_SUMMARY_CACHE, allEntries = true)
@@ -182,7 +148,7 @@ public class SysAnnouncementServiceImpl extends ServiceImpl<SysAnnouncementMappe
         announcement.setUpdateTime(LocalDateTime.now());
         return updateById(announcement);
     }
-    
+
     @Override
     @Transactional
     @CacheEvict(cacheNames = WORKPLACE_SUMMARY_CACHE, allEntries = true)
@@ -190,13 +156,13 @@ public class SysAnnouncementServiceImpl extends ServiceImpl<SysAnnouncementMappe
     public boolean revokeAnnouncement(Long announcementId) {
         SysAnnouncement announcement = getById(announcementId);
         if (announcement != null && "1".equals(announcement.getStatus())) {
-            announcement.setStatus("2"); // 已撤销
+            announcement.setStatus("2");
             announcement.setUpdateTime(LocalDateTime.now());
             return updateById(announcement);
         }
         return false;
     }
-    
+
     @Override
     @Transactional
     @CacheEvict(cacheNames = WORKPLACE_SUMMARY_CACHE, allEntries = true)
@@ -209,9 +175,9 @@ public class SysAnnouncementServiceImpl extends ServiceImpl<SysAnnouncementMappe
         }
         return false;
     }
-    
+
     @Override
-    public DynamicMapVO getReadStats(Long announcementId) {
+    public ReadStatsVO getReadStats(Long announcementId) {
         SysAnnouncement announcement = requireAnnouncement(announcementId);
         List<SysAnnouncementRead> readRecords = readMapper.selectList(new LambdaQueryWrapper<SysAnnouncementRead>()
                 .eq(SysAnnouncementRead::getAnnouncementId, announcementId)
@@ -228,36 +194,41 @@ public class SysAnnouncementServiceImpl extends ServiceImpl<SysAnnouncementMappe
                         LinkedHashMap::new
                 ));
         Set<Long> readUserIds = new LinkedHashSet<>();
-        List<Map<String, Object>> readUsers = new ArrayList<>();
+        List<ReadUserVO> readUsers = new ArrayList<>();
         for (SysAnnouncementRead readRecord : readRecords) {
             Long userId = readRecord.getUserId();
             if (userId == null || !readUserIds.add(userId)) {
                 continue;
             }
-            Map<String, Object> row = expectedByUserId.containsKey(userId)
-                    ? new LinkedHashMap<>(expectedByUserId.get(userId))
-                    : new LinkedHashMap<>();
-            row.put("userId", userId);
-            row.putIfAbsent("userName", "");
-            row.putIfAbsent("nickName", "");
-            row.putIfAbsent("deptName", "");
-            row.put("readTime", readRecord.getReadTime());
-            readUsers.add(row);
+            Map<String, Object> row = expectedByUserId.get(userId);
+            ReadUserVO userVO = new ReadUserVO();
+            userVO.setUserId(userId);
+            userVO.setUserName(row == null ? "" : stringValue(row.get("userName")));
+            userVO.setNickName(row == null ? "" : stringValue(row.get("nickName")));
+            userVO.setDeptName(row == null ? "" : stringValue(row.get("deptName")));
+            userVO.setReadTime(readRecord.getReadTime());
+            readUsers.add(userVO);
         }
-        List<Map<String, Object>> unreadUsers = expectedUsers.stream()
-                .map(this::copyRow)
-                .filter(row -> {
-                    Long userId = mapUserId(row);
-                    return userId != null && !readUserIds.contains(userId);
-                })
-                .collect(Collectors.toList());
-        Map<String, Object> stats = new HashMap<>();
-        stats.put("expectedCount", expectedUsers.size());
-        stats.put("readCount", readUsers.size());
-        stats.put("unreadCount", unreadUsers.size());
-        stats.put("readUsers", readUsers);
-        stats.put("unreadUsers", unreadUsers);
-        return DynamicMapVO.from(stats);
+        List<ReadUserVO> unreadUsers = new ArrayList<>();
+        for (Map<String, Object> row : expectedUsers) {
+            Long userId = mapUserId(row);
+            if (userId == null || readUserIds.contains(userId)) {
+                continue;
+            }
+            ReadUserVO userVO = new ReadUserVO();
+            userVO.setUserId(userId);
+            userVO.setUserName(stringValue(row.get("userName")));
+            userVO.setNickName(stringValue(row.get("nickName")));
+            userVO.setDeptName(stringValue(row.get("deptName")));
+            unreadUsers.add(userVO);
+        }
+        ReadStatsVO stats = new ReadStatsVO();
+        stats.setExpectedCount(expectedUsers.size());
+        stats.setReadCount(readUsers.size());
+        stats.setUnreadCount(unreadUsers.size());
+        stats.setReadUsers(readUsers);
+        stats.setUnreadUsers(unreadUsers);
+        return stats;
     }
 
     private SysAnnouncement requireAnnouncement(Long announcementId) {
@@ -275,7 +246,7 @@ public class SysAnnouncementServiceImpl extends ServiceImpl<SysAnnouncementMappe
         if (!StringUtils.hasText(announcement.getScopeType())) {
             announcement.setScopeType("ALL");
         } else {
-            announcement.setScopeType(announcement.getScopeType().trim().toUpperCase(java.util.Locale.ROOT));
+            announcement.setScopeType(announcement.getScopeType().trim().toUpperCase(Locale.ROOT));
         }
         if ("ALL".equals(announcement.getScopeType())) {
             announcement.setScopeValue(null);

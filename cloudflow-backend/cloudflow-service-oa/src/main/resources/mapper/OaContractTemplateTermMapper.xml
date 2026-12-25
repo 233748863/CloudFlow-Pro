@@ -17,4 +17,11 @@
         WHERE template_term_id = #{record.templateTermId} AND tenant_id = #{record.tenantId}
           AND template_id = #{record.templateId} AND deleted = #{expectedDeleted}
     </update>
+    <select id="selectActiveByTemplateId" resultType="com.cloudflow.oa.domain.OaContractTemplateTerm">
+        SELECT * FROM oa_contract_template_term
+        WHERE tenant_id = #{tenantId}
+          AND template_id = #{templateId}
+          AND deleted = 0
+        ORDER BY sort_no ASC, term_no ASC
+    </select>
 </mapper>

@@ -8,4 +8,24 @@
         WHERE borrow_no LIKE CONCAT('ZZ', DATE_FORMAT(NOW(), '%Y%m%d'), '%')
     </select>
 
+    <select id="selectExpiringLicenses" resultType="com.cloudflow.oa.domain.OaLicense">
+        SELECT *
+        FROM oa_license
+        WHERE deleted = '0'
+          AND status &lt;&gt; #{excludedStatus}
+          AND expire_date IS NOT NULL
+          AND expire_date BETWEEN #{startDate} AND #{endDate}
+        ORDER BY expire_date ASC
+        LIMIT #{limit}
+    </select>
+
+    <select id="countExpiringLicenses" resultType="long">
+        SELECT COUNT(*)
+        FROM oa_license
+        WHERE deleted = '0'
+          AND status &lt;&gt; #{excludedStatus}
+          AND expire_date IS NOT NULL
+          AND expire_date BETWEEN #{startDate} AND #{endDate}
+    </select>
+
 </mapper>

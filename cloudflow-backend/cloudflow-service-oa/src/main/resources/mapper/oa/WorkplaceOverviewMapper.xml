@@ -1,0 +1,289 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.oa.mapper.WorkplaceOverviewMapper">
+
+    <select id="selectTodaySchedules" resultType="com.cloudflow.oa.domain.vo.workplace.WorkplaceOverviewVO$ScheduleItem">
+        SELECT e.event_id AS eventId,
+               e.title AS title,
+               e.type AS type,
+               e.is_all_day AS isAllDay,
+               r.name AS roomName,
+               e.join_url AS joinUrl,
+               e.meeting_platform AS meetingPlatform,
+               e.status AS status,
+               e.start_time AS startTime,
+               e.end_time AS endTime
+        FROM oa_schedule_event e
+        LEFT JOIN oa_meeting_room r
+            ON r.room_id = e.room_id AND r.tenant_id = e.tenant_id AND r.deleted = 0
+        WHERE e.tenant_id = #{tenantId}
+          AND e.deleted = 0
+          AND (e.status IS NULL OR e.status NOT IN ('CANCELLED', 'REJECTED'))
+          AND (e.creator_id = #{userId} OR FIND_IN_SET(#{userId}, COALESCE(e.attendees, '')) &gt; 0)
+          AND e.start_time &lt;= #{dayEnd}
+          AND e.end_time &gt;= #{dayStart}
+        ORDER BY e.start_time ASC
+        LIMIT #{limit}
+    </select>
+
+    <select id="countTodaySchedules" resultType="int">
+        SELECT COUNT(1)
+        FROM oa_schedule_event e
+        WHERE e.tenant_id = #{tenantId}
+          AND e.deleted = 0
+          AND (e.status IS NULL OR e.status NOT IN ('CANCELLED', 'REJECTED'))
+          AND (e.creator_id = #{userId} OR FIND_IN_SET(#{userId}, COALESCE(e.attendees, '')) &gt; 0)
+          AND e.start_time &lt;= #{dayEnd}
+          AND e.end_time &gt;= #{dayStart}
+    </select>
+
+    <select id="selectRecentAnnouncements" resultType="com.cloudflow.oa.domain.vo.workplace.WorkplaceOverviewVO$AnnouncementItem">
+        SELECT a.announcement_id AS announcementId,
+               a.title AS title,
+               a.type AS type,
+               a.priority AS priority,
+               a.is_top AS isTop,
+               CASE WHEN ar.id IS NOT NULL THEN 1 ELSE 0 END AS readFlag,
+               COALESCE(a.publish_time, a.create_time) AS publishTime
+        FROM oa_announcement a
+        LEFT JOIN oa_announcement_read ar
+            ON ar.announcement_id = a.announcement_id
+           AND ar.tenant_id = a.tenant_id
+           AND ar.user_id = #{userId}
+        WHERE a.tenant_id = #{tenantId}
+          AND a.deleted = 0
+          AND a.status = '1'
+          AND (a.expire_time IS NULL OR a.expire_time &gt; NOW())
+        ORDER BY COALESCE(a.is_top, 0) DESC, COALESCE(a.publish_time, a.create_time) DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="countUnreadAnnouncements" resultType="int">
+        SELECT COUNT(1)
+        FROM oa_announcement a
+        LEFT JOIN oa_announcement_read ar
+            ON ar.announcement_id = a.announcement_id
+           AND ar.tenant_id = a.tenant_id
+           AND ar.user_id = #{userId}
+        WHERE a.tenant_id = #{tenantId}
+          AND a.deleted = 0
+          AND a.status = '1'
+          AND (a.expire_time IS NULL OR a.expire_time &gt; NOW())
+          AND ar.id IS NULL
+    </select>
+
+    <select id="selectRecentMessages" resultType="com.cloudflow.oa.domain.vo.workplace.WorkplaceOverviewVO$MessageItem">
+        SELECT record_id AS recordId,
+               title AS title,
+               content AS content,
+               message_category AS messageCategory,
+               biz_type AS bizType,
+               link_url AS linkUrl,
+               COALESCE(read_flag, 0) AS readFlag,
+               COALESCE(send_time, create_time) AS sendTime
+        FROM sys_message_record
+        WHERE tenant_id = #{tenantId}
+          AND receiver_id = #{userId}
+          AND channel_type = 'INTERNAL'
+          AND send_status = 'SUCCESS'
+        ORDER BY COALESCE(read_flag, 0) ASC, COALESCE(send_time, create_time) DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="countUnreadMessages" resultType="int">
+        SELECT COUNT(1)
+        FROM sys_message_record
+        WHERE tenant_id = #{tenantId}
+          AND receiver_id = #{userId}
+          AND channel_type = 'INTERNAL'
+          AND send_status = 'SUCCESS'
+          AND COALESCE(read_flag, 0) = 0
+    </select>
+
+    <select id="selectActiveRiskAlerts" resultType="com.cloudflow.oa.domain.vo.workplace.WorkplaceOverviewVO$RiskAlertItem">
+        SELECT id AS id,
+               business_type AS businessType,
+               risk_code AS riskCode,
+               risk_name AS riskName,
+               risk_level AS riskLevel,
+               risk_status AS riskStatus,
+               owner_name AS ownerName,
+               detected_time AS detectedTime
+        FROM oa_risk_alert
+        WHERE tenant_id = #{tenantId}
+          AND (risk_status IS NULL OR risk_status NOT IN ('CLOSED', 'RESOLVED', 'IGNORED'))
+        ORDER BY CASE risk_level WHEN 'CRITICAL' THEN 1 WHEN 'HIGH' THEN 2 WHEN 'MEDIUM' THEN 3 ELSE 4 END ASC,
+                 detected_time DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="countActiveRiskAlerts" resultType="int">
+        SELECT COUNT(1)
+        FROM oa_risk_alert
+        WHERE tenant_id = #{tenantId}
+          AND (risk_status IS NULL OR risk_status NOT IN ('CLOSED', 'RESOLVED', 'IGNORED'))
+    </select>
+
+    <select id="selectDailyMessageTrends" resultType="com.cloudflow.oa.domain.vo.workplace.WorkplaceOverviewVO$DailyTrendItem">
+        SELECT DATE_FORMAT(COALESCE(send_time, create_time), '%Y-%m-%d') AS date,
+               COUNT(1) AS messageCount
+        FROM sys_message_record
+        WHERE tenant_id = #{tenantId}
+          AND channel_type = 'INTERNAL'
+          AND send_status = 'SUCCESS'
+          AND COALESCE(send_time, create_time) &gt;= #{startTime}
+          AND COALESCE(send_time, create_time) &lt;= #{endTime}
+        GROUP BY DATE_FORMAT(COALESCE(send_time, create_time), '%Y-%m-%d')
+        ORDER BY date ASC
+    </select>
+
+    <select id="selectDailyContractTrends" resultType="com.cloudflow.oa.domain.vo.workplace.WorkplaceOverviewVO$DailyTrendItem">
+        SELECT DATE_FORMAT(create_time, '%Y-%m-%d') AS date,
+               COUNT(1) AS contractCount,
+               COALESCE(SUM(amount), 0) AS contractAmount
+        FROM oa_contract
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND create_time &gt;= #{startTime}
+          AND create_time &lt;= #{endTime}
+        GROUP BY DATE_FORMAT(create_time, '%Y-%m-%d')
+        ORDER BY date ASC
+    </select>
+
+    <select id="selectDailyRiskTrends" resultType="com.cloudflow.oa.domain.vo.workplace.WorkplaceOverviewVO$DailyTrendItem">
+        SELECT DATE_FORMAT(detected_time, '%Y-%m-%d') AS date,
+               COUNT(1) AS riskCount
+        FROM oa_risk_alert
+        WHERE tenant_id = #{tenantId}
+          AND detected_time &gt;= #{startTime}
+          AND detected_time &lt;= #{endTime}
+        GROUP BY DATE_FORMAT(detected_time, '%Y-%m-%d')
+        ORDER BY date ASC
+    </select>
+
+    <select id="selectDailyTaskTrends" resultType="com.cloudflow.oa.domain.vo.workplace.WorkplaceOverviewVO$DailyTrendItem">
+        SELECT DATE_FORMAT(create_time, '%Y-%m-%d') AS date,
+               COUNT(1) AS taskCount
+        FROM oa_work_task
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND create_time &gt;= #{startTime}
+          AND create_time &lt;= #{endTime}
+        GROUP BY DATE_FORMAT(create_time, '%Y-%m-%d')
+        ORDER BY date ASC
+    </select>
+
+    <select id="selectRiskLevelStats" resultType="com.cloudflow.oa.domain.vo.workplace.WorkplaceOverviewVO$CategoryStatItem">
+        SELECT t.`key` AS `key`,
+               CASE t.`key`
+                   WHEN 'CRITICAL' THEN '严重预警'
+                   WHEN 'HIGH' THEN '高风险'
+                   WHEN 'MEDIUM' THEN '中风险'
+                   ELSE '低风险'
+               END AS label,
+               t.cnt AS count
+        FROM (
+            SELECT COALESCE(risk_level, 'LOW') AS `key`,
+                   COUNT(1) AS cnt
+            FROM oa_risk_alert
+            WHERE tenant_id = #{tenantId}
+              AND (risk_status IS NULL OR risk_status NOT IN ('CLOSED', 'RESOLVED', 'IGNORED'))
+            GROUP BY COALESCE(risk_level, 'LOW')
+        ) t
+        ORDER BY CASE t.`key`
+                     WHEN 'CRITICAL' THEN 1
+                     WHEN 'HIGH' THEN 2
+                     WHEN 'MEDIUM' THEN 3
+                     ELSE 4
+                 END ASC
+    </select>
+
+    <select id="selectContractTypeStats" resultType="com.cloudflow.oa.domain.vo.workplace.WorkplaceOverviewVO$CategoryStatItem">
+        SELECT t.`key` AS `key`,
+               CASE t.`key`
+                   WHEN 'SALES' THEN '销售合同'
+                   WHEN 'PURCHASE' THEN '采购合同'
+                   WHEN 'SERVICE' THEN '服务协议'
+                   ELSE '其他合同'
+               END AS label,
+               t.cnt AS count,
+               t.amt AS amount
+        FROM (
+            SELECT COALESCE(contract_type, 'OTHER') AS `key`,
+                   COUNT(1) AS cnt,
+                   COALESCE(SUM(amount), 0) AS amt
+            FROM oa_contract
+            WHERE tenant_id = #{tenantId}
+              AND deleted = 0
+            GROUP BY COALESCE(contract_type, 'OTHER')
+        ) t
+        ORDER BY t.amt DESC
+    </select>
+
+    <select id="selectTaskStatusStats" resultType="com.cloudflow.oa.domain.vo.workplace.WorkplaceOverviewVO$CategoryStatItem">
+        SELECT t.`key` AS `key`,
+               CASE t.`key`
+                   WHEN 'DONE' THEN '已完成'
+                   WHEN 'DOING' THEN '推进中'
+                   ELSE '待启动'
+               END AS label,
+               t.cnt AS count
+        FROM (
+            SELECT COALESCE(status, 'TODO') AS `key`,
+                   COUNT(1) AS cnt
+            FROM oa_work_task
+            WHERE tenant_id = #{tenantId}
+              AND deleted = 0
+            GROUP BY COALESCE(status, 'TODO')
+        ) t
+        ORDER BY CASE t.`key`
+                     WHEN 'DONE' THEN 1
+                     WHEN 'DOING' THEN 2
+                     ELSE 3
+                 END ASC
+    </select>
+
+    <select id="selectAssetStatusStats" resultType="com.cloudflow.oa.domain.vo.workplace.WorkplaceOverviewVO$CategoryStatItem">
+        SELECT t.`key` AS `key`,
+               CASE t.`key`
+                   WHEN 'IN_USE' THEN '在用资产'
+                   WHEN 'IDLE' THEN '闲置资产'
+                   WHEN 'MAINTENANCE' THEN '维保中'
+                   ELSE '其他状态'
+               END AS label,
+               t.cnt AS count
+        FROM (
+            SELECT COALESCE(status, 'IDLE') AS `key`,
+                   COUNT(1) AS cnt
+            FROM oa_asset
+            WHERE tenant_id = #{tenantId}
+              AND deleted = 0
+            GROUP BY COALESCE(status, 'IDLE')
+        ) t
+        ORDER BY t.cnt DESC
+    </select>
+
+    <select id="selectBudgetSummary" resultType="com.cloudflow.oa.domain.vo.workplace.WorkplaceOverviewVO$BudgetUsageSummary">
+        SELECT COALESCE(SUM(amount), 0) AS totalBudget,
+               COALESCE(SUM(actual_amount), 0) AS usedAmount,
+               COALESCE(SUM(reserved_amount), 0) AS reservedAmount,
+               COALESCE(SUM(available_amount), 0) AS availableAmount
+        FROM oa_budget_line
+        WHERE tenant_id = #{tenantId}
+    </select>
+
+    <select id="selectBudgetTopSubjects" resultType="com.cloudflow.oa.domain.vo.workplace.WorkplaceOverviewVO$CategoryStatItem">
+        SELECT COALESCE(subject_code, subject_name) AS `key`,
+               subject_name AS label,
+               COUNT(1) AS count,
+               COALESCE(SUM(actual_amount), 0) AS amount
+        FROM oa_budget_line
+        WHERE tenant_id = #{tenantId}
+        GROUP BY COALESCE(subject_code, subject_name), subject_name
+        ORDER BY amount DESC
+        LIMIT #{limit}
+    </select>
+
+</mapper>

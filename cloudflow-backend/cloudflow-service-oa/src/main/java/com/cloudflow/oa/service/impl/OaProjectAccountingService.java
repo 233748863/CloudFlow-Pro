@@ -97,9 +97,7 @@ public class OaProjectAccountingService {
         }
         if (changed || requested) {
             OaProject current = OaRecordSupport.active(projects.selectById(projectId));
-            List<OaProjectTask> currentTasks = tasks.selectList(new LambdaQueryWrapper<OaProjectTask>()
-                    .eq(OaProjectTask::getTenantId, OaRecordSupport.tenantId()).eq(OaProjectTask::getProjectId, projectId)
-                    .eq(OaProjectTask::getDeleted, 0).orderByAsc(OaProjectTask::getTaskId));
+            List<OaProjectTask> currentTasks = tasks.selectActiveByProjectIdOrderByTaskId(OaRecordSupport.tenantId(), projectId);
             audit.record(OaProjectAuditService.Action.PROJECT_RECALCULATED, before, audit.project(current, currentTasks),
                     Map.of("requested", requested, "changed", changed), null);
         }

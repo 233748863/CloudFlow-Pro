@@ -2,7 +2,14 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.oa.mapper.OaMeetingMinutesMapper">
     <select id="visiblePage" resultType="com.cloudflow.oa.domain.OaMeetingMinutes">
-        SELECT minutes.* FROM oa_meeting_minutes minutes
+        SELECT minutes.*, COALESCE(att.attendee_count, 0) AS attendee_count
+        FROM oa_meeting_minutes minutes
+        LEFT JOIN (
+            SELECT tenant_id, minutes_id, COUNT(*) AS attendee_count
+            FROM oa_meeting_attendance
+            WHERE deleted = 0 AND minutes_id IS NOT NULL
+            GROUP BY tenant_id, minutes_id
+        ) att ON att.tenant_id = minutes.tenant_id AND att.minutes_id = minutes.id
         LEFT JOIN oa_schedule_event meeting ON meeting.tenant_id = minutes.tenant_id
             AND meeting.event_id = minutes.schedule_event_id AND meeting.deleted = 0
         LEFT JOIN sys_user creator ON creator.tenant_id = meeting.tenant_id AND creator.user_id = meeting.creator_id

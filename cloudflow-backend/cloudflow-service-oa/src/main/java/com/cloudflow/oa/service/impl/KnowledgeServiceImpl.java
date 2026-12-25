@@ -1,32 +1,22 @@
 package com.cloudflow.oa.service.impl;
 
-import com.cloudflow.common.core.domain.ProcessStartResult;
-
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
-import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.datascope.DataScopeUtils;
-import com.cloudflow.common.event.core.BusinessEventEnvelope;
-import com.cloudflow.common.event.outbox.OutboxPublisher;
-import com.cloudflow.common.workflow.callback.config.WorkflowCallbackConstants;
 import com.cloudflow.oa.constant.OaBusinessTypes;
 import com.cloudflow.oa.domain.KnowledgeDocument;
 import com.cloudflow.oa.domain.KnowledgeRead;
-import com.cloudflow.oa.domain.dto.InternalWorkflowStartDTO;
-import com.cloudflow.oa.domain.dto.WorkflowProcessStartDTO;
-import com.cloudflow.oa.domain.dto.WorkflowRecallDTO;
-import com.cloudflow.oa.domain.vo.DynamicMapVO;
-import com.cloudflow.oa.event.KnowledgeDocumentSubmittedEvent;
+import com.cloudflow.oa.domain.vo.ReadStatsVO;
+import com.cloudflow.oa.domain.vo.ReadUserVO;
 import com.cloudflow.oa.mapper.KnowledgeDocumentMapper;
 import com.cloudflow.oa.mapper.KnowledgeReadMapper;
 import com.cloudflow.oa.service.IKnowledgeService;
-import com.cloudflow.oa.service.remote.RemoteWorkflowService;
+import com.cloudflow.oa.service.OaWorkflowBridgeService;
 import com.cloudflow.oa.util.OaAttachmentUrlUtils;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -51,18 +41,12 @@ public class KnowledgeServiceImpl extends ServiceImpl<KnowledgeDocumentMapper, K
         implements IKnowledgeService {
 
     private final KnowledgeReadMapper readMapper;
-    private final RemoteWorkflowService remoteWorkflowService;
-    private final OutboxPublisher outboxPublisher;
-    private final ObjectMapper objectMapper;
+    private final OaWorkflowBridgeService oaWorkflowBridgeService;
 
     public KnowledgeServiceImpl(KnowledgeReadMapper readMapper,
-                                RemoteWorkflowService remoteWorkflowService,
-                                OutboxPublisher outboxPublisher,
-                                ObjectMapper objectMapper) {
+                                OaWorkflowBridgeService oaWorkflowBridgeService) {
         this.readMapper = readMapper;
-        this.remoteWorkflowService = remoteWorkflowService;
-        this.outboxPublisher = outboxPublisher;
-        this.objectMapper = objectMapper;
+        this.oaWorkflowBridgeService = oaWorkflowBridgeService;
     }
 
     @Override
@@ -192,6 +176,7 @@ public class KnowledgeServiceImpl extends ServiceImpl<KnowledgeDocumentMapper, K
 
     @Override
     @Audit(name = "提交知识库发布审批", spel = "#documentId")
+    @Transactional(rollbackFor = Exception.class)
     public boolean submit(Long documentId) {
         KnowledgeDocument document = requireDocument(documentId);
         DataScopeUtils.assertOwnership(document, KnowledgeDocument::getSubmitterId, "知识文档");
@@ -199,68 +184,44 @@ public class KnowledgeServiceImpl extends ServiceImpl<KnowledgeDocumentMapper, K
             throw new IllegalArgumentException("只有草稿或已驳回文档可以提交审批");
         }
         normalizeDocument(document);
-        boolean updated = markSubmitted(document, null);
-        if (!updated) {
-            return false;
-        }
-        KnowledgeDocumentSubmittedEvent event = new KnowledgeDocumentSubmittedEvent();
-        event.setDocumentId(document.getDocumentId());
-        event.setTitle(document.getTitle());
-        event.setSubmitterId(document.getSubmitterId());
-        event.setSubmitterName(document.getSubmitterName());
-        event.setSubmittedAt(LocalDateTime.now());
-        publishKnowledgeSubmittedEvent(document, event);
-        return true;
-    }
-
-    @Override
-    @Audit(name = "撤回知识库发布审批", spel = "#documentId")
-    public boolean recall(Long documentId) {
-        KnowledgeDocument document = requireDocument(documentId);
-        DataScopeUtils.assertOwnership(document, KnowledgeDocument::getSubmitterId, "知识文档");
-        if (!"PENDING".equals(document.getStatus())) {
-            throw new IllegalArgumentException("只有审批中的文档可以撤回");
-        }
-        if (StringUtils.hasText(document.getInstanceId())) {
-            WorkflowRecallDTO req = new WorkflowRecallDTO();
-            req.setInstanceId(document.getInstanceId());
-            R<?> result = remoteWorkflowService.recallProcess(req);
-            if (result != null && result.getCode() != 200) {
-                throw new IllegalArgumentException(result.getMsg() != null ? result.getMsg() : "流程撤回失败");
-            }
-        }
-        return markRecalled(document);
-    }
-
-    @Transactional(rollbackFor = Exception.class)
-    protected boolean markSubmitted(KnowledgeDocument document, String instanceId) {
+        String reservation = oaWorkflowBridgeService.submitApproval(
+                OaBusinessTypes.KNOWLEDGE_DOCUMENT,
+                document.getDocumentId(),
+                document.getTitle(),
+                "knowledge_publish",
+                workflowVariables(document));
         LocalDateTime now = LocalDateTime.now();
-        document.setStatus("PENDING");
+        document.setStatus("APPROVING");
         document.setSubmitTime(now);
-        document.setInstanceId(instanceId);
+        document.setInstanceId(reservation);
         document.setUpdateBy(UserContext.getUserName());
         document.setUpdateTime(now);
         return updateById(document);
     }
 
-    public void startPublishWorkflow(KnowledgeDocument document) throws Exception {
-        InternalWorkflowStartDTO req = new InternalWorkflowStartDTO();
-        req.setTenantId(document.getTenantId());
-        req.setProcessDefKey("knowledge_publish");
-        req.setBusinessKey("KNOWLEDGE_DOCUMENT:" + document.getDocumentId());
-        req.setStartUserId(document.getSubmitterId());
-        req.setStartUserName(document.getSubmitterName());
-        req.setVariables(workflowVariables(document));
-
-        R<ProcessStartResult> result = remoteWorkflowService.startProcessInternal(req);
-        String instanceId = requireWorkflowInstanceId(document, result);
-        LambdaUpdateWrapper<KnowledgeDocument> wrapper = new LambdaUpdateWrapper<>();
-        wrapper.eq(KnowledgeDocument::getDocumentId, document.getDocumentId())
-                .and(w -> w.isNull(KnowledgeDocument::getInstanceId).or().eq(KnowledgeDocument::getInstanceId, ""))
-                .set(KnowledgeDocument::getInstanceId, instanceId)
-                .set(KnowledgeDocument::getUpdateBy, "event-consumer")
-                .set(KnowledgeDocument::getUpdateTime, LocalDateTime.now());
-        update(null, wrapper);
+    @Override
+    @Audit(name = "撤回知识库发布审批", spel = "#documentId")
+    @Transactional(rollbackFor = Exception.class)
+    public boolean recall(Long documentId) {
+        KnowledgeDocument document = requireDocument(documentId);
+        DataScopeUtils.assertOwnership(document, KnowledgeDocument::getSubmitterId, "知识文档");
+        if (!"APPROVING".equals(document.getStatus()) && !"PENDING".equals(document.getStatus())) {
+            throw new IllegalArgumentException("只有审批中的文档可以撤回");
+        }
+        String instanceId = document.getInstanceId();
+        document.setStatus("DRAFT");
+        document.setInstanceId(null);
+        document.setUpdateBy(UserContext.getUserName());
+        document.setUpdateTime(LocalDateTime.now());
+        boolean updated = updateById(document);
+        if (updated) {
+            oaWorkflowBridgeService.cancelWorkflow(
+                    OaBusinessTypes.KNOWLEDGE_DOCUMENT,
+                    document.getDocumentId(),
+                    instanceId,
+                    "申请人撤回知识库发布审批");
+        }
+        return updated;
     }
 
     static Map<String, Object> workflowVariables(KnowledgeDocument document) {
@@ -282,22 +243,7 @@ public class KnowledgeServiceImpl extends ServiceImpl<KnowledgeDocumentMapper, K
         variables.put("submitterId", document.getSubmitterId());
         variables.put("submitterName", document.getSubmitterName());
         variables.put("deptName", document.getDeptName());
-        WorkflowCallbackConstants.applyCallbackMetadata(
-                variables,
-                OaBusinessTypes.KNOWLEDGE_DOCUMENT,
-                document.getDocumentId(),
-                document.getTitle(),
-                "workflow:stream:approval-callback:oa"
-        );
         return variables;
-    }
-
-    @Transactional(rollbackFor = Exception.class)
-    protected boolean markRecalled(KnowledgeDocument document) {
-        document.setStatus("DRAFT");
-        document.setUpdateBy(UserContext.getUserName());
-        document.setUpdateTime(LocalDateTime.now());
-        return updateById(document);
     }
 
     @Override
@@ -307,7 +253,7 @@ public class KnowledgeServiceImpl extends ServiceImpl<KnowledgeDocumentMapper, K
         if (!isOwner(document) && !hasManageRole()) {
             throw new IllegalArgumentException("无权删除该知识文档");
         }
-        if ("PENDING".equals(document.getStatus())) {
+        if ("APPROVING".equals(document.getStatus()) || "PENDING".equals(document.getStatus())) {
             throw new IllegalArgumentException("审批中的文档不能删除");
         }
         return update(new LambdaUpdateWrapper<KnowledgeDocument>()
@@ -315,7 +261,7 @@ public class KnowledgeServiceImpl extends ServiceImpl<KnowledgeDocumentMapper, K
                 .eq(KnowledgeDocument::getDocumentId, documentId)
                 .eq(KnowledgeDocument::getVersion, document.getVersion())
                 .eq(KnowledgeDocument::getDeleted, 0)
-                .ne(KnowledgeDocument::getStatus, "PENDING")
+                .notIn(KnowledgeDocument::getStatus, List.of("APPROVING", "PENDING"))
                 .set(KnowledgeDocument::getDeleted, 1)
                 .set(KnowledgeDocument::getExternalVisibleFlag, 0)
                 .set(KnowledgeDocument::getExternalVersionId, null)
@@ -350,30 +296,58 @@ public class KnowledgeServiceImpl extends ServiceImpl<KnowledgeDocumentMapper, K
     }
 
     @Override
-    public DynamicMapVO getReadStats(Long documentId) {
+    public ReadStatsVO getReadStats(Long documentId) {
         KnowledgeDocument document = requireDocument(documentId);
         LambdaQueryWrapper<KnowledgeRead> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(KnowledgeRead::getDocumentId, documentId)
                 .orderByDesc(KnowledgeRead::getReadTime);
         List<KnowledgeRead> reads = readMapper.selectList(wrapper);
         List<Map<String, Object>> expectedUsers = selectExpectedReaders(document);
-        Set<Long> readUserIds = reads.stream()
-                .map(KnowledgeRead::getUserId)
-                .filter(Objects::nonNull)
-                .collect(Collectors.toSet());
-        List<Map<String, Object>> unreadUsers = expectedUsers.stream()
-                .filter(user -> {
-                    Long userId = mapUserId(user);
-                    return userId != null && !readUserIds.contains(userId);
-                })
-                .collect(Collectors.toList());
-        Map<String, Object> stats = new HashMap<>();
-        stats.put("readCount", reads.size());
-        stats.put("expectedCount", expectedUsers.size());
-        stats.put("unreadCount", unreadUsers.size());
-        stats.put("readUsers", reads);
-        stats.put("unreadUsers", unreadUsers);
-        return DynamicMapVO.from(stats);
+        Map<Long, Map<String, Object>> expectedByUserId = expectedUsers.stream()
+                .filter(row -> mapUserId(row) != null)
+                .collect(Collectors.toMap(
+                        row -> Objects.requireNonNull(mapUserId(row)),
+                        row -> row,
+                        (left, right) -> left,
+                        LinkedHashMap::new
+                ));
+        Set<Long> readUserIds = new LinkedHashSet<>();
+        List<ReadUserVO> readUsers = new ArrayList<>();
+        for (KnowledgeRead readRecord : reads) {
+            Long userId = readRecord.getUserId();
+            if (userId == null || !readUserIds.add(userId)) {
+                continue;
+            }
+            Map<String, Object> row = expectedByUserId.get(userId);
+            ReadUserVO userVO = new ReadUserVO();
+            userVO.setUserId(userId);
+            String expectedUserName = row == null ? "" : stringValue(row.get("userName"));
+            userVO.setUserName(StringUtils.hasText(expectedUserName) ? expectedUserName : stringValue(readRecord.getUserName()));
+            userVO.setNickName(row == null ? "" : stringValue(row.get("nickName")));
+            userVO.setDeptName(row == null ? "" : stringValue(row.get("deptName")));
+            userVO.setReadTime(readRecord.getReadTime());
+            readUsers.add(userVO);
+        }
+        List<ReadUserVO> unreadUsers = new ArrayList<>();
+        for (Map<String, Object> row : expectedUsers) {
+            Long userId = mapUserId(row);
+            if (userId == null || readUserIds.contains(userId)) {
+                continue;
+            }
+            ReadUserVO userVO = new ReadUserVO();
+            userVO.setUserId(userId);
+            userVO.setUserName(stringValue(row.get("userName")));
+            userVO.setNickName(stringValue(row.get("nickName")));
+            userVO.setDeptName(stringValue(row.get("deptName")));
+            unreadUsers.add(userVO);
+        }
+        ReadStatsVO stats = new ReadStatsVO();
+        stats.setReadCount(readUsers.size());
+        stats.setExpectedCount(expectedUsers.size());
+        stats.setUnreadCount(unreadUsers.size());
+        stats.setReadUsers(readUsers);
+        stats.setUnreadUsers(unreadUsers);
+        return stats;
     }
 
     private KnowledgeDocument requireDocument(Long documentId) {
@@ -467,39 +441,6 @@ public class KnowledgeServiceImpl extends ServiceImpl<KnowledgeDocumentMapper, K
         return Math.toIntExact(readMapper.selectCount(wrapper));
     }
 
-
-    private String requireWorkflowInstanceId(KnowledgeDocument document, R<ProcessStartResult> result) {
-        if (result == null) {
-            throw new IllegalArgumentException("流程启动失败：工作流服务无响应");
-        }
-        if (result.getCode() != R.SUCCESS) {
-            throw new IllegalArgumentException(StringUtils.hasText(result.getMsg()) ? result.getMsg() : "流程启动失败");
-        }
-        if (result.getData() == null) {
-            throw new IllegalArgumentException("流程启动失败：未返回流程实例");
-        }
-        String instanceId = result.getData().requireInstanceId();
-        if (!StringUtils.hasText(instanceId)) {
-            throw new IllegalArgumentException("流程启动失败：未返回流程实例ID");
-        }
-        log.info("知识库文档 {} 工作流启动成功，流程实例ID: {}", document.getDocumentId(), instanceId);
-        return instanceId;
-    }
-
-    private void publishKnowledgeSubmittedEvent(KnowledgeDocument document, KnowledgeDocumentSubmittedEvent event) {
-        try {
-            BusinessEventEnvelope envelope = BusinessEventEnvelope.builder()
-                    .eventType("KNOWLEDGE_DOCUMENT_SUBMITTED")
-                    .sourceModule("cloudflow-oa")
-                    .sourceId(document.getDocumentId())
-                    .tenantId(document.getTenantId())
-                    .payload(objectMapper.writeValueAsString(event))
-                    .build();
-            outboxPublisher.publish(envelope);
-        } catch (Exception e) {
-            throw new IllegalArgumentException("流程提交事件发布失败");
-        }
-    }
 
     private List<String> parseScopeValues(String scopeValue) {
         if (!StringUtils.hasText(scopeValue)) {

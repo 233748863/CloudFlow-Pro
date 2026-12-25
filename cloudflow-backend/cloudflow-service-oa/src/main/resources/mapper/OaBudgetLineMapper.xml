@@ -4,6 +4,26 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.oa.mapper.OaBudgetLineMapper">
 
+    <select id="selectByBudgetId" resultType="com.cloudflow.oa.domain.OaBudgetLine">
+        SELECT *
+        FROM oa_budget_line
+        WHERE budget_id = #{budgetId}
+        ORDER BY sort_order ASC, line_id ASC
+    </select>
+
+    <select id="selectByBudgetIdAndSubjectCode" resultType="com.cloudflow.oa.domain.OaBudgetLine">
+        SELECT *
+        FROM oa_budget_line
+        WHERE budget_id = #{budgetId}
+          AND subject_code = #{subjectCode}
+        LIMIT 1
+    </select>
+
+    <delete id="deleteByBudgetId">
+        DELETE FROM oa_budget_line
+        WHERE budget_id = #{budgetId}
+    </delete>
+
     <update id="reserveAmount">
         UPDATE oa_budget_line
         SET reserved_amount = IFNULL(reserved_amount, 0) + #{amount},

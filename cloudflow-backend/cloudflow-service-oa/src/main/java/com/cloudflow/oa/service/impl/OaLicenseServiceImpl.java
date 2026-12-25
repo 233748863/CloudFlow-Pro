@@ -276,12 +276,9 @@ public class OaLicenseServiceImpl extends ServiceImpl<OaLicenseMapper, OaLicense
                 ? Math.max(0, (int) ChronoUnit.DAYS.between(LocalDate.now(), license.getExpireDate()))
                 : daysBefore;
         if (avoidDuplicate) {
-            Long existing = expiryReminderLogMapper.selectCount(new LambdaQueryWrapper<OaLicenseExpiryReminderLog>()
-                    .eq(OaLicenseExpiryReminderLog::getLicenseId, license.getLicenseId())
-                    .eq(OaLicenseExpiryReminderLog::getExpireDate, license.getExpireDate())
-                    .eq(OaLicenseExpiryReminderLog::getDaysBefore, actualDaysBefore)
-                    .eq(OaLicenseExpiryReminderLog::getRecipientId, recipientId));
-            if (existing != null && existing > 0) {
+            long existing = expiryReminderLogMapper.countExistingReminder(
+                    license.getLicenseId(), license.getExpireDate(), actualDaysBefore, recipientId);
+            if (existing > 0L) {
                 return false;
             }
         }

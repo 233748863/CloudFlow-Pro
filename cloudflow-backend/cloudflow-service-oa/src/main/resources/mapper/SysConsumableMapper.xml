@@ -11,6 +11,28 @@
         ORDER BY quantity ASC
     </select>
 
+    <select id="selectMaterialPage" resultType="com.cloudflow.oa.domain.SysConsumable">
+        SELECT *
+        FROM oa_consumable
+        WHERE tenant_id = #{tenantId} AND deleted = 0
+        <if test="query != null and query.name != null and query.name != ''">
+            AND name LIKE CONCAT('%', #{query.name}, '%')
+        </if>
+        <if test="query != null and query.model != null and query.model != ''">
+            AND model LIKE CONCAT('%', #{query.model}, '%')
+        </if>
+        <if test="query != null and query.keyword != null and query.keyword != ''">
+            AND (name LIKE CONCAT('%', #{query.keyword}, '%') OR model LIKE CONCAT('%', #{query.keyword}, '%'))
+        </if>
+        <if test="query != null and query.categoryId != null">
+            AND category_id = #{query.categoryId}
+        </if>
+        <if test="query != null and query.status != null and query.status != ''">
+            AND status = #{query.status}
+        </if>
+        ORDER BY consumable_id DESC
+    </select>
+
     <select id="selectForUpdate" resultType="com.cloudflow.oa.domain.SysConsumable">
         SELECT * FROM oa_consumable WHERE tenant_id = #{tenantId} AND consumable_id = #{id} AND deleted = 0 FOR UPDATE
     </select>

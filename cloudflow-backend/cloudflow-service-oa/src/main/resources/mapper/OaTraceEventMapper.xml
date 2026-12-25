@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.oa.mapper.OaTraceEventMapper">
+
+    <sql id="Base_Column_List">
+        id, tenant_id, business_type, business_id, related_type, related_id,
+        event_type, event_title, event_content, operator_id, operator_name,
+        event_time, snapshot_json, create_by, create_time
+    </sql>
+
+    <select id="selectBoundApprovalSnapshots" resultType="com.cloudflow.oa.domain.OaTraceEvent">
+        SELECT
+            <include refid="Base_Column_List"/>
+        FROM oa_trace_event
+        WHERE tenant_id = #{tenantId}
+          AND business_type = #{businessType}
+          AND business_id = #{businessId}
+          AND event_type = 'APPROVAL_BOUND'
+          AND event_content = #{instanceId}
+        ORDER BY id DESC
+    </select>
+
+    <select id="selectByBusiness" resultType="com.cloudflow.oa.domain.OaTraceEvent">
+        SELECT
+            <include refid="Base_Column_List"/>
+        FROM oa_trace_event
+        WHERE tenant_id = #{tenantId}
+          AND business_type = #{businessType}
+          AND business_id = #{businessId}
+        ORDER BY event_time DESC, id DESC
+        <if test="limit != null and limit &gt; 0">
+            LIMIT #{limit}
+        </if>
+    </select>
+
+    <select id="selectListByBusinessAsc" resultType="com.cloudflow.oa.domain.OaTraceEvent">
+        SELECT
+            <include refid="Base_Column_List"/>
+        FROM oa_trace_event
+        WHERE business_type = #{businessType}
+          AND business_id = #{businessId}
+        ORDER BY event_time ASC, id ASC
+    </select>
+
+    <select id="selectListByRelatedAsc" resultType="com.cloudflow.oa.domain.OaTraceEvent">
+        SELECT
+            <include refid="Base_Column_List"/>
+        FROM oa_trace_event
+        WHERE related_type = #{relatedType}
+          AND related_id = #{relatedId}
+        ORDER BY event_time ASC, id ASC
+    </select>
+
+    <select id="selectListByFilterAsc" resultType="com.cloudflow.oa.domain.OaTraceEvent">
+        SELECT
+            <include refid="Base_Column_List"/>
+        FROM oa_trace_event
+        <where>
+            <if test="businessType != null and businessType != ''">
+                AND business_type = #{businessType}
+            </if>
+            <if test="businessId != null">
+                AND business_id = #{businessId}
+            </if>
+            <if test="relatedType != null and relatedType != ''">
+                AND related_type = #{relatedType}
+            </if>
+            <if test="relatedId != null">
+                AND related_id = #{relatedId}
+            </if>
+        </where>
+        ORDER BY event_time ASC, id ASC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectPreviousEvent" resultType="com.cloudflow.oa.domain.OaTraceEvent">
+        SELECT
+            <include refid="Base_Column_List"/>
+        FROM oa_trace_event
+        WHERE business_type = #{businessType}
+          AND business_id = #{businessId}
+          AND (event_time &lt; #{eventTime} OR (event_time = #{eventTime} AND id &lt; #{id}))
+        ORDER BY event_time DESC, id DESC
+        LIMIT 1
+    </select>
+</mapper>

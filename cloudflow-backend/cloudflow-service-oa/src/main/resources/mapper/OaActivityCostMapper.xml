@@ -6,4 +6,14 @@
         WHERE cost_id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
         FOR UPDATE
     </select>
+
+    <select id="selectActiveCosts" resultType="com.cloudflow.oa.domain.OaActivityCost">
+        SELECT * FROM oa_activity_cost
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="typeId != null">
+          AND activity_type_id = #{typeId}
+        </if>
+        ORDER BY effective_start DESC
+    </select>
 </mapper>

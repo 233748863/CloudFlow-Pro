@@ -1,47 +1,34 @@
 package com.cloudflow.oa.service.impl;
 
-import com.cloudflow.common.core.domain.ProcessStartResult;
-
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
-import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.datascope.DataScopeUtils;
-import com.cloudflow.common.event.core.BusinessEventEnvelope;
-import com.cloudflow.common.event.outbox.OutboxPublisher;
-import com.cloudflow.common.workflow.callback.config.WorkflowCallbackConstants;
+import com.cloudflow.common.message.api.MessageSender;
 import com.cloudflow.oa.constant.OaBusinessTypes;
 import com.cloudflow.oa.domain.OaBorrowReminderLog;
 import com.cloudflow.oa.domain.OaLicense;
 import com.cloudflow.oa.domain.OaLicenseBorrow;
 import com.cloudflow.oa.domain.OaLicenseHandoverLog;
-import com.cloudflow.oa.domain.dto.InternalWorkflowStartDTO;
-import com.cloudflow.oa.domain.dto.WorkflowProcessStartDTO;
-import com.cloudflow.oa.event.LicenseBorrowSubmittedEvent;
 import com.cloudflow.oa.mapper.OaBorrowReminderLogMapper;
 import com.cloudflow.oa.mapper.OaLicenseBorrowMapper;
 import com.cloudflow.oa.mapper.OaLicenseHandoverLogMapper;
 import com.cloudflow.oa.mapper.OaLicenseMapper;
 import com.cloudflow.oa.service.IOaLicenseBorrowService;
-import com.cloudflow.common.message.api.MessageSender;
-import com.cloudflow.oa.service.remote.RemoteWorkflowService;
+import com.cloudflow.oa.service.OaWorkflowBridgeService;
 import com.cloudflow.oa.util.OaAttachmentUrlUtils;
 import com.cloudflow.oa.util.OaBorrowConstants;
-import com.cloudflow.common.audit.annotation.Audit;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -58,11 +45,8 @@ public class OaLicenseBorrowServiceImpl extends ServiceImpl<OaLicenseBorrowMappe
     private final OaLicenseMapper licenseMapper;
     private final OaLicenseHandoverLogMapper handoverLogMapper;
     private final OaBorrowReminderLogMapper reminderLogMapper;
-    private final RemoteWorkflowService remoteWorkflowService;
+    private final OaWorkflowBridgeService oaWorkflowBridgeService;
     private final MessageSender sysNoticeService;
-    private final OaWorkflowFailureHelper workflowFailureHelper;
-    private final OutboxPublisher outboxPublisher;
-    private final ObjectMapper objectMapper;
 
     @Override
     public PageResult<OaLicenseBorrow> queryPage(OaLicenseBorrow query, PageQuery pageQuery) {
@@ -99,10 +83,7 @@ public class OaLicenseBorrowServiceImpl extends ServiceImpl<OaLicenseBorrowMappe
 
     @Override
     public String generateBorrowNo() {
-        String today = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
-        Integer maxSeq = licenseMapper.getTodayBorrowMaxSeq();
-        int nextSeq = (maxSeq == null ? 0 : maxSeq) + 1;
-        return String.format("ZZ%s%04d", today, nextSeq);
+        return OaCustodyBorrowSupport.generateDailySeqNo("ZZ", licenseMapper.getTodayBorrowMaxSeq());
     }
 
     @Override
@@ -111,9 +92,10 @@ public class OaLicenseBorrowServiceImpl extends ServiceImpl<OaLicenseBorrowMappe
         normalizeAndValidate(borrow);
         OaLicense license = requireAvailableLicense(borrow.getLicenseId(), false);
         assertNoReservationConflict(null, borrow.getLicenseId(),
-                resolveBorrowTime(borrow.getExpectedBorrowTime()), borrow.getExpectedReturnTime());
+                OaCustodyBorrowSupport.resolveBorrowTime(borrow.getExpectedBorrowTime()),
+                borrow.getExpectedReturnTime());
         LocalDateTime now = LocalDateTime.now();
-        borrow.setTenantId(resolveTenantId());
+        borrow.setTenantId(OaCustodyBorrowSupport.resolveTenantId());
         borrow.setBorrowNo(generateBorrowNo());
         borrow.setLicenseName(license.getLicenseName());
         borrow.setUserId(UserContext.getUserId());
@@ -137,13 +119,12 @@ public class OaLicenseBorrowServiceImpl extends ServiceImpl<OaLicenseBorrowMappe
             throw new IllegalArgumentException("证照借用申请ID不能为空");
         }
         OaLicenseBorrow persisted = requireBorrow(borrow.getId());
-        if (!OaBorrowConstants.STATUS_DRAFT.equals(persisted.getStatus())) {
-            throw new IllegalArgumentException("只有草稿状态可以编辑");
-        }
+        OaCustodyBorrowSupport.assertDraftStatus(persisted.getStatus(), "编辑");
         normalizeAndValidate(borrow);
         OaLicense license = requireAvailableLicense(borrow.getLicenseId(), false);
         assertNoReservationConflict(borrow.getId(), borrow.getLicenseId(),
-                resolveBorrowTime(borrow.getExpectedBorrowTime()), borrow.getExpectedReturnTime());
+                OaCustodyBorrowSupport.resolveBorrowTime(borrow.getExpectedBorrowTime()),
+                borrow.getExpectedReturnTime());
         borrow.setBorrowNo(persisted.getBorrowNo());
         borrow.setLicenseName(license.getLicenseName());
         borrow.setUserId(persisted.getUserId());
@@ -164,18 +145,15 @@ public class OaLicenseBorrowServiceImpl extends ServiceImpl<OaLicenseBorrowMappe
         if (ids == null || ids.isEmpty()) {
             return true;
         }
+        LocalDateTime now = LocalDateTime.now();
         for (Long id : ids) {
             OaLicenseBorrow borrow = requireBorrow(id);
-            if (!OaBorrowConstants.STATUS_DRAFT.equals(borrow.getStatus())
-                    && !OaBorrowConstants.STATUS_CANCELLED.equals(borrow.getStatus())
-                    && !OaBorrowConstants.STATUS_REJECTED.equals(borrow.getStatus())) {
-                throw new IllegalArgumentException("只有草稿、已取消或已驳回的证照借用申请可以删除");
-            }
+            OaCustodyBorrowSupport.assertDeletableStatus(borrow.getStatus(), "证照借用申请");
             OaLicenseBorrow update = new OaLicenseBorrow();
             update.setId(id);
             update.setDeleted(1);
             update.setUpdateBy(UserContext.getUserName());
-            update.setUpdateTime(LocalDateTime.now());
+            update.setUpdateTime(now);
             updateById(update);
         }
         return true;
@@ -185,90 +163,35 @@ public class OaLicenseBorrowServiceImpl extends ServiceImpl<OaLicenseBorrowMappe
     @Transactional(rollbackFor = Exception.class)
     public boolean submitBorrow(Long id) {
         OaLicenseBorrow borrow = requireBorrow(id);
-        if (!OaBorrowConstants.STATUS_DRAFT.equals(borrow.getStatus())) {
-            throw new IllegalArgumentException("只有草稿状态可以提交");
-        }
+        OaCustodyBorrowSupport.assertDraftStatus(borrow.getStatus(), "提交");
         requireAvailableLicense(borrow.getLicenseId(), false);
         assertNoReservationConflict(borrow.getId(), borrow.getLicenseId(),
-                resolveBorrowTime(borrow.getExpectedBorrowTime()), borrow.getExpectedReturnTime());
-        borrow.setStatus(OaBorrowConstants.STATUS_PENDING);
+                OaCustodyBorrowSupport.resolveBorrowTime(borrow.getExpectedBorrowTime()),
+                borrow.getExpectedReturnTime());
         compensateUserSnapshot(borrow);
+
+        Map<String, Object> variables = new HashMap<>();
+        variables.put("borrowId", borrow.getId());
+        variables.put("borrowNo", borrow.getBorrowNo());
+        variables.put("licenseName", borrow.getLicenseName());
+        variables.put("purpose", borrow.getPurpose());
+        variables.put("userId", borrow.getUserId());
+        variables.put("userName", borrow.getUserName());
+        variables.put("deptName", borrow.getDeptName());
+        variables.put("expectedReturnTime", OaCustodyBorrowSupport.formatDateTime(borrow.getExpectedReturnTime()));
+
+        String reservation = oaWorkflowBridgeService.submitApproval(
+                OaBusinessTypes.LICENSE_BORROW,
+                borrow.getId(),
+                borrow.getBorrowNo(),
+                "license_borrow",
+                variables);
+
+        borrow.setStatus(OaBorrowConstants.STATUS_APPROVING);
+        borrow.setInstanceId(reservation);
         borrow.setUpdateBy(UserContext.getUserName());
         borrow.setUpdateTime(LocalDateTime.now());
-        boolean updated = updateById(borrow);
-        if (updated) {
-            LicenseBorrowSubmittedEvent event = new LicenseBorrowSubmittedEvent();
-            event.setBorrowId(borrow.getId());
-            event.setBorrowNo(borrow.getBorrowNo());
-            event.setUserId(borrow.getUserId());
-            event.setUserName(borrow.getUserName());
-            event.setSubmittedAt(LocalDateTime.now());
-            publishBorrowSubmittedEvent(borrow, event);
-        }
-        return updated;
-    }
-
-    public void startBorrowWorkflow(OaLicenseBorrow borrow) {
-        try {
-            InternalWorkflowStartDTO req = new InternalWorkflowStartDTO();
-            req.setTenantId(borrow.getTenantId());
-            req.setProcessDefKey("license_borrow");
-            req.setBusinessKey("LICENSE_BORROW:" + borrow.getId());
-            req.setStartUserId(borrow.getUserId());
-            req.setStartUserName(borrow.getUserName());
-            Map<String, Object> variables = new HashMap<>();
-            variables.put("borrowId", borrow.getId());
-            variables.put("borrowNo", borrow.getBorrowNo());
-            variables.put("licenseName", borrow.getLicenseName());
-            variables.put("purpose", borrow.getPurpose());
-            variables.put("userId", borrow.getUserId());
-            variables.put("userName", borrow.getUserName());
-            variables.put("deptName", borrow.getDeptName());
-            variables.put("expectedReturnTime", formatDateTime(borrow.getExpectedReturnTime()));
-            WorkflowCallbackConstants.applyCallbackMetadata(
-                    variables,
-                    OaBusinessTypes.LICENSE_BORROW,
-                    borrow.getId(),
-                    borrow.getBorrowNo(),
-                    "workflow:stream:approval-callback:oa"
-            );
-            req.setVariables(variables);
-            R<ProcessStartResult> result = remoteWorkflowService.startProcessInternal(req);
-            if (result != null && result.getCode() == 200 && result.getData() != null) {
-                String instanceId = result.getData().requireInstanceId();
-                if (StringUtils.hasText(instanceId)) {
-                    LambdaUpdateWrapper<OaLicenseBorrow> wrapper = new LambdaUpdateWrapper<>();
-                    wrapper.eq(OaLicenseBorrow::getId, borrow.getId())
-                            .and(w -> w.isNull(OaLicenseBorrow::getInstanceId).or().eq(OaLicenseBorrow::getInstanceId, ""))
-                            .set(OaLicenseBorrow::getInstanceId, instanceId)
-                            .set(OaLicenseBorrow::getUpdateBy, "event-consumer")
-                            .set(OaLicenseBorrow::getUpdateTime, LocalDateTime.now());
-                    update(null, wrapper);
-                }
-            } else {
-                log.warn("证照借用 {} 工作流启动返回异常: {}", borrow.getBorrowNo(), result != null ? result.getMsg() : "null");
-            }
-        } catch (Exception e) {
-            log.error("证照借用 {} 启动工作流失败，但提交状态已更新", borrow.getBorrowNo(), e);
-            workflowFailureHelper.handleWorkflowStartFailure(
-                    OaBusinessTypes.LICENSE_BORROW, borrow.getId(), borrow.getBorrowNo(),
-                    borrow.getUserName(), borrow.getUserId(), e);
-        }
-    }
-
-    private void publishBorrowSubmittedEvent(OaLicenseBorrow borrow, LicenseBorrowSubmittedEvent event) {
-        try {
-            BusinessEventEnvelope envelope = BusinessEventEnvelope.builder()
-                    .eventType("LICENSE_BORROW_SUBMITTED")
-                    .sourceModule("cloudflow-oa")
-                    .sourceId(borrow.getId())
-                    .tenantId(borrow.getTenantId())
-                    .payload(objectMapper.writeValueAsString(event))
-                    .build();
-            outboxPublisher.publish(envelope);
-        } catch (Exception e) {
-            log.warn("证照借用提交事件发布失败, borrowId={}, error={}", borrow.getId(), e.getMessage());
-        }
+        return updateById(borrow);
     }
 
     @Override
@@ -276,14 +199,23 @@ public class OaLicenseBorrowServiceImpl extends ServiceImpl<OaLicenseBorrowMappe
     @Audit(name = "取消证照借用", highRisk = true)
     public boolean cancelBorrow(Long id) {
         OaLicenseBorrow borrow = requireBorrow(id);
-        if (!OaBorrowConstants.STATUS_DRAFT.equals(borrow.getStatus())
-                && !OaBorrowConstants.STATUS_PENDING.equals(borrow.getStatus())) {
-            throw new IllegalArgumentException("只有草稿或审批中的证照借用申请可以取消");
-        }
+        OaCustodyBorrowSupport.assertCancellableStatus(borrow.getStatus(), "证照借用申请");
+        String previousStatus = borrow.getStatus();
+        String instanceId = borrow.getInstanceId();
         borrow.setStatus(OaBorrowConstants.STATUS_CANCELLED);
         borrow.setUpdateBy(UserContext.getUserName());
         borrow.setUpdateTime(LocalDateTime.now());
-        return updateById(borrow);
+        boolean updated = updateById(borrow);
+        if (updated) {
+            OaCustodyBorrowSupport.cancelWorkflowIfNeeded(
+                    oaWorkflowBridgeService,
+                    OaBusinessTypes.LICENSE_BORROW,
+                    borrow.getId(),
+                    previousStatus,
+                    instanceId,
+                    "申请人取消证照借用申请");
+        }
+        return updated;
     }
 
     @Override
@@ -296,9 +228,7 @@ public class OaLicenseBorrowServiceImpl extends ServiceImpl<OaLicenseBorrowMappe
     @Transactional(rollbackFor = Exception.class)
     public boolean confirmBorrow(Long id, String remark, String attachmentUrl) {
         OaLicenseBorrow borrow = requireBorrow(id);
-        if (!OaBorrowConstants.STATUS_APPROVED.equals(borrow.getStatus())) {
-            throw new IllegalArgumentException("只有审批通过的证照借用申请可以借出");
-        }
+        OaCustodyBorrowSupport.assertApprovedForBorrow(borrow.getStatus(), "证照借用申请");
         OaLicense license = requireAvailableLicense(borrow.getLicenseId(), true);
         LocalDateTime now = LocalDateTime.now();
         borrow.setStatus(OaBorrowConstants.STATUS_BORROWED);
@@ -328,10 +258,7 @@ public class OaLicenseBorrowServiceImpl extends ServiceImpl<OaLicenseBorrowMappe
     @Transactional(rollbackFor = Exception.class)
     public boolean confirmReturn(Long id, String remark, String attachmentUrl) {
         OaLicenseBorrow borrow = requireBorrow(id);
-        if (!OaBorrowConstants.STATUS_BORROWED.equals(borrow.getStatus())
-                && !OaBorrowConstants.STATUS_OVERDUE.equals(borrow.getStatus())) {
-            throw new IllegalArgumentException("只有已借出或逾期的证照借用申请可以归还");
-        }
+        OaCustodyBorrowSupport.assertBorrowedOrOverdue(borrow.getStatus(), "证照借用申请", "归还");
         OaLicense license = licenseMapper.selectById(borrow.getLicenseId());
         LocalDateTime now = LocalDateTime.now();
         borrow.setStatus(OaBorrowConstants.STATUS_RETURNED);
@@ -357,10 +284,7 @@ public class OaLicenseBorrowServiceImpl extends ServiceImpl<OaLicenseBorrowMappe
     @Transactional(rollbackFor = Exception.class)
     public boolean remind(Long id, String remark) {
         OaLicenseBorrow borrow = requireBorrow(id);
-        if (!OaBorrowConstants.STATUS_BORROWED.equals(borrow.getStatus())
-                && !OaBorrowConstants.STATUS_OVERDUE.equals(borrow.getStatus())) {
-            throw new IllegalArgumentException("只有已借出或逾期的证照借用申请可以催还");
-        }
+        OaCustodyBorrowSupport.assertBorrowedOrOverdue(borrow.getStatus(), "证照借用申请", "催还");
         insertReminder(borrow, OaBorrowConstants.REMINDER_MANUAL,
                 StringUtils.hasText(remark) ? remark : "请尽快归还借出的证照");
         return true;
@@ -376,15 +300,13 @@ public class OaLicenseBorrowServiceImpl extends ServiceImpl<OaLicenseBorrowMappe
                 .lt(OaLicenseBorrow::getExpectedReturnTime, now));
         int handled = 0;
         for (OaLicenseBorrow borrow : list) {
-            Long existing = reminderLogMapper.selectCount(new LambdaQueryWrapper<OaBorrowReminderLog>()
-                    .eq(OaBorrowReminderLog::getBusinessType, OaBorrowConstants.BUSINESS_TYPE_LICENSE)
-                    .eq(OaBorrowReminderLog::getBusinessId, borrow.getId())
-                    .eq(OaBorrowReminderLog::getReminderType, OaBorrowConstants.REMINDER_AUTO));
+            boolean hasAutoReminder = OaCustodyBorrowSupport.hasAutoReminder(
+                    reminderLogMapper, OaBorrowConstants.BUSINESS_TYPE_LICENSE, borrow.getId());
             borrow.setStatus(OaBorrowConstants.STATUS_OVERDUE);
             borrow.setUpdateBy("overdue-scan");
             borrow.setUpdateTime(now);
             updateById(borrow);
-            if (existing == null || existing == 0) {
+            if (!hasAutoReminder) {
                 insertReminder(borrow, OaBorrowConstants.REMINDER_AUTO,
                         "证照借用已超过预计归还时间，请尽快归还：" + borrow.getLicenseName());
             }
@@ -409,25 +331,11 @@ public class OaLicenseBorrowServiceImpl extends ServiceImpl<OaLicenseBorrowMappe
         borrow.setAttachmentUrl(OaAttachmentUrlUtils.normalizeMultiAttachmentUrls(borrow.getAttachmentUrl(), "证照借用附件"));
     }
 
-    private LocalDateTime resolveBorrowTime(LocalDateTime expectedBorrowTime) {
-        return expectedBorrowTime == null ? LocalDateTime.now() : expectedBorrowTime;
-    }
-
     private void assertNoReservationConflict(Long currentId, Long licenseId, LocalDateTime expectedBorrowTime, LocalDateTime expectedReturnTime) {
-        Long count = count(new LambdaQueryWrapper<OaLicenseBorrow>()
-                .ne(currentId != null, OaLicenseBorrow::getId, currentId)
-                .eq(OaLicenseBorrow::getLicenseId, licenseId)
-                .eq(OaLicenseBorrow::getDeleted, "0")
-                .in(OaLicenseBorrow::getStatus,
-                        OaBorrowConstants.STATUS_PENDING,
-                        OaBorrowConstants.STATUS_APPROVED,
-                        OaBorrowConstants.STATUS_BORROWED,
-                        OaBorrowConstants.STATUS_OVERDUE)
-                .and(wrapper -> wrapper.isNull(OaLicenseBorrow::getExpectedBorrowTime)
-                        .or()
-                        .lt(OaLicenseBorrow::getExpectedBorrowTime, expectedReturnTime))
-                .gt(OaLicenseBorrow::getExpectedReturnTime, expectedBorrowTime));
-        if (count != null && count > 0) {
+        long count = baseMapper.countReservationConflict(
+                currentId, licenseId, OaCustodyBorrowSupport.ACTIVE_RESERVATION_STATUSES,
+                expectedBorrowTime, expectedReturnTime);
+        if (count > 0L) {
             throw new IllegalArgumentException("所选证照在预计借用时间段内已有占用");
         }
     }
@@ -442,21 +350,16 @@ public class OaLicenseBorrowServiceImpl extends ServiceImpl<OaLicenseBorrowMappe
 
     private OaLicense requireAvailableLicense(Long licenseId, boolean strictAvailable) {
         OaLicense license = licenseMapper.selectById(licenseId);
-        if (license == null || !Integer.valueOf(0).equals(license.getDeleted())) {
+        if (license == null) {
             throw new IllegalArgumentException("证照不存在");
         }
-        if (OaBorrowConstants.RESOURCE_DISABLED.equals(license.getStatus())) {
-            throw new IllegalArgumentException("证照已停用");
-        }
-        if (strictAvailable && !OaBorrowConstants.RESOURCE_AVAILABLE.equals(license.getStatus())) {
-            throw new IllegalArgumentException("证照当前不可借出");
-        }
+        OaCustodyBorrowSupport.assertResourceAvailable(license.getDeleted(), license.getStatus(), "证照", strictAvailable);
         return license;
     }
 
     private void compensateUserSnapshot(OaLicenseBorrow borrow) {
         if (borrow.getTenantId() == null) {
-            borrow.setTenantId(resolveTenantId());
+            borrow.setTenantId(OaCustodyBorrowSupport.resolveTenantId());
         }
         if (borrow.getUserId() == null) {
             borrow.setUserId(UserContext.getUserId());
@@ -473,54 +376,38 @@ public class OaLicenseBorrowServiceImpl extends ServiceImpl<OaLicenseBorrowMappe
     }
 
     private void insertHandoverLog(OaLicenseBorrow borrow, String actionType, String remark, String attachmentUrl, LocalDateTime now) {
-        OaLicenseHandoverLog log = new OaLicenseHandoverLog();
-        log.setTenantId(borrow.getTenantId());
-        log.setBorrowId(borrow.getId());
-        log.setLicenseId(borrow.getLicenseId());
-        log.setActionType(actionType);
-        log.setOperatorId(UserContext.getUserId());
-        log.setOperatorName(UserContext.getUserName());
-        log.setActionTime(now);
-        log.setRemark(remark);
-        log.setAttachmentUrl(OaAttachmentUrlUtils.normalizeMultiAttachmentUrls(attachmentUrl, "证照交接附件"));
-        log.setCreateBy(UserContext.getUserName());
-        log.setCreateTime(now);
-        handoverLogMapper.insert(log);
+        OaLicenseHandoverLog handoverLog = new OaLicenseHandoverLog();
+        handoverLog.setTenantId(borrow.getTenantId());
+        handoverLog.setBorrowId(borrow.getId());
+        handoverLog.setLicenseId(borrow.getLicenseId());
+        handoverLog.setActionType(actionType);
+        handoverLog.setOperatorId(UserContext.getUserId());
+        handoverLog.setOperatorName(UserContext.getUserName());
+        handoverLog.setActionTime(now);
+        handoverLog.setRemark(remark);
+        handoverLog.setAttachmentUrl(OaAttachmentUrlUtils.normalizeMultiAttachmentUrls(attachmentUrl, "证照交接附件"));
+        handoverLog.setCreateBy(UserContext.getUserName());
+        handoverLog.setCreateTime(now);
+        handoverLogMapper.insert(handoverLog);
     }
 
     private void insertReminder(OaLicenseBorrow borrow, String reminderType, String content) {
-        LocalDateTime now = LocalDateTime.now();
-        OaBorrowReminderLog log = new OaBorrowReminderLog();
-        log.setTenantId(borrow.getTenantId());
-        log.setBusinessType(OaBorrowConstants.BUSINESS_TYPE_LICENSE);
-        log.setBusinessId(borrow.getId());
-        log.setResourceId(borrow.getLicenseId());
-        log.setResourceName(borrow.getLicenseName());
-        log.setApplicantId(borrow.getUserId());
-        log.setApplicantName(borrow.getUserName());
-        log.setReminderType(reminderType);
-        log.setOperatorId(UserContext.getUserId());
-        log.setOperatorName(StringUtils.hasText(UserContext.getUserName()) ? UserContext.getUserName() : "system");
-        log.setReminderContent(content);
-        log.setReminderTime(now);
-        log.setCreateBy(log.getOperatorName());
-        log.setCreateTime(now);
-        reminderLogMapper.insert(log);
-        sysNoticeService.send(borrow.getUserId(), "证照归还提醒", content, "2",
-                log.getOperatorId(), log.getOperatorName());
         OaLicense license = licenseMapper.selectById(borrow.getLicenseId());
-        if (license != null && license.getKeeperId() != null && !license.getKeeperId().equals(borrow.getUserId())) {
-            sysNoticeService.send(license.getKeeperId(), "证照逾期提醒", content, "2",
-                    log.getOperatorId(), log.getOperatorName());
-        }
-    }
-
-
-    private String formatDateTime(LocalDateTime value) {
-        return value == null ? null : DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").format(value);
-    }
-
-    private Long resolveTenantId() {
-        return UserContext.getTenantId() == null ? OaBorrowConstants.DEFAULT_TENANT_ID : UserContext.getTenantId();
+        Long keeperId = license == null ? null : license.getKeeperId();
+        OaCustodyBorrowSupport.recordReminderAndNotify(
+                reminderLogMapper,
+                sysNoticeService,
+                borrow.getTenantId(),
+                OaBorrowConstants.BUSINESS_TYPE_LICENSE,
+                borrow.getId(),
+                borrow.getLicenseId(),
+                borrow.getLicenseName(),
+                borrow.getUserId(),
+                borrow.getUserName(),
+                keeperId,
+                reminderType,
+                content,
+                "证照归还提醒",
+                "证照逾期提醒");
     }
 }

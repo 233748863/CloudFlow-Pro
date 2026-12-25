@@ -8,6 +8,7 @@ import com.cloudflow.oa.domain.BizPaymentRequest;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -20,6 +21,9 @@ public interface BizPaymentRequestMapper extends BaseMapper<BizPaymentRequest> {
     BizPaymentRequest selectByIdWithDataScope(@Param("id") Long id,
                                               @Param("tenantId") Long tenantId,
                                               @Param("dataScope") DataScope dataScope);
+
+    BizPaymentRequest selectForUpdate(@Param("id") Long id,
+                                      @Param("tenantId") Long tenantId);
 
     IPage<BizPaymentRequest> selectPageByDataScope(Page<BizPaymentRequest> page,
                                                    @Param("status") String status,
@@ -41,4 +45,20 @@ public interface BizPaymentRequestMapper extends BaseMapper<BizPaymentRequest> {
      * 按部门统计月度付款费用
      */
     List<Map<String, Object>> selectMonthlyPaymentByDept(@Param("month") String month);
+
+    int softDeleteByTenantAndStatus(@Param("id") Long id,
+                                    @Param("tenantId") Long tenantId,
+                                    @Param("updateBy") String updateBy,
+                                    @Param("updateTime") LocalDateTime updateTime);
+
+    int bindInstance(@Param("id") Long id,
+                     @Param("reservation") String reservation,
+                     @Param("instanceId") String instanceId,
+                     @Param("updateTime") LocalDateTime updateTime);
+
+    int updateStatusByInstance(@Param("id") Long id,
+                               @Param("instanceId") String instanceId,
+                               @Param("status") String status,
+                               @Param("updateBy") String updateBy,
+                               @Param("updateTime") LocalDateTime updateTime);
 }

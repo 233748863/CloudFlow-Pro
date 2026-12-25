@@ -1,9 +1,31 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.oa.mapper.OaAssetMovementMapper">
+
     <select id="selectForUpdate" resultType="com.cloudflow.oa.domain.OaAssetMovement">
         SELECT * FROM oa_asset_movement
         WHERE movement_id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
         FOR UPDATE
     </select>
+
+    <select id="selectByAssetId" resultType="com.cloudflow.oa.domain.OaAssetMovement">
+        SELECT * FROM oa_asset_movement
+        WHERE tenant_id = #{tenantId}
+          AND asset_id = #{assetId}
+          AND deleted = 0
+        ORDER BY movement_id DESC
+    </select>
+
+    <select id="selectCompletedDispositionByUser" resultType="com.cloudflow.oa.domain.OaAssetMovement">
+        SELECT * FROM oa_asset_movement
+        WHERE tenant_id = #{tenantId}
+          AND asset_id = #{assetId}
+          AND deleted = 0
+          AND status = 'COMPLETED'
+          AND from_custodian_id = #{userId}
+          AND purpose IN ('RETURN', 'TRANSFER', 'SCRAP', 'DISPOSE', 'LOST')
+          AND (to_custodian_id IS NULL OR to_custodian_id &lt;&gt; #{userId})
+        ORDER BY update_time DESC, movement_id DESC
+    </select>
+
 </mapper>

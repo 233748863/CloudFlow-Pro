@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.oa.mapper.OaEmployeeOffboardMapper">
+
+    <select id="selectCancellableTrips" resultType="com.cloudflow.oa.domain.BusinessTrip">
+        SELECT *
+        FROM biz_business_trip
+        WHERE tenant_id = #{tenantId}
+          AND user_id = #{userId}
+          AND deleted = 0
+          AND status IN
+          <foreach collection="statuses" item="status" open="(" separator="," close=")">
+              #{status}
+          </foreach>
+    </select>
+
+    <select id="selectCancellableSealApplications" resultType="com.cloudflow.oa.domain.OaSealApplication">
+        SELECT *
+        FROM oa_seal_application
+        WHERE tenant_id = #{tenantId}
+          AND user_id = #{userId}
+          AND deleted = 0
+          AND status IN
+          <foreach collection="statuses" item="status" open="(" separator="," close=")">
+              #{status}
+          </foreach>
+    </select>
+
+    <select id="selectCancellableLicenseBorrows" resultType="com.cloudflow.oa.domain.OaLicenseBorrow">
+        SELECT *
+        FROM oa_license_borrow
+        WHERE tenant_id = #{tenantId}
+          AND user_id = #{userId}
+          AND deleted = 0
+          AND status IN
+          <foreach collection="statuses" item="status" open="(" separator="," close=")">
+              #{status}
+          </foreach>
+    </select>
+
+    <select id="selectCancellableVehicleUsages" resultType="com.cloudflow.oa.domain.VehicleUsage">
+        SELECT *
+        FROM oa_vehicle_usage
+        WHERE tenant_id = #{tenantId}
+          AND applicant_id = #{applicantId}
+          AND deleted = 0
+          AND status IN
+          <foreach collection="statuses" item="status" open="(" separator="," close=")">
+              #{status}
+          </foreach>
+    </select>
+
+    <select id="selectCancellableExpenseClaims" resultType="com.cloudflow.oa.domain.BizExpenseClaim">
+        SELECT *
+        FROM biz_expense_claim
+        WHERE tenant_id = #{tenantId}
+          AND user_id = #{userId}
+          AND deleted = 0
+          AND status IN
+          <foreach collection="statuses" item="status" open="(" separator="," close=")">
+              #{status}
+          </foreach>
+    </select>
+
+    <select id="selectCancellablePaymentRequests" resultType="com.cloudflow.oa.domain.BizPaymentRequest">
+        SELECT *
+        FROM biz_payment_request
+        WHERE tenant_id = #{tenantId}
+          AND user_id = #{userId}
+          AND deleted = 0
+          AND status IN
+          <foreach collection="statuses" item="status" open="(" separator="," close=")">
+              #{status}
+          </foreach>
+    </select>
+
+    <select id="selectCancellablePurchaseRequests" resultType="com.cloudflow.oa.domain.BizPurchaseRequest">
+        SELECT *
+        FROM biz_purchase_request
+        WHERE tenant_id = #{tenantId}
+          AND user_id = #{userId}
+          AND deleted = 0
+          AND status IN
+          <foreach collection="statuses" item="status" open="(" separator="," close=")">
+              #{status}
+          </foreach>
+    </select>
+
+</mapper>

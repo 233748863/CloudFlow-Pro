@@ -7,5 +7,8 @@ import org.apache.ibatis.annotations.Param;
 
 @Mapper
 public interface OaAssetCategoryMapper extends BaseMapper<OaAssetCategory> {
+
     OaAssetCategory selectForUpdate(@Param("id") Long id, @Param("tenantId") Long tenantId);
+
+    long countActiveChildren(@Param("parentId") Long parentId);
 }

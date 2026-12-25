@@ -32,6 +32,7 @@ public class ProjectExecutionStateService {
         }
         if ("DRAFT".equalsIgnoreCase(project.getStatus())
                 || "PENDING".equalsIgnoreCase(project.getStatus())
+                || "APPROVING".equalsIgnoreCase(project.getStatus())
                 || "REJECTED".equalsIgnoreCase(project.getStatus())
                 || "ARCHIVED".equalsIgnoreCase(project.getStatus())
                 || "CANCELLED".equalsIgnoreCase(project.getStatus())) {

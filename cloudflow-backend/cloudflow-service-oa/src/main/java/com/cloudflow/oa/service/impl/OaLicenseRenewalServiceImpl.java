@@ -1,42 +1,31 @@
 package com.cloudflow.oa.service.impl;
 
-import com.cloudflow.common.core.domain.ProcessStartResult;
-
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
-import com.cloudflow.common.core.domain.R;
-import com.cloudflow.common.event.core.BusinessEventEnvelope;
-import com.cloudflow.common.event.outbox.OutboxPublisher;
 import com.cloudflow.common.workflow.callback.config.WorkflowCallbackConstants;
 import com.cloudflow.common.workflow.callback.util.WorkflowCallbackInstanceGuard;
 import com.cloudflow.oa.constant.OaBusinessTypes;
 import com.cloudflow.oa.domain.OaLicense;
 import com.cloudflow.oa.domain.OaLicenseRenewal;
-import com.cloudflow.oa.domain.dto.InternalWorkflowStartDTO;
-import com.cloudflow.oa.domain.dto.WorkflowProcessStartDTO;
-import com.cloudflow.oa.event.LicenseRenewalSubmittedEvent;
 import com.cloudflow.oa.mapper.OaLicenseMapper;
 import com.cloudflow.oa.mapper.OaLicenseRenewalMapper;
 import com.cloudflow.oa.service.IOaLicenseRenewalService;
-import com.cloudflow.oa.service.remote.RemoteWorkflowService;
+import com.cloudflow.oa.service.OaWorkflowBridgeService;
 import com.cloudflow.oa.util.OaAttachmentUrlUtils;
 import com.cloudflow.oa.util.OaBorrowConstants;
-import com.cloudflow.common.audit.annotation.Audit;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -51,10 +40,7 @@ public class OaLicenseRenewalServiceImpl extends ServiceImpl<OaLicenseRenewalMap
         implements IOaLicenseRenewalService {
 
     private final OaLicenseMapper licenseMapper;
-    private final RemoteWorkflowService remoteWorkflowService;
-    private final OaWorkflowFailureHelper workflowFailureHelper;
-    private final OutboxPublisher outboxPublisher;
-    private final ObjectMapper objectMapper;
+    private final OaWorkflowBridgeService oaWorkflowBridgeService;
 
     @Override
     public PageResult<OaLicenseRenewal> queryPage(OaLicenseRenewal query, PageQuery pageQuery) {
@@ -77,10 +63,7 @@ public class OaLicenseRenewalServiceImpl extends ServiceImpl<OaLicenseRenewalMap
 
     @Override
     public String generateRenewalNo() {
-        String today = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
-        Integer maxSeq = baseMapper.getTodayRenewalMaxSeq();
-        int nextSeq = (maxSeq == null ? 0 : maxSeq) + 1;
-        return String.format("XQ%s%04d", today, nextSeq);
+        return OaCustodyBorrowSupport.generateDailySeqNo("XQ", baseMapper.getTodayRenewalMaxSeq());
     }
 
     @Override
@@ -90,7 +73,7 @@ public class OaLicenseRenewalServiceImpl extends ServiceImpl<OaLicenseRenewalMap
         OaLicense license = requireLicense(renewal.getLicenseId());
         assertNoPendingRenewal(license.getLicenseId(), null);
         LocalDateTime now = LocalDateTime.now();
-        renewal.setTenantId(resolveTenantId());
+        renewal.setTenantId(OaCustodyBorrowSupport.resolveTenantId());
         renewal.setRenewalNo(generateRenewalNo());
         renewal.setLicenseName(license.getLicenseName());
         renewal.setLicenseNo(license.getLicenseNo());
@@ -117,9 +100,7 @@ public class OaLicenseRenewalServiceImpl extends ServiceImpl<OaLicenseRenewalMap
             throw new IllegalArgumentException("续期申请ID不能为空");
         }
         OaLicenseRenewal persisted = requireRenewal(renewal.getId());
-        if (!OaBorrowConstants.STATUS_DRAFT.equals(persisted.getStatus())) {
-            throw new IllegalArgumentException("只有草稿状态可以编辑");
-        }
+        OaCustodyBorrowSupport.assertDraftStatus(persisted.getStatus(), "编辑");
         normalizeAndValidate(renewal);
         OaLicense license = requireLicense(renewal.getLicenseId());
         assertNoPendingRenewal(license.getLicenseId(), renewal.getId());
@@ -150,11 +131,7 @@ public class OaLicenseRenewalServiceImpl extends ServiceImpl<OaLicenseRenewalMap
         LocalDateTime now = LocalDateTime.now();
         for (Long id : ids) {
             OaLicenseRenewal renewal = requireRenewal(id);
-            if (!OaBorrowConstants.STATUS_DRAFT.equals(renewal.getStatus())
-                    && !OaBorrowConstants.STATUS_CANCELLED.equals(renewal.getStatus())
-                    && !OaBorrowConstants.STATUS_REJECTED.equals(renewal.getStatus())) {
-                throw new IllegalArgumentException("只有草稿、已取消或已驳回的续期申请可以删除");
-            }
+            OaCustodyBorrowSupport.assertDeletableStatus(renewal.getStatus(), "续期申请");
             OaLicenseRenewal update = new OaLicenseRenewal();
             update.setId(id);
             update.setDeleted(1);
@@ -169,102 +146,31 @@ public class OaLicenseRenewalServiceImpl extends ServiceImpl<OaLicenseRenewalMap
     @Transactional(rollbackFor = Exception.class)
     public boolean submitRenewal(Long id) {
         OaLicenseRenewal renewal = requireRenewal(id);
-        if (!OaBorrowConstants.STATUS_DRAFT.equals(renewal.getStatus())) {
-            throw new IllegalArgumentException("只有草稿状态可以提交");
-        }
+        OaCustodyBorrowSupport.assertDraftStatus(renewal.getStatus(), "提交");
         requireLicense(renewal.getLicenseId());
         assertNoPendingRenewal(renewal.getLicenseId(), renewal.getId());
-        renewal.setStatus(OaBorrowConstants.STATUS_PENDING);
         compensateUserSnapshot(renewal);
-        renewal.setUpdateBy(UserContext.getUserName());
-        renewal.setUpdateTime(LocalDateTime.now());
-        boolean updated = updateById(renewal);
-        if (updated) {
-            LicenseRenewalSubmittedEvent event = new LicenseRenewalSubmittedEvent();
-            event.setRenewalId(renewal.getId());
-            event.setRenewalNo(renewal.getRenewalNo());
-            event.setApplicantId(renewal.getApplicantId());
-            event.setApplicantName(renewal.getApplicantName());
-            event.setSubmittedAt(LocalDateTime.now());
-            publishRenewalSubmittedEvent(renewal, event);
-        }
-        return updated;
-    }
 
-    public void startRenewalWorkflow(OaLicenseRenewal renewal) {
-        try {
-            InternalWorkflowStartDTO req = new InternalWorkflowStartDTO();
-            req.setTenantId(renewal.getTenantId());
-            req.setProcessDefKey("license_renewal");
-            req.setBusinessKey("LICENSE_RENEWAL:" + renewal.getId());
-            req.setStartUserId(renewal.getApplicantId());
-            req.setStartUserName(renewal.getApplicantName());
-            Map<String, Object> variables = new HashMap<>();
-            variables.put("renewalId", renewal.getId());
-            variables.put("renewalNo", renewal.getRenewalNo());
-            variables.put("licenseName", renewal.getLicenseName());
-            variables.put("oldExpireDate", formatDate(renewal.getOldExpireDate()));
-            variables.put("newExpireDate", formatDate(renewal.getNewExpireDate()));
-            variables.put("renewalReason", renewal.getRenewalReason());
-            variables.put("userId", renewal.getApplicantId());
-            variables.put("userName", renewal.getApplicantName());
-            variables.put("deptName", renewal.getDeptName());
-            WorkflowCallbackConstants.applyCallbackMetadata(
-                    variables,
-                    OaBusinessTypes.LICENSE_RENEWAL,
-                    renewal.getId(),
-                    renewal.getRenewalNo(),
-                    "workflow:stream:approval-callback:oa"
-            );
-            req.setVariables(variables);
-            R<ProcessStartResult> result = remoteWorkflowService.startProcessInternal(req);
-            if (result != null && result.getCode() == 200 && result.getData() != null) {
-                String instanceId = result.getData().requireInstanceId();
-                if (StringUtils.hasText(instanceId)) {
-                    LambdaUpdateWrapper<OaLicenseRenewal> wrapper = new LambdaUpdateWrapper<>();
-                    wrapper.eq(OaLicenseRenewal::getId, renewal.getId())
-                            .and(w -> w.isNull(OaLicenseRenewal::getInstanceId).or().eq(OaLicenseRenewal::getInstanceId, ""))
-                            .set(OaLicenseRenewal::getInstanceId, instanceId)
-                            .set(OaLicenseRenewal::getUpdateBy, "event-consumer")
-                            .set(OaLicenseRenewal::getUpdateTime, LocalDateTime.now());
-                    update(null, wrapper);
-                }
-            } else {
-                log.warn("证照续期 {} 工作流启动返回异常: {}", renewal.getRenewalNo(), result != null ? result.getMsg() : "null");
-            }
-        } catch (Exception e) {
-            log.error("证照续期 {} 启动工作流失败，但提交状态已更新", renewal.getRenewalNo(), e);
-            workflowFailureHelper.handleWorkflowStartFailure(
-                    OaBusinessTypes.LICENSE_RENEWAL, renewal.getId(), renewal.getRenewalNo(),
-                    renewal.getApplicantName(), renewal.getApplicantId(), e);
-        }
-    }
+        Map<String, Object> variables = new HashMap<>();
+        variables.put("renewalId", renewal.getId());
+        variables.put("renewalNo", renewal.getRenewalNo());
+        variables.put("licenseName", renewal.getLicenseName());
+        variables.put("oldExpireDate", OaCustodyBorrowSupport.formatDate(renewal.getOldExpireDate()));
+        variables.put("newExpireDate", OaCustodyBorrowSupport.formatDate(renewal.getNewExpireDate()));
+        variables.put("renewalReason", renewal.getRenewalReason());
+        variables.put("userId", renewal.getApplicantId());
+        variables.put("userName", renewal.getApplicantName());
+        variables.put("deptName", renewal.getDeptName());
 
-    private void publishRenewalSubmittedEvent(OaLicenseRenewal renewal, LicenseRenewalSubmittedEvent event) {
-        try {
-            BusinessEventEnvelope envelope = BusinessEventEnvelope.builder()
-                    .eventType("LICENSE_RENEWAL_SUBMITTED")
-                    .sourceModule("cloudflow-oa")
-                    .sourceId(renewal.getId())
-                    .tenantId(renewal.getTenantId())
-                    .payload(objectMapper.writeValueAsString(event))
-                    .build();
-            outboxPublisher.publish(envelope);
-        } catch (Exception e) {
-            log.warn("证照续期提交事件发布失败, renewalId={}, error={}", renewal.getId(), e.getMessage());
-        }
-    }
+        String reservation = oaWorkflowBridgeService.submitApproval(
+                OaBusinessTypes.LICENSE_RENEWAL,
+                renewal.getId(),
+                renewal.getRenewalNo(),
+                "license_renewal",
+                variables);
 
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    @Audit(name = "取消证照续期", highRisk = true)
-    public boolean cancelRenewal(Long id) {
-        OaLicenseRenewal renewal = requireRenewal(id);
-        if (!OaBorrowConstants.STATUS_DRAFT.equals(renewal.getStatus())
-                && !OaBorrowConstants.STATUS_PENDING.equals(renewal.getStatus())) {
-            throw new IllegalArgumentException("只有草稿或审批中的续期申请可以取消");
-        }
-        renewal.setStatus(OaBorrowConstants.STATUS_CANCELLED);
+        renewal.setStatus(OaBorrowConstants.STATUS_APPROVING);
+        renewal.setInstanceId(reservation);
         renewal.setUpdateBy(UserContext.getUserName());
         renewal.setUpdateTime(LocalDateTime.now());
         return updateById(renewal);
@@ -272,16 +178,40 @@ public class OaLicenseRenewalServiceImpl extends ServiceImpl<OaLicenseRenewalMap
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    @Audit(name = "取消证照续期", highRisk = true)
+    public boolean cancelRenewal(Long id) {
+        OaLicenseRenewal renewal = requireRenewal(id);
+        OaCustodyBorrowSupport.assertCancellableStatus(renewal.getStatus(), "续期申请");
+        String previousStatus = renewal.getStatus();
+        String instanceId = renewal.getInstanceId();
+        renewal.setStatus(OaBorrowConstants.STATUS_CANCELLED);
+        renewal.setUpdateBy(UserContext.getUserName());
+        renewal.setUpdateTime(LocalDateTime.now());
+        boolean updated = updateById(renewal);
+        if (updated) {
+            OaCustodyBorrowSupport.cancelWorkflowIfNeeded(
+                    oaWorkflowBridgeService,
+                    OaBusinessTypes.LICENSE_RENEWAL,
+                    renewal.getId(),
+                    previousStatus,
+                    instanceId,
+                    "申请人取消证照续期申请");
+        }
+        return updated;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
     public void approveRenewal(Long id, String processInstanceId) {
         OaLicenseRenewal renewal = requireRenewal(id);
-        if (!OaBorrowConstants.STATUS_PENDING.equals(renewal.getStatus())) {
+        if (!OaCustodyBorrowSupport.isApprovingStatus(renewal.getStatus())) {
             return;
         }
         LocalDateTime now = LocalDateTime.now();
         LambdaUpdateWrapper<OaLicenseRenewal> wrapper = new LambdaUpdateWrapper<>();
         wrapper.eq(OaLicenseRenewal::getId, id)
                 .eq(OaLicenseRenewal::getInstanceId, processInstanceId)
-                .eq(OaLicenseRenewal::getStatus, OaBorrowConstants.STATUS_PENDING)
+                .in(OaLicenseRenewal::getStatus, OaCustodyBorrowSupport.APPROVING_STATUSES)
                 .set(OaLicenseRenewal::getStatus, OaBorrowConstants.STATUS_APPROVED)
                 .set(OaLicenseRenewal::getUpdateBy, WorkflowCallbackConstants.WORKFLOW_UPDATE_BY)
                 .set(OaLicenseRenewal::getUpdateTime, now);
@@ -330,15 +260,8 @@ public class OaLicenseRenewalServiceImpl extends ServiceImpl<OaLicenseRenewalMap
         if (renewal.getLicenseId() == null) {
             throw new IllegalArgumentException("请选择证照");
         }
-        if (renewal.getNewExpireDate() == null) {
-            throw new IllegalArgumentException("新到期日期不能为空");
-        }
-        if (renewal.getNewIssueDate() != null && renewal.getNewIssueDate().isAfter(renewal.getNewExpireDate())) {
-            throw new IllegalArgumentException("新签发日期不能晚于新到期日期");
-        }
-        if (!StringUtils.hasText(renewal.getRenewalReason())) {
-            throw new IllegalArgumentException("续期原因不能为空");
-        }
+        OaCustodyBorrowSupport.validateRenewalDatesAndReason(
+                renewal.getNewIssueDate(), renewal.getNewExpireDate(), renewal.getRenewalReason());
         renewal.setAttachmentUrl(OaAttachmentUrlUtils.normalizeMultiAttachmentUrls(renewal.getAttachmentUrl(), "证照续期附件"));
     }
 
@@ -352,29 +275,23 @@ public class OaLicenseRenewalServiceImpl extends ServiceImpl<OaLicenseRenewalMap
 
     private OaLicense requireLicense(Long licenseId) {
         OaLicense license = licenseMapper.selectById(licenseId);
-        if (license == null || !Integer.valueOf(0).equals(license.getDeleted())) {
+        if (license == null) {
             throw new IllegalArgumentException("证照不存在");
         }
-        if (OaBorrowConstants.RESOURCE_DISABLED.equals(license.getStatus())) {
-            throw new IllegalArgumentException("停用证照不能续期");
-        }
+        OaCustodyBorrowSupport.assertResourceRenewable(license.getDeleted(), license.getStatus(), "证照");
         return license;
     }
 
     private void assertNoPendingRenewal(Long licenseId, Long currentId) {
-        Long count = count(new LambdaQueryWrapper<OaLicenseRenewal>()
-                .ne(currentId != null, OaLicenseRenewal::getId, currentId)
-                .eq(OaLicenseRenewal::getLicenseId, licenseId)
-                .eq(OaLicenseRenewal::getStatus, OaBorrowConstants.STATUS_PENDING)
-                .eq(OaLicenseRenewal::getDeleted, "0"));
-        if (count != null && count > 0) {
+        long count = baseMapper.countPendingRenewal(currentId, licenseId, OaCustodyBorrowSupport.APPROVING_STATUSES);
+        if (count > 0L) {
             throw new IllegalArgumentException("该证照已有审批中的续期申请");
         }
     }
 
     private void compensateUserSnapshot(OaLicenseRenewal renewal) {
         if (renewal.getTenantId() == null) {
-            renewal.setTenantId(resolveTenantId());
+            renewal.setTenantId(OaCustodyBorrowSupport.resolveTenantId());
         }
         if (renewal.getApplicantId() == null) {
             renewal.setApplicantId(UserContext.getUserId());
@@ -388,14 +305,5 @@ public class OaLicenseRenewalServiceImpl extends ServiceImpl<OaLicenseRenewalMap
         if (!StringUtils.hasText(renewal.getDeptName())) {
             renewal.setDeptName(UserContext.getDeptName());
         }
-    }
-
-
-    private String formatDate(LocalDate value) {
-        return value == null ? null : DateTimeFormatter.ISO_LOCAL_DATE.format(value);
-    }
-
-    private Long resolveTenantId() {
-        return UserContext.getTenantId() == null ? OaBorrowConstants.DEFAULT_TENANT_ID : UserContext.getTenantId();
     }
 }

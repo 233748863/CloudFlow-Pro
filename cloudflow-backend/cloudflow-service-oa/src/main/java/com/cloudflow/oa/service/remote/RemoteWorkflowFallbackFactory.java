@@ -94,6 +94,13 @@ public class RemoteWorkflowFallbackFactory implements FallbackFactory<RemoteWork
                 log.warn("获取任务分组失败，用户ID: {}", userId);
                 return R.ok(new HashMap<>());
             }
+
+            @Override
+            public R<com.cloudflow.oa.domain.vo.workplace.RemoteWorkflowPendingVO> getWorkplacePending(
+                    String innerCall, String fromService, Long userId, int limit) {
+                log.warn("获取工作台待办摘要失败，降级标记 workflow 模块不可用: userId={}", userId);
+                return R.fail("工作流待办服务暂不可用");
+            }
         };
     }
 

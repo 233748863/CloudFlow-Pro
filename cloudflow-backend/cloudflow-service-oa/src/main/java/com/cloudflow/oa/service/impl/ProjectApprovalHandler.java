@@ -1,26 +1,29 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.common.workflow.callback.config.WorkflowCallbackConstants;
 import com.cloudflow.common.workflow.callback.domain.ApprovalResultDTO;
-import com.cloudflow.common.workflow.callback.handler.ApprovalResultHandler;
 import com.cloudflow.common.workflow.callback.util.WorkflowCallbackInstanceGuard;
 import com.cloudflow.oa.constant.OaBusinessTypes;
 import com.cloudflow.oa.domain.OaProject;
+import com.cloudflow.oa.domain.dto.OaApprovalRequest;
 import com.cloudflow.oa.mapper.OaProjectMapper;
+import com.cloudflow.oa.service.OaApprovalParticipant;
+import com.cloudflow.oa.service.OaWorkflowBridgeService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class ProjectApprovalHandler implements ApprovalResultHandler {
+public class ProjectApprovalHandler implements OaApprovalParticipant {
 
     private final OaProjectMapper projectMapper;
     private final ProjectExecutionStateService projectExecutionStateService;
+    private final OaWorkflowBridgeService oaWorkflowBridgeService;
 
     @Override
     public String getSupportedBusinessType() {
@@ -28,6 +31,26 @@ public class ProjectApprovalHandler implements ApprovalResultHandler {
     }
 
     @Override
+    public String currentInstance(Long businessId) {
+        OaProject project = projectMapper.selectById(businessId);
+        return project == null ? null : project.getInstanceId();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void bindInstance(OaApprovalRequest request, String instanceId) {
+        int updated = projectMapper.bindInstance(
+                request.getBusinessId(),
+                request.getReservation(),
+                instanceId,
+                LocalDateTime.now());
+        if (updated > 0) {
+            oaWorkflowBridgeService.recordBinding(request, instanceId);
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
     public void handleApproved(ApprovalResultDTO dto) {
         if (updateStatus(dto, "APPROVED")) {
             projectExecutionStateService.syncProjectStatus(dto.getBusinessId(), WorkflowCallbackConstants.WORKFLOW_UPDATE_BY);
@@ -40,17 +63,19 @@ public class ProjectApprovalHandler implements ApprovalResultHandler {
     }
 
     private boolean updateStatus(ApprovalResultDTO dto, String status) {
-        LambdaUpdateWrapper<OaProject> wrapper = new LambdaUpdateWrapper<>();
-        wrapper.eq(OaProject::getProjectId, dto.getBusinessId())
-                .eq(OaProject::getInstanceId, dto.getProcessInstanceId())
-                .set(OaProject::getStatus, status)
-                .set(OaProject::getUpdateBy, WorkflowCallbackConstants.WORKFLOW_UPDATE_BY)
-                .set(OaProject::getUpdateTime, LocalDateTime.now());
-        int updated = projectMapper.update(null, wrapper);
+        int updated = projectMapper.updateStatusByInstance(
+                dto.getBusinessId(),
+                dto.getProcessInstanceId(),
+                status,
+                WorkflowCallbackConstants.WORKFLOW_UPDATE_BY,
+                LocalDateTime.now());
         if (updated <= 0) {
             OaProject project = projectMapper.selectById(dto.getBusinessId());
             if (project == null) {
                 throw new IllegalStateException("未找到项目记录，businessId=" + dto.getBusinessId());
+            }
+            if (OaWorkflowBridgeServiceImpl.isReservationToken(project.getInstanceId())) {
+                oaWorkflowBridgeService.matches(project.getInstanceId(), dto);
             }
             if (WorkflowCallbackInstanceGuard.shouldSkipStaleCallback(
                     "项目", dto.getBusinessId(), project.getInstanceId(), dto.getProcessInstanceId())) {

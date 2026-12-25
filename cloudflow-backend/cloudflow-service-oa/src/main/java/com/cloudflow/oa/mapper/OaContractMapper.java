@@ -4,8 +4,15 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.datascope.DataScope;
 import com.cloudflow.oa.domain.OaContract;
+import com.cloudflow.oa.domain.OaSealApplication;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
 
 /**
  * 合同台账 Mapper。
@@ -16,8 +23,29 @@ public interface OaContractMapper extends BaseMapper<OaContract> {
     Page<OaContract> selectPageByDataScope(Page<OaContract> page,
                                            @Param("query") OaContract query,
                                            @Param("dataScope") DataScope dataScope);
-    OaContract selectForUpdate(@org.apache.ibatis.annotations.Param("id") Long id, @org.apache.ibatis.annotations.Param("tenantId") Long tenantId);
+    OaContract selectForUpdate(@Param("id") Long id, @Param("tenantId") Long tenantId);
     OaContract selectTeamForUpdate(@Param("id") Long id, @Param("tenantId") Long tenantId, @Param("dataScope") DataScope dataScope);
     int writeTeamOwner(@Param("contract") OaContract contract, @Param("expectedVersion") Integer expectedVersion);
     int removeLocked(@Param("contract") OaContract contract);
+
+    long countByContractNoPrefix(@Param("prefix") String prefix);
+
+    int bindInstance(@Param("contractId") Long contractId,
+                     @Param("reservation") String reservation,
+                     @Param("instanceId") String instanceId,
+                     @Param("updateTime") LocalDateTime updateTime);
+
+    List<OaContract> selectFulfilmentTrackedContracts(@Param("tenantId") Long tenantId,
+                                                      @Param("statuses") Collection<String> statuses);
+
+    List<OaContract> selectExpiringContracts(@Param("startDate") LocalDate startDate,
+                                             @Param("endDate") LocalDate endDate,
+                                             @Param("statuses") Collection<String> statuses);
+
+    List<OaContract> selectHighAmountMissingAttachment(@Param("threshold") BigDecimal threshold);
+
+    List<OaSealApplication> selectOverdueContractSealApplications(@Param("statuses") Collection<String> statuses,
+                                                                  @Param("now") LocalDateTime now);
+
+    List<OaContract> selectSealedUnarchived(@Param("status") String status);
 }

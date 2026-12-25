@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.oa.mapper.KnowledgeDocVersionMapper">
+
+    <sql id="Base_Column_List">
+        id, tenant_id, document_id, version_no, title, summary, content, attachment_url, change_summary, operator_id, operator_name, publish_time, deleted, create_by, create_time, update_by, update_time
+    </sql>
+
+</mapper>

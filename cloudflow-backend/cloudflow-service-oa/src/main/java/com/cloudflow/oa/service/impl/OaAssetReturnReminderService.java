@@ -90,12 +90,7 @@ public class OaAssetReturnReminderService {
     }
 
     private OaBorrowReminderLog latest(Long settlementId, Long assetId, Long userId) {
-        List<OaBorrowReminderLog> records = logs.selectPage(new Page<OaBorrowReminderLog>(1, 1, false),
-                new LambdaQueryWrapper<OaBorrowReminderLog>().eq(OaBorrowReminderLog::getTenantId, OaRecordSupport.tenantId())
-                        .eq(OaBorrowReminderLog::getBusinessType, BUSINESS).eq(OaBorrowReminderLog::getBusinessId, settlementId)
-                        .eq(OaBorrowReminderLog::getResourceId, assetId).eq(OaBorrowReminderLog::getApplicantId, userId)
-                        .orderByDesc(OaBorrowReminderLog::getId)).getRecords();
-        return records.isEmpty() ? null : records.get(0);
+        return logs.selectLatestByBizAndResource(OaRecordSupport.tenantId(), BUSINESS, settlementId, assetId, userId);
     }
 
     private OaAssetReturnReminder view(Long employeeId, Long userId, SysAsset asset, OaBorrowReminderLog latest) {

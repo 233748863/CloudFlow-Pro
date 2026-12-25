@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.oa.mapper.OaProjectRiskMapper">
+
+    <sql id="Base_Column_List">
+        risk_id, tenant_id, project_id, risk_code, risk_name, risk_level, status, owner_id, owner_name, trigger_source, summary, action_plan, resolved_time, deleted, version, create_by, create_time, update_by, update_time
+    </sql>
+
+</mapper>

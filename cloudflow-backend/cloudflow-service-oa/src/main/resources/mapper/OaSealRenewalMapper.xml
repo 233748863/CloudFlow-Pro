@@ -8,4 +8,20 @@
         WHERE renewal_no LIKE CONCAT('YZ', DATE_FORMAT(NOW(), '%Y%m%d'), '%')
     </select>
 
+    <select id="countPendingRenewal" resultType="long">
+        SELECT COUNT(*)
+        FROM oa_seal_renewal
+        WHERE seal_id = #{sealId}
+          AND deleted = '0'
+        <if test="currentId != null">
+          AND id &lt;&gt; #{currentId}
+        </if>
+        <if test="statuses != null and !statuses.isEmpty()">
+          AND status IN
+          <foreach collection="statuses" item="st" open="(" separator="," close=")">
+              #{st}
+          </foreach>
+        </if>
+    </select>
+
 </mapper>

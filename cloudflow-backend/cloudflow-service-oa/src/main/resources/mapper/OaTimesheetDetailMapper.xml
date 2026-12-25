@@ -6,4 +6,18 @@
         WHERE detail_id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
         FOR UPDATE
     </select>
+
+    <select id="countActiveByTaskId" resultType="long">
+        SELECT COUNT(1) FROM oa_timesheet_detail
+        WHERE task_id = #{taskId}
+          AND deleted = 0
+    </select>
+
+    <select id="selectActiveByTimesheetId" resultType="com.cloudflow.oa.domain.OaTimesheetDetail">
+        SELECT * FROM oa_timesheet_detail
+        WHERE tenant_id = #{tenantId}
+          AND timesheet_id = #{timesheetId}
+          AND deleted = 0
+        ORDER BY work_date ASC, detail_id ASC
+    </select>
 </mapper>

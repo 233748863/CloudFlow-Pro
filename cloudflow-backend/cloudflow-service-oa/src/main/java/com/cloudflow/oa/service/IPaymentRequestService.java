@@ -3,7 +3,7 @@ package com.cloudflow.oa.service;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.cloudflow.oa.domain.BizPaymentRequest;
-import com.cloudflow.oa.domain.vo.DynamicMapVO;
+import com.cloudflow.oa.domain.vo.MonthlyAmountStatVO;
 
 import java.util.List;
 
@@ -41,6 +41,11 @@ public interface IPaymentRequestService extends IService<BizPaymentRequest> {
     boolean updatePayment(BizPaymentRequest payment);
 
     /**
+     * 安全软删除付款申请（校验租户、归属/管理员权限及草稿/驳回状态，并释放已预占预算）
+     */
+    boolean removePayments(List<Long> ids);
+
+    /**
      * 提交付款申请（启动工作流）
      */
     boolean submitPayment(Long id);
@@ -53,5 +58,5 @@ public interface IPaymentRequestService extends IService<BizPaymentRequest> {
     /**
      * 按部门统计月度付款费用
      */
-    List<DynamicMapVO> getMonthlyPaymentByDept(String month);
+    List<MonthlyAmountStatVO> getMonthlyPaymentByDept(String month);
 }

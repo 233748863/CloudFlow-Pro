@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.oa.mapper.OaContractMilestoneMapper">
+
+    <sql id="Base_Column_List">
+        id, tenant_id, contract_id, milestone_no, milestone_name, milestone_type, planned_date, actual_date, amount, status, owner_id, owner_name, completion_remark, attachment_url, deleted, version, create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectByContractId" resultType="com.cloudflow.oa.domain.OaContractMilestone">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_contract_milestone
+        WHERE contract_id = #{contractId}
+          AND deleted = 0
+        ORDER BY milestone_no ASC, id ASC
+    </select>
+
+    <select id="selectOverdueMilestones" resultType="com.cloudflow.oa.domain.OaContractMilestone">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_contract_milestone
+        WHERE deleted = 0
+          AND status IN ('PENDING', 'IN_PROGRESS')
+          AND planned_date &lt; #{today}
+        ORDER BY planned_date ASC
+        LIMIT #{limit}
+    </select>
+
+</mapper>

@@ -1,7 +1,6 @@
 package com.cloudflow.oa.service.impl;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudflow.common.audit.annotation.Audit;
@@ -11,24 +10,22 @@ import com.cloudflow.common.event.core.BusinessEventEnvelope;
 import com.cloudflow.common.event.outbox.OutboxPublisher;
 import com.cloudflow.oa.constant.OaBusinessTypes;
 import com.cloudflow.oa.domain.BusinessTrip;
-import com.cloudflow.oa.event.BusinessTripSubmittedEvent;
 import com.cloudflow.oa.mapper.BusinessTripMapper;
 import com.cloudflow.oa.service.IBusinessTripService;
-import com.cloudflow.common.statemachine.core.StateMachine;
-import com.cloudflow.common.statemachine.core.StateMachineRegistry;
-import com.cloudflow.oa.enums.BusinessTripStatus;
-import com.cloudflow.oa.enums.BusinessTripEvent;
+import com.cloudflow.oa.service.OaWorkflowBridgeService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.StringUtils;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -39,8 +36,10 @@ import java.util.Set;
 public class BusinessTripServiceImpl extends ServiceImpl<BusinessTripMapper, BusinessTrip>
         implements IBusinessTripService {
 
+    private static final String EVENT_TRIP_CANCELLED = "OA_BUSINESS_TRIP_CANCELLED";
+
     @Autowired
-    private StateMachineRegistry stateMachineRegistry;
+    private OaWorkflowBridgeService oaWorkflowBridgeService;
 
     @Autowired
     private OutboxPublisher outboxPublisher;
@@ -77,7 +76,6 @@ public class BusinessTripServiceImpl extends ServiceImpl<BusinessTripMapper, Bus
     @Audit(name = "创建出差申请", spel = "#trip")
     @Transactional(rollbackFor = Exception.class)
     public boolean createTrip(BusinessTrip trip) {
-        // 从当前登录用户上下文中填充用户信息
         trip.setUserId(UserContext.getUserId());
         trip.setUserName(UserContext.getUserName());
         trip.setDeptId(UserContext.getDeptId());
@@ -121,17 +119,13 @@ public class BusinessTripServiceImpl extends ServiceImpl<BusinessTripMapper, Bus
             return false;
         }
         Long tenantId = requireTenantId();
+        String operator = UserContext.getUserName();
+        LocalDateTime now = LocalDateTime.now();
         for (Long id : ids) {
             BusinessTrip existing = getAccessibleTrip(id);
             assertStatus(existing, Set.of("DRAFT", "REJECTED", "CANCELLED"), "当前状态不允许删除");
-            boolean updated = update(new LambdaUpdateWrapper<BusinessTrip>()
-                    .eq(BusinessTrip::getId, id)
-                    .eq(BusinessTrip::getTenantId, tenantId)
-                    .eq(BusinessTrip::getDeleted, 0).eq(BusinessTrip::getVersion, existing.getVersion())
-                    .set(BusinessTrip::getDeleted, 1).set(BusinessTrip::getVersion, existing.getVersion() + 1)
-                    .set(BusinessTrip::getUpdateBy, UserContext.getUserName())
-                    .set(BusinessTrip::getUpdateTime, LocalDateTime.now()));
-            if (!updated) {
+            int updated = baseMapper.softDeleteLocked(id, tenantId, existing.getVersion(), operator, now);
+            if (updated <= 0) {
                 throw new IllegalStateException("出差申请删除失败: " + id);
             }
         }
@@ -146,33 +140,40 @@ public class BusinessTripServiceImpl extends ServiceImpl<BusinessTripMapper, Bus
         if (trip == null) {
             return false;
         }
-        // M1-4: 所有权校验
         DataScopeUtils.assertOwnership(trip, BusinessTrip::getUserId, "出差申请");
-        // M1-6: 使用状态机进行状态转换
-        StateMachine<BusinessTripStatus, BusinessTripEvent> stateMachine = stateMachineRegistry.require("BusinessTrip");
-        BusinessTripStatus currentStatus = BusinessTripStatus.valueOf(trip.getStatus());
-        BusinessTripStatus newStatus = stateMachine.fire(currentStatus, BusinessTripEvent.SUBMIT);
-        trip.setStatus(newStatus.name());
+        assertStatus(trip, Set.of("DRAFT", "REJECTED"), "只有草稿或已驳回的出差申请可以提交");
 
+        DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+        Map<String, Object> variables = new HashMap<>();
+        variables.put("tripId", trip.getId());
+        variables.put("tripNo", trip.getTripNo());
+        variables.put("destination", trip.getDestination());
+        variables.put("tripDays", trip.getTripDays());
+        variables.put("estimatedCost", trip.getEstimatedCost());
+        variables.put("userId", trip.getUserId());
+        variables.put("userName", trip.getUserName());
+        variables.put("startDate", trip.getStartDate() != null ? dateFormatter.format(trip.getStartDate()) : null);
+        variables.put("endDate", trip.getEndDate() != null ? dateFormatter.format(trip.getEndDate()) : null);
+        variables.put("transportType", trip.getTransportType());
+        variables.put("reason", trip.getReason());
+        variables.put("deptName", trip.getDeptName());
+
+        String reservation = oaWorkflowBridgeService.submitApproval(
+                OaBusinessTypes.BUSINESS_TRIP,
+                trip.getId(),
+                trip.getTripNo(),
+                "business_trip",
+                variables);
+
+        trip.setStatus("APPROVING");
+        trip.setInstanceId(reservation);
+        trip.setUpdateBy(UserContext.getUserName());
+        trip.setUpdateTime(LocalDateTime.now());
         boolean updated = updateById(trip);
-        if (updated) {
-            BusinessTripSubmittedEvent event = new BusinessTripSubmittedEvent();
-            event.setTripId(trip.getId());
-            event.setTripNo(trip.getTripNo());
-            event.setUserId(trip.getUserId());
-            event.setUserName(trip.getUserName());
-            event.setDeptName(trip.getDeptName());
-            event.setDestination(trip.getDestination());
-            event.setTripDays(trip.getTripDays());
-            event.setEstimatedCost(trip.getEstimatedCost());
-            event.setStartDate(trip.getStartDate());
-            event.setEndDate(trip.getEndDate());
-            event.setTransportType(trip.getTransportType());
-            event.setReason(trip.getReason());
-            event.setSubmittedAt(LocalDateTime.now());
-            publishTripSubmittedEvent(trip, event);
+        if (!updated) {
+            throw new IllegalStateException("出差申请提交失败，记录可能已被修改: " + id);
         }
-        return updated;
+        return true;
     }
 
     @Override
@@ -183,31 +184,52 @@ public class BusinessTripServiceImpl extends ServiceImpl<BusinessTripMapper, Bus
         if (trip == null) {
             return false;
         }
-        // M1-4: 所有权校验
         DataScopeUtils.assertOwnership(trip, BusinessTrip::getUserId, "出差申请");
+        assertStatus(trip, Set.of("DRAFT", "APPROVING", "PENDING", "APPROVED"),
+                "只有草稿、审批中或已通过的出差申请可以取消");
 
-        // M1-6: 使用状态机进行状态转换
-        StateMachine<BusinessTripStatus, BusinessTripEvent> stateMachine = stateMachineRegistry.require("BusinessTrip");
-        BusinessTripStatus currentStatus = BusinessTripStatus.valueOf(trip.getStatus());
-        BusinessTripStatus newStatus = stateMachine.fire(currentStatus, BusinessTripEvent.CANCEL);
-        trip.setStatus(newStatus.name());
-
-        return updateById(trip);
+        String previousStatus = trip.getStatus();
+        String instanceId = trip.getInstanceId();
+        trip.setStatus("CANCELLED");
+        trip.setUpdateBy(UserContext.getUserName());
+        trip.setUpdateTime(LocalDateTime.now());
+        boolean updated = updateById(trip);
+        if (!updated) {
+            throw new IllegalStateException("出差申请取消失败，记录可能已被修改: " + id);
+        }
+        if ("APPROVING".equals(previousStatus) || "PENDING".equals(previousStatus)) {
+            oaWorkflowBridgeService.cancelWorkflow(
+                    OaBusinessTypes.BUSINESS_TRIP,
+                    trip.getId(),
+                    instanceId,
+                    "申请人取消出差申请");
+        } else if ("APPROVED".equals(previousStatus)) {
+            publishTripCancelledEvent(trip);
+        }
+        return true;
     }
 
-    @SuppressWarnings("unchecked")
-    private void publishTripSubmittedEvent(BusinessTrip trip, BusinessTripSubmittedEvent event) {
+    private void publishTripCancelledEvent(BusinessTrip trip) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("tenantId", trip.getTenantId());
+        payload.put("tripId", trip.getId());
+        payload.put("tripNo", trip.getTripNo());
+        payload.put("userId", trip.getUserId());
+        payload.put("userName", trip.getUserName());
+        payload.put("startDate", trip.getStartDate() != null ? trip.getStartDate().toString() : null);
+        payload.put("endDate", trip.getEndDate() != null ? trip.getEndDate().toString() : null);
+        payload.put("tripDays", trip.getTripDays());
+        payload.put("destination", trip.getDestination());
         try {
-            BusinessEventEnvelope envelope = BusinessEventEnvelope.builder()
-                    .eventType("BUSINESS_TRIP_SUBMITTED")
+            outboxPublisher.publish(BusinessEventEnvelope.builder()
+                    .eventType(EVENT_TRIP_CANCELLED)
                     .sourceModule("cloudflow-oa")
                     .sourceId(trip.getId())
                     .tenantId(trip.getTenantId())
-                    .payload(objectMapper.writeValueAsString(event))
-                    .build();
-            outboxPublisher.publish(envelope);
-        } catch (Exception e) {
-            log.warn("出差申请提交事件发布失败, tripId={}, error={}", trip.getId(), e.getMessage());
+                    .payload(objectMapper.writeValueAsString(payload))
+                    .build());
+        } catch (Exception ex) {
+            throw new IllegalStateException("出差取消事件写入发件箱失败，tripId=" + trip.getId(), ex);
         }
     }
 

@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import java.util.Map;
 import java.util.Set;
 
-@RestControllerAdvice(assignableTypes = {ConsumableController.class, ConsumableLedgerController.class, ConsumableRequestController.class})
+@RestControllerAdvice(assignableTypes = {ConsumableController.class})
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class ConsumableExceptionHandler {
     private static final Set<String> CONFLICTS = Set.of("IDEMPOTENCY_CONFLICT", "VERSION_CONFLICT", "STOCK_NOT_ENOUGH");

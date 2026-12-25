@@ -91,13 +91,8 @@ public class OaBorrowManagementServiceImpl implements IOaBorrowManagementService
 
     private List<OaLicense> expiringLicenses(int days, int limit) {
         LocalDate today = LocalDate.now();
-        return licenseMapper.selectPage(new Page<>(1, Math.max(1, limit), false),
-                new LambdaQueryWrapper<OaLicense>()
-                .eq(OaLicense::getDeleted, "0")
-                .ne(OaLicense::getStatus, OaBorrowConstants.RESOURCE_DISABLED)
-                .isNotNull(OaLicense::getExpireDate)
-                .between(OaLicense::getExpireDate, today, today.plusDays(days))
-                .orderByAsc(OaLicense::getExpireDate)).getRecords();
+        return licenseMapper.selectExpiringLicenses(
+                OaBorrowConstants.RESOURCE_DISABLED, today, today.plusDays(days), Math.max(1, limit));
     }
 
     private long countApplications(String status) {
@@ -116,12 +111,7 @@ public class OaBorrowManagementServiceImpl implements IOaBorrowManagementService
 
     private long countExpiringLicenses(int days) {
         LocalDate today = LocalDate.now();
-        Long count = licenseMapper.selectCount(new LambdaQueryWrapper<OaLicense>()
-                .eq(OaLicense::getDeleted, "0")
-                .ne(OaLicense::getStatus, OaBorrowConstants.RESOURCE_DISABLED)
-                .isNotNull(OaLicense::getExpireDate)
-                .between(OaLicense::getExpireDate, today, today.plusDays(days)));
-        return count == null ? 0 : count;
+        return licenseMapper.countExpiringLicenses(OaBorrowConstants.RESOURCE_DISABLED, today, today.plusDays(days));
     }
 
     private long countOpenRisk(String riskCode) {

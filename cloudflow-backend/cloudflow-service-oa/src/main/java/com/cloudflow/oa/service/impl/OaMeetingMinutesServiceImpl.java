@@ -69,6 +69,11 @@ public class OaMeetingMinutesServiceImpl implements IOaMeetingMinutesService {
         if (minutes == null || !Objects.equals(minutes.getTenantId(), OaRecordSupport.tenantId()) || !Integer.valueOf(0).equals(minutes.getDeleted())) throw unavailable();
         Long eventId = minutes.getScheduleEventId();
         if (eventId != null && !meetingAccess.visible(meetingAccess.get(eventId))) throw unavailable();
+        Long count = attendanceMapper.selectCount(new LambdaQueryWrapper<OaMeetingAttendance>()
+                .eq(OaMeetingAttendance::getTenantId, OaRecordSupport.tenantId())
+                .eq(OaMeetingAttendance::getMinutesId, minutes.getId())
+                .eq(OaMeetingAttendance::getDeleted, 0));
+        minutes.setAttendeeCount(count == null ? 0 : Math.toIntExact(count));
         return minutes;
     }
 
@@ -140,11 +145,7 @@ public class OaMeetingMinutesServiceImpl implements IOaMeetingMinutesService {
     @Override
     public List<OaMeetingAttendance> listAttendance(Long minutesId) {
         getDetail(minutesId);
-        return attendanceMapper.selectList(new LambdaQueryWrapper<OaMeetingAttendance>()
-                .eq(OaMeetingAttendance::getTenantId, OaRecordSupport.tenantId())
-                .eq(OaMeetingAttendance::getMinutesId, minutesId)
-                .eq(OaMeetingAttendance::getDeleted, 0)
-                .orderByAsc(OaMeetingAttendance::getId));
+        return attendanceMapper.selectByMinutesId(OaRecordSupport.tenantId(), minutesId);
     }
 
     @Override

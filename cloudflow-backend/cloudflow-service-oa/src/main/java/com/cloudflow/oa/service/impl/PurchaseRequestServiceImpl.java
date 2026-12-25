@@ -1,43 +1,36 @@
 package com.cloudflow.oa.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
+import com.cloudflow.common.core.exception.ServiceException;
 import com.cloudflow.common.datascope.DataScopeUtils;
-import com.cloudflow.common.event.core.BusinessEventEnvelope;
-import com.cloudflow.common.event.outbox.OutboxPublisher;
+import com.cloudflow.common.redis.lock.DistributedLock;
 import com.cloudflow.common.workflow.callback.config.WorkflowCallbackConstants;
 import com.cloudflow.oa.constant.OaBusinessTypes;
 import com.cloudflow.oa.domain.BizPaymentRequest;
 import com.cloudflow.oa.domain.BizPurchaseItem;
-import com.cloudflow.oa.domain.BizPurchaseReceipt;
 import com.cloudflow.oa.domain.BizPurchaseRequest;
 import com.cloudflow.oa.domain.SysConsumable;
 import com.cloudflow.oa.domain.SysSupplier;
 import com.cloudflow.oa.domain.dto.PurchaseFromSuggestionDTO;
 import com.cloudflow.oa.domain.dto.PurchaseReceiptDTO;
-import com.cloudflow.oa.event.PurchaseRequestSubmittedEvent;
+import com.cloudflow.oa.domain.vo.ConsumableResults;
 import com.cloudflow.oa.mapper.BizPurchaseItemMapper;
-import com.cloudflow.oa.mapper.BizPurchaseReceiptMapper;
 import com.cloudflow.oa.mapper.BizPurchaseRequestMapper;
 import com.cloudflow.oa.service.IConsumableService;
 import com.cloudflow.oa.service.IOaBudgetService;
 import com.cloudflow.oa.service.IPaymentRequestService;
 import com.cloudflow.oa.service.IPurchaseRequestService;
 import com.cloudflow.oa.service.ISupplierService;
+import com.cloudflow.oa.service.OaWorkflowBridgeService;
 import com.cloudflow.oa.util.OaAttachmentUrlUtils;
-import com.cloudflow.common.redis.lock.DistributedLock;
-import com.cloudflow.common.statemachine.core.StateMachine;
-import com.cloudflow.common.statemachine.core.StateMachineRegistry;
-import com.cloudflow.oa.enums.PurchaseRequestStatus;
-import com.cloudflow.oa.enums.PurchaseRequestEvent;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
@@ -61,7 +54,7 @@ public class PurchaseRequestServiceImpl extends ServiceImpl<BizPurchaseRequestMa
         implements IPurchaseRequestService {
 
     private static final String STATUS_DRAFT = "DRAFT";
-    private static final String STATUS_PENDING = "PENDING";
+    private static final String STATUS_APPROVING = "APPROVING";
     private static final String STATUS_APPROVED = "APPROVED";
     private static final String STATUS_PARTIAL_RECEIVED = "PARTIAL_RECEIVED";
     private static final String STATUS_RECEIVED = "RECEIVED";
@@ -69,16 +62,12 @@ public class PurchaseRequestServiceImpl extends ServiceImpl<BizPurchaseRequestMa
     private static final String PAYMENT_STATUS_DRAFT = "DRAFT";
 
     private final BizPurchaseItemMapper purchaseItemMapper;
-    private final BizPurchaseReceiptMapper purchaseReceiptMapper;
     private final ISupplierService supplierService;
     private final IConsumableService consumableService;
     private final IPaymentRequestService paymentRequestService;
     private final IOaBudgetService oaBudgetService;
-    private final StateMachineRegistry stateMachineRegistry;
-    private final OutboxPublisher outboxPublisher;
-    private final ObjectMapper objectMapper;
+    private final OaWorkflowBridgeService oaWorkflowBridgeService;
     private final OaSupplierGovernanceService supplierGovernance;
-    private final OaProjectAccountingService projectAccounting;
     private final OaRfqPurchaseSourceService purchaseSource;
     private final ConsumablePurchaseService consumablePurchases;
 
@@ -97,11 +86,11 @@ public class PurchaseRequestServiceImpl extends ServiceImpl<BizPurchaseRequestMa
     public BizPurchaseRequest getAccessibleRequestWithItems(Long id) {
         Long tenantId = UserContext.getTenantId();
         if (id == null || tenantId == null) {
-            throw new com.cloudflow.common.core.exception.ServiceException("采购申请不存在或无权访问", 403);
+            throw new ServiceException("采购申请不存在或无权访问", 403);
         }
         BizPurchaseRequest purchase = baseMapper.selectPrintableWithItems(id, tenantId, DataScopeUtils.listScope());
         if (purchase == null || !tenantId.equals(purchase.getTenantId()) || !Integer.valueOf(0).equals(purchase.getDeleted())) {
-            throw new com.cloudflow.common.core.exception.ServiceException("采购申请不存在或无权访问", 403);
+            throw new ServiceException("采购申请不存在或无权访问", 403);
         }
         return purchase;
     }
@@ -116,11 +105,13 @@ public class PurchaseRequestServiceImpl extends ServiceImpl<BizPurchaseRequestMa
 
     @Override
     @Audit(name = "创建采购申请", spel = "#purchase")
-    @Transactional(rollbackFor = Exception.class, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public boolean createPurchase(BizPurchaseRequest purchase) {
         purchaseSource.lockForCreate(purchase);
         normalizeAndValidatePurchase(purchase);
-        purchase.setInstanceId(null); purchase.setPaymentRequestId(null); purchase.setVersion(0);
+        purchase.setInstanceId(null);
+        purchase.setPaymentRequestId(null);
+        purchase.setVersion(0);
         fillSupplierSnapshot(purchase);
         fillUserSnapshot(purchase);
         LocalDateTime now = LocalDateTime.now();
@@ -142,7 +133,7 @@ public class PurchaseRequestServiceImpl extends ServiceImpl<BizPurchaseRequestMa
 
     @Override
     @Audit(name = "更新采购申请", spel = "#purchase", oldVal = "@purchaseRequestServiceImpl.getRequestWithItems(#purchase.id)")
-    @Transactional(rollbackFor = Exception.class, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public boolean updatePurchase(BizPurchaseRequest purchase) {
         if (purchase == null || purchase.getId() == null) {
             throw new IllegalArgumentException("采购申请ID不能为空");
@@ -156,10 +147,14 @@ public class PurchaseRequestServiceImpl extends ServiceImpl<BizPurchaseRequestMa
         }
         purchaseSource.assertWritable(persisted);
         OaRecordSupport.update(purchase, persisted);
-        purchase.setPurchaseNo(persisted.getPurchaseNo()); purchase.setInstanceId(persisted.getInstanceId());
-        purchase.setUserId(persisted.getUserId()); purchase.setUserName(persisted.getUserName());
-        purchase.setDeptId(persisted.getDeptId()); purchase.setDeptName(persisted.getDeptName());
-        purchase.setPaymentRequestId(persisted.getPaymentRequestId()); purchase.setPaymentStatus(persisted.getPaymentStatus());
+        purchase.setPurchaseNo(persisted.getPurchaseNo());
+        purchase.setInstanceId(persisted.getInstanceId());
+        purchase.setUserId(persisted.getUserId());
+        purchase.setUserName(persisted.getUserName());
+        purchase.setDeptId(persisted.getDeptId());
+        purchase.setDeptName(persisted.getDeptName());
+        purchase.setPaymentRequestId(persisted.getPaymentRequestId());
+        purchase.setPaymentStatus(persisted.getPaymentStatus());
         normalizeAndValidatePurchase(purchase);
         fillSupplierSnapshot(purchase);
         purchase.setStatus(STATUS_DRAFT);
@@ -168,7 +163,8 @@ public class PurchaseRequestServiceImpl extends ServiceImpl<BizPurchaseRequestMa
         boolean updated = updateById(purchase);
         if (updated) {
             LambdaQueryWrapper<BizPurchaseItem> wrapper = new LambdaQueryWrapper<>();
-            wrapper.eq(BizPurchaseItem::getPurchaseId, purchase.getId()).eq(BizPurchaseItem::getTenantId, OaRecordSupport.tenantId());
+            wrapper.eq(BizPurchaseItem::getPurchaseId, purchase.getId())
+                    .eq(BizPurchaseItem::getTenantId, OaRecordSupport.tenantId());
             purchaseItemMapper.delete(wrapper);
             insertItems(purchase);
             purchaseSource.bind(purchase);
@@ -178,8 +174,7 @@ public class PurchaseRequestServiceImpl extends ServiceImpl<BizPurchaseRequestMa
 
     @Override
     @Audit(name = "提交采购申请", spel = "#id", oldVal = "@purchaseRequestServiceImpl.getRequestWithItems(#id)")
-    @Transactional(rollbackFor = Exception.class, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
-    // M1-5: 防并发冲突
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     @DistributedLock(key = "'purchase:' + #id + ':submit'")
     public boolean submitPurchase(Long id) {
         BizPurchaseRequest reference = OaRecordSupport.active(getById(id));
@@ -196,41 +191,63 @@ public class PurchaseRequestServiceImpl extends ServiceImpl<BizPurchaseRequestMa
         compensateUserSnapshot(purchase);
         reserveBudget(purchase);
 
-        // M1-6: 使用状态机进行状态转换
-        StateMachine<PurchaseRequestStatus, PurchaseRequestEvent> stateMachine = stateMachineRegistry.require("PurchaseRequest");
-        PurchaseRequestStatus currentStatus = PurchaseRequestStatus.valueOf(purchase.getStatus());
-        PurchaseRequestStatus newStatus = stateMachine.fire(currentStatus, PurchaseRequestEvent.SUBMIT);
-        purchase.setStatus(newStatus.name());
-
-        boolean updated = updateById(purchase);
-        if (updated) {
-            PurchaseRequestSubmittedEvent event = new PurchaseRequestSubmittedEvent();
-            event.setPurchaseId(purchase.getId());
-            event.setPurchaseNo(purchase.getPurchaseNo());
-            event.setUserId(purchase.getUserId());
-            event.setUserName(purchase.getUserName());
-            event.setDeptName(purchase.getDeptName());
-            event.setSupplierName(purchase.getSupplierName());
-            event.setTotalAmount(purchase.getTotalAmount());
-            event.setReason(purchase.getReason());
-            event.setItemSummary(buildItemSummary(purchase.getItems()));
-            event.setQuantity(purchase.getItems().stream().mapToLong(item -> item.getQuantity().longValue()).sum());
-            event.setExpectedDate(purchase.getExpectedDate() == null ? null : purchase.getExpectedDate().toLocalDate());
-            event.setSubmittedAt(LocalDateTime.now());
-            publishPurchaseSubmittedEvent(purchase, event);
+        long quantity = purchase.getItems().stream()
+                .mapToLong(item -> {
+                    Integer itemQuantity = item.getQuantity();
+                    if (itemQuantity == null || itemQuantity <= 0) {
+                        throw new IllegalStateException("采购审批原始数量无效");
+                    }
+                    return itemQuantity.longValue();
+                })
+                .sum();
+        if (quantity <= 0L) {
+            throw new IllegalStateException("采购审批数量无效");
         }
-        return updated;
+        String itemSummary = buildItemSummary(purchase.getItems());
+        LocalDate expectedDate = purchase.getExpectedDate() == null ? null : purchase.getExpectedDate().toLocalDate();
+
+        Map<String, Object> variables = new HashMap<>();
+        variables.put("purchaseId", purchase.getId());
+        variables.put("purchaseNo", purchase.getPurchaseNo());
+        variables.put("amount", purchase.getTotalAmount());
+        variables.put("totalAmount", purchase.getTotalAmount());
+        variables.put("supplierName", purchase.getSupplierName());
+        variables.put("userId", purchase.getUserId());
+        variables.put("userName", purchase.getUserName());
+        variables.put("deptName", purchase.getDeptName());
+        variables.put("reason", purchase.getReason());
+        variables.put("itemSummary", itemSummary);
+        variables.put("itemName", itemSummary);
+        variables.put("quantity", quantity);
+        variables.put("expectedDate", expectedDate == null ? null : expectedDate.toString());
+
+        String reservation = oaWorkflowBridgeService.submitApproval(
+                OaBusinessTypes.PURCHASE_REQUEST,
+                purchase.getId(),
+                purchase.getPurchaseNo(),
+                "purchase_request",
+                variables);
+
+        purchase.setStatus(STATUS_APPROVING);
+        purchase.setInstanceId(reservation);
+        purchase.setUpdateBy(UserContext.getUserName());
+        purchase.setUpdateTime(LocalDateTime.now());
+        boolean updated = updateById(purchase);
+        if (!updated) {
+            throw new IllegalStateException("采购申请提交失败，记录可能已被修改: " + id);
+        }
+        return true;
     }
 
     @Override
     @Audit(name = "采购分批入库", highRisk = true)
-    public com.cloudflow.oa.domain.vo.ConsumableResults.StockPosting receivePurchase(Long id, PurchaseReceiptDTO receipt) {
+    public ConsumableResults.StockPosting receivePurchase(Long id, PurchaseReceiptDTO receipt) {
         return consumablePurchases.receive(id, receipt);
     }
 
     @Override
     @Audit(name = "采购生成付款申请", spel = "#id", oldVal = "@purchaseRequestServiceImpl.getRequestWithItems(#id)", diff = true, highRisk = true)
-    @Transactional(rollbackFor = Exception.class, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public BizPaymentRequest createPaymentRequest(Long id) {
         BizPurchaseRequest reference = OaRecordSupport.active(getById(id));
         BizPurchaseRequest purchase = purchaseSource.lockForWrite(id, reference.getRfqId());
@@ -283,7 +300,7 @@ public class PurchaseRequestServiceImpl extends ServiceImpl<BizPurchaseRequestMa
 
     @Override
     @Audit(name = "补货建议生成采购草稿", spel = "#dto")
-    @Transactional(rollbackFor = Exception.class, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public BizPurchaseRequest createFromSuggestion(PurchaseFromSuggestionDTO dto) {
         if (dto == null || dto.getItems() == null || dto.getItems().isEmpty()) {
             throw new IllegalArgumentException("补货明细不能为空");
@@ -319,13 +336,11 @@ public class PurchaseRequestServiceImpl extends ServiceImpl<BizPurchaseRequestMa
         if (paymentRequestId == null || !StringUtils.hasText(paymentStatus)) {
             return;
         }
-        LambdaUpdateWrapper<BizPurchaseRequest> wrapper = new LambdaUpdateWrapper<>();
-        wrapper.eq(BizPurchaseRequest::getPaymentRequestId, paymentRequestId)
-                .eq(BizPurchaseRequest::getDeleted, "0")
-                .set(BizPurchaseRequest::getPaymentStatus, paymentStatus)
-                .set(BizPurchaseRequest::getUpdateBy, WorkflowCallbackConstants.WORKFLOW_UPDATE_BY)
-                .set(BizPurchaseRequest::getUpdateTime, LocalDateTime.now());
-        update(wrapper);
+        baseMapper.updatePaymentStatusByPaymentRequestId(
+                paymentRequestId,
+                paymentStatus,
+                WorkflowCallbackConstants.WORKFLOW_UPDATE_BY,
+                LocalDateTime.now());
     }
 
     @Override
@@ -339,16 +354,23 @@ public class PurchaseRequestServiceImpl extends ServiceImpl<BizPurchaseRequestMa
 
     @Override
     @Audit(name = "删除草稿采购申请", highRisk = true, spel = "#id")
-    @Transactional(rollbackFor = Exception.class, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public void deleteDraft(Long id) {
         BizPurchaseRequest reference = OaRecordSupport.active(getById(id));
-        BizPurchaseRequest purchase = purchaseSource.lockForWrite(id, reference.getRfqId()); purchaseSource.assertWritable(purchase);
-        if (purchase.getRfqId() != null || !purchaseSource.activeSources(id).isEmpty()) throw new IllegalArgumentException("采购已关联询价，请保留原始单据用于追溯");
-        purchase.setDeleted(1); OaRecordSupport.touch(purchase); OaRecordSupport.saved(baseMapper.updateById(purchase));
+        BizPurchaseRequest purchase = purchaseSource.lockForWrite(id, reference.getRfqId());
+        purchaseSource.assertWritable(purchase);
+        if (purchase.getRfqId() != null || !purchaseSource.activeSources(id).isEmpty()) {
+            throw new IllegalArgumentException("采购已关联询价，请保留原始单据用于追溯");
+        }
+        purchase.setDeleted(1);
+        OaRecordSupport.touch(purchase);
+        OaRecordSupport.saved(baseMapper.updateById(purchase));
     }
 
     private void normalizeAndValidatePurchase(BizPurchaseRequest purchase) {
-        if (purchase != null && purchase.getSupplierId() != null) supplierGovernance.assertSupplierAllowed(purchase.getSupplierId(), "PURCHASE");
+        if (purchase != null && purchase.getSupplierId() != null) {
+            supplierGovernance.assertSupplierAllowed(purchase.getSupplierId(), "PURCHASE");
+        }
         if (purchase == null) {
             throw new IllegalArgumentException("采购申请不能为空");
         }
@@ -482,37 +504,6 @@ public class PurchaseRequestServiceImpl extends ServiceImpl<BizPurchaseRequestMa
             summaries.add(item.getConsumableName() + " x " + item.getQuantity() + Objects.toString(item.getUnit(), ""));
         }
         return String.join("，", summaries);
-    }
-
-    private boolean isFullyReceived(List<BizPurchaseItem> items) {
-        if (items == null || items.isEmpty()) {
-            return false;
-        }
-        for (BizPurchaseItem item : items) {
-            if (defaultInt(item.getReceivedQuantity()) < defaultInt(item.getQuantity())) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private int defaultInt(Integer value) {
-        return value == null ? 0 : value;
-    }
-
-    private void publishPurchaseSubmittedEvent(BizPurchaseRequest purchase, PurchaseRequestSubmittedEvent event) {
-        try {
-            BusinessEventEnvelope envelope = BusinessEventEnvelope.builder()
-                    .eventType("PURCHASE_REQUEST_SUBMITTED")
-                    .sourceModule("cloudflow-oa")
-                    .sourceId(purchase.getId())
-                    .tenantId(purchase.getTenantId())
-                    .payload(objectMapper.writeValueAsString(event))
-                    .build();
-            outboxPublisher.publish(envelope);
-        } catch (Exception e) {
-            log.warn("采购申请提交事件发布失败, purchaseId={}, error={}", purchase.getId(), e.getMessage());
-        }
     }
 
     private void reserveBudget(BizPurchaseRequest purchase) {

@@ -136,9 +136,7 @@ public class OaRfqMessageSourceService {
         if (rfq == null) return;
         OaPurchaseRfqSupplier invitation = invitations.selectForUpdate(reference.getRfqSupplierId(), OaRecordSupport.tenantId());
         String fingerprint = result.deliveryId() + ":" + result.version() + ":" + result.status();
-        if (trace.count(new LambdaQueryWrapper<OaTraceEvent>().eq(OaTraceEvent::getTenantId, OaRecordSupport.tenantId())
-                .eq(OaTraceEvent::getBusinessType, "RFQ").eq(OaTraceEvent::getBusinessId, rfq.getRfqId())
-                .eq(OaTraceEvent::getEventType, "RFQ_EMAIL_RESULT").eq(OaTraceEvent::getEventContent, fingerprint)) > 0) return;
+        if (rfqs.countRfqEmailResultTrace(OaRecordSupport.tenantId(), rfq.getRfqId(), fingerprint) > 0) return;
         if ("RFQ_EMAIL_INVITE".equals(result.businessType())) {
             Integer revision = Math.toIntExact(identifier(snapshot.request().safeParams().get("inviteRevision"), true));
             boolean currentRecord = Objects.equals(invitation.getInviteMessageRecordId(), result.recordId());

@@ -12,6 +12,12 @@
         ORDER BY item_id
     </select>
 
+    <select id="selectActiveByQuotationId" resultType="com.cloudflow.oa.domain.OaSupplierQuotationItem">
+        SELECT * FROM oa_supplier_quotation_item
+        WHERE tenant_id = #{tenantId} AND quotation_id = #{quotationId} AND deleted = 0
+        ORDER BY sort_no ASC, item_id ASC
+    </select>
+
     <update id="restoreItem">
         UPDATE oa_supplier_quotation_item
         SET deleted = 0, sort_no = #{item.sortNo}, item_name = #{item.itemName}, spec = #{item.spec},

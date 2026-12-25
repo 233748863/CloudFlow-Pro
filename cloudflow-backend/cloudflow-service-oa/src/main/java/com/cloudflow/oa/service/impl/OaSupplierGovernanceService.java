@@ -88,8 +88,8 @@ public class OaSupplierGovernanceService {
     @Audit(name = "删除供应商分类", highRisk = true, spel = "#id")
     public void removeCategory(Long id) {
         OaSupplierCategory category = OaRecordSupport.active(categoryMapper.selectForUpdate(id, OaRecordSupport.tenantId()));
-        if (categoryMapper.selectCount(new LambdaQueryWrapper<OaSupplierCategory>().eq(OaSupplierCategory::getParentId, id).eq(OaSupplierCategory::getDeleted, 0)) > 0
-                || supplierMapper.selectCount(new LambdaQueryWrapper<SysSupplier>().eq(SysSupplier::getCategoryId, id).eq(SysSupplier::getDeleted, 0)) > 0) throw new IllegalArgumentException("分类仍被引用");
+        if (categoryMapper.countActiveChildren(OaRecordSupport.tenantId(), id) > 0
+                || supplierMapper.countByCategoryId(OaRecordSupport.tenantId(), id) > 0) throw new IllegalArgumentException("分类仍被引用");
         OaRecordSupport.touch(category);
         OaRecordSupport.saved(categoryMapper.update(null, new LambdaUpdateWrapper<OaSupplierCategory>()
                 .eq(OaSupplierCategory::getCategoryId, id).eq(OaSupplierCategory::getTenantId, OaRecordSupport.tenantId())
@@ -100,8 +100,7 @@ public class OaSupplierGovernanceService {
 
     public List<OaSupplierQualification> qualifications(Long supplierId) {
         OaRecordSupport.active(supplierMapper.selectById(supplierId));
-        return qualificationMapper.selectList(new LambdaQueryWrapper<OaSupplierQualification>().eq(OaSupplierQualification::getTenantId, OaRecordSupport.tenantId())
-                .eq(OaSupplierQualification::getSupplierId, supplierId).eq(OaSupplierQualification::getDeleted, 0).orderByAsc(OaSupplierQualification::getExpireDate));
+        return qualificationMapper.selectBySupplierId(OaRecordSupport.tenantId(), supplierId);
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -195,9 +194,8 @@ public class OaSupplierGovernanceService {
     @Audit(name = "生成供应商待评分记录")
     public Long ensurePendingScorecard(Long supplierId, String periodType, LocalDate start, LocalDate end) {
         OaRecordSupport.active(supplierMapper.selectForUpdate(supplierId, OaRecordSupport.tenantId()));
-        List<OaSupplierScorecard> existing = scorecardMapper.selectList(new LambdaQueryWrapper<OaSupplierScorecard>()
-                .eq(OaSupplierScorecard::getTenantId, OaRecordSupport.tenantId()).eq(OaSupplierScorecard::getSupplierId, supplierId)
-                .eq(OaSupplierScorecard::getPeriodType, periodType).eq(OaSupplierScorecard::getPeriodStart, start).eq(OaSupplierScorecard::getPeriodEnd, end));
+        List<OaSupplierScorecard> existing = scorecardMapper.selectByPeriod(
+                OaRecordSupport.tenantId(), supplierId, periodType, start, end);
         if (!existing.isEmpty()) return existing.get(0).getScorecardId();
         OaSupplierScorecard card = new OaSupplierScorecard(); OaRecordSupport.create(card, "scorecardId");
         card.setSupplierId(supplierId); card.setPeriodType(periodType); card.setPeriodStart(start); card.setPeriodEnd(end); card.setStatus("DRAFT");
@@ -214,9 +212,7 @@ public class OaSupplierGovernanceService {
     }
 
     public PageResult<OaSupplierScorecard> scorecards(Long supplierId, PageQuery page) {
-        return PageResult.build(scorecardMapper.selectPage(page.build(), new LambdaQueryWrapper<OaSupplierScorecard>()
-                .eq(OaSupplierScorecard::getTenantId, OaRecordSupport.tenantId()).eq(supplierId != null, OaSupplierScorecard::getSupplierId, supplierId)
-                .eq(OaSupplierScorecard::getDeleted, 0).orderByDesc(OaSupplierScorecard::getPeriodEnd)));
+        return PageResult.build(scorecardMapper.selectScorecardPage(page.build(), OaRecordSupport.tenantId(), supplierId));
     }
 
     public List<OaSupplierScoreCriteria> criteria(Long scorecardId) {
@@ -295,8 +291,8 @@ public class OaSupplierGovernanceService {
         if (card.getTotalScore() == null) throw new IllegalArgumentException("没有可用评分，不能确认");
         OaSupplierAuditService.Snapshot before = OaSupplierAuditService.scorecard(supplier, card);
         String previous = supplier.getStanding(); card.setStatus("CONFIRMED"); OaRecordSupport.touch(card); OaRecordSupport.saved(scorecardMapper.updateById(card));
-        boolean currentRatingUpdated = scorecardMapper.selectCount(new LambdaQueryWrapper<OaSupplierScorecard>().eq(OaSupplierScorecard::getTenantId, OaRecordSupport.tenantId()).eq(OaSupplierScorecard::getSupplierId, card.getSupplierId())
-                .eq(OaSupplierScorecard::getDeleted, 0).eq(OaSupplierScorecard::getStatus, "CONFIRMED").gt(OaSupplierScorecard::getPeriodEnd, card.getPeriodEnd())) == 0;
+        boolean currentRatingUpdated = scorecardMapper.countNewerConfirmed(
+                OaRecordSupport.tenantId(), card.getSupplierId(), card.getPeriodEnd()) == 0;
         if (currentRatingUpdated) {
             supplier.setScore(card.getTotalScore()); supplier.setStanding(card.getStanding()); supplier.setIndicatorColor(card.getIndicatorColor());
             supplier.setLastScoreTime(LocalDateTime.now()); OaRecordSupport.touch(supplier); OaRecordSupport.saved(supplierMapper.updateById(supplier));
@@ -323,10 +319,7 @@ public class OaSupplierGovernanceService {
     @Audit(name = "扫描供应商资质到期")
     public int scanQualificationExpiry() {
         LocalDate today = LocalDate.now(); int count = 0;
-        List<OaSupplierQualification> due = qualificationMapper.selectList(new LambdaQueryWrapper<OaSupplierQualification>()
-                .eq(OaSupplierQualification::getTenantId, OaRecordSupport.tenantId()).eq(OaSupplierQualification::getDeleted, 0)
-                .eq(OaSupplierQualification::getLongTermFlag, 0).isNotNull(OaSupplierQualification::getExpireDate)
-                .orderByAsc(OaSupplierQualification::getSupplierId, OaSupplierQualification::getQualificationId));
+        List<OaSupplierQualification> due = qualificationMapper.selectExpirableForScan(OaRecordSupport.tenantId());
         for (OaSupplierQualification candidate : due) {
             SysSupplier supplier = supplierMapper.selectForUpdate(candidate.getSupplierId(), OaRecordSupport.tenantId());
             if (supplier == null) continue;
@@ -341,9 +334,8 @@ public class OaSupplierGovernanceService {
             Long recipient = config.getConfigLong("sys.oa.supplier.qualification.reminderUserId", 1L);
             OaRecordSupport.require(identities.user(recipient, OaRecordSupport.tenantId()), "供应商提醒接收人不属于当前租户，请配置管理人");
             int checkpoint = remaining <= 0 ? 0 : item.getReminderDays();
-            if (reminderMapper.selectCount(new LambdaQueryWrapper<OaSupplierQualificationReminderLog>().eq(OaSupplierQualificationReminderLog::getTenantId, OaRecordSupport.tenantId())
-                    .eq(OaSupplierQualificationReminderLog::getQualificationId, item.getQualificationId()).eq(OaSupplierQualificationReminderLog::getExpireDate, item.getExpireDate())
-                    .eq(OaSupplierQualificationReminderLog::getDaysBefore, checkpoint).eq(OaSupplierQualificationReminderLog::getRecipientId, recipient)) > 0) continue;
+            if (reminderMapper.countExistingReminder(OaRecordSupport.tenantId(), item.getQualificationId(),
+                    item.getExpireDate(), checkpoint, recipient) > 0) continue;
             OaSupplierQualificationReminderLog reminder = new OaSupplierQualificationReminderLog(); OaRecordSupport.create(reminder, "id");
             reminder.setQualificationId(item.getQualificationId()); reminder.setSupplierId(item.getSupplierId()); reminder.setCertName(item.getCertName());
             reminder.setExpireDate(item.getExpireDate()); reminder.setDaysBefore(checkpoint); reminder.setRecipientId(recipient); reminder.setReminderType("AUTO");

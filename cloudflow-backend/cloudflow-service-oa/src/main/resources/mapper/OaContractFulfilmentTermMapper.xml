@@ -18,4 +18,11 @@
           AND version = #{record.version} AND deleted = #{expectedDeleted}
           AND fulfilled_flag = 0 AND waived_flag = 0
     </update>
+    <select id="selectActiveByContractId" resultType="com.cloudflow.oa.domain.OaContractFulfilmentTerm">
+        SELECT * FROM oa_contract_fulfilment_term
+        WHERE tenant_id = #{tenantId}
+          AND contract_id = #{contractId}
+          AND deleted = 0
+        ORDER BY sort_no ASC, term_no ASC
+    </select>
 </mapper>

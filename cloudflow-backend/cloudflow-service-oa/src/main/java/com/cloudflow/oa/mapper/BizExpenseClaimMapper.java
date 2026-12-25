@@ -8,6 +8,7 @@ import com.cloudflow.oa.domain.BizExpenseClaim;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -50,4 +51,20 @@ public interface BizExpenseClaimMapper extends BaseMapper<BizExpenseClaim> {
      * 按类别统计月度报销费用
      */
     List<Map<String, Object>> selectMonthlyExpenseByCategory(@Param("month") String month);
+
+    int softDeleteByTenant(@Param("id") Long id,
+                           @Param("tenantId") Long tenantId,
+                           @Param("updateBy") String updateBy,
+                           @Param("updateTime") LocalDateTime updateTime);
+
+    int bindInstance(@Param("id") Long id,
+                     @Param("reservation") String reservation,
+                     @Param("instanceId") String instanceId,
+                     @Param("updateTime") LocalDateTime updateTime);
+
+    int updateStatusByInstance(@Param("id") Long id,
+                               @Param("instanceId") String instanceId,
+                               @Param("status") String status,
+                               @Param("updateBy") String updateBy,
+                               @Param("updateTime") LocalDateTime updateTime);
 }

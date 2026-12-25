@@ -29,4 +29,47 @@
           AND deleted = '0'
     </select>
 
+    <select id="selectEffectiveBudget" resultType="com.cloudflow.oa.domain.OaBudgetPlan">
+        SELECT *
+        FROM oa_budget_plan
+        WHERE deleted = '0'
+          AND target_type = #{targetType}
+          AND target_id = #{targetId}
+          AND status IN ('APPROVED', 'ACTIVE')
+        ORDER BY version_no DESC, budget_id DESC
+        LIMIT 1
+    </select>
+
+    <update id="updateComputedAmounts">
+        UPDATE oa_budget_plan
+        SET total_amount = #{totalAmount},
+            reserved_amount = #{reservedAmount},
+            actual_amount = #{actualAmount},
+            available_amount = #{availableAmount},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE budget_id = #{budgetId}
+          AND deleted = '0'
+    </update>
+
+    <update id="bindInstance">
+        UPDATE oa_budget_plan
+        SET instance_id = #{instanceId},
+            update_by = 'workflow-engine',
+            update_time = #{updateTime}
+        WHERE budget_id = #{budgetId}
+          AND instance_id = #{reservation}
+          AND deleted = '0'
+    </update>
+
+    <update id="updateStatusByInstance">
+        UPDATE oa_budget_plan
+        SET status = #{status},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE budget_id = #{budgetId}
+          AND instance_id = #{instanceId}
+          AND deleted = '0'
+    </update>
+
 </mapper>

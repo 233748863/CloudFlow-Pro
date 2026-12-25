@@ -1,7 +1,182 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.oa.mapper.OaProjectMapper">
+
     <select id="selectForUpdate" resultType="com.cloudflow.oa.domain.OaProject">
         SELECT * FROM oa_project WHERE project_id = #{id} AND tenant_id = #{tenantId} AND deleted = 0 FOR UPDATE
     </select>
+
+    <select id="selectProjectPage" resultType="com.cloudflow.oa.domain.OaProject">
+        SELECT *
+        FROM oa_project
+        <where>
+            deleted = '0'
+            <if test="query != null">
+                <if test="query.projectName != null and query.projectName != ''">
+                    AND project_name LIKE CONCAT('%', #{query.projectName}, '%')
+                </if>
+                <if test="query.customerId != null">
+                    AND customer_id = #{query.customerId}
+                </if>
+                <if test="query.status != null and query.status != ''">
+                    AND status = #{query.status}
+                </if>
+            </if>
+        </where>
+        ORDER BY update_time DESC
+    </select>
+
+    <select id="selectBySource" resultType="com.cloudflow.oa.domain.OaProject">
+        SELECT *
+        FROM oa_project
+        WHERE deleted = '0'
+          AND source_type = #{sourceType}
+          AND source_id = #{sourceId}
+        LIMIT 1
+    </select>
+
+    <select id="selectActiveMembersByProjectId" resultType="com.cloudflow.oa.domain.OaProjectMember">
+        SELECT *
+        FROM oa_project_member
+        WHERE project_id = #{projectId}
+          AND deleted = '0'
+        ORDER BY join_date ASC, id ASC
+    </select>
+
+    <select id="selectActiveDependenciesByProjectId" resultType="com.cloudflow.oa.domain.OaProjectDependency">
+        SELECT *
+        FROM oa_project_dependency
+        WHERE project_id = #{projectId}
+          AND deleted = '0'
+        ORDER BY dependency_id ASC
+    </select>
+
+    <select id="selectActiveRisksByProjectId" resultType="com.cloudflow.oa.domain.OaProjectRisk">
+        SELECT *
+        FROM oa_project_risk
+        WHERE project_id = #{projectId}
+          AND deleted = '0'
+        ORDER BY create_time DESC, risk_id DESC
+    </select>
+
+    <select id="selectOpenRisksByProjectId" resultType="com.cloudflow.oa.domain.OaProjectRisk">
+        SELECT *
+        FROM oa_project_risk
+        WHERE project_id = #{projectId}
+          AND deleted = '0'
+          AND status != 'CLOSED'
+    </select>
+
+    <update id="updateProjectMember">
+        UPDATE oa_project_member
+        SET user_name = #{member.userName},
+            role_code = #{member.roleCode},
+            role_name = #{member.roleName},
+            billable_flag = #{member.billableFlag},
+            join_date = #{member.joinDate},
+            leave_date = #{member.leaveDate},
+            update_by = #{member.updateBy},
+            update_time = #{member.updateTime}
+        WHERE id = #{member.id}
+          AND tenant_id = #{tenantId}
+          AND project_id = #{member.projectId}
+          AND deleted = 0
+    </update>
+
+    <update id="softDeleteProjectMembers">
+        UPDATE oa_project_member
+        SET deleted = 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND id IN
+          <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </update>
+
+    <update id="softDeleteProjectRisks">
+        UPDATE oa_project_risk
+        SET deleted = 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE risk_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </update>
+
+    <update id="archiveProject">
+        UPDATE oa_project
+        SET status = 'ARCHIVED',
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE project_id = #{projectId}
+          AND deleted = 0
+    </update>
+
+    <update id="updateRiskLevel">
+        UPDATE oa_project
+        SET risk_level = #{riskLevel},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE project_id = #{projectId}
+          AND deleted = 0
+    </update>
+
+    <select id="sumExpenseAmountByProjectId" resultType="java.math.BigDecimal">
+        SELECT COALESCE(SUM(total_amount), 0)
+        FROM biz_expense_claim
+        WHERE project_id = #{projectId}
+          AND deleted = '0'
+          AND status IN ('PENDING', 'APPROVING', 'APPROVED', 'PAID')
+    </select>
+
+    <select id="sumPaymentAmountByProjectId" resultType="java.math.BigDecimal">
+        SELECT COALESCE(SUM(amount), 0)
+        FROM biz_payment_request
+        WHERE project_id = #{projectId}
+          AND deleted = '0'
+          AND status IN ('PENDING', 'APPROVING', 'APPROVED', 'PAID')
+    </select>
+
+    <select id="selectBudgetsByProjectId" resultType="com.cloudflow.oa.domain.OaBudgetPlan">
+        SELECT *
+        FROM oa_budget_plan
+        WHERE deleted = '0'
+          AND project_id = #{projectId}
+        ORDER BY update_time DESC
+    </select>
+
+    <select id="selectInvoicesByProjectLink" resultType="com.cloudflow.oa.domain.OaInvoice">
+        SELECT *
+        FROM oa_invoice
+        WHERE deleted = '0'
+          <choose>
+              <when test="contractId != null">
+                  AND contract_id = #{contractId}
+              </when>
+              <otherwise>
+                  AND customer_id = #{customerId}
+              </otherwise>
+          </choose>
+    </select>
+
+    <update id="bindInstance">
+        UPDATE oa_project
+        SET instance_id = #{instanceId},
+            update_by = 'workflow-engine',
+            update_time = #{updateTime}
+        WHERE project_id = #{projectId}
+          AND instance_id = #{reservation}
+          AND deleted = 0
+    </update>
+
+    <update id="updateStatusByInstance">
+        UPDATE oa_project
+        SET status = #{status},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE project_id = #{projectId}
+          AND instance_id = #{instanceId}
+          AND deleted = 0
+    </update>
+
 </mapper>

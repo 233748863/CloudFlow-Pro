@@ -152,13 +152,11 @@ public class OaQuotationService {
     List<OaSupplierQuotation> submitted(Long rfqId) { return quotations.selectList(query(rfqId).eq(OaSupplierQuotation::getStatus, "SUBMITTED").orderByAsc(OaSupplierQuotation::getQuotationId)); }
 
     List<OaSupplierQuotationItem> lines(Long quotationId) {
-        return quotationItems.selectList(new LambdaQueryWrapper<OaSupplierQuotationItem>().eq(OaSupplierQuotationItem::getTenantId, OaRecordSupport.tenantId()).eq(OaSupplierQuotationItem::getQuotationId, quotationId)
-                .eq(OaSupplierQuotationItem::getDeleted, 0).orderByAsc(OaSupplierQuotationItem::getSortNo, OaSupplierQuotationItem::getItemId));
+        return quotationItems.selectActiveByQuotationId(OaRecordSupport.tenantId(), quotationId);
     }
 
     List<OaPurchaseRfqItem> requirements(Long rfqId) {
-        return rfqItems.selectList(new LambdaQueryWrapper<OaPurchaseRfqItem>().eq(OaPurchaseRfqItem::getTenantId, OaRecordSupport.tenantId()).eq(OaPurchaseRfqItem::getRfqId, rfqId)
-                .eq(OaPurchaseRfqItem::getDeleted, 0).orderByAsc(OaPurchaseRfqItem::getSortNo, OaPurchaseRfqItem::getItemId));
+        return rfqItems.selectActiveByRfqId(OaRecordSupport.tenantId(), rfqId);
     }
 
     private LambdaQueryWrapper<OaSupplierQuotation> query(Long rfqId) {

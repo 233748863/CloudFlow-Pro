@@ -47,7 +47,7 @@ public class ConsumableRequestService {
     private final ConsumableApprovalService approvals;
     private final ConsumableDispatchService dispatch;
 
-    public PageResult<OaConsumableRequest> page(ConsumableQuery query, String mode) {
+    public PageResult<ConsumableResults.RequestSummaryView> page(ConsumableQuery query, String mode) {
         ConsumableOperationSupport.query(query, false);
         Long owner = null;
         DataScope scope;
@@ -63,8 +63,10 @@ public class ConsumableRequestService {
         }
         Page<OaConsumableRequest> page = requests.requestPage(new Page<>(query.getPageNum(), query.getPageSize()),
                 OaRecordSupport.tenantId(), query, owner, "DISPATCH".equals(mode), scope);
-        page.setRecords(page.getRecords().stream().map(reads::requestSummary).toList());
-        return PageResult.build(page);
+        List<ConsumableResults.RequestSummaryView> itemsList = page.getRecords().stream()
+                .map(reads::requestSummary)
+                .toList();
+        return new PageResult<>(itemsList, page.getTotal(), page.getCurrent(), page.getSize());
     }
 
     public ConsumableResults.RequestView detail(Long id, boolean warehouse) {

@@ -8,4 +8,6 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface OaSupplierCategoryMapper extends BaseMapper<OaSupplierCategory> {
     OaSupplierCategory selectForUpdate(@Param("id") Long id, @Param("tenantId") Long tenantId);
+
+    long countActiveChildren(@Param("tenantId") Long tenantId, @Param("parentId") Long parentId);
 }

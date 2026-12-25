@@ -133,9 +133,7 @@ public class OaRfqInvitationService {
     }
 
     public List<OaPurchaseRfqItem> items(Long rfqId) {
-        return items.selectList(new LambdaQueryWrapper<OaPurchaseRfqItem>().eq(OaPurchaseRfqItem::getTenantId, OaRecordSupport.tenantId())
-                .eq(OaPurchaseRfqItem::getRfqId, rfqId).eq(OaPurchaseRfqItem::getDeleted, 0)
-                .orderByAsc(OaPurchaseRfqItem::getSortNo, OaPurchaseRfqItem::getItemId));
+        return items.selectActiveByRfqId(OaRecordSupport.tenantId(), rfqId);
     }
 
     public void assertEditable(Long rfqId) {

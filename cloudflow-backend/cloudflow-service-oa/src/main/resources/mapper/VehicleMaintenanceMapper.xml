@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.oa.mapper.VehicleMaintenanceMapper">
+
+    <sql id="Base_Column_List">
+        maintenance_id, tenant_id, vehicle_id, maintenance_type, status, title, description, provider_name, cost_amount, maintenance_date, next_maintenance_date, mileage_at_service, next_maintenance_mileage, attachment_url, create_by, create_time, update_by, update_time, deleted, version
+    </sql>
+
+</mapper>

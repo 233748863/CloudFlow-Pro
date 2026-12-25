@@ -10,6 +10,8 @@ import com.cloudflow.oa.domain.BusinessTrip;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import java.time.LocalDateTime;
+
 /**
  * 出差申请 Mapper 接口
  */
@@ -28,4 +30,21 @@ public interface BusinessTripMapper extends BaseMapper<BusinessTrip> {
      * 获取今日最大出差单号序号
      */
     Integer getTodayMaxSeq();
+
+    int softDeleteLocked(@Param("id") Long id,
+                         @Param("tenantId") Long tenantId,
+                         @Param("expectedVersion") Integer expectedVersion,
+                         @Param("updateBy") String updateBy,
+                         @Param("updateTime") LocalDateTime updateTime);
+
+    int bindInstance(@Param("id") Long id,
+                     @Param("reservation") String reservation,
+                     @Param("instanceId") String instanceId,
+                     @Param("updateTime") LocalDateTime updateTime);
+
+    int updateStatusByInstance(@Param("id") Long id,
+                               @Param("instanceId") String instanceId,
+                               @Param("status") String status,
+                               @Param("updateBy") String updateBy,
+                               @Param("updateTime") LocalDateTime updateTime);
 }

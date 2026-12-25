@@ -10,6 +10,7 @@ import com.cloudflow.common.core.file.FilePreviewReferences;
 import com.cloudflow.common.core.file.FilePreviewRequest;
 import com.cloudflow.common.security.file.FilePreviewAccess;
 import com.cloudflow.oa.domain.MeetingRoom;
+import com.cloudflow.oa.domain.vo.MeetingRoomPhotoVO;
 import com.cloudflow.oa.mapper.MeetingRoomMapper;
 import com.cloudflow.oa.mapper.OaMeetingMapper;
 import com.cloudflow.oa.service.remote.RemoteMeetingRoomFileService;
@@ -36,7 +37,7 @@ public class OaMeetingRoomPhotoService {
     private final RemoteMeetingRoomFileService storage;
 
     @Audit(name = "上传会议室照片")
-    public Map<String, Object> upload(Long roomId, MultipartFile file) {
+    public MeetingRoomPhotoVO upload(Long roomId, MultipartFile file) {
         if (!StpUtil.hasPermission("oa:meeting:room-manage")) throw new ServiceException("无会议室照片维护权限", 403);
         room(roomId);
         try {
@@ -46,7 +47,10 @@ public class OaMeetingRoomPhotoService {
             Long fileId = Long.valueOf(String.valueOf(data.get("fileId")));
             room(roomId);
             if (meetings.photoAllowed(OaRecordSupport.tenantId(), roomId, fileId) != 1) throw unavailable();
-            return Map.of("fileId", fileId.toString(), "fileName", data.get("fileName"), "size", data.get("size"), "extension", data.get("extension"));
+            String fileName = data.get("fileName") == null ? null : String.valueOf(data.get("fileName"));
+            Long size = data.get("size") instanceof Number n ? n.longValue() : null;
+            String extension = data.get("extension") == null ? null : String.valueOf(data.get("extension"));
+            return new MeetingRoomPhotoVO(fileId.toString(), fileName, size, extension);
         } catch (feign.FeignException | NoFallbackAvailableException failure) {
             Throwable cause = NestedExceptionUtils.getMostSpecificCause(failure);
             if (cause instanceof feign.FeignException upstream && StorageCapacityError.matches(upstream.status(), upstream.contentUTF8())) {

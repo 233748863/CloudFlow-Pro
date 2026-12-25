@@ -1,41 +1,65 @@
 package com.cloudflow.oa.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.cloudflow.common.message.api.MessageSender;
 import com.cloudflow.common.workflow.callback.config.WorkflowCallbackConstants;
 import com.cloudflow.common.workflow.callback.domain.ApprovalResultDTO;
-import com.cloudflow.common.workflow.callback.handler.ApprovalResultHandler;
 import com.cloudflow.common.workflow.callback.util.WorkflowCallbackInstanceGuard;
 import com.cloudflow.oa.constant.OaBusinessTypes;
 import com.cloudflow.oa.domain.OaSeal;
 import com.cloudflow.oa.domain.OaSealApplication;
+import com.cloudflow.oa.domain.dto.OaApprovalRequest;
 import com.cloudflow.oa.mapper.OaSealApplicationMapper;
 import com.cloudflow.oa.mapper.OaSealMapper;
 import com.cloudflow.oa.service.IOaTraceEventService;
-import com.cloudflow.common.message.api.MessageSender;
+import com.cloudflow.oa.service.OaApprovalParticipant;
+import com.cloudflow.oa.service.OaWorkflowBridgeService;
 import com.cloudflow.oa.util.OaBorrowConstants;
 import com.cloudflow.oa.util.OaContractConstants;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 
 /**
- * 用印申请审批结果处理器。
+ * 用印申请审批结果处理器与统一工作流参与者。
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class SealApplicationApprovalHandler implements ApprovalResultHandler {
+public class SealApplicationApprovalHandler implements OaApprovalParticipant {
 
     private final OaSealApplicationMapper sealApplicationMapper;
     private final OaSealMapper sealMapper;
     private final IOaTraceEventService oaTraceEventService;
     private final MessageSender sysNoticeService;
+    private final OaWorkflowBridgeService oaWorkflowBridgeService;
 
     @Override
     public String getSupportedBusinessType() {
         return OaBusinessTypes.SEAL_APPLICATION;
+    }
+
+    @Override
+    public String currentInstance(Long businessId) {
+        OaSealApplication application = sealApplicationMapper.selectById(businessId);
+        return application == null ? null : application.getInstanceId();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void bindInstance(OaApprovalRequest request, String instanceId) {
+        int updated = sealApplicationMapper.update(null, new LambdaUpdateWrapper<OaSealApplication>()
+                .eq(OaSealApplication::getId, request.getBusinessId())
+                .eq(OaSealApplication::getInstanceId, request.getReservation())
+                .set(OaSealApplication::getInstanceId, instanceId)
+                .set(OaSealApplication::getUpdateBy, WorkflowCallbackConstants.WORKFLOW_UPDATE_BY)
+                .set(OaSealApplication::getUpdateTime, LocalDateTime.now()));
+        if (updated > 0) {
+            oaWorkflowBridgeService.recordBinding(request, instanceId);
+        }
     }
 
     @Override
@@ -65,6 +89,9 @@ public class SealApplicationApprovalHandler implements ApprovalResultHandler {
             OaSealApplication application = sealApplicationMapper.selectById(dto.getBusinessId());
             if (application == null) {
                 throw new IllegalStateException("未找到用印申请记录，businessId=" + dto.getBusinessId());
+            }
+            if (OaWorkflowBridgeServiceImpl.isReservationToken(application.getInstanceId())) {
+                oaWorkflowBridgeService.matches(application.getInstanceId(), dto);
             }
             if (WorkflowCallbackInstanceGuard.shouldSkipStaleCallback(
                     "用印申请", dto.getBusinessId(), application.getInstanceId(), dto.getProcessInstanceId())) {

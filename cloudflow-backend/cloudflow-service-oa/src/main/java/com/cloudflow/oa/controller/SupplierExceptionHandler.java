@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import java.util.Map;
 import java.util.Set;
 
-@RestControllerAdvice(assignableTypes = {SupplierController.class, SupplierGovernanceController.class})
+@RestControllerAdvice(assignableTypes = {SupplierController.class})
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class SupplierExceptionHandler {
     private static final Logger LOG = LoggerFactory.getLogger(SupplierExceptionHandler.class);

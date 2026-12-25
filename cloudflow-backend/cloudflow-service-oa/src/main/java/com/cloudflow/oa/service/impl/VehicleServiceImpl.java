@@ -7,13 +7,12 @@ import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.oa.domain.OaRiskAlert;
 import com.cloudflow.oa.domain.SysVehicle;
-import com.cloudflow.oa.domain.VehicleExpense;
 import com.cloudflow.oa.domain.VehicleMaintenance;
 import com.cloudflow.oa.domain.VehicleUsage;
 import com.cloudflow.oa.domain.VehicleViolation;
-import com.cloudflow.oa.domain.vo.DynamicMapVO;
 import com.cloudflow.oa.domain.vo.VehicleProfileVO;
 import com.cloudflow.oa.domain.vo.VehicleScheduleItemVO;
+import com.cloudflow.oa.domain.vo.VehicleStatsVO;
 import com.cloudflow.oa.mapper.OaRiskAlertMapper;
 import com.cloudflow.oa.mapper.SysVehicleMapper;
 import com.cloudflow.oa.mapper.VehicleExpenseMapper;
@@ -23,14 +22,13 @@ import com.cloudflow.oa.service.IVehicleService;
 import com.cloudflow.oa.service.IVehicleViolationService;
 import com.cloudflow.oa.util.OaContractConstants;
 import com.cloudflow.oa.util.VehicleConstants;
-import com.cloudflow.common.audit.annotation.Audit;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -57,16 +55,17 @@ public class VehicleServiceImpl extends ServiceImpl<SysVehicleMapper, SysVehicle
     }
 
     @Override
-    public DynamicMapVO getVehicleStats() {
+    public VehicleStatsVO getVehicleStats() {
         List<SysVehicle> allVehicles = list();
         long available = allVehicles.stream().filter(v -> VehicleConstants.VEHICLE_STATUS_AVAILABLE.equals(v.getStatus())).count();
         long maintenance = allVehicles.stream().filter(v -> VehicleConstants.VEHICLE_STATUS_MAINTENANCE.equals(v.getStatus())).count();
         long scrapped = allVehicles.stream().filter(v -> VehicleConstants.VEHICLE_STATUS_SCRAPPED.equals(v.getStatus())).count();
 
-        long booked = usageMapper.selectSchedule(null, LocalDateTime.now(), LocalDateTime.now().plusYears(1)).stream()
+        LocalDateTime now = LocalDateTime.now();
+        long booked = usageMapper.selectSchedule(null, now, now.plusYears(1)).stream()
                 .filter(item -> VehicleConstants.VEHICLE_STATUS_BOOKED.equals(item.getRuntimeStatus()))
                 .count();
-        long inUse = usageMapper.selectSchedule(null, LocalDateTime.now().minusDays(1), LocalDateTime.now().plusDays(1)).stream()
+        long inUse = usageMapper.selectSchedule(null, now.minusDays(1), now.plusDays(1)).stream()
                 .filter(item -> VehicleConstants.VEHICLE_STATUS_IN_USE.equals(item.getRuntimeStatus()))
                 .count();
 
@@ -78,29 +77,32 @@ public class VehicleServiceImpl extends ServiceImpl<SysVehicleMapper, SysVehicle
         long openRiskCount = riskAlertMapper.selectCount(new LambdaQueryWrapper<OaRiskAlert>()
                 .eq(OaRiskAlert::getBusinessType, VehicleConstants.BUSINESS_TYPE_VEHICLE)
                 .in(OaRiskAlert::getRiskStatus, OaContractConstants.RISK_STATUS_OPEN, OaContractConstants.RISK_STATUS_HANDLING));
-        BigDecimal expense30d = expenseMapper.selectExpenseStats(null, null) == null
+
+        String startDate = LocalDate.now().minusDays(30).toString();
+        String endDate = LocalDate.now().toString();
+        Map<String, Object> expenseStats = expenseMapper.selectExpenseStats(startDate, endDate);
+        BigDecimal expense30d = expenseStats == null
                 ? BigDecimal.ZERO
-                : castBigDecimal(expenseMapper.selectExpenseStats(null, null).get("totalAmount"));
+                : castBigDecimal(expenseStats.get("totalAmount"));
 
-        LocalDateTime last30Days = LocalDateTime.now().minusDays(30);
-        long usage30d = count(new LambdaQueryWrapper<SysVehicle>().isNotNull(SysVehicle::getVehicleId));
-        usage30d = usageMapper.selectSchedule(null, last30Days, LocalDateTime.now()).size();
+        LocalDateTime last30Days = now.minusDays(30);
+        long usage30d = usageMapper.selectSchedule(null, last30Days, now).size();
 
-        Map<String, Object> stats = new HashMap<>();
-        stats.put("total", allVehicles.size());
-        stats.put("available", available);
-        stats.put("booked", booked);
-        stats.put("inUse", inUse);
-        stats.put("maintenance", maintenance);
-        stats.put("scrapped", scrapped);
-        stats.put("insuranceExpiringSoon", insuranceExpiring);
-        stats.put("annualInspectionExpiringSoon", annualInspectionExpiring);
-        stats.put("maintenanceDueSoon", maintenanceDue);
-        stats.put("pendingViolationCount", pendingViolation);
-        stats.put("overdueRiskCount", openRiskCount);
-        stats.put("expenseAmount30d", expense30d);
-        stats.put("usageCount30d", usage30d);
-        return DynamicMapVO.from(stats);
+        VehicleStatsVO stats = new VehicleStatsVO();
+        stats.setTotal(allVehicles.size());
+        stats.setAvailable(available);
+        stats.setBooked(booked);
+        stats.setInUse(inUse);
+        stats.setMaintenance(maintenance);
+        stats.setScrapped(scrapped);
+        stats.setInsuranceExpiringSoon(insuranceExpiring);
+        stats.setAnnualInspectionExpiringSoon(annualInspectionExpiring);
+        stats.setMaintenanceDueSoon(maintenanceDue);
+        stats.setPendingViolationCount(pendingViolation);
+        stats.setOverdueRiskCount(openRiskCount);
+        stats.setExpenseAmount30d(expense30d);
+        stats.setUsageCount30d(usage30d);
+        return stats;
     }
 
     @Override

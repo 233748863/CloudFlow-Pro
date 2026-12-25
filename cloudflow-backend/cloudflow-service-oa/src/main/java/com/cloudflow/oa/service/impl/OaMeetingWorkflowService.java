@@ -1,5 +1,7 @@
 package com.cloudflow.oa.service.impl;
 
+import com.cloudflow.oa.service.OaWorkflowBridgeService;
+
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.event.core.BusinessEventEnvelope;
@@ -29,7 +31,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class OaMeetingWorkflowService {
     private final OaMeetingAccess access;
     private final OaMeetingMapper meetings;
-    private final OaApprovalOutboxService approvals;
+    private final OaWorkflowBridgeService approvals;
     private final OaMeetingReminderService reminders;
     private final OutboxPublisher publisher;
     private final IOaTraceEventService trace;
@@ -65,7 +67,7 @@ public class OaMeetingWorkflowService {
         OaRecordSupport.same(OaMeetingBookingService.BUSINESS_TYPE, result.getBusinessType(), "审批业务类型不一致");
         OaRecordSupport.same(approved ? "APPROVED" : "REJECTED", result.getApprovalResult(), "审批结果类型不一致");
         locked(result.getBusinessId(), event -> {
-            if (!pending(event) || !OaApprovalOutboxService.matches(event.getInstanceId(), result)) return;
+            if (!pending(event) || !approvals.matches(event.getInstanceId(), result)) return;
             OaApprovalRequest submission = approvals.snapshot(result);
             verifySubmission(event, submission);
             verifyToken(submission, result.getVariables() == null ? null : result.getVariables().get("oaRequestToken"));
@@ -102,7 +104,7 @@ public class OaMeetingWorkflowService {
             snapshotKey.setTenantId(result.tenantId()); snapshotKey.setBusinessType(result.businessType());
             snapshotKey.setBusinessId(result.businessId()); snapshotKey.setProcessInstanceId(result.processInstanceId());
             snapshotKey.setVariables(java.util.Map.of("oaRequestToken", OaRecordSupport.require(result.oaRequestToken(), "审批令牌缺失")));
-            if (!OaApprovalOutboxService.matches(event.getInstanceId(), snapshotKey)) return;
+            if (!approvals.matches(event.getInstanceId(), snapshotKey)) return;
             OaApprovalRequest submission = approvals.snapshot(snapshotKey);
             verifySubmission(event, submission); verifyToken(submission, result.oaRequestToken());
             event.setStatus("CANCELLED"); event.setApprovalStatus("CANCELLED");
@@ -116,7 +118,7 @@ public class OaMeetingWorkflowService {
     @Audit(name = "登记旧会议审批作废请求", highRisk = true)
     public void withdraw(SysScheduleEvent event, String reason) {
         OaMeetingAccess.transaction();
-        if ("PENDING".equals(event.getApprovalStatus()) && event.getInstanceId() != null && !event.getInstanceId().startsWith("F:")) {
+        if ("PENDING".equals(event.getApprovalStatus()) && event.getInstanceId() != null && !OaWorkflowBridgeServiceImpl.isReservationToken(event.getInstanceId())) {
             queueInvalidation(event, event.getInstanceId(), reason);
         }
     }

@@ -3,7 +3,7 @@ package com.cloudflow.oa.service;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.cloudflow.oa.domain.VehicleFuelLog;
-import com.cloudflow.oa.domain.vo.DynamicMapVO;
+import com.cloudflow.oa.domain.vo.VehicleFuelStatsVO;
 
 import java.util.List;
 
@@ -21,5 +21,5 @@ public interface IVehicleFuelLogService extends IService<VehicleFuelLog> {
 
     boolean updateFuelLog(VehicleFuelLog log);
 
-    DynamicMapVO statsByVehicle(Long vehicleId, Integer recentDays);
+    VehicleFuelStatsVO statsByVehicle(Long vehicleId, Integer recentDays);
 }

@@ -28,4 +28,22 @@
         ORDER BY create_time DESC
     </select>
 
+    <select id="countReservationConflict" resultType="long">
+        SELECT COUNT(*)
+        FROM oa_seal_application
+        WHERE seal_id = #{sealId}
+          AND deleted = '0'
+        <if test="currentId != null">
+          AND id &lt;&gt; #{currentId}
+        </if>
+        <if test="statuses != null and !statuses.isEmpty()">
+          AND status IN
+          <foreach collection="statuses" item="st" open="(" separator="," close=")">
+              #{st}
+          </foreach>
+        </if>
+          AND (expected_borrow_time IS NULL OR expected_borrow_time &lt; #{expectedReturnTime})
+          AND expected_return_time &gt; #{expectedBorrowTime}
+    </select>
+
 </mapper>

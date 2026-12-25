@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.oa.mapper.MeetingRoomMapper">
+
+    <sql id="Base_Column_List">
+        room_id, tenant_id, name, capacity, location, equipment, equipment_tags, open_time, close_time, bookable_weekdays, holiday_calendar_id, holiday_bookable_flag, min_booking_minutes, max_booking_minutes, advance_booking_days, need_approval_flag, approver_id, buffer_minutes, photo_file_id, status, create_by, create_time, update_by, update_time, deleted, version
+    </sql>
+
+</mapper>

@@ -10,7 +10,6 @@ import com.cloudflow.oa.domain.dto.TimelineDiffDTO;
 import com.cloudflow.oa.mapper.OaTraceEventMapper;
 import com.cloudflow.oa.service.IOaTraceEventService;
 import com.cloudflow.oa.util.OaBorrowConstants;
-import com.cloudflow.common.audit.annotation.Audit;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -80,33 +79,18 @@ public class OaTraceEventServiceImpl extends ServiceImpl<OaTraceEventMapper, OaT
 
     @Override
     public List<OaTraceEvent> listByBusiness(String businessType, Long businessId) {
-        return list(new LambdaQueryWrapper<OaTraceEvent>()
-                .eq(OaTraceEvent::getBusinessType, businessType)
-                .eq(OaTraceEvent::getBusinessId, businessId)
-                .orderByAsc(OaTraceEvent::getEventTime)
-                .orderByAsc(OaTraceEvent::getId));
+        return baseMapper.selectListByBusinessAsc(businessType, businessId);
     }
 
     @Override
     public List<OaTraceEvent> listByRelated(String relatedType, Long relatedId) {
-        return list(new LambdaQueryWrapper<OaTraceEvent>()
-                .eq(OaTraceEvent::getRelatedType, relatedType)
-                .eq(OaTraceEvent::getRelatedId, relatedId)
-                .orderByAsc(OaTraceEvent::getEventTime)
-                .orderByAsc(OaTraceEvent::getId));
+        return baseMapper.selectListByRelatedAsc(relatedType, relatedId);
     }
 
     @Override
     public List<OaTraceEvent> listByFilter(String businessType, Long businessId, String relatedType, Long relatedId, Integer limit) {
         int safeLimit = normalizeLimit(limit);
-        LambdaQueryWrapper<OaTraceEvent> wrapper = new LambdaQueryWrapper<OaTraceEvent>()
-                .eq(StringUtils.hasText(businessType), OaTraceEvent::getBusinessType, businessType)
-                .eq(businessId != null, OaTraceEvent::getBusinessId, businessId)
-                .eq(StringUtils.hasText(relatedType), OaTraceEvent::getRelatedType, relatedType)
-                .eq(relatedId != null, OaTraceEvent::getRelatedId, relatedId)
-                .orderByAsc(OaTraceEvent::getEventTime)
-                .orderByAsc(OaTraceEvent::getId);
-        return page(new Page<>(1, safeLimit, false), wrapper).getRecords();
+        return baseMapper.selectListByFilterAsc(businessType, businessId, relatedType, relatedId, safeLimit);
     }
 
     @Override
@@ -141,15 +125,8 @@ public class OaTraceEventServiceImpl extends ServiceImpl<OaTraceEventMapper, OaT
         if (current == null) {
             return null;
         }
-        OaTraceEvent previous = page(new Page<>(1, 1, false), new LambdaQueryWrapper<OaTraceEvent>()
-                .eq(OaTraceEvent::getBusinessType, current.getBusinessType())
-                .eq(OaTraceEvent::getBusinessId, current.getBusinessId())
-                .and(wrapper -> wrapper.lt(OaTraceEvent::getEventTime, current.getEventTime())
-                        .or(inner -> inner.eq(OaTraceEvent::getEventTime, current.getEventTime())
-                                .lt(OaTraceEvent::getId, current.getId())))
-                .orderByDesc(OaTraceEvent::getEventTime)
-                .orderByDesc(OaTraceEvent::getId))
-                .getRecords().stream().findFirst().orElse(null);
+        OaTraceEvent previous = baseMapper.selectPreviousEvent(
+                current.getBusinessType(), current.getBusinessId(), current.getEventTime(), current.getId());
         TimelineDiffDTO dto = new TimelineDiffDTO();
         dto.setEventId(current.getId());
         dto.setBusinessType(current.getBusinessType());

@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import java.util.Map;
 import java.util.Set;
 
-@RestControllerAdvice(assignableTypes = RfqController.class)
+@RestControllerAdvice(assignableTypes = ProcurementController.class)
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class RfqExceptionHandler {
     private static final Logger LOG = LoggerFactory.getLogger(RfqExceptionHandler.class);

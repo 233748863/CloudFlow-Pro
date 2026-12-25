@@ -29,10 +29,7 @@ public class OaEmployeeAssetRecoveryService {
             throw new IllegalArgumentException("员工与资产保管账号的关联未核实");
         }
         Long userId = employee.getUserId();
-        List<SysAsset> records = assets.selectList(new LambdaQueryWrapper<SysAsset>()
-                .eq(SysAsset::getTenantId, tenantId).eq(SysAsset::getDeleted, 0)
-                .and(query -> query.eq(SysAsset::getCustodianId, userId).or().eq(SysAsset::getOwnerId, userId))
-                .orderByAsc(SysAsset::getAssetId));
+        List<SysAsset> records = assets.selectOutstandingByUser(tenantId, userId);
         List<OaEmployeeAssetRecovery.Asset> result = records.stream().map(asset -> new OaEmployeeAssetRecovery.Asset(
                 asset.getAssetId(), asset.getAssetCode(), asset.getName(), asset.getModel(), asset.getStatus(), asset.getLocation(),
                 asset.getVersion(), asset.getCustodianId(), asset.getOwnerId(), asset.getCustodianId() == null || asset.getOwnerId() == null

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.oa.mapper.OaAssetStocktakeItemMapper">
+
+    <sql id="Base_Column_List">
+        item_id, tenant_id, stocktake_id, asset_id, asset_code, asset_name,
+        expected_location, actual_location, expected_custodian_id, actual_custodian_id,
+        check_result, checked_by, checked_time, movement_id, remark,
+        deleted, create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectByStocktakeId" resultType="com.cloudflow.oa.domain.OaAssetStocktakeItem">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_asset_stocktake_item
+        WHERE tenant_id = #{tenantId}
+          AND stocktake_id = #{stocktakeId}
+          AND deleted = 0
+        ORDER BY item_id ASC
+    </select>
+</mapper>

@@ -3,7 +3,7 @@ package com.cloudflow.oa.service;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.cloudflow.oa.domain.BizExpenseClaim;
-import com.cloudflow.oa.domain.vo.DynamicMapVO;
+import com.cloudflow.oa.domain.vo.MonthlyAmountStatVO;
 
 import java.util.List;
 
@@ -65,10 +65,10 @@ public interface IExpenseClaimService extends IService<BizExpenseClaim> {
     /**
      * 按部门统计月度报销费用
      */
-    List<DynamicMapVO> getMonthlyExpenseByDept(String month);
+    List<MonthlyAmountStatVO> getMonthlyExpenseByDept(String month);
 
     /**
      * 按类别统计月度报销费用
      */
-    List<DynamicMapVO> getMonthlyExpenseByCategory(String month);
+    List<MonthlyAmountStatVO> getMonthlyExpenseByCategory(String month);
 }

@@ -90,7 +90,7 @@ public class Visitor implements Serializable {
     /** 工作流实例ID */
     private String processInstanceId;
 
-    /** 状态(PENDING/APPROVING/APPROVAL_FAILED/REJECTED/CONFIRMED/ARRIVED/COMPLETED/CANCELLED) */
+    /** 状态(PENDING/APPROVING/REJECTED/CONFIRMED/ARRIVED/COMPLETED/CANCELLED) */
     private String status;
 
     /** 备注 */

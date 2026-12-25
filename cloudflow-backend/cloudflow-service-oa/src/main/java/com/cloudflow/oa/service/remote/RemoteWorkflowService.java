@@ -59,4 +59,12 @@ public interface RemoteWorkflowService {
 
     @GetMapping("/wf/tasks/groups")
     R<Map<String, Object>> getTaskGroups(@RequestParam(value = "userId", required = false) Long userId);
+
+    @GetMapping("/inner/workflow/workplace/pending")
+    R<com.cloudflow.oa.domain.vo.workplace.RemoteWorkflowPendingVO> getWorkplacePending(
+        @RequestHeader("X-Inner-Call") String innerCall,
+        @RequestHeader("X-From-Service") String fromService,
+        @RequestParam(value = "userId", required = false) Long userId,
+        @RequestParam(value = "limit", defaultValue = "5") int limit
+    );
 }

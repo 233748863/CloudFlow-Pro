@@ -9,6 +9,8 @@ public class ConsumableQuery {
     private Integer pageNum = 1;
     private Integer pageSize = 10;
     private String keyword;
+    private String name;
+    private String model;
     private Long consumableId;
     private Long categoryId;
     private String transactionType;

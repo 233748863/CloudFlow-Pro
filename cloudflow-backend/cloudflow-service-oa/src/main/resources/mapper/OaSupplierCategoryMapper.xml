@@ -6,4 +6,12 @@
         WHERE category_id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
         FOR UPDATE
     </select>
+
+    <select id="countActiveChildren" resultType="long">
+        SELECT COUNT(*)
+        FROM oa_supplier_category
+        WHERE tenant_id = #{tenantId}
+          AND parent_id = #{parentId}
+          AND deleted = 0
+    </select>
 </mapper>

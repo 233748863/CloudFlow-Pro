@@ -29,9 +29,6 @@
                     OR item.returned_amount &lt;&gt; COALESCE((SELECT SUM(ledger.amount) FROM oa_consumable_ledger ledger
                         WHERE ledger.tenant_id = item.tenant_id AND ledger.source_biz_type = 'CONSUMABLE_REQUEST'
                             AND ledger.source_item_id = item.item_id AND ledger.transaction_type = 'RETURN'), 0.00)))
-          + (SELECT COUNT(*) FROM oa_asset_log history WHERE history.tenant_id = #{tenantId} AND history.ref_type = '2'
-                AND history.ref_id = #{id} AND history.quantity_change &lt;&gt; 0
-                AND NOT EXISTS(SELECT 1 FROM oa_consumable_ledger ledger WHERE ledger.tenant_id = history.tenant_id AND ledger.asset_log_id = history.log_id))
           + (SELECT COUNT(*) FROM biz_purchase_receipt receipt WHERE receipt.tenant_id = #{tenantId} AND receipt.consumable_id = #{id}
                 AND NOT EXISTS(SELECT 1 FROM oa_consumable_ledger ledger WHERE ledger.tenant_id = receipt.tenant_id
                     AND ledger.source_biz_type = 'PURCHASE_RECEIPT' AND ledger.source_biz_id = receipt.id AND ledger.reversal_of_ledger_id IS NULL))

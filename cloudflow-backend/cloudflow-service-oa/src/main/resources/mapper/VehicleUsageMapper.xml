@@ -3,7 +3,12 @@
 <mapper namespace="com.cloudflow.oa.mapper.VehicleUsageMapper">
 
     <sql id="usageBaseColumns">
-        u.*,
+        u.usage_id, u.tenant_id, u.vehicle_id, u.applicant_id, u.driver_id, u.driver_mode,
+        u.start_time, u.end_time, u.destination, u.return_location, u.is_round_trip,
+        u.reason, u.passenger_count, u.passengers, u.start_mileage, u.end_mileage,
+        u.actual_start_time, u.actual_end_time, u.dispatch_time, u.dispatch_remark,
+        u.return_remark, u.attachment_url, u.status, u.process_instance_id,
+        u.deleted, u.version, u.create_by, u.create_time, u.update_by, u.update_time,
         v.license_plate AS vehicle_plate,
         app.dept_id AS dept_id,
         COALESCE(app.nick_name, app.user_name) AS applicant_name,
@@ -76,7 +81,7 @@
         <include refid="usageFromClause"/>
         WHERE u.vehicle_id = #{vehicleId}
           AND u.deleted = '0'
-          AND u.status = '3'
+          AND u.status = 'IN_USE'
         ORDER BY COALESCE(u.dispatch_time, u.actual_start_time, u.start_time) DESC, u.usage_id DESC
         LIMIT 1
     </select>
@@ -87,8 +92,8 @@
         <include refid="usageFromClause"/>
         WHERE u.vehicle_id = #{vehicleId}
           AND u.deleted = '0'
-          AND u.status IN ('0','1')
-          AND u.start_time >= NOW()
+          AND u.status IN ('APPROVING', 'APPROVED')
+          AND u.start_time &gt;= NOW()
         ORDER BY u.start_time ASC, u.usage_id ASC
         LIMIT 1
     </select>
@@ -100,7 +105,7 @@
         WHERE u.vehicle_id = #{vehicleId}
           AND u.deleted = '0'
         ORDER BY u.create_time DESC, u.usage_id DESC
-        LIMIT ${limit}
+        LIMIT #{limit}
     </select>
 
     <select id="selectSchedule" resultType="com.cloudflow.oa.domain.vo.VehicleScheduleItemVO">
@@ -110,8 +115,8 @@
             v.license_plate AS vehicle_plate,
             u.status,
             CASE
-                WHEN u.status = '3' THEN '3'
-                WHEN u.status IN ('0','1') THEN '2'
+                WHEN u.status = 'IN_USE' THEN '3'
+                WHEN u.status IN ('APPROVING', 'APPROVED') THEN '2'
                 ELSE u.status
             END AS runtime_status,
             COALESCE(app.nick_name, app.user_name) AS applicant_name,
@@ -137,4 +142,31 @@
           </if>
         ORDER BY u.start_time ASC, u.usage_id ASC
     </select>
+
+    <select id="countConflictingUsages" resultType="long">
+        SELECT COUNT(1)
+        FROM oa_vehicle_usage
+        WHERE vehicle_id = #{vehicleId}
+          AND deleted = '0'
+          AND status IN ('APPROVING', 'APPROVED', 'IN_USE')
+          AND start_time &lt; #{endTime}
+          AND end_time &gt; #{startTime}
+    </select>
+
+    <update id="bindProcessInstance">
+        UPDATE oa_vehicle_usage
+        SET process_instance_id = #{instanceId},
+            update_time = NOW()
+        WHERE usage_id = #{usageId}
+          AND process_instance_id = #{reservation}
+    </update>
+
+    <update id="updateStatusByInstance">
+        UPDATE oa_vehicle_usage
+        SET status = #{status},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE usage_id = #{usageId}
+          AND process_instance_id = #{instanceId}
+    </update>
 </mapper>

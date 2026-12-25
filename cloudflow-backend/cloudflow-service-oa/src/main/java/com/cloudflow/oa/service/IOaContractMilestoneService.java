@@ -3,7 +3,7 @@ package com.cloudflow.oa.service;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.oa.domain.OaContractMilestone;
 import com.cloudflow.oa.domain.OaContractPaymentSchedule;
-import com.cloudflow.oa.domain.vo.DynamicMapVO;
+import com.cloudflow.oa.domain.vo.ContractOverdueRiskVO;
 
 import java.util.List;
 
@@ -48,5 +48,5 @@ public interface IOaContractMilestoneService {
      * - id: milestone:{milestoneId} 或 payment:{paymentId}
      * - title, description, level (HIGH/MEDIUM), businessType=CONTRACT_MILESTONE/CONTRACT_PAYMENT, businessId=contractId
      */
-    List<DynamicMapVO> loadOverdueRiskItems(int limit);
+    List<ContractOverdueRiskVO> loadOverdueRiskItems(int limit);
 }

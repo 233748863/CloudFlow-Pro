@@ -1,42 +1,45 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
+import com.cloudflow.common.core.exception.ServiceException;
 import com.cloudflow.common.datascope.DataScopeUtils;
-import com.cloudflow.common.event.core.BusinessEventEnvelope;
-import com.cloudflow.common.event.outbox.OutboxPublisher;
+import com.cloudflow.common.redis.lock.DistributedLock;
 import com.cloudflow.oa.constant.OaBusinessTypes;
 import com.cloudflow.oa.domain.BizPaymentRequest;
-import com.cloudflow.oa.domain.BizPurchaseRequest;
-import com.cloudflow.oa.domain.vo.DynamicMapVO;
-import com.cloudflow.oa.event.PaymentRequestSubmittedEvent;
+import com.cloudflow.oa.domain.vo.MonthlyAmountStatVO;
 import com.cloudflow.oa.mapper.BizPaymentRequestMapper;
 import com.cloudflow.oa.mapper.BizPurchaseRequestMapper;
 import com.cloudflow.oa.service.IOaBudgetService;
 import com.cloudflow.oa.service.IPaymentRequestService;
+import com.cloudflow.oa.service.OaHrPaymentService;
+import com.cloudflow.oa.service.OaWorkflowBridgeService;
 import com.cloudflow.oa.service.PaymentSourceGuard;
 import com.cloudflow.oa.util.OaAttachmentUrlUtils;
-import com.cloudflow.common.redis.lock.DistributedLock;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
- * 浠樻鐢宠Service瀹炵幇绫? */
+ * 付款申请 Service 实现类
+ */
 @Slf4j
 @Service
-public class PaymentRequestServiceImpl extends ServiceImpl<BizPaymentRequestMapper, BizPaymentRequest> 
+public class PaymentRequestServiceImpl extends ServiceImpl<BizPaymentRequestMapper, BizPaymentRequest>
         implements IPaymentRequestService {
 
     @Autowired
@@ -46,13 +49,10 @@ public class PaymentRequestServiceImpl extends ServiceImpl<BizPaymentRequestMapp
     private IOaBudgetService oaBudgetService;
 
     @Autowired
-    private OutboxPublisher outboxPublisher;
+    private OaWorkflowBridgeService oaWorkflowBridgeService;
 
     @Autowired
-    private ObjectMapper objectMapper;
-
-    @Autowired
-    private com.cloudflow.oa.service.OaHrPaymentService hrPayments;
+    private OaHrPaymentService hrPayments;
 
     @Override
     public Page<BizPaymentRequest> queryPage(Integer pageNum, Integer pageSize, String status, String paymentType, Long userId) {
@@ -64,11 +64,11 @@ public class PaymentRequestServiceImpl extends ServiceImpl<BizPaymentRequestMapp
     public BizPaymentRequest getAccessiblePayment(Long id) {
         Long tenantId = UserContext.getTenantId();
         if (id == null || tenantId == null) {
-            throw new com.cloudflow.common.core.exception.ServiceException("付款申请不存在或无权访问", 403);
+            throw new ServiceException("付款申请不存在或无权访问", 403);
         }
         BizPaymentRequest payment = baseMapper.selectByIdWithDataScope(id, tenantId, DataScopeUtils.listScope());
         if (payment == null || !tenantId.equals(payment.getTenantId()) || !Integer.valueOf(0).equals(payment.getDeleted())) {
-            throw new com.cloudflow.common.core.exception.ServiceException("付款申请不存在或无权访问", 403);
+            throw new ServiceException("付款申请不存在或无权访问", 403);
         }
         return payment;
     }
@@ -87,7 +87,7 @@ public class PaymentRequestServiceImpl extends ServiceImpl<BizPaymentRequestMapp
     }
 
     @Override
-    @Audit(name = "鍒涘缓浠樻鐢宠", spel = "#payment", diff = true, highRisk = true)
+    @Audit(name = "创建付款申请", spel = "#payment", diff = true, highRisk = true)
     public boolean createPayment(BizPaymentRequest payment) {
         PaymentSourceGuard.ordinary(payment);
         PaymentSourceGuard.amount(payment.getAmount());
@@ -96,10 +96,12 @@ public class PaymentRequestServiceImpl extends ServiceImpl<BizPaymentRequestMapp
     }
 
     @Override
-    @Audit(name = "鏇存柊浠樻鐢宠", spel = "#payment", oldVal = "@paymentRequestServiceImpl.getById(#payment.id)", diff = true, highRisk = true)
+    @Audit(name = "更新付款申请", spel = "#payment", oldVal = "@paymentRequestServiceImpl.getById(#payment.id)", diff = true, highRisk = true)
     public boolean updatePayment(BizPaymentRequest payment) {
         PaymentSourceGuard.ordinary(payment);
-        if (payment.getAmount() != null) PaymentSourceGuard.amount(payment.getAmount());
+        if (payment.getAmount() != null) {
+            PaymentSourceGuard.amount(payment.getAmount());
+        }
         normalizePaymentAttachment(payment);
         return updateById(payment);
     }
@@ -107,27 +109,85 @@ public class PaymentRequestServiceImpl extends ServiceImpl<BizPaymentRequestMapp
     @Override
     public boolean updateById(BizPaymentRequest payment) {
         PaymentSourceGuard.ordinary(payment);
-        if (payment.getId() == null) throw new IllegalArgumentException("缺少付款申请编号");
+        if (payment.getId() == null) {
+            throw new IllegalArgumentException("缺少付款申请编号");
+        }
         BizPaymentRequest existing = getById(payment.getId());
-        if (existing == null) return false;
+        if (existing == null) {
+            return false;
+        }
         PaymentSourceGuard.ordinary(existing);
         return baseMapper.update(payment, new LambdaUpdateWrapper<BizPaymentRequest>()
                 .eq(BizPaymentRequest::getId, payment.getId())
-                .isNull(BizPaymentRequest::getSourceBizType).isNull(BizPaymentRequest::getSourceBizId)) == 1;
+                .isNull(BizPaymentRequest::getSourceBizType)
+                .isNull(BizPaymentRequest::getSourceBizId)) == 1;
     }
 
     @Override
-    @Audit(name = "鎻愪氦浠樻鐢宠", spel = "#id", oldVal = "@paymentRequestServiceImpl.getById(#id)", diff = true, highRisk = true)
+    @Audit(name = "删除付款申请", spel = "#ids", highRisk = true)
     @Transactional(rollbackFor = Exception.class)
-    // M1-5: 闃插苟鍙戝啿绐?    @DistributedLock(key = "'payment:' + #id + ':submit'")
+    public boolean removePayments(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return false;
+        }
+        Long tenantId = requireTenantId();
+        String operator = UserContext.getUserName();
+        LocalDateTime now = LocalDateTime.now();
+        boolean admin = isAdmin();
+        for (Long id : ids) {
+            if (id == null) {
+                continue;
+            }
+            BizPaymentRequest existing = baseMapper.selectForUpdate(id, tenantId);
+            if (existing == null || !tenantId.equals(existing.getTenantId()) || !Integer.valueOf(0).equals(existing.getDeleted())) {
+                throw new ServiceException("付款申请不存在或无权访问", 403);
+            }
+            PaymentSourceGuard.ordinary(existing);
+            if (!admin) {
+                DataScopeUtils.assertOwnership(existing, BizPaymentRequest::getUserId, "付款申请");
+            }
+            if (!Set.of("DRAFT", "REJECTED").contains(existing.getStatus())) {
+                throw new IllegalArgumentException("只有草稿或已驳回状态的付款申请可以删除");
+            }
+            int updated = baseMapper.softDeleteByTenantAndStatus(id, tenantId, operator, now);
+            if (updated <= 0) {
+                throw new IllegalStateException("付款申请删除失败: " + id);
+            }
+            if (StringUtils.hasText(existing.getBudgetSubjectCode())
+                    && existing.getAmount() != null
+                    && existing.getAmount().signum() > 0) {
+                oaBudgetService.releaseBudget(
+                        OaBusinessTypes.PAYMENT_REQUEST,
+                        existing.getId(),
+                        existing.getPaymentNo(),
+                        existing.getDeptId(),
+                        existing.getDeptName(),
+                        existing.getProjectId(),
+                        existing.getProjectName(),
+                        existing.getBudgetSubjectCode(),
+                        existing.getBudgetSubjectName(),
+                        existing.getAmount(),
+                        "删除付款申请释放预算");
+            }
+        }
+        return true;
+    }
+
+    @Override
+    @Audit(name = "提交付款申请", spel = "#id", oldVal = "@paymentRequestServiceImpl.getById(#id)", diff = true, highRisk = true)
+    @Transactional(rollbackFor = Exception.class)
+    @DistributedLock(key = "'payment:' + #id + ':submit'")
     public boolean submitPayment(Long id) {
         BizPaymentRequest payment = getById(id);
         if (payment == null) {
             return false;
         }
+        PaymentSourceGuard.ordinary(payment);
+        if (!Set.of("DRAFT", "REJECTED").contains(payment.getStatus())) {
+            throw new IllegalArgumentException("只有草稿或已驳回状态的付款申请可以提交");
+        }
         normalizePaymentAttachment(payment);
-        
-        // 琛ュ伩閫昏緫锛氬巻鍙叉暟鎹彲鑳界己灏戠敤鎴蜂俊鎭紝浠庡綋鍓嶇櫥褰曚笂涓嬫枃琛ュ厖
+
         if (!StringUtils.hasText(payment.getDeptName())) {
             payment.setDeptName(UserContext.getDeptName());
         }
@@ -141,42 +201,53 @@ public class PaymentRequestServiceImpl extends ServiceImpl<BizPaymentRequestMapp
             payment.setUserId(UserContext.getUserId());
         }
         reserveBudget(payment);
-        
-        // update status before workflow start
-        payment.setStatus("PENDING");
-        updatePurchasePaymentStatus(payment.getId(), "PENDING");
+
+        Map<String, Object> variables = new HashMap<>();
+        variables.put("paymentId", payment.getId());
+        variables.put("paymentNo", payment.getPaymentNo());
+        variables.put("amount", payment.getAmount());
+        variables.put("userId", payment.getUserId());
+        variables.put("userName", payment.getUserName());
+        variables.put("paymentType", payment.getPaymentType());
+        variables.put("payeeName", payment.getPayeeName());
+        variables.put("payeeAccount", payment.getPayeeAccount());
+        variables.put("payeeBank", payment.getPayeeBank());
+        variables.put("reason", payment.getReason());
+        variables.put("deptName", payment.getDeptName());
+
+        String reservation = oaWorkflowBridgeService.submitApproval(
+                OaBusinessTypes.PAYMENT_REQUEST,
+                payment.getId(),
+                payment.getPaymentNo(),
+                "payment_request",
+                variables);
+
+        payment.setStatus("APPROVING");
+        payment.setInstanceId(reservation);
+        payment.setUpdateBy(UserContext.getUserName());
+        payment.setUpdateTime(LocalDateTime.now());
+        updatePurchasePaymentStatus(payment.getId(), "APPROVING");
         boolean updated = updateById(payment);
-        if (updated) {
-            PaymentRequestSubmittedEvent event = new PaymentRequestSubmittedEvent();
-            event.setPaymentId(payment.getId());
-            event.setPaymentNo(payment.getPaymentNo());
-            event.setUserId(payment.getUserId());
-            event.setUserName(payment.getUserName());
-            event.setDeptName(payment.getDeptName());
-            event.setAmount(payment.getAmount());
-            event.setPaymentType(payment.getPaymentType());
-            event.setPayeeName(payment.getPayeeName());
-            event.setPayeeAccount(payment.getPayeeAccount());
-            event.setPayeeBank(payment.getPayeeBank());
-            event.setReason(payment.getReason());
-            event.setSubmittedAt(LocalDateTime.now());
-            publishPaymentSubmittedEvent(payment, event);
+        if (!updated) {
+            throw new IllegalStateException("付款申请提交失败，记录可能已被修改: " + id);
         }
-        return updated;
+        return true;
     }
 
     @Override
-    @Audit(name = "纭浠樻", spel = "#id", oldVal = "@paymentRequestServiceImpl.getById(#id)", diff = true, highRisk = true)
+    @Audit(name = "确认付款", spel = "#id", oldVal = "@paymentRequestServiceImpl.getById(#id)", diff = true, highRisk = true)
     @Transactional(rollbackFor = Exception.class)
-    // M1-5: 闃插苟鍙戝啿绐?    @DistributedLock(key = "'payment:' + #id + ':confirm'", waitMs = 500, leaseMs = 15000)
+    @DistributedLock(key = "'payment:' + #id + ':confirm'", waitMs = 500, leaseMs = 15000)
     public boolean confirmPaid(Long id) {
         BizPaymentRequest payment = getById(id);
-        if (payment != null && payment.getSourceBizType() != null) return hrPayments.confirmPaid(id);
+        if (payment != null && payment.getSourceBizType() != null) {
+            return hrPayments.confirmPaid(id);
+        }
         if (payment == null || !Integer.valueOf(0).equals(payment.getDeleted())) {
-            throw new IllegalArgumentException("payment request does not exist");
+            throw new IllegalArgumentException("付款申请不存在");
         }
         if (!"APPROVED".equals(payment.getStatus())) {
-            throw new IllegalArgumentException("payment request must be approved before confirmation");
+            throw new IllegalArgumentException("只有审批通过的付款申请才能确认付款");
         }
         payment.setStatus("PAID");
         payment.setUpdateBy(UserContext.getUserName());
@@ -195,44 +266,35 @@ public class PaymentRequestServiceImpl extends ServiceImpl<BizPaymentRequestMapp
                     payment.getBudgetSubjectCode(),
                     payment.getBudgetSubjectName(),
                     payment.getAmount(),
-                    "浠樻纭鏍搁攢棰勭畻"
+                    "付款确认核销预算"
             );
         }
         return updated;
     }
 
     @Override
-    public List<DynamicMapVO> getMonthlyPaymentByDept(String month) {
-        return baseMapper.selectMonthlyPaymentByDept(month).stream().map(DynamicMapVO::from).toList();
-    }
-    
-    /**
-     * 浠庡伐浣滄祦鍚姩缁撴灉涓彁鍙栨祦绋嬪疄渚婭D
-     * 
-     * @param data 宸ヤ綔娴佽繑鍥炵殑鏁版嵁
-     * @return 娴佺▼瀹炰緥ID锛屾彁鍙栧け璐ヨ繑鍥瀗ull
-     */
-    private void publishPaymentSubmittedEvent(BizPaymentRequest payment, PaymentRequestSubmittedEvent event) {
-        try {
-            BusinessEventEnvelope envelope = BusinessEventEnvelope.builder()
-                    .eventType("PAYMENT_REQUEST_SUBMITTED")
-                    .sourceModule("cloudflow-oa")
-                    .sourceId(payment.getId())
-                    .tenantId(payment.getTenantId())
-                    .payload(objectMapper.writeValueAsString(event))
-                    .build();
-            outboxPublisher.publish(envelope);
-        } catch (Exception e) {
-            log.warn("付款申请提交事件发布失败, paymentId={}, error={}", payment.getId(), e.getMessage());
-        }
+    public List<MonthlyAmountStatVO> getMonthlyPaymentByDept(String month) {
+        return baseMapper.selectMonthlyPaymentByDept(month).stream()
+                .map(row -> {
+                    Object deptVal = row.get("dept_name");
+                    Object totalVal = row.get("total_amount");
+                    Object countVal = row.get("payment_count");
+                    String deptName = deptVal == null ? null : String.valueOf(deptVal);
+                    BigDecimal totalAmount = totalVal == null ? BigDecimal.ZERO
+                            : (totalVal instanceof BigDecimal bd ? bd : new BigDecimal(String.valueOf(totalVal)));
+                    Integer paymentCount = countVal == null ? 0
+                            : (countVal instanceof Number num ? num.intValue() : Integer.valueOf(String.valueOf(countVal)));
+                    return MonthlyAmountStatVO.ofPaymentByDept(deptName, totalAmount, paymentCount);
+                })
+                .toList();
     }
 
     private void normalizePaymentAttachment(BizPaymentRequest payment) {
         if (payment == null) {
-            throw new IllegalArgumentException("浠樻鐢宠涓嶈兘涓虹┖");
+            throw new IllegalArgumentException("付款申请不能为空");
         }
         payment.setAttachmentUrl(
-                OaAttachmentUrlUtils.normalizeMultiAttachmentUrls(payment.getAttachmentUrl(), "浠樻鐢宠闄勪欢")
+                OaAttachmentUrlUtils.normalizeMultiAttachmentUrls(payment.getAttachmentUrl(), "付款申请附件")
         );
     }
 
@@ -240,13 +302,11 @@ public class PaymentRequestServiceImpl extends ServiceImpl<BizPaymentRequestMapp
         if (paymentRequestId == null || !StringUtils.hasText(paymentStatus)) {
             return;
         }
-        LambdaUpdateWrapper<BizPurchaseRequest> wrapper = new LambdaUpdateWrapper<>();
-        wrapper.eq(BizPurchaseRequest::getPaymentRequestId, paymentRequestId)
-                .eq(BizPurchaseRequest::getDeleted, "0")
-                .set(BizPurchaseRequest::getPaymentStatus, paymentStatus)
-                .set(BizPurchaseRequest::getUpdateBy, UserContext.getUserName())
-                .set(BizPurchaseRequest::getUpdateTime, LocalDateTime.now());
-        purchaseRequestMapper.update(null, wrapper);
+        purchaseRequestMapper.updatePaymentStatusByPaymentRequestId(
+                paymentRequestId,
+                paymentStatus,
+                UserContext.getUserName(),
+                LocalDateTime.now());
     }
 
     private void reserveBudget(BizPaymentRequest payment) {
@@ -261,7 +321,21 @@ public class PaymentRequestServiceImpl extends ServiceImpl<BizPaymentRequestMapp
                 payment.getBudgetSubjectCode(),
                 payment.getBudgetSubjectName(),
                 payment.getAmount(),
-                "浠樻鎻愪氦鍗犵敤棰勭畻"
+                "付款提交占用预算"
         );
+    }
+
+    private Long requireTenantId() {
+        Long tenantId = UserContext.getTenantId();
+        if (tenantId == null) {
+            throw new IllegalArgumentException("tenantId不能为空");
+        }
+        return tenantId;
+    }
+
+    private boolean isAdmin() {
+        return UserContext.getRoles() != null
+                && UserContext.getRoles().stream()
+                .anyMatch(role -> "admin".equalsIgnoreCase(role) || "super_admin".equalsIgnoreCase(role));
     }
 }

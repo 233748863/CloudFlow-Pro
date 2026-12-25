@@ -6,7 +6,7 @@
         FROM biz_expense_claim c
         JOIN biz_expense_item i ON i.claim_id = c.id AND i.tenant_id = c.tenant_id
         WHERE c.tenant_id = #{tenantId} AND c.user_id = #{userId}
-          AND c.deleted = 0 AND c.status IN ('PENDING', 'APPROVED', 'PAID')
+          AND c.deleted = 0 AND c.status IN ('PENDING', 'APPROVING', 'APPROVED', 'PAID')
           AND c.id != #{excludeClaimId}
           AND i.expense_date &gt;= #{from} AND i.expense_date &lt; #{until}
           AND i.expense_type IN

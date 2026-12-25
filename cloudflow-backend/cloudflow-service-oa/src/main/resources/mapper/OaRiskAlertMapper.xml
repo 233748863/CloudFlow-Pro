@@ -2,8 +2,15 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.oa.mapper.OaRiskAlertMapper">
 
+    <sql id="Base_Column_List">
+        id, tenant_id, business_type, business_id, risk_code, risk_name, risk_level,
+        risk_source, risk_status, owner_id, owner_name, detected_time, handled_time,
+        handler_id, handler_name, handle_remark, create_by, create_time, update_by, update_time
+    </sql>
+
     <select id="selectPageByDataScope" resultType="com.cloudflow.oa.domain.OaRiskAlert">
-        SELECT *
+        SELECT
+            <include refid="Base_Column_List"/>
         FROM oa_risk_alert
         <where>
             <if test="query != null">
@@ -26,11 +33,57 @@
                     AND risk_name LIKE CONCAT('%', #{query.riskName}, '%')
                 </if>
                 <if test="query.riskCode != null and query.riskCode != ''">
-                    AND risk_code LIKE CONCAT('%', #{query.riskCode}, '%')
+                    AND risk_code = #{query.riskCode}
                 </if>
             </if>
         </where>
         ORDER BY detected_time DESC, id DESC
     </select>
 
+    <select id="selectListByBusiness" resultType="com.cloudflow.oa.domain.OaRiskAlert">
+        SELECT
+            <include refid="Base_Column_List"/>
+        FROM oa_risk_alert
+        WHERE business_type = #{businessType}
+          AND business_id = #{businessId}
+        ORDER BY detected_time DESC, id DESC
+    </select>
+
+    <select id="countActiveByCode" resultType="long">
+        SELECT COUNT(1)
+        FROM oa_risk_alert
+        WHERE business_type = #{businessType}
+          AND business_id = #{businessId}
+          AND risk_code = #{riskCode}
+          AND risk_status IN ('OPEN', 'HANDLING')
+    </select>
+
+    <select id="selectLatestActiveByCode" resultType="com.cloudflow.oa.domain.OaRiskAlert">
+        SELECT
+            <include refid="Base_Column_List"/>
+        FROM oa_risk_alert
+        WHERE business_type = #{businessType}
+          AND business_id = #{businessId}
+          AND risk_code = #{riskCode}
+          AND risk_status IN ('OPEN', 'HANDLING')
+        ORDER BY detected_time DESC, id DESC
+        LIMIT 1
+    </select>
+
+    <select id="countActiveByBusinessType" resultType="long">
+        SELECT COUNT(1)
+        FROM oa_risk_alert
+        WHERE business_type = #{businessType}
+          AND risk_status IN ('OPEN', 'HANDLING')
+    </select>
+
+    <select id="selectRecentByBusiness" resultType="com.cloudflow.oa.domain.OaRiskAlert">
+        SELECT
+            <include refid="Base_Column_List"/>
+        FROM oa_risk_alert
+        WHERE business_type = #{businessType}
+          AND business_id = #{businessId}
+        ORDER BY detected_time DESC, id DESC
+        LIMIT #{limit}
+    </select>
 </mapper>

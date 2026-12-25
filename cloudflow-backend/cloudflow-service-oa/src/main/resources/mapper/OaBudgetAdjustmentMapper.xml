@@ -22,4 +22,24 @@
         ORDER BY a.update_time DESC
     </select>
 
+    <update id="bindInstance">
+        UPDATE oa_budget_adjustment
+        SET instance_id = #{instanceId},
+            update_by = 'workflow-engine',
+            update_time = #{updateTime}
+        WHERE adjustment_id = #{adjustmentId}
+          AND instance_id = #{reservation}
+          AND deleted = '0'
+    </update>
+
+    <update id="updateStatusByInstance">
+        UPDATE oa_budget_adjustment
+        SET status = #{status},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE adjustment_id = #{adjustmentId}
+          AND instance_id = #{instanceId}
+          AND deleted = '0'
+    </update>
+
 </mapper>

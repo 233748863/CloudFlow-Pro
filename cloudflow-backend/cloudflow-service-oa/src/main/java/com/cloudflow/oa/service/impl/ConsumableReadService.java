@@ -1,7 +1,6 @@
 package com.cloudflow.oa.service.impl;
 
 import cn.dev33.satoken.stp.StpUtil;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.common.datascope.DataScope;
@@ -10,17 +9,14 @@ import com.cloudflow.common.datascope.DataScopeUtils;
 import com.cloudflow.oa.domain.OaConsumableLedger;
 import com.cloudflow.oa.domain.OaConsumableRequest;
 import com.cloudflow.oa.domain.OaConsumableRequestItem;
-import com.cloudflow.oa.domain.SysAssetLog;
 import com.cloudflow.oa.domain.SysConsumable;
 import com.cloudflow.oa.domain.dto.ConsumableQuery;
 import com.cloudflow.oa.domain.vo.ConsumableResults;
 import com.cloudflow.oa.mapper.OaConsumableLedgerMapper;
-import com.cloudflow.oa.mapper.SysAssetLogMapper;
 import com.cloudflow.oa.mapper.SysConsumableMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -31,13 +27,12 @@ public class ConsumableReadService {
     private final ConsumableLedgerService ledgerService;
     private final OaConsumableLedgerMapper ledgers;
     private final SysConsumableMapper materials;
-    private final SysAssetLogMapper logs;
     private final DataScopeHandle dataScopeHandle;
 
-    public SysConsumable stock(Long id) { return maskStock(ledgerService.material(id)); }
+    public ConsumableResults.MaterialView stock(Long id) { return materialView(ledgerService.material(id)); }
 
-    public SysConsumable maskStock(SysConsumable source) {
-        SysConsumable view = new SysConsumable();
+    public ConsumableResults.MaterialView materialView(SysConsumable source) {
+        ConsumableResults.MaterialView view = new ConsumableResults.MaterialView();
         BeanUtils.copyProperties(source, view);
         if (!costAllowed()) {
             view.setAvgCost(null);
@@ -45,12 +40,6 @@ public class ConsumableReadService {
             view.setLastPurchasePrice(null);
         }
         return view;
-    }
-
-    public List<SysAssetLog> logs(Long id) {
-        ledgerService.material(id);
-        return logs.selectList(new LambdaQueryWrapper<SysAssetLog>().eq(SysAssetLog::getTenantId, OaRecordSupport.tenantId())
-                .eq(SysAssetLog::getRefType, "2").eq(SysAssetLog::getRefId, id).orderByDesc(SysAssetLog::getLogId));
     }
 
     public PageResult<ConsumableResults.CatalogItem> catalog(ConsumableQuery query) {
@@ -83,31 +72,18 @@ public class ConsumableReadService {
             view.setBalanceAmountAfter(null);
             view.setAvgCostAfter(null);
         }
-        if (detail) {
-            if (!"MANUAL".equals(source.getSourceBizType())) {
-                Map<String, Object> context = ledgers.sourceContext(OaRecordSupport.tenantId(), source.getSourceBizType(), source.getSourceBizId());
-                if (context != null) {
-                    view.setSourceDocumentId(context.get("documentId").toString());
-                    view.setSourceVersion(((Number) context.get("sourceVersion")).intValue());
-                }
+        if (detail && !"MANUAL".equals(source.getSourceBizType())) {
+            Map<String, Object> context = ledgers.sourceContext(OaRecordSupport.tenantId(), source.getSourceBizType(), source.getSourceBizId());
+            if (context != null) {
+                view.setSourceDocumentId(context.get("documentId").toString());
+                view.setSourceVersion(((Number) context.get("sourceVersion")).intValue());
             }
-            SysAssetLog log = OaRecordSupport.active(logs.selectById(source.getAssetLogId()));
-            if (!"2".equals(log.getRefType()) || !source.getConsumableId().equals(log.getRefId())) {
-                throw new IllegalStateException("LEDGER_INCONSISTENT: 原日志关联不一致");
-            }
-            Map<String, Object> history = new LinkedHashMap<>();
-            history.put("logId", log.getLogId().toString());
-            history.put("type", log.getType());
-            history.put("quantityChange", log.getQuantityChange());
-            history.put("remark", log.getRemark());
-            history.put("createTime", log.getCreateTime());
-            view.setAssetLog(history);
         }
         return view;
     }
 
-    public OaConsumableRequest requestSummary(OaConsumableRequest source) {
-        OaConsumableRequest result = new OaConsumableRequest();
+    public ConsumableResults.RequestSummaryView requestSummary(OaConsumableRequest source) {
+        ConsumableResults.RequestSummaryView result = new ConsumableResults.RequestSummaryView();
         BeanUtils.copyProperties(source, result);
         maskRequest(result);
         return result;
@@ -155,14 +131,14 @@ public class ConsumableReadService {
     public PageResult<ConsumableResults.ReportRow> costReport(ConsumableQuery query) {
         StpUtil.checkPermission("oa:consumable-report:cost");
         PageResult<ConsumableResults.ReportRow> report = stockReport(query);
-        for (ConsumableResults.ReportRow row : report.getRows()) {
+        for (ConsumableResults.ReportRow row : report.getItems()) {
             ConsumableQuery usage = new ConsumableQuery();
             usage.setConsumableId(Long.valueOf(row.getConsumableId()));
             usage.setFrom(query.getFrom());
             usage.setTo(query.getTo());
             usage.setDeptId(query.getDeptId());
             usage.setApplicantId(query.getApplicantId());
-            List<ConsumableResults.ReportRow> values = usageReport(usage).getRows();
+            List<ConsumableResults.ReportRow> values = usageReport(usage).getItems();
             row.setIssuedAmount(values.isEmpty() ? "0.00" : values.get(0).getIssuedAmount());
             row.setReturnedAmount(values.isEmpty() ? "0.00" : values.get(0).getReturnedAmount());
             row.setNetAmount(values.isEmpty() ? "0.00" : values.get(0).getNetAmount());

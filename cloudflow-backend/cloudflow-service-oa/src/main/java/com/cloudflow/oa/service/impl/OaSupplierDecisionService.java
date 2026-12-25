@@ -1,5 +1,7 @@
 package com.cloudflow.oa.service.impl;
 
+import com.cloudflow.oa.service.OaWorkflowBridgeService;
+
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.common.redis.core.SysConfigHelper;
 import com.cloudflow.common.workflow.callback.domain.ApprovalResultDTO;
@@ -22,7 +24,7 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class OaSupplierDecisionService implements OaApprovalParticipant {
     private final SysSupplierMapper suppliers;
-    private final OaApprovalOutboxService approvals;
+    private final OaWorkflowBridgeService approvals;
     private final SysConfigHelper config;
     private final OaIdentityReferenceMapper identities;
     private final com.cloudflow.oa.service.IOaTraceEventService trace;
@@ -43,7 +45,7 @@ public class OaSupplierDecisionService implements OaApprovalParticipant {
         values.put("action", action); values.put("reason", reason); values.put("supplierName", supplier.getSupplierName()); values.put("approverIds", java.util.List.of(approver.toString()));
         if ("BYPASS".equals(action)) values.put("expireDate", decision.getExpireDate().toString());
         OaSupplierAuditService.Snapshot before = OaSupplierAuditService.snapshot(supplier);
-        supplier.setInstanceId(approvals.queue(getSupportedBusinessType(), id, supplier.getSupplierCode(), "oa_supplier_governance", values));
+        supplier.setInstanceId(approvals.submitApproval(getSupportedBusinessType(), id, supplier.getSupplierCode(), "oa_supplier_governance", values));
         OaRecordSupport.touch(supplier); OaRecordSupport.saved(suppliers.updateById(supplier));
         audit.record(OaSupplierAuditService.Action.GOVERNANCE_SUBMITTED, before,
                 OaSupplierAuditService.snapshot(OaRecordSupport.active(suppliers.selectById(id))), values, null);
@@ -73,7 +75,7 @@ public class OaSupplierDecisionService implements OaApprovalParticipant {
 
     private void applyDecision(ApprovalResultDTO result, boolean accepted) {
         SysSupplier supplier = OaRecordSupport.active(suppliers.selectForUpdate(result.getBusinessId(), OaRecordSupport.tenantId()));
-        if (!OaApprovalOutboxService.matches(supplier.getInstanceId(), result)) return;
+        if (!approvals.matches(supplier.getInstanceId(), result)) return;
         OaApprovalRequest request = approvals.snapshot(result);
         OaSupplierAuditService.Snapshot before = OaSupplierAuditService.snapshot(supplier);
         if (accepted) {

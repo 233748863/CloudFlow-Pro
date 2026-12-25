@@ -22,8 +22,7 @@ public class OaContractTermTemplateService {
 
     public List<OaContractTemplateTerm> terms(Long templateId) {
         OaRecordSupport.active(templates.selectById(templateId));
-        return templateTerms.selectList(new LambdaQueryWrapper<OaContractTemplateTerm>().eq(OaContractTemplateTerm::getTenantId, OaRecordSupport.tenantId())
-                .eq(OaContractTemplateTerm::getTemplateId, templateId).eq(OaContractTemplateTerm::getDeleted, 0).orderByAsc(OaContractTemplateTerm::getSortNo, OaContractTemplateTerm::getTermNo));
+        return templateTerms.selectActiveByTemplateId(OaRecordSupport.tenantId(), templateId);
     }
 
     @Transactional(rollbackFor = Exception.class)

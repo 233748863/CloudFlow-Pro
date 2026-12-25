@@ -4,4 +4,10 @@
     <select id="selectForUpdate" resultType="com.cloudflow.oa.domain.OaProjectDependency">
         SELECT * FROM oa_project_dependency WHERE dependency_id = #{id} AND tenant_id = #{tenantId} AND deleted = 0 FOR UPDATE
     </select>
+
+    <select id="countActiveByTaskId" resultType="long">
+        SELECT COUNT(1) FROM oa_project_dependency
+        WHERE deleted = 0
+          AND (predecessor_task_id = #{taskId} OR successor_task_id = #{taskId})
+    </select>
 </mapper>

@@ -32,14 +32,12 @@ public class OaAssetMaintenanceService {
 
     public List<OaAssetMaintenancePlan> plans(Long assetId) {
         OaRecordSupport.active(assetMapper.selectById(assetId));
-        return planMapper.selectList(new LambdaQueryWrapper<OaAssetMaintenancePlan>().eq(OaAssetMaintenancePlan::getTenantId, OaRecordSupport.tenantId())
-                .eq(OaAssetMaintenancePlan::getAssetId, assetId).eq(OaAssetMaintenancePlan::getDeleted, 0).orderByAsc(OaAssetMaintenancePlan::getNextDueDate));
+        return planMapper.selectByAssetId(OaRecordSupport.tenantId(), assetId);
     }
 
     public List<OaAssetMaintenanceTask> tasks(Long assetId) {
         OaRecordSupport.active(assetMapper.selectById(assetId));
-        return taskMapper.selectList(new LambdaQueryWrapper<OaAssetMaintenanceTask>().eq(OaAssetMaintenanceTask::getTenantId, OaRecordSupport.tenantId())
-                .eq(OaAssetMaintenanceTask::getAssetId, assetId).eq(OaAssetMaintenanceTask::getDeleted, 0).orderByDesc(OaAssetMaintenanceTask::getPlannedDate));
+        return taskMapper.selectByAssetId(OaRecordSupport.tenantId(), assetId);
     }
 
     @Transactional(rollbackFor = Exception.class)

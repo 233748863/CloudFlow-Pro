@@ -1,58 +1,83 @@
 package com.cloudflow.oa.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
+import com.cloudflow.common.core.domain.PortalFinanceAttachment;
+import com.cloudflow.common.core.domain.PortalFinancePublicationVO;
 import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.idempotent.annotation.RepeatSubmit;
 import com.cloudflow.common.log.annotation.SysLog;
 import com.cloudflow.oa.domain.OaInvoice;
 import com.cloudflow.oa.domain.OaInvoiceWriteoff;
+import com.cloudflow.oa.domain.dto.FinancePublicationConfirmRequest;
+import com.cloudflow.oa.domain.dto.InvoiceRequest;
+import com.cloudflow.oa.domain.dto.InvoiceVoidRequest;
+import com.cloudflow.oa.domain.dto.InvoiceWriteoffRequest;
+import com.cloudflow.oa.domain.vo.InvoiceVO;
+import com.cloudflow.oa.domain.vo.InvoiceWriteoffVO;
 import com.cloudflow.oa.service.IOaInvoiceService;
+import com.cloudflow.oa.service.impl.OaFinancePublicationService;
 import lombok.RequiredArgsConstructor;
-import cn.dev33.satoken.annotation.SaCheckPermission;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
-import java.util.Map;
 
+/**
+ * 发票与财务门户公开统一 Controller
+ */
 @RestController
 @RequestMapping("/invoice")
 @RequiredArgsConstructor
 public class InvoiceController {
 
     private final IOaInvoiceService oaInvoiceService;
+    private final OaFinancePublicationService publication;
 
     @GetMapping("/list")
     @SaCheckPermission("oa:invoice:list")
-    public R<PageResult<OaInvoice>> list(OaInvoice query, PageQuery pageQuery) {
-        return R.ok(oaInvoiceService.queryPage(query, pageQuery));
+    public R<PageResult<InvoiceVO>> list(InvoiceRequest query, PageQuery pageQuery) {
+        OaInvoice filter = query == null ? new OaInvoice() : query.toEntity();
+        PageResult<OaInvoice> page = oaInvoiceService.queryPage(filter, pageQuery);
+        List<InvoiceVO> items = page.getItems() == null
+                ? List.of()
+                : page.getItems().stream().map(InvoiceVO::from).toList();
+        return R.ok(new PageResult<>(items, page.getTotal(), page.getPageNum(), page.getPageSize()));
     }
 
     @GetMapping("/{id}")
     @SaCheckPermission("oa:invoice:list")
-    public R<OaInvoice> getInfo(@PathVariable("id") Long id) {
-        try { return R.ok(oaInvoiceService.getInvoiceInfo(id)); }
-        catch (IllegalArgumentException failure) { return R.fail(failure.getMessage()); }
+    public R<InvoiceVO> getInfo(@PathVariable("id") Long id) {
+        try {
+            return R.ok(InvoiceVO.from(oaInvoiceService.getInvoiceInfo(id)));
+        } catch (IllegalArgumentException failure) {
+            return R.fail(failure.getMessage());
+        }
     }
 
     @GetMapping("/{id}/writeoff/list")
     @SaCheckPermission("oa:invoice:list")
-    public R<List<OaInvoiceWriteoff>> writeoffList(@PathVariable("id") Long id) {
+    public R<List<InvoiceWriteoffVO>> writeoffList(@PathVariable("id") Long id) {
         try {
-            return R.ok(oaInvoiceService.listWriteoffHistory(id));
+            List<InvoiceWriteoffVO> items = oaInvoiceService.listWriteoffHistory(id)
+                    .stream()
+                    .map(InvoiceWriteoffVO::from)
+                    .toList();
+            return R.ok(items);
         } catch (IllegalArgumentException e) {
             return R.fail(e.getMessage());
         }
     }
 
     @SysLog("新增发票")
-    // M0-8: 防重复提交
     @RepeatSubmit
     @PostMapping
     @SaCheckPermission("oa:invoice:add")
-    public R<Void> add(@RequestBody OaInvoice invoice) {
+    public R<Void> add(@RequestBody InvoiceRequest request) {
         try {
-            return R.result(oaInvoiceService.createInvoice(invoice));
+            return R.result(oaInvoiceService.createInvoice(request.toEntity()));
         } catch (IllegalArgumentException e) {
             return R.fail(e.getMessage());
         }
@@ -61,9 +86,9 @@ public class InvoiceController {
     @SysLog("修改发票")
     @PutMapping
     @SaCheckPermission("oa:invoice:edit")
-    public R<Void> edit(@RequestBody OaInvoice invoice) {
+    public R<Void> edit(@RequestBody InvoiceRequest request) {
         try {
-            return R.result(oaInvoiceService.updateInvoice(invoice));
+            return R.result(oaInvoiceService.updateInvoice(request.toEntity()));
         } catch (IllegalArgumentException e) {
             return R.fail(e.getMessage());
         }
@@ -72,21 +97,21 @@ public class InvoiceController {
     @SysLog("绑定发票业务单据")
     @PutMapping("/bind/{id}")
     @SaCheckPermission("oa:invoice:bind")
-    public R<Void> bind(@PathVariable("id") Long id, @RequestBody OaInvoice invoice) {
+    public R<Void> bind(@PathVariable("id") Long id, @RequestBody InvoiceRequest request) {
         try {
-            return R.result(oaInvoiceService.bindInvoice(id, invoice));
+            return R.result(oaInvoiceService.bindInvoice(id, request.toEntity()));
         } catch (IllegalArgumentException e) {
             return R.fail(e.getMessage());
         }
     }
 
     @SysLog("核销发票")
-    // M0-8: 防重复提交
     @RepeatSubmit
-    @PostMapping("/{id}/writeoff")
+    @PostMapping({"/{id}/writeoff", "/{id}/write-off"})
     @SaCheckPermission("oa:invoice:writeoff")
-    public R<Void> writeoff(@PathVariable("id") Long id, @RequestBody OaInvoiceWriteoff writeoff) {
+    public R<Void> writeoff(@PathVariable("id") Long id, @RequestBody InvoiceWriteoffRequest request) {
         try {
+            OaInvoiceWriteoff writeoff = request.toEntity();
             writeoff.setInvoiceId(id);
             return R.result(oaInvoiceService.writeoffInvoice(writeoff));
         } catch (IllegalArgumentException e) {
@@ -98,9 +123,11 @@ public class InvoiceController {
     @RepeatSubmit
     @PostMapping("/{id}/void")
     @SaCheckPermission("oa:invoice:void")
-    public R<Void> voidInvoice(@PathVariable("id") Long id, @RequestBody(required = false) Map<String, String> body) {
+    public R<Void> voidInvoice(@PathVariable("id") Long id,
+                               @RequestBody(required = false) InvoiceVoidRequest request) {
         try {
-            return R.result(oaInvoiceService.voidInvoice(id, body == null ? null : body.get("remark")));
+            String remark = request == null ? null : request.resolveRemark();
+            return R.result(oaInvoiceService.voidInvoice(id, remark));
         } catch (IllegalArgumentException e) {
             return R.fail(e.getMessage());
         }
@@ -110,8 +137,37 @@ public class InvoiceController {
     @DeleteMapping("/{ids}")
     @SaCheckPermission("oa:invoice:remove")
     public R<Void> remove(@PathVariable("ids") List<Long> ids) {
-        try { return R.result(oaInvoiceService.removeInvoices(ids)); }
-        catch (IllegalArgumentException failure) { return R.fail(failure.getMessage()); }
+        try {
+            return R.result(oaInvoiceService.removeInvoices(ids));
+        } catch (IllegalArgumentException failure) {
+            return R.fail(failure.getMessage());
+        }
+    }
+
+    // ==================== 财务门户公开 (/invoice/{id}/portal-publication) ====================
+
+    @GetMapping("/{id}/portal-publication")
+    @SaCheckPermission("crm:portal-finance:manage")
+    public R<PortalFinancePublicationVO> previewPublication(@PathVariable("id") Long id) {
+        return R.ok(publication.preview(id));
+    }
+
+    @PutMapping("/{id}/portal-publication")
+    @SysLog("核对财务公开状态")
+    @SaCheckPermission("crm:portal-finance:manage")
+    public R<PortalFinancePublicationVO> confirmPublication(
+            @PathVariable("id") Long id,
+            @RequestBody FinancePublicationConfirmRequest request) {
+        return R.ok(publication.confirm(id, request));
+    }
+
+    @PostMapping(value = "/{id}/portal-publication/files", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @RepeatSubmit
+    @SysLog("上传财务公开票据")
+    @SaCheckPermission("crm:portal-finance:manage")
+    public R<PortalFinanceAttachment> uploadPublicationFile(
+            @PathVariable("id") Long id,
+            @RequestPart("file") MultipartFile file) {
+        return R.ok(publication.upload(id, file));
     }
 }
-

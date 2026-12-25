@@ -6,4 +6,35 @@
         WHERE scorecard_id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
         FOR UPDATE
     </select>
+
+    <select id="selectByPeriod" resultType="com.cloudflow.oa.domain.OaSupplierScorecard">
+        SELECT *
+        FROM oa_supplier_scorecard
+        WHERE tenant_id = #{tenantId}
+          AND supplier_id = #{supplierId}
+          AND period_type = #{periodType}
+          AND period_start = #{periodStart}
+          AND period_end = #{periodEnd}
+    </select>
+
+    <select id="selectScorecardPage" resultType="com.cloudflow.oa.domain.OaSupplierScorecard">
+        SELECT *
+        FROM oa_supplier_scorecard
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="supplierId != null">
+            AND supplier_id = #{supplierId}
+        </if>
+        ORDER BY period_end DESC
+    </select>
+
+    <select id="countNewerConfirmed" resultType="long">
+        SELECT COUNT(*)
+        FROM oa_supplier_scorecard
+        WHERE tenant_id = #{tenantId}
+          AND supplier_id = #{supplierId}
+          AND deleted = 0
+          AND status = 'CONFIRMED'
+          AND period_end &gt; #{periodEnd}
+    </select>
 </mapper>

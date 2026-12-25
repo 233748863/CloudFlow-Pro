@@ -284,12 +284,9 @@ public class OaSealServiceImpl extends ServiceImpl<OaSealMapper, OaSeal> impleme
                 ? Math.max(0, (int) ChronoUnit.DAYS.between(LocalDate.now(), seal.getExpireDate()))
                 : daysBefore;
         if (avoidDuplicate) {
-            Long existing = expiryReminderLogMapper.selectCount(new LambdaQueryWrapper<OaSealExpiryReminderLog>()
-                    .eq(OaSealExpiryReminderLog::getSealId, seal.getSealId())
-                    .eq(OaSealExpiryReminderLog::getExpireDate, seal.getExpireDate())
-                    .eq(OaSealExpiryReminderLog::getDaysBefore, actualDaysBefore)
-                    .eq(OaSealExpiryReminderLog::getRecipientId, recipientId));
-            if (existing != null && existing > 0) {
+            long existing = expiryReminderLogMapper.countExistingReminder(
+                    seal.getSealId(), seal.getExpireDate(), actualDaysBefore, recipientId);
+            if (existing > 0L) {
                 return false;
             }
         }

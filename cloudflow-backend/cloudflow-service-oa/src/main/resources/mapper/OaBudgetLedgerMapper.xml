@@ -27,4 +27,31 @@
         ORDER BY l.create_time DESC
     </select>
 
+    <select id="countByUniqueClaim" resultType="long">
+        SELECT COUNT(1)
+        FROM oa_budget_ledger
+        WHERE tenant_id = #{tenantId}
+          AND target_type = #{targetType}
+          AND target_id = #{targetId}
+          AND operation_type = #{operationType}
+          AND business_type = #{businessType}
+          AND business_id = #{businessId}
+          AND subject_code = #{subjectCode}
+    </select>
+
+    <select id="countByBusinessOperation" resultType="long">
+        SELECT COUNT(1)
+        FROM oa_budget_ledger
+        WHERE tenant_id = #{tenantId}
+          AND business_type = #{businessType}
+          AND business_id = #{businessId}
+          AND operation_type = #{operationType}
+    </select>
+
+    <update id="updateAvailableAfter">
+        UPDATE oa_budget_ledger
+        SET available_after = #{availableAfter}
+        WHERE ledger_id = #{ledgerId}
+    </update>
+
 </mapper>

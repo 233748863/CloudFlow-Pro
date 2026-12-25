@@ -3,8 +3,9 @@ package com.cloudflow.oa.service;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.cloudflow.oa.domain.SysConsumable;
-import com.cloudflow.oa.domain.dto.ConsumableReplenishmentSuggestionDTO;
 import com.cloudflow.oa.domain.dto.ConsumableCommands;
+import com.cloudflow.oa.domain.dto.ConsumableQuery;
+import com.cloudflow.oa.domain.dto.ConsumableReplenishmentSuggestionDTO;
 
 import java.util.List;
 
@@ -16,7 +17,7 @@ public interface IConsumableService extends IService<SysConsumable> {
     /**
      * 分页查询耗材列表
      */
-    IPage<SysConsumable> queryPage(SysConsumable query, int pageNum, int pageSize);
+    IPage<SysConsumable> queryPage(ConsumableQuery query, int pageNum, int pageSize);
 
     /**
      * 获取库存不足的耗材列表

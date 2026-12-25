@@ -94,12 +94,10 @@ public class OaRfqPurchaseSourceService {
     }
 
     public List<OaPurchaseRfq> activeSources(Long purchaseId) {
-        return rfqs.selectList(new LambdaQueryWrapper<OaPurchaseRfq>().eq(OaPurchaseRfq::getTenantId, OaRecordSupport.tenantId()).eq(OaPurchaseRfq::getPurchaseRequestId, purchaseId)
-                .eq(OaPurchaseRfq::getDeleted, 0).notIn(OaPurchaseRfq::getStatus, "FAILED", "CANCELLED"));
+        return rfqs.selectActiveByPurchaseRequestId(OaRecordSupport.tenantId(), purchaseId);
     }
 
     public List<OaSupplierQuotationItem> awardedLines(Long quotationId) {
-        return quotationItems.selectList(new LambdaQueryWrapper<OaSupplierQuotationItem>().eq(OaSupplierQuotationItem::getTenantId, OaRecordSupport.tenantId()).eq(OaSupplierQuotationItem::getQuotationId, quotationId)
-                .eq(OaSupplierQuotationItem::getDeleted, 0).orderByAsc(OaSupplierQuotationItem::getSortNo, OaSupplierQuotationItem::getItemId));
+        return quotationItems.selectActiveByQuotationId(OaRecordSupport.tenantId(), quotationId);
     }
 }

@@ -4,12 +4,12 @@ import com.cloudflow.oa.domain.OaConsumableLedger;
 import com.cloudflow.oa.domain.OaConsumableRequest;
 import com.cloudflow.oa.domain.OaConsumableRequestItem;
 import com.cloudflow.oa.domain.BizPurchaseReceipt;
+import com.cloudflow.oa.domain.SysConsumable;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import java.util.List;
-import java.util.Map;
 
 public final class ConsumableResults {
     private ConsumableResults() { }
@@ -101,13 +101,22 @@ public final class ConsumableResults {
 
     @Data
     @EqualsAndHashCode(callSuper = true)
+    public static class MaterialView extends SysConsumable {
+    }
+
+    @Data
+    @EqualsAndHashCode(callSuper = true)
+    public static class RequestSummaryView extends OaConsumableRequest {
+    }
+
+    @Data
+    @EqualsAndHashCode(callSuper = true)
     public static class LedgerView extends OaConsumableLedger {
         private String sourceDocumentId;
         private Integer sourceVersion;
         private boolean reversed;
         private String reversalLedgerId;
         private Integer returnedQuantity;
-        private Map<String, Object> assetLog;
     }
 
     @Data

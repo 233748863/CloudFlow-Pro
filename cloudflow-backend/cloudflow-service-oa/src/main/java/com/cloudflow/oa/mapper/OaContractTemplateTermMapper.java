@@ -13,4 +13,6 @@ public interface OaContractTemplateTermMapper extends BaseMapper<OaContractTempl
             @Param("tenantId") Long tenantId);
     int updateDeletionState(@Param("record") OaContractTemplateTerm record,
             @Param("expectedDeleted") int expectedDeleted, @Param("deleted") int deleted);
+    List<OaContractTemplateTerm> selectActiveByTemplateId(@Param("tenantId") Long tenantId,
+            @Param("templateId") Long templateId);
 }

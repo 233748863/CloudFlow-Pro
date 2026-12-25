@@ -53,9 +53,7 @@ public class OaActivityCatalogService {
     }
 
     public List<OaActivityCost> costs(Long typeId) {
-        return costs.selectList(new LambdaQueryWrapper<OaActivityCost>().eq(OaActivityCost::getTenantId, OaRecordSupport.tenantId())
-                .eq(OaActivityCost::getDeleted, 0).eq(typeId != null, OaActivityCost::getActivityTypeId, typeId)
-                .orderByDesc(OaActivityCost::getEffectiveStart));
+        return costs.selectActiveCosts(OaRecordSupport.tenantId(), typeId);
     }
 
     @Transactional(rollbackFor = Exception.class)

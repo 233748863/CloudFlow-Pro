@@ -12,5 +12,7 @@ public interface OaSupplierQuotationItemMapper extends BaseMapper<OaSupplierQuot
 
     List<OaSupplierQuotationItem> selectAllForQuotation(@Param("quotationId") Long quotationId, @Param("tenantId") Long tenantId);
 
+    List<OaSupplierQuotationItem> selectActiveByQuotationId(@Param("tenantId") Long tenantId, @Param("quotationId") Long quotationId);
+
     int restoreItem(@Param("item") OaSupplierQuotationItem item);
 }

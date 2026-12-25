@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.oa.mapper.OaAssetStocktakeMapper">
+
+    <sql id="Base_Column_List">
+        stocktake_id, tenant_id, stocktake_no, title, scope_dept_id, scope_category_id,
+        plan_date, status, total_count, matched_count, surplus_count, shortage_count,
+        owner_id, owner_name, remark, completed_time, deleted, version,
+        create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectForUpdate" resultType="com.cloudflow.oa.domain.OaAssetStocktake">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_asset_stocktake
+        WHERE stocktake_id = #{stocktakeId}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+        FOR UPDATE
+    </select>
+
+    <select id="selectTodayMaxSeq" resultType="java.lang.Integer">
+        SELECT COALESCE(MAX(CAST(RIGHT(stocktake_no, 4) AS UNSIGNED)), 0)
+        FROM oa_asset_stocktake
+        WHERE tenant_id = #{tenantId}
+          AND stocktake_no LIKE CONCAT('PD', DATE_FORMAT(CURDATE(), '%Y%m%d'), '%')
+    </select>
+</mapper>

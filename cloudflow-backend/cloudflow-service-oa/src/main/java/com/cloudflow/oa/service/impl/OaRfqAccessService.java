@@ -1,5 +1,7 @@
 package com.cloudflow.oa.service.impl;
 
+import com.cloudflow.oa.service.OaWorkflowBridgeService;
+
 import cn.dev33.satoken.stp.StpUtil;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.datascope.DataScopeUtils;
@@ -19,7 +21,7 @@ import java.util.Objects;
 public class OaRfqAccessService {
     private final SysConfigHelper config;
     private final OaIdentityReferenceMapper identities;
-    private final OaApprovalOutboxService approvals;
+    private final OaWorkflowBridgeService approvals;
 
     public void assertOwner(OaPurchaseRfq rfq) {
         OaRecordSupport.active(rfq); DataScopeUtils.assertOwnership(rfq, OaPurchaseRfq::getOwnerId, "询价单");
@@ -36,7 +38,7 @@ public class OaRfqAccessService {
         if (Objects.equals(userId, rfq.getOwnerId())) return true;
         Long configured = config.getConfigLong("sys.oa.rfq.approverUserId", 1L);
         if (Objects.equals(userId, configured) && identities.user(configured, OaRecordSupport.tenantId()) != null) return true;
-        if (rfq.getInstanceId() == null || rfq.getInstanceId().startsWith("F:")) return false;
+        if (rfq.getInstanceId() == null || OaWorkflowBridgeServiceImpl.isReservationToken(rfq.getInstanceId())) return false;
         ApprovalResultDTO result = new ApprovalResultDTO(); result.setBusinessType("OA_RFQ_AWARD"); result.setBusinessId(rfq.getRfqId()); result.setTenantId(OaRecordSupport.tenantId()); result.setProcessInstanceId(rfq.getInstanceId());
         Object values = approvals.snapshot(result).getVariables().get("approverIds");
         return values instanceof List<?> ids && ids.stream().anyMatch(id -> Objects.equals(String.valueOf(id), String.valueOf(userId)));

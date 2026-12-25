@@ -1,6 +1,7 @@
 package com.cloudflow.oa.domain;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.Version;
@@ -44,10 +45,13 @@ public class OaMeetingMinutes implements Serializable {
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime confirmedTime;
 
+    /** 参会人数（列表聚合查询回填，避免 N+1） */
+    @TableField(exist = false)
+    private Integer attendeeCount;
+
     private Integer deleted;
 
     @Version
-
     private Integer version;
     private String createBy;
 

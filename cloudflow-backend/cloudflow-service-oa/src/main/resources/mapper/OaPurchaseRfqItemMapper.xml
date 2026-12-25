@@ -6,4 +6,10 @@
         WHERE item_id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
         FOR UPDATE
     </select>
+
+    <select id="selectActiveByRfqId" resultType="com.cloudflow.oa.domain.OaPurchaseRfqItem">
+        SELECT * FROM oa_purchase_rfq_item
+        WHERE tenant_id = #{tenantId} AND rfq_id = #{rfqId} AND deleted = 0
+        ORDER BY sort_no ASC, item_id ASC
+    </select>
 </mapper>

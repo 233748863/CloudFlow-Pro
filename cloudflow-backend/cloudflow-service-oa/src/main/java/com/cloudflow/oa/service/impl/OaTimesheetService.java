@@ -1,5 +1,7 @@
 package com.cloudflow.oa.service.impl;
 
+import com.cloudflow.oa.service.OaWorkflowBridgeService;
+
 import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
@@ -38,7 +40,7 @@ public class OaTimesheetService implements OaApprovalParticipant {
     private final OaProjectTaskMapper projectTasks;
     private final OaTimesheetCalculationService calculation;
     private final OaProjectAccountingService accounting;
-    private final OaApprovalOutboxService approvals;
+    private final OaWorkflowBridgeService approvals;
     private final OaProjectAuditService audit;
 
     public OaIdentityReference employee() { return myEmployee(false); }
@@ -49,9 +51,7 @@ public class OaTimesheetService implements OaApprovalParticipant {
 
     public List<OaProjectTask> availableTasks(Long projectId, LocalDate from, LocalDate to) {
         if (availableProjects(from, to).stream().noneMatch(project -> Objects.equals(project.getProjectId(), projectId))) throw new IllegalArgumentException("只能查看本人参与项目的任务");
-        return projectTasks.selectList(new LambdaQueryWrapper<OaProjectTask>().eq(OaProjectTask::getTenantId, OaRecordSupport.tenantId())
-                .eq(OaProjectTask::getProjectId, projectId).eq(OaProjectTask::getDeleted, 0).eq(OaProjectTask::getIsGroupFlag, 0)
-                .ne(OaProjectTask::getStatus, "CANCELLED").orderByAsc(OaProjectTask::getSortNo, OaProjectTask::getTaskId));
+        return projectTasks.selectAvailableTimesheetTasks(OaRecordSupport.tenantId(), projectId);
     }
 
     public List<OaProject> availableProjects() {
@@ -71,15 +71,17 @@ public class OaTimesheetService implements OaApprovalParticipant {
     }
 
     public PageResult<OaTimesheet> page(String status, boolean review, PageQuery pageQuery) {
-        LambdaQueryWrapper<OaTimesheet> wrapper = new LambdaQueryWrapper<OaTimesheet>().eq(OaTimesheet::getTenantId, OaRecordSupport.tenantId())
-                .eq(OaTimesheet::getDeleted, 0).eq(status != null && !status.isBlank(), OaTimesheet::getStatus, status).orderByDesc(OaTimesheet::getStartDate, OaTimesheet::getTimesheetId);
+        Long employeeId = null;
+        List<Long> reviewIds = null;
         if (review) {
             if (!StpUtil.hasPermission("oa:timesheet:review")) throw new IllegalArgumentException("无工时审核查看权限");
-            List<Long> ids = query.reviewableSheetIds(OaRecordSupport.tenantId(), UserContext.getUserId());
-            if (ids.isEmpty()) wrapper.eq(OaTimesheet::getTimesheetId, -1L); else wrapper.in(OaTimesheet::getTimesheetId, ids);
-        } else wrapper.eq(OaTimesheet::getEmployeeId, myEmployee(false).getId());
-        PageResult<OaTimesheet> result = PageResult.build(sheets.selectPage(pageQuery.build(), wrapper));
-        if (!costsVisible()) result.getRows().forEach(sheet -> sheet.setCostingAmount(null));
+            reviewIds = query.reviewableSheetIds(OaRecordSupport.tenantId(), UserContext.getUserId());
+        } else {
+            employeeId = myEmployee(false).getId();
+        }
+        PageResult<OaTimesheet> result = PageResult.build(sheets.selectPageByCondition(
+                pageQuery.build(), OaRecordSupport.tenantId(), status, employeeId, reviewIds, review));
+        if (!costsVisible()) result.getItems().forEach(sheet -> sheet.setCostingAmount(null));
         return result;
     }
 
@@ -121,7 +123,7 @@ public class OaTimesheetService implements OaApprovalParticipant {
     public void submit(Long id) {
         OaIdentityReference employee = myEmployee(true);
         OaTimesheet sheet = OaRecordSupport.active(sheets.selectForUpdate(id, OaRecordSupport.tenantId())); assertOwner(sheet, employee);
-        if (Set.of("SUBMITTED", "APPROVING").contains(sheet.getStatus())) return;
+        if (Set.of("APPROVING").contains(sheet.getStatus())) return;
         if (!Set.of("DRAFT", "REJECTED").contains(sheet.getStatus())) throw new IllegalArgumentException("仅草稿或驳回工时可以提交");
         List<OaTimesheetDetail> items = rawDetails(id);
         OaProjectAuditService.Snapshot before = audit.timesheet(sheet, items);
@@ -130,9 +132,9 @@ public class OaTimesheetService implements OaApprovalParticipant {
         List<String> approverIds = items.stream().map(OaTimesheetDetail::getProjectId).distinct().sorted()
                 .map(projectId -> OaRecordSupport.active(projects.selectById(projectId)))
                 .map(project -> OaRecordSupport.require(identities.user(project.getOwnerId(), OaRecordSupport.tenantId()), "项目经理未配置或已停用").getId().toString()).distinct().toList();
-        sheet.setInstanceId(approvals.queue(getSupportedBusinessType(), id, sheet.getTimesheetNo(), "oa_timesheet_approval",
+        sheet.setInstanceId(approvals.submitApproval(getSupportedBusinessType(), id, sheet.getTimesheetNo(), "oa_timesheet_approval",
                 Map.of("approverIds", approverIds, "employeeName", sheet.getEmployeeName(), "totalHours", sheet.getTotalHours(), "startDate", sheet.getStartDate().toString(), "endDate", sheet.getEndDate().toString())));
-        sheet.setStatus("SUBMITTED"); sheet.setSubmitTime(LocalDateTime.now()); sheet.setApproveTime(null); sheet.setRejectReason(null);
+        sheet.setStatus("APPROVING"); sheet.setSubmitTime(LocalDateTime.now()); sheet.setApproveTime(null); sheet.setRejectReason(null);
         OaRecordSupport.touch(sheet); OaRecordSupport.saved(sheets.updateById(sheet));
         audit.record(OaProjectAuditService.Action.TIMESHEET_SUBMITTED, before, audit.timesheet(sheet, items), Map.of(), null);
     }
@@ -182,7 +184,7 @@ public class OaTimesheetService implements OaApprovalParticipant {
         OaIdentityReference employee = OaRecordSupport.require(identities.employeeRecord(reference.getEmployeeId(), OaRecordSupport.tenantId()), "原员工记录不存在");
         OaRecordSupport.require(identities.userForUpdate(employee.getUserId(), OaRecordSupport.tenantId()), "原员工账号不存在");
         OaTimesheet sheet = OaRecordSupport.active(sheets.selectForUpdate(reference.getTimesheetId(), OaRecordSupport.tenantId()));
-        if (!OaApprovalOutboxService.matches(sheet.getInstanceId(), result) || !Set.of("SUBMITTED", "APPROVING").contains(sheet.getStatus())) return;
+        if (!approvals.matches(sheet.getInstanceId(), result) || !Set.of("APPROVING").contains(sheet.getStatus())) return;
         List<OaTimesheetDetail> items = rawDetails(sheet.getTimesheetId());
         OaProjectAuditService.Snapshot before = audit.timesheet(sheet, items);
         approvals.snapshot(result);
@@ -196,8 +198,7 @@ public class OaTimesheetService implements OaApprovalParticipant {
     }
 
     private List<OaTimesheetDetail> rawDetails(Long id) {
-        return details.selectList(new LambdaQueryWrapper<OaTimesheetDetail>().eq(OaTimesheetDetail::getTenantId, OaRecordSupport.tenantId())
-                .eq(OaTimesheetDetail::getTimesheetId, id).eq(OaTimesheetDetail::getDeleted, 0).orderByAsc(OaTimesheetDetail::getWorkDate, OaTimesheetDetail::getDetailId));
+        return details.selectActiveByTimesheetId(OaRecordSupport.tenantId(), id);
     }
 
     private OaIdentityReference myEmployee(boolean lock) {

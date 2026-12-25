@@ -1,6 +1,7 @@
 package com.cloudflow.oa.controller;
 
 import com.cloudflow.common.core.domain.R;
+import com.cloudflow.common.core.domain.RuleWarningVO;
 import com.cloudflow.oa.service.impl.OaBusinessRuleService;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.MediaType;
@@ -11,8 +12,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice;
+
 import java.util.List;
-import java.util.stream.Collectors;
 
 @RestControllerAdvice(basePackages = "com.cloudflow.oa.controller")
 public class OaRuleWarningAdvice implements ResponseBodyAdvice<Object> {
@@ -28,7 +29,11 @@ public class OaRuleWarningAdvice implements ResponseBodyAdvice<Object> {
         if (body instanceof R<?> result && result.isSuccess() && attributes != null) {
             Object stored = attributes.getAttribute(OaBusinessRuleService.WARNINGS_ATTRIBUTE, RequestAttributes.SCOPE_REQUEST);
             if (stored instanceof List<?> warnings && !warnings.isEmpty()) {
-                result.setMsg("操作成功；业务规则提醒：" + warnings.stream().map(String::valueOf).collect(Collectors.joining("；")));
+                for (Object item : warnings) {
+                    if (item != null) {
+                        result.addWarning(RuleWarningVO.warn("OA_RULE_WARNING", "OA_BUSINESS_RULE", String.valueOf(item)));
+                    }
+                }
                 response.getHeaders().add("X-OA-Rule-Warning", "true");
             }
         }

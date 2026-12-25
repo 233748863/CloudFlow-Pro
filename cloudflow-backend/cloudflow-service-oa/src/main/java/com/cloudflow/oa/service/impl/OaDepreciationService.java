@@ -2,11 +2,15 @@ package com.cloudflow.oa.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
+import com.cloudflow.common.core.domain.PageQuery;
+import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.common.workflow.callback.domain.ApprovalResultDTO;
 import com.cloudflow.oa.domain.OaAssetDepreciationSchedule;
 import com.cloudflow.oa.domain.SysAsset;
+import com.cloudflow.oa.domain.vo.AssetDepreciationScheduleVO;
 import com.cloudflow.oa.mapper.OaAssetDepreciationScheduleMapper;
 import com.cloudflow.oa.mapper.SysAssetMapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -224,10 +228,58 @@ public class OaDepreciationService {
     }
 
     public int postDue() {
-        List<SysAsset> assets = assetMapper.selectList(new LambdaQueryWrapper<SysAsset>().eq(SysAsset::getTenantId, OaRecordSupport.tenantId())
-                .eq(SysAsset::getDeleted, 0).eq(SysAsset::getDepreciationFlag, 1).eq(SysAsset::getDepreciationCompletedFlag, 0).le(SysAsset::getNextDepreciationDate, LocalDate.now()));
+        return postDue(LocalDate.now());
+    }
+
+    public int postDue(LocalDate throughDate) {
+        LocalDate dueDate = throughDate == null ? LocalDate.now() : throughDate;
+        List<SysAsset> assets = assetMapper.selectDueForDepreciation(OaRecordSupport.tenantId(), dueDate);
         int total = 0;
-        for (SysAsset asset : assets) total += new TransactionTemplate(transactionManager).execute(status -> postDueAsset(asset.getAssetId(), LocalDate.now()));
+        for (SysAsset asset : assets) {
+            Integer posted = new TransactionTemplate(transactionManager).execute(status -> postDueAsset(asset.getAssetId(), dueDate));
+            total += posted == null ? 0 : posted;
+        }
         return total;
+    }
+
+    public PageResult<AssetDepreciationScheduleVO> pageRecords(String periodMonth, Long assetId, String status, PageQuery pageQuery) {
+        Long tenantId = OaRecordSupport.tenantId();
+        LambdaQueryWrapper<OaAssetDepreciationSchedule> wrapper = new LambdaQueryWrapper<OaAssetDepreciationSchedule>()
+                .eq(OaAssetDepreciationSchedule::getTenantId, tenantId);
+        if (assetId != null) {
+            wrapper.eq(OaAssetDepreciationSchedule::getAssetId, assetId);
+        }
+        if (status != null && !status.isBlank()) {
+            wrapper.eq(OaAssetDepreciationSchedule::getStatus, status.trim());
+        }
+        if (periodMonth != null && !periodMonth.isBlank()) {
+            java.time.YearMonth ym = java.time.YearMonth.parse(periodMonth.trim());
+            wrapper.between(OaAssetDepreciationSchedule::getPeriodDate, ym.atDay(1), ym.atEndOfMonth());
+        }
+        wrapper.orderByDesc(OaAssetDepreciationSchedule::getPeriodDate)
+                .orderByDesc(OaAssetDepreciationSchedule::getScheduleId);
+        Page<OaAssetDepreciationSchedule> page = scheduleMapper.selectPage((pageQuery == null ? new PageQuery() : pageQuery).build(), wrapper);
+        List<Long> assetIds = page.getRecords().stream()
+                .map(OaAssetDepreciationSchedule::getAssetId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        Map<Long, String> assetNames = new HashMap<>();
+        if (!assetIds.isEmpty()) {
+            List<SysAsset> assets = assetMapper.selectList(new LambdaQueryWrapper<SysAsset>()
+                    .select(SysAsset::getAssetId, SysAsset::getName)
+                    .eq(SysAsset::getTenantId, tenantId)
+                    .in(SysAsset::getAssetId, assetIds));
+            for (SysAsset asset : assets) {
+                assetNames.put(asset.getAssetId(), asset.getName());
+            }
+        }
+        List<AssetDepreciationScheduleVO> items = new ArrayList<>();
+        for (OaAssetDepreciationSchedule row : page.getRecords()) {
+            AssetDepreciationScheduleVO vo = AssetDepreciationScheduleVO.from(row);
+            vo.setAssetName(assetNames.get(row.getAssetId()));
+            items.add(vo);
+        }
+        return new PageResult<>(items, page.getTotal(), (int) page.getCurrent(), (int) page.getSize());
     }
 }

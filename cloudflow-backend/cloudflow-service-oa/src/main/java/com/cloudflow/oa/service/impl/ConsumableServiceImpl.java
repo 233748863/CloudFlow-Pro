@@ -1,6 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -8,6 +7,7 @@ import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.oa.domain.SysConsumable;
 import com.cloudflow.oa.domain.SysSupplier;
 import com.cloudflow.oa.domain.dto.ConsumableCommands;
+import com.cloudflow.oa.domain.dto.ConsumableQuery;
 import com.cloudflow.oa.domain.dto.ConsumableReplenishmentSuggestionDTO;
 import com.cloudflow.oa.mapper.SysConsumableMapper;
 import com.cloudflow.oa.mapper.SysSupplierMapper;
@@ -15,7 +15,6 @@ import com.cloudflow.oa.service.IConsumableService;
 import java.util.Collection;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.util.StringUtils;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -28,15 +27,9 @@ public class ConsumableServiceImpl extends ServiceImpl<SysConsumableMapper, SysC
     private final ConsumableTransactions transactions;
 
     @Override
-    public IPage<SysConsumable> queryPage(SysConsumable query, int pageNum, int pageSize) {
+    public IPage<SysConsumable> queryPage(ConsumableQuery query, int pageNum, int pageSize) {
         if (pageNum < 1 || pageSize < 1 || pageSize > 100) throw new IllegalArgumentException("页码从1开始，每页1至100条");
-        LambdaQueryWrapper<SysConsumable> wrapper = new LambdaQueryWrapper<SysConsumable>().eq(SysConsumable::getTenantId, OaRecordSupport.tenantId())
-                .eq(SysConsumable::getDeleted, 0).orderByDesc(SysConsumable::getConsumableId);
-        wrapper.like(StringUtils.hasText(query.getName()), SysConsumable::getName, query.getName());
-        wrapper.like(StringUtils.hasText(query.getModel()), SysConsumable::getModel, query.getModel());
-        wrapper.eq(query.getCategoryId() != null, SysConsumable::getCategoryId, query.getCategoryId());
-        wrapper.eq(StringUtils.hasText(query.getStatus()), SysConsumable::getStatus, query.getStatus());
-        return page(new Page<>(pageNum, pageSize), wrapper);
+        return baseMapper.selectMaterialPage(new Page<>(pageNum, pageSize), OaRecordSupport.tenantId(), query);
     }
 
     @Override

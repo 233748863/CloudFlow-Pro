@@ -3,13 +3,13 @@ package com.cloudflow.oa.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.oa.domain.OaRiskAlert;
 import com.cloudflow.oa.domain.VehicleFuelLog;
-import com.cloudflow.oa.domain.vo.DynamicMapVO;
+import com.cloudflow.oa.domain.vo.VehicleFuelStatsVO;
 import com.cloudflow.oa.mapper.OaRiskAlertMapper;
 import com.cloudflow.oa.mapper.VehicleFuelLogMapper;
 import com.cloudflow.oa.service.IVehicleFuelLogService;
-import com.cloudflow.common.audit.annotation.Audit;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -19,7 +19,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -28,11 +27,6 @@ import java.util.stream.Collectors;
 
 /**
  * OA-P0-1 车辆油耗服务实现。
- *
- * <ul>
- *   <li>保存时按 endMileage 与上一次记录差值自动算 driveDistance 和 百公里油耗;</li>
- *   <li>百公里油耗 > 同车历史均值 120% 时写入 oa_risk_alert.</li>
- * </ul>
  */
 @Slf4j
 @Service
@@ -191,10 +185,10 @@ public class VehicleFuelLogServiceImpl extends ServiceImpl<VehicleFuelLogMapper,
     }
 
     @Override
-    public DynamicMapVO statsByVehicle(Long vehicleId, Integer recentDays) {
-        Map<String, Object> result = new HashMap<>();
+    public VehicleFuelStatsVO statsByVehicle(Long vehicleId, Integer recentDays) {
+        VehicleFuelStatsVO vo = new VehicleFuelStatsVO();
         if (vehicleId == null) {
-            return DynamicMapVO.from(result);
+            return vo;
         }
         LambdaQueryWrapper<VehicleFuelLog> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(VehicleFuelLog::getVehicleId, vehicleId);
@@ -235,19 +229,19 @@ public class VehicleFuelLogServiceImpl extends ServiceImpl<VehicleFuelLogMapper,
             }
         }
 
-        result.put("count", logs.size());
-        result.put("totalLiters", totalLiters);
-        result.put("totalAmount", totalAmount);
-        result.put("avgFuelPer100km", consumptionCount == 0 ? BigDecimal.ZERO
+        vo.setCount(logs.size());
+        vo.setTotalLiters(totalLiters);
+        vo.setTotalAmount(totalAmount);
+        vo.setAvgFuelPer100km(consumptionCount == 0 ? BigDecimal.ZERO
                 : sumConsumption.divide(BigDecimal.valueOf(consumptionCount), 2, RoundingMode.HALF_UP));
-        result.put("monthlyAmount", monthlyAmount);
+        vo.setMonthlyAmount(monthlyAmount);
         Map<String, BigDecimal> monthlyAvg = monthlyConsumption.entrySet().stream()
                 .collect(Collectors.toMap(
                         Map.Entry::getKey,
                         e -> e.getValue().divide(BigDecimal.valueOf(Objects.requireNonNullElse(
                                 monthlyConsumptionCount.get(e.getKey()), 1)), 2, RoundingMode.HALF_UP),
                         (a, b) -> a, TreeMap::new));
-        result.put("monthlyFuelPer100km", monthlyAvg);
-        return DynamicMapVO.from(result);
+        vo.setMonthlyFuelPer100km(monthlyAvg);
+        return vo;
     }
 }

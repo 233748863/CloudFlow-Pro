@@ -8,10 +8,14 @@ import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.core.exception.ServiceException;
 import com.cloudflow.common.core.utils.PortalFinanceRules;
 import com.cloudflow.common.security.service.PortalFinanceActor;
+import com.cloudflow.oa.domain.dto.FinancePublicationConfirmRequest;
 import com.cloudflow.oa.mapper.OaFinancePublicationMapper;
 import com.cloudflow.oa.service.remote.RemoteFinanceFileService;
 import com.fasterxml.jackson.databind.JsonNode;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,7 +36,15 @@ public class OaFinancePublicationService {
 
     @Transactional(rollbackFor = Exception.class)
     public PortalFinancePublicationVO confirm(Long id, JsonNode body) {
-        PortalFinanceRules.Change change = PortalFinanceRules.change(body);
+        return confirmChange(id, PortalFinanceRules.change(body));
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public PortalFinancePublicationVO confirm(Long id, FinancePublicationConfirmRequest request) {
+        return confirmChange(id, parseChange(request));
+    }
+
+    private PortalFinancePublicationVO confirmChange(Long id, PortalFinanceRules.Change change) {
         PortalFinanceState before = require(id, true);
         if (change.publish()) {
             if (!"ACTIVE".equals(before.getCustomerStatus())) throw new ServiceException("客户已停用，无法确认公开", 409);
@@ -44,6 +56,36 @@ public class OaFinancePublicationService {
             writer.persist(before, change);
         }
         return view(require(id, false));
+    }
+
+    private PortalFinanceRules.Change parseChange(FinancePublicationConfirmRequest request) {
+        if (request == null || request.getVersion() == null || request.getVersion() < 0
+                || request.getPublish() == null || request.getFileIds() == null) {
+            throw new ServiceException("公开确认内容无效，请重新核对版本与所选票据", 400);
+        }
+        Set<Long> unique = new HashSet<>();
+        List<Long> files = new ArrayList<>();
+        for (String text : request.getFileIds()) {
+            if (text == null || !text.matches("[1-9][0-9]{0,18}")) {
+                throw new ServiceException("公开确认内容无效，请重新核对版本与所选票据", 400);
+            }
+            long fileId;
+            try {
+                fileId = Long.parseLong(text);
+            } catch (NumberFormatException failure) {
+                throw new ServiceException("公开确认内容无效，请重新核对版本与所选票据", 400);
+            }
+            if (!unique.add(fileId)) {
+                throw new ServiceException("公开确认内容无效，请重新核对版本与所选票据", 400);
+            }
+            files.add(fileId);
+        }
+        files.sort(Long::compareTo);
+        List<Long> sortedFiles = List.copyOf(files);
+        if (!request.getPublish() && !sortedFiles.isEmpty()) {
+            throw new ServiceException("公开确认内容无效，请重新核对版本与所选票据", 400);
+        }
+        return new PortalFinanceRules.Change(request.getVersion(), request.getPublish(), sortedFiles);
     }
 
     public PortalFinanceAttachment upload(Long id, MultipartFile file) {

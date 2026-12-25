@@ -5,7 +5,6 @@ import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.oa.domain.OaConsumableLedger;
 import com.cloudflow.oa.domain.SysConsumable;
 import com.cloudflow.oa.domain.dto.ConsumableCommands;
-import com.cloudflow.oa.domain.dto.ConsumableStockDTO;
 import com.cloudflow.oa.domain.vo.ConsumableResults;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
@@ -26,29 +25,6 @@ public class ConsumableInventoryService {
     @Audit(name = "耗材手工入库", highRisk = true)
     public ConsumableResults.StockPosting inbound(Long id, ConsumableCommands.Stock command) {
         return manual(id, command, "INBOUND", true, "MANUAL_INBOUND");
-    }
-
-    @Audit(name = "耗材原出库入口", highRisk = true)
-    public Object reduce(Long id, ConsumableStockDTO command) {
-        if (command.getUnitPrice() != null) throw new IllegalArgumentException("出库成本由服务端计算");
-        if ("LOSS".equals(command.getStockOutType())) {
-            if (command.getRequestId() != null || command.getItemId() != null || command.getRequestVersion() != null) {
-                throw new IllegalArgumentException("盘亏不接收领用来源字段");
-            }
-            return manual(id, command, "ADJUST", false, "LEGACY_LOSS");
-        }
-        if (!"ISSUE".equals(command.getStockOutType()) || command.getRequestId() == null || command.getItemId() == null
-                || command.getRequestVersion() == null) throw new IllegalArgumentException("领用出库必须关联已批准申请、明细及当前版本");
-        ConsumableCommands.Issue issue = new ConsumableCommands.Issue();
-        issue.setOperationKey(command.getOperationKey());
-        issue.setRemark(command.getRemark());
-        issue.setVersion(command.getRequestVersion());
-        issue.setAllowPartial(false);
-        ConsumableCommands.IssueLine line = new ConsumableCommands.IssueLine();
-        line.setItemId(command.getItemId());
-        line.setQuantity(command.getQuantity());
-        issue.setItems(List.of(line));
-        return dispatch.issue(command.getRequestId(), issue, id);
     }
 
     @Audit(name = "耗材盘盈盘亏调整", highRisk = true)

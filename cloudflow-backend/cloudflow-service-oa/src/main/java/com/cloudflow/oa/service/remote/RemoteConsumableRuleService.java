@@ -11,9 +11,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 
 @FeignClient(name = "cloudflow-auth", contextId = "oaRemoteConsumableRuleService")
 public interface RemoteConsumableRuleService {
-    @GetMapping("/inner/auth/oa-consumable-rules/effective/{ruleCode}")
+    @GetMapping("/inner/auth/rules/effective/{ruleCode}")
     R<BusinessRuleDTO> getEffectiveRule(@PathVariable("ruleCode") String ruleCode);
 
-    @PostMapping("/inner/auth/oa-consumable-rules/hit-records")
+    @PostMapping("/inner/auth/rules/hit-records")
     R<Void> recordHit(@RequestBody BusinessRuleHitRecordDTO record);
 }

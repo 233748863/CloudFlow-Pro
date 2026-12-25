@@ -3,6 +3,9 @@ package com.cloudflow.oa.service;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.cloudflow.oa.domain.SysSupplier;
+import com.cloudflow.oa.domain.vo.SupplierDrawerVO;
+
+import java.util.List;
 
 /**
  * 供应商 Service。
@@ -14,5 +17,8 @@ public interface ISupplierService extends IService<SysSupplier> {
     boolean createSupplier(SysSupplier supplier);
 
     boolean updateSupplier(SysSupplier supplier);
-    void removeSuppliers(java.util.List<Long> ids);
+
+    void removeSuppliers(List<Long> ids);
+
+    SupplierDrawerVO getSupplierDrawer(Long supplierId);
 }

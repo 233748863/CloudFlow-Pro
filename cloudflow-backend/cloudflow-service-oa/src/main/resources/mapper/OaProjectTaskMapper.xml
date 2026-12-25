@@ -6,4 +6,36 @@
         WHERE task_id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
         FOR UPDATE
     </select>
+
+    <select id="selectActiveByProjectIdOrderByTaskId" resultType="com.cloudflow.oa.domain.OaProjectTask">
+        SELECT * FROM oa_project_task
+        WHERE tenant_id = #{tenantId}
+          AND project_id = #{projectId}
+          AND deleted = 0
+        ORDER BY task_id ASC
+    </select>
+
+    <select id="selectActiveByProjectIdOrderBySort" resultType="com.cloudflow.oa.domain.OaProjectTask">
+        SELECT * FROM oa_project_task
+        WHERE tenant_id = #{tenantId}
+          AND project_id = #{projectId}
+          AND deleted = 0
+        ORDER BY sort_no ASC, task_id ASC
+    </select>
+
+    <select id="countActiveChildren" resultType="long">
+        SELECT COUNT(1) FROM oa_project_task
+        WHERE parent_task_id = #{parentTaskId}
+          AND deleted = 0
+    </select>
+
+    <select id="selectAvailableTimesheetTasks" resultType="com.cloudflow.oa.domain.OaProjectTask">
+        SELECT * FROM oa_project_task
+        WHERE tenant_id = #{tenantId}
+          AND project_id = #{projectId}
+          AND deleted = 0
+          AND is_group_flag = 0
+          AND status &lt;&gt; 'CANCELLED'
+        ORDER BY sort_no ASC, task_id ASC
+    </select>
 </mapper>

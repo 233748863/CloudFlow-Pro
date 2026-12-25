@@ -32,12 +32,7 @@ public class OaAssetRegistryService {
     public SysAsset detail(Long id) { return OaRecordSupport.active(assetMapper.selectById(id)); }
 
     public PageResult<SysAsset> list(SysAsset query, PageQuery page) {
-        return PageResult.build(assetMapper.selectPage(page.build(), new LambdaQueryWrapper<SysAsset>()
-                .eq(SysAsset::getTenantId, OaRecordSupport.tenantId()).eq(SysAsset::getDeleted, 0)
-                .like(StringUtils.hasText(query.getName()), SysAsset::getName, query.getName())
-                .like(StringUtils.hasText(query.getAssetCode()), SysAsset::getAssetCode, query.getAssetCode())
-                .eq(query.getCategoryId() != null, SysAsset::getCategoryId, query.getCategoryId())
-                .eq(StringUtils.hasText(query.getStatus()), SysAsset::getStatus, query.getStatus()).orderByDesc(SysAsset::getAssetId)));
+        return PageResult.build(assetMapper.selectAssetPage(page.build(), OaRecordSupport.tenantId(), query));
     }
 
     public List<OaAssetCategory> categories() {
@@ -83,8 +78,7 @@ public class OaAssetRegistryService {
     @Audit(name = "删除资产分类", highRisk = true, spel = "#id")
     public void removeCategory(Long id) {
         OaAssetCategory category = OaRecordSupport.active(categoryMapper.selectForUpdate(id, OaRecordSupport.tenantId()));
-        if (categoryMapper.selectCount(new LambdaQueryWrapper<OaAssetCategory>().eq(OaAssetCategory::getParentId, id).eq(OaAssetCategory::getDeleted, 0)) > 0
-                || assetMapper.selectCount(new LambdaQueryWrapper<SysAsset>().eq(SysAsset::getCategoryId, id).eq(SysAsset::getDeleted, 0)) > 0) throw new IllegalArgumentException("分类仍被引用");
+        if (categoryMapper.countActiveChildren(id) > 0 || assetMapper.countByCategoryId(id) > 0) throw new IllegalArgumentException("分类仍被引用");
         OaRecordSupport.touch(category);
         OaRecordSupport.saved(categoryMapper.update(null, new LambdaUpdateWrapper<OaAssetCategory>()
                 .eq(OaAssetCategory::getCategoryId, id).eq(OaAssetCategory::getTenantId, OaRecordSupport.tenantId())

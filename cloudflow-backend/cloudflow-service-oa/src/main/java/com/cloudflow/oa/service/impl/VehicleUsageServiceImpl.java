@@ -1,36 +1,28 @@
 package com.cloudflow.oa.service.impl;
 
-import com.cloudflow.common.core.domain.ProcessStartResult;
-
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.cloudflow.common.audit.annotation.Audit;
+import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.common.core.domain.R;
-import com.cloudflow.common.core.context.UserContext;
-import com.cloudflow.common.event.core.BusinessEventEnvelope;
-import com.cloudflow.common.event.outbox.OutboxPublisher;
-import com.cloudflow.common.workflow.callback.config.WorkflowCallbackConstants;
+import com.cloudflow.common.redis.lock.DistributedLock;
 import com.cloudflow.oa.constant.OaBusinessTypes;
 import com.cloudflow.oa.domain.OaRiskAlert;
 import com.cloudflow.oa.domain.SysVehicle;
 import com.cloudflow.oa.domain.VehicleUsage;
 import com.cloudflow.oa.domain.VehicleViolation;
 import com.cloudflow.oa.domain.dto.VehicleDispatchDTO;
-import com.cloudflow.oa.event.VehicleUsageSubmittedEvent;
 import com.cloudflow.oa.mapper.OaRiskAlertMapper;
 import com.cloudflow.oa.mapper.SysVehicleMapper;
 import com.cloudflow.oa.mapper.VehicleUsageMapper;
 import com.cloudflow.oa.mapper.VehicleViolationMapper;
 import com.cloudflow.oa.service.IVehicleUsageService;
-import com.cloudflow.oa.service.IWorkflowService;
+import com.cloudflow.oa.service.OaWorkflowBridgeService;
 import com.cloudflow.oa.util.OaContractConstants;
 import com.cloudflow.oa.util.VehicleConstants;
-import com.cloudflow.common.audit.annotation.Audit;
-import com.cloudflow.common.redis.lock.DistributedLock;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,18 +33,17 @@ import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
 public class VehicleUsageServiceImpl extends ServiceImpl<VehicleUsageMapper, VehicleUsage> implements IVehicleUsageService {
 
-    private final IWorkflowService workflowService;
+    private final OaWorkflowBridgeService oaWorkflowBridgeService;
     private final VehicleUsageMapper usageMapper;
     private final SysVehicleMapper vehicleMapper;
     private final OaRiskAlertMapper riskAlertMapper;
     private final VehicleViolationMapper violationMapper;
-    private final OutboxPublisher outboxPublisher;
-    private final ObjectMapper objectMapper;
 
     @Override
     public PageResult<VehicleUsage> queryPage(VehicleUsage usage, PageQuery pageQuery) {
@@ -72,7 +63,7 @@ public class VehicleUsageServiceImpl extends ServiceImpl<VehicleUsageMapper, Veh
         }
         List<Long> deptIds = UserContext.getDsDeptIds();
         usage.setVisibleDeptIds(deptIds == null ? List.of() : deptIds.stream()
-                .filter(java.util.Objects::nonNull)
+                .filter(Objects::nonNull)
                 .distinct()
                 .toList());
     }
@@ -84,63 +75,34 @@ public class VehicleUsageServiceImpl extends ServiceImpl<VehicleUsageMapper, Veh
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    // M1-5: 防并发冲突
     @DistributedLock(key = "'vehicle:' + #usage.vehicleId + ':submit'")
     public R<Void> submitUsage(VehicleUsage usage) {
-        Long count = this.count(new LambdaQueryWrapper<VehicleUsage>()
-                .eq(VehicleUsage::getVehicleId, usage.getVehicleId())
-                .in(VehicleUsage::getStatus,
-                        VehicleConstants.USAGE_STATUS_PENDING,
-                        VehicleConstants.USAGE_STATUS_APPROVED,
-                        VehicleConstants.USAGE_STATUS_IN_USE)
-                .and(w -> w.lt(VehicleUsage::getStartTime, usage.getEndTime())
-                        .gt(VehicleUsage::getEndTime, usage.getStartTime())));
-
-        if (count > 0) {
+        long count = usageMapper.countConflictingUsages(
+                usage.getVehicleId(),
+                usage.getStartTime(),
+                usage.getEndTime());
+        if (count > 0L) {
             return R.fail("所选车辆在该时间段已被占用");
         }
 
         usage.setStatus(VehicleConstants.USAGE_STATUS_PENDING);
         usage.setDriverMode(usage.getDriverMode() == null ? 0 : usage.getDriverMode());
         this.save(usage);
-        VehicleUsageSubmittedEvent event = new VehicleUsageSubmittedEvent();
-        event.setUsageId(usage.getUsageId());
-        event.setApplicantId(usage.getApplicantId());
-        event.setSubmittedAt(LocalDateTime.now());
-        publishVehicleUsageSubmittedEvent(usage, event);
-        return R.ok();
-    }
 
-    public void startVehicleWorkflow(VehicleUsage usage) {
         Map<String, Object> variables = new HashMap<>();
         variables.put("initiator", usage.getApplicantId());
+        variables.put("vehicleId", usage.getVehicleId());
+        variables.put("destination", usage.getDestination());
         variables.put("vehicleInfo", usage.getReason());
-        WorkflowCallbackConstants.applyCallbackMetadata(
-                variables,
+        String reservation = oaWorkflowBridgeService.submitApproval(
                 OaBusinessTypes.VEHICLE_APPROVAL,
                 usage.getUsageId(),
-                String.valueOf(usage.getUsageId()),
-                "workflow:stream:approval-callback:oa"
-        );
-
-        R<ProcessStartResult> wfResult = workflowService.startProcess(
+                "YC-" + usage.getUsageId(),
                 "vehicle_approval",
-                usage.getUsageId().toString(),
-                usage.getApplicantId(),
-                usage.getApplicantName(),
                 variables);
-        if (wfResult.getCode() != 200) {
-            throw new RuntimeException("用车工作流启动失败: " + wfResult.getMsg());
-        }
-
-        String instanceId = wfResult.getData().requireInstanceId();
-        if (instanceId != null) {
-            LambdaUpdateWrapper<VehicleUsage> wrapper = new LambdaUpdateWrapper<>();
-            wrapper.eq(VehicleUsage::getUsageId, usage.getUsageId())
-                    .and(w -> w.isNull(VehicleUsage::getProcessInstanceId).or().eq(VehicleUsage::getProcessInstanceId, ""))
-                    .set(VehicleUsage::getProcessInstanceId, instanceId);
-            this.update(null, wrapper);
-        }
+        usage.setProcessInstanceId(reservation);
+        this.updateById(usage);
+        return R.ok();
     }
 
     @Override
@@ -150,23 +112,6 @@ public class VehicleUsageServiceImpl extends ServiceImpl<VehicleUsageMapper, Veh
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public R<Void> approveUsage(Long usageId, boolean approved, String remark) {
-        VehicleUsage usage = this.getById(usageId);
-        if (usage == null) {
-            return R.fail("用车记录不存在");
-        }
-        if (!VehicleConstants.USAGE_STATUS_PENDING.equals(usage.getStatus())) {
-            return R.fail("当前状态不允许执行审批操作");
-        }
-        usage.setStatus(approved ? VehicleConstants.USAGE_STATUS_APPROVED : VehicleConstants.USAGE_STATUS_REJECTED);
-        usage.setDispatchRemark(remark);
-        this.updateById(usage);
-        return R.ok();
-    }
-
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    // M1-5: 防并发冲突
     @DistributedLock(key = "'vehicle:usage:' + #usageId + ':dispatch'")
     public R<Void> dispatchVehicle(Long usageId, VehicleDispatchDTO dto) {
         VehicleUsage usage = getById(usageId);
@@ -201,7 +146,6 @@ public class VehicleUsageServiceImpl extends ServiceImpl<VehicleUsageMapper, Veh
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    // M1-5: 防并发冲突
     @DistributedLock(key = "'vehicle:usage:' + #usageId + ':return'")
     public R<Void> returnVehicle(Long usageId, double endMileage, String remark, String returnLocation) {
         VehicleUsage usage = this.getById(usageId);
@@ -243,11 +187,18 @@ public class VehicleUsageServiceImpl extends ServiceImpl<VehicleUsageMapper, Veh
         if (usage == null) {
             return R.fail("用车记录不存在");
         }
-        if (!VehicleConstants.USAGE_STATUS_PENDING.equals(usage.getStatus())) {
-            return R.fail("只有待审批状态的申请才可以取消");
+        if (!VehicleConstants.USAGE_STATUS_PENDING.equals(usage.getStatus())
+                && !VehicleConstants.USAGE_STATUS_DRAFT.equals(usage.getStatus())) {
+            return R.fail("只有草稿或审批中状态的申请才可以取消");
         }
+        String instanceId = usage.getProcessInstanceId();
         usage.setStatus(VehicleConstants.USAGE_STATUS_CANCELLED);
         this.updateById(usage);
+        oaWorkflowBridgeService.cancelWorkflow(
+                OaBusinessTypes.VEHICLE_APPROVAL,
+                usage.getUsageId(),
+                instanceId,
+                "申请人取消用车申请");
         return R.ok();
     }
 
@@ -279,19 +230,15 @@ public class VehicleUsageServiceImpl extends ServiceImpl<VehicleUsageMapper, Veh
         long pendingViolations = violationMapper.selectCount(new LambdaQueryWrapper<VehicleViolation>()
                 .eq(VehicleViolation::getVehicleId, vehicleId)
                 .in(VehicleViolation::getStatus, "PENDING", "PROCESSING"));
-        if (pendingViolations > 0) {
+        if (pendingViolations > 0L) {
             createOpenRisk(vehicle, currentUsage, VehicleConstants.RISK_CODE_PENDING_VIOLATION, "车辆存在未处理违章", OaContractConstants.RISK_LEVEL_HIGH);
         }
     }
 
     private void createOpenRisk(SysVehicle vehicle, VehicleUsage currentUsage, String riskCode, String riskName, String riskLevel) {
         Long vehicleId = vehicle.getVehicleId();
-        Long exists = riskAlertMapper.selectCount(new LambdaQueryWrapper<OaRiskAlert>()
-                .eq(OaRiskAlert::getBusinessType, VehicleConstants.BUSINESS_TYPE_VEHICLE)
-                .eq(OaRiskAlert::getBusinessId, vehicleId)
-                .eq(OaRiskAlert::getRiskCode, riskCode)
-                .in(OaRiskAlert::getRiskStatus, OaContractConstants.RISK_STATUS_OPEN, OaContractConstants.RISK_STATUS_HANDLING));
-        if (exists != null && exists > 0) {
+        long exists = riskAlertMapper.countActiveByCode(VehicleConstants.BUSINESS_TYPE_VEHICLE, vehicleId, riskCode);
+        if (exists > 0L) {
             return;
         }
 
@@ -335,12 +282,7 @@ public class VehicleUsageServiceImpl extends ServiceImpl<VehicleUsageMapper, Veh
     }
 
     private void clearOpenRisk(Long vehicleId, String riskCode) {
-        OaRiskAlert risk = riskAlertMapper.selectPage(new Page<>(1, 1, false), new LambdaQueryWrapper<OaRiskAlert>()
-                .eq(OaRiskAlert::getBusinessType, VehicleConstants.BUSINESS_TYPE_VEHICLE)
-                .eq(OaRiskAlert::getBusinessId, vehicleId)
-                .eq(OaRiskAlert::getRiskCode, riskCode)
-                .in(OaRiskAlert::getRiskStatus, OaContractConstants.RISK_STATUS_OPEN, OaContractConstants.RISK_STATUS_HANDLING))
-                .getRecords().stream().findFirst().orElse(null);
+        OaRiskAlert risk = riskAlertMapper.selectLatestActiveByCode(VehicleConstants.BUSINESS_TYPE_VEHICLE, vehicleId, riskCode);
         if (risk != null) {
             risk.setRiskStatus(OaContractConstants.RISK_STATUS_CLOSED);
             risk.setHandledTime(LocalDateTime.now());
@@ -352,21 +294,5 @@ public class VehicleUsageServiceImpl extends ServiceImpl<VehicleUsageMapper, Veh
     private boolean withinThreshold(LocalDateTime target, int days) {
         LocalDateTime now = LocalDateTime.now();
         return !target.isBefore(now) && !target.isAfter(now.plusDays(days));
-    }
-
-
-    private void publishVehicleUsageSubmittedEvent(VehicleUsage usage, VehicleUsageSubmittedEvent event) {
-        try {
-            BusinessEventEnvelope envelope = BusinessEventEnvelope.builder()
-                    .eventType("VEHICLE_USAGE_SUBMITTED")
-                    .sourceModule("cloudflow-oa")
-                    .sourceId(usage.getUsageId())
-                    .tenantId(usage.getTenantId())
-                    .payload(objectMapper.writeValueAsString(event))
-                    .build();
-            outboxPublisher.publish(envelope);
-        } catch (Exception e) {
-            throw new RuntimeException("用车提交流程事件发布失败", e);
-        }
     }
 }

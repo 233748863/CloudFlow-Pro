@@ -7,6 +7,8 @@ import com.cloudflow.oa.domain.OaRiskAlert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import java.util.List;
+
 /**
  * 风险提醒 Mapper。
  */
@@ -16,4 +18,21 @@ public interface OaRiskAlertMapper extends BaseMapper<OaRiskAlert> {
     Page<OaRiskAlert> selectPageByDataScope(Page<OaRiskAlert> page,
                                             @Param("query") OaRiskAlert query,
                                             @Param("dataScope") DataScope dataScope);
+
+    List<OaRiskAlert> selectListByBusiness(@Param("businessType") String businessType,
+                                           @Param("businessId") Long businessId);
+
+    long countActiveByCode(@Param("businessType") String businessType,
+                           @Param("businessId") Long businessId,
+                           @Param("riskCode") String riskCode);
+
+    OaRiskAlert selectLatestActiveByCode(@Param("businessType") String businessType,
+                                         @Param("businessId") Long businessId,
+                                         @Param("riskCode") String riskCode);
+
+    long countActiveByBusinessType(@Param("businessType") String businessType);
+
+    List<OaRiskAlert> selectRecentByBusiness(@Param("businessType") String businessType,
+                                             @Param("businessId") Long businessId,
+                                             @Param("limit") int limit);
 }

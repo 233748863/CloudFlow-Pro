@@ -1,0 +1,243 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.oa.mapper.InnerCrmOaMapper">
+
+    <sql id="contractColumns">
+        c.contract_id AS contractId,
+        c.tenant_id AS tenantId,
+        c.contract_no AS contractNo,
+        c.contract_name AS contractName,
+        c.customer_id AS customerId,
+        c.customer_name AS customerName,
+        c.counterparty_name AS counterpartyName,
+        c.contract_type AS contractType,
+        c.source_type AS sourceType,
+        c.source_id AS sourceId,
+        c.currency AS currency,
+        c.amount AS amount,
+        c.status AS status,
+        c.risk_level AS riskLevel,
+        c.owner_id AS ownerId,
+        c.owner_name AS ownerName,
+        c.dept_id AS deptId,
+        c.project_id AS projectId,
+        c.project_name AS projectName,
+        c.invoice_status AS invoiceStatus,
+        c.instance_id AS instanceId,
+        c.start_date AS startDate,
+        DATE(COALESCE(c.our_sign_time, c.counterparty_sign_time)) AS signDate,
+        c.end_date AS endDate,
+        c.signed_flag AS signedFlag,
+        c.our_signee_id AS ourSigneeId,
+        c.our_sign_time AS ourSignTime,
+        c.counterparty_signee AS counterpartySignee,
+        c.counterparty_sign_time AS counterpartySignTime,
+        c.signed_file_url AS signedFileUrl,
+        c.version AS version
+    </sql>
+
+    <sql id="invoiceColumns">
+        i.invoice_id AS invoiceId,
+        i.invoice_direction AS invoiceDirection,
+        i.invoice_code AS invoiceCode,
+        i.invoice_no AS invoiceNo,
+        i.gross_amount AS grossAmount,
+        i.tax_amount AS taxAmount,
+        i.buyer_name AS buyerName,
+        i.seller_name AS sellerName,
+        i.invoice_type AS invoiceType,
+        i.customer_id AS customerId,
+        i.customer_name AS customerName,
+        i.contract_id AS contractId,
+        i.contract_no AS contractNo,
+        i.receivable_id AS receivableId,
+        i.status AS status,
+        i.external_link_url AS externalLinkUrl,
+        i.version AS version
+    </sql>
+
+    <select id="selectContractById" resultType="com.cloudflow.oa.domain.vo.inner.InnerCrmContractVO">
+        SELECT <include refid="contractColumns"/>
+        FROM oa_contract c
+        WHERE c.tenant_id = #{tenantId}
+          AND c.contract_id = #{contractId}
+          AND c.deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectContractsByIds" resultType="com.cloudflow.oa.domain.vo.inner.InnerCrmContractVO">
+        SELECT <include refid="contractColumns"/>
+        FROM oa_contract c
+        WHERE c.tenant_id = #{tenantId}
+          AND c.deleted = 0
+          AND c.contract_id IN
+          <foreach collection="contractIds" item="contractId" open="(" separator="," close=")">
+              #{contractId}
+          </foreach>
+        ORDER BY c.contract_id ASC
+    </select>
+
+    <select id="selectContractsBySource" resultType="com.cloudflow.oa.domain.vo.inner.InnerCrmContractVO">
+        SELECT <include refid="contractColumns"/>
+        FROM oa_contract c
+        WHERE c.tenant_id = #{tenantId}
+          AND c.deleted = 0
+          AND c.source_type = #{sourceType}
+          AND c.source_id = #{sourceId}
+        ORDER BY c.contract_id ASC
+    </select>
+
+    <select id="selectContractsByCustomer" resultType="com.cloudflow.oa.domain.vo.inner.InnerCrmContractVO">
+        SELECT <include refid="contractColumns"/>
+        FROM oa_contract c
+        WHERE c.tenant_id = #{tenantId}
+          AND c.deleted = 0
+          AND c.customer_id = #{customerId}
+        ORDER BY c.update_time DESC, c.contract_id DESC
+    </select>
+
+    <select id="selectInvoiceById" resultType="com.cloudflow.oa.domain.vo.inner.InnerCrmInvoiceVO">
+        SELECT <include refid="invoiceColumns"/>
+        FROM oa_invoice i
+        WHERE i.tenant_id = #{tenantId}
+          AND i.invoice_id = #{invoiceId}
+          AND i.deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectInvoicesByReceivable" resultType="com.cloudflow.oa.domain.vo.inner.InnerCrmInvoiceVO">
+        SELECT <include refid="invoiceColumns"/>
+        FROM oa_invoice i
+        WHERE i.tenant_id = #{tenantId}
+          AND i.receivable_id = #{receivableId}
+          AND i.deleted = 0
+        ORDER BY i.invoice_id ASC
+    </select>
+
+    <select id="selectInvoicesByCustomer" resultType="com.cloudflow.oa.domain.vo.inner.InnerCrmInvoiceVO">
+        SELECT <include refid="invoiceColumns"/>
+        FROM oa_invoice i
+        WHERE i.tenant_id = #{tenantId}
+          AND i.customer_id = #{customerId}
+          AND i.deleted = 0
+        ORDER BY i.update_time DESC, i.invoice_id DESC
+    </select>
+
+    <select id="selectWriteoffById" resultType="com.cloudflow.oa.domain.vo.inner.InnerCrmWriteoffVO">
+        SELECT w.writeoff_id AS writeoffId,
+               w.invoice_id AS invoiceId,
+               w.business_type AS businessType,
+               w.business_id AS businessId,
+               w.writeoff_amount AS amount,
+               COALESCE(i.status, 'COMPLETED') AS status,
+               w.writeoff_date AS writeoffDate,
+               w.create_time AS writeoffTime
+        FROM oa_invoice_writeoff w
+        LEFT JOIN oa_invoice i
+            ON i.invoice_id = w.invoice_id
+           AND i.tenant_id = w.tenant_id
+           AND i.deleted = 0
+        WHERE w.tenant_id = #{tenantId}
+          AND w.writeoff_id = #{writeoffId}
+        LIMIT 1
+    </select>
+
+    <select id="selectPendingAmountByReceivable" resultType="java.math.BigDecimal">
+        SELECT COALESCE(SUM(w.writeoff_amount), 0)
+        FROM oa_invoice_writeoff w
+        JOIN oa_invoice i
+            ON i.invoice_id = w.invoice_id
+           AND i.tenant_id = w.tenant_id
+           AND i.deleted = 0
+        LEFT JOIN crm_deal_event e
+            ON e.tenant_id = w.tenant_id
+           AND e.event_key = CONCAT('OA_INVOICE_RECEIPT:', w.invoice_id, ':', w.writeoff_id)
+        WHERE i.receivable_id = #{receivableId}
+          AND w.tenant_id = #{tenantId}
+          AND w.business_type = 'CRM_RECEIVABLE'
+          AND w.business_id = #{receivableId}
+          AND e.event_id IS NULL
+          AND EXISTS (
+              SELECT 1
+              FROM outbox_event source
+              WHERE source.tenant_id = w.tenant_id
+                AND source.aggregate_type = 'cloudflow-service-oa'
+                AND source.aggregate_id = w.invoice_id
+                AND source.event_type = 'INVOICE_RECEIVABLE_CHANGED'
+                AND JSON_UNQUOTE(JSON_EXTRACT(JSON_UNQUOTE(JSON_EXTRACT(source.payload_json, '$.payload')), '$.writeoffId')) = w.writeoff_id
+          )
+    </select>
+
+    <select id="selectProjectsByCustomer" resultType="com.cloudflow.oa.domain.vo.inner.InnerCrmProjectVO">
+        SELECT p.project_id AS projectId,
+               p.project_no AS projectNo,
+               p.project_name AS projectName,
+               p.project_type AS projectType,
+               p.customer_id AS customerId,
+               p.customer_name AS customerName,
+               p.contract_id AS contractId,
+               p.contract_no AS contractNo,
+               p.owner_id AS ownerId,
+               p.owner_name AS ownerName,
+               p.dept_id AS deptId,
+               p.dept_name AS deptName,
+               p.start_date AS startDate,
+               p.end_date AS endDate,
+               p.budget_amount AS budgetAmount,
+               p.actual_cost_amount AS actualCostAmount,
+               p.progress AS progress,
+               p.priority AS priority,
+               p.status AS status,
+               p.risk_level AS riskLevel,
+               p.source_type AS sourceType,
+               p.source_id AS sourceId,
+               p.source_name AS sourceName
+        FROM oa_project p
+        WHERE p.tenant_id = #{tenantId}
+          AND p.deleted = 0
+          AND p.customer_id = #{customerId}
+        ORDER BY p.update_time DESC, p.project_id DESC
+    </select>
+
+    <select id="selectBudgetsByProjectIds" resultType="com.cloudflow.oa.domain.vo.inner.InnerCrmBudgetVO">
+        SELECT b.budget_id AS budgetId,
+               b.budget_no AS budgetNo,
+               b.budget_name AS budgetName,
+               b.fiscal_year AS fiscalYear,
+               b.period_type AS periodType,
+               b.target_type AS targetType,
+               b.target_id AS targetId,
+               b.target_name AS targetName,
+               b.dept_id AS deptId,
+               b.dept_name AS deptName,
+               COALESCE(b.project_id, CASE WHEN b.target_type = 'PROJECT' THEN b.target_id ELSE NULL END) AS projectId,
+               b.project_name AS projectName,
+               b.owner_id AS ownerId,
+               b.owner_name AS ownerName,
+               b.total_amount AS totalAmount,
+               b.reserved_amount AS reservedAmount,
+               b.actual_amount AS actualAmount,
+               b.available_amount AS availableAmount,
+               b.status AS status
+        FROM oa_budget_plan b
+        WHERE b.tenant_id = #{tenantId}
+          AND b.deleted = 0
+          AND (
+              b.project_id IN
+              <foreach collection="projectIds" item="projectId" open="(" separator="," close=")">
+                  #{projectId}
+              </foreach>
+              OR (
+                  b.target_type = 'PROJECT'
+                  AND b.target_id IN
+                  <foreach collection="projectIds" item="projectId" open="(" separator="," close=")">
+                      #{projectId}
+                  </foreach>
+              )
+          )
+        ORDER BY b.update_time DESC, b.budget_id DESC
+    </select>
+
+</mapper>

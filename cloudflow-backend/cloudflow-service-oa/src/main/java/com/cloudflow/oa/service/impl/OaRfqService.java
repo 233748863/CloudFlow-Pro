@@ -46,9 +46,9 @@ public class OaRfqService {
     private final OaRfqAuditService audit;
 
     public PageResult<OaPurchaseRfq> page(String title, String status, PageQuery page) {
-        return PageResult.build(rfqs.selectPage(page.build(), new LambdaQueryWrapper<OaPurchaseRfq>().eq(OaPurchaseRfq::getTenantId, OaRecordSupport.tenantId())
-                .eq(OaPurchaseRfq::getDeleted, 0).like(title != null && !title.isBlank(), OaPurchaseRfq::getTitle, title)
-                .eq(status != null && !status.isBlank(), OaPurchaseRfq::getStatus, status).orderByDesc(OaPurchaseRfq::getRfqId)));
+        String titleFilter = title != null && !title.isBlank() ? title.trim() : null;
+        String statusFilter = status != null && !status.isBlank() ? status.trim() : null;
+        return PageResult.build(rfqs.selectRfqPage(page.build(), OaRecordSupport.tenantId(), titleFilter, statusFilter));
     }
 
     public RfqSaveDTO detail(Long id) {
@@ -57,8 +57,7 @@ public class OaRfqService {
 
     public List<OaPurchaseRfqItem> items(Long id) {
         OaRecordSupport.active(rfqs.selectById(id));
-        return items.selectList(new LambdaQueryWrapper<OaPurchaseRfqItem>().eq(OaPurchaseRfqItem::getTenantId, OaRecordSupport.tenantId()).eq(OaPurchaseRfqItem::getRfqId, id)
-                .eq(OaPurchaseRfqItem::getDeleted, 0).orderByAsc(OaPurchaseRfqItem::getSortNo, OaPurchaseRfqItem::getItemId));
+        return items.selectActiveByRfqId(OaRecordSupport.tenantId(), id);
     }
 
     public List<OaPurchaseRfqSupplier> invitations(Long id) {
@@ -204,8 +203,7 @@ public class OaRfqService {
     public int scanDeadlines() {
         int count = 0; int leadDays = config.getConfigInt("sys.oa.rfq.reminderDays", 3);
         if (leadDays < 0) throw new IllegalStateException("询价提醒天数不能为负数");
-        for (OaPurchaseRfq candidate : rfqs.selectList(new LambdaQueryWrapper<OaPurchaseRfq>().eq(OaPurchaseRfq::getTenantId, OaRecordSupport.tenantId()).eq(OaPurchaseRfq::getDeleted, 0)
-                .in(OaPurchaseRfq::getStatus, "SENT", "QUOTING").le(OaPurchaseRfq::getQuoteDeadline, LocalDate.now().plusDays(leadDays)).orderByAsc(OaPurchaseRfq::getRfqId))) {
+        for (OaPurchaseRfq candidate : rfqs.selectDueForDeadlineScan(OaRecordSupport.tenantId(), LocalDate.now().plusDays(leadDays))) {
             OaPurchaseRfq rfq = OaRecordSupport.active(rfqs.selectForUpdate(candidate.getRfqId(), OaRecordSupport.tenantId()));
             if (!Set.of("SENT", "QUOTING").contains(rfq.getStatus())) continue;
             if (rfq.getQuoteDeadline().isBefore(LocalDate.now())) {

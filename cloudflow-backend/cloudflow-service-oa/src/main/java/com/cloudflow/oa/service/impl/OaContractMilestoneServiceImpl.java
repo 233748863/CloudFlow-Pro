@@ -2,15 +2,15 @@ package com.cloudflow.oa.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
+import com.cloudflow.common.redis.lock.DistributedLock;
 import com.cloudflow.oa.domain.OaContractMilestone;
 import com.cloudflow.oa.domain.OaContractPaymentSchedule;
-import com.cloudflow.oa.domain.vo.DynamicMapVO;
+import com.cloudflow.oa.domain.vo.ContractOverdueRiskVO;
 import com.cloudflow.oa.mapper.OaContractMilestoneMapper;
 import com.cloudflow.oa.mapper.OaContractPaymentScheduleMapper;
 import com.cloudflow.oa.service.IOaContractMilestoneService;
-import com.cloudflow.common.audit.annotation.Audit;
-import com.cloudflow.common.redis.lock.DistributedLock;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -21,9 +21,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * OA-P1-1 合同履约里程碑 + 付款计划实现。
@@ -59,11 +57,7 @@ public class OaContractMilestoneServiceImpl implements IOaContractMilestoneServi
         if (contractId == null) {
             return List.of();
         }
-        return milestoneMapper.selectList(new LambdaQueryWrapper<OaContractMilestone>()
-                .eq(OaContractMilestone::getContractId, contractId)
-                .eq(OaContractMilestone::getDeleted, 0)
-                .orderByAsc(OaContractMilestone::getMilestoneNo)
-                .orderByAsc(OaContractMilestone::getId));
+        return milestoneMapper.selectByContractId(contractId);
     }
 
     @Override
@@ -99,9 +93,15 @@ public class OaContractMilestoneServiceImpl implements IOaContractMilestoneServi
         }
         OaContractMilestone previous = OaRecordSupport.active(milestoneMapper.selectById(milestone.getId()));
         portalSelections.lockContract(previous.getContractId());
-        if (milestone.getContractId() != null) OaRecordSupport.same(previous.getContractId(), milestone.getContractId(), "关键节点不能更换合同");
-        if (milestone.getTenantId() != null) OaRecordSupport.same(previous.getTenantId(), milestone.getTenantId(), "关键节点不能更换租户");
-        if (milestone.getDeleted() != null && milestone.getDeleted() != 0) throw new IllegalArgumentException("删除关键节点须使用删除操作");
+        if (milestone.getContractId() != null) {
+            OaRecordSupport.same(previous.getContractId(), milestone.getContractId(), "关键节点不能更换合同");
+        }
+        if (milestone.getTenantId() != null) {
+            OaRecordSupport.same(previous.getTenantId(), milestone.getTenantId(), "关键节点不能更换租户");
+        }
+        if (milestone.getDeleted() != null && milestone.getDeleted() != 0) {
+            throw new IllegalArgumentException("删除关键节点须使用删除操作");
+        }
         milestone.setUpdateBy(UserContext.getUserName());
         milestone.setUpdateTime(LocalDateTime.now());
         return milestoneMapper.updateById(milestone) > 0;
@@ -163,11 +163,7 @@ public class OaContractMilestoneServiceImpl implements IOaContractMilestoneServi
         if (contractId == null) {
             return List.of();
         }
-        return paymentMapper.selectList(new LambdaQueryWrapper<OaContractPaymentSchedule>()
-                .eq(OaContractPaymentSchedule::getContractId, contractId)
-                .eq(OaContractPaymentSchedule::getDeleted, 0)
-                .orderByAsc(OaContractPaymentSchedule::getPaymentNo)
-                .orderByAsc(OaContractPaymentSchedule::getId));
+        return paymentMapper.selectByContractId(contractId);
     }
 
     @Override
@@ -204,9 +200,15 @@ public class OaContractMilestoneServiceImpl implements IOaContractMilestoneServi
         }
         OaContractPaymentSchedule previous = OaRecordSupport.active(paymentMapper.selectById(schedule.getId()));
         portalSelections.lockContract(previous.getContractId());
-        if (schedule.getContractId() != null) OaRecordSupport.same(previous.getContractId(), schedule.getContractId(), "付款计划不能更换合同");
-        if (schedule.getTenantId() != null) OaRecordSupport.same(previous.getTenantId(), schedule.getTenantId(), "付款计划不能更换租户");
-        if (schedule.getDeleted() != null && schedule.getDeleted() != 0) throw new IllegalArgumentException("删除付款计划须使用删除操作");
+        if (schedule.getContractId() != null) {
+            OaRecordSupport.same(previous.getContractId(), schedule.getContractId(), "付款计划不能更换合同");
+        }
+        if (schedule.getTenantId() != null) {
+            OaRecordSupport.same(previous.getTenantId(), schedule.getTenantId(), "付款计划不能更换租户");
+        }
+        if (schedule.getDeleted() != null && schedule.getDeleted() != 0) {
+            throw new IllegalArgumentException("删除付款计划须使用删除操作");
+        }
         schedule.setUpdateBy(UserContext.getUserName());
         schedule.setUpdateTime(LocalDateTime.now());
         return paymentMapper.updateById(schedule) > 0;
@@ -233,7 +235,6 @@ public class OaContractMilestoneServiceImpl implements IOaContractMilestoneServi
 
     @Override
     @Transactional
-    // M1-5: 防并发冲突
     @DistributedLock(key = "'contract:payment:' + #id + ':pay'", waitMs = 500, leaseMs = 15000)
     public boolean payPayment(Long id, BigDecimal actualAmount, String remark) {
         OaContractPaymentSchedule exist = paymentMapper.selectById(id);
@@ -252,50 +253,38 @@ public class OaContractMilestoneServiceImpl implements IOaContractMilestoneServi
     }
 
     @Override
-    public List<DynamicMapVO> loadOverdueRiskItems(int limit) {
+    public List<ContractOverdueRiskVO> loadOverdueRiskItems(int limit) {
         if (limit <= 0) {
             limit = 8;
         }
-        List<Map<String, Object>> risks = new ArrayList<>();
+        List<ContractOverdueRiskVO> risks = new ArrayList<>();
         LocalDate today = LocalDate.now();
 
-        // 1) 里程碑逾期: planned_date < today 且 status ∈ PENDING/IN_PROGRESS
-        List<OaContractMilestone> overdueMilestones = milestoneMapper.selectPage(new Page<>(1, limit, false),
-                new LambdaQueryWrapper<OaContractMilestone>()
-                        .eq(OaContractMilestone::getDeleted, 0)
-                        .in(OaContractMilestone::getStatus, "PENDING", "IN_PROGRESS")
-                        .lt(OaContractMilestone::getPlannedDate, today)
-                        .orderByAsc(OaContractMilestone::getPlannedDate)).getRecords();
+        List<OaContractMilestone> overdueMilestones = milestoneMapper.selectOverdueMilestones(today, limit);
         for (OaContractMilestone m : overdueMilestones) {
-            Map<String, Object> item = new LinkedHashMap<>();
-            item.put("id", "milestone:" + m.getId());
-            item.put("title", "合同履约逾期: " + m.getMilestoneName());
-            item.put("description", "计划完成 " + m.getPlannedDate() + "，当前状态 " + m.getStatus());
-            item.put("level", "HIGH");
-            item.put("businessType", "CONTRACT_MILESTONE");
-            item.put("businessId", m.getContractId());
-            item.put("ownerName", m.getOwnerName());
+            ContractOverdueRiskVO item = new ContractOverdueRiskVO();
+            item.setId("milestone:" + m.getId());
+            item.setTitle("合同履约逾期: " + m.getMilestoneName());
+            item.setDescription("计划完成 " + m.getPlannedDate() + "，当前状态 " + m.getStatus());
+            item.setLevel("HIGH");
+            item.setBusinessType("CONTRACT_MILESTONE");
+            item.setBusinessId(m.getContractId());
+            item.setOwnerName(m.getOwnerName());
             risks.add(item);
         }
 
-        // 2) 付款节点逾期: plan_date < today 且 status ∈ PENDING
-        List<OaContractPaymentSchedule> overduePayments = paymentMapper.selectPage(new Page<>(1, limit, false),
-                new LambdaQueryWrapper<OaContractPaymentSchedule>()
-                        .eq(OaContractPaymentSchedule::getDeleted, 0)
-                        .eq(OaContractPaymentSchedule::getStatus, "PENDING")
-                        .lt(OaContractPaymentSchedule::getPlanDate, today)
-                        .orderByAsc(OaContractPaymentSchedule::getPlanDate)).getRecords();
+        List<OaContractPaymentSchedule> overduePayments = paymentMapper.selectOverduePayments(today, limit);
         for (OaContractPaymentSchedule p : overduePayments) {
-            Map<String, Object> item = new LinkedHashMap<>();
-            item.put("id", "payment:" + p.getId());
-            item.put("title", "付款节点逾期: " + p.getPaymentName());
-            item.put("description", "计划付款日 " + p.getPlanDate() + "，金额 " + p.getAmount());
-            item.put("level", "HIGH");
-            item.put("businessType", "CONTRACT_PAYMENT");
-            item.put("businessId", p.getContractId());
-            item.put("ownerName", p.getPayeeName());
+            ContractOverdueRiskVO item = new ContractOverdueRiskVO();
+            item.setId("payment:" + p.getId());
+            item.setTitle("付款节点逾期: " + p.getPaymentName());
+            item.setDescription("计划付款日 " + p.getPlanDate() + "，金额 " + p.getAmount());
+            item.setLevel("HIGH");
+            item.setBusinessType("CONTRACT_PAYMENT");
+            item.setBusinessId(p.getContractId());
+            item.setOwnerName(p.getPayeeName());
             risks.add(item);
         }
-        return risks.stream().limit(limit).map(DynamicMapVO::from).toList();
+        return risks.stream().limit(limit).toList();
     }
 }

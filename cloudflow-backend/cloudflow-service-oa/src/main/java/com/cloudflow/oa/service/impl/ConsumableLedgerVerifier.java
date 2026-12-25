@@ -5,14 +5,12 @@ import com.cloudflow.oa.domain.BizPurchaseReceipt;
 import com.cloudflow.oa.domain.OaConsumableLedger;
 import com.cloudflow.oa.domain.OaConsumableRequest;
 import com.cloudflow.oa.domain.OaConsumableRequestItem;
-import com.cloudflow.oa.domain.SysAssetLog;
 import com.cloudflow.oa.domain.SysConsumable;
 import com.cloudflow.oa.mapper.BizPurchaseItemMapper;
 import com.cloudflow.oa.mapper.BizPurchaseReceiptMapper;
 import com.cloudflow.oa.mapper.OaConsumableLedgerMapper;
 import com.cloudflow.oa.mapper.OaConsumableMaintenanceMapper;
 import com.cloudflow.oa.mapper.OaConsumableRequestItemMapper;
-import com.cloudflow.oa.mapper.SysAssetLogMapper;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -26,7 +24,6 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class ConsumableLedgerVerifier {
     private final OaConsumableLedgerMapper ledgers;
-    private final SysAssetLogMapper logs;
     private final BizPurchaseItemMapper purchaseItems;
     private final BizPurchaseReceiptMapper receipts;
     private final OaConsumableRequestItemMapper requestItems;
@@ -52,7 +49,6 @@ public class ConsumableLedgerVerifier {
                         || row.getOperationHash() == null || !row.getOperationHash().matches("[a-f0-9]{64}")) invalid("台账标识、单位或幂等摘要无效");
                 ConsumableOperationSupport.key(row.getOperationKey());
                 ConsumableCostCalculator.price(row.getUnitPrice());
-                verifyLog(row);
                 boolean reversal = row.getReversalOfLedgerId() != null;
                 if (reversal) verifyReversal(row, previous);
                 else verifyNormal(row, balance, returnTotals);
@@ -69,15 +65,8 @@ public class ConsumableLedgerVerifier {
                 afterId = row.getLedgerId();
             }
         }
-        if (maintenance.sourceDrift(material.getTenantId(), material.getConsumableId()) != 0) invalid("采购、领用累计或原日志存在未对齐记录");
+        if (maintenance.sourceDrift(material.getTenantId(), material.getConsumableId()) != 0) invalid("采购或领用累计存在未对齐记录");
         return new Proof(balance.quantity(), balance.amount(), balance.average(), ledgers.lastPurchasePrice(material.getTenantId(), material.getConsumableId()));
-    }
-
-    private void verifyLog(OaConsumableLedger row) {
-        SysAssetLog log = OaRecordSupport.active(logs.selectById(row.getAssetLogId()));
-        if (!"2".equals(log.getRefType()) || !Objects.equals(log.getRefId(), row.getConsumableId())
-                || !Objects.equals(log.getQuantityChange(), row.getQuantity()) || !Objects.equals(log.getOperatorId(), row.getOperatorId())
-                || !Objects.equals(log.getTargetId(), row.getBeneficiaryId())) invalid("原通用日志与台账不一致");
     }
 
     private void verifyReversal(OaConsumableLedger row, OaConsumableLedger original) {

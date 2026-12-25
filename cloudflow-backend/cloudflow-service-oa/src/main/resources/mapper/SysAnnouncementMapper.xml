@@ -30,6 +30,33 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         ORDER BY a.is_top DESC, a.priority DESC, a.create_time DESC
     </select>
 
+    <select id="selectPublicAnnouncements" resultType="com.cloudflow.oa.domain.SysAnnouncement">
+        SELECT *
+        FROM oa_announcement
+        WHERE deleted = 0
+          AND status = '1'
+          AND scope_type = 'ALL'
+          AND (expire_time IS NULL OR expire_time &gt; #{now})
+        ORDER BY is_top DESC, create_time DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectManagePage" resultType="com.cloudflow.oa.domain.SysAnnouncement">
+        SELECT *
+        FROM oa_announcement
+        WHERE deleted = 0
+        <if test="title != null and title != ''">
+            AND title LIKE CONCAT('%', #{title}, '%')
+        </if>
+        <if test="type != null and type != ''">
+            AND type = #{type}
+        </if>
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+        ORDER BY is_top DESC, create_time DESC
+    </select>
+
     <select id="selectExpectedReaders" resultType="java.util.HashMap">
         SELECT DISTINCT
                u.user_id AS userId,

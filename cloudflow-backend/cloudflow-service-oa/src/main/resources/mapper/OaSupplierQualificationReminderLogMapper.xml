@@ -6,4 +6,14 @@
         WHERE id = #{id} AND tenant_id = #{tenantId}
         FOR UPDATE
     </select>
+
+    <select id="countExistingReminder" resultType="long">
+        SELECT COUNT(*)
+        FROM oa_supplier_qualification_reminder_log
+        WHERE tenant_id = #{tenantId}
+          AND qualification_id = #{qualificationId}
+          AND expire_date = #{expireDate}
+          AND days_before = #{daysBefore}
+          AND recipient_id = #{recipientId}
+    </select>
 </mapper>

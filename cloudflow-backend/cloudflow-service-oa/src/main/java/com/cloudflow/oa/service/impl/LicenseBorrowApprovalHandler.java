@@ -1,38 +1,62 @@
 package com.cloudflow.oa.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.cloudflow.common.message.api.MessageSender;
 import com.cloudflow.common.workflow.callback.config.WorkflowCallbackConstants;
 import com.cloudflow.common.workflow.callback.domain.ApprovalResultDTO;
-import com.cloudflow.common.workflow.callback.handler.ApprovalResultHandler;
 import com.cloudflow.common.workflow.callback.util.WorkflowCallbackInstanceGuard;
 import com.cloudflow.oa.constant.OaBusinessTypes;
 import com.cloudflow.oa.domain.OaLicense;
 import com.cloudflow.oa.domain.OaLicenseBorrow;
+import com.cloudflow.oa.domain.dto.OaApprovalRequest;
 import com.cloudflow.oa.mapper.OaLicenseBorrowMapper;
 import com.cloudflow.oa.mapper.OaLicenseMapper;
-import com.cloudflow.common.message.api.MessageSender;
+import com.cloudflow.oa.service.OaApprovalParticipant;
+import com.cloudflow.oa.service.OaWorkflowBridgeService;
 import com.cloudflow.oa.util.OaBorrowConstants;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 
 /**
- * 证照借用审批结果处理器。
+ * 证照借用审批结果处理器与统一工作流参与者。
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class LicenseBorrowApprovalHandler implements ApprovalResultHandler {
+public class LicenseBorrowApprovalHandler implements OaApprovalParticipant {
 
     private final OaLicenseBorrowMapper licenseBorrowMapper;
     private final OaLicenseMapper licenseMapper;
     private final MessageSender sysNoticeService;
+    private final OaWorkflowBridgeService oaWorkflowBridgeService;
 
     @Override
     public String getSupportedBusinessType() {
         return OaBusinessTypes.LICENSE_BORROW;
+    }
+
+    @Override
+    public String currentInstance(Long businessId) {
+        OaLicenseBorrow borrow = licenseBorrowMapper.selectById(businessId);
+        return borrow == null ? null : borrow.getInstanceId();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void bindInstance(OaApprovalRequest request, String instanceId) {
+        int updated = licenseBorrowMapper.update(null, new LambdaUpdateWrapper<OaLicenseBorrow>()
+                .eq(OaLicenseBorrow::getId, request.getBusinessId())
+                .eq(OaLicenseBorrow::getInstanceId, request.getReservation())
+                .set(OaLicenseBorrow::getInstanceId, instanceId)
+                .set(OaLicenseBorrow::getUpdateBy, WorkflowCallbackConstants.WORKFLOW_UPDATE_BY)
+                .set(OaLicenseBorrow::getUpdateTime, LocalDateTime.now()));
+        if (updated > 0) {
+            oaWorkflowBridgeService.recordBinding(request, instanceId);
+        }
     }
 
     @Override
@@ -60,6 +84,9 @@ public class LicenseBorrowApprovalHandler implements ApprovalResultHandler {
             OaLicenseBorrow borrow = licenseBorrowMapper.selectById(dto.getBusinessId());
             if (borrow == null) {
                 throw new IllegalStateException("未找到证照借用记录，businessId=" + dto.getBusinessId());
+            }
+            if (OaWorkflowBridgeServiceImpl.isReservationToken(borrow.getInstanceId())) {
+                oaWorkflowBridgeService.matches(borrow.getInstanceId(), dto);
             }
             if (WorkflowCallbackInstanceGuard.shouldSkipStaleCallback(
                     "证照借用", dto.getBusinessId(), borrow.getInstanceId(), dto.getProcessInstanceId())) {

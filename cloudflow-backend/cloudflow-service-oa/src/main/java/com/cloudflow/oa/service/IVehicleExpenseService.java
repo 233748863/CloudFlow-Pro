@@ -2,7 +2,7 @@ package com.cloudflow.oa.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.cloudflow.oa.domain.VehicleExpense;
-import com.cloudflow.oa.domain.vo.DynamicMapVO;
+import com.cloudflow.oa.domain.vo.VehicleExpenseStatsVO;
 import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
 
@@ -19,7 +19,7 @@ public interface IVehicleExpenseService extends IService<VehicleExpense> {
     /**
      * 统计费用 (按车辆、类型等)
      */
-    DynamicMapVO getExpenseStats(String startDate, String endDate);
+    VehicleExpenseStatsVO getExpenseStats(String startDate, String endDate);
 
     java.util.List<VehicleExpense> listRecentByVehicleId(Long vehicleId, Integer limit);
 }

@@ -6,4 +6,47 @@
         WHERE rfq_id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
         FOR UPDATE
     </select>
+
+    <select id="selectRfqPage" resultType="com.cloudflow.oa.domain.OaPurchaseRfq">
+        SELECT *
+        FROM oa_purchase_rfq
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="title != null and title != ''">
+            AND title LIKE CONCAT('%', #{title}, '%')
+        </if>
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+        ORDER BY rfq_id DESC
+    </select>
+
+    <select id="selectActiveByPurchaseRequestId" resultType="com.cloudflow.oa.domain.OaPurchaseRfq">
+        SELECT *
+        FROM oa_purchase_rfq
+        WHERE tenant_id = #{tenantId}
+          AND purchase_request_id = #{purchaseRequestId}
+          AND deleted = 0
+          AND status NOT IN ('FAILED', 'CANCELLED')
+    </select>
+
+    <select id="selectDueForDeadlineScan" resultType="com.cloudflow.oa.domain.OaPurchaseRfq">
+        SELECT *
+        FROM oa_purchase_rfq
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND status IN ('SENT', 'QUOTING')
+          AND quote_deadline &lt;= #{deadline}
+        ORDER BY rfq_id ASC
+    </select>
+
+    <select id="countRfqEmailResultTrace" resultType="long">
+        SELECT COUNT(*)
+        FROM oa_trace_event
+        WHERE tenant_id = #{tenantId}
+          AND business_type = 'RFQ'
+          AND business_id = #{rfqId}
+          AND event_type = 'RFQ_EMAIL_RESULT'
+          AND event_content = #{fingerprint}
+    </select>
 </mapper>

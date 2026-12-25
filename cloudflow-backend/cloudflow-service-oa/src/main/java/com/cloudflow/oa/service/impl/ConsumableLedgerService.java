@@ -3,13 +3,11 @@ package com.cloudflow.oa.service.impl;
 import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.oa.domain.OaConsumableLedger;
-import com.cloudflow.oa.domain.SysAssetLog;
 import com.cloudflow.oa.domain.SysConsumable;
 import com.cloudflow.oa.domain.vo.ConsumableResults;
 import com.cloudflow.oa.domain.vo.OaIdentityReference;
 import com.cloudflow.oa.mapper.OaConsumableLedgerMapper;
 import com.cloudflow.oa.mapper.OaIdentityReferenceMapper;
-import com.cloudflow.oa.mapper.SysAssetLogMapper;
 import com.cloudflow.oa.mapper.SysConsumableMapper;
 import lombok.Builder;
 import lombok.RequiredArgsConstructor;
@@ -29,7 +27,6 @@ import java.util.Set;
 public class ConsumableLedgerService {
     private final SysConsumableMapper materials;
     private final OaConsumableLedgerMapper ledgers;
-    private final SysAssetLogMapper logs;
     private final OaIdentityReferenceMapper identities;
 
     @Builder(toBuilder = true)
@@ -106,17 +103,6 @@ public class ConsumableLedgerService {
         ConsumableCostCalculator.Balance next = ConsumableCostCalculator.apply(material.getQuantity(), material.getStockAmount(), command.quantity(), command.amount());
         OaIdentityReference operator = OaRecordSupport.active(identities.user(ConsumableOperationSupport.userId(), OaRecordSupport.tenantId()));
         LocalDateTime now = LocalDateTime.now();
-        SysAssetLog log = new SysAssetLog();
-        log.setTenantId(material.getTenantId());
-        log.setRefType("2");
-        log.setRefId(material.getConsumableId());
-        log.setType(label(command));
-        log.setQuantityChange(command.quantity());
-        log.setOperatorId(operator.getId());
-        log.setTargetId(command.beneficiaryId());
-        log.setRemark(command.remark());
-        log.setCreateTime(now);
-        OaRecordSupport.saved(logs.insert(log));
         OaConsumableLedger ledger = new OaConsumableLedger();
         ledger.setTenantId(material.getTenantId());
         ledger.setConsumableId(material.getConsumableId());
@@ -140,7 +126,7 @@ public class ConsumableLedgerService {
         ledger.setOperationLineNo(command.lineNo());
         ledger.setSourceLedgerId(command.sourceLedgerId());
         ledger.setReversalOfLedgerId(command.reversalOfLedgerId());
-        ledger.setAssetLogId(OaRecordSupport.require(log.getLogId(), "原日志ID未生成"));
+        ledger.setAssetLogId(null);
         ledger.setBeneficiaryId(command.beneficiaryId());
         ledger.setBeneficiaryName(command.beneficiaryName());
         ledger.setDeptId(command.deptId());
@@ -217,16 +203,5 @@ public class ConsumableLedgerService {
             return view;
         }).toList());
         return result;
-    }
-
-    private String label(Posting command) {
-        String label = switch (command.transactionType()) {
-            case "INBOUND" -> "入库";
-            case "OUTBOUND" -> "领用出库";
-            case "SCRAP" -> "报废出库";
-            case "RETURN" -> "领用退回";
-            default -> command.quantity() > 0 ? "盘盈调整" : "盘亏调整";
-        };
-        return command.reversalOfLedgerId() == null ? label : label + "冲正";
     }
 }

@@ -76,4 +76,68 @@
         WHERE contract_id = #{contract.contractId} AND tenant_id = #{contract.tenantId}
             AND deleted = 0 AND version = #{contract.version}
     </update>
+
+    <select id="countByContractNoPrefix" resultType="long">
+        SELECT COUNT(1)
+        FROM oa_contract
+        WHERE contract_no LIKE CONCAT(#{prefix}, '%')
+    </select>
+
+    <update id="bindInstance">
+        UPDATE oa_contract
+        SET instance_id = #{instanceId},
+            update_by = 'workflow-engine',
+            update_time = #{updateTime}
+        WHERE contract_id = #{contractId}
+          AND instance_id = #{reservation}
+          AND deleted = 0
+    </update>
+
+    <select id="selectFulfilmentTrackedContracts" resultType="com.cloudflow.oa.domain.OaContract">
+        SELECT * FROM oa_contract
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND requires_fulfilment_flag = 1
+          AND status IN
+          <foreach collection="statuses" item="status" open="(" separator="," close=")">
+              #{status}
+          </foreach>
+        ORDER BY contract_id ASC
+    </select>
+
+    <select id="selectExpiringContracts" resultType="com.cloudflow.oa.domain.OaContract">
+        SELECT * FROM oa_contract
+        WHERE deleted = 0
+          AND end_date IS NOT NULL
+          AND end_date BETWEEN #{startDate} AND #{endDate}
+          AND status IN
+          <foreach collection="statuses" item="status" open="(" separator="," close=")">
+              #{status}
+          </foreach>
+    </select>
+
+    <select id="selectHighAmountMissingAttachment" resultType="com.cloudflow.oa.domain.OaContract">
+        SELECT * FROM oa_contract
+        WHERE deleted = 0
+          AND amount &gt;= #{threshold}
+          AND (attachment_url IS NULL OR attachment_url = '')
+    </select>
+
+    <select id="selectOverdueContractSealApplications" resultType="com.cloudflow.oa.domain.OaSealApplication">
+        SELECT * FROM oa_seal_application
+        WHERE deleted = 0
+          AND contract_id IS NOT NULL
+          AND status IN
+          <foreach collection="statuses" item="status" open="(" separator="," close=")">
+              #{status}
+          </foreach>
+          AND expected_return_time &lt; #{now}
+    </select>
+
+    <select id="selectSealedUnarchived" resultType="com.cloudflow.oa.domain.OaContract">
+        SELECT * FROM oa_contract
+        WHERE deleted = 0
+          AND status = #{status}
+          AND (archive_attachment_url IS NULL OR archive_attachment_url = '')
+    </select>
 </mapper>

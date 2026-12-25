@@ -131,4 +131,33 @@
     <select id="selectForUpdate" resultType="com.cloudflow.oa.domain.BizPurchaseRequest">
         SELECT * FROM biz_purchase_request WHERE id = #{id} AND tenant_id = #{tenantId} AND deleted = 0 FOR UPDATE
     </select>
+
+    <update id="updatePaymentStatusByPaymentRequestId">
+        UPDATE biz_purchase_request
+        SET payment_status = #{paymentStatus},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE payment_request_id = #{paymentRequestId}
+          AND deleted = '0'
+    </update>
+
+    <update id="bindInstance">
+        UPDATE biz_purchase_request
+        SET instance_id = #{instanceId},
+            update_by = 'workflow-engine',
+            update_time = #{updateTime}
+        WHERE id = #{id}
+          AND instance_id = #{reservation}
+          AND deleted = 0
+    </update>
+
+    <update id="updateStatusByInstance">
+        UPDATE biz_purchase_request
+        SET status = #{status},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE id = #{id}
+          AND instance_id = #{instanceId}
+          AND deleted = 0
+    </update>
 </mapper>

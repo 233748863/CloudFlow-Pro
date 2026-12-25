@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.oa.mapper.SysSupplierMapper">
+
     <select id="selectForUpdate" resultType="com.cloudflow.oa.domain.SysSupplier">
         SELECT * FROM oa_supplier WHERE supplier_id = #{id} AND tenant_id = #{tenantId} AND deleted = 0 FOR UPDATE
     </select>
+
     <select id="countReferences" resultType="long">
         SELECT (SELECT COUNT(*) FROM biz_purchase_request WHERE supplier_id = #{id} AND tenant_id = #{tenantId})
              + (SELECT COUNT(*) FROM oa_purchase_rfq_supplier WHERE supplier_id = #{id} AND tenant_id = #{tenantId})
@@ -11,4 +13,77 @@
              + (SELECT COUNT(*) FROM oa_asset_repair WHERE supplier_id = #{id} AND tenant_id = #{tenantId})
              + (SELECT COUNT(*) FROM oa_supplier_qualification WHERE supplier_id = #{id} AND tenant_id = #{tenantId})
     </select>
+
+    <select id="countByCategoryId" resultType="long">
+        SELECT COUNT(*)
+        FROM oa_supplier
+        WHERE tenant_id = #{tenantId}
+          AND category_id = #{categoryId}
+          AND deleted = 0
+    </select>
+
+    <select id="selectSupplierPage" resultType="com.cloudflow.oa.domain.SysSupplier">
+        SELECT *
+        FROM oa_supplier
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="query != null">
+            <if test="query.supplierName != null and query.supplierName != ''">
+                AND supplier_name LIKE CONCAT('%', #{query.supplierName}, '%')
+            </if>
+            <if test="query.status != null and query.status != ''">
+                AND status = #{query.status}
+            </if>
+            <if test="query.standing != null and query.standing != ''">
+                AND standing = #{query.standing}
+            </if>
+            <if test="query.categoryId != null">
+                AND category_id = #{query.categoryId}
+            </if>
+            <if test="query.blacklistFlag != null">
+                AND blacklist_flag = #{query.blacklistFlag}
+            </if>
+        </if>
+        ORDER BY create_time DESC, supplier_id DESC
+    </select>
+
+    <select id="selectRecentRfqSummaries" resultType="com.cloudflow.oa.domain.vo.SupplierRfqSummaryVO">
+        SELECT
+            r.rfq_id AS rfqId,
+            r.rfq_no AS rfqNo,
+            r.title AS title,
+            r.status AS status,
+            s.quote_status AS quoteStatus,
+            CASE WHEN r.awarded_supplier_id = #{supplierId} THEN 1 ELSE 0 END AS awarded,
+            r.awarded_amount AS awardedAmount,
+            r.quote_deadline AS quoteDeadline,
+            s.invite_time AS inviteTime
+        FROM oa_purchase_rfq_supplier s
+        INNER JOIN oa_purchase_rfq r ON r.rfq_id = s.rfq_id AND r.deleted = 0
+        WHERE s.supplier_id = #{supplierId}
+          AND s.tenant_id = #{tenantId}
+        ORDER BY s.invite_time DESC, s.rfq_supplier_id DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectRecentContractSummaries" resultType="com.cloudflow.oa.domain.vo.SupplierContractSummaryVO">
+        SELECT
+            contract_id AS contractId,
+            contract_no AS contractNo,
+            contract_name AS contractName,
+            amount AS amount,
+            currency AS currency,
+            status AS status,
+            fulfilment_status AS fulfilmentStatus,
+            start_date AS startDate,
+            end_date AS endDate,
+            create_time AS createTime
+        FROM oa_contract
+        WHERE supplier_id = #{supplierId}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+        ORDER BY create_time DESC, contract_id DESC
+        LIMIT #{limit}
+    </select>
+
 </mapper>

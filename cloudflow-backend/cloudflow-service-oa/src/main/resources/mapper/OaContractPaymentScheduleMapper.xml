@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.oa.mapper.OaContractPaymentScheduleMapper">
+
+    <sql id="Base_Column_List">
+        id, tenant_id, contract_id, milestone_id, payment_no, payment_name, plan_date, actual_date, amount, actual_amount, currency, payee_id, payee_name, status, invoice_id, remark, deleted, version, create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectByContractId" resultType="com.cloudflow.oa.domain.OaContractPaymentSchedule">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_contract_payment_schedule
+        WHERE contract_id = #{contractId}
+          AND deleted = 0
+        ORDER BY payment_no ASC, id ASC
+    </select>
+
+    <select id="selectOverduePayments" resultType="com.cloudflow.oa.domain.OaContractPaymentSchedule">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_contract_payment_schedule
+        WHERE deleted = 0
+          AND status = 'PENDING'
+          AND plan_date &lt; #{today}
+        ORDER BY plan_date ASC
+        LIMIT #{limit}
+    </select>
+
+</mapper>

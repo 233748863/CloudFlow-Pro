@@ -8,6 +8,7 @@ import com.cloudflow.oa.domain.BizPurchaseRequest;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -39,5 +40,22 @@ public interface BizPurchaseRequestMapper extends BaseMapper<BizPurchaseRequest>
      * 获取今日采购单号最大序号。
      */
     Integer getTodayMaxSeq();
-    BizPurchaseRequest selectForUpdate(@org.apache.ibatis.annotations.Param("id") Long id, @org.apache.ibatis.annotations.Param("tenantId") Long tenantId);
+
+    BizPurchaseRequest selectForUpdate(@Param("id") Long id, @Param("tenantId") Long tenantId);
+
+    int updatePaymentStatusByPaymentRequestId(@Param("paymentRequestId") Long paymentRequestId,
+                                              @Param("paymentStatus") String paymentStatus,
+                                              @Param("updateBy") String updateBy,
+                                              @Param("updateTime") LocalDateTime updateTime);
+
+    int bindInstance(@Param("id") Long id,
+                     @Param("reservation") String reservation,
+                     @Param("instanceId") String instanceId,
+                     @Param("updateTime") LocalDateTime updateTime);
+
+    int updateStatusByInstance(@Param("id") Long id,
+                               @Param("instanceId") String instanceId,
+                               @Param("status") String status,
+                               @Param("updateBy") String updateBy,
+                               @Param("updateTime") LocalDateTime updateTime);
 }

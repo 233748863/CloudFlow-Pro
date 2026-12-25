@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import java.util.Map;
 import java.util.Set;
 
-@RestControllerAdvice(assignableTypes = {AssetController.class, AssetLifecycleController.class})
+@RestControllerAdvice(assignableTypes = {AssetController.class})
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class AssetExceptionHandler {
     private static final Logger LOG = LoggerFactory.getLogger(AssetExceptionHandler.class);

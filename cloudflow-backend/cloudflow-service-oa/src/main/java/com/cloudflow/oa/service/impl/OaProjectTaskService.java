@@ -45,8 +45,7 @@ public class OaProjectTaskService {
 
     public List<OaProjectTask> list(Long projectId) {
         OaRecordSupport.active(projectMapper.selectById(projectId));
-        return taskMapper.selectList(new LambdaQueryWrapper<OaProjectTask>().eq(OaProjectTask::getTenantId, OaRecordSupport.tenantId())
-                .eq(OaProjectTask::getProjectId, projectId).eq(OaProjectTask::getDeleted, 0).orderByAsc(OaProjectTask::getSortNo, OaProjectTask::getTaskId));
+        return taskMapper.selectActiveByProjectIdOrderBySort(OaRecordSupport.tenantId(), projectId);
     }
 
     public OaProjectTask detail(Long taskId) { return OaRecordSupport.active(taskMapper.selectById(taskId)); }
@@ -181,9 +180,9 @@ public class OaProjectTaskService {
             OaProjectTask reference = detail(id); lockWritableProject(reference.getProjectId());
             OaProjectTask task = OaRecordSupport.active(taskMapper.selectForUpdate(id, OaRecordSupport.tenantId()));
             if (OaRecordSupport.zero(task.getOpeningActualHours()).signum() > 0) throw new IllegalArgumentException("含期初工时的任务不可删除");
-            if (taskMapper.selectCount(new LambdaQueryWrapper<OaProjectTask>().eq(OaProjectTask::getParentTaskId, id).eq(OaProjectTask::getDeleted, 0)) > 0
-                    || timesheetDetailMapper.selectCount(new LambdaQueryWrapper<OaTimesheetDetail>().eq(OaTimesheetDetail::getTaskId, id).eq(OaTimesheetDetail::getDeleted, 0)) > 0
-                    || dependencyMapper.selectCount(new LambdaQueryWrapper<OaProjectDependency>().eq(OaProjectDependency::getDeleted, 0).and(query -> query.eq(OaProjectDependency::getPredecessorTaskId, id).or().eq(OaProjectDependency::getSuccessorTaskId, id))) > 0
+            if (taskMapper.countActiveChildren(id) > 0
+                    || timesheetDetailMapper.countActiveByTaskId(id) > 0
+                    || dependencyMapper.countActiveByTaskId(id) > 0
                     || workTaskMapper.selectCount(new LambdaQueryWrapper<WorkTask>().eq(WorkTask::getMilestoneId, id).eq(WorkTask::getDeleted, 0)) > 0) throw new IllegalArgumentException("任务仍被子任务、工时或依赖引用");
             OaRecordSupport.touch(task);
             OaRecordSupport.saved(taskMapper.update(null, new LambdaUpdateWrapper<OaProjectTask>()

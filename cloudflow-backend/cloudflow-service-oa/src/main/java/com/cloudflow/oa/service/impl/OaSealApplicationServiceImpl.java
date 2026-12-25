@@ -1,52 +1,40 @@
 package com.cloudflow.oa.service.impl;
 
-import com.cloudflow.common.core.domain.ProcessStartResult;
-
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
-import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.datascope.DataScopeUtils;
-import com.cloudflow.common.event.core.BusinessEventEnvelope;
-import com.cloudflow.common.event.outbox.OutboxPublisher;
-import com.cloudflow.common.workflow.callback.config.WorkflowCallbackConstants;
+import com.cloudflow.common.message.api.MessageSender;
+import com.cloudflow.common.redis.lock.DistributedLock;
 import com.cloudflow.oa.constant.OaBusinessTypes;
-import com.cloudflow.oa.domain.OaContract;
 import com.cloudflow.oa.domain.OaBorrowReminderLog;
+import com.cloudflow.oa.domain.OaContract;
 import com.cloudflow.oa.domain.OaSeal;
 import com.cloudflow.oa.domain.OaSealApplication;
 import com.cloudflow.oa.domain.OaSealHandoverLog;
-import com.cloudflow.oa.domain.dto.InternalWorkflowStartDTO;
-import com.cloudflow.oa.domain.dto.WorkflowProcessStartDTO;
-import com.cloudflow.oa.event.SealApplicationSubmittedEvent;
-import com.cloudflow.oa.mapper.OaContractMapper;
 import com.cloudflow.oa.mapper.OaBorrowReminderLogMapper;
+import com.cloudflow.oa.mapper.OaContractMapper;
 import com.cloudflow.oa.mapper.OaSealApplicationMapper;
 import com.cloudflow.oa.mapper.OaSealHandoverLogMapper;
 import com.cloudflow.oa.mapper.OaSealMapper;
 import com.cloudflow.oa.service.IOaSealApplicationService;
 import com.cloudflow.oa.service.IOaTraceEventService;
-import com.cloudflow.common.message.api.MessageSender;
-import com.cloudflow.oa.service.remote.RemoteWorkflowService;
+import com.cloudflow.oa.service.OaWorkflowBridgeService;
 import com.cloudflow.oa.util.OaAttachmentUrlUtils;
 import com.cloudflow.oa.util.OaBorrowConstants;
 import com.cloudflow.oa.util.OaContractConstants;
-import com.cloudflow.common.audit.annotation.Audit;
-import com.cloudflow.common.redis.lock.DistributedLock;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -64,12 +52,9 @@ public class OaSealApplicationServiceImpl extends ServiceImpl<OaSealApplicationM
     private final OaContractMapper contractMapper;
     private final OaSealHandoverLogMapper handoverLogMapper;
     private final OaBorrowReminderLogMapper reminderLogMapper;
-    private final RemoteWorkflowService remoteWorkflowService;
-    private final OaWorkflowFailureHelper workflowFailureHelper;
+    private final OaWorkflowBridgeService oaWorkflowBridgeService;
     private final IOaTraceEventService oaTraceEventService;
     private final MessageSender sysNoticeService;
-    private final OutboxPublisher outboxPublisher;
-    private final ObjectMapper objectMapper;
 
     @Override
     public PageResult<OaSealApplication> queryPage(OaSealApplication query, PageQuery pageQuery) {
@@ -106,10 +91,7 @@ public class OaSealApplicationServiceImpl extends ServiceImpl<OaSealApplicationM
 
     @Override
     public String generateApplicationNo() {
-        String today = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
-        Integer maxSeq = sealMapper.getTodayApplicationMaxSeq();
-        int nextSeq = (maxSeq == null ? 0 : maxSeq) + 1;
-        return String.format("YY%s%04d", today, nextSeq);
+        return OaCustodyBorrowSupport.generateDailySeqNo("YY", sealMapper.getTodayApplicationMaxSeq());
     }
 
     @Override
@@ -118,9 +100,10 @@ public class OaSealApplicationServiceImpl extends ServiceImpl<OaSealApplicationM
         normalizeAndValidate(application);
         OaSeal seal = requireAvailableSeal(application.getSealId(), false);
         assertNoReservationConflict(null, application.getSealId(),
-                resolveBorrowTime(application.getExpectedBorrowTime()), application.getExpectedReturnTime());
+                OaCustodyBorrowSupport.resolveBorrowTime(application.getExpectedBorrowTime()),
+                application.getExpectedReturnTime());
         LocalDateTime now = LocalDateTime.now();
-        application.setTenantId(resolveTenantId());
+        application.setTenantId(OaCustodyBorrowSupport.resolveTenantId());
         application.setApplicationNo(generateApplicationNo());
         application.setSealName(seal.getSealName());
         fillContractSnapshot(application);
@@ -147,13 +130,12 @@ public class OaSealApplicationServiceImpl extends ServiceImpl<OaSealApplicationM
             throw new IllegalArgumentException("用印申请ID不能为空");
         }
         OaSealApplication persisted = requireApplication(application.getId());
-        if (!OaBorrowConstants.STATUS_DRAFT.equals(persisted.getStatus())) {
-            throw new IllegalArgumentException("只有草稿状态可以编辑");
-        }
+        OaCustodyBorrowSupport.assertDraftStatus(persisted.getStatus(), "编辑");
         normalizeAndValidate(application);
         OaSeal seal = requireAvailableSeal(application.getSealId(), false);
         assertNoReservationConflict(application.getId(), application.getSealId(),
-                resolveBorrowTime(application.getExpectedBorrowTime()), application.getExpectedReturnTime());
+                OaCustodyBorrowSupport.resolveBorrowTime(application.getExpectedBorrowTime()),
+                application.getExpectedReturnTime());
         application.setApplicationNo(persisted.getApplicationNo());
         application.setSealName(seal.getSealName());
         fillContractSnapshot(application);
@@ -177,18 +159,15 @@ public class OaSealApplicationServiceImpl extends ServiceImpl<OaSealApplicationM
         if (ids == null || ids.isEmpty()) {
             return true;
         }
+        LocalDateTime now = LocalDateTime.now();
         for (Long id : ids) {
             OaSealApplication application = requireApplication(id);
-            if (!OaBorrowConstants.STATUS_DRAFT.equals(application.getStatus())
-                    && !OaBorrowConstants.STATUS_CANCELLED.equals(application.getStatus())
-                    && !OaBorrowConstants.STATUS_REJECTED.equals(application.getStatus())) {
-                throw new IllegalArgumentException("只有草稿、已取消或已驳回的用印申请可以删除");
-            }
+            OaCustodyBorrowSupport.assertDeletableStatus(application.getStatus(), "用印申请");
             OaSealApplication update = new OaSealApplication();
             update.setId(id);
             update.setDeleted(1);
             update.setUpdateBy(UserContext.getUserName());
-            update.setUpdateTime(LocalDateTime.now());
+            update.setUpdateTime(now);
             updateById(update);
             traceSeal(application, "SEAL_APPLICATION_DELETED", "用印申请删除", application.getApplicationNo());
         }
@@ -201,83 +180,43 @@ public class OaSealApplicationServiceImpl extends ServiceImpl<OaSealApplicationM
     @DistributedLock(key = "'seal:application:' + #id + ':submit'")
     public boolean submitApplication(Long id) {
         OaSealApplication application = requireApplication(id);
-        if (!OaBorrowConstants.STATUS_DRAFT.equals(application.getStatus())) {
-            throw new IllegalArgumentException("只有草稿状态可以提交");
-        }
+        OaCustodyBorrowSupport.assertDraftStatus(application.getStatus(), "提交");
         requireAvailableSeal(application.getSealId(), false);
         assertNoReservationConflict(application.getId(), application.getSealId(),
-                resolveBorrowTime(application.getExpectedBorrowTime()), application.getExpectedReturnTime());
-        application.setStatus(OaBorrowConstants.STATUS_PENDING);
+                OaCustodyBorrowSupport.resolveBorrowTime(application.getExpectedBorrowTime()),
+                application.getExpectedReturnTime());
         compensateUserSnapshot(application);
 
+        Map<String, Object> variables = new HashMap<>();
+        variables.put("applicationId", application.getId());
+        variables.put("applicationNo", application.getApplicationNo());
+        variables.put("sealName", application.getSealName());
+        variables.put("documentName", application.getDocumentName());
+        variables.put("useScene", application.getUseScene());
+        variables.put("copyCount", application.getCopyCount());
+        variables.put("purpose", application.getPurpose());
+        variables.put("userId", application.getUserId());
+        variables.put("userName", application.getUserName());
+        variables.put("deptName", application.getDeptName());
+        variables.put("expectedReturnTime", OaCustodyBorrowSupport.formatDateTime(application.getExpectedReturnTime()));
+        variables.put("contractId", application.getContractId());
+        variables.put("contractNo", application.getContractNo());
+
+        String reservation = oaWorkflowBridgeService.submitApproval(
+                OaBusinessTypes.SEAL_APPLICATION,
+                application.getId(),
+                application.getApplicationNo(),
+                "seal_application",
+                variables);
+
+        application.setStatus(OaBorrowConstants.STATUS_APPROVING);
+        application.setInstanceId(reservation);
         application.setUpdateBy(UserContext.getUserName());
         application.setUpdateTime(LocalDateTime.now());
         boolean updated = updateById(application);
-        if (updated) {
-            SealApplicationSubmittedEvent event = new SealApplicationSubmittedEvent();
-            event.setApplicationId(application.getId());
-            event.setApplicationNo(application.getApplicationNo());
-            event.setUserId(application.getUserId());
-            event.setUserName(application.getUserName());
-            event.setSubmittedAt(LocalDateTime.now());
-            publishSealApplicationSubmittedEvent(application, event);
-        }
         updateLinkedContractStatus(application, OaContractConstants.CONTRACT_STATUS_SEALING);
         traceSeal(application, "SEAL_APPLICATION_SUBMITTED", "用印提交审批", application.getApplicationNo());
         return updated;
-    }
-
-    public void startSealApplicationWorkflow(OaSealApplication application) {
-        try {
-            InternalWorkflowStartDTO req = new InternalWorkflowStartDTO();
-            req.setTenantId(application.getTenantId());
-            req.setProcessDefKey("seal_application");
-            req.setBusinessKey("SEAL_APPLICATION:" + application.getId());
-            req.setStartUserId(application.getUserId());
-            req.setStartUserName(application.getUserName());
-            Map<String, Object> variables = new HashMap<>();
-            variables.put("applicationId", application.getId());
-            variables.put("applicationNo", application.getApplicationNo());
-            variables.put("sealName", application.getSealName());
-            variables.put("documentName", application.getDocumentName());
-            variables.put("useScene", application.getUseScene());
-            variables.put("copyCount", application.getCopyCount());
-            variables.put("purpose", application.getPurpose());
-            variables.put("userId", application.getUserId());
-            variables.put("userName", application.getUserName());
-            variables.put("deptName", application.getDeptName());
-            variables.put("expectedReturnTime", formatDateTime(application.getExpectedReturnTime()));
-            variables.put("contractId", application.getContractId());
-            variables.put("contractNo", application.getContractNo());
-            WorkflowCallbackConstants.applyCallbackMetadata(
-                    variables,
-                    OaBusinessTypes.SEAL_APPLICATION,
-                    application.getId(),
-                    application.getApplicationNo(),
-                    "workflow:stream:approval-callback:oa"
-            );
-            req.setVariables(variables);
-            R<ProcessStartResult> result = remoteWorkflowService.startProcessInternal(req);
-            if (result != null && result.getCode() == 200 && result.getData() != null) {
-                String instanceId = result.getData().requireInstanceId();
-                if (StringUtils.hasText(instanceId)) {
-                    LambdaUpdateWrapper<OaSealApplication> wrapper = new LambdaUpdateWrapper<>();
-                    wrapper.eq(OaSealApplication::getId, application.getId())
-                            .and(w -> w.isNull(OaSealApplication::getInstanceId).or().eq(OaSealApplication::getInstanceId, ""))
-                            .set(OaSealApplication::getInstanceId, instanceId)
-                            .set(OaSealApplication::getUpdateBy, "event-consumer")
-                            .set(OaSealApplication::getUpdateTime, LocalDateTime.now());
-                    update(null, wrapper);
-                }
-            } else {
-                log.warn("用印申请 {} 工作流启动返回异常: {}", application.getApplicationNo(), result != null ? result.getMsg() : "null");
-            }
-        } catch (Exception e) {
-            log.error("用印申请 {} 启动工作流失败，但提交状态已更新", application.getApplicationNo(), e);
-            workflowFailureHelper.handleWorkflowStartFailure(
-                    OaBusinessTypes.SEAL_APPLICATION, application.getId(), application.getApplicationNo(),
-                    application.getUserName(), application.getUserId(), e);
-        }
     }
 
     @Override
@@ -285,14 +224,22 @@ public class OaSealApplicationServiceImpl extends ServiceImpl<OaSealApplicationM
     @Audit(name = "取消用印申请", highRisk = true)
     public boolean cancelApplication(Long id) {
         OaSealApplication application = requireApplication(id);
-        if (!OaBorrowConstants.STATUS_DRAFT.equals(application.getStatus())
-                && !OaBorrowConstants.STATUS_PENDING.equals(application.getStatus())) {
-            throw new IllegalArgumentException("只有草稿或审批中的用印申请可以取消");
-        }
+        OaCustodyBorrowSupport.assertCancellableStatus(application.getStatus(), "用印申请");
+        String previousStatus = application.getStatus();
+        String instanceId = application.getInstanceId();
         application.setStatus(OaBorrowConstants.STATUS_CANCELLED);
         application.setUpdateBy(UserContext.getUserName());
         application.setUpdateTime(LocalDateTime.now());
         boolean updated = updateById(application);
+        if (updated) {
+            OaCustodyBorrowSupport.cancelWorkflowIfNeeded(
+                    oaWorkflowBridgeService,
+                    OaBusinessTypes.SEAL_APPLICATION,
+                    application.getId(),
+                    previousStatus,
+                    instanceId,
+                    "申请人取消用印申请");
+        }
         traceSeal(application, "SEAL_APPLICATION_CANCELLED", "用印申请取消", application.getApplicationNo());
         return updated;
     }
@@ -309,9 +256,7 @@ public class OaSealApplicationServiceImpl extends ServiceImpl<OaSealApplicationM
     @DistributedLock(key = "'seal:' + #id + ':borrow'")
     public boolean confirmBorrow(Long id, String remark, String attachmentUrl) {
         OaSealApplication application = requireApplication(id);
-        if (!OaBorrowConstants.STATUS_APPROVED.equals(application.getStatus())) {
-            throw new IllegalArgumentException("只有审批通过的用印申请可以借出");
-        }
+        OaCustodyBorrowSupport.assertApprovedForBorrow(application.getStatus(), "用印申请");
         OaSeal seal = requireAvailableSeal(application.getSealId(), true);
         LocalDateTime now = LocalDateTime.now();
         application.setStatus(OaBorrowConstants.STATUS_BORROWED);
@@ -346,10 +291,7 @@ public class OaSealApplicationServiceImpl extends ServiceImpl<OaSealApplicationM
     @DistributedLock(key = "'seal:' + #id + ':return'")
     public boolean confirmReturn(Long id, String remark, String attachmentUrl) {
         OaSealApplication application = requireApplication(id);
-        if (!OaBorrowConstants.STATUS_BORROWED.equals(application.getStatus())
-                && !OaBorrowConstants.STATUS_OVERDUE.equals(application.getStatus())) {
-            throw new IllegalArgumentException("只有已借出或逾期的用印申请可以归还");
-        }
+        OaCustodyBorrowSupport.assertBorrowedOrOverdue(application.getStatus(), "用印申请", "归还");
         OaSeal seal = sealMapper.selectById(application.getSealId());
         LocalDateTime now = LocalDateTime.now();
         application.setStatus(OaBorrowConstants.STATUS_RETURNED);
@@ -370,8 +312,7 @@ public class OaSealApplicationServiceImpl extends ServiceImpl<OaSealApplicationM
         }
 
         insertHandoverLog(application, OaBorrowConstants.HANDOVER_RETURN, remark, attachmentUrl, now);
-        updateLinkedContractStatus(application, StringUtils.hasText(application.getAttachmentUrl())
-                ? OaContractConstants.CONTRACT_STATUS_SEALED : OaContractConstants.CONTRACT_STATUS_SEALED);
+        updateLinkedContractStatus(application, OaContractConstants.CONTRACT_STATUS_SEALED);
         traceSeal(application, "SEAL_RETURNED", "印章归还", application.getSealName());
         return true;
     }
@@ -380,10 +321,7 @@ public class OaSealApplicationServiceImpl extends ServiceImpl<OaSealApplicationM
     @Transactional(rollbackFor = Exception.class)
     public boolean remind(Long id, String remark) {
         OaSealApplication application = requireApplication(id);
-        if (!OaBorrowConstants.STATUS_BORROWED.equals(application.getStatus())
-                && !OaBorrowConstants.STATUS_OVERDUE.equals(application.getStatus())) {
-            throw new IllegalArgumentException("只有已借出或逾期的用印申请可以催还");
-        }
+        OaCustodyBorrowSupport.assertBorrowedOrOverdue(application.getStatus(), "用印申请", "催还");
         insertReminder(application, OaBorrowConstants.REMINDER_MANUAL,
                 StringUtils.hasText(remark) ? remark : "请尽快归还借出的印章");
         traceSeal(application, "SEAL_RETURN_REMINDED", "用印催还", application.getSealName());
@@ -400,16 +338,14 @@ public class OaSealApplicationServiceImpl extends ServiceImpl<OaSealApplicationM
                 .lt(OaSealApplication::getExpectedReturnTime, now));
         int handled = 0;
         for (OaSealApplication application : list) {
-            Long existing = reminderLogMapper.selectCount(new LambdaQueryWrapper<OaBorrowReminderLog>()
-                    .eq(OaBorrowReminderLog::getBusinessType, OaBorrowConstants.BUSINESS_TYPE_SEAL)
-                    .eq(OaBorrowReminderLog::getBusinessId, application.getId())
-                    .eq(OaBorrowReminderLog::getReminderType, OaBorrowConstants.REMINDER_AUTO));
+            boolean hasAutoReminder = OaCustodyBorrowSupport.hasAutoReminder(
+                    reminderLogMapper, OaBorrowConstants.BUSINESS_TYPE_SEAL, application.getId());
             application.setStatus(OaBorrowConstants.STATUS_OVERDUE);
             application.setUpdateBy("overdue-scan");
             application.setUpdateTime(now);
             updateById(application);
             syncSealBorrowDueTime(application, now);
-            if (existing == null || existing == 0) {
+            if (!hasAutoReminder) {
                 insertReminder(application, OaBorrowConstants.REMINDER_AUTO,
                         "用印申请已超过预计归还时间，请尽快归还：" + application.getSealName());
             }
@@ -466,25 +402,11 @@ public class OaSealApplicationServiceImpl extends ServiceImpl<OaSealApplicationM
         }
     }
 
-    private LocalDateTime resolveBorrowTime(LocalDateTime expectedBorrowTime) {
-        return expectedBorrowTime == null ? LocalDateTime.now() : expectedBorrowTime;
-    }
-
     private void assertNoReservationConflict(Long currentId, Long sealId, LocalDateTime expectedBorrowTime, LocalDateTime expectedReturnTime) {
-        Long count = count(new LambdaQueryWrapper<OaSealApplication>()
-                .ne(currentId != null, OaSealApplication::getId, currentId)
-                .eq(OaSealApplication::getSealId, sealId)
-                .eq(OaSealApplication::getDeleted, "0")
-                .in(OaSealApplication::getStatus,
-                        OaBorrowConstants.STATUS_PENDING,
-                        OaBorrowConstants.STATUS_APPROVED,
-                        OaBorrowConstants.STATUS_BORROWED,
-                        OaBorrowConstants.STATUS_OVERDUE)
-                .and(wrapper -> wrapper.isNull(OaSealApplication::getExpectedBorrowTime)
-                        .or()
-                        .lt(OaSealApplication::getExpectedBorrowTime, expectedReturnTime))
-                .gt(OaSealApplication::getExpectedReturnTime, expectedBorrowTime));
-        if (count != null && count > 0) {
+        long count = baseMapper.countReservationConflict(
+                currentId, sealId, OaCustodyBorrowSupport.ACTIVE_RESERVATION_STATUSES,
+                expectedBorrowTime, expectedReturnTime);
+        if (count > 0L) {
             throw new IllegalArgumentException("所选印章在预计借用时间段内已有占用");
         }
     }
@@ -499,21 +421,16 @@ public class OaSealApplicationServiceImpl extends ServiceImpl<OaSealApplicationM
 
     private OaSeal requireAvailableSeal(Long sealId, boolean strictAvailable) {
         OaSeal seal = sealMapper.selectById(sealId);
-        if (seal == null || !Integer.valueOf(0).equals(seal.getDeleted())) {
+        if (seal == null) {
             throw new IllegalArgumentException("印章不存在");
         }
-        if (OaBorrowConstants.RESOURCE_DISABLED.equals(seal.getStatus())) {
-            throw new IllegalArgumentException("印章已停用");
-        }
-        if (strictAvailable && !OaBorrowConstants.RESOURCE_AVAILABLE.equals(seal.getStatus())) {
-            throw new IllegalArgumentException("印章当前不可借出");
-        }
+        OaCustodyBorrowSupport.assertResourceAvailable(seal.getDeleted(), seal.getStatus(), "印章", strictAvailable);
         return seal;
     }
 
     private void compensateUserSnapshot(OaSealApplication application) {
         if (application.getTenantId() == null) {
-            application.setTenantId(resolveTenantId());
+            application.setTenantId(OaCustodyBorrowSupport.resolveTenantId());
         }
         if (application.getUserId() == null) {
             application.setUserId(UserContext.getUserId());
@@ -530,46 +447,39 @@ public class OaSealApplicationServiceImpl extends ServiceImpl<OaSealApplicationM
     }
 
     private void insertHandoverLog(OaSealApplication application, String actionType, String remark, String attachmentUrl, LocalDateTime now) {
-        OaSealHandoverLog log = new OaSealHandoverLog();
-        log.setTenantId(application.getTenantId());
-        log.setApplicationId(application.getId());
-        log.setSealId(application.getSealId());
-        log.setActionType(actionType);
-        log.setOperatorId(UserContext.getUserId());
-        log.setOperatorName(UserContext.getUserName());
-        log.setActionTime(now);
-        log.setRemark(remark);
-        log.setAttachmentUrl(OaAttachmentUrlUtils.normalizeMultiAttachmentUrls(attachmentUrl, "用印交接附件"));
-        log.setCreateBy(UserContext.getUserName());
-        log.setCreateTime(now);
-        handoverLogMapper.insert(log);
+        OaSealHandoverLog handoverLog = new OaSealHandoverLog();
+        handoverLog.setTenantId(application.getTenantId());
+        handoverLog.setApplicationId(application.getId());
+        handoverLog.setSealId(application.getSealId());
+        handoverLog.setActionType(actionType);
+        handoverLog.setOperatorId(UserContext.getUserId());
+        handoverLog.setOperatorName(UserContext.getUserName());
+        handoverLog.setActionTime(now);
+        handoverLog.setRemark(remark);
+        handoverLog.setAttachmentUrl(OaAttachmentUrlUtils.normalizeMultiAttachmentUrls(attachmentUrl, "用印交接附件"));
+        handoverLog.setCreateBy(UserContext.getUserName());
+        handoverLog.setCreateTime(now);
+        handoverLogMapper.insert(handoverLog);
     }
 
     private void insertReminder(OaSealApplication application, String reminderType, String content) {
-        LocalDateTime now = LocalDateTime.now();
-        OaBorrowReminderLog log = new OaBorrowReminderLog();
-        log.setTenantId(application.getTenantId());
-        log.setBusinessType(OaBorrowConstants.BUSINESS_TYPE_SEAL);
-        log.setBusinessId(application.getId());
-        log.setResourceId(application.getSealId());
-        log.setResourceName(application.getSealName());
-        log.setApplicantId(application.getUserId());
-        log.setApplicantName(application.getUserName());
-        log.setReminderType(reminderType);
-        log.setOperatorId(UserContext.getUserId());
-        log.setOperatorName(StringUtils.hasText(UserContext.getUserName()) ? UserContext.getUserName() : "system");
-        log.setReminderContent(content);
-        log.setReminderTime(now);
-        log.setCreateBy(log.getOperatorName());
-        log.setCreateTime(now);
-        reminderLogMapper.insert(log);
-        sysNoticeService.send(application.getUserId(), "用印归还提醒", content, "2",
-                log.getOperatorId(), log.getOperatorName());
         OaSeal seal = sealMapper.selectById(application.getSealId());
-        if (seal != null && seal.getKeeperId() != null && !seal.getKeeperId().equals(application.getUserId())) {
-            sysNoticeService.send(seal.getKeeperId(), "用印逾期提醒", content, "2",
-                    log.getOperatorId(), log.getOperatorName());
-        }
+        Long keeperId = seal == null ? null : seal.getKeeperId();
+        OaCustodyBorrowSupport.recordReminderAndNotify(
+                reminderLogMapper,
+                sysNoticeService,
+                application.getTenantId(),
+                OaBorrowConstants.BUSINESS_TYPE_SEAL,
+                application.getId(),
+                application.getSealId(),
+                application.getSealName(),
+                application.getUserId(),
+                application.getUserName(),
+                keeperId,
+                reminderType,
+                content,
+                "用印归还提醒",
+                "用印逾期提醒");
     }
 
     private void updateLinkedContractStatus(OaSealApplication application, String status) {
@@ -587,36 +497,12 @@ public class OaSealApplicationServiceImpl extends ServiceImpl<OaSealApplicationM
         contractMapper.updateById(contract);
     }
 
-    private void publishSealApplicationSubmittedEvent(OaSealApplication application, SealApplicationSubmittedEvent event) {
-        try {
-            BusinessEventEnvelope envelope = BusinessEventEnvelope.builder()
-                    .eventType("SEAL_APPLICATION_SUBMITTED")
-                    .sourceModule("cloudflow-oa")
-                    .sourceId(application.getId())
-                    .tenantId(application.getTenantId())
-                    .payload(objectMapper.writeValueAsString(event))
-                    .build();
-            outboxPublisher.publish(envelope);
-        } catch (Exception e) {
-            log.warn("用印申请提交事件发布失败, applicationId={}, error={}", application.getId(), e.getMessage());
-        }
-    }
-
     private void traceSeal(OaSealApplication application, String eventType, String title, String content) {
         if (application == null || application.getContractId() == null) {
             return;
         }
         oaTraceEventService.record(application.getTenantId(), OaContractConstants.BUSINESS_TYPE_CONTRACT, application.getContractId(),
                 OaContractConstants.BUSINESS_TYPE_SEAL, application.getId(), eventType, title, content,
-                UserContext.getUserId(), StringUtils.hasText(UserContext.getUserName()) ? UserContext.getUserName() : "system", null);
-    }
-
-
-    private String formatDateTime(LocalDateTime value) {
-        return value == null ? null : DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").format(value);
-    }
-
-    private Long resolveTenantId() {
-        return UserContext.getTenantId() == null ? OaBorrowConstants.DEFAULT_TENANT_ID : UserContext.getTenantId();
+                UserContext.getUserId(), OaCustodyBorrowSupport.resolveOperatorName(), null);
     }
 }

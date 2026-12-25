@@ -6,6 +6,7 @@ import com.cloudflow.common.audit.domain.SysAuditLogEntity;
 import com.cloudflow.common.audit.mapper.SysAuditLogMapper;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.exception.ServiceException;
+import com.cloudflow.common.core.utils.IpUtils;
 import com.cloudflow.common.datascope.DataScopeUtils;
 import com.cloudflow.common.redis.core.SysConfigHelper;
 import com.cloudflow.oa.domain.*;
@@ -55,8 +56,7 @@ public class OaContractFulfilmentService {
 
     public List<OaContractFulfilmentTerm> terms(Long contractId) {
         OaRecordSupport.active(contracts.selectById(contractId));
-        return terms.selectList(new LambdaQueryWrapper<OaContractFulfilmentTerm>().eq(OaContractFulfilmentTerm::getTenantId, OaRecordSupport.tenantId())
-                .eq(OaContractFulfilmentTerm::getContractId, contractId).eq(OaContractFulfilmentTerm::getDeleted, 0).orderByAsc(OaContractFulfilmentTerm::getSortNo, OaContractFulfilmentTerm::getTermNo));
+        return terms.selectActiveByContractId(OaRecordSupport.tenantId(), contractId);
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -153,7 +153,17 @@ public class OaContractFulfilmentService {
         contract.setCounterpartySignTime(contract.getCounterpartySignTime().withNano(0));
         contract.setSignPlace(request.getSignPlace() == null || request.getSignPlace().isBlank() ? null : OaRecordSupport.text(request.getSignPlace(), 200, "签署地点"));
         contract.setSignRemark(request.getSignRemark() == null || request.getSignRemark().isBlank() ? null : OaRecordSupport.text(request.getSignRemark(), 500, "签署备注"));
+        if (http == null) {
+            throw new IllegalArgumentException("请求上下文缺失，无法获取签署客户端IP");
+        }
         OaClientIpResolver.Resolution address = ipResolver.resolve(http);
+        String clientIp = IpUtils.getIpAddr(http);
+        if (address == null || address.ip() == null || address.ip().isBlank()) {
+            address = new OaClientIpResolver.Resolution(clientIp, OaClientIpResolver.privateAddress(clientIp));
+        } else if (address.warning() && clientIp != null && !clientIp.isBlank()
+                && !"unknown".equalsIgnoreCase(clientIp) && !OaClientIpResolver.privateAddress(clientIp)) {
+            address = new OaClientIpResolver.Resolution(clientIp, false);
+        }
         contract.setSignedFlag(1); contract.setOurSigneeId(UserContext.getUserId()); contract.setOurSigneeName(OaRecordSupport.userName()); contract.setOurSignTime(LocalDateTime.now().withNano(0)); contract.setOurSignIp(address.ip());
         OaRecordSupport.touch(contract); OaRecordSupport.saved(contracts.updateById(contract));
         if (address.warning()) log.warn("合同签署IP为内网或网关地址，真实客户端地址尚未确认，contractId={}, ip={}", id, address.ip());
@@ -179,8 +189,8 @@ public class OaContractFulfilmentService {
 
     @Audit(name = "扫描合同履约风险")
     public int scanDue() {
-        List<OaContract> tracked = contracts.selectList(new LambdaQueryWrapper<OaContract>().eq(OaContract::getTenantId, OaRecordSupport.tenantId()).eq(OaContract::getDeleted, 0)
-                .eq(OaContract::getRequiresFulfilmentFlag, 1).in(OaContract::getStatus, OaContractConstants.FULFILMENT_ELIGIBLE_STATUSES).orderByAsc(OaContract::getContractId));
+        List<OaContract> tracked = contracts.selectFulfilmentTrackedContracts(
+                OaRecordSupport.tenantId(), OaContractConstants.FULFILMENT_ELIGIBLE_STATUSES);
         int count = 0;
         for (OaContract contract : tracked) count += new TransactionTemplate(transactionManager).execute(transaction -> scanContract(contract.getContractId()));
         return count;

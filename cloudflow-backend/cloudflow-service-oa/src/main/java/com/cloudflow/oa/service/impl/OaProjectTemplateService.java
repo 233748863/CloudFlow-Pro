@@ -29,8 +29,7 @@ public class OaProjectTemplateService {
 
     public ProjectTemplateSaveDTO detail(Long id) {
         ProjectTemplateSaveDTO result = new ProjectTemplateSaveDTO(); result.setTemplate(OaRecordSupport.active(templates.selectById(id)));
-        result.setTasks(templateTasks.selectList(new LambdaQueryWrapper<OaProjectTemplateTask>().eq(OaProjectTemplateTask::getTenantId, OaRecordSupport.tenantId())
-                .eq(OaProjectTemplateTask::getTemplateId, id).eq(OaProjectTemplateTask::getDeleted, 0).orderByAsc(OaProjectTemplateTask::getSortNo, OaProjectTemplateTask::getTemplateTaskId)));
+        result.setTasks(templateTasks.selectActiveByTemplateId(OaRecordSupport.tenantId(), id));
         return result;
     }
 

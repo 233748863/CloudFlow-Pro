@@ -13,8 +13,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import java.util.Map;
 import java.util.Set;
 
-@RestControllerAdvice(assignableTypes = {ProjectController.class, TimesheetController.class,
-        ActivityCatalogController.class, ProjectTemplateController.class})
+@RestControllerAdvice(assignableTypes = {ProjectController.class, TimesheetController.class})
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class ProjectExceptionHandler {
     private static final Logger LOG = LoggerFactory.getLogger(ProjectExceptionHandler.class);

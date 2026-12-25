@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.oa.mapper.WorkTaskMapper">
+
+    <sql id="Base_Column_List">
+        task_id, tenant_id, title, description, assignee_id, owner_id, dept_id, project_id, milestone_id, wbs_code, priority, status, due_date, planned_start_time, planned_end_time, baseline_start_time, baseline_end_time, actual_start_time, actual_end_time, progress, estimated_hours, actual_hours, tags, parent_id, sort_order, create_by, create_time, update_by, update_time, deleted, version
+    </sql>
+
+</mapper>

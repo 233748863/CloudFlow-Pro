@@ -27,7 +27,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
           <if test="deptId != null">
               AND (
                   u.dept_id = #{deptId}
-                  OR FIND_IN_SET(#{deptId}, d.ancestors) > 0
+                  OR FIND_IN_SET(#{deptId}, d.ancestors) &gt; 0
               )
           </if>
     </sql>
@@ -37,7 +37,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <include refid="contactFromWhere" />
     </select>
 
-    <select id="selectContacts" resultType="java.util.HashMap">
+    <select id="selectContacts" resultType="com.cloudflow.oa.domain.vo.DirectoryEmployeeVO">
         SELECT
             u.user_id,
             u.nick_name,
@@ -67,7 +67,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         LIMIT #{offset}, #{pageSize}
     </select>
 
-    <select id="selectDeptTree" resultType="java.util.HashMap">
+    <select id="selectDeptTree" resultType="com.cloudflow.oa.domain.vo.DirectoryDeptVO">
         SELECT
             d.dept_id,
             d.parent_id,
@@ -85,7 +85,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         ORDER BY d.parent_id, d.order_num
     </select>
 
-    <select id="selectUserDetail" resultType="java.util.HashMap">
+    <select id="selectUserDetail" resultType="com.cloudflow.oa.domain.vo.DirectoryEmployeeVO">
         SELECT
             u.user_id,
             u.nick_name,

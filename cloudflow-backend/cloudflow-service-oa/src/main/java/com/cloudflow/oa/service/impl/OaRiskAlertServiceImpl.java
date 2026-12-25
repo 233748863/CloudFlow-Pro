@@ -3,6 +3,7 @@ package com.cloudflow.oa.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
@@ -16,7 +17,6 @@ import com.cloudflow.oa.service.IOaRiskAlertService;
 import com.cloudflow.oa.service.IOaTraceEventService;
 import com.cloudflow.oa.util.OaBorrowConstants;
 import com.cloudflow.oa.util.OaContractConstants;
-import com.cloudflow.common.audit.annotation.Audit;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,11 +44,7 @@ public class OaRiskAlertServiceImpl extends ServiceImpl<OaRiskAlertMapper, OaRis
 
     @Override
     public List<OaRiskAlert> listByBusiness(String businessType, Long businessId) {
-        return list(new LambdaQueryWrapper<OaRiskAlert>()
-                .eq(OaRiskAlert::getBusinessType, businessType)
-                .eq(OaRiskAlert::getBusinessId, businessId)
-                .orderByDesc(OaRiskAlert::getDetectedTime)
-                .orderByDesc(OaRiskAlert::getId));
+        return baseMapper.selectListByBusiness(businessType, businessId);
     }
 
     @Override
@@ -84,12 +80,8 @@ public class OaRiskAlertServiceImpl extends ServiceImpl<OaRiskAlertMapper, OaRis
         normalizeRisk(risk);
         risk.setRiskSource(OaContractConstants.RISK_SOURCE_RULE);
         risk.setRiskStatus(OaContractConstants.RISK_STATUS_OPEN);
-        Long existing = count(new LambdaQueryWrapper<OaRiskAlert>()
-                .eq(OaRiskAlert::getBusinessType, risk.getBusinessType())
-                .eq(OaRiskAlert::getBusinessId, risk.getBusinessId())
-                .eq(OaRiskAlert::getRiskCode, risk.getRiskCode())
-                .in(OaRiskAlert::getRiskStatus, OaContractConstants.RISK_STATUS_OPEN, OaContractConstants.RISK_STATUS_HANDLING));
-        if (existing != null && existing > 0) {
+        long existing = baseMapper.countActiveByCode(risk.getBusinessType(), risk.getBusinessId(), risk.getRiskCode());
+        if (existing > 0) {
             return false;
         }
         boolean saved = save(risk);
