@@ -1,9 +1,16 @@
 import React, { useState } from 'react';
-import { toast } from 'sonner';
-import { BaseDialog, Button, Input, Label } from '@/components/common';
+import { toast } from '@/components/ui/toast';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import { changeProfilePassword } from '@/services/api/auth';
-
-const passwordLabelClassName = 'text-cf-body';
 
 interface ForcePasswordChangeDialogProps {
   open: boolean;
@@ -58,67 +65,58 @@ export const ForcePasswordChangeDialog: React.FC<ForcePasswordChangeDialogProps>
   };
 
   return (
-    <BaseDialog
-      open={open}
-      title="首次登录需修改密码"
-      description="当前账号使用初始密码，完成修改后才能继续访问系统。"
-      onClose={() => {}}
-      closeOnClickOutside={false}
-      closeOnEscape={false}
-      hideCloseButton
-      maxWidthClassName="max-w-md"
-      footer={
-        <div className="flex w-full justify-between gap-3">
+    <Dialog open={open} onOpenChange={() => {}}>
+      <DialogContent className="max-w-md" showCloseButton={false}>
+        <DialogHeader>
+          <DialogTitle>首次登录需修改密码</DialogTitle>
+          <DialogDescription>
+            当前账号使用初始密码，完成修改后才能继续访问系统。
+          </DialogDescription>
+        </DialogHeader>
+        <form id="force-password-change-form" onSubmit={submit} className="space-y-4">
+          <div className="space-y-1.5">
+            <label htmlFor="force-password-old" className="text-xs font-medium text-foreground">当前密码</label>
+            <Input
+              id="force-password-old"
+              type="password"
+              value={oldPassword}
+              onChange={(event) => setOldPassword(event.target.value)}
+              autoComplete="current-password"
+              required
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor="force-password-new" className="text-xs font-medium text-foreground">新密码</label>
+            <Input
+              id="force-password-new"
+              type="password"
+              value={newPassword}
+              onChange={(event) => setNewPassword(event.target.value)}
+              autoComplete="new-password"
+              required
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor="force-password-confirm" className="text-xs font-medium text-foreground">确认新密码</label>
+            <Input
+              id="force-password-confirm"
+              type="password"
+              value={confirmPassword}
+              onChange={(event) => setConfirmPassword(event.target.value)}
+              autoComplete="new-password"
+              required
+            />
+          </div>
+        </form>
+        <DialogFooter className="flex w-full justify-between gap-3">
           <Button variant="outline" onClick={() => void onLogout()} disabled={saving}>
             退出登录
           </Button>
           <Button type="submit" form="force-password-change-form" disabled={saving}>
             {saving ? '提交中...' : '更新密码'}
           </Button>
-        </div>
-      }
-    >
-      <form id="force-password-change-form" onSubmit={submit} className="admin-dialog-stack">
-        <div className="admin-dialog-field">
-          <Label htmlFor="force-password-old" className={passwordLabelClassName}>
-            当前密码
-          </Label>
-          <Input
-            id="force-password-old"
-            type="password"
-            value={oldPassword}
-            onChange={(event) => setOldPassword(event.target.value)}
-            autoComplete="current-password"
-            required
-          />
-        </div>
-        <div className="admin-dialog-field">
-          <Label htmlFor="force-password-new" className={passwordLabelClassName}>
-            新密码
-          </Label>
-          <Input
-            id="force-password-new"
-            type="password"
-            value={newPassword}
-            onChange={(event) => setNewPassword(event.target.value)}
-            autoComplete="new-password"
-            required
-          />
-        </div>
-        <div className="admin-dialog-field">
-          <Label htmlFor="force-password-confirm" className={passwordLabelClassName}>
-            确认新密码
-          </Label>
-          <Input
-            id="force-password-confirm"
-            type="password"
-            value={confirmPassword}
-            onChange={(event) => setConfirmPassword(event.target.value)}
-            autoComplete="new-password"
-            required
-          />
-        </div>
-      </form>
-    </BaseDialog>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 };

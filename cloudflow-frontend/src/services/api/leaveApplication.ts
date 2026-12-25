@@ -1,16 +1,18 @@
-import { PageResult } from '@/types';
+import type { PageResult } from '@/types';
+import { hrAttendanceApi } from '@/services/hr/attendance';
+import type { HrLeaveTypeVO, HrTimeRequestVO } from '@/services/hr/types';
 import {
-  assertCurrentEmployeeCanStartSelfService,
-  cancelHrLeaveApplication,
-  createHrLeaveApplication,
-  getHrLeaveApplication,
-  HrLeaveApplicationVO,
-  HrLeaveTypeOption,
-  listHrLeaveApplications,
-  listHrLeaveTypes,
-  resolveCurrentEmployeeId,
-  submitHrLeaveApplication,
-} from './hr';
+  getHrSelfServiceRestrictionMessage,
+  isHrSelfServiceCreatableEmployee,
+  resolveCurrentEmployee,
+} from '@/services/api/hr/self-service';
+
+export type HrLeaveTypeOption = HrLeaveTypeVO & {
+  leaveName?: string;
+  leaveCode?: string;
+  unit?: string;
+  status?: number;
+};
 
 export interface LeaveApplication {
   id?: number;
@@ -41,32 +43,40 @@ export interface LeaveApplicationForm {
   reason: string;
 }
 
-const normalizeOptionalFilter = (value?: string) => {
-  const normalized = value?.trim();
-  return normalized ? normalized : undefined;
-};
-
-const mapRecord = (item: HrLeaveApplicationVO): LeaveApplication => ({
+const mapRecord = (item: HrTimeRequestVO): LeaveApplication => ({
   id: item.id,
-  applicationNo: item.applicationNo,
+  applicationNo: item.requestNo,
   employeeId: item.employeeId,
   employeeName: item.employeeName,
-  leaveTypeId: item.leaveTypeId,
-  leaveTypeName: item.leaveTypeName,
-  startTime: item.startTime,
-  endTime: item.endTime,
-  duration: Number(item.duration || 0),
-  unit: item.unit,
-  periodType: item.periodType,
+  leaveTypeId: item.leaveTypeId ?? 0,
+  startTime: item.startTime || '',
+  endTime: item.endTime || '',
+  duration: Number(item.durationDays || 0),
+  unit: 'DAY',
   reason: item.reason || '',
   status: item.status,
-  processInstanceId: item.processInstanceId,
-  createTime: item.createTime,
-  updateTime: item.updateTime,
+  processInstanceId: item.processInstanceId ?? null,
 });
 
+const assertSelfServiceEmployee = async (actionLabel: string) => {
+  const employee = await resolveCurrentEmployee();
+  if (!isHrSelfServiceCreatableEmployee(employee)) {
+    throw new Error(getHrSelfServiceRestrictionMessage(employee, actionLabel));
+  }
+  return employee;
+};
+
 export const leaveApplicationApi = {
-  listLeaveTypes: () => listHrLeaveTypes(),
+  listLeaveTypes: async (): Promise<HrLeaveTypeOption[]> => {
+    const list = await hrAttendanceApi.listLeaveTypes();
+    return list.map((item) => ({
+      ...item,
+      leaveName: item.typeName,
+      leaveCode: item.typeCode,
+      unit: 'DAY',
+      status: item.status ?? 1,
+    }));
+  },
 
   list: async (params: {
     pageNum?: number;
@@ -74,35 +84,26 @@ export const leaveApplicationApi = {
     status?: string;
     leaveTypeId?: number;
     userId?: number;
-  }) => {
-    const employeeId = await resolveCurrentEmployeeId(params.userId);
-    const pageData = await listHrLeaveApplications({
-      employeeId,
-      leaveTypeId: params.leaveTypeId,
-      status: normalizeOptionalFilter(params.status),
-      pageNum: params.pageNum,
-      pageSize: params.pageSize,
-    }) as unknown;
-    const pageObject = pageData && typeof pageData === 'object' && !Array.isArray(pageData)
-      ? pageData as { records?: HrLeaveApplicationVO[]; rows?: HrLeaveApplicationVO[]; total?: number }
-      : null;
-    const sourceRows = Array.isArray(pageData)
-      ? pageData
-      : pageObject?.records || pageObject?.rows || [];
-    const records = sourceRows.map(mapRecord);
+  }): Promise<PageResult<LeaveApplication>> => {
+    const employee = await resolveCurrentEmployee(params.userId);
+    const items = await hrAttendanceApi.listTimeRequests({
+      employeeId: employee.id,
+      requestType: 'LEAVE',
+      status: params.status?.trim() || undefined,
+    });
+    const records = items.map(mapRecord);
     return {
-      total: pageObject?.total || records.length,
+      total: records.length,
       rows: records,
       records,
     } as PageResult<LeaveApplication>;
   },
 
-  getInfo: async (id: number) => mapRecord(await getHrLeaveApplication(id)),
-
   add: async (data: LeaveApplicationForm) => {
-    const employee = await assertCurrentEmployeeCanStartSelfService('新建请假申请');
-    const id = await createHrLeaveApplication({
+    const employee = await assertSelfServiceEmployee('新建请假申请');
+    const id = await hrAttendanceApi.createTimeRequest({
       employeeId: employee.id,
+      requestType: 'LEAVE',
       leaveTypeId: data.leaveTypeId,
       startTime: data.startTime,
       endTime: data.endTime,
@@ -114,38 +115,15 @@ export const leaveApplicationApi = {
   },
 
   remove: async (ids: number[]) => {
-    await Promise.all(ids.map((id) => cancelHrLeaveApplication(id)));
+    await Promise.all(ids.map((id) => hrAttendanceApi.changeTimeRequestStatus(id, 'cancel')));
     return true;
   },
 
   submit: async (id: number) => {
-    await assertCurrentEmployeeCanStartSelfService('提交请假申请');
-    await submitHrLeaveApplication(id);
+    await assertSelfServiceEmployee('提交请假申请');
+    await hrAttendanceApi.changeTimeRequestStatus(id, 'submit');
     return true;
   },
 
-  cancel: async (id: number) => cancelHrLeaveApplication(id),
-
-  export: async (params: {
-    pageNum?: number;
-    pageSize?: number;
-    status?: string;
-    leaveTypeId?: number;
-    userId?: number;
-  }) => {
-    const page = await leaveApplicationApi.list(params);
-    const rows = (page.records || page.rows || []).map((item) => ({
-      applicationNo: item.applicationNo || '',
-      employeeName: item.employeeName || '',
-      leaveTypeName: item.leaveTypeName || '',
-      startTime: item.startTime,
-      endTime: item.endTime,
-      duration: item.duration,
-      status: item.status || '',
-      reason: item.reason || '',
-    }));
-    return new Blob([JSON.stringify(rows, null, 2)], { type: 'application/json;charset=utf-8' });
-  },
+  cancel: async (id: number) => hrAttendanceApi.changeTimeRequestStatus(id, 'cancel'),
 };
-
-export type { HrLeaveTypeOption };

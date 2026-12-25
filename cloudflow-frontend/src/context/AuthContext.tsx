@@ -1,17 +1,18 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { CanceledError } from 'axios';
-import { toast } from 'sonner';
+import { toast } from '@/components/ui/toast';
 import { ForcePasswordChangeDialog } from '@/components/auth/ForcePasswordChangeDialog';
 import { User } from '@/types';
-import { getInfo, logout as logoutApi, switchTenant as switchTenantApi, type UserInfo } from '@/services/api/auth';
+import { getInfo, switchTenant as switchTenantApi, type UserInfo } from '@/services/api/auth';
+import { getCurrentSession, logoutSession, type AuthSessionLoginResult } from '@/services/auth/session';
+import type { Role } from '@/types';
 import { logger } from '@/utils/logger';
 import { clearAuthSession } from '@/utils/sessionCleanup';
 import { getAuthSessionVersion, invalidateAuthRequests, setAuthToken, setCurrentUserSnapshot } from '@/utils/authStorage';
-import { Button } from '@/components/common/button';
+import { Button } from '@/components/ui/button';
 import { ResultPage } from '@/components/common/ResultPage';
 import { clearBackendMenuQueries, getBackendMenuQueryKey, queryClient } from '@/lib/queryClient';
 import { tenantStorage } from '@/utils/tenantStorage';
-import { resetWorkflowDesignCaches } from '@/pages/workflowDesignCache';
 import { resetWsTopicHandlers } from '@/hooks/useWebSocket';
 import { clearEmployeeResolverCache } from '@/services/api/hr/self-service';
 import { useAnnouncementStore } from '@/stores/announcementStore';
@@ -23,6 +24,7 @@ interface AuthContextType {
   user: User | null;
   loading: boolean;
   login: (token: string) => Promise<void>;
+  applySession: (session: AuthSessionLoginResult) => void;
   logout: () => Promise<void>;
   refreshUser: () => Promise<User | null>;
   clearForcePasswordChange: () => void;
@@ -82,8 +84,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   useEffect(() => {
     let active = true;
     const currentOperation = operation.current;
-    const version = getAuthSessionVersion();
-    const isCurrent = () => active && currentOperation === operation.current && version === getAuthSessionVersion();
+    let expectedVersion = getAuthSessionVersion();
+    const isCurrent = () => active && currentOperation === operation.current && expectedVersion === getAuthSessionVersion();
     const initAuth = async () => {
       const currentPath = window.location.pathname;
       const shouldSkipProbe = currentPath.endsWith('/login') || currentPath.endsWith('/register')
@@ -96,11 +98,35 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       setLoading(true);
       setInitializationFailed(false);
       try {
-        const userInfo = await getInfo({ silent: true });
-        if (isCurrent()) {
-          const currentUser = buildAuthUser(userInfo);
+        const session = await getCurrentSession(true);
+        if (isCurrent() && session?.user) {
+          const currentUser: User = {
+            id: String(session.user.userId),
+            name: session.user.nickName || session.user.userName,
+            username: session.user.userName,
+            email: session.user.email || '',
+            role: (session.user.role || 'USER') as Role,
+            deptId: session.user.deptId !== undefined && session.user.deptId !== null ? String(session.user.deptId) : undefined,
+            deptName: session.user.deptName,
+            tenantId: session.user.tenantId,
+            tenantName: session.user.tenantName,
+            phone: session.user.phone,
+            status: session.user.status || 'ACTIVE',
+            createTime: session.user.createTime,
+            avatar: session.user.avatar,
+            permissions: session.permissions || [],
+            forcePasswordChange: session.forcePasswordChange,
+          };
+          if (session.token) {
+            setAuthToken(session.token);
+            expectedVersion = getAuthSessionVersion();
+          }
           setUser(currentUser);
           setCurrentUserSnapshot(currentUser);
+          if (Array.isArray(session.menus)) {
+            queryClient.setQueryData(getBackendMenuQueryKey(currentUser.tenantId, currentUser.id), session.menus);
+          }
+          setLoading(false);
         }
       } catch {
         if (isCurrent()) setInitializationFailed(true);
@@ -161,6 +187,41 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     });
   };
 
+  const applySession = (session: AuthSessionLoginResult) => {
+    operation.current++;
+    useAnnouncementStore.getState().reset();
+    clearMobileSnapshots();
+    clearBackendMenuQueries();
+    if (session.token) {
+      setAuthToken(session.token);
+    }
+    if (!session.user) return;
+    const currentUser: User = {
+      id: String(session.user.userId),
+      name: session.user.nickName || session.user.userName,
+      username: session.user.userName,
+      email: session.user.email || '',
+      role: (session.user.role || 'USER') as Role,
+      deptId: session.user.deptId !== undefined && session.user.deptId !== null ? String(session.user.deptId) : undefined,
+      deptName: session.user.deptName,
+      tenantId: session.user.tenantId,
+      tenantName: session.user.tenantName,
+      phone: session.user.phone,
+      status: session.user.status || 'ACTIVE',
+      createTime: session.user.createTime,
+      avatar: session.user.avatar,
+      permissions: session.permissions || [],
+      forcePasswordChange: session.forcePasswordChange,
+    };
+    setCurrentUserSnapshot(currentUser);
+    setUser(currentUser);
+    setInitializationFailed(false);
+    setLoading(false);
+    if (Array.isArray(session.menus)) {
+      queryClient.setQueryData(getBackendMenuQueryKey(currentUser.tenantId, currentUser.id), session.menus);
+    }
+  };
+
   const login = async (token: string) => {
     operation.current++;
     useAnnouncementStore.getState().reset();
@@ -184,7 +245,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     setInitializationFailed(false);
     setLoading(false);
     try {
-      await logoutApi();
+      await logoutSession();
     } catch (error) {
       logger.warn('调用登出接口失败，继续执行本地退出', error);
     }
@@ -224,7 +285,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       // 清模块级（module-scope）缓存：这些不属于 RQ / localStorage / React state，
       // queryClient.clear() / tenantStorage.purgeOther() 都覆盖不到，
       // 必须显式调用各自的 reset/clear，否则跨租户切换会读到旧租户 Promise/Map 值。
-      resetWorkflowDesignCaches();
       resetWsTopicHandlers();
       clearEmployeeResolverCache();
       useAnnouncementStore.getState().reset();
@@ -269,7 +329,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, refreshUser, clearForcePasswordChange, switchTenant, hasPermission }}>
+    <AuthContext.Provider value={{ user, loading, login, applySession, logout, refreshUser, clearForcePasswordChange, switchTenant, hasPermission }}>
       {initializationFailed && !isOnline && readLastMobileSnapshots() ? <React.Suspense fallback={<p role="status">正在读取离线摘要…</p>}>
         <MobileOfflineWorkspace onRetry={() => setInitializationAttempt(value => value + 1)} onLogout={() => { void logout(); }} />
       </React.Suspense> : initializationFailed ? <ResultPage status="network" title="身份验证暂不可用"

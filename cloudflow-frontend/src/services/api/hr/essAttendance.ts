@@ -1,6 +1,7 @@
-import { ruleGet, rulePost, ruleUpload } from './rules';
-import { readHrAuthorizedFile } from './fileDownload';
+import { http } from '@/services/http';
+import { downloadAuthorizedFile } from '../file';
 import { downloadBlob } from '@/utils/download';
+
 export { attendanceLocationMessage, validateAttendancePhoto, locateForAttendance } from '@/utils/attendanceCheckin';
 
 export interface AttendanceShift {
@@ -30,14 +31,28 @@ export interface TodayAttendance {
   checkins: AttendanceCheckin[];
 }
 
-export const getTodayAttendance = () => ruleGet<TodayAttendance>('/ess/attendance/today');
-export const uploadAttendancePhoto = (file: File) => ruleUpload('/ess/attendance/photos', file);
+export const getTodayAttendance = () => http.get<TodayAttendance>('/hr/ess/attendance/today');
+
+export const uploadAttendancePhoto = (file: File) => {
+  const form = new FormData();
+  form.append('file', file);
+  return http.post<{ fileId: number; fileName: string }>('/hr/ess/attendance/photos', form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+};
+
 export const submitAttendanceCheckin = (data: {
-  logType: 'IN' | 'OUT'; latitude: number; longitude: number; photoFileId?: number;
-}) => rulePost<number>('/ess/attendance/checkins', data);
+  logType: 'IN' | 'OUT';
+  latitude: number;
+  longitude: number;
+  photoFileId?: number;
+}) => http.post<number>('/hr/ess/attendance/checkins', data);
 
 export async function downloadAttendancePhoto(fileId: number, checkinId: number) {
-  const blob = await readHrAuthorizedFile({ bizType: 'HR_ATTENDANCE_PHOTO', bizId: String(fileId), fileId });
-  const extension = blob.type.split(';')[0] === 'image/png' ? 'png' : blob.type.split(';')[0] === 'image/webp' ? 'webp' : 'jpg';
-  downloadBlob(blob, `考勤照片-${checkinId}.${extension}`);
+  const blob = await downloadAuthorizedFile(
+    { bizType: 'HR_ATTENDANCE_PHOTO', bizId: String(fileId), fileId },
+    new AbortController().signal,
+  );
+  const ext = blob.type.includes('png') ? 'png' : blob.type.includes('webp') ? 'webp' : 'jpg';
+  downloadBlob(blob, `考勤照片-${checkinId}.${ext}`);
 }

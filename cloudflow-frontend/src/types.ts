@@ -485,8 +485,11 @@ export interface PageQuery {
 
 export interface PageResult<T> {
   total: number;
-  rows: T[];
-  records?: T[]; // 兼容后端使用 records 字段的情况
+  items?: T[];
+  rows?: T[];
+  records?: T[];
+  pageNum?: number;
+  pageSize?: number;
 }
 
 export interface R<T = any> {

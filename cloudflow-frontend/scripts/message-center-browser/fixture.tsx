@@ -9,7 +9,7 @@ import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-rou
 import { Toaster } from 'sonner';
 import { AuthProvider, useAuth } from '../../src/context/AuthContext';
 import { UnifiedMessageBell } from '../../src/components/common/UnifiedMessageBell';
-import MyMessagesPage from '../../src/pages/system/message/Mine';
+import MessageInboxPage from '../../src/pages/workplace/MessageInboxPage';
 import { setNavigator } from '../../src/utils/navigation';
 
 function Fixture() {
@@ -22,7 +22,7 @@ function Fixture() {
     <header className="mb-4 flex justify-end"><UnifiedMessageBell /></header>
     <Routes>
       <Route path="/" element={<p>消息铃铛验收</p>} />
-      <Route path="/message/mine" element={<MyMessagesPage />} />
+      <Route path="/message/mine" element={<MessageInboxPage />} />
       <Route path="*" element={<output data-testid="business-target">{location.pathname + location.search + location.hash}</output>} />
     </Routes>
     <Toaster />

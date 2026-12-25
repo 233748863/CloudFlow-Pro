@@ -1,125 +1,56 @@
 import { getCurrentUserSnapshot } from '@/utils/authStorage';
-import { getCurrentHrEmployee, listEmployees } from './employee';
-import type { HrEmployee } from './types';
+import { hrPeopleOrgApi } from '@/services/hr/peopleOrg';
+import type { HrEmployeeVO } from '@/services/hr/types';
 
-const employeeResolverMap = new Map<string, Promise<HrEmployee>>();
+const employeeResolverMap = new Map<string, Promise<HrEmployeeVO>>();
 
 export const clearEmployeeResolverCache = () => {
   employeeResolverMap.clear();
 };
 
-const readStoredUser = () => getCurrentUserSnapshot();
-
-const readStoredUserId = () => {
-  const storedUser = readStoredUser();
-  return storedUser?.id ?? storedUser?.userId;
+const getCacheKey = (userId?: number | string) => {
+  const user = getCurrentUserSnapshot();
+  const uid = userId ?? user?.id ?? user?.userId ?? 'self';
+  return `hr:employee:${user?.tenantId ?? 'default'}:${uid}`;
 };
 
-const getCurrentUserId = (userId?: number | string) => {
-  const value = userId ?? readStoredUserId();
-  const parsed = Number(value);
-  if (!Number.isFinite(parsed) || parsed <= 0) {
-    throw new Error('未找到当前登录用户');
+export const resolveCurrentEmployee = async (userId?: number | string): Promise<HrEmployeeVO> => {
+  const key = getCacheKey(userId);
+  const cached = sessionStorage.getItem(key);
+  if (cached) {
+    try {
+      return JSON.parse(cached) as HrEmployeeVO;
+    } catch {
+      sessionStorage.removeItem(key);
+    }
   }
-  return parsed;
-};
-
-const getEmployeeCacheKey = (userId?: number | string) => {
-  const storedUser = readStoredUser();
-  return `hr:employee:${storedUser?.tenantId ?? 'default'}:${getCurrentUserId(userId)}`;
-};
-
-const readCachedEmployee = (cacheKey: string) => {
-  const cached = sessionStorage.getItem(cacheKey);
-  if (!cached) return null;
-  try {
-    return JSON.parse(cached) as HrEmployee;
-  } catch {
-    sessionStorage.removeItem(cacheKey);
-    return null;
+  if (!employeeResolverMap.has(key)) {
+    const promise = hrPeopleOrgApi
+      .getCurrentEmployee()
+      .then((emp) => {
+        sessionStorage.setItem(key, JSON.stringify(emp));
+        return emp;
+      })
+      .finally(() => {
+        employeeResolverMap.delete(key);
+      });
+    employeeResolverMap.set(key, promise);
   }
+  return employeeResolverMap.get(key)!;
 };
 
-const storeResolvedEmployee = (cacheKey: string, employee: HrEmployee) => {
-  sessionStorage.setItem(cacheKey, JSON.stringify(employee));
-  return employee;
+export const isHrSelfServiceCreatableEmployee = (employee?: HrEmployeeVO | null): boolean => {
+  if (!employee) return false;
+  const status = (employee.employeeStatus || '').toUpperCase();
+  return status !== 'LEFT' && status !== 'RESIGNED' && status !== 'TERMINATED';
 };
 
-const isCurrentSignedInUser = (userId?: number | string) => {
-  if (userId == null) return true;
-  const storedUserId = Number(readStoredUserId());
-  if (!Number.isFinite(storedUserId) || storedUserId <= 0) return false;
-  return Number(userId) === storedUserId;
-};
-
-const resolveEmployeeByUserId = async (targetUserId: number) => {
-  const employees = await listEmployees();
-  const matched = employees.find((employee) => employee.userId === targetUserId);
-  if (!matched) {
-    throw new Error('当前登录用户未关联 HR 员工档案');
+export const getHrSelfServiceRestrictionMessage = (
+  employee?: HrEmployeeVO | null,
+  actionLabel = '提交自助申请',
+): string => {
+  if (!employee) {
+    return `当前账号尚未绑定 HR 员工档案，无法${actionLabel}`;
   }
-  return matched;
-};
-
-export const resolveCurrentEmployee = async (userId?: number | string) => {
-  const cacheKey = getEmployeeCacheKey(userId);
-  const cached = readCachedEmployee(cacheKey);
-  if (cached) return cached;
-
-  if (!employeeResolverMap.has(cacheKey)) {
-    const targetUserId = getCurrentUserId(userId);
-    const promise = (async () => {
-      if (isCurrentSignedInUser(userId)) {
-        const employee = await getCurrentHrEmployee();
-        return storeResolvedEmployee(cacheKey, employee);
-      }
-      return storeResolvedEmployee(cacheKey, await resolveEmployeeByUserId(targetUserId));
-    })().finally(() => {
-      employeeResolverMap.delete(cacheKey);
-    });
-    employeeResolverMap.set(cacheKey, promise);
-  }
-
-  return employeeResolverMap.get(cacheKey)!;
-};
-
-export const resolveCurrentEmployeeId = async (userId?: number | string) =>
-  (await resolveCurrentEmployee(userId)).id;
-
-const HR_SELF_SERVICE_BLOCKED_STATUSES = new Set(['RESIGNED']);
-
-export const getHrEmployeeStatusLabel = (status?: string | null) => {
-  switch (String(status || '').toUpperCase()) {
-    case 'PENDING':
-      return '待入职';
-    case 'PROBATION':
-      return '试用期';
-    case 'REGULAR':
-      return '正式员工';
-    case 'RESIGNED':
-      return '已离职';
-    default:
-      return status || '未知状态';
-  }
-};
-
-export const isHrSelfServiceCreatableEmployee = (employee?: HrEmployee | null) =>
-  !HR_SELF_SERVICE_BLOCKED_STATUSES.has(String(employee?.employeeStatus || '').toUpperCase());
-
-export const getHrSelfServiceRestrictionMessage = (employee?: HrEmployee | null) => {
-  if (!employee) return '当前登录用户未关联 HR 员工档案，暂时无法发起 HR 自助登记，请联系 HR 完成员工档案绑定。';
-  if (isHrSelfServiceCreatableEmployee(employee)) return '';
-  return `当前员工状态为“${getHrEmployeeStatusLabel(employee.employeeStatus)}”，不能再发起 HR 自助登记。`;
-};
-
-export const assertCurrentEmployeeCanStartSelfService = async (
-  actionLabel: string,
-  userId?: number | string,
-) => {
-  const employee = await resolveCurrentEmployee(userId);
-  const restrictionMessage = getHrSelfServiceRestrictionMessage(employee);
-  if (restrictionMessage) {
-    throw new Error(`${restrictionMessage} 当前操作：${actionLabel}。`);
-  }
-  return employee;
+  return `当前员工状态（${employee.employeeStatus || '未知'}）不允许${actionLabel}`;
 };

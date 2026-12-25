@@ -71,8 +71,24 @@ export interface TenantSave {
   packageSelection?: TenantPackageSelection;
 }
 
-export const getTenantPage = (params: { current: number; size: number; tenantName?: string }, signal?: AbortSignal) =>
-  request.get<{ records: SysTenant[]; total: number; current: number; size: number }>('/auth/system/tenant/list', { params, signal, silent: true });
+export const getTenantPage = async (
+  params: { current: number; size: number; tenantName?: string },
+  signal?: AbortSignal,
+) => {
+  const res = await request.get<{
+    records?: SysTenant[];
+    items?: SysTenant[];
+    total?: number;
+    current?: number;
+    size?: number;
+  }>('/auth/system/tenant/list', { params, signal, silent: true });
+  return {
+    records: res?.records ?? res?.items ?? [],
+    total: res?.total ?? 0,
+    current: res?.current ?? params.current,
+    size: res?.size ?? params.size,
+  };
+};
 
 export const addTenant = (data: TenantSave) => {
   return request.post('/auth/system/tenant', data, { silent: true });

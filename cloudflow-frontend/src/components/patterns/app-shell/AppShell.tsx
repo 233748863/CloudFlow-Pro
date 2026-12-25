@@ -1,0 +1,894 @@
+import * as React from 'react';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import {
+  IconBell,
+  IconBuilding,
+  IconBuildingSkyscraper,
+  IconCheck,
+  IconCheckbox,
+  IconChevronDown,
+  IconChevronRight,
+  IconCommand,
+  IconLayoutDashboard,
+  IconLayoutSidebarLeftCollapse,
+  IconLayoutSidebarLeftExpand,
+  IconLogout,
+  IconMenu2,
+  IconMoon,
+  IconSearch,
+  IconSettings,
+  IconSun,
+  IconUser,
+  IconUsers,
+  IconBriefcase,
+  IconGitBranch,
+  IconSparkles,
+} from '@tabler/icons-react';
+import { cn } from '@/lib/utils';
+import { useAuth } from '@/context/AuthContext';
+import { useTheme } from '@/context/ThemeContext';
+import { useBackendMenus } from '@/hooks/useBackendMenus';
+import { useWebSocket } from '@/hooks/useWebSocket';
+import { convertApiMenusToMenuTree, flattenMenuItems, buildMenuRouteKey, type MenuTreeItem } from '@/utils/menuSearch';
+import { getTenantSwitchOptions } from '@/services/api/auth';
+import { getWorkplaceOverview } from '@/services/oa/workplace';
+import { getInboxSummary } from '@/services/system/message';
+import { Sidebar, SidebarInset, SidebarProvider, useSidebar } from '@/components/ui/sidebar';
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from '@/components/ui/breadcrumb';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Kbd } from '@/components/ui/kbd';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
+import { CommandMenu, openCommandMenu, type CommandMenuAction } from '@/components/ui/command-menu';
+import { RunningNow, type RunningNowTask } from '@/components/ui/running-now';
+import { toast } from '@/components/ui/toast';
+import { Input } from '@/components/ui/input';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { tenantStorage } from '@/utils/tenantStorage';
+
+const SIDEBAR_KEY = 'cf-v2-sidebar-collapsed';
+
+interface NavGroupItem {
+  id: string;
+  label: string;
+  path: string;
+  badgeCount?: number;
+}
+
+interface NavGroup {
+  id: string;
+  label: string;
+  icon: React.ReactNode;
+  items: NavGroupItem[];
+}
+
+function resolveGroupIcon(key: string): React.ReactNode {
+  const cls = 'size-4 shrink-0';
+  switch (key) {
+    case 'workplace':
+      return <IconLayoutDashboard className={cls} stroke={1.75} />;
+    case 'workflow':
+      return <IconGitBranch className={cls} stroke={1.75} />;
+    case 'crm':
+      return <IconBuilding className={cls} stroke={1.75} />;
+    case 'oa':
+      return <IconBriefcase className={cls} stroke={1.75} />;
+    case 'hr':
+      return <IconUsers className={cls} stroke={1.75} />;
+    default:
+      return <IconSettings className={cls} stroke={1.75} />;
+  }
+}
+
+function classifyGroup(path: string, name: string): string {
+  const p = path.toLowerCase();
+  if (p === '/' || p.startsWith('/dashboard') || p.startsWith('/profile') || p.startsWith('/message/mine')) {
+    return 'workplace';
+  }
+  if (p.startsWith('/workflow') || p.startsWith('/tasks') || p.startsWith('/my-apps') || p.startsWith('/workplace') || p.startsWith('/form') || p.startsWith('/template')) {
+    return 'workflow';
+  }
+  if (p.startsWith('/crm') || p.startsWith('/office/crm')) {
+    return 'crm';
+  }
+  if (p.startsWith('/hr') || p.startsWith('/leave')) {
+    return 'hr';
+  }
+  if (p.startsWith('/system') || p.startsWith('/admin/dict') || p.startsWith('/codegen') || p.startsWith('/message/') || p.startsWith('/holiday') || name.includes('系统')) {
+    return 'system';
+  }
+  return 'oa';
+}
+
+const GROUP_META: Array<{ id: string; label: string }> = [
+  { id: 'workplace', label: '工作台' },
+  { id: 'workflow', label: '流程与审批' },
+  { id: 'crm', label: '客户经营 CRM' },
+  { id: 'oa', label: '协同办公 OA' },
+  { id: 'hr', label: '人力资源 HR' },
+  { id: 'system', label: '系统治理' },
+];
+
+function AppShellInner() {
+  const { user, logout, switchTenant, hasPermission } = useAuth();
+  const { resolvedTheme, setThemeMode } = useTheme();
+  const { collapsed, toggleCollapsed, setMobileOpen } = useSidebar();
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  useWebSocket();
+
+  const { data: backendMenus = [] } = useBackendMenus(Boolean(user));
+  const permissions = user?.permissions ?? [];
+  const menuTree = React.useMemo(
+    () => convertApiMenusToMenuTree(backendMenus, permissions),
+    [backendMenus, permissions],
+  );
+  const flatMenus = React.useMemo(() => flattenMenuItems(menuTree, ''), [menuTree]);
+
+  // 仅工作台汇总缓存（与 WorkplacePage 共享 React Query 缓存，不重复发起请求）
+  const overviewQuery = useQuery({
+    queryKey: ['stage0', 'workplace-overview', user?.tenantId, user?.id],
+    queryFn: getWorkplaceOverview,
+    enabled: Boolean(user),
+    staleTime: 60_000,
+  });
+
+  // 统一消息收件箱汇总（替代双通知体系）
+  const inboxSummaryQuery = useQuery({
+    queryKey: ['inbox', 'summary', user?.tenantId, user?.id],
+    queryFn: () => getInboxSummary(10),
+    enabled: Boolean(user),
+    staleTime: 30_000,
+  });
+
+  const pendingApprovalsCount = overviewQuery.data?.metrics.pendingApprovals ?? 0;
+  const unreadTotal = inboxSummaryQuery.data?.totalUnread ?? 0;
+
+  // 顶栏 RunningNow 实时协同运行胶囊（直接复用水合工作台聚合缓存，零多余请求）
+  const liveRunningTasks = React.useMemo<RunningNowTask[]>(() => {
+    const ov = overviewQuery.data;
+    const list: RunningNowTask[] = [];
+    for (const task of (ov?.pendingApprovals ?? []).slice(0, 4)) {
+      list.push({
+        id: `appr:${task.instanceId}:${task.taskId}`,
+        title: task.title,
+        state: 'needs-you',
+        done: 1,
+        total: 2,
+        step: `${task.processName || '审批流'} · ${task.nodeName || '待审核'}（${task.startUserName || '同事'}）`,
+        actionLabel: '去审批',
+      });
+    }
+    for (const risk of (ov?.riskAlerts ?? []).slice(0, 2)) {
+      list.push({
+        id: `risk:${risk.id}`,
+        title: risk.riskName,
+        state: 'needs-you',
+        done: 1,
+        total: 3,
+        step: `风险预警 · 责任人 ${risk.ownerName || '待指派'}`,
+        actionLabel: '处置',
+      });
+    }
+    for (const ev of (ov?.todaySchedules ?? []).slice(0, 2)) {
+      list.push({
+        id: `sched:${ev.eventId}`,
+        title: ev.title,
+        state: 'running',
+        done: 1,
+        total: 2,
+        step: `${ev.startTime?.slice(11, 16) || '今日'} · ${ev.roomName || ev.meetingPlatform || '日程会议'}`,
+      });
+    }
+    const taskStats = ov?.analytics?.taskStatusStats ?? [];
+    const totalTasks = taskStats.reduce((s, r) => s + r.count, 0);
+    const doneTasks = taskStats.find((r) => r.key === 'DONE')?.count ?? 0;
+    list.push({
+      id: 'engine:sync',
+      title: '租户协同与流程引擎',
+      state: 'running',
+      done: totalTasks > 0 ? doneTasks : Math.max(1, ov?.metrics?.todaySchedules ?? 1),
+      total: totalTasks > 0 ? totalTasks : Math.max(2, (ov?.metrics?.pendingApprovals ?? 0) + 2),
+      step: `待办 ${pendingApprovalsCount} 项 · 未读 ${unreadTotal} 条 · 引擎实时在线`,
+    });
+    return list;
+  }, [overviewQuery.data, pendingApprovalsCount, unreadTotal]);
+
+  const handleOpenRunningTask = React.useCallback(
+    (taskId: string) => {
+      if (taskId.startsWith('appr:')) {
+        const [, instanceId, tid] = taskId.split(':');
+        navigate(`/workflow/tasks?instanceId=${encodeURIComponent(instanceId)}&taskId=${encodeURIComponent(tid)}`);
+      } else if (taskId.startsWith('risk:')) {
+        navigate('/crm/customers');
+      } else if (taskId.startsWith('sched:')) {
+        navigate('/schedule');
+      } else {
+        navigate('/workflow/monitor');
+      }
+    },
+    [navigate],
+  );
+
+  // 收敛后的高密度二级分组导航（核心 4 大样板页固定置顶，其余原菜单按业务域折叠收纳）
+  const navGroups = React.useMemo<NavGroup[]>(() => {
+    const map = new Map<string, NavGroupItem[]>();
+    for (const meta of GROUP_META) {
+      map.set(meta.id, []);
+    }
+
+    const pinnedByPath = new Set<string>([
+      '/dashboard',
+      '/',
+      '/workflow/tasks',
+      '/tasks',
+      '/my-apps',
+      '/crm/customers',
+      '/office/crm',
+      '/office/crm/customers',
+    ]);
+
+    map.get('workplace')!.push({
+      id: 'stage0-dashboard',
+      label: '综合工作台',
+      path: '/dashboard',
+    });
+    map.get('workflow')!.push(
+      {
+        id: 'stage0-approvals',
+        label: '审批中心',
+        path: '/workflow/tasks',
+        badgeCount: pendingApprovalsCount > 0 ? pendingApprovalsCount : undefined,
+      },
+      {
+        id: 'launch-catalog',
+        label: '发起申请',
+        path: '/workflow/launch',
+      },
+    );
+    map.get('crm')!.push({
+      id: 'stage0-crm-customers',
+      label: '客户管理',
+      path: '/crm/customers',
+    });
+
+    const seenPaths = new Set<string>(['/dashboard', '/workflow/tasks', '/workflow/launch', '/workplace', '/crm/customers']);
+    for (const item of flatMenus) {
+      const target = buildMenuRouteKey(item.path, item.query);
+      if (!target || pinnedByPath.has(target) || seenPaths.has(target)) continue;
+      seenPaths.add(target);
+      const groupId = classifyGroup(target, item.label);
+      const bucket = map.get(groupId);
+      if (bucket && (groupId === 'system' || bucket.length < 24)) {
+        bucket.push({
+          id: item.id,
+          label: item.label,
+          path: target,
+        });
+      }
+    }
+
+    return GROUP_META.map((meta) => ({
+      id: meta.id,
+      label: meta.label,
+      icon: resolveGroupIcon(meta.id),
+      items: map.get(meta.id) ?? [],
+    })).filter((g) => g.items.length > 0);
+  }, [flatMenus, pendingApprovalsCount]);
+
+  const [expandedGroups, setExpandedGroups] = React.useState<Record<string, boolean>>({
+    workplace: true,
+    workflow: true,
+    crm: true,
+    oa: false,
+    hr: false,
+    system: false,
+  });
+
+  const isRouteActive = React.useCallback(
+    (targetPath: string) => {
+      if (targetPath === '/dashboard') {
+        return location.pathname === '/' || location.pathname === '/dashboard';
+      }
+      if (targetPath === '/workflow/tasks') {
+        return (
+          location.pathname === '/workflow/tasks' ||
+          location.pathname === '/tasks' ||
+          location.pathname === '/my-apps'
+        );
+      }
+      if (targetPath === '/crm/customers') {
+        return (
+          location.pathname === '/crm/customers' ||
+          location.pathname === '/office/crm' ||
+          location.pathname.startsWith('/office/crm/customer')
+        );
+      }
+      return location.pathname === targetPath;
+    },
+    [location.pathname],
+  );
+
+  // 自动展开当前路由所在分组
+  React.useEffect(() => {
+    for (const group of navGroups) {
+      if (group.items.some((item) => isRouteActive(item.path))) {
+        setExpandedGroups((prev) => (prev[group.id] ? prev : { ...prev, [group.id]: true }));
+        break;
+      }
+    }
+  }, [location.pathname, navGroups, isRouteActive]);
+
+  const currentBreadcrumb = React.useMemo(() => {
+    for (const group of navGroups) {
+      for (const item of group.items) {
+        if (isRouteActive(item.path)) {
+          return { groupId: group.id, group: group.label, page: item.label };
+        }
+      }
+    }
+    const found = flatMenus.find((m) => m.path === location.pathname);
+    return {
+      groupId: classifyGroup(location.pathname, found?.label ?? ''),
+      group: '工作空间',
+      page: found?.label ?? '业务视图',
+    };
+  }, [navGroups, flatMenus, location.pathname, isRouteActive]);
+
+  // ⌘K 全局命令菜单动作
+  const commandActions = React.useMemo<CommandMenuAction[]>(() => {
+    const actions: CommandMenuAction[] = [
+      {
+        id: 'cmd-dashboard',
+        label: '综合办公工作台',
+        group: '核心样板视图',
+        badge: '阶段 0',
+        keywords: ['工作台', '首页', 'dashboard'],
+        icon: <IconLayoutDashboard className="size-4" stroke={1.75} />,
+        action: () => navigate('/dashboard'),
+      },
+      {
+        id: 'cmd-approvals',
+        label: '流程审批中心（待办 / 已办 / 抄送）',
+        group: '核心样板视图',
+        badge: pendingApprovalsCount > 0 ? `${pendingApprovalsCount} 待办` : undefined,
+        keywords: ['审批', '待办', '流程', 'workflow', 'tasks'],
+        icon: <IconCheckbox className="size-4" stroke={1.75} />,
+        action: () => navigate('/workflow/tasks'),
+      },
+      {
+        id: 'cmd-crm-customers',
+        label: 'CRM 客户管理与 360 详情',
+        group: '核心样板视图',
+        keywords: ['客户', 'crm', '公海', '360'],
+        icon: <IconBuilding className="size-4" stroke={1.75} />,
+        action: () => navigate('/crm/customers'),
+      },
+      {
+        id: 'cmd-toggle-theme',
+        label: resolvedTheme === 'dark' ? '切换为浅色主题' : '切换为深色主题',
+        group: '快捷操作',
+        keywords: ['主题', '暗色', '深色', '浅色', 'theme'],
+        icon: resolvedTheme === 'dark' ? <IconSun className="size-4" stroke={1.75} /> : <IconMoon className="size-4" stroke={1.75} />,
+        action: () => setThemeMode(resolvedTheme === 'dark' ? 'light' : 'dark'),
+      },
+    ];
+
+    for (const item of flatMenus.slice(0, 40)) {
+      const target = buildMenuRouteKey(item.path, item.query);
+      if (!target) continue;
+      actions.push({
+        id: `menu-${item.id}`,
+        label: item.label,
+        group: '业务菜单导航',
+        hint: target,
+        keywords: [item.label, target],
+        icon: <IconChevronRight className="size-3.5" stroke={1.75} />,
+        action: () => navigate(target),
+      });
+    }
+    return actions;
+  }, [flatMenus, navigate, pendingApprovalsCount, resolvedTheme, setThemeMode]);
+
+  // 租户切换（仅超管可切换）
+  const canSwitchTenant = hasPermission('system:tenant:switch');
+  const [tenantOpen, setTenantOpen] = React.useState(false);
+  const [tenantKeyword, setTenantKeyword] = React.useState('');
+  const tenantOptionsQuery = useQuery({
+    queryKey: ['stage0', 'tenant-switch-options', tenantKeyword],
+    queryFn: ({ signal }) => getTenantSwitchOptions({ pageNum: 1, pageSize: 20, keyword: tenantKeyword }, signal),
+    enabled: canSwitchTenant && tenantOpen,
+    staleTime: 30_000,
+  });
+
+  // 消息中心抽屉
+  const [inboxOpen, setInboxOpen] = React.useState(false);
+
+  const handleNavigate = (path: string) => {
+    navigate(path);
+    setMobileOpen(false);
+  };
+
+  const handleLogout = async () => {
+    await logout();
+    toast({ message: '已安全退出登录', state: 'info' });
+    navigate('/login', { replace: true });
+  };
+
+  const userInitial = (user?.name || user?.username || 'U').slice(0, 1).toUpperCase();
+
+  return (
+    <>
+      <Sidebar>
+        {/* 1:1 对齐 affectui app-shell-workspace：纯白微影品牌方标 + 炭黑标题 */}
+        <div className="flex h-[52px] shrink-0 items-center justify-between px-3">
+          <button
+            type="button"
+            onClick={() => handleNavigate('/dashboard')}
+            className="flex min-w-0 cursor-pointer items-center gap-2.5 rounded-[8px] px-1.5 py-1 text-left transition-colors hover:bg-black/[0.035] dark:hover:bg-white/[0.05] outline-none"
+          >
+            <span className="flex size-6 shrink-0 items-center justify-center rounded-[6px] bg-white text-[#171717] shadow-[0_0_0_0.5px_rgba(0,0,0,0.08),0_1px_2px_rgba(0,0,0,0.1)] dark:bg-[#2A2A2E] dark:text-[#F4F4F5]">
+              <IconSparkles className="size-3.5" stroke={2} />
+            </span>
+            {!collapsed ? (
+              <span className="truncate text-[14px] font-semibold tracking-[-0.015em] text-foreground">
+                CloudFlow Pro
+              </span>
+            ) : null}
+          </button>
+        </div>
+
+        {/* 1:1 affectui 极简单色侧边导航（无彩色块、无粗边框，激活态柔和浅灰底） */}
+        <ScrollArea className="flex-1 px-2.5 py-1.5">
+          <nav aria-label="主导航" className="space-y-1">
+            {navGroups.map((group) => {
+              const isOpen = expandedGroups[group.id] ?? false;
+              const groupActive = group.items.some((item) => isRouteActive(item.path));
+
+              if (collapsed) {
+                const firstItem = group.items[0];
+                return (
+                  <button
+                    key={group.id}
+                    type="button"
+                    title={group.label}
+                    onClick={() => firstItem && handleNavigate(firstItem.path)}
+                    className={cn(
+                      'relative mx-auto flex size-9 cursor-pointer items-center justify-center rounded-[8px] transition-colors',
+                      groupActive
+                        ? 'cf-nav-item-active'
+                        : 'text-muted-foreground hover:bg-black/[0.035] hover:text-foreground dark:hover:bg-white/[0.05]',
+                    )}
+                  >
+                    {group.icon}
+                    {group.id === 'workflow' && pendingApprovalsCount > 0 ? (
+                      <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-[#E5484D]" />
+                    ) : null}
+                  </button>
+                );
+              }
+
+              return (
+                <div key={group.id} className="pt-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setExpandedGroups((prev) => ({ ...prev, [group.id]: !isOpen }))
+                    }
+                    className={cn(
+                      'flex h-7 w-full cursor-pointer items-center justify-between rounded-[7px] px-2 text-[12px] font-medium transition-colors',
+                      groupActive
+                        ? 'text-foreground'
+                        : 'text-[#737373] hover:bg-black/[0.035] hover:text-foreground dark:text-[#8F8F96] dark:hover:bg-white/[0.05]',
+                    )}
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className={cn('[&_svg]:size-3.5', groupActive ? 'text-foreground' : 'text-[#8F8F8F]')}>
+                        {group.icon}
+                      </span>
+                      <span className="truncate">{group.label}</span>
+                    </span>
+                    <IconChevronDown
+                      className={cn(
+                        'size-3 shrink-0 text-[#A3A3A3] transition-transform duration-150',
+                        !isOpen && '-rotate-90',
+                      )}
+                      stroke={1.75}
+                    />
+                  </button>
+
+                  {isOpen ? (
+                    <div className="mt-0.5 space-y-0.5 pl-2">
+                      {group.items.map((item) => {
+                        const active = isRouteActive(item.path);
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => handleNavigate(item.path)}
+                            className={cn(
+                              'flex h-[30px] w-full cursor-pointer items-center justify-between gap-2 rounded-[8px] px-2.5 text-[13px] transition-colors',
+                              active
+                                ? 'cf-nav-item-active'
+                                : 'text-[#404040] hover:bg-black/[0.035] hover:text-[#171717] dark:text-[#C4C4C8] dark:hover:bg-white/[0.05] dark:hover:text-[#F4F4F5]',
+                            )}
+                          >
+                            <span className="truncate">{item.label}</span>
+                            {item.badgeCount ? (
+                              <span className="text-[11px] font-medium text-[#737373] tabular-nums">
+                                {item.badgeCount}
+                              </span>
+                            ) : null}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
+          </nav>
+        </ScrollArea>
+
+        {/* 1:1 affectui 侧栏底部极简待办与折叠条 */}
+        <div className="shrink-0 p-2.5 pt-1.5">
+          {!collapsed ? (
+            <div className="flex items-center justify-between gap-2 rounded-[10px] bg-white px-2.5 py-2 shadow-[0_0_0_1px_#EBEBEB,0_1px_2px_rgba(0,0,0,0.03)] dark:bg-[#1B1B1E] dark:shadow-[0_0_0_1px_#29292D]">
+              <button
+                type="button"
+                onClick={() => handleNavigate('/workflow/tasks')}
+                className="min-w-0 cursor-pointer text-left outline-none"
+              >
+                <div className="truncate text-[12px] font-medium text-foreground">
+                  待办与消息
+                </div>
+                <div className="truncate text-[11px] text-muted-foreground tabular-nums">
+                  {pendingApprovalsCount} 待办 · {unreadTotal} 未读
+                </div>
+              </button>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={toggleCollapsed}
+                title="折叠侧边栏"
+                className="shrink-0 rounded-[7px]"
+              >
+                <IconLayoutSidebarLeftCollapse className="size-4 text-muted-foreground" stroke={1.75} />
+              </Button>
+            </div>
+          ) : (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={toggleCollapsed}
+              title="展开侧边栏"
+              className="mx-auto flex rounded-[8px]"
+            >
+              <IconLayoutSidebarLeftExpand className="size-4 text-muted-foreground" stroke={1.75} />
+            </Button>
+          )}
+        </div>
+      </Sidebar>
+
+      <SidebarInset>
+        {/* 1:1 affectui 极简 48px 顶栏 */}
+        <header className="flex h-[48px] shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-5">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="lg:hidden"
+              onClick={() => setMobileOpen(true)}
+              aria-label="打开导航"
+            >
+              <IconMenu2 className="size-4" stroke={1.75} />
+            </Button>
+
+            <Breadcrumb className="min-w-0">
+              <BreadcrumbList>
+                <BreadcrumbItem className="hidden sm:inline-flex">
+                  <BreadcrumbLink
+                    onClick={() => navigate('/dashboard')}
+                    className="text-[12.5px] font-normal text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    {currentBreadcrumb.group}
+                  </BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator className="hidden sm:inline-flex" />
+                <BreadcrumbItem>
+                  <BreadcrumbPage className="truncate text-[13px] font-medium text-foreground">
+                    {currentBreadcrumb.page}
+                  </BreadcrumbPage>
+                </BreadcrumbItem>
+              </BreadcrumbList>
+            </Breadcrumb>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            {/* 1:1 affectui 顶栏 RunningNow 实时运行胶囊 */}
+            <RunningNow
+              className="hidden xl:inline-block"
+              tasks={liveRunningTasks}
+              onOpen={handleOpenRunningTask}
+              onOpenAll={() => navigate('/workflow/tasks')}
+            />
+
+            {/* 1:1 affectui 极简白底细框搜索栏 */}
+            <button
+              type="button"
+              onClick={() => openCommandMenu()}
+              className="flex h-8 w-44 cursor-pointer items-center justify-between gap-2 rounded-[9px] bg-card px-2.5 text-xs text-muted-foreground shadow-[0_0_0_1px_var(--border),0_1px_2px_rgba(0,0,0,0.04)] transition-shadow hover:shadow-[0_0_0_1px_#D4D4D4,0_1px_2px_rgba(0,0,0,0.05)] hover:text-foreground sm:w-56"
+            >
+              <span className="flex items-center gap-1.5 truncate">
+                <IconSearch className="size-3.5 shrink-0 text-[#A3A3A3]" stroke={1.75} />
+                <span className="truncate">搜索菜单或单据…</span>
+              </span>
+              <Kbd className="hidden sm:inline-flex">
+                <IconCommand className="size-3" stroke={1.75} />K
+              </Kbd>
+            </button>
+
+            {/* 企业租户标识 / 切换 */}
+            {canSwitchTenant ? (
+              <Popover open={tenantOpen} onOpenChange={setTenantOpen}>
+                <PopoverTrigger
+                  render={
+                    <button
+                      type="button"
+                      className="hidden h-8 max-w-[188px] cursor-pointer items-center gap-1.5 rounded-[9px] bg-card px-2.5 text-xs font-medium text-foreground shadow-[0_0_0_1px_var(--border),0_1px_2px_rgba(0,0,0,0.04)] transition-colors hover:bg-muted md:inline-flex"
+                    />
+                  }
+                >
+                  <IconBuildingSkyscraper className="size-3.5 shrink-0 text-muted-foreground" stroke={1.75} />
+                  <span className="truncate">{user?.tenantName || '当前企业'}</span>
+                  <IconChevronDown className="size-3 shrink-0 text-[#A3A3A3]" stroke={1.75} />
+                </PopoverTrigger>
+                <PopoverContent align="end" className="w-64 p-2.5">
+                  <div className="mb-2 text-xs font-semibold text-foreground">切换企业租户</div>
+                  <Input
+                    value={tenantKeyword}
+                    onChange={(e) => setTenantKeyword(e.target.value)}
+                    placeholder="搜索企业名称或编码…"
+                    className="mb-2 h-7 text-xs"
+                  />
+                  <div className="max-h-52 space-y-0.5 overflow-y-auto">
+                    {(tenantOptionsQuery.data?.items ?? []).map((item) => {
+                      const active = item.tenantId === user?.tenantId;
+                      return (
+                        <button
+                          key={item.tenantId}
+                          type="button"
+                          onClick={async () => {
+                            setTenantOpen(false);
+                            if (!active) {
+                              await switchTenant(item.tenantId);
+                            }
+                          }}
+                          className={cn(
+                            'flex w-full cursor-pointer items-center justify-between gap-2 rounded-[7px] px-2 py-1.5 text-left text-xs transition-colors',
+                            active ? 'bg-muted font-medium text-foreground' : 'hover:bg-muted/70',
+                          )}
+                        >
+                          <div className="min-w-0">
+                            <div className="truncate">{item.tenantName}</div>
+                            <div className="truncate text-[11px] text-muted-foreground">{item.tenantCode}</div>
+                          </div>
+                          {active ? <IconCheck className="size-3.5 shrink-0" stroke={2} /> : null}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </PopoverContent>
+              </Popover>
+            ) : user?.tenantName ? (
+              <div className="hidden h-8 max-w-[170px] items-center gap-1.5 rounded-[9px] border border-border bg-card px-2.5 text-xs text-muted-foreground md:inline-flex">
+                <IconBuildingSkyscraper className="size-3.5 shrink-0 text-[#A3A3A3]" stroke={1.75} />
+                <span className="truncate">{user.tenantName}</span>
+              </div>
+            ) : null}
+
+            {/* 一键深浅色外观切换 */}
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setThemeMode(resolvedTheme === 'dark' ? 'light' : 'dark')}
+              aria-label={resolvedTheme === 'dark' ? '切换浅色外观' : '切换深色外观'}
+              title={resolvedTheme === 'dark' ? '切换浅色外观' : '切换深色外观'}
+              className="rounded-[8px]"
+            >
+              {resolvedTheme === 'dark' ? (
+                <IconSun className="size-4 text-muted-foreground" stroke={1.75} />
+              ) : (
+                <IconMoon className="size-4 text-muted-foreground" stroke={1.75} />
+              )}
+            </Button>
+
+            {/* 消息中心抽屉触发器 */}
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setInboxOpen(true)}
+              aria-label="消息与公告中心"
+              className="relative rounded-[8px]"
+            >
+              <IconBell className="size-4 text-muted-foreground" stroke={1.75} />
+              {unreadTotal > 0 ? (
+                <span className="absolute right-1.5 top-1.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-[#171717] px-1 text-[9px] font-semibold text-white dark:bg-[#F4F4F5] dark:text-[#121213]">
+                  {unreadTotal > 99 ? '99+' : unreadTotal}
+                </span>
+              ) : null}
+            </Button>
+
+            {/* 用户菜单 */}
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <button
+                    type="button"
+                    className="flex h-8 cursor-pointer items-center gap-2 rounded-[8px] px-1.5 transition-colors hover:bg-muted outline-none"
+                  />
+                }
+              >
+                <Avatar size="sm">
+                  {user?.avatar ? <AvatarImage src={user.avatar} alt={user.name} /> : null}
+                  <AvatarFallback seed={user?.username || 'u'}>{userInitial}</AvatarFallback>
+                </Avatar>
+                <span className="hidden max-w-[96px] truncate text-[13px] font-medium text-foreground sm:inline">
+                  {user?.name || user?.username}
+                </span>
+                <IconChevronDown className="hidden size-3.5 text-[#A3A3A3] sm:inline" stroke={1.75} />
+              </DropdownMenuTrigger>
+
+              <DropdownMenuContent align="end" className="w-52">
+                <DropdownMenuLabel>
+                  <div className="text-[13px] font-semibold text-foreground">{user?.name}</div>
+                  <div className="truncate text-[11px] font-normal text-muted-foreground">
+                    {user?.deptName ? `${user.deptName} · ` : ''}
+                    {user?.username}
+                  </div>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => navigate('/profile')}>
+                  <IconUser className="size-4 text-muted-foreground" stroke={1.75} />
+                  <span>个人中心与安全设置</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => setThemeMode(resolvedTheme === 'dark' ? 'light' : 'dark')}
+                >
+                  {resolvedTheme === 'dark' ? (
+                    <IconSun className="size-4 text-muted-foreground" stroke={1.75} />
+                  ) : (
+                    <IconMoon className="size-4 text-muted-foreground" stroke={1.75} />
+                  )}
+                  <span>{resolvedTheme === 'dark' ? '切换浅色外观' : '切换深色外观'}</span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem destructive onClick={() => void handleLogout()}>
+                  <IconLogout className="size-4" stroke={1.75} />
+                  <span>退出登录</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </header>
+
+        {/* 主内容视口 */}
+        <main className="cf-main-stage flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overflow-x-hidden">
+          <div key={location.pathname} className="cf-page-enter flex min-h-0 min-w-0 flex-1 flex-col">
+            <Outlet />
+          </div>
+        </main>
+      </SidebarInset>
+
+      {/* 全局 ⌘K 命令面板 */}
+      <CommandMenu actions={commandActions} placeholder="输入菜单名称、功能或指令… (支持模糊检索)" />
+
+      {/* 顶部右侧消息与公告统一抽屉 */}
+      <Sheet open={inboxOpen} onOpenChange={setInboxOpen}>
+        <SheetContent side="right" size="sm">
+          <SheetHeader>
+            <SheetTitle>消息与公告中心</SheetTitle>
+            <SheetDescription>
+              当前未读消息共 {unreadTotal} 条
+            </SheetDescription>
+          </SheetHeader>
+          <div className="flex-1 space-y-4 overflow-y-auto p-4">
+            <div>
+              <div className="mb-2 flex items-center justify-between text-xs font-semibold text-muted-foreground">
+                <span>最新站内消息与公告</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInboxOpen(false);
+                    navigate('/message/mine');
+                  }}
+                  className="cursor-pointer font-medium text-primary hover:underline"
+                >
+                  查看全部
+                </button>
+              </div>
+              <div className="space-y-1.5">
+                {(inboxSummaryQuery.data?.recentMessages ?? []).length === 0 ? (
+                  <div className="rounded-[6px] border border-dashed border-border py-5 text-center text-xs text-muted-foreground">
+                    暂无最新消息
+                  </div>
+                ) : (
+                  (inboxSummaryQuery.data?.recentMessages ?? []).map((msg) => (
+                    <div
+                      key={msg.recordId}
+                      onClick={() => {
+                        setInboxOpen(false);
+                        navigate('/message/mine');
+                      }}
+                      className="cursor-pointer rounded-[6px] border border-border bg-card px-3 py-2 text-xs transition-colors hover:bg-muted/60"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate font-medium text-foreground">{msg.title}</span>
+                        {msg.readFlag === 0 ? <Badge tone="warning" dot>未读</Badge> : null}
+                      </div>
+                      {msg.content ? (
+                        <p className="mt-1 line-clamp-2 text-[11px] text-muted-foreground">
+                          {msg.content}
+                        </p>
+                      ) : null}
+                      <div className="mt-1 text-[11px] text-slate-400 tabular-nums">
+                        {msg.sendTime || msg.createTime || '-'}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        </SheetContent>
+      </Sheet>
+    </>
+  );
+}
+
+export function AppShell() {
+  const [collapsed, setCollapsed] = React.useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return tenantStorage.get(SIDEBAR_KEY) === '1';
+  });
+
+  const handleCollapsedChange = (next: boolean) => {
+    setCollapsed(next);
+    tenantStorage.set(SIDEBAR_KEY, next ? '1' : '0');
+  };
+
+  return (
+    <SidebarProvider collapsed={collapsed} onCollapsedChange={handleCollapsedChange}>
+      <AppShellInner />
+    </SidebarProvider>
+  );
+}

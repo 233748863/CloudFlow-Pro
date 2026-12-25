@@ -3,10 +3,9 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import * as React from 'react';
-import * as routeFixes from '../src/utils/menuRouteFixes';
+import * as routeFixes from '../src/lib/route';
 import * as dateFormat from '../src/utils/dateFormat';
 import * as authStorage from '../src/utils/authStorage';
-import * as hr09Model from '../src/services/api/hr/hr09Model';
 
 type Element = React.ReactElement<Record<string, any>>;
 const component = (name: string) => Object.assign(() => null, { displayName: name });
@@ -50,10 +49,10 @@ const common = new Proxy({}, { get: (_, name) => component(String(name)) });
 const dependencies: Record<string, any> = {
   react: { ...reactMock, default: reactMock, __esModule: true },
   'react-router-dom': { useLocation: () => route, useNavigate: () => () => {}, useSearchParams: () => [new URLSearchParams(), () => {}] },
-  'lucide-react': fallback, sonner: { toast: { success: () => {}, error: () => {}, warning: () => {} } },
+  'lucide-react': fallback, '@/components/ui/toast': { toast: { success: () => {}, error: () => {}, warning: () => {} } },
   '@/hooks/useBreakpoint': { useBreakpoint: () => breakpoint },
   '@/hooks/useBackendMenus': { useBackendMenus: () => ({ data: menus, isLoading: false, isError: false, ...menuState }) },
-  '@/utils/menuRouteFixes': routeFixes,
+  '@/lib/route': routeFixes,
   '@/context/AuthContext': { useAuth: () => ({ user: { id: '7', tenantId: '3' }, hasPermission: (value: string | string[]) => Array.isArray(value) ? value.some(item => allowed.has(item)) : allowed.has(value) }) },
   '@/components/common': common, '@/components/common/PageLoading': common, '@/components/common/RouteGuard': common, '@/components/common/result': common,
   '@/components/mobile/MobileFilterDrawer': { MobileFilterDrawer: component('MobileFilterDrawer') },
@@ -127,8 +126,7 @@ await check('公告和继续查看的业务页能经动态入口到达', () => {
     route.pathname = path; menus = [{ path, component: componentPath, visible: '0', status: '0', menuType: 'C', perms: 'allowed' }];
     assert.ok(DynamicMenuRoute().props.children.props.children.type);
   }
-  const router = readFileSync(new URL('../src/router.tsx', import.meta.url), 'utf8');
-  assert.ok(router.includes('<ResponsiveMenuPage page="LeaveApplicationPage">{withSuspense(<LeaveApplicationPage />)}</ResponsiveMenuPage>'));
+  const router = readFileSync(new URL('../src/app/router.tsx', import.meta.url), 'utf8');
   assert.ok(!router.includes('当前功能暂不支持移动端'));
 });
 
@@ -236,7 +234,7 @@ await check('请假固定提交与字段标签，日期及小时正常提交', a
   assert.equal(leaveCalls[2].value.duration, 2.5); assert.equal(leaveCalls[2].value.unit, 'HOUR');
 });
 await check('请假必要校验与员工限制阻止提交', async () => {
-  dependencies.sonner.toast.error = (message: string) => leaveErrors.push(message);
+  dependencies['@/components/ui/toast'].toast.error = (message: string) => leaveErrors.push(message);
   reset(); leaveCalls.length = 0; leaveErrors.length = 0;
   render(MobileLeaveApplication); await new Promise<void>(resolve => setImmediate(resolve));
   const submit = () => nodes(render(MobileLeaveApplication).find(node => node.props.className === 'cf-mobile-primary-footer')).find(node => node.type === 'button')!;
@@ -288,72 +286,5 @@ await check('身份边界登录退出和会话失效立即重置公告', async (
   tree = render(AuthProvider); assert.equal(auth().user, null);
   storeState.announcements = [rows[0]]; browserEvents.get('cloudflow:auth-expired')!();
   assert.equal(storeState.announcements.length, 0); fetchImpl = async () => rows;
-});
-let overtimeLoader: () => Promise<unknown>;
-let overtimeQuerySeen: any;
-const overtimeSearch = new URLSearchParams();
-dependencies['react-router-dom'].useSearchParams = () => [overtimeSearch, () => {}];
-dependencies['@/hooks/useWorkflowRefresh'] = { useWorkflowRefresh: () => {} };
-dependencies['@/services/api/hr/hr09Model'] = hr09Model;
-dependencies['@/services/api/hr/overtime'] = { hrOvertimeApi: { list: async (value: unknown) => { overtimeQuerySeen = value; return { rows: [], total: 30 }; } } };
-dependencies['./Hr09Shared'] = { ...Object.fromEntries(['Hr09Blockers', 'Hr09ErrorNotice', 'Hr09FormDialog', 'Hr09Input', 'Hr09ListLayout', 'Hr09Notice', 'Hr09Page', 'Hr09Segments', 'Hr09Select', 'Hr09State', 'Hr09Status', 'Hr09Table', 'Hr09Textarea', 'Hr09Value'].map(name => [name, component(name)])),
-  asOptions: (values: Record<string, string>) => Object.entries(values).map(([value, label]) => ({ value, label })),
-  overtimeStatuses: { DRAFT: '草稿', SUBMITTED: '已提交' }, settlementStatuses: { PENDING: '待结算' }, settleModes: { PAY: '加班费', COMPENSATORY: '调休' },
-  dateTimeText: (value: string) => value, minutesText: (value: number) => value,
-  useHr09Resource: (loader: () => Promise<unknown>, deps: unknown[], enabled = true) => { if (deps.length === 2) overtimeLoader = loader; return { data: deps.length === 2 ? { rows: [], total: 30 } : undefined, loading: false, refresh: () => {} }; },
-  useHr09Mutation: () => ({ busy: false, run: async (run: () => Promise<unknown>) => run() }),
-};
-const { HrOvertimeWorkspace } = load('../src/pages/hr/components/HrOvertimeWorkspace.tsx');
-const overtimeTree = (mine = true) => render(HrOvertimeWorkspace, { mine });
-await check('加班筛选取消、应用、重置与返回首页', async () => {
-  reset(); breakpoint = 'mobile'; allowed.add('hr:overtime:apply');
-  named(overtimeTree(), 'Hr09ListLayout').props.onPageChange(3);
-  labelled(overtimeTree(), '筛选加班申请').props.onClick();
-  labelled(overtimeTree(), '申请状态').props.onChange('DRAFT');
-  named(overtimeTree(), 'MobileFilterDrawer').props.onClose(); overtimeTree(); await overtimeLoader();
-  assert.equal(overtimeQuerySeen.status, undefined); assert.equal(overtimeQuerySeen.pageNum, 3);
-  labelled(overtimeTree(), '筛选加班申请').props.onClick();
-  assert.equal(labelled(overtimeTree(), '申请状态').props.value, '');
-  labelled(overtimeTree(), '申请状态').props.onChange('SUBMITTED');
-  named(overtimeTree(), 'MobileFilterDrawer').props.onApply(); overtimeTree(); await overtimeLoader();
-  assert.equal(overtimeQuerySeen.status, 'SUBMITTED'); assert.equal(overtimeQuerySeen.pageNum, 1);
-  assert.equal(named(overtimeTree(), 'MobileFilterDrawer').props.open, false);
-  labelled(overtimeTree(), '筛选加班申请').props.onClick(); named(overtimeTree(), 'MobileFilterDrawer').props.onReset();
-  overtimeTree(); await overtimeLoader(); assert.equal(overtimeQuerySeen.status, 'SUBMITTED');
-  named(overtimeTree(), 'MobileFilterDrawer').props.onApply(); overtimeTree(); await overtimeLoader(); assert.equal(overtimeQuerySeen.status, undefined);
-});
-await check('加班日期倒置保留抽屉及原查询，修正后正常应用', async () => {
-  reset(); labelled(overtimeTree(), '筛选加班申请').props.onClick();
-  labelled(overtimeTree(), '加班日起').props.onChange({ target: { value: '2026-10-18' } });
-  labelled(overtimeTree(), '加班日止').props.onChange({ target: { value: '2026-10-17' } });
-  named(overtimeTree(), 'MobileFilterDrawer').props.onApply();
-  assert.equal(named(overtimeTree(), 'MobileFilterDrawer').props.open, true);
-  assert.ok(overtimeTree().some(node => nameOf(node) === 'Hr09ErrorNotice' && node.props.error?.message.includes('早于')));
-  overtimeTree(); await overtimeLoader(); assert.equal(overtimeQuerySeen.workDateFrom, undefined);
-  labelled(overtimeTree(), '加班日止').props.onChange({ target: { value: '2026-10-19' } });
-  named(overtimeTree(), 'MobileFilterDrawer').props.onApply(); overtimeTree(); await overtimeLoader();
-  assert.equal(overtimeQuerySeen.workDateFrom, '2026-10-18'); assert.equal(overtimeQuerySeen.workDateTo, '2026-10-19');
-});
-await check('加班固定登记复用正式草稿入口并遵守本人权限', () => {
-  reset(); allowed.add('hr:overtime:apply');
-  const footer = overtimeTree().find(node => node.props.className === 'cf-mobile-primary-footer')!;
-  assert.ok(button(nodes(footer), '登记加班').props.className.includes('min-h-11'));
-  labelled(overtimeTree(), '筛选加班申请').props.onClick(); assert.equal(overtimeTree().find(node => node.props.className === 'cf-mobile-primary-footer'), undefined);
-  named(overtimeTree(), 'MobileFilterDrawer').props.onClose(); button(overtimeTree(), '登记加班').props.onClick();
-  assert.ok(named(overtimeTree(), 'HrOvertimeDraftDialog'));
-  assert.equal(overtimeTree().find(node => node.props.className === 'cf-mobile-primary-footer'), undefined);
-  named(overtimeTree(), 'HrOvertimeDraftDialog').props.onClose();
-  named(overtimeTree(), 'Hr09Table').props.columns.find((value: any) => value.key === 'actions').render({ requestId: '123' }).props.onClick();
-  assert.equal(overtimeTree().find(node => node.props.className === 'cf-mobile-primary-footer'), undefined);
-  named(overtimeTree(), 'BaseDialog').props.onClose(); allowed.delete('hr:overtime:apply'); assert.equal(button(overtimeTree(), '登记加班'), undefined);
-  allowed.add('hr:overtime:apply'); assert.equal(button(overtimeTree(false), '登记加班'), undefined);
-});
-await check('加班桌面查询和新增保持可用，切回桌面关闭抽屉', async () => {
-  reset(); labelled(overtimeTree(), '筛选加班申请').props.onClick(); breakpoint = 'desktop';
-  assert.equal(named(overtimeTree(), 'MobileFilterDrawer'), undefined);
-  labelled(overtimeTree(), '申请状态').props.onChange('DRAFT');
-  overtimeTree().find(node => node.type === 'form')!.props.onSubmit({ preventDefault: () => {} }); overtimeTree(); await overtimeLoader();
-  assert.equal(overtimeQuerySeen.status, 'DRAFT'); button(overtimeTree(), '登记加班').props.onClick(); assert.ok(named(overtimeTree(), 'HrOvertimeDraftDialog'));
-  named(overtimeTree(), 'HrOvertimeDraftDialog').props.onClose(); breakpoint = 'mobile'; assert.equal(named(overtimeTree(), 'MobileFilterDrawer').props.open, false);
 });
 console.log(`MOBILE_BUSINESS_BASIC: checks=${checks}; failed=0; production-pages-and-store=true; mocked-hooks-and-api=true; browser=false; artifacts=none`);

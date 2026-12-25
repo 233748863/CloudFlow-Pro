@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import './common-primitives.css';
 
 export interface NavigationRouter {
   state: { navigation: { state: string } };
@@ -93,7 +92,7 @@ export const NavigationProgress: React.FC<NavigationProgressProps> = ({ router, 
 
   return (
     <div
-      className={`cf-navigation-progress${visible ? ' is-visible' : ''}`}
+      className={`pointer-events-none fixed left-0 right-0 top-0 z-[120] h-0.5 transition-opacity duration-200 ${visible ? 'opacity-100' : 'opacity-0'}`}
       role="progressbar"
       aria-label="页面加载进度"
       aria-hidden={!visible}
@@ -101,8 +100,10 @@ export const NavigationProgress: React.FC<NavigationProgressProps> = ({ router, 
       aria-valuemax={100}
       aria-valuenow={Math.round(percent)}
     >
-      <div className="cf-navigation-progress-bar" style={{ width: `${percent}%` }} />
+      <div
+        className="h-full bg-primary transition-[width] duration-150 ease-out"
+        style={{ width: `${percent}%` }}
+      />
     </div>
   );
 };
-

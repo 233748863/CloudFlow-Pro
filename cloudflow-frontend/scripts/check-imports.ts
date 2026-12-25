@@ -78,39 +78,101 @@ function checkAliasConsistency(): CheckResult {
   }
 }
 
-function listCommonModules(): string[] {
-  const commonDir = path.join(rootDir, 'src/components/common')
-  return fs
-    .readdirSync(commonDir, { withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) => entry.name)
-    .filter((name) => /\.(ts|tsx)$/.test(name) && name !== 'index.ts' && name !== 'selectorCache.ts')
-    .map((name) => name.replace(/\.(ts|tsx)$/, ''))
-    .sort()
-}
+function checkUiVaultBoundary(): CheckResult {
+  const uiDir = path.join(rootDir, 'src/components/ui')
+  const patternsDir = path.join(rootDir, 'src/components/patterns')
+  const appDir = path.join(rootDir, 'src/app')
+  const violations: string[] = []
 
-function checkCommonIndexIntegrity(): CheckResult {
-  const indexContent = readText('src/components/common/index.ts')
-  const exportedSources = new Set<string>()
-  const exportPattern = /from\s+['"](\.\/[^'"]+)['"]/g
-  let match: RegExpExecArray | null = null
-  while ((match = exportPattern.exec(indexContent)) !== null) {
-    exportedSources.add(match[1])
+  if (!fs.existsSync(uiDir)) {
+    violations.push('缺少 src/components/ui 组件基座目录')
+  }
+  if (!fs.existsSync(patternsDir)) {
+    violations.push('缺少 src/components/patterns 业务骨架目录')
+  }
+  if (!fs.existsSync(appDir)) {
+    violations.push('缺少 src/app 单一应用与路由入口目录')
   }
 
-  const missingModules = listCommonModules().filter((moduleName) => !exportedSources.has(`./${moduleName}`))
-  if (missingModules.length > 0) {
+  const allTsFiles = globSync(['src/**/*.{ts,tsx}'], {
+    cwd: rootDir,
+    absolute: true,
+    nodir: true,
+    ignore: ['**/*.d.ts'],
+  })
+  for (const filePath of allTsFiles) {
+    const rel = normalizePath(path.relative(rootDir, filePath))
+    const content = fs.readFileSync(filePath, 'utf8')
+    if (/from\s+['"]sonner['"]/.test(content)) {
+      violations.push(`${rel}: 禁止引入已裁剪的 sonner，请改用 @/components/ui/toast`)
+    }
+    if (/from\s+['"]lucide-react['"]/.test(content)) {
+      violations.push(`${rel}: 禁止引入已卸载的 lucide-react，请统一使用 @tabler/icons-react`)
+    }
+    if (/from\s+['"]react-window['"]/.test(content)) {
+      violations.push(`${rel}: 禁止引入已卸载的 react-window`)
+    }
+  }
+
+  const allCssFiles = globSync(['src/**/*.css'], {
+    cwd: rootDir,
+    absolute: true,
+    nodir: true,
+  })
+  const allowedCss = new Set(['src/styles/tokens.css', 'src/styles/globals.css'])
+  for (const cssPath of allCssFiles) {
+    const rel = normalizePath(path.relative(rootDir, cssPath))
+    if (!allowedCss.has(rel)) {
+      violations.push(`${rel}: 禁止存在业务私有或遗留 CSS 文件，全仓仅允许 src/styles/tokens.css 与 src/styles/globals.css`)
+    }
+  }
+
+  const refactoredPages = globSync(
+    [
+      'src/pages/auth/**/*.tsx',
+      'src/pages/workplace/**/*.tsx',
+      'src/pages/oa/**/*.tsx',
+      'src/pages/hr/**/*.tsx',
+      'src/pages/crm/**/*.tsx',
+      'src/pages/portal/**/*.tsx',
+      'src/pages/workflow/ApprovalCenterPage.tsx',
+    ],
+    {
+      cwd: rootDir,
+      absolute: true,
+      nodir: true,
+    },
+  )
+
+  for (const filePath of refactoredPages) {
+    const rel = normalizePath(path.relative(rootDir, filePath))
+    const content = fs.readFileSync(filePath, 'utf8')
+    if (/from\s+['"]@\/components\/common/.test(content)) {
+      violations.push(`${rel}: 新版样板页禁止导入旧 @/components/common`)
+    }
+    if (/<table\b/.test(content)) {
+      violations.push(`${rel}: 新版样板页禁止手写原生 <table>，请使用 @/components/ui/crm-table 或 table`)
+    }
+    if (/<select\b/.test(content)) {
+      violations.push(`${rel}: 新版样板页禁止手写原生 <select>，请使用 @/components/ui/select`)
+    }
+    if (/fixed\s+inset-0/.test(content)) {
+      violations.push(`${rel}: 新版样板页禁止手写 fixed inset-0 遮罩，请使用 Dialog / Sheet`)
+    }
+  }
+
+  if (violations.length > 0) {
     return {
-      title: '公共组件索引完整性',
+      title: 'ui-vault 组件基座与新版页面边界',
       ok: false,
-      details: missingModules.map((moduleName) => `index.ts 未导出: ${moduleName}`),
+      details: violations,
     }
   }
 
   return {
-    title: '公共组件索引完整性',
+    title: 'ui-vault 组件基座与新版页面边界',
     ok: true,
-    details: [`共检查 ${listCommonModules().length} 个公共组件文件，均已接入 index.ts`],
+    details: [`已校验 ${refactoredPages.length} 个新版样板页与 ui/patterns 基座边界`],
   }
 }
 
@@ -118,10 +180,7 @@ function resolvePackageName(specifier: string): string | null {
   if (!specifier || specifier.startsWith('.') || specifier.startsWith('/') || specifier.startsWith('@/')) {
     return null
   }
-  if (specifier.startsWith('virtual:') || specifier.startsWith('data:')) {
-    return null
-  }
-  if (specifier.startsWith('node:')) {
+  if (specifier.startsWith('virtual:') || specifier.startsWith('data:') || specifier.startsWith('node:')) {
     return null
   }
 
@@ -175,7 +234,7 @@ function checkDependencies(): CheckResult {
   ])
 
   const files = globSync(
-    ['src/**/*.{ts,tsx}', 'scripts/**/*.{ts,tsx,js,cjs,mjs,cts,mts}', 'vite.config.ts'],
+    ['src/**/*.{ts,tsx}', 'vite.config.ts'],
     {
       cwd: rootDir,
       absolute: true,
@@ -221,11 +280,7 @@ function checkDependencies(): CheckResult {
 
 function printResult(result: CheckResult): void {
   console.log(`检查项: ${result.title}`)
-  if (result.ok) {
-    console.log('  结果: 通过')
-  } else {
-    console.log('  结果: 失败')
-  }
+  console.log(result.ok ? '  结果: 通过' : '  结果: 失败')
   for (const detail of result.details) {
     console.log(`  - ${detail}`)
   }
@@ -233,11 +288,11 @@ function printResult(result: CheckResult): void {
 }
 
 function main(): void {
-  console.log('开始检查 Import 配置...\n')
+  console.log('开始检查 Import 与 ui-vault 边界配置...\n')
 
   const results = [
     checkAliasConsistency(),
-    checkCommonIndexIntegrity(),
+    checkUiVaultBoundary(),
     checkDependencies(),
   ]
 

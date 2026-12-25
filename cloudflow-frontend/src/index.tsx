@@ -1,9 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import './index.css';
-import './styles/unity2-refresh.css';
-import './styles/mobile-foundation.css';
-import App from './App';
+import './styles/globals.css';
+import App from './app/App';
 import { initializeTheme } from './context/ThemeContext';
 
 // 旧版共享接口缓存没有账号/租户隔离，新版本改用只读摘要后移除遗留响应。

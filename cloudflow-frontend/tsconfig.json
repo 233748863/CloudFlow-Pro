@@ -21,9 +21,6 @@
     "allowJs": true,
     "jsx": "react-jsx",
     "paths": {
-      "sonner": [
-        "./src/lib/sonner"
-      ],
       "@/*": [
         "./src/*"
       ]
@@ -34,6 +31,7 @@
   "exclude": [
     "node_modules",
     "dist",
-    "src-tauri"
+    "src-tauri",
+    "scripts"
   ]
 }

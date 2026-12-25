@@ -1,7 +1,10 @@
 import React from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { X, Square, Minus } from 'lucide-react';
+import { IconMinus, IconSquare, IconX } from '@tabler/icons-react';
 import { cn } from '@/utils/cn';
+
+const titlebarBtnClass =
+  'flex h-8 w-10 items-center justify-center text-muted-foreground transition-colors hover:text-foreground';
 
 export const CustomTitleBar: React.FC = () => {
   const [isMaximized, setIsMaximized] = React.useState(false);
@@ -19,14 +22,14 @@ export const CustomTitleBar: React.FC = () => {
       }
     };
 
-    checkMaximized();
+    void checkMaximized();
 
     const unlisten = appWindow.onResized(() => {
-      checkMaximized();
+      void checkMaximized();
     });
 
     return () => {
-      unlisten.then((fn) => fn());
+      void unlisten.then((fn) => fn());
     };
   }, []);
 
@@ -77,13 +80,13 @@ export const CustomTitleBar: React.FC = () => {
     <div
       onPointerDown={handleDragStart}
       onDoubleClick={handleMaximize}
-      className="cf-titlebar fixed left-0 right-0 top-0 z-50 flex h-8 select-none items-center justify-between border-b border-slate-200/70 bg-[var(--cf-surface-strong)] transition-colors dark:border-slate-800/70 dark:bg-slate-950"
+      className="fixed left-0 right-0 top-0 z-50 flex h-8 select-none items-center justify-between border-b border-border bg-card transition-colors"
     >
       <div className="flex h-full items-center gap-2 px-3">
-        <div className="flex h-5 w-5 items-center justify-center overflow-hidden rounded-md border border-cyan-100/80 bg-[var(--cf-surface-strong)] shadow-none dark:border-cyan-950/40 dark:bg-slate-900">
+        <div className="flex h-5 w-5 items-center justify-center overflow-hidden rounded-md border border-border bg-card">
           <img src="/icon.svg" alt="CloudFlow Pro" className="h-4 w-4 object-contain" />
         </div>
-        <span className="text-[13px] font-semibold text-cf-body">
+        <span className="text-[13px] font-semibold text-foreground">
           CloudFlow Pro
         </span>
       </div>
@@ -92,23 +95,19 @@ export const CustomTitleBar: React.FC = () => {
         <button
           type="button"
           onClick={handleMinimize}
-          className={cn(
-            'cf-titlebar-btn',
-            'hover:bg-[var(--cf-surface-muted)] dark:hover:bg-slate-800',
-          )}
-          data-tooltip="最小化" aria-label="最小化"
+          className={cn(titlebarBtnClass, 'hover:bg-muted')}
+          data-tooltip="最小化"
+          aria-label="最小化"
         >
-          <Minus size={14} strokeWidth={2.5} />
+          <IconMinus size={14} stroke={2.2} />
         </button>
 
         <button
           type="button"
           onClick={handleMaximize}
-          className={cn(
-            'cf-titlebar-btn',
-            'hover:bg-[var(--cf-surface-muted)] dark:hover:bg-slate-800',
-          )}
-          data-tooltip={isMaximized ? '还原' : '最大化'} aria-label={isMaximized ? '还原' : '最大化'}
+          className={cn(titlebarBtnClass, 'hover:bg-muted')}
+          data-tooltip={isMaximized ? '还原' : '最大化'}
+          aria-label={isMaximized ? '还原' : '最大化'}
         >
           {isMaximized ? (
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5">
@@ -116,20 +115,18 @@ export const CustomTitleBar: React.FC = () => {
               <path d="M5 3V1.5C5 1.22 5.22 1 5.5 1H12.5C12.78 1 13 1.22 13 1.5V8.5C13 8.78 12.78 9 12.5 9H11" />
             </svg>
           ) : (
-            <Square size={14} strokeWidth={1.5} />
+            <IconSquare size={14} stroke={1.6} />
           )}
         </button>
 
         <button
           type="button"
           onClick={handleClose}
-          className={cn(
-            'cf-titlebar-btn',
-            'hover:bg-red-500 hover:text-white dark:hover:bg-red-600',
-          )}
-          data-tooltip="关闭" aria-label="关闭"
+          className={cn(titlebarBtnClass, 'hover:bg-destructive hover:text-destructive-foreground')}
+          data-tooltip="关闭"
+          aria-label="关闭"
         >
-          <X size={16} strokeWidth={2} />
+          <IconX size={16} stroke={2} />
         </button>
       </div>
     </div>

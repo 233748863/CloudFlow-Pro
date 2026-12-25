@@ -1,5 +1,5 @@
 import axios, { AxiosError, AxiosResponse, InternalAxiosRequestConfig } from 'axios';
-import { toast } from 'sonner';
+import { toast } from '@/components/ui/toast';
 import { API_TIMEOUT, API_SUCCESS_CODE, API_ERROR_CODES } from '@/constants/api';
 import { handleApiError, ApiErrorResponse } from '@/utils/errorHandler';
 import { clearAuthSession } from '@/utils/sessionCleanup';
@@ -19,10 +19,19 @@ const CSRF_HEADER_NAME = 'X-CSRF-Token';
 const UNSAFE_METHODS = new Set(['post', 'put', 'patch', 'delete']);
 
 // 定义标准 API 响应接口
+export interface RuleWarningVO {
+  ruleCode?: string;
+  ruleName?: string;
+  message: string;
+  severity?: 'INFO' | 'WARN' | 'BLOCK' | string;
+}
+
 export interface ApiResponse<T = any> {
   code: number;
   msg: string;
   data: T;
+  traceId?: string;
+  warnings?: RuleWarningVO[];
 }
 
 function hasStructuredErrorPayload(data: unknown): data is ApiErrorResponse {
@@ -320,7 +329,14 @@ request.interceptors.response.use(
       }
       return Promise.reject(attachTraceId(new Error(res.msg || '错误'), traceId));
     }
-    if ((response.headers['x-crm-rule-warning'] === 'true' || response.headers['x-oa-rule-warning'] === 'true') && typeof res.msg === 'string') {
+    if (!isSilent && Array.isArray(res.warnings) && res.warnings.length > 0) {
+      for (const warning of res.warnings) {
+        const message = typeof warning?.message === 'string' ? warning.message.trim() : '';
+        if (message) {
+          toast.warning(message, { duration: 10000 });
+        }
+      }
+    } else if (!isSilent && (response.headers['x-crm-rule-warning'] === 'true' || response.headers['x-oa-rule-warning'] === 'true') && typeof res.msg === 'string') {
       toast.warning(res.msg, { duration: 10000 });
     }
     return res.data;

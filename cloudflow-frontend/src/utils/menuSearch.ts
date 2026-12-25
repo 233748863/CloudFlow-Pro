@@ -1,5 +1,5 @@
 import type { MenuItem as ApiMenuItem } from '../services/api/menu';
-import { applyKnownMenuRouteFix, normalizeMenuRoutePath } from './menuRouteFixes';
+import { normalizeMenuRoutePath } from '@/lib/route';
 
 export const MENU_SEARCH_KEYWORD_LIMIT = 80;
 export const MENU_SEARCH_RESULT_LIMIT = 20;
@@ -71,21 +71,20 @@ export const convertApiMenusToMenuTree = (apiMenus: ApiMenuItem[], permissions: 
   const seenIds = new Set<string>();
   const convert = (items: ApiMenuItem[]): MenuTreeItem[] => items.flatMap((item) => {
     if (item.visible !== '0' || item.status !== '0' || !['C', 'M'].includes(item.menuType)) return [];
-    const fixedItem = applyKnownMenuRouteFix(item);
-    if (!hasMenuPermission(fixedItem.perms, grantedPermissions)) return [];
-    if (fixedItem.menuType === 'C' && (!isSafeMenuRoutePath(item.path) || !isSafeMenuRoutePath(fixedItem.path))) return [];
-    const id = String(fixedItem.menuId ?? '');
+    if (!hasMenuPermission(item.perms, grantedPermissions)) return [];
+    if (item.menuType === 'C' && !isSafeMenuRoutePath(item.path)) return [];
+    const id = String(item.menuId ?? '');
     if (!id || seenIds.has(id)) return [];
     seenIds.add(id);
-    const rawPath = fixedItem.path || '';
+    const rawPath = item.path || '';
     const queryStart = rawPath.indexOf('?');
     const inlineQuery = queryStart >= 0 ? rawPath.slice(queryStart + 1) : undefined;
     return [{
       id,
-      label: fixedItem.menuName,
-      icon: fixedItem.icon,
-      path: fixedItem.menuType === 'C' ? normalizeMenuRoutePath(rawPath) : undefined,
-      query: fixedItem.menuType === 'C' ? fixedItem.query || inlineQuery : undefined,
+      label: item.menuName,
+      icon: item.icon,
+      path: item.menuType === 'C' ? normalizeMenuRoutePath(rawPath) : undefined,
+      query: item.menuType === 'C' ? item.query || inlineQuery : undefined,
       children: convert(item.children || []),
     }];
   });

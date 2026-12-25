@@ -26,12 +26,16 @@ export async function getStartableProcessDefinitions(): Promise<StartableProcess
   let pageNum = 1;
   let total = 0;
   do {
-    const page = await request.get<{ rows: StartableProcessDefinition[]; total: number }>(
+    const page = await request.get<
+      | StartableProcessDefinition[]
+      | { items?: StartableProcessDefinition[]; rows?: StartableProcessDefinition[]; total?: number }
+    >(
       "/workflow/wf/startable-definitions", { params: { pageNum, pageSize: 100 } },
     );
-    definitions.push(...page.rows);
-    total = page.total;
-    if (page.rows.length === 0) break;
+    const list = Array.isArray(page) ? page : (page?.items ?? page?.rows ?? []);
+    definitions.push(...list);
+    total = Array.isArray(page) ? list.length : (page?.total ?? list.length);
+    if (list.length === 0 || Array.isArray(page)) break;
     pageNum += 1;
   } while ((pageNum - 1) * 100 < total);
   return definitions;

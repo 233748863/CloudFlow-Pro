@@ -8,7 +8,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, useNavigate } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { AuthProvider, useAuth } from '../../src/context/AuthContext';
-import MessageRecordPage from '../../src/pages/system/message/Record';
+import MessageAdminPage from '../../src/pages/system/message/MessageAdminPage';
 import { setNavigator } from '../../src/utils/navigation';
 
 function Fixture() {
@@ -18,7 +18,7 @@ function Fixture() {
   if (loading) return <p>正在验证测试身份</p>;
   return <main className="min-w-0 p-4" data-testid="record-fixture-ready">
     <button type="button" onClick={() => void refreshUser()}>刷新验收权限</button>
-    <MessageRecordPage />
+    <MessageAdminPage />
     <Toaster />
   </main>;
 }

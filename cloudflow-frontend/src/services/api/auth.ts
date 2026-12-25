@@ -211,8 +211,8 @@ export const getTenantOptions = (config?: AxiosRequestConfig): Promise<TenantOpt
 };
 
 export interface SwitchTenantOption { tenantId: number; tenantCode: string; tenantName: string }
-export interface SwitchTenantPage { records: SwitchTenantOption[]; total: number; current: number; size: number }
-export const getTenantSwitchOptions = (params: { current: number; size: number; keyword: string }, signal?: AbortSignal): Promise<SwitchTenantPage> =>
+export interface SwitchTenantPage { items: SwitchTenantOption[]; total: number; pageNum: number; pageSize: number }
+export const getTenantSwitchOptions = (params: { pageNum: number; pageSize: number; keyword: string }, signal?: AbortSignal): Promise<SwitchTenantPage> =>
   request.get('/auth/tenant/switch-options', { params, signal, silent: true });
 
 export const login = async (

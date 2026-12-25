@@ -6,7 +6,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { syncManager, type SyncStatus, type SyncResult } from '@/services/offline/syncManager';
 import { getPendingActionCount, addPendingAction, type PendingAction } from '@/services/offline/offlineDB';
-import { toast } from 'sonner';
+import { toast } from '@/components/ui/toast';
 
 interface UseOfflineReturn {
   /** 是否在线 */

@@ -1,0 +1,241 @@
+/* CloudFlow Pro 设计令牌（1:1 严格对齐 ui-vault affectui 极简黑白灰高级美学体系） */
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-error: var(--error);
+  --color-info: var(--info);
+
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 16px;
+
+  --toast-morph-duration: 300ms;
+  --toast-morph-ease: cubic-bezier(0.32, 0.72, 0, 1);
+
+  --otp-wave-duration: 1150ms;
+  --otp-wave-stagger: 70ms;
+  --otp-wave-dim: 0.28;
+  --otp-wave-ease: ease-in-out;
+  --otp-trail-duration: 400ms;
+  --otp-trail-stagger: 45ms;
+  --otp-trail-width: 3px;
+  --otp-trail-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --otp-success-duration: 340ms;
+  --otp-success-stagger: 48ms;
+  --otp-success-width: 3px;
+  --otp-success-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --otp-bounce-duration: 420ms;
+  --otp-bounce-lift: 8px;
+}
+
+@layer base {
+  :root {
+    /* affectui 原版极简中性色板（95% 黑白灰 + 5% 克制点缀色） */
+    --brand-primary: #2F6BFF;
+    --brand-primary-hover: #2456D6;
+    --brand-primary-soft: #EEF3FF;
+
+    --background: #F8F8F8;
+    --foreground: #171717;
+    --card: #FFFFFF;
+    --card-foreground: #171717;
+    --popover: #FFFFFF;
+    --popover-foreground: #171717;
+    --primary: #2F6BFF;
+    --primary-foreground: #FAFAFA;
+    --secondary: #F4F4F4;
+    --secondary-foreground: #171717;
+    --muted: #F4F4F4;
+    --muted-foreground: #737373;
+    --subtle-foreground: #A3A3A3;
+    --accent: #F4F4F4;
+    --accent-foreground: #171717;
+    --destructive: #E5484D;
+    --destructive-foreground: #FFFFFF;
+    --border: #EBEBEB;
+    --input: #E5E5E5;
+    --ring: #2F6BFF;
+
+    /* affectui 柔和语义色（仅用于状态胶囊与关键数值） */
+    --success: #1E8A4F;
+    --success-soft: #E6F6ED;
+    --warning: #B25E00;
+    --warning-soft: #FFF1E0;
+    --error: #C4320A;
+    --error-soft: #FDECEA;
+    --info: #2456D6;
+    --info-soft: #EAF1FF;
+    --purple: #8A35D6;
+    --purple-soft: #F4EBFD;
+
+    /* affectui 极简蓝灰图表序列色板 */
+    --chart-1: #2F6BFF;
+    --chart-2: #74A0FF;
+    --chart-3: #B4CBFF;
+    --chart-4: #12A36B;
+    --chart-5: #A8A8AE;
+    --chart-6: #D6453D;
+    --chart-7: #8A35D6;
+    --chart-neutral: #A3A3A3;
+    --chart-track: #EFEFEF;
+    --chart-area: rgba(47, 107, 255, 0.08);
+    --chart-grid: #ECECEC;
+
+    /* 侧边栏与浮岛工作区令牌（1:1 对齐 affectui app-shell-workspace） */
+    --sidebar: #F8F8F8;
+    --sidebar-foreground: #404040;
+    --sidebar-primary: #171717;
+    --sidebar-primary-foreground: #FAFAFA;
+    --sidebar-accent: rgba(0, 0, 0, 0.055);
+    --sidebar-accent-foreground: #171717;
+    --sidebar-border: #EBEBEB;
+    --sidebar-ring: #2F6BFF;
+
+    --shell-canvas-bg: #F8F8F8;
+    --shell-tray-bg: #F0F0F0;
+    --shell-stage-bg: #FFFFFF;
+    --shell-stage-border: #EBEBEB;
+    --shell-stage-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+
+    /* 高密度布局尺寸令牌 */
+    --shell-header-height: 48px;
+    --page-header-height: 48px;
+    --filter-bar-height: 40px;
+    --control-height: 32px;
+    --control-height-lg: 36px;
+    --table-header-height: 40px;
+    --table-row-height: 44px;
+    --sidebar-width: 232px;
+    --sidebar-width-icon: 56px;
+
+    /* 徽标与 OTP 变量 */
+    --badge-blue-bg: #EAF1FF;
+    --badge-blue-fg: #2456D6;
+    --otp-trail-color: rgba(47, 107, 255, 0.45);
+    --otp-success-color: #1E8A4F;
+
+    /* affectui 原生变量映射 */
+    --aui-font: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+    --aui-ink: #171717;
+    --aui-muted: #737373;
+    --aui-surface: #FFFFFF;
+    --aui-border: #EBEBEB;
+    --aui-border-strong: #D4D4D4;
+    --aui-radius-sm: 8px;
+    --aui-radius-md: 10px;
+    --aui-radius-lg: 14px;
+    --aui-subtle: #F0F0F0;
+    --aui-info: #2456D6;
+    --aui-info-soft: #EAF1FF;
+    --aui-success: #1E8A4F;
+    --aui-success-soft: #E6F6ED;
+    --aui-warning: #B25E00;
+    --aui-warning-soft: #FFF1E0;
+    --aui-danger: #C4320A;
+    --aui-danger-soft: #FDECEA;
+    --aui-purple: #8A35D6;
+
+    --cf-primary: #2F6BFF;
+    --cf-primary-50: #EEF3FF;
+    --cf-primary-100: #DCE6FF;
+    --cf-primary-200: #B4CBFF;
+    --cf-primary-300: #74A0FF;
+    --cf-primary-500: #2F6BFF;
+    --cf-primary-600: #2456D6;
+    --cf-primary-700: #1D4ED8;
+  }
+
+  html.dark {
+    --background: #0E0E10;
+    --foreground: #F4F4F5;
+    --card: #19191B;
+    --card-foreground: #F4F4F5;
+    --popover: #19191B;
+    --popover-foreground: #F4F4F5;
+    --primary: #5B8CFF;
+    --primary-foreground: #121213;
+    --secondary: #232326;
+    --secondary-foreground: #F4F4F5;
+    --muted: #232326;
+    --muted-foreground: #8F8F96;
+    --subtle-foreground: #6B6B72;
+    --accent: #232326;
+    --accent-foreground: #F4F4F5;
+    --destructive: #FF6B6B;
+    --destructive-foreground: #121213;
+    --border: #2A2A2E;
+    --input: #34343A;
+    --ring: #5B8CFF;
+
+    --sidebar: #0E0E10;
+    --sidebar-foreground: #D4D4D8;
+    --sidebar-accent: rgba(255, 255, 255, 0.08);
+    --sidebar-accent-foreground: #F4F4F5;
+    --sidebar-border: #26262A;
+
+    --shell-canvas-bg: #0E0E10;
+    --shell-tray-bg: #161618;
+    --shell-stage-bg: #141416;
+    --shell-stage-border: #26262A;
+    --shell-stage-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+
+    --success: #5FC88A;
+    --success-soft: #123020;
+    --warning: #FFB35C;
+    --warning-soft: #3A2610;
+    --error: #FF8A7A;
+    --error-soft: #3B1C14;
+    --info: #8AB4FF;
+    --info-soft: #16243F;
+    --purple: #C9A2F5;
+    --purple-soft: #2A1C3D;
+
+    --chart-1: #5B8CFF;
+    --chart-2: #3D63C9;
+    --chart-3: #2C4388;
+    --chart-4: #4ADE9B;
+    --chart-5: #6B6B73;
+    --chart-6: #FF8F86;
+    --chart-7: #C9A2F5;
+    --chart-neutral: #71717A;
+    --chart-track: #26262A;
+    --chart-area: rgba(91, 140, 255, 0.16);
+    --chart-grid: rgba(255, 255, 255, 0.07);
+
+    --badge-blue-bg: #16243F;
+    --badge-blue-fg: #8AB4FF;
+    --otp-trail-color: rgba(91, 140, 255, 0.55);
+    --otp-success-color: #5FC88A;
+  }
+}

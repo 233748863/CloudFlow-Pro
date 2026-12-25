@@ -505,7 +505,7 @@ export const oaGet = <T,>(path: string, params?: object) => request.get<T>('/oa'
 export const oaPost = <T = void,>(path: string, data?: unknown) => request.post<T>('/oa' + path, data);
 export const oaPut = <T = void,>(path: string, data?: unknown) => request.put<T>('/oa' + path, data);
 export const oaDelete = (path: string) => request.delete<void>('/oa' + path);
-export const pageRows = <T,>(data?: PageResult<T>) => data?.records || data?.rows || [];
+export const pageRows = <T,>(data?: PageResult<T>) => data?.items || [];
 export const oaUpload = (path: string, file: File) => { const data = new FormData(); data.append('file', file); return request.post<UploadedFile>('/oa' + path, data, { headers: { 'Content-Type': 'multipart/form-data' } }); };
 export async function oaDownload(path: string, name: string) {
   const blob = await request.get<Blob>('/oa' + path, { responseType: 'blob' });

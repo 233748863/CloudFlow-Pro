@@ -1,0 +1,76 @@
+import request from '@/services/api/request';
+import type { PageResult } from './leads';
+
+export interface CrmServiceTicketVO {
+  ticketId: number;
+  ticketNo?: string;
+  ticketTitle: string;
+  customerId: number;
+  customerName?: string;
+  severity: string;
+  issueType?: string;
+  sourceChannel?: string;
+  status: string;
+  slaStatus?: string;
+  ownerId?: number;
+  ownerName?: string;
+  dueTime?: string;
+  firstResponseTime?: string;
+  resolvedTime?: string;
+  description?: string;
+  solution?: string;
+  portalVisibleFlag?: number;
+  version?: number;
+  createTime?: string;
+}
+
+export interface CrmSlaPolicyVO {
+  policyId: number;
+  policyName: string;
+  severity: string;
+  firstResponseMinutes: number;
+  resolutionMinutes: number;
+  warningThresholdPercent?: number;
+  enabledFlag: number;
+}
+
+export function listCrmServiceTickets(params?: {
+  ticketTitle?: string;
+  severity?: string;
+  status?: string;
+  customerId?: number;
+  pageNum?: number;
+  pageSize?: number;
+}): Promise<PageResult<CrmServiceTicketVO>> {
+  return request.get<PageResult<CrmServiceTicketVO>>('/crm/service-ticket/list', { params, silent: true });
+}
+
+export function createCrmServiceTicket(payload: Partial<CrmServiceTicketVO>): Promise<boolean> {
+  return request.post<boolean>('/crm/service-ticket', payload);
+}
+
+export function assignCrmServiceTicket(ticketId: number, payload: { ownerId: number; version?: number }): Promise<boolean> {
+  return request.post<boolean>(`/crm/service-ticket/${ticketId}/assign`, payload);
+}
+
+export function resolveCrmServiceTicket(
+  ticketId: number,
+  payload: { solution: string; publishToPortal?: boolean; version?: number },
+): Promise<boolean> {
+  return request.post<boolean>(`/crm/service-ticket/${ticketId}/resolve`, payload);
+}
+
+export function closeCrmServiceTicket(ticketId: number, version?: number): Promise<boolean> {
+  return request.post<boolean>(`/crm/service-ticket/${ticketId}/close`, { version });
+}
+
+export async function listCrmSlaPolicies(): Promise<CrmSlaPolicyVO[]> {
+  const res = await request.get<CrmSlaPolicyVO[] | PageResult<CrmSlaPolicyVO>>('/crm/sla/policies', { silent: true });
+  return Array.isArray(res) ? res : (res?.items ?? []);
+}
+
+export function saveCrmSlaPolicy(payload: Partial<CrmSlaPolicyVO>): Promise<boolean> {
+  return payload.policyId
+    ? request.put<boolean>('/crm/sla/policies', payload)
+    : request.post<boolean>('/crm/sla/policies', payload);
+}

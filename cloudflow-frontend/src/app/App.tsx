@@ -1,0 +1,116 @@
+import React, { useEffect } from 'react';
+import { RouterProvider } from 'react-router-dom';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { Toasts } from '@/components/ui/toast';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { TooltipLayer } from '@/components/common/Tooltip';
+import { NavigationProgress } from '@/components/common/NavigationProgress';
+import { PwaUpdatePrompt } from '@/components/common/PwaUpdatePrompt';
+import { CustomTitleBar } from '@/components/layout/CustomTitleBar';
+import { AuthProvider, useAuth } from '@/context/AuthContext';
+import { ThemeProvider } from '@/context/ThemeContext';
+import { router } from './router';
+import { restoreUnlockedBodyScroll } from '@/utils/bodyScrollLock';
+import { queryClient, queryKeys } from '@/lib/queryClient';
+import { subscribeWsTopic, unsubscribeWsTopic } from '@/hooks/useWebSocket';
+import { setNavigator } from '@/utils/navigation';
+import { preloadConfigs } from '@/hooks/useSystemConfig';
+import { SYS_PAGE_DEFAULT_PAGE_SIZE } from '@/constants/sysConfig';
+import { dictDataApi } from '@/services/api/dict';
+import { transformDictData } from '@/utils/dictMapper';
+import { isTauriRuntime } from '@/services/desktopConfig';
+
+setNavigator((to, opts) => {
+  void router.navigate(to, { replace: opts?.replace });
+});
+
+function AppInner() {
+  const { user, hasPermission } = useAuth();
+  const canReadLookups = hasPermission('system:lookup:read');
+
+  useEffect(() => {
+    restoreUnlockedBodyScroll();
+  }, []);
+
+  useEffect(() => {
+    if (!user || !canReadLookups) {
+      return;
+    }
+
+    void preloadConfigs([SYS_PAGE_DEFAULT_PAGE_SIZE]);
+
+    const commonDicts = [
+      'employee_status',
+      'employee_type',
+      'request_status',
+      'contract_status',
+      'invoice_status',
+      'salary_slip_status',
+      'crm_lead_status',
+      'sys_currency',
+      'severity_level',
+      'announcement_status',
+      'announcement_type',
+      'announcement_priority',
+      'workflow_status',
+      'workflow_definition_status',
+    ];
+
+    commonDicts.forEach((dictType) => {
+      queryClient.prefetchQuery({
+        queryKey: queryKeys.dict(dictType),
+        queryFn: async () => {
+          const rawData = await dictDataApi.getByType(dictType);
+          return transformDictData(rawData);
+        },
+        staleTime: 10 * 60 * 1000,
+      });
+    });
+  }, [user, canReadLookups]);
+
+  useEffect(() => {
+    subscribeWsTopic('workflow.task.completed', (payload: { businessType?: string; businessId?: string | number }) => {
+      queryClient.invalidateQueries({ queryKey: ['business', payload?.businessType, payload?.businessId] });
+      queryClient.invalidateQueries({ queryKey: ['workflow', 'todo'] });
+      window.dispatchEvent(new CustomEvent('workflow-task-completed', { detail: payload }));
+    });
+    return () => unsubscribeWsTopic('workflow.task.completed');
+  }, []);
+
+  return (
+    <>
+      <NavigationProgress router={router} />
+      <RouterProvider router={router} />
+    </>
+  );
+}
+
+function App() {
+  const appInner = isTauriRuntime() ? (
+    <div className="cf-desktop-shell">
+      <CustomTitleBar />
+      <div className="cf-desktop-content">
+        <AppInner />
+      </div>
+    </div>
+  ) : (
+    <AppInner />
+  );
+
+  return (
+    <ErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider>
+          <AuthProvider>
+            {appInner}
+            <Toasts position="top-center" />
+            <PwaUpdatePrompt />
+            <TooltipLayer />
+          </AuthProvider>
+        </ThemeProvider>
+      </QueryClientProvider>
+    </ErrorBoundary>
+  );
+}
+
+export default App;

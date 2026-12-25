@@ -86,7 +86,7 @@ export default defineConfig(({ mode }) => {
 
               if (
                 packagePath.startsWith('lucide-react/') ||
-                packagePath.startsWith('sonner/')
+                packagePath.startsWith('@base-ui/')
               ) {
                 return 'ui-vendor';
               }
@@ -147,7 +147,7 @@ export default defineConfig(({ mode }) => {
             description: 'Enterprise Cloud Flow Management System',
             display: 'standalone',
             start_url: '/',
-            theme_color: '#0d95b5',
+            theme_color: '#2563EB',
             icons: [
               {
                 src: 'icon.svg',
@@ -198,7 +198,6 @@ export default defineConfig(({ mode }) => {
       resolve: {
         alias: {
           '@': path.resolve(__dirname, './src'),
-          'sonner': path.resolve(__dirname, './src/lib/sonner.tsx'),
         }
       }
     };

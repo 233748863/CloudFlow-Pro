@@ -1,23 +1,20 @@
 import React from 'react';
-import { Copy } from 'lucide-react';
-import { toast } from 'sonner';
+import { IconCheck, IconChevronDown, IconCopy } from '@tabler/icons-react';
+import { toast } from '@/components/ui/toast';
 import { ResultPage } from '../ResultPage';
 
-/** 登录已过期（默认按钮：重新登录） */
 export const Result401: React.FC<{
   title?: string;
   subTitle?: string;
   extra?: React.ReactNode;
 }> = (props) => <ResultPage status="401" {...props} />;
 
-/** 无访问权限（默认按钮：返回上一页 / 返回首页） */
 export const Result403: React.FC<{
   title?: string;
   subTitle?: string;
   extra?: React.ReactNode;
 }> = (props) => <ResultPage status="403" {...props} />;
 
-/** 页面不存在（默认按钮：返回上一页 / 返回首页） */
 export const Result404: React.FC<{
   title?: string;
   subTitle?: string;
@@ -27,15 +24,11 @@ export const Result404: React.FC<{
 interface Result500Props {
   title?: string;
   subTitle?: string;
-  /** 错误对象，会用作 subTitle 兜底 & details 中展示 stack */
   error?: Error | null;
-  /** 是否展示 stack（默认开发环境为 true） */
   showStack?: boolean;
-  /** 替换默认按钮区 */
   extra?: React.ReactNode;
 }
 
-/** 服务器错误 / 路由 errorElement / ErrorBoundary 兜底 */
 export const Result500: React.FC<Result500Props> = ({
   title,
   subTitle,
@@ -43,44 +36,64 @@ export const Result500: React.FC<Result500Props> = ({
   showStack = import.meta.env.DEV,
   extra,
 }) => {
-  const effectiveSubTitle = subTitle ?? error?.message ?? undefined;
-  const details =
-    showStack && error?.stack ? (
-      <details className="text-left">
-        <summary className="cursor-pointer text-xs text-cf-faint hover:text-cf-muted">
-          查看错误详情
-        </summary>
-        <pre className="mt-2 max-h-48 overflow-auto rounded-md border border-slate-200 bg-[var(--cf-surface-muted)] p-3 text-xs text-cf-muted dark:border-slate-800 dark:bg-slate-900">
-          {error.stack}
-        </pre>
-      </details>
-    ) : undefined;
-  const copyButton = error ? (
-    <button
-      type="button"
-      onClick={() => {
-        const text = [error.message, error.stack].filter(Boolean).join('\n');
-        void navigator.clipboard.writeText(text).then(() => toast.success('已复制'));
-      }}
-      className="mt-3 inline-flex items-center gap-1.5 text-xs text-cf-faint hover:text-cf-muted"
-    >
-      <Copy size={12} />
-      复制报错信息
-    </button>
+  const [copied, setCopied] = React.useState(false);
+
+  // 业务可读文案优先，不将英文底层堆栈直接暴露为主副标题；技术诊断统一折叠收纳
+  const diagnosticText = error
+    ? [error.message, showStack ? error.stack : undefined].filter(Boolean).join('\n\n')
+    : '';
+
+  const details = diagnosticText ? (
+    <div className="rounded-[11px] border border-border bg-[#F7F7F8] p-3 dark:bg-[#1B1B1F]">
+      <div className="flex items-center justify-between gap-2">
+        <details className="group w-full text-left">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground">
+            <span className="inline-flex items-center gap-1.5">
+              <IconChevronDown className="size-3.5 transition-transform group-open:rotate-180" stroke={1.8} />
+              <span>展开技术诊断信息</span>
+            </span>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                const full = [
+                  `路径：${typeof window !== 'undefined' ? window.location.href : ''}`,
+                  `摘要：${error?.message || '未知异常'}`,
+                  error?.stack ? `堆栈：\n${error.stack}` : '',
+                ]
+                  .filter(Boolean)
+                  .join('\n');
+                void navigator.clipboard.writeText(full).then(() => {
+                  setCopied(true);
+                  toast({ message: '诊断信息已复制', state: 'success' });
+                  window.setTimeout(() => setCopied(false), 1800);
+                });
+              }}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-[7px] border border-border bg-card px-2 py-1 text-[11px] font-medium text-foreground shadow-2xs transition-colors hover:bg-muted"
+            >
+              {copied ? <IconCheck size={12} /> : <IconCopy size={12} />}
+              <span>{copied ? '已复制' : '复制诊断信息'}</span>
+            </button>
+          </summary>
+          <pre className="mt-2.5 max-h-44 overflow-auto rounded-[8px] border border-border bg-card p-2.5 font-mono text-[11px] leading-relaxed whitespace-pre-wrap break-all text-muted-foreground">
+            {diagnosticText}
+          </pre>
+        </details>
+      </div>
+    </div>
   ) : undefined;
 
   return (
     <ResultPage
       status="500"
       title={title}
-      subTitle={effectiveSubTitle}
-      details={details || copyButton ? <>{details}{copyButton}</> : undefined}
+      subTitle={subTitle}
+      details={details}
       extra={extra}
     />
   );
 };
 
-/** 网络异常 */
 export const ResultNetworkError: React.FC<{
   title?: string;
   subTitle?: string;

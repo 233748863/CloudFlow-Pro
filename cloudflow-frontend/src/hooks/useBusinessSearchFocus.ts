@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
-import { toast } from 'sonner';
+import { toast } from '@/components/ui/toast';
 import { useAuth } from '@/context/AuthContext';
 import { businessSearchFocus } from '@/utils/businessSearch';
 import { getErrorMessage } from '@/utils/errorMessage';

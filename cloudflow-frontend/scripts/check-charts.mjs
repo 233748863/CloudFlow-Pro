@@ -13,7 +13,7 @@ async function scan(directory) {
     if (!/\.(tsx?|css)$/.test(file)) continue;
     const source = await fs.readFile(file, 'utf8');
     const relative = path.relative(root, file).replaceAll('\\', '/');
-    const isChart = relative.startsWith('src/components/charts/') || /from\s+['"][^'"]*(?:components\/charts|echarts)/.test(source)
+    const isChart = relative.startsWith('src/components/charts/') || relative.startsWith('src/components/patterns/chart/') || /from\s+['"][^'"]*(?:components\/charts|components\/patterns\/chart|echarts)/.test(source)
       || /(?:dashboard-chart|UserDashboardCharts)\.css$/.test(relative);
     if (!isChart) continue;
     chartFiles++;
@@ -27,7 +27,7 @@ async function scan(directory) {
         failures.push(`${relative}:${ast.getLineAndCharacterOfPosition(node.getStart()).line + 1}: 图表禁止硬编码十六进制颜色`);
       }
       if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier) && /^echarts(?:\/|$)/.test(node.moduleSpecifier.text)
-        && !node.importClause?.isTypeOnly && relative !== 'src/components/charts/Chart.tsx') failures.push(`${relative}: 运行时 ECharts 必须使用统一封装`);
+        && !node.importClause?.isTypeOnly && relative !== 'src/components/charts/Chart.tsx' && !relative.startsWith('src/components/patterns/chart/')) failures.push(`${relative}: 运行时 ECharts 必须使用统一封装`);
       ts.forEachChild(node, visit);
     }
     visit(ast);
