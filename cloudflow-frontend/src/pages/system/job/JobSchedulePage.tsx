@@ -1,0 +1,327 @@
+import * as React from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  IconEdit,
+  IconHistory,
+  IconPlayerPlay,
+  IconPlus,
+  IconRefresh,
+  IconTrash,
+} from '@tabler/icons-react';
+import { PageHeader } from '@/components/patterns/page-header/PageHeader';
+import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
+import { DetailDrawer } from '@/components/patterns/detail-drawer/DetailDrawer';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { Switch } from '@/components/ui/switch';
+import { toast } from '@/components/ui/toast';
+import {
+  deleteJobs,
+  getJobLogPage,
+  getJobPage,
+  saveJob,
+  toggleJob,
+  triggerJob,
+  validateCron,
+  type SysJobLogVO,
+  type SysJobVO,
+} from '@/services/system/job';
+import { getErrorMessage } from '@/utils/errorMessage';
+import { COMMON_STATUS_LABELS, labelOf } from '@/lib/enum-labels';
+
+export default function JobSchedulePage() {
+  const queryClient = useQueryClient();
+  const [pageNum, setPageNum] = React.useState(1);
+  const [pageSize, setPageSize] = React.useState(20);
+  const [keyword, setKeyword] = React.useState('');
+  const [logJob, setLogJob] = React.useState<SysJobVO | null>(null);
+  const [logPageNum, setLogPageNum] = React.useState(1);
+  const [dialogOpen, setDialogOpen] = React.useState(false);
+  const [editing, setEditing] = React.useState<SysJobVO | null>(null);
+  const [cronPreview, setCronPreview] = React.useState<string[]>([]);
+  const [form, setForm] = React.useState({
+    jobName: '',
+    serviceName: 'cloudflow-auth',
+    handlerName: '',
+    cronExpression: '0 0/30 * * * ?',
+    jobParams: '',
+    status: '0',
+    remark: '',
+  });
+
+  const jobsQuery = useQuery({
+    queryKey: ['job', 'list', pageNum, pageSize, keyword],
+    queryFn: () => getJobPage({ pageNum, pageSize, jobName: keyword.trim() || undefined }),
+  });
+
+  const logsQuery = useQuery({
+    queryKey: ['job', 'logs', logJob?.jobId, logPageNum],
+    queryFn: () => getJobLogPage({ pageNum: logPageNum, pageSize: 20, jobId: logJob?.jobId }),
+    enabled: Boolean(logJob),
+  });
+
+  const saveMutation = useMutation({
+    mutationFn: () =>
+      saveJob(editing ? { ...form, jobId: editing.jobId, version: editing.version } : form, Boolean(editing)),
+    onSuccess: async () => {
+      toast.success(editing ? '定时任务已更新' : '定时任务已创建');
+      setDialogOpen(false);
+      await queryClient.invalidateQueries({ queryKey: ['job', 'list'] });
+    },
+    onError: (err) => toast.error(getErrorMessage(err, '保存定时任务失败')),
+  });
+
+  const toggleMutation = useMutation({
+    mutationFn: ({ job, status }: { job: SysJobVO; status: string }) => toggleJob(job.jobId, status, job.version),
+    onSuccess: async () => {
+      toast.success('任务调度状态已更新');
+      await queryClient.invalidateQueries({ queryKey: ['job', 'list'] });
+    },
+    onError: (err) => toast.error(getErrorMessage(err, '切换状态失败')),
+  });
+
+  const triggerMutation = useMutation({
+    mutationFn: (jobId: number) => triggerJob(jobId),
+    onSuccess: () => toast.success('已触发立即执行'),
+    onError: (err) => toast.error(getErrorMessage(err, '触发执行失败')),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (jobId: number) => deleteJobs([jobId]),
+    onSuccess: async () => {
+      toast.success('任务已删除');
+      await queryClient.invalidateQueries({ queryKey: ['job', 'list'] });
+    },
+    onError: (err) => toast.error(getErrorMessage(err, '删除任务失败')),
+  });
+
+  const handleValidateCron = async () => {
+    try {
+      const res = await validateCron(form.cronExpression);
+      if (res.valid) {
+        setCronPreview(res.nextFireTimes ?? []);
+        toast.success('Cron 表达式校验通过');
+      } else {
+        setCronPreview([]);
+        toast.error(res.message || 'Cron 表达式无效');
+      }
+    } catch (err) {
+      toast.error(getErrorMessage(err, '校验失败'));
+    }
+  };
+
+  const columns: DataTableColumn<SysJobVO>[] = [
+    {
+      key: 'jobName',
+      title: '任务名称 / 处理器',
+      render: (row) => (
+        <div>
+          <div className="font-medium">{row.jobName}</div>
+          <div className="font-mono text-xs text-muted-foreground">{row.serviceName} · {row.handlerName}</div>
+        </div>
+      ),
+    },
+    { key: 'cronExpression', title: 'Cron 表达式', render: (row) => <span className="font-mono text-xs">{row.cronExpression}</span> },
+    {
+      key: 'lastExecuteStatus',
+      title: '最近执行',
+      render: (row) => (
+        <div className="text-xs">
+          {row.lastExecuteStatus ? (
+            <Badge tone={row.lastExecuteStatus === 'SUCCESS' ? 'success' : 'danger'}>{row.lastExecuteStatus}</Badge>
+          ) : (
+            <span className="text-muted-foreground">未执行</span>
+          )}
+          {row.lastExecuteTime ? <div className="mt-0.5 text-muted-foreground">{row.lastExecuteTime}</div> : null}
+        </div>
+      ),
+    },
+    {
+      key: 'status',
+      title: '调度状态',
+      width: 85,
+      render: (row) => (
+        <Switch
+          checked={row.status === '0'}
+          onCheckedChange={(checked) => toggleMutation.mutate({ job: row, status: checked ? '0' : '1' })}
+        />
+      ),
+    },
+    {
+      key: 'actions',
+      title: '操作',
+      width: 170,
+      align: 'right',
+      render: (row) => (
+        <div className="flex items-center justify-end gap-1">
+          <Button size="icon-xs" variant="ghost" title="立即执行" onClick={() => triggerMutation.mutate(row.jobId)}>
+            <IconPlayerPlay className="size-3.5 text-emerald-600" />
+          </Button>
+          <Button size="icon-xs" variant="ghost" title="执行日志" onClick={() => { setLogJob(row); setLogPageNum(1); }}>
+            <IconHistory className="size-3.5" />
+          </Button>
+          <Button
+            size="icon-xs"
+            variant="ghost"
+            title="编辑"
+            onClick={() => {
+              setEditing(row);
+              setCronPreview([]);
+              setForm({
+                jobName: row.jobName,
+                serviceName: row.serviceName,
+                handlerName: row.handlerName,
+                cronExpression: row.cronExpression,
+                jobParams: row.jobParams || '',
+                status: row.status || '0',
+                remark: row.remark || '',
+              });
+              setDialogOpen(true);
+            }}
+          >
+            <IconEdit className="size-3.5" />
+          </Button>
+          <Button size="icon-xs" variant="ghost" title="删除" onClick={() => deleteMutation.mutate(row.jobId)}>
+            <IconTrash className="size-3.5 text-destructive" />
+          </Button>
+        </div>
+      ),
+    },
+  ];
+
+  const logColumns: DataTableColumn<SysJobLogVO>[] = [
+    {
+      key: 'status',
+      title: '结果',
+      width: 90,
+      render: (row) => (
+        <Badge tone={row.status === 'SUCCESS' ? 'success' : 'danger'}>
+          {labelOf(row.status, COMMON_STATUS_LABELS)}
+        </Badge>
+      ),
+    },
+    { key: 'startTime', title: '开始时间', width: 165, render: (row) => <span className="text-xs">{row.startTime || '-'}</span> },
+    { key: 'durationMs', title: '耗时(ms)', width: 85, render: (row) => <span className="tabular-nums">{row.durationMs ?? 0}</span> },
+    { key: 'resultMsg', title: '输出信息', render: (row) => <span className="truncate text-xs text-muted-foreground">{row.resultMsg || '-'}</span> },
+  ];
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <PageHeader
+        title="定时任务调度中心"
+        actions={
+          <>
+            <Button size="sm" variant="outline" onClick={() => void jobsQuery.refetch()}>
+              <IconRefresh className="size-3.5" />
+              刷新
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => {
+                setEditing(null);
+                setCronPreview([]);
+                setForm({
+                  jobName: '',
+                  serviceName: 'cloudflow-auth',
+                  handlerName: '',
+                  cronExpression: '0 0/30 * * * ?',
+                  jobParams: '',
+                  status: '0',
+                  remark: '',
+                });
+                setDialogOpen(true);
+              }}
+            >
+              <IconPlus className="size-3.5" />
+              新建任务
+            </Button>
+          </>
+        }
+        filterBar={
+          <Input
+            value={keyword}
+            onChange={(e) => { setKeyword(e.target.value); setPageNum(1); }}
+            placeholder="搜索任务名称…"
+            className="w-64"
+          />
+        }
+      />
+
+      <div className="flex min-h-0 flex-1 flex-col p-4">
+        <DataTablePro
+          className="min-h-0 flex-1"
+          columns={columns}
+          data={jobsQuery.data?.items ?? []}
+          rowKey={(row) => row.jobId}
+          loading={jobsQuery.isLoading}
+          pageNum={pageNum}
+          pageSize={pageSize}
+          total={jobsQuery.data?.total ?? 0}
+          onPageChange={setPageNum}
+          onPageSizeChange={(size) => { setPageSize(size); setPageNum(1); }}
+        />
+      </div>
+
+      <DetailDrawer
+        open={Boolean(logJob)}
+        onOpenChange={(open) => { if (!open) setLogJob(null); }}
+        title={`执行日志 - ${logJob?.jobName || ''}`}
+        description={`${logJob?.serviceName || ''} · ${logJob?.handlerName || ''}`}
+        size="lg"
+      >
+        <DataTablePro
+          columns={logColumns}
+          data={logsQuery.data?.items ?? []}
+          rowKey={(row) => row.logId}
+          loading={logsQuery.isLoading}
+          pageNum={logPageNum}
+          pageSize={20}
+          total={logsQuery.data?.total ?? 0}
+          onPageChange={setLogPageNum}
+        />
+      </DetailDrawer>
+
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader><DialogTitle>{editing ? '编辑定时任务' : '新建定时任务'}</DialogTitle></DialogHeader>
+          <div className="grid grid-cols-2 gap-3 py-2">
+            <div className="space-y-1 col-span-2">
+              <label className="text-xs font-medium text-muted-foreground">任务名称</label>
+              <Input value={form.jobName} onChange={(e) => setForm((p) => ({ ...p, jobName: e.target.value }))} />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-muted-foreground">目标微服务</label>
+              <Input value={form.serviceName} onChange={(e) => setForm((p) => ({ ...p, serviceName: e.target.value }))} />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-muted-foreground">处理器名称</label>
+              <Input value={form.handlerName} onChange={(e) => setForm((p) => ({ ...p, handlerName: e.target.value }))} />
+            </div>
+            <div className="space-y-1 col-span-2">
+              <label className="text-xs font-medium text-muted-foreground">Cron 表达式</label>
+              <div className="flex gap-2">
+                <Input value={form.cronExpression} onChange={(e) => setForm((p) => ({ ...p, cronExpression: e.target.value }))} />
+                <Button type="button" variant="outline" size="sm" onClick={() => void handleValidateCron()}>校验</Button>
+              </div>
+              {cronPreview.length > 0 ? (
+                <div className="rounded-[6px] bg-muted/60 p-2 font-mono text-[11px] text-muted-foreground">
+                  近次触发：{cronPreview.slice(0, 3).join(' / ')}
+                </div>
+              ) : null}
+            </div>
+            <div className="space-y-1 col-span-2">
+              <label className="text-xs font-medium text-muted-foreground">任务参数 (JSON)</label>
+              <Input value={form.jobParams} onChange={(e) => setForm((p) => ({ ...p, jobParams: e.target.value }))} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDialogOpen(false)}>取消</Button>
+            <Button disabled={saveMutation.isPending} onClick={() => saveMutation.mutate()}>保存</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

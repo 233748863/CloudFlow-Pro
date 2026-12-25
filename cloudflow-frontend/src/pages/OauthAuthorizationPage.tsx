@@ -1,11 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ShieldCheck } from 'lucide-react';
-import { Button } from '@/components/common';
+import { IconShieldCheck } from '@tabler/icons-react';
+import { Button } from '@/components/ui/button';
 import { useAuth } from '@/context/AuthContext';
 import { getAuthToken } from '@/utils/authStorage';
 import { beginOauthAuthorization, confirmOauthAuthorization, oauthError, oauthReturnUrl, type OauthAuthorization } from '@/services/api/oauth2';
-import './system/oauth2.css';
 
 function Authorization({ search }: { search: string }) {
   const [view, setView] = useState<OauthAuthorization | null>(null);
@@ -71,8 +70,8 @@ function Authorization({ search }: { search: string }) {
 
   const expires = view ? new Date(view.expiresTime.replace(' ', 'T')).getTime() : 0;
   const expired = !!view && (!Number.isFinite(expires) || expires <= now);
-  return <section className="oauth2-workspace card mx-auto w-full max-w-2xl space-y-6 p-6" aria-label="第三方授权确认">
-    <ShieldCheck size={32} className="text-cf-muted" />
+  return <section className="mx-auto w-full max-w-2xl space-y-6 rounded-[8px] border border-border bg-card p-6" aria-label="第三方授权确认">
+    <IconShieldCheck size={32} className="text-muted-foreground" />
     <div className="space-y-2"><h1 className="text-xl font-semibold">{view ? `${view.clientName} 请求访问` : '第三方应用授权'}</h1>
       <p className="text-sm text-cf-muted">仅开放您同意的只读范围，您可随时在“我的第三方授权”中撤销。</p></div>
     {loading && <p role="status">正在核验应用和授权范围…</p>}
@@ -101,11 +100,11 @@ export default function OauthAuthorizationPage() {
   const { user, loading, hasPermission } = useAuth();
   const location = useLocation();
   const scope = `${user?.id ?? ''}:${user?.tenantId ?? ''}:${getAuthToken() ?? ''}`;
-  return <main className="min-h-screen bg-[var(--cf-bg)] px-4 py-8 text-[var(--cf-text)]">
-    {loading ? <p role="status" className="text-center">正在核验登录身份…</p> : !user ? <section className="card mx-auto max-w-lg space-y-4 p-6">
-      <h1 className="text-xl font-semibold">登录后确认应用授权</h1><p className="text-sm text-cf-muted">请先使用您本人的内部账号登录，再选择是否允许第三方访问。</p>
+  return <main className="min-h-screen bg-background px-4 py-8 text-foreground">
+    {loading ? <p role="status" className="text-center">正在核验登录身份…</p> : !user ? <section className="mx-auto max-w-lg space-y-4 rounded-[8px] border border-border bg-card p-6">
+      <h1 className="text-xl font-semibold">登录后确认应用授权</h1><p className="text-sm text-muted-foreground">请先使用您本人的内部账号登录，再选择是否允许第三方访问。</p>
       <Link className="inline-flex min-h-11 items-center underline" to={`/login?redirect=${encodeURIComponent(`/oauth2/authorize${location.search}`)}`}>登录并返回授权确认</Link>
-    </section> : !hasPermission('system:oauth2:authorize') ? <p role="alert" className="card mx-auto max-w-lg p-6">当前账号没有第三方授权权限。</p>
+    </section> : !hasPermission('system:oauth2:authorize') ? <p role="alert" className="mx-auto max-w-lg rounded-[8px] border border-border bg-card p-6">当前账号没有第三方授权权限。</p>
       : <Authorization key={scope} search={location.search} />}
   </main>;
 }

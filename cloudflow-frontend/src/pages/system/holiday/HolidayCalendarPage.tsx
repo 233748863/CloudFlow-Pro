@@ -1,0 +1,239 @@
+import * as React from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { IconCalendar, IconChevronLeft, IconChevronRight, IconPlus } from '@tabler/icons-react';
+import { PageHeader } from '@/components/patterns/page-header/PageHeader';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { toast } from '@/components/ui/toast';
+import { cn } from '@/lib/utils';
+import {
+  batchSaveHolidayDates,
+  getHolidayCalendarPage,
+  getHolidayYearView,
+  saveHolidayCalendar,
+  type HolidayCalendarVO,
+  type HolidayDateItemVO,
+} from '@/services/system/holiday';
+import { getErrorMessage } from '@/utils/errorMessage';
+
+const MONTH_NAMES = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'];
+
+export default function HolidayCalendarPage() {
+  const queryClient = useQueryClient();
+  const [year, setYear] = React.useState(() => new Date().getFullYear());
+  const [selectedCal, setSelectedCal] = React.useState<HolidayCalendarVO | null>(null);
+  const [calDialogOpen, setCalDialogOpen] = React.useState(false);
+  const [calForm, setCalForm] = React.useState({ calendarCode: '', calendarName: '', countryCode: 'CN', timezone: 'Asia/Shanghai', status: '0' });
+
+  const [editDate, setEditDate] = React.useState<HolidayDateItemVO | null>(null);
+  const [dateDayType, setDateDayType] = React.useState('HOLIDAY');
+  const [dateName, setDateName] = React.useState('');
+
+  const calendarsQuery = useQuery({
+    queryKey: ['holiday', 'calendars'],
+    queryFn: () => getHolidayCalendarPage({ pageNum: 1, pageSize: 50 }),
+  });
+
+  const calendars = calendarsQuery.data?.items ?? [];
+
+  React.useEffect(() => {
+    if (!selectedCal && calendars.length > 0) {
+      setSelectedCal(calendars[0]);
+    }
+  }, [calendars, selectedCal]);
+
+  const yearViewQuery = useQuery({
+    queryKey: ['holiday', 'year-view', selectedCal?.id, year],
+    queryFn: () => getHolidayYearView(selectedCal!.id, year),
+    enabled: Boolean(selectedCal?.id),
+  });
+
+  const daysByMonth = React.useMemo(() => {
+    const grouped: Record<number, HolidayDateItemVO[]> = {};
+    for (let m = 1; m <= 12; m++) grouped[m] = [];
+    for (const day of yearViewQuery.data?.days ?? []) {
+      const m = Number(day.holidayDate.slice(5, 7));
+      if (grouped[m]) grouped[m].push(day);
+    }
+    return grouped;
+  }, [yearViewQuery.data]);
+
+  const saveCalMutation = useMutation({
+    mutationFn: () => saveHolidayCalendar(calForm, false),
+    onSuccess: async () => {
+      toast.success('节假日日历已创建');
+      setCalDialogOpen(false);
+      await queryClient.invalidateQueries({ queryKey: ['holiday', 'calendars'] });
+    },
+    onError: (err) => toast.error(getErrorMessage(err, '创建日历失败')),
+  });
+
+  const saveDateMutation = useMutation({
+    mutationFn: () =>
+      batchSaveHolidayDates({
+        calendarId: selectedCal!.id,
+        items: [{ holidayDate: editDate!.holidayDate, dayType: dateDayType, holidayName: dateName.trim() || undefined }],
+      }),
+    onSuccess: async () => {
+      toast.success('日期类型已更新');
+      setEditDate(null);
+      await queryClient.invalidateQueries({ queryKey: ['holiday', 'year-view', selectedCal?.id, year] });
+    },
+    onError: (err) => toast.error(getErrorMessage(err, '保存日期失败')),
+  });
+
+  const dayToneClass = (dayType: string) => {
+    if (dayType === 'HOLIDAY') return 'bg-red-100 text-red-700 font-semibold';
+    if (dayType === 'MAKEUP_WORKDAY') return 'bg-amber-100 text-amber-800 font-semibold';
+    if (dayType === 'WEEKEND') return 'bg-slate-100 text-slate-500';
+    return 'bg-card text-foreground hover:bg-muted';
+  };
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <PageHeader
+        title="节假日与工作日历"
+        badge={
+          yearViewQuery.data ? (
+            <div className="flex items-center gap-1.5">
+              <Badge tone="info">工作日 {yearViewQuery.data.workdayCount}</Badge>
+              <Badge tone="danger">法定假日 {yearViewQuery.data.holidayCount}</Badge>
+              <Badge tone="warning">调休补班 {yearViewQuery.data.makeupWorkdayCount}</Badge>
+            </div>
+          ) : undefined
+        }
+        actions={
+          <div className="flex items-center gap-2">
+            <div className="flex items-center rounded-[6px] border border-border bg-card">
+              <Button size="icon-sm" variant="ghost" onClick={() => setYear((y) => y - 1)}>
+                <IconChevronLeft className="size-4" />
+              </Button>
+              <span className="px-2 text-xs font-semibold tabular-nums">{year} 年</span>
+              <Button size="icon-sm" variant="ghost" onClick={() => setYear((y) => y + 1)}>
+                <IconChevronRight className="size-4" />
+              </Button>
+            </div>
+            <Button size="sm" onClick={() => setCalDialogOpen(true)}>
+              <IconPlus className="size-3.5" />
+              新建日历
+            </Button>
+          </div>
+        }
+      />
+
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 p-4 lg:grid-cols-[240px_minmax(0,1fr)]">
+        <div className="flex min-h-0 flex-col rounded-[8px] border border-border bg-card">
+          <div className="border-b border-border px-3 py-2 text-xs font-semibold">日历方案 ({calendars.length})</div>
+          <div className="min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
+            {calendars.map((cal) => (
+              <button
+                key={cal.id}
+                type="button"
+                onClick={() => setSelectedCal(cal)}
+                className={cn(
+                  'flex w-full cursor-pointer items-center justify-between rounded-[6px] px-2.5 py-2 text-left text-xs transition-colors',
+                  selectedCal?.id === cal.id ? 'bg-[#EFF6FF] font-medium text-[#1D4ED8]' : 'hover:bg-muted/80',
+                )}
+              >
+                <div className="min-w-0">
+                  <div className="truncate">{cal.calendarName}</div>
+                  <div className="font-mono text-[11px] text-muted-foreground">{cal.calendarCode}</div>
+                </div>
+                <IconCalendar className="size-3.5 shrink-0 opacity-60" />
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {MONTH_NAMES.map((label, idx) => {
+              const monthDays = daysByMonth[idx + 1] ?? [];
+              return (
+                <Card key={label}>
+                  <CardHeader className="py-2">
+                    <CardTitle className="text-xs">{year} 年 {label}</CardTitle>
+                  </CardHeader>
+                  <CardContent className="p-2.5">
+                    <div className="grid grid-cols-7 gap-1">
+                      {monthDays.map((day) => (
+                        <button
+                          key={day.holidayDate}
+                          type="button"
+                          title={`${day.holidayDate} ${day.holidayName || day.dayType}`}
+                          onClick={() => {
+                            setEditDate(day);
+                            setDateDayType(day.dayType);
+                            setDateName(day.holidayName || '');
+                          }}
+                          className={cn(
+                            'flex h-7 cursor-pointer items-center justify-center rounded-[4px] border border-border/50 text-[11px] tabular-nums transition-colors',
+                            dayToneClass(day.dayType),
+                          )}
+                        >
+                          {Number(day.holidayDate.slice(8, 10))}
+                        </button>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      <Dialog open={Boolean(editDate)} onOpenChange={(open) => { if (!open) setEditDate(null); }}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>标注日期类型 - {editDate?.holidayDate}</DialogTitle></DialogHeader>
+          <div className="space-y-3 py-2">
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-muted-foreground">日期性质</label>
+              <Select value={dateDayType} onValueChange={(v) => setDateDayType(v || 'HOLIDAY')}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="HOLIDAY">法定节假日</SelectItem>
+                  <SelectItem value="MAKEUP_WORKDAY">调休补班工作日</SelectItem>
+                  <SelectItem value="WORKDAY">常规工作日</SelectItem>
+                  <SelectItem value="WEEKEND">常规双休日</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-muted-foreground">节日名称（选填）</label>
+              <Input value={dateName} onChange={(e) => setDateName(e.target.value)} placeholder="如：春节、国庆节" />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditDate(null)}>取消</Button>
+            <Button disabled={saveDateMutation.isPending} onClick={() => saveDateMutation.mutate()}>保存标注</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={calDialogOpen} onOpenChange={setCalDialogOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>新建节假日日历</DialogTitle></DialogHeader>
+          <div className="space-y-3 py-2">
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-muted-foreground">日历编码</label>
+              <Input value={calForm.calendarCode} onChange={(e) => setCalForm((p) => ({ ...p, calendarCode: e.target.value }))} />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-muted-foreground">日历名称</label>
+              <Input value={calForm.calendarName} onChange={(e) => setCalForm((p) => ({ ...p, calendarName: e.target.value }))} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCalDialogOpen(false)}>取消</Button>
+            <Button disabled={saveCalMutation.isPending} onClick={() => saveCalMutation.mutate()}>创建</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
