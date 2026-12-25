@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.workflow.mapper.WfCountersignVoteMapper">
+
+    <sql id="Base_Column_List">
+        vote_id, tenant_id, countersign_id, task_id, voter_id, voter_name,
+        vote_result, vote_weight, comment, vote_time
+    </sql>
+
+    <select id="countVotedByUser" resultType="java.lang.Integer">
+        SELECT COUNT(1)
+        FROM wf_countersign_vote
+        WHERE countersign_id = #{countersignId}
+          AND voter_id = #{voterId}
+        <if test="onlyDecided">
+          AND vote_result IN ('APPROVE', 'REJECT')
+        </if>
+    </select>
+
+    <update id="updatePendingVote">
+        UPDATE wf_countersign_vote
+        SET tenant_id = #{vote.tenantId},
+            task_id = #{vote.taskId},
+            voter_name = #{vote.voterName},
+            vote_result = #{vote.voteResult},
+            comment = #{vote.comment},
+            vote_time = #{vote.voteTime}
+        WHERE vote_id = #{vote.voteId}
+          AND vote_result = 'PENDING'
+    </update>
+
+    <select id="selectByCountersignId" resultType="com.cloudflow.workflow.domain.WfCountersignVote">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_countersign_vote
+        WHERE countersign_id = #{countersignId}
+        ORDER BY vote_time ASC, vote_id ASC
+    </select>
+
+    <select id="selectByCountersignAndVoter" resultType="com.cloudflow.workflow.domain.WfCountersignVote">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_countersign_vote
+        WHERE countersign_id = #{countersignId}
+          AND voter_id = #{voterId}
+        LIMIT 1
+    </select>
+
+    <select id="selectPendingSnapshot" resultType="com.cloudflow.workflow.domain.WfCountersignVote">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_countersign_vote
+        WHERE countersign_id = #{countersignId}
+          AND task_id = #{taskId}
+          AND voter_id = #{voterId}
+          AND vote_result = 'PENDING'
+        LIMIT 1
+    </select>
+
+    <update id="markPendingCancelledByTask">
+        UPDATE wf_countersign_vote
+        SET vote_result = #{result},
+            comment = #{comment},
+            vote_time = #{voteTime}
+        WHERE countersign_id = #{countersignId}
+          AND task_id = #{taskId}
+          AND voter_id = #{voterId}
+          AND vote_result = 'PENDING'
+    </update>
+
+    <update id="markPendingClosedByCountersign">
+        UPDATE wf_countersign_vote
+        SET vote_result = #{result},
+            vote_time = #{voteTime}
+        WHERE countersign_id = #{countersignId}
+          AND vote_result = 'PENDING'
+    </update>
+
+</mapper>

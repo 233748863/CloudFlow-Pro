@@ -69,11 +69,7 @@ public class MessageSubscribeServiceImpl implements MessageSubscribeService {
             if ((dto.getQuietStart() == null) != (dto.getQuietEnd() == null)) {
                 throw new ServiceException("免打扰开始和结束时间必须同时填写");
             }
-            LambdaQueryWrapper<SysMessageSubscribe> wrapper = new LambdaQueryWrapper<SysMessageSubscribe>()
-                    .eq(SysMessageSubscribe::getTenantId, tenantId()).eq(SysMessageSubscribe::getUserId, userId)
-                    .eq(SysMessageSubscribe::getMessageCategory, category)
-                    .eq(SysMessageSubscribe::getChannelType, channel);
-            SysMessageSubscribe row = mapper.selectOne(wrapper);
+            SysMessageSubscribe row = mapper.selectByUserCategoryChannel(tenantId(), userId, category, channel);
             if (row == null) {
                 row = new SysMessageSubscribe(); row.setTenantId(tenantId()); row.setUserId(userId());
                 row.setMessageCategory(category); row.setChannelType(channel);

@@ -1,30 +1,25 @@
 package com.cloudflow.workflow.service.impl;
 
-import com.cloudflow.workflow.service.IWorkflowHealthCheckService;
-import com.cloudflow.common.audit.annotation.Audit;
-
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.redis.core.RedisCache;
 import com.cloudflow.workflow.domain.WfProcessInstance;
 import com.cloudflow.workflow.domain.WfTask;
-import com.cloudflow.workflow.domain.vo.DynamicMapVO;
+import com.cloudflow.workflow.domain.vo.WorkflowHealthVO;
 import com.cloudflow.workflow.mapper.WfProcessInstanceMapper;
 import com.cloudflow.workflow.mapper.WfTaskMapper;
+import com.cloudflow.workflow.service.IWorkflowHealthCheckService;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.redisson.api.RedissonClient;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.stream.Collectors;
-
 /**
- * R.5: 流程引擎健康检查服务
+ * 流程引擎健康检查服务实现（强类型 VO 输出）。
  */
 @Service
 public class WorkflowHealthCheckServiceImpl implements IWorkflowHealthCheckService {
@@ -43,63 +38,78 @@ public class WorkflowHealthCheckServiceImpl implements IWorkflowHealthCheckServi
     @Autowired
     private RedissonClient redissonClient;
 
-    /**
-     * 执行全面健康检查
-     */
-    public DynamicMapVO performHealthCheck() {
-        Map<String, Object> health = new HashMap<>();
-        health.put("status", "UP");
-        health.put("timestamp", System.currentTimeMillis());
+    @Override
+    public WorkflowHealthVO performHealthCheck() {
+        String overallStatus = "UP";
+        WorkflowHealthVO.ComponentHealthVO databaseHealth;
+        WorkflowHealthVO.ComponentHealthVO redisHealth;
+        WorkflowHealthVO.ComponentHealthVO lockHealth;
+        WorkflowHealthVO.EngineHealthVO engineHealth;
+        long zombieCount = 0L;
 
-        // 1. 数据库连接检查
         try {
             Long instanceCount = processInstanceMapper.selectCount(null);
-            health.put("database", Map.of("status", "UP", "instanceCount", instanceCount));
+            databaseHealth = WorkflowHealthVO.ComponentHealthVO.builder()
+                    .status("UP")
+                    .instanceCount(instanceCount)
+                    .build();
         } catch (Exception e) {
-            health.put("database", Map.of("status", "DOWN", "error", e.getMessage()));
-            health.put("status", "DOWN");
+            databaseHealth = WorkflowHealthVO.ComponentHealthVO.builder()
+                    .status("DOWN")
+                    .error(e.getMessage())
+                    .build();
+            overallStatus = "DOWN";
         }
 
-        // 2. Redis 连接检查
         try {
             redisCache.setCacheObject("sys:wf:health:ping", "pong");
             String pong = redisCache.getCacheObject("sys:wf:health:ping");
-            health.put("redis", Map.of("status", "pong".equals(pong) ? "UP" : "DOWN"));
+            redisHealth = WorkflowHealthVO.ComponentHealthVO.builder()
+                    .status("pong".equals(pong) ? "UP" : "DOWN")
+                    .build();
         } catch (Exception e) {
-            health.put("redis", Map.of("status", "DOWN", "error", e.getMessage()));
-            health.put("status", "DOWN");
+            redisHealth = WorkflowHealthVO.ComponentHealthVO.builder()
+                    .status("DOWN")
+                    .error(e.getMessage())
+                    .build();
+            overallStatus = "DOWN";
         }
 
-        // 3. Redisson 分布式锁检查
         try {
             boolean lockAvailable = redissonClient.getLock("sys:wf:health:lock").tryLock();
             if (lockAvailable) {
                 redissonClient.getLock("sys:wf:health:lock").unlock();
             }
-            health.put("distributedLock", Map.of("status", "UP"));
+            lockHealth = WorkflowHealthVO.ComponentHealthVO.builder().status("UP").build();
         } catch (Exception e) {
-            health.put("distributedLock", Map.of("status", "DOWN", "error", e.getMessage()));
-            health.put("status", "DEGRADED");
+            lockHealth = WorkflowHealthVO.ComponentHealthVO.builder()
+                    .status("DOWN")
+                    .error(e.getMessage())
+                    .build();
+            if ("UP".equals(overallStatus)) {
+                overallStatus = "DEGRADED";
+            }
         }
 
-        // 4. 流程引擎统计
         try {
             Long runningCount = processInstanceMapper.selectCount(
-                new LambdaQueryWrapper<WfProcessInstance>().eq(WfProcessInstance::getStatus, "RUNNING")
+                    new LambdaQueryWrapper<WfProcessInstance>().eq(WfProcessInstance::getStatus, "RUNNING")
             );
             Long pendingTaskCount = taskMapper.selectCount(
-                new LambdaQueryWrapper<WfTask>().eq(WfTask::getStatus, "TODO")
+                    new LambdaQueryWrapper<WfTask>().eq(WfTask::getStatus, "TODO")
             );
-            health.put("engine", Map.of(
-                "status", "UP",
-                "runningInstances", runningCount,
-                "pendingTasks", pendingTaskCount
-            ));
+            engineHealth = WorkflowHealthVO.EngineHealthVO.builder()
+                    .status("UP")
+                    .runningInstances(runningCount)
+                    .pendingTasks(pendingTaskCount)
+                    .build();
         } catch (Exception e) {
-            health.put("engine", Map.of("status", "DOWN", "error", e.getMessage()));
+            engineHealth = WorkflowHealthVO.EngineHealthVO.builder()
+                    .status("DOWN")
+                    .error(e.getMessage())
+                    .build();
         }
 
-        // 5. 检测僵尸实例（RUNNING 但无活动任务）
         try {
             List<String> runningInstanceIds = processInstanceMapper.selectList(
                     new LambdaQueryWrapper<WfProcessInstance>()
@@ -109,7 +119,6 @@ public class WorkflowHealthCheckServiceImpl implements IWorkflowHealthCheckServi
                     .map(WfProcessInstance::getInstanceId)
                     .collect(Collectors.toList());
 
-            long zombieCount = 0L;
             if (!runningInstanceIds.isEmpty()) {
                 Set<String> activeInstanceIds = new HashSet<>(taskMapper.selectList(
                         new LambdaQueryWrapper<WfTask>()
@@ -124,13 +133,19 @@ public class WorkflowHealthCheckServiceImpl implements IWorkflowHealthCheckServi
                         .filter(instanceId -> !activeInstanceIds.contains(instanceId))
                         .count();
             }
-
-            health.put("zombieInstances", zombieCount);
         } catch (Exception e) {
             log.warn("[performHealthCheck] 僵尸实例检测失败: {}", e.getMessage());
         }
 
-        log.info("[performHealthCheck] 健康检查完成, status={}", health.get("status"));
-        return DynamicMapVO.from(health);
+        log.info("[performHealthCheck] 健康检查完成, status={}", overallStatus);
+        return WorkflowHealthVO.builder()
+                .status(overallStatus)
+                .timestamp(System.currentTimeMillis())
+                .database(databaseHealth)
+                .redis(redisHealth)
+                .distributedLock(lockHealth)
+                .engine(engineHealth)
+                .zombieInstances(zombieCount)
+                .build();
     }
 }

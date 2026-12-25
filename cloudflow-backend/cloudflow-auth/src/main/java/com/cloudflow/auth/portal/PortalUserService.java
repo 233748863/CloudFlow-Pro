@@ -42,19 +42,17 @@ public class PortalUserService {
         requireOperator(false);
         List<Long> visible = contacts.visibleIds();
         if (visible.isEmpty()) return new PageResult<>(List.of(), 0, pageNum, pageSize);
-        Page<SysPortalUser> page = users.selectPage(new Page<>(pageNum, pageSize), new LambdaQueryWrapper<SysPortalUser>()
-                .eq(SysPortalUser::getTenantId, tenantId()).eq(SysPortalUser::getDeleted, 0)
-                .eq(SysPortalUser::getUserType, "CUSTOMER_CONTACT").eq(SysPortalUser::getRefBizType, "CRM_CONTACT")
-                .in(SysPortalUser::getRefBizId, visible).like(keyword != null && !keyword.isBlank(), SysPortalUser::getLoginAccount, keyword)
-                .eq(status != null && !status.isBlank(), SysPortalUser::getStatus, status)
-                .orderByDesc(SysPortalUser::getPortalUserId));
+        Page<SysPortalUser> page = users.selectContactPortalPage(
+                new Page<>(pageNum, pageSize), tenantId(), visible,
+                keyword != null && !keyword.isBlank() ? keyword.trim() : null,
+                status != null && !status.isBlank() ? status.trim() : null);
         return new PageResult<>(page.getRecords().stream().map(this::view).toList(), page.getTotal(), page.getCurrent(), page.getSize());
     }
 
     public PageResult<ContactChoice> candidates(String keyword, int pageNum, int pageSize) {
         requireOperator(true);
         PageResult<PortalContactSnapshot> page = contacts.candidates(keyword, pageNum, pageSize);
-        return new PageResult<>(page.getRows().stream().map(contact -> new ContactChoice(contact.getContactId(),
+        return new PageResult<>(page.getItems().stream().map(contact -> new ContactChoice(contact.getContactId(),
                 contact.getCustomerId(), contact.getContactName(), contact.getCustomerName(), cipher.maskAddress(contact.getEmail()))).toList(),
                 page.getTotal(), page.getPageNum(), page.getPageSize());
     }

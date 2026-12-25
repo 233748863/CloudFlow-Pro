@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.auth.mapper.SysMessageSubscribeMapper">
+
+    <sql id="Base_Column_List">
+        subscribe_id, tenant_id, user_id, message_category, channel_type,
+        enabled_flag, quiet_start, quiet_end, create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectByUserCategoryChannel" resultType="com.cloudflow.auth.domain.SysMessageSubscribe">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_message_subscribe
+        WHERE tenant_id = #{tenantId}
+          AND user_id = #{userId}
+          AND message_category = #{messageCategory}
+          AND channel_type = #{channelType}
+        LIMIT 1
+    </select>
+
+</mapper>

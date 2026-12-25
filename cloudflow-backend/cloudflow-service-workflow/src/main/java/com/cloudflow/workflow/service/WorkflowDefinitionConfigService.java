@@ -109,7 +109,7 @@ public class WorkflowDefinitionConfigService {
                 throw WorkflowException.validationError("请先绑定当前租户的表单");
             }
             try {
-                JsonNode root = mapper.readTree(form.getFieldsJson());
+                JsonNode root = mapper.readTree(form.getFormSchema());
                 collectFields(root.isArray() ? root : root.path("fields"), "", validFields);
             } catch (Exception invalidForm) {
                 throw WorkflowException.validationError("绑定表单字段无法解析");
@@ -153,7 +153,7 @@ public class WorkflowDefinitionConfigService {
         }
         Set<String> validFields = new HashSet<>();
         try {
-            JsonNode root = mapper.readTree(targetForm.getFieldsJson());
+            JsonNode root = mapper.readTree(targetForm.getFormSchema());
             collectFields(root.isArray() ? root : root.path("fields"), "", validFields);
         } catch (Exception invalidForm) { throw WorkflowException.validationError("绑定表单字段无法解析"); }
         WorkflowRuntimeGraph graph = graphs.parseRuntimeGraph(target.getModelJson());

@@ -2,43 +2,41 @@ package com.cloudflow.workflow.strategy.impl;
 
 import com.cloudflow.workflow.domain.WfNodeConfig;
 import com.cloudflow.workflow.domain.WfProcessInstance;
-import com.cloudflow.workflow.domain.system.SysDept;
-import com.cloudflow.workflow.domain.system.SysUser;
-import com.cloudflow.workflow.mapper.system.SysDeptMapper;
-import com.cloudflow.workflow.mapper.system.SysUserMapper;
+import com.cloudflow.workflow.domain.vo.directory.AuthDirectoryResolveVO.DirectoryDeptVO;
+import com.cloudflow.workflow.domain.vo.directory.AuthDirectoryResolveVO.DirectoryUserVO;
 import com.cloudflow.workflow.service.WorkflowDepartmentLeaders;
+import com.cloudflow.workflow.service.WorkflowDirectoryService;
 import com.cloudflow.workflow.strategy.AssignUserStrategy;
 import com.cloudflow.workflow.strategy.AssigneeResolutionException;
-import org.springframework.beans.factory.annotation.Autowired;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-import java.util.List;
-import java.util.Objects;
-
-/** 部门缺少有效负责人时逐级找上级负责人，仍无人则阻止发起。 */
+/**
+ * 部门负责人 / 直属领导分配策略（100% 校验租户与启用态，无负责人则逐级上溯或报错）。
+ */
 @Component
+@RequiredArgsConstructor
 public class DeptManagerAssignStrategy implements AssignUserStrategy {
-    @Autowired
-    private SysUserMapper sysUserMapper;
-    @Autowired
-    private SysDeptMapper sysDeptMapper;
+
+    private final WorkflowDirectoryService directoryService;
 
     @Override
     public Long resolve(WfNodeConfig node, WfProcessInstance instance) {
-        SysUser starter = instance.getStartUserId() == null ? null : sysUserMapper.selectById(instance.getStartUserId());
-        if (starter == null || !Objects.equals(starter.getTenantId(), instance.getTenantId())
-                || !"0".equals(starter.getStatus()) || !Integer.valueOf(0).equals(starter.getDeleted())) {
+        DirectoryUserVO starter = instance.getStartUserId() == null ? null
+                : directoryService.getActiveUser(instance.getTenantId(), instance.getStartUserId());
+        if (starter == null || !starter.isActive()) {
             throw new AssigneeResolutionException("流程发起人不存在或已停用");
         }
-        SysUser leader = WorkflowDepartmentLeaders.find(starter.getDeptId(), instance.getTenantId(), sysDeptMapper, sysUserMapper);
+        DirectoryUserVO leader = WorkflowDepartmentLeaders.find(starter.getDeptId(), instance.getTenantId(), directoryService);
         if (leader == null) {
             throw new AssigneeResolutionException("本部门及上级部门均无有效负责人，请补齐部门负责人后发起");
         }
         return leader.getUserId();
     }
 
-    public Long resolveLeaderFromDeptField(SysDept department) {
-        SysUser leader = WorkflowDepartmentLeaders.activeLeader(department, sysUserMapper);
+    public Long resolveLeaderFromDeptField(DirectoryDeptVO department) {
+        DirectoryUserVO leader = WorkflowDepartmentLeaders.activeLeader(department, directoryService);
         return leader == null ? null : leader.getUserId();
     }
 

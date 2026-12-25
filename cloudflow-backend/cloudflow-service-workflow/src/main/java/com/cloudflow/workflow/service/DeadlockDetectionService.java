@@ -10,7 +10,6 @@ import com.cloudflow.common.tenant.TenantContext;
 import com.cloudflow.common.tenant.support.TenantIterator;
 import com.cloudflow.common.message.api.MessageSendRequest;
 import com.cloudflow.workflow.config.properties.WorkflowProperties;
-import com.cloudflow.workflow.mapper.system.SysUserMapper;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
 import org.redisson.api.RScript;
@@ -197,7 +196,7 @@ public class DeadlockDetectionService {
     private TenantIterator tenantIterator;
 
     @Autowired
-    private SysUserMapper users;
+    private WorkflowDirectoryService directoryService;
 
     @Autowired
     private TransactionTemplate transactions;
@@ -1142,18 +1141,13 @@ public class DeadlockDetectionService {
         String title = "[死锁告警] " + type;
         String content = "检测类型：" + type + "\n详情：" + detail + "\n说明：" + message;
         transactions.executeWithoutResult(status -> {
-            long afterUserId = 0;
+            List<Long> admins = directoryService.listActiveAdminUserIds(tenantId);
             int recipients = 0;
-            while (true) {
-                List<Long> admins = users.selectTimerFailureAdminIds(tenantId, afterUserId, 500);
-                for (Long admin : admins) {
-                    sysNoticeService.send(MessageSendRequest.legacy(admin, title, content, "SYSTEM", 0L, "系统")
-                            .toBuilder().bizType("WF_DEADLOCK").bizId(reference)
-                            .deduplicationKey("wf:deadlock:" + reference + ":" + admin).build());
-                    recipients++;
-                }
-                if (admins.size() < 500) break;
-                afterUserId = admins.get(admins.size() - 1);
+            for (Long admin : admins) {
+                sysNoticeService.send(MessageSendRequest.legacy(admin, title, content, "SYSTEM", 0L, "系统")
+                        .toBuilder().bizType("WF_DEADLOCK").bizId(reference)
+                        .deduplicationKey("wf:deadlock:" + reference + ":" + admin).build());
+                recipients++;
             }
             if (recipients == 0) throw new IllegalStateException("死锁告警缺少有效租户管理员");
         });

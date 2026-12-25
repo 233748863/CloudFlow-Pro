@@ -1,15 +1,27 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.workflow.mapper.WfTaskAddSignMapper">
+
+    <sql id="Base_Column_List">
+        add_sign_id, tenant_id, instance_id, task_id, sign_type, sign_user_ids, sign_user_names,
+        initiator_id, initiator_name, reason, status, version, create_time, complete_time
+    </sql>
+
     <select id="selectPendingForUpdate" resultType="com.cloudflow.workflow.domain.WfTaskAddSign" useCache="false" flushCache="true">
-        SELECT * FROM wf_task_add_sign WHERE tenant_id = #{tenantId} AND instance_id = #{instanceId} AND status = 'PENDING'
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_task_add_sign
+        WHERE tenant_id = #{tenantId} AND instance_id = #{instanceId} AND status = 'PENDING'
         <if test="taskId != null">AND task_id = #{taskId}</if>
         FOR UPDATE
     </select>
+
     <select id="selectForUpdate" resultType="com.cloudflow.workflow.domain.WfTaskAddSign" useCache="false" flushCache="true">
-        SELECT * FROM wf_task_add_sign
-        WHERE tenant_id = #{tenantId} AND instance_id = #{instanceId} AND add_sign_id = #{addSignId} FOR UPDATE
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_task_add_sign
+        WHERE tenant_id = #{tenantId} AND instance_id = #{instanceId} AND add_sign_id = #{addSignId}
+        FOR UPDATE
     </select>
+
     <select id="selectPending" resultType="com.cloudflow.workflow.domain.vo.PendingSignatureVO">
         SELECT signing.add_sign_id, signing.task_id, task.node_name, instance.title AS instance_title,
                signing.sign_type, signing.create_time
@@ -22,4 +34,22 @@
            AND instance.status IN ('RUNNING', 'WITHDRAWN', 'TASK_BACK', 'RESTARTED', 'PENDING')
          ORDER BY signing.create_time DESC, signing.add_sign_id
     </select>
+
+    <update id="cancelPendingByTaskId">
+        UPDATE wf_task_add_sign
+        SET status = 'CANCELLED',
+            complete_time = #{completeTime}
+        WHERE task_id = #{taskId}
+          AND status = 'PENDING'
+    </update>
+
+    <update id="cancelPendingByInstance">
+        UPDATE wf_task_add_sign
+        SET status = 'CANCELLED',
+            complete_time = #{completeTime}
+        WHERE tenant_id = #{tenantId}
+          AND instance_id = #{instanceId}
+          AND status = 'PENDING'
+    </update>
+
 </mapper>

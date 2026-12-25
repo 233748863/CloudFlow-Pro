@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.workflow.mapper.WfEscalationChainMapper">
+
+    <sql id="Base_Column_List">
+        id, tenant_id, biz_module, level_no, timeout_minutes, action_type, action_target, status, create_time, update_time
+    </sql>
+
+    <select id="selectMinActiveTimeout" resultType="com.cloudflow.workflow.domain.WfEscalationChain">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_escalation_chain
+        WHERE tenant_id = #{tenantId}
+          AND status = 1
+        ORDER BY timeout_minutes ASC
+        LIMIT 1
+    </select>
+
+    <select id="selectMatchedChains" resultType="com.cloudflow.workflow.domain.WfEscalationChain">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_escalation_chain
+        WHERE tenant_id = #{tenantId}
+          AND biz_module = #{bizModule}
+          AND status = 1
+          AND timeout_minutes <![CDATA[<=]]> #{timeoutMinutes}
+        ORDER BY level_no ASC
+    </select>
+
+</mapper>

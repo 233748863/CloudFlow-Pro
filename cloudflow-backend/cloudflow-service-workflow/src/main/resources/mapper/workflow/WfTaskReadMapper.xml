@@ -6,4 +6,22 @@
         VALUES (#{read.tenantId}, #{read.taskId}, #{read.userId}, #{read.readTime})
         ON DUPLICATE KEY UPDATE id = wf_task_read.id
     </insert>
+
+    <delete id="deleteByTaskId">
+        DELETE FROM wf_task_read
+        WHERE task_id = #{taskId}
+        <if test="tenantId != null">
+          AND tenant_id = #{tenantId}
+        </if>
+    </delete>
+
+    <select id="selectByTaskIdsAndUser" resultType="com.cloudflow.workflow.domain.WfTaskRead">
+        SELECT id, tenant_id, task_id, user_id, read_time
+        FROM wf_task_read
+        WHERE user_id = #{userId}
+          AND task_id IN
+          <foreach collection="taskIds" item="tid" open="(" separator="," close=")">
+              #{tid}
+          </foreach>
+    </select>
 </mapper>

@@ -1,6 +1,7 @@
 package com.cloudflow.auth.controller;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.annotation.SaIgnore;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.auth.domain.LoginBody;
 import com.cloudflow.auth.domain.RegisterBody;
@@ -15,161 +16,119 @@ import com.cloudflow.auth.domain.dto.TotpEnableDTO;
 import com.cloudflow.auth.domain.dto.TotpLoginDTO;
 import com.cloudflow.auth.domain.dto.TotpSetupDTO;
 import com.cloudflow.auth.domain.dto.UserInfo;
-import com.cloudflow.auth.domain.vo.DynamicMapVO;
+import com.cloudflow.auth.domain.vo.AuthInfoVO;
+import com.cloudflow.auth.domain.vo.AuthMenuNodeVO;
+import com.cloudflow.auth.domain.vo.AuthTenantOptionVO;
+import com.cloudflow.auth.domain.vo.AuthUserProfileVO;
+import com.cloudflow.auth.domain.vo.LoginTokenVO;
+import com.cloudflow.auth.domain.vo.SwitchTenantVO;
 import com.cloudflow.auth.domain.vo.TotpSetupVO;
 import com.cloudflow.auth.domain.vo.TotpStatusVO;
-import com.cloudflow.auth.mapper.SysTenantMapper;
-import com.cloudflow.auth.mapper.SysUserMapper;
-import com.cloudflow.auth.service.ISysMenuService;
-import com.cloudflow.auth.service.ISysUserService;
-import com.cloudflow.auth.service.PasswordService;
-import com.cloudflow.auth.service.PasswordPolicyService;
-import com.cloudflow.auth.service.ILoginLogService;
-import com.cloudflow.auth.service.ISysTenantService;
-import com.cloudflow.auth.service.ILegalAgreementService;
+import com.cloudflow.auth.mapper.AuthSessionMapper;
+import com.cloudflow.auth.service.AuthSessionService;
+import com.cloudflow.auth.service.CaptchaService;
 import com.cloudflow.auth.service.ForcePasswordChangeService;
+import com.cloudflow.auth.service.ILegalAgreementService;
+import com.cloudflow.auth.service.ILoginLogService;
+import com.cloudflow.auth.service.ISysMenuService;
+import com.cloudflow.auth.service.ISysTenantService;
+import com.cloudflow.auth.service.ISysUserBlacklistService;
+import com.cloudflow.auth.service.ISysUserService;
 import com.cloudflow.auth.service.LoginCompletionService;
-import com.cloudflow.auth.service.UserDataScopeService;
+import com.cloudflow.auth.service.LoginLockService;
+import com.cloudflow.auth.service.PasswordPolicyService;
+import com.cloudflow.auth.service.PasswordService;
 import com.cloudflow.auth.service.TotpService;
+import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.core.exception.ErrorCodeConstants;
 import com.cloudflow.common.core.exception.ServiceException;
+import com.cloudflow.common.core.security.LoginSessionPrincipal;
+import com.cloudflow.common.core.utils.IpUtils;
 import com.cloudflow.common.idempotent.annotation.RepeatSubmit;
 import com.cloudflow.common.ratelimiter.annotation.RateLimiter;
 import com.cloudflow.common.ratelimiter.enums.LimitType;
-import com.cloudflow.common.tenant.TenantBroker;
-import com.cloudflow.common.tenant.TenantConfigProperties;
-import com.cloudflow.common.core.utils.IpUtils;
+import com.cloudflow.common.redis.core.SysConfigHelper;
 import com.cloudflow.common.security.cookie.AuthCookieSupport;
 import com.cloudflow.common.security.core.TokenService;
-import cn.dev33.satoken.annotation.SaCheckPermission;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.util.StringUtils;
-import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.*;
-
+import com.cloudflow.common.security.service.CurrentPermissionService;
+import com.cloudflow.common.tenant.TenantBroker;
+import com.cloudflow.common.tenant.TenantConfigProperties;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import lombok.RequiredArgsConstructor;
+import org.springframework.util.StringUtils;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * 认证控制器
- * 重构：使用 Spring Cache 缓存用户信息和菜单，参考 Poco 架构
- * - 登录时通过 findUserInfo 获取用户信息（自动缓存到 Redis）
- * - 菜单树通过 selectMenuTreeByUserId 获取（自动缓存到 Redis）
- * - 不再手动操作 RedisCache 存储菜单
+ * 认证、个人资料、TOTP 与多租户切换控制器（强类型 VO/DTO，100% XML 查询）。
  */
 @RestController
+@RequiredArgsConstructor
 public class AuthController {
 
-    @Autowired
-    private TokenService tokenService;
-
-    @Autowired
-    private com.cloudflow.common.security.service.CurrentPermissionService currentPermissions;
-
-    @Autowired
-    private SysUserMapper sysUserMapper;
-
-    @Autowired
-    private SysTenantMapper sysTenantMapper;
-
-    @Autowired
-    private ISysMenuService sysMenuService;
-
-    @Autowired
-    private ISysUserService sysUserService;
-
-    @Autowired
-    private ISysTenantService sysTenantService;
-
-    @Autowired
-    private com.cloudflow.auth.service.CaptchaService captchaService;
-
-    @Autowired
-    private LoginCompletionService loginCompletionService;
-
-    @Autowired
-    private com.cloudflow.auth.mapper.SysUserRoleMapper sysUserRoleMapper;
-
-    @Autowired
-    private com.cloudflow.auth.mapper.SysRoleMapper sysRoleMapper;
-
-    @Autowired
-    private TenantConfigProperties tenantConfigProperties;
-
-    @Autowired
-    private ILoginLogService loginLogService;
-
-    @Autowired
-    private com.cloudflow.auth.service.LoginLockService loginLockService;
-
-    @Autowired
-    private com.cloudflow.auth.service.ISysUserBlacklistService userBlacklistService;
-
-    @Autowired
-    private PasswordService passwordService;
-
-    @Autowired
-    private PasswordPolicyService passwordPolicyService;
-
-    @Autowired
-    private ForcePasswordChangeService forcePasswordChangeService;
-
-    @Autowired
-    private UserDataScopeService userDataScopeService;
-
-    @Autowired
-    private com.cloudflow.common.redis.core.SysConfigHelper sysConfigHelper;
-
-    @Autowired
-    private ILegalAgreementService legalAgreementService;
-
-    @Autowired
-    private TotpService totpService;
+    private final TokenService tokenService;
+    private final CurrentPermissionService currentPermissions;
+    private final AuthSessionMapper authSessionMapper;
+    private final AuthSessionService authSessionService;
+    private final ISysMenuService sysMenuService;
+    private final ISysUserService sysUserService;
+    private final ISysTenantService sysTenantService;
+    private final CaptchaService captchaService;
+    private final LoginCompletionService loginCompletionService;
+    private final TenantConfigProperties tenantConfigProperties;
+    private final ILoginLogService loginLogService;
+    private final LoginLockService loginLockService;
+    private final ISysUserBlacklistService userBlacklistService;
+    private final PasswordService passwordService;
+    private final PasswordPolicyService passwordPolicyService;
+    private final ForcePasswordChangeService forcePasswordChangeService;
+    private final SysConfigHelper sysConfigHelper;
+    private final ILegalAgreementService legalAgreementService;
+    private final TotpService totpService;
 
     @PostMapping("/login")
+    @SaIgnore
     @RepeatSubmit.Disabled
     @RateLimiter(key = "auth:login", time = 60, count = 10, limitType = LimitType.IP, message = "登录尝试过于频繁，请稍后再试")
-    public R<DynamicMapVO> login(@RequestBody @Validated LoginBody form, HttpServletRequest request, HttpServletResponse response) {
+    public R<LoginTokenVO> login(@RequestBody @Validated LoginBody form, HttpServletRequest request, HttpServletResponse response) {
         long startAt = System.currentTimeMillis();
         String username = trimValue(form.getUsername());
 
-        // 先校验滑块验证码，避免未通过人机校验时继续执行登录流程。
-        if (!captchaService.validatePassToken(form.getCaptchaToken(), getClientIp(request))) {
-            loginLogService.recordLoginFailure(
-                username,
-                tenantConfigProperties.getDefaultTenantId(),
-                request,
-                "验证码失效或错误，请重新验证",
-                System.currentTimeMillis() - startAt
-            );
+        if (!captchaService.validatePassToken(form.getCaptchaToken(), IpUtils.getIpAddr(request))) {
+            loginLogService.recordLoginFailure(username, tenantConfigProperties.getDefaultTenantId(),
+                    request, "验证码失效或错误，请重新验证", System.currentTimeMillis() - startAt);
             return R.fail("验证码失效或错误，请重新验证");
         }
 
         SysTenant tenant = resolveTenantByCode(form.getTenantCode());
         String tenantError = validateTenantAvailable(tenant, false);
         if (tenantError != null) {
-            loginLogService.recordLoginFailure(
-                username,
-                tenantConfigProperties.getDefaultTenantId(),
-                request,
-                tenantError,
-                System.currentTimeMillis() - startAt
-            );
+            loginLogService.recordLoginFailure(username, tenantConfigProperties.getDefaultTenantId(),
+                    request, tenantError, System.currentTimeMillis() - startAt);
             return R.fail(tenantError);
         }
 
         if (loginLockService.isLocked(username, tenant.getTenantId())) {
-            loginLogService.recordLoginFailure(
-                username,
-                tenant.getTenantId(),
-                request,
-                "账号已锁定",
-                System.currentTimeMillis() - startAt
-            );
+            loginLogService.recordLoginFailure(username, tenant.getTenantId(),
+                    request, "账号已锁定", System.currentTimeMillis() - startAt);
             int lockMinutes = sysConfigHelper.getConfigInt("sys.user.login.lockTime", 15);
             return R.fail("登录失败次数过多，账号已锁定 " + lockMinutes + " 分钟，请稍后再试");
         }
@@ -177,104 +136,56 @@ public class AuthController {
         try {
             legalAgreementService.assertCurrentReleaseAccepted(tenant, form.getLegalReleaseCode());
         } catch (ServiceException ex) {
-            loginLogService.recordLoginFailure(
-                username,
-                tenant.getTenantId(),
-                request,
-                ex.getMessage(),
-                System.currentTimeMillis() - startAt
-            );
+            loginLogService.recordLoginFailure(username, tenant.getTenantId(),
+                    request, ex.getMessage(), System.currentTimeMillis() - startAt);
             return R.fail(ex.getMessage());
         }
 
-        LambdaQueryWrapper<SysUser> queryWrapper = new LambdaQueryWrapper<>();
-        queryWrapper.eq(SysUser::getUserName, username);
-        queryWrapper.eq(SysUser::getTenantId, tenant.getTenantId());
-        SysUser user = sysUserMapper.selectOne(queryWrapper);
-
-        if (user == null) {
-            loginLogService.recordLoginFailure(
-                username,
-                tenant.getTenantId(),
-                request,
-                "用户不存在",
-                System.currentTimeMillis() - startAt
-            );
-            return R.fail("用户名或密码错误");
-        }
-
-        if (Integer.valueOf(1).equals(user.getDeleted())) {
-            loginLogService.recordLoginFailure(
-                username,
-                user.getTenantId(),
-                request,
-                "账号已删除",
-                System.currentTimeMillis() - startAt
-            );
-            return R.fail("用户名或密码错误");
-        }
-
-        if (!"0".equals(user.getStatus())) {
-            loginLogService.recordLoginFailure(
-                username,
-                user.getTenantId(),
-                request,
-                "账号已停用",
-                System.currentTimeMillis() - startAt
-            );
+        SysUser user = TenantBroker.applyWithoutTenant(
+                ignored -> authSessionMapper.selectUserByUsernameAndTenant(username, tenant.getTenantId()));
+        if (user == null || Integer.valueOf(1).equals(user.getDeleted()) || !"0".equals(user.getStatus())) {
+            loginLogService.recordLoginFailure(username, tenant.getTenantId(),
+                    request, "账号不存在或状态异常", System.currentTimeMillis() - startAt);
             return R.fail("用户名或密码错误");
         }
 
         if (!passwordService.matchesPassword(form.getPassword(), user.getPassword())) {
             loginLockService.recordFailure(username, user.getTenantId());
-            loginLogService.recordLoginFailure(
-                username,
-                user.getTenantId(),
-                request,
-                "密码错误",
-                System.currentTimeMillis() - startAt
-            );
+            loginLogService.recordLoginFailure(username, user.getTenantId(),
+                    request, "密码错误", System.currentTimeMillis() - startAt);
             return R.fail("用户名或密码错误");
         }
 
         if (userBlacklistService.isBanned(user.getUserId())) {
-            loginLogService.recordLoginFailure(
-                username,
-                user.getTenantId(),
-                request,
-                "用户已被拉黑",
-                System.currentTimeMillis() - startAt
-            );
+            loginLogService.recordLoginFailure(username, user.getTenantId(),
+                    request, "用户已被拉黑", System.currentTimeMillis() - startAt);
             return R.fail("账号已被限制登录,请联系管理员");
         }
 
         if (totpService.isEnabled(user.getUserId(), user.getTenantId())) {
             String tempToken = totpService.issueLoginChallenge(user, form.getLegalReleaseCode(), startAt);
-            Map<String, Object> challenge = new HashMap<>();
-            challenge.put("requiresTotp", true);
-            challenge.put("tempToken", tempToken);
-            challenge.put("userEmailMasked", maskAccount(user));
-            return R.ok(DynamicMapVO.from(challenge));
+            return R.ok(LoginTokenVO.builder()
+                    .requiresTotp(true)
+                    .tempToken(tempToken)
+                    .userEmailMasked(maskAccount(user))
+                    .build());
         }
 
-        return completeLogin(user, tenant, form.getLegalReleaseCode(), request, response, startAt);
+        return loginCompletionService.completeLogin(user, tenant, form.getLegalReleaseCode(), request, response, startAt);
     }
 
     @PostMapping("/login/totp")
+    @SaIgnore
     @RepeatSubmit.Disabled
     @RateLimiter(key = "auth:login:totp", time = 60, count = 10, limitType = LimitType.IP, message = "验证码尝试过于频繁，请稍后再试")
-    public R<DynamicMapVO> verifyLoginTotp(
+    public R<LoginTokenVO> verifyLoginTotp(
             @RequestBody @Validated TotpLoginDTO form,
             HttpServletRequest request,
-            HttpServletResponse response
-    ) {
+            HttpServletResponse response) {
         TotpService.PendingLoginChallenge challenge = totpService.claimLoginChallenge(trimValue(form.getTempToken()));
         TotpService.LoginChallengePayload payload = challenge.payload();
-        SysUser user = TenantBroker.applyWithoutTenant(ignored -> sysUserMapper.selectOne(
-                new LambdaQueryWrapper<SysUser>()
-                        .eq(SysUser::getUserId, payload.userId())
-                        .eq(SysUser::getTenantId, payload.tenantId())
-        ));
+        SysUser user = TenantBroker.applyWithoutTenant(
+                ignored -> authSessionMapper.selectUserByIdAndTenant(payload.userId(), payload.tenantId()));
         SysTenant tenant = resolveTenantById(payload.tenantId());
         String tenantError = validateTenantAvailable(tenant, false);
         if (user == null || Integer.valueOf(1).equals(user.getDeleted()) || !"0".equals(user.getStatus()) || tenantError != null) {
@@ -284,26 +195,21 @@ public class AuthController {
             throw new ServiceException("账号已被限制登录,请联系管理员", ErrorCodeConstants.FORBIDDEN);
         }
         if (!totpService.verifyLoginCode(user.getUserId(), user.getTenantId(), form.getCode())) {
-            // 接入账号级锁定，与密码错误路径保持一致的防护强度
             loginLockService.recordFailure(user.getUserName(), user.getTenantId());
-            loginLogService.recordLoginFailure(
-                    user.getUserName(),
-                    user.getTenantId(),
-                    request,
-                    "动态验证码错误",
-                    System.currentTimeMillis() - payload.startedAt()
-            );
+            loginLogService.recordLoginFailure(user.getUserName(), user.getTenantId(),
+                    request, "动态验证码错误", System.currentTimeMillis() - payload.startedAt());
             return R.fail("验证码错误，请重新登录后重试");
         }
 
-        return completeLogin(user, tenant, payload.legalReleaseCode(), request, response, payload.startedAt());
+        return loginCompletionService.completeLogin(user, tenant, payload.legalReleaseCode(), request, response, payload.startedAt());
     }
 
     @PostMapping("/register")
+    @SaIgnore
     @RepeatSubmit.Disabled
     @RateLimiter(key = "auth:register", time = 60, count = 5, limitType = LimitType.IP, message = "注册请求过于频繁，请稍后再试")
-    public R<?> register(@RequestBody @Validated RegisterBody registerBody, HttpServletRequest request) {
-        if (!captchaService.validatePassToken(registerBody.getCaptchaToken(), getClientIp(request))) {
+    public R<String> register(@RequestBody @Validated RegisterBody registerBody, HttpServletRequest request) {
+        if (!captchaService.validatePassToken(registerBody.getCaptchaToken(), IpUtils.getIpAddr(request))) {
             return R.fail("验证码失效或错误，请重新验证");
         }
 
@@ -329,10 +235,9 @@ public class AuthController {
             return R.fail(emailDomainError);
         }
 
-        LambdaQueryWrapper<SysUser> queryWrapper = new LambdaQueryWrapper<>();
-        queryWrapper.eq(SysUser::getUserName, username);
-        queryWrapper.eq(SysUser::getTenantId, tenant.getTenantId());
-        if (sysUserMapper.selectCount(queryWrapper) > 0) {
+        long existingCount = TenantBroker.applyWithoutTenant(
+                ignored -> authSessionMapper.countUserByUsernameAndTenant(username, tenant.getTenantId()));
+        if (existingCount > 0L) {
             return R.fail("用户 '" + username + "' 已存在");
         }
 
@@ -357,36 +262,22 @@ public class AuthController {
     }
 
     @GetMapping("/tenant/options")
+    @SaIgnore
     @RateLimiter(key = "auth:tenant-options", time = 60, count = 120, limitType = LimitType.IP)
-    public R<List<TenantOption>> tenantOptions() {
-        List<SysTenant> tenants = TenantBroker.applyWithoutTenant(ignored ->
-                sysTenantService.list(
-                        new LambdaQueryWrapper<SysTenant>()
-                                .eq(SysTenant::getStatus, "0")
-                                .isNotNull(SysTenant::getTenantCode)
-                                .ne(SysTenant::getTenantCode, "")
-                                .and(wrapper -> wrapper.isNull(SysTenant::getExpireTime)
-                                        .or()
-                                        .gt(SysTenant::getExpireTime, LocalDateTime.now()))
-                                .orderByAsc(SysTenant::getTenantName)
-                )
-        );
-
-        return R.ok(tenants.stream()
-                .filter(tenant -> StringUtils.hasText(tenant.getTenantCode()))
-                .map(tenant -> new TenantOption(tenant.getTenantCode(), tenant.getTenantName()))
-                .collect(Collectors.toList()));
+    public R<List<AuthTenantOptionVO>> tenantOptions() {
+        List<AuthTenantOptionVO> tenants = TenantBroker.applyWithoutTenant(
+                ignored -> authSessionMapper.selectActiveTenants(LocalDateTime.now()));
+        return R.ok(tenants == null ? Collections.emptyList() : tenants);
     }
 
     @GetMapping("/info")
     @SaCheckPermission("system:auth:info")
-    public R<DynamicMapVO> info(HttpServletRequest request, HttpServletResponse response) {
+    public R<AuthInfoVO> info(HttpServletRequest request, HttpServletResponse response) {
         String rawToken = resolveRawToken(request);
-        Map<String, Object> userMap = requireLoginUser(rawToken);
-
-        Long userId = requireUserId(userMap);
-        Long tokenTenantId = toLong(userMap.get("tenantId"));
-        SysUser latestUser = TenantBroker.applyWithoutTenant(ignored -> sysUserMapper.selectById(userId));
+        LoginSessionPrincipal principal = requireLoginUser(rawToken);
+        Long userId = requireUserId(principal);
+        Long tokenTenantId = principal.getTenantId();
+        SysUser latestUser = TenantBroker.applyWithoutTenant(ignored -> authSessionMapper.selectUserById(userId));
         if (latestUser == null || !Objects.equals(latestUser.getUserId(), userId)
                 || latestUser.getTenantId() == null || tokenTenantId == null
                 || !"0".equals(latestUser.getStatus()) || !Integer.valueOf(0).equals(latestUser.getDeleted())) {
@@ -401,57 +292,64 @@ public class AuthController {
             throw new ServiceException("用户信息不存在", ErrorCodeConstants.UNAUTHORIZED);
         }
         if (!Objects.equals(tokenTenantId, latestUser.getTenantId())
-                && (!hasAdminRole(userMap.get("roles")) || !hasAdminRole(userInfo.getRoles()))) {
+                && (!hasAdminRole(principal.getRoleKeys()) || !hasAdminRole(userInfo.getRoles()))) {
             throw new ServiceException("只有超级管理员才能切换租户", ErrorCodeConstants.FORBIDDEN);
         }
         boolean forcePasswordChange = forcePasswordChangeService.isRequired(latestUser);
+        Long tenantId = principal.getTenantId() != null ? principal.getTenantId() : latestUser.getTenantId();
+        Long deptId = resolveDeptId(principal, latestUser);
+        SysTenant activeTenant = resolveTenantById(tenantId);
 
-        // 构建返回对象
-        SysUser user = new SysUser();
-        user.setUserId(latestUser.getUserId());
-        user.setUserName(latestUser.getUserName());
-        user.setNickName(latestUser.getNickName());
-        user.setEmail(latestUser.getEmail());
-        user.setPhonenumber(latestUser.getPhonenumber());
-        user.setStatus(latestUser.getStatus());
-        user.setCreateTime(latestUser.getCreateTime());
-        user.setAvatar(latestUser.getAvatar());
-        user.setPwdResetRequired(latestUser.getPwdResetRequired());
-        Long tenantId = resolveTenantId(userMap, latestUser);
-        user.setTenantId(tenantId);
-        user.setDeptId(resolveDeptId(userMap, latestUser));
-        user.setTenantName(resolveTenantName(userMap, tenantId));
-
-        if (user.getAvatar() == null) {
+        String avatar = latestUser.getAvatar();
+        if (avatar == null) {
             String avatarApi = sysConfigHelper.getConfigValue("sys.auth.avatar.apiUrl",
                     "https://api.dicebear.com/7.x/avataaars/svg");
-            user.setAvatar(avatarApi + "?seed=" + user.getUserName());
+            avatar = avatarApi + "?seed=" + latestUser.getUserName();
         }
+        List<String> roles = new ArrayList<>(resolveStringCollection(principal.getRoleKeys(), userInfo.getRoles()));
+        List<String> permissions = new ArrayList<>(currentPermissions.internalPermissions(userId, tenantId,
+                resolveStringCollection(principal.getPermissions(), userInfo.getPermissions())));
+        String resolvedRole = !roles.isEmpty() ? roles.get(0).toUpperCase(Locale.ROOT) : "USER";
 
-        // 从缓存的角色集合中取第一个作为主角色
-        String resolvedRole = "USER";
-        if (userInfo.getRoles() != null && !userInfo.getRoles().isEmpty()) {
-            resolvedRole = userInfo.getRoles().iterator().next().toUpperCase();
+        AuthUserProfileVO profile = new AuthUserProfileVO();
+        profile.setUserId(latestUser.getUserId());
+        profile.setUserName(latestUser.getUserName());
+        profile.setNickName(latestUser.getNickName());
+        profile.setEmail(latestUser.getEmail());
+        profile.setPhone(latestUser.getPhonenumber());
+        profile.setStatus(latestUser.getStatus());
+        profile.setCreateTime(latestUser.getCreateTime());
+        profile.setAvatar(avatar);
+        profile.setTenantId(tenantId);
+        profile.setDeptId(deptId);
+        if (deptId != null) {
+            profile.setDeptName(TenantBroker.applyWithoutTenant(
+                    ignored -> authSessionMapper.selectDeptNameById(deptId, tenantId)));
         }
-        user.setRole(resolvedRole);
+        if (activeTenant != null) {
+            profile.setTenantCode(activeTenant.getTenantCode());
+            profile.setTenantName(activeTenant.getTenantName());
+        } else {
+            profile.setTenantName(principal.getTenantName());
+        }
+        profile.setRole(resolvedRole);
+        profile.setForcePasswordChange(forcePasswordChange);
 
-        Map<String, Object> data = new HashMap<>();
-        data.put("user", user);
-        data.put("roles", resolveStringCollection(userMap.get("roles"), userInfo.getRoles()));
-        data.put("permissions", currentPermissions.internalPermissions(userId, tenantId,
-                resolveStringCollection(userMap.get("permissions"), userInfo.getPermissions())));
-        data.put("forcePasswordChange", forcePasswordChange);
+        AuthCookieSupport.addAuthCookies(request, response, rawToken, tokenService.getExpirationSeconds());
 
-        setAuthCookie(request, response, rawToken);
-
-        return R.ok(DynamicMapVO.from(data));
+        return R.ok(AuthInfoVO.builder()
+                .user(profile)
+                .roles(roles)
+                .permissions(permissions)
+                .forcePasswordChange(forcePasswordChange)
+                .build());
     }
 
     @PutMapping("/profile")
     @SaCheckPermission("system:user:profile:edit")
-    public R<?> updateProfile(@RequestBody ProfileUpdateDTO dto, HttpServletRequest request) {
-        Map<String, Object> userMap = requireLoginUser(request);
-        Long userId = requireUserId(userMap);
+    public R<String> updateProfile(@RequestBody ProfileUpdateDTO dto, HttpServletRequest request) {
+        LoginSessionPrincipal principal = requireLoginUser(request);
+        Long userId = requireUserId(principal);
 
         String nickName = trimValue(dto.getNickName());
         if (!StringUtils.hasText(nickName)) {
@@ -459,25 +357,18 @@ public class AuthController {
         }
 
         SysUser existing = requireExistingUser(userId);
-
-        SysUser update = new SysUser();
-        update.setUserId(userId);
-        update.setNickName(nickName);
-        update.setEmail(trimValue(dto.getEmail()));
         String phone = trimValue(dto.getPhonenumber());
-        update.setPhonenumber(StringUtils.hasText(phone) ? phone : trimValue(dto.getPhone()));
-
-        TenantBroker.applyWithoutTenant(ignored -> sysUserMapper.updateById(update));
+        String resolvedPhone = StringUtils.hasText(phone) ? phone : trimValue(dto.getPhone());
+        sysUserService.updateUserProfile(userId, nickName, trimValue(dto.getEmail()), resolvedPhone);
         sysUserService.evictUserInfoCache(existing.getUserName(), existing.getTenantId());
-
         return R.ok("保存成功");
     }
 
     @PutMapping("/profile/password")
     @SaCheckPermission("system:user:profile:password")
-    public R<?> changeProfilePassword(@RequestBody ChangePasswordDTO dto, HttpServletRequest request) {
-        Map<String, Object> userMap = requireLoginUser(request);
-        Long userId = requireUserId(userMap);
+    public R<String> changeProfilePassword(@RequestBody ChangePasswordDTO dto, HttpServletRequest request) {
+        LoginSessionPrincipal principal = requireLoginUser(request);
+        Long userId = requireUserId(principal);
 
         String oldPassword = trimValue(dto.getOldPassword());
         String newPassword = trimValue(dto.getNewPassword());
@@ -489,127 +380,158 @@ public class AuthController {
         }
 
         SysUser existing = requireExistingUser(userId);
-
         if (!passwordService.matchesPassword(oldPassword, existing.getPassword())) {
             throw new ServiceException("当前密码错误", ErrorCodeConstants.BAD_REQUEST);
         }
         passwordPolicyService.validateOrThrow(newPassword, existing);
-
-        SysUser update = new SysUser();
-        update.setUserId(userId);
-        update.setPassword(passwordService.encodePassword(newPassword));
-        update.setPwdResetRequired(ForcePasswordChangeService.NOT_REQUIRED);
-
-        TenantBroker.applyWithoutTenant(ignored -> sysUserMapper.updateById(update));
+        sysUserService.changePasswordDirect(userId, passwordService.encodePassword(newPassword),
+                ForcePasswordChangeService.NOT_REQUIRED);
         sysUserService.evictUserInfoCache(existing.getUserName(), existing.getTenantId());
-
         return R.ok("密码修改成功");
     }
 
     @GetMapping("/profile/totp/status")
     @SaCheckPermission("system:user:profile:password")
     public R<TotpStatusVO> getTotpStatus(HttpServletRequest request) {
-        Map<String, Object> userMap = requireLoginUser(request);
-        SysUser user = requireExistingUser(requireUserId(userMap));
+        LoginSessionPrincipal principal = requireLoginUser(request);
+        SysUser user = requireExistingUser(requireUserId(principal));
         return R.ok(totpService.getStatus(user.getUserId(), user.getTenantId()));
     }
 
     @PostMapping("/profile/totp/setup")
+    @RepeatSubmit.Disabled
     @SaCheckPermission("system:user:profile:password")
     @RateLimiter(key = "auth:profile:totp:setup", time = 60, count = 5, limitType = LimitType.USER)
     public R<TotpSetupVO> setupTotp(@RequestBody @Validated TotpSetupDTO dto, HttpServletRequest request) {
-        Map<String, Object> userMap = requireLoginUser(request);
-        SysUser user = requireExistingUser(requireUserId(userMap));
+        LoginSessionPrincipal principal = requireLoginUser(request);
+        SysUser user = requireExistingUser(requireUserId(principal));
         verifyCurrentPassword(user, dto.getPassword());
         return R.ok(totpService.beginSetup(user));
     }
 
     @PostMapping("/profile/totp/enable")
+    @RepeatSubmit.Disabled
     @SaCheckPermission("system:user:profile:password")
     @RateLimiter(key = "auth:profile:totp:enable", time = 60, count = 10, limitType = LimitType.USER)
     public R<TotpStatusVO> enableTotp(@RequestBody @Validated TotpEnableDTO dto, HttpServletRequest request) {
-        Map<String, Object> userMap = requireLoginUser(request);
-        SysUser user = requireExistingUser(requireUserId(userMap));
+        LoginSessionPrincipal principal = requireLoginUser(request);
+        SysUser user = requireExistingUser(requireUserId(principal));
         verifyCurrentPassword(user, dto.getPassword());
         LocalDateTime enabledAt = totpService.enable(user, dto.getCode());
         return R.ok(new TotpStatusVO(true, true, enabledAt));
     }
 
     @PostMapping("/profile/totp/disable")
+    @RepeatSubmit.Disabled
     @SaCheckPermission("system:user:profile:password")
     @RateLimiter(key = "auth:profile:totp:disable", time = 60, count = 5, limitType = LimitType.USER)
     public R<TotpStatusVO> disableTotp(@RequestBody @Validated TotpDisableDTO dto, HttpServletRequest request) {
-        Map<String, Object> userMap = requireLoginUser(request);
-        SysUser user = requireExistingUser(requireUserId(userMap));
+        LoginSessionPrincipal principal = requireLoginUser(request);
+        SysUser user = requireExistingUser(requireUserId(principal));
         verifyCurrentPassword(user, dto.getPassword());
         totpService.disable(user);
         return R.ok(new TotpStatusVO(true, false, null));
     }
 
-    /**
-     * 获取路由信息（菜单树）- 通过 Spring Cache 自动缓存
-     */
     @GetMapping("/getRouters")
     @SaCheckPermission("system:auth:router")
-    public R<?> getRouters(HttpServletRequest request) {
-        Map<String, Object> userMap = requireLoginUser(request);
-        Long userId = requireUserId(userMap);
-
+    public R<List<AuthMenuNodeVO>> getRouters(HttpServletRequest request) {
+        LoginSessionPrincipal principal = requireLoginUser(request);
+        Long userId = requireUserId(principal);
         List<SysMenu> menus = TenantBroker.applyWithoutTenant(ignored ->
-                sysMenuService.selectMenuTreeByUserId(userId)
-        );
-        return R.ok(menus);
+                sysMenuService.selectMenuTreeByUserId(userId));
+        return R.ok(convertMenuTree(menus));
     }
 
-    /**
-     * 退出登录
-     * 清除 Token 和用户相关的所有缓存
-     */
     @PostMapping("/logout")
     @RepeatSubmit.Disabled
     @SaCheckPermission("system:auth:logout")
     @RateLimiter(key = "auth:logout", time = 60, count = 30, limitType = LimitType.IP)
-    public R<?> logout(HttpServletRequest request, HttpServletResponse response) {
+    public R<String> logout(HttpServletRequest request, HttpServletResponse response) {
+        authSessionService.logout(request, response);
+        return R.ok("退出成功");
+    }
+
+    @PostMapping("/switchTenant")
+    @RepeatSubmit.Disabled
+    @SaCheckPermission("system:tenant:switch")
+    @RateLimiter(key = "auth:switch-tenant", time = 60, count = 20, limitType = LimitType.USER)
+    public R<SwitchTenantVO> switchTenant(@RequestBody SwitchTenantDTO dto, HttpServletRequest request, HttpServletResponse response) {
         String rawToken = resolveRawToken(request);
-
-        Map<String, Object> userMap = tokenService.verifyToken(rawToken);
-        if (userMap != null) {
-            String username = (String) userMap.get("username");
-            Long userId = toLong(userMap.get("userId"));
-            Long tenantId = toLong(userMap.get("tenantId"));
-
-            if (username != null) {
-                if (tenantId != null) {
-                    sysUserService.evictUserInfoCache(username, tenantId);
-                } else {
-                    sysUserService.evictUserInfoCache(username);
-                }
-            }
-
-            if (userId != null) {
-                sysMenuService.evictUserMenuCache(userId);
-                userDataScopeService.clear(tenantId, userId);
-            }
+        LoginSessionPrincipal principal = requireTenantSwitchUser(request);
+        Long targetTenantId = dto.getTenantId();
+        if (targetTenantId == null) {
+            throw new ServiceException("租户ID不能为空", ErrorCodeConstants.BAD_REQUEST);
         }
+        SysTenant targetTenant = resolveTenantById(targetTenantId);
+        String tenantError = validateTenantAvailable(targetTenant, false);
+        if (tenantError != null) {
+            throw new ServiceException(tenantError, ErrorCodeConstants.BAD_REQUEST);
+        }
+
+        principal.setTenantId(targetTenant.getTenantId());
+        principal.setTenantCode(targetTenant.getTenantCode());
+        principal.setTenantName(targetTenant.getTenantName());
+        principal.setDataScope(0);
+        principal.setDsDeptIds(new ArrayList<>());
+        principal.setDeptId(null);
+        principal.setDeptName(null);
 
         if (StringUtils.hasText(rawToken)) {
             tokenService.deleteToken(rawToken);
         }
+        String newToken = tokenService.createToken(principal);
+        AuthCookieSupport.addAuthCookies(request, response, newToken, tokenService.getExpirationSeconds());
 
-        clearAuthCookie(request, response);
-
-        return R.ok("退出成功");
+        return R.ok(SwitchTenantVO.builder()
+                .token(newToken)
+                .tenantId(targetTenant.getTenantId())
+                .tenantCode(targetTenant.getTenantCode())
+                .message("租户切换成功")
+                .build());
     }
 
-    private R<DynamicMapVO> completeLogin(
-            SysUser user,
-            SysTenant tenant,
-            String legalReleaseCode,
-            HttpServletRequest request,
-            HttpServletResponse response,
-            long startAt
-    ) {
-        return loginCompletionService.completeLogin(user, tenant, legalReleaseCode, request, response, startAt);
+    @GetMapping("/tenant/switch-options")
+    @SaCheckPermission("system:tenant:switch")
+    @RateLimiter(key = "auth:tenant-switch-options", time = 60, count = 60, limitType = LimitType.USER)
+    public R<PageResult<AuthTenantOptionVO>> tenantSwitchOptions(
+            @RequestParam(defaultValue = "1") int pageNum,
+            @RequestParam(defaultValue = "20") int pageSize,
+            @RequestParam(defaultValue = "") String keyword,
+            HttpServletRequest request) {
+        requireTenantSwitchUser(request);
+        String search = keyword == null ? "" : keyword.trim();
+        if (pageNum < 1 || pageNum > 1000000 || pageSize < 1 || pageSize > 50 || search.length() > 50) {
+            throw new ServiceException("租户查询参数无效", ErrorCodeConstants.BAD_REQUEST);
+        }
+        Page<AuthTenantOptionVO> page = TenantBroker.applyWithoutTenant(ignored ->
+                authSessionMapper.selectSwitchTenantPage(new Page<>(pageNum, pageSize), LocalDateTime.now(), search));
+        return R.ok(PageResult.of(page.getRecords(), page.getTotal(), (int) page.getCurrent(), (int) page.getSize()));
+    }
+
+    private List<AuthMenuNodeVO> convertMenuTree(List<SysMenu> entities) {
+        if (entities == null || entities.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<AuthMenuNodeVO> nodes = new ArrayList<>(entities.size());
+        for (SysMenu entity : entities) {
+            AuthMenuNodeVO node = new AuthMenuNodeVO();
+            node.setMenuId(entity.getMenuId());
+            node.setParentId(entity.getParentId());
+            node.setMenuName(entity.getMenuName());
+            node.setOrderNum(entity.getOrderNum());
+            node.setPath(entity.getPath());
+            node.setComponent(entity.getComponent());
+            node.setQuery(entity.getQuery());
+            node.setMenuType(entity.getMenuType());
+            node.setVisible(entity.getVisible());
+            node.setStatus(entity.getStatus());
+            node.setPerms(entity.getPerms());
+            node.setIcon(entity.getIcon());
+            node.setChildren(convertMenuTree(entity.getChildren()));
+            nodes.add(node);
+        }
+        return nodes;
     }
 
     private void verifyCurrentPassword(SysUser user, String password) {
@@ -629,24 +551,20 @@ public class AuthController {
         return username.isEmpty() ? "" : username.substring(0, 1) + "***";
     }
 
-    private Map<String, Object> resolveLoginUser(HttpServletRequest request) {
-        return tokenService.verifyToken(resolveRawToken(request));
-    }
-
-    private Map<String, Object> requireLoginUser(HttpServletRequest request) {
+    private LoginSessionPrincipal requireLoginUser(HttpServletRequest request) {
         return requireLoginUser(resolveRawToken(request));
     }
 
-    private Map<String, Object> requireLoginUser(String rawToken) {
-        Map<String, Object> userMap = tokenService.verifyToken(rawToken);
-        if (userMap == null) {
+    private LoginSessionPrincipal requireLoginUser(String rawToken) {
+        LoginSessionPrincipal principal = tokenService.verifyToken(rawToken);
+        if (principal == null) {
             throw new ServiceException("Token已过期或无效", ErrorCodeConstants.UNAUTHORIZED);
         }
-        return userMap;
+        return principal;
     }
 
-    private Long requireUserId(Map<String, Object> userMap) {
-        Long userId = toLong(userMap.get("userId"));
+    private Long requireUserId(LoginSessionPrincipal principal) {
+        Long userId = principal.getUserId();
         if (userId == null) {
             throw new ServiceException("登录用户信息异常", ErrorCodeConstants.UNAUTHORIZED);
         }
@@ -654,7 +572,7 @@ public class AuthController {
     }
 
     private SysUser requireExistingUser(Long userId) {
-        SysUser existing = TenantBroker.applyWithoutTenant(ignored -> sysUserMapper.selectById(userId));
+        SysUser existing = TenantBroker.applyWithoutTenant(ignored -> authSessionMapper.selectUserById(userId));
         if (existing == null) {
             throw new ServiceException("用户不存在", ErrorCodeConstants.NOT_FOUND);
         }
@@ -663,31 +581,6 @@ public class AuthController {
 
     private String resolveRawToken(HttpServletRequest request) {
         return AuthCookieSupport.resolveRawToken(request);
-    }
-
-    private void setAuthCookie(HttpServletRequest request, HttpServletResponse response, String token) {
-        AuthCookieSupport.addAuthCookies(request, response, token, tokenService.getExpirationSeconds());
-    }
-
-    private void clearAuthCookie(HttpServletRequest request, HttpServletResponse response) {
-        AuthCookieSupport.clearAuthCookies(request, response);
-    }
-
-    private Long toLong(Object value) {
-        if (value instanceof Long longValue) {
-            return longValue;
-        }
-        if (value instanceof Number number) {
-            return number.longValue();
-        }
-        if (value == null) {
-            return null;
-        }
-        try {
-            return Long.parseLong(String.valueOf(value));
-        } catch (NumberFormatException e) {
-            return null;
-        }
     }
 
     private String trimValue(Object value) {
@@ -699,20 +592,14 @@ public class AuthController {
         if (!StringUtils.hasText(normalizedCode)) {
             return null;
         }
-
-        return TenantBroker.applyWithoutTenant(ignored ->
-                sysTenantMapper.selectPage(new Page<>(1, 1, false),
-                        new LambdaQueryWrapper<SysTenant>()
-                                .eq(SysTenant::getTenantCode, normalizedCode))
-                        .getRecords().stream().findFirst().orElse(null)
-        );
+        return TenantBroker.applyWithoutTenant(ignored -> authSessionMapper.selectTenantByCode(normalizedCode));
     }
 
     private SysTenant resolveTenantById(Long tenantId) {
         if (tenantId == null) {
             return null;
         }
-        return TenantBroker.applyWithoutTenant(ignored -> sysTenantMapper.selectById(tenantId));
+        return TenantBroker.applyWithoutTenant(ignored -> authSessionMapper.selectTenantById(tenantId));
     }
 
     private String validateTenantAvailable(SysTenant tenant, boolean checkUserLimit) {
@@ -764,174 +651,58 @@ public class AuthController {
         return null;
     }
 
-    private Long resolveTenantId(Map<String, Object> userMap, SysUser cachedUser) {
-        Long tenantId = toLong(userMap.get("tenantId"));
-        return tenantId != null ? tenantId : cachedUser.getTenantId();
-    }
-
-    private Long resolveDeptId(Map<String, Object> userMap, SysUser cachedUser) {
-        if (userMap.containsKey("deptId")) {
-            return toLong(userMap.get("deptId"));
+    private Long resolveDeptId(LoginSessionPrincipal principal, SysUser cachedUser) {
+        if (principal.getDeptId() != null) {
+            return principal.getDeptId();
         }
-        return Objects.equals(toLong(userMap.get("tenantId")), cachedUser.getTenantId())
+        return Objects.equals(principal.getTenantId(), cachedUser.getTenantId())
                 ? cachedUser.getDeptId() : null;
     }
 
-    private String resolveTenantName(Map<String, Object> userMap, Long tenantId) {
-        Object tenantName = userMap.get("tenantName");
-        if (tenantName != null && StringUtils.hasText(String.valueOf(tenantName))) {
-            return String.valueOf(tenantName);
-        }
-        return resolveTenantName(tenantId);
-    }
-
-    private String resolveTenantName(Long tenantId) {
-        if (tenantId == null) {
-            return null;
-        }
-
-        SysTenant tenant = TenantBroker.applyWithoutTenant(ignored -> sysTenantMapper.selectById(tenantId));
-        return tenant != null ? tenant.getTenantName() : null;
-    }
-
-    private Collection<String> resolveStringCollection(Object tokenValue, Collection<String> fallback) {
-        if (tokenValue instanceof Collection<?> collection) {
+    private Collection<String> resolveStringCollection(Collection<String> tokenValue, Collection<String> fallback) {
+        if (tokenValue != null && !tokenValue.isEmpty()) {
             List<String> values = new ArrayList<>();
-            for (Object item : collection) {
-                if (item != null && StringUtils.hasText(String.valueOf(item))) {
-                    values.add(String.valueOf(item));
+            for (String item : tokenValue) {
+                if (StringUtils.hasText(item)) {
+                    values.add(item);
                 }
             }
             if (!values.isEmpty()) {
                 return values;
             }
         }
-        return fallback;
+        return fallback == null ? Collections.emptyList() : fallback;
     }
 
-    private String getClientIp(HttpServletRequest request) {
-        return IpUtils.getIpAddr(request);
-    }
-
-    /**
-     * 租户切换接口（仅超级管理员可用）
-     * 允许超级管理员切换到指定租户，以便查看和管理该租户的数据
-     */
-    @PostMapping("/switchTenant")
-    @RepeatSubmit.Disabled
-    @SaCheckPermission("system:tenant:switch")
-    @RateLimiter(key = "auth:switch-tenant", time = 60, count = 20, limitType = LimitType.USER)
-    public R<DynamicMapVO> switchTenant(@RequestBody SwitchTenantDTO dto, HttpServletRequest request, HttpServletResponse response) {
-        String rawToken = resolveRawToken(request);
-        Map<String, Object> userMap = requireTenantSwitchUser(request);
-
-        Long targetTenantId = dto.getTenantId();
-        if (targetTenantId == null) {
-            throw new ServiceException("租户ID不能为空", ErrorCodeConstants.BAD_REQUEST);
+    private LoginSessionPrincipal requireTenantSwitchUser(HttpServletRequest request) {
+        LoginSessionPrincipal principal = requireLoginUser(request);
+        Long userId = requireUserId(principal);
+        if (!hasAdminRole(principal.getRoleKeys())) {
+            throw new ServiceException("只有超级管理员才能切换租户", ErrorCodeConstants.FORBIDDEN);
         }
-
-        SysTenant targetTenant = resolveTenantById(targetTenantId);
-        String tenantError = validateTenantAvailable(targetTenant, false);
-        if (tenantError != null) {
-            throw new ServiceException(tenantError, ErrorCodeConstants.BAD_REQUEST);
-        }
-
-        userMap.put("tenantId", targetTenant.getTenantId());
-        userMap.put("tenantCode", targetTenant.getTenantCode());
-        userMap.put("tenantName", targetTenant.getTenantName());
-        userMap.put("dsType", 0);
-        userMap.put("dsDeptIds", List.of());
-        userMap.put("deptId", null);
-        userMap.put("deptName", null);
-
-        if (StringUtils.hasText(rawToken)) {
-            tokenService.deleteToken(rawToken);
-        }
-
-        String newToken = tokenService.createToken(userMap);
-
-        setAuthCookie(request, response, newToken);
-
-        Map<String, Object> result = new HashMap<>();
-        result.put("token", newToken);
-        result.put("tenantId", targetTenant.getTenantId());
-        result.put("tenantCode", targetTenant.getTenantCode());
-        result.put("message", "租户切换成功");
-
-        return R.ok(DynamicMapVO.from(result));
-    }
-
-    @GetMapping("/tenant/switch-options")
-    @SaCheckPermission("system:tenant:switch")
-    @RateLimiter(key = "auth:tenant-switch-options", time = 60, count = 60, limitType = LimitType.USER)
-    public R<SwitchTenantPage> tenantSwitchOptions(@RequestParam(defaultValue = "1") long current,
-            @RequestParam(defaultValue = "20") long size, @RequestParam(defaultValue = "") String keyword,
-            HttpServletRequest request) {
-        requireTenantSwitchUser(request);
-        String search = keyword == null ? "" : keyword.trim();
-        if (current < 1 || current > 1000000 || size < 1 || size > 50 || search.length() > 50) {
-            throw new ServiceException("租户查询参数无效", ErrorCodeConstants.BAD_REQUEST);
-        }
-        com.baomidou.mybatisplus.extension.plugins.pagination.Page<SysTenant> page = TenantBroker.applyWithoutTenant(ignored ->
-                sysTenantService.page(new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(current, size),
-                        new LambdaQueryWrapper<SysTenant>().select(SysTenant::getTenantId, SysTenant::getTenantCode, SysTenant::getTenantName)
-                                .eq(SysTenant::getDeleted, 0).eq(SysTenant::getStatus, "0")
-                                .and(filter -> filter.isNull(SysTenant::getExpireTime).or().gt(SysTenant::getExpireTime, LocalDateTime.now()))
-                                .and(!search.isEmpty(), filter -> filter.like(SysTenant::getTenantName, search).or().like(SysTenant::getTenantCode, search))
-                                .orderByAsc(SysTenant::getTenantName).orderByAsc(SysTenant::getTenantId)));
-        return R.ok(new SwitchTenantPage(page.getRecords().stream()
-                .map(tenant -> new SwitchTenantOption(tenant.getTenantId(), tenant.getTenantCode(), tenant.getTenantName())).toList(),
-                page.getTotal(), page.getCurrent(), page.getSize()));
-    }
-
-    private Map<String, Object> requireTenantSwitchUser(HttpServletRequest request) {
-        Map<String, Object> userMap = requireLoginUser(request);
-        Long userId = requireUserId(userMap);
-        if (!hasAdminRole(userMap.get("roles"))) throw new ServiceException("只有超级管理员才能切换租户", ErrorCodeConstants.FORBIDDEN);
-        SysUser account = TenantBroker.applyWithoutTenant(ignored -> sysUserMapper.selectById(userId));
+        SysUser account = TenantBroker.applyWithoutTenant(ignored -> authSessionMapper.selectUserById(userId));
         if (account == null || !Objects.equals(userId, account.getUserId()) || account.getTenantId() == null
                 || !"0".equals(account.getStatus()) || !Integer.valueOf(0).equals(account.getDeleted())) {
             throw new ServiceException("用户信息不存在", ErrorCodeConstants.UNAUTHORIZED);
         }
-        UserInfo current = TenantBroker.applyAs(account.getTenantId(), tenantId -> sysUserService.findUserInfo(account.getUserName(), tenantId));
+        UserInfo current = TenantBroker.applyAs(account.getTenantId(),
+                tenantId -> sysUserService.findUserInfo(account.getUserName(), tenantId));
         if (current == null || current.getSysUser() == null || !Objects.equals(current.getSysUser().getUserId(), userId)
                 || !Objects.equals(current.getSysUser().getTenantId(), account.getTenantId()) || !hasAdminRole(current.getRoles())) {
             throw new ServiceException("当前账号已无租户切换资格", ErrorCodeConstants.FORBIDDEN);
         }
-        return new HashMap<>(userMap);
+        return principal.copy();
     }
 
-    public record SwitchTenantOption(Long tenantId, String tenantCode, String tenantName) { }
-    public record SwitchTenantPage(List<SwitchTenantOption> records, long total, long current, long size) { }
-
-    private boolean hasAdminRole(Object rolesObj) {
-        if (rolesObj instanceof Collection<?> roles) {
-            for (Object role : roles) {
-                if (role != null && "ADMIN".equalsIgnoreCase(String.valueOf(role))) {
-                    return true;
-                }
-            }
+    private boolean hasAdminRole(Collection<String> roles) {
+        if (roles == null) {
             return false;
         }
-        return rolesObj != null && "ADMIN".equalsIgnoreCase(String.valueOf(rolesObj));
+        for (String role : roles) {
+            if (role != null && "ADMIN".equalsIgnoreCase(role)) {
+                return true;
+            }
+        }
+        return false;
     }
-
-    public static class TenantOption {
-        private final String tenantCode;
-        private final String tenantName;
-
-        private TenantOption(String tenantCode, String tenantName) {
-            this.tenantCode = tenantCode;
-            this.tenantName = tenantName;
-        }
-
-        public String getTenantCode() {
-            return tenantCode;
-        }
-
-        public String getTenantName() {
-            return tenantName;
-        }
-    }
-
 }

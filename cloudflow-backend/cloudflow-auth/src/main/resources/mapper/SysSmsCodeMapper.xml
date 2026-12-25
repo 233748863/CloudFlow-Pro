@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.auth.mapper.SysSmsCodeMapper">
+
+    <sql id="Base_Column_List">
+        code_id, tenant_id, phone, code_hash, biz_scene, expire_time,
+        used_flag, used_time, send_ip, verify_fail_count, create_time
+    </sql>
+
+    <select id="countSentSince" resultType="long">
+        SELECT COUNT(1)
+        FROM sys_sms_code
+        WHERE tenant_id = #{tenantId}
+          AND phone = #{phone}
+          AND biz_scene = #{bizScene}
+          AND create_time &gt;= #{since}
+    </select>
+
+    <select id="selectActiveCodes" resultType="com.cloudflow.auth.domain.SysSmsCode">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_sms_code
+        WHERE tenant_id = #{tenantId}
+          AND phone = #{phone}
+          AND biz_scene = #{bizScene}
+          AND used_flag = 0
+          AND expire_time &gt; #{now}
+        ORDER BY create_time DESC
+    </select>
+
+</mapper>

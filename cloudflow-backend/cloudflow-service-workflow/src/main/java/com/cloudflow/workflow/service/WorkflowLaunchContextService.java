@@ -53,7 +53,7 @@ public class WorkflowLaunchContextService {
         if (StringUtils.hasText(definition.getFormId())) {
             form = draftMapper.lockForm(tenantId, definition.getFormId());
             if (form == null || "ARCHIVED".equals(form.getStatus())) throw unavailable();
-            JsonNode root = json.tree(form.getFieldsJson());
+            JsonNode root = json.tree(form.getFormSchema());
             JsonNode fields = root != null && root.isArray() ? root : root == null ? null : root.get("fields");
             if (fields == null || !fields.isArray()) throw new WorkflowException("FORM_INVALID_DEFINITION", "表单字段配置必须是数组");
             formDefinition = new LinkedHashMap<>();

@@ -1,9 +1,44 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.workflow.mapper.WfTaskDelegationMapper">
+
+    <sql id="Base_Column_List">
+        delegation_id, tenant_id, task_id, instance_id, delegation_type, agent_mode, setting_id,
+        from_user_id, from_user_name, to_user_id, to_user_name, reason, status,
+        start_time, end_time, version, create_time
+    </sql>
+
     <select id="selectForUpdate" resultType="com.cloudflow.workflow.domain.WfTaskDelegation">
-        SELECT * FROM wf_task_delegation
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_task_delegation
         WHERE tenant_id = #{tenantId} AND delegation_id = #{delegationId}
         FOR UPDATE
     </select>
+
+    <update id="finishActiveSettingRelations">
+        UPDATE wf_task_delegation
+        SET status = #{status}
+        WHERE tenant_id = #{tenantId}
+          AND task_id = #{taskId}
+          AND setting_id IS NOT NULL
+          AND status = 'ACTIVE'
+    </update>
+
+    <update id="cancelActiveByTaskId">
+        UPDATE wf_task_delegation
+        SET status = 'CANCELLED',
+            end_time = #{endTime}
+        WHERE task_id = #{taskId}
+          AND status = 'ACTIVE'
+    </update>
+
+    <update id="cancelActiveByInstance">
+        UPDATE wf_task_delegation
+        SET status = 'CANCELLED',
+            end_time = #{endTime}
+        WHERE tenant_id = #{tenantId}
+          AND instance_id = #{instanceId}
+          AND status = 'ACTIVE'
+    </update>
+
 </mapper>

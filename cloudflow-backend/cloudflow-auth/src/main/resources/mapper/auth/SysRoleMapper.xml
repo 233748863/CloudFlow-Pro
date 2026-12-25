@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.auth.mapper.SysRoleMapper">
+
+    <sql id="Base_Column_List">
+        role_id, tenant_id, role_name, role_key, role_sort, status, ds_type, ds_scope,
+        create_by, update_by, create_time, update_time, deleted, version
+    </sql>
+
+    <select id="selectRolePage" resultType="com.cloudflow.auth.domain.vo.SysRoleVO">
+        SELECT role_id AS roleId,
+               tenant_id AS tenantId,
+               role_name AS roleName,
+               role_key AS roleKey,
+               role_sort AS roleSort,
+               status AS status,
+               ds_type AS dsType,
+               ds_scope AS dsScope,
+               create_by AS createBy,
+               update_by AS updateBy,
+               create_time AS createTime,
+               update_time AS updateTime,
+               version AS version
+        FROM sys_role
+        WHERE deleted = 0
+        <if test="roleName != null and roleName != ''">
+            AND role_name LIKE CONCAT('%', #{roleName}, '%')
+        </if>
+        <if test="roleKey != null and roleKey != ''">
+            AND role_key LIKE CONCAT('%', #{roleKey}, '%')
+        </if>
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+        ORDER BY role_sort ASC, role_id ASC
+    </select>
+
+    <select id="selectRoleListByFilter" resultType="com.cloudflow.auth.domain.SysRole">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_role
+        WHERE deleted = 0
+        <if test="roleName != null and roleName != ''">
+            AND role_name LIKE CONCAT('%', #{roleName}, '%')
+        </if>
+        <if test="roleKey != null and roleKey != ''">
+            AND role_key LIKE CONCAT('%', #{roleKey}, '%')
+        </if>
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+        ORDER BY role_sort ASC, role_id ASC
+    </select>
+
+    <select id="selectActiveRoleOptions" resultType="com.cloudflow.auth.domain.dto.RoleOptionDTO">
+        SELECT role_id AS roleId,
+               role_name AS roleName,
+               role_key AS roleKey
+        FROM sys_role
+        WHERE deleted = 0
+          AND status = '0'
+        ORDER BY role_sort ASC, role_id ASC
+    </select>
+
+</mapper>

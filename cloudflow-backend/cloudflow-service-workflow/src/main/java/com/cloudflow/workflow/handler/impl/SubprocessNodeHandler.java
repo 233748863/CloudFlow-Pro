@@ -166,7 +166,7 @@ public class SubprocessNodeHandler implements INodeHandler {
             // 创建子流程实例
             WfProcessInstance subInstance = new WfProcessInstance();
             subInstance.setInstanceId(subInstanceId);
-            subInstance.setProcessDefId(subDef.getDefinitionId());
+            subInstance.setDefinitionId(subDef.getDefinitionId());
             subInstance.setFormVersion(subForm == null ? null : subForm.getVersion());
             subInstance.setProcessDefKey(subDef.getProcessKey());
             // businessKey: 数据库列 NOT NULL，使用 "SUB_" + 子实例ID 作为业务标识

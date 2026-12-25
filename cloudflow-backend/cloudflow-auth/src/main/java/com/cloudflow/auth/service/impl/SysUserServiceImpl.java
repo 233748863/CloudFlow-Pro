@@ -7,9 +7,14 @@ import com.cloudflow.auth.domain.SysRole;
 import com.cloudflow.auth.domain.SysUser;
 import com.cloudflow.auth.domain.SysUserRole;
 import com.cloudflow.auth.domain.SysUserPost;
+import com.cloudflow.auth.domain.dto.SysUserQueryDTO;
 import com.cloudflow.auth.domain.dto.UserInfo;
 import com.cloudflow.auth.domain.vo.SysUserOptionVO;
+import com.cloudflow.auth.domain.vo.SysUserVO;
 import com.cloudflow.auth.domain.vo.PasswordResetAuditSnapshot;
+import com.cloudflow.common.tenant.TenantBroker;
+import java.util.Arrays;
+import java.util.Objects;
 import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.auth.mapper.SysDeptMapper;
@@ -275,6 +280,124 @@ public class SysUserServiceImpl implements ISysUserService {
     }
 
     @Override
+    public PageResult<SysUserVO> selectUserPage(SysUserQueryDTO query, PageQuery pageQuery) {
+        Long tenantId = UserContext.getTenantId();
+        List<Long> deptIds = null;
+        if (query != null && query.getDeptId() != null && query.getDeptId() > 0L) {
+            deptIds = sysDeptMapper.selectSubtreeDeptIds(query.getDeptId(), tenantId);
+            if (deptIds == null || deptIds.isEmpty()) {
+                deptIds = List.of(query.getDeptId());
+            }
+        }
+        int pageNum = pageQuery != null ? pageQuery.getPageNum() : 1;
+        int pageSize = pageQuery != null ? pageQuery.getPageSize() : 20;
+        Page<SysUserVO> page = sysUserMapper.selectUserPage(
+                new Page<>(pageNum, pageSize),
+                tenantId,
+                deptIds,
+                query != null ? query.getKeyword() : null,
+                query != null ? query.getUserName() : null,
+                query != null ? query.getPhonenumber() : null,
+                query != null ? query.getStatus() : null);
+        List<SysUserVO> rows = page.getRecords();
+        hydrateUserRoles(rows);
+        return PageResult.of(rows, page.getTotal(), (int) page.getCurrent(), (int) page.getSize());
+    }
+
+    @Override
+    public SysUserVO selectUserDetailVO(Long userId) {
+        SysUser user = selectUserById(userId);
+        if (user == null) {
+            return null;
+        }
+        SysUserVO vo = toUserVO(user);
+        hydrateUserRoles(List.of(vo));
+        return vo;
+    }
+
+    @Override
+    public List<SysUserVO> selectUserVOByIds(List<Long> userIds) {
+        List<SysUser> users = selectUserByIds(userIds);
+        if (users == null || users.isEmpty()) {
+            return List.of();
+        }
+        List<SysUserVO> vos = users.stream().map(this::toUserVO).collect(Collectors.toList());
+        hydrateUserRoles(vos);
+        return vos;
+    }
+
+    @Override
+    public void updateUserProfile(Long userId, String nickName, String email, String phonenumber) {
+        TenantBroker.applyWithoutTenant(ignored -> sysUserMapper.updateUserProfileDirect(userId, nickName, email, phonenumber));
+    }
+
+    @Override
+    public void changePasswordDirect(Long userId, String encodedPassword, String pwdResetRequired) {
+        TenantBroker.applyWithoutTenant(ignored -> sysUserMapper.updatePasswordDirect(userId, encodedPassword, pwdResetRequired));
+    }
+
+    private void hydrateUserRoles(List<SysUserVO> rows) {
+        if (rows == null || rows.isEmpty()) {
+            return;
+        }
+        List<Long> userIds = rows.stream().map(SysUserVO::getUserId).filter(Objects::nonNull).toList();
+        if (userIds.isEmpty()) {
+            return;
+        }
+        List<SysUserRole> bindings = sysUserRoleMapper.selectList(new LambdaQueryWrapper<SysUserRole>()
+                .in(SysUserRole::getUserId, userIds));
+        Map<Long, Set<Long>> usersByRole = new HashMap<>();
+        for (SysUserRole binding : bindings) {
+            usersByRole.computeIfAbsent(binding.getRoleId(), ignored -> new HashSet<>()).add(binding.getUserId());
+        }
+        List<SysRole> allRoles = usersByRole.isEmpty() ? List.of() : sysRoleMapper.selectBatchIds(usersByRole.keySet());
+        Map<Long, List<SysRole>> rolesByUser = new HashMap<>();
+        for (SysRole role : allRoles) {
+            for (Long uid : usersByRole.getOrDefault(role.getRoleId(), Set.of())) {
+                rolesByUser.computeIfAbsent(uid, ignored -> new ArrayList<>()).add(role);
+            }
+        }
+        for (SysUserVO vo : rows) {
+            List<SysRole> roles = rolesByUser.getOrDefault(vo.getUserId(), List.of());
+            vo.setRoleIds(roles.stream().map(SysRole::getRoleId).toList());
+            vo.setRoleNames(roles.stream().map(SysRole::getRoleName).toList());
+            if (!roles.isEmpty()) {
+                vo.setRole(roles.get(0).getRoleName());
+            }
+        }
+    }
+
+    private SysUserVO toUserVO(SysUser user) {
+        SysUserVO vo = new SysUserVO();
+        vo.setUserId(user.getUserId());
+        vo.setDeptId(user.getDeptId());
+        vo.setDeptName(user.getDeptName());
+        vo.setUserName(user.getUserName());
+        vo.setNickName(user.getNickName());
+        vo.setEmail(user.getEmail());
+        vo.setPhonenumber(user.getPhonenumber());
+        vo.setSex(user.getSex());
+        vo.setAvatar(user.getAvatar());
+        vo.setStatus(user.getStatus());
+        vo.setVersion(user.getVersion());
+        vo.setPwdResetRequired(user.getPwdResetRequired());
+        vo.setLoginIp(user.getLoginIp());
+        vo.setLoginDate(user.getLoginDate());
+        vo.setTenantId(user.getTenantId());
+        vo.setCreateBy(user.getCreateBy());
+        vo.setCreateTime(user.getCreateTime());
+        vo.setRemark(user.getRemark());
+        vo.setRole(user.getRole());
+        if (user.getRoleIds() != null) {
+            vo.setRoleIds(Arrays.asList(user.getRoleIds()));
+        }
+        if (user.getPostIds() != null) {
+            vo.setPostIds(Arrays.asList(user.getPostIds()));
+        }
+        return vo;
+    }
+
+    @Override
     public SysUser selectUserById(Long userId) {
         LambdaQueryWrapper<SysUser> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(SysUser::getUserId, userId);
@@ -512,15 +635,7 @@ public class SysUserServiceImpl implements ISysUserService {
         if (user == null) {
             return null;
         }
-        LambdaQueryWrapper<OutboxEvent> eventQuery = new LambdaQueryWrapper<OutboxEvent>()
-                .select(OutboxEvent::getEventId)
-                .eq(OutboxEvent::getTenantId, user.getTenantId())
-                .eq(OutboxEvent::getAggregateType, "cloudflow-auth")
-                .eq(OutboxEvent::getAggregateId, userId)
-                .eq(OutboxEvent::getEventType, "PASSWORD_RESET_BY_ADMIN")
-                .orderByDesc(OutboxEvent::getId);
-        List<OutboxEvent> events = outboxEventMapper.selectPage(new Page<>(1, 1, false), eventQuery).getRecords();
-        String resetEventId = events.isEmpty() ? null : events.get(0).getEventId();
+        String resetEventId = sysUserMapper.selectLatestAdminPasswordResetEventId(user.getTenantId(), userId);
         return new PasswordResetAuditSnapshot(user.getUserId(), user.getTenantId(),
                 ForcePasswordChangeService.REQUIRED.equals(user.getPwdResetRequired()), resetEventId);
     }

@@ -1,6 +1,6 @@
 package com.cloudflow.workflow.service;
 
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.workflow.domain.WfProcessDefinition;
 import com.cloudflow.workflow.domain.WorkflowTemplate;
 import com.cloudflow.workflow.domain.dto.CreateFromTemplateRequest;
@@ -28,7 +28,7 @@ public interface ITemplateService {
      * @param pageSize 每页大小
      * @return 分页结果
      */
-    Page<TemplateDTO> listTemplates(String categoryId, List<String> tags, String keyword, String status, int pageNum, int pageSize);
+    PageResult<TemplateDTO> listTemplates(String categoryId, List<String> tags, String keyword, String status, int pageNum, int pageSize);
 
     /**
      * 根据ID获取模板详情

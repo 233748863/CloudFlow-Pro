@@ -1,7 +1,7 @@
 package com.cloudflow.auth.domain.dto;
 
-import com.cloudflow.auth.domain.SysCodegenColumn;
-import com.cloudflow.auth.domain.SysCodegenTable;
+import com.cloudflow.auth.domain.vo.SysCodegenColumnVO;
+import com.cloudflow.auth.domain.vo.SysCodegenTableVO;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
@@ -16,9 +16,9 @@ public class CodegenSaveDTO {
 
     @Valid
     @NotNull(message = "表配置不能为空")
-    private SysCodegenTable table;
+    private SysCodegenTableVO table;
 
     @Valid
     @NotNull(message = "字段配置不能为空")
-    private List<SysCodegenColumn> columns;
+    private List<SysCodegenColumnVO> columns;
 }

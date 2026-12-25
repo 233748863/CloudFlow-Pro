@@ -1,73 +1,66 @@
 package com.cloudflow.workflow.domain.vo;
 
+import com.cloudflow.workflow.domain.WfProcessInstance;
+import com.fasterxml.jackson.annotation.JsonFormat;
+import java.io.Serializable;
+import java.time.LocalDateTime;
 import lombok.Data;
 
-import java.time.LocalDateTime;
-import com.fasterxml.jackson.annotation.JsonFormat;
-
 /**
- * 流程实例VO
- *
- * @author CloudFlow Team
- * @since 2026-02-21
+ * 流程实例视图（强类型 VO，隔离 @TableName 实体）。
  */
 @Data
-public class ProcessInstanceVO {
+public class ProcessInstanceVO implements Serializable {
+    private static final long serialVersionUID = 1L;
 
-    /**
-     * 流程实例ID
-     */
     private String instanceId;
-
-    /**
-     * 流程定义ID
-     */
-    private String processDefId;
-
-    /**
-     * 流程定义Key
-     */
     private String processDefKey;
-
-    /**
-     * 流程定义名称
-     */
-    private String processDefName;
-
-    /**
-     * 业务键
-     */
+    private Integer formVersion;
+    private String definitionId;
     private String businessKey;
-
-    /**
-     * 发起人ID
-     */
+    private String title;
+    private Integer version;
     private Long startUserId;
-
-    /**
-     * 发起人姓名
-     */
     private String startUserName;
-
-    /**
-     * 开始时间
-     */
+    private String status;
+    private Integer starterLeft;
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime startTime;
-
-    /**
-     * 结束时间
-     */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime endTime;
+    private String formDataJson;
+    private String variables;
+    private String priority;
+    private String processNo;
+    private Long deptId;
+    private String parentInstanceId;
+    private String parentNodeKey;
 
-    /**
-     * 流程状态
-     */
-    private String status;
-
-    /**
-     * 当前节点
-     */
-    private String currentNode;
+    public static ProcessInstanceVO from(WfProcessInstance entity) {
+        if (entity == null) {
+            return null;
+        }
+        ProcessInstanceVO vo = new ProcessInstanceVO();
+        vo.setInstanceId(entity.getInstanceId());
+        vo.setProcessDefKey(entity.getProcessDefKey());
+        vo.setFormVersion(entity.getFormVersion());
+        vo.setDefinitionId(entity.getDefinitionId());
+        vo.setBusinessKey(entity.getBusinessKey());
+        vo.setTitle(entity.getTitle());
+        vo.setVersion(entity.getVersion());
+        vo.setStartUserId(entity.getStartUserId());
+        vo.setStartUserName(entity.getStartUserName());
+        vo.setStatus(entity.getStatus());
+        vo.setStarterLeft(entity.getStarterLeft());
+        vo.setStartTime(entity.getStartTime());
+        vo.setEndTime(entity.getEndTime());
+        vo.setFormDataJson(entity.getFormDataJson());
+        vo.setVariables(entity.getVariables());
+        vo.setPriority(entity.getPriority());
+        vo.setProcessNo(entity.getProcessNo());
+        vo.setDeptId(entity.getDeptId());
+        vo.setParentInstanceId(entity.getParentInstanceId());
+        vo.setParentNodeKey(entity.getParentNodeKey());
+        return vo;
+    }
 }

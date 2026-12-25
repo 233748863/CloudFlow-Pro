@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.auth.mapper.SysCodegenColumnMapper">
+
+    <sql id="Base_Column_List">
+        column_id, table_id, column_name, column_comment, column_type,
+        java_type, java_field, pk_flag, increment_flag, required_flag,
+        insert_flag, edit_flag, list_flag, query_flag, query_type,
+        html_type, dict_type, audit_field_flag, sort_no,
+        create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectByTableId" resultType="com.cloudflow.auth.domain.SysCodegenColumn">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_codegen_column
+        WHERE table_id = #{tableId}
+        ORDER BY sort_no ASC, column_id ASC
+    </select>
+
+    <delete id="deleteByTableId">
+        DELETE FROM sys_codegen_column
+        WHERE table_id = #{tableId}
+    </delete>
+
+</mapper>

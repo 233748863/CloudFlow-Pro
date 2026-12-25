@@ -70,4 +70,31 @@ public interface TaskMonitorMapper extends BaseMapper<TaskMonitor> {
             @Param("startTime") LocalDateTime startTime,
             @Param("endTime") LocalDateTime endTime
     );
+
+    int updateStatusByTask(@Param("tenantId") Long tenantId,
+                           @Param("taskId") String taskId,
+                           @Param("status") String status,
+                           @Param("action") String action,
+                           @Param("completeTime") LocalDateTime completeTime,
+                           @Param("clearCompleteTime") boolean clearCompleteTime,
+                           @Param("updateTime") LocalDateTime updateTime);
+
+    int cancelOpenByInstance(@Param("tenantId") Long tenantId,
+                             @Param("instanceId") String instanceId,
+                             @Param("action") String action,
+                             @Param("finishedAt") LocalDateTime finishedAt);
+
+    int reassignByVersion(@Param("tenantId") Long tenantId,
+                          @Param("id") Long id,
+                          @Param("expectedVersion") int expectedVersion,
+                          @Param("assigneeId") Long assigneeId,
+                          @Param("assigneeName") String assigneeName,
+                          @Param("action") String action,
+                          @Param("updateTime") LocalDateTime updateTime);
+
+    int releaseDisabledTaskMonitor(@Param("tenantId") Long tenantId,
+                                   @Param("id") Long id,
+                                   @Param("expectedVersion") int expectedVersion,
+                                   @Param("nextVersion") int nextVersion,
+                                   @Param("now") java.time.LocalDateTime now);
 }

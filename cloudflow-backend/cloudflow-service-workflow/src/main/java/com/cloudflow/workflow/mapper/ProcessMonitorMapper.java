@@ -82,10 +82,6 @@ public interface ProcessMonitorMapper extends BaseMapper<ProcessMonitor> {
     ProcessMonitor selectByInstanceIdWithDataScope(@Param("instanceId") String instanceId,
                                                    @Param("tenantId") Long tenantId,
                                                    @Param("dataScope") DataScope dataScope);
-
-    default ProcessMonitor selectByInstanceId(String instanceId) {
-        return selectByInstanceId(instanceId, null);
-    }
     
     /**
      * 查询正在运行的流程

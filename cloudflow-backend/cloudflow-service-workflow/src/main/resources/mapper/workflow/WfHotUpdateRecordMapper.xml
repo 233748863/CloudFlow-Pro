@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.workflow.mapper.WfHotUpdateRecordMapper">
+
+    <sql id="Base_Column_List">
+        id, process_key, from_version, to_version, migration_mode, total_instances, migrated_count, skipped_count, failed_count, executed_by, executed_at, details_json, tenant_id
+    </sql>
+
+</mapper>

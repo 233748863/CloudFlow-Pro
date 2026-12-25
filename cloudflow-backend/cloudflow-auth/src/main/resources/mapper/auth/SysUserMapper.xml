@@ -1,10 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.auth.mapper.SysUserMapper">
+
+    <sql id="Base_Column_List">
+        user_id, dept_id, user_name, nick_name, email, phonenumber, sex, avatar, password,
+        status, deleted, version, pwd_reset_required, login_ip, login_date, tenant_id,
+        create_by, create_time, remark
+    </sql>
+
     <update id="recordLogin">
         UPDATE sys_user SET login_ip = #{ip}, login_date = #{time}
         WHERE tenant_id = #{tenantId} AND user_id = #{userId} AND version = #{version} AND deleted = 0 AND status = '0'
     </update>
+
     <select id="selectUserOptions" resultType="com.cloudflow.auth.domain.vo.SysUserOptionVO">
         SELECT account.user_id AS userId, COALESCE(NULLIF(account.nick_name, ''), account.user_name) AS nickName,
                account.dept_id AS deptId, department.dept_name AS deptName
@@ -14,6 +22,56 @@
         WHERE account.tenant_id = #{tenantId} AND account.deleted = 0 AND account.status = '0'
         ORDER BY account.user_id
     </select>
+
+    <select id="selectUserPage" resultType="com.cloudflow.auth.domain.vo.SysUserVO">
+        SELECT u.user_id AS userId,
+               u.dept_id AS deptId,
+               d.dept_name AS deptName,
+               u.user_name AS userName,
+               u.nick_name AS nickName,
+               u.email AS email,
+               u.phonenumber AS phonenumber,
+               u.sex AS sex,
+               u.avatar AS avatar,
+               u.status AS status,
+               u.version AS version,
+               u.pwd_reset_required AS pwdResetRequired,
+               u.login_ip AS loginIp,
+               u.login_date AS loginDate,
+               u.tenant_id AS tenantId,
+               u.create_by AS createBy,
+               u.create_time AS createTime,
+               u.remark AS remark
+        FROM sys_user u
+        LEFT JOIN sys_dept d ON d.dept_id = u.dept_id AND d.tenant_id = u.tenant_id AND d.deleted = 0
+        WHERE u.deleted = 0
+        <if test="tenantId != null">
+            AND u.tenant_id = #{tenantId}
+        </if>
+        <if test="deptIds != null and deptIds.size() > 0">
+            AND u.dept_id IN
+            <foreach collection="deptIds" item="did" open="(" separator="," close=")">
+                #{did}
+            </foreach>
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND (u.user_name LIKE CONCAT('%', #{keyword}, '%')
+                 OR u.nick_name LIKE CONCAT('%', #{keyword}, '%')
+                 OR u.phonenumber LIKE CONCAT('%', #{keyword}, '%')
+                 OR u.email LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="userName != null and userName != ''">
+            AND u.user_name LIKE CONCAT('%', #{userName}, '%')
+        </if>
+        <if test="phonenumber != null and phonenumber != ''">
+            AND u.phonenumber LIKE CONCAT('%', #{phonenumber}, '%')
+        </if>
+        <if test="status != null and status != ''">
+            AND u.status = #{status}
+        </if>
+        ORDER BY u.user_id ASC
+    </select>
+
     <select id="selectHolidayReminderUserIds" resultType="java.lang.Long">
         SELECT account.user_id
         FROM sys_user account
@@ -28,5 +86,209 @@
           )
         ORDER BY account.user_id
         LIMIT #{limit}
+    </select>
+
+    <update id="updateUserProfileDirect">
+        UPDATE sys_user
+        SET nick_name = #{nickName},
+            email = #{email},
+            phonenumber = #{phonenumber}
+        WHERE user_id = #{userId}
+          AND deleted = 0
+    </update>
+
+    <update id="updatePasswordDirect">
+        UPDATE sys_user
+        SET password = #{password},
+            pwd_reset_required = #{pwdResetRequired}
+        WHERE user_id = #{userId}
+          AND deleted = 0
+    </update>
+    <select id="selectActiveByTenantAndId" resultType="com.cloudflow.auth.domain.SysUser">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_user
+        WHERE tenant_id = #{tenantId}
+          AND user_id = #{userId}
+          AND status = '0'
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectActiveByUsersOrDepts" resultType="com.cloudflow.auth.domain.SysUser">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_user
+        WHERE tenant_id = #{tenantId}
+          AND status = '0'
+          AND deleted = 0
+          AND (
+            <choose>
+                <when test="userIds != null and userIds.size() > 0 and deptIds != null and deptIds.size() > 0">
+                    user_id IN
+                    <foreach collection="userIds" item="uid" open="(" separator="," close=")">#{uid}</foreach>
+                    OR dept_id IN
+                    <foreach collection="deptIds" item="did" open="(" separator="," close=")">#{did}</foreach>
+                </when>
+                <when test="userIds != null and userIds.size() > 0">
+                    user_id IN
+                    <foreach collection="userIds" item="uid" open="(" separator="," close=")">#{uid}</foreach>
+                </when>
+                <otherwise>
+                    dept_id IN
+                    <foreach collection="deptIds" item="did" open="(" separator="," close=")">#{did}</foreach>
+                </otherwise>
+            </choose>
+          )
+    </select>
+
+    <select id="selectLatestAdminPasswordResetEventId" resultType="java.lang.String">
+        SELECT event_id
+        FROM outbox_event
+        WHERE tenant_id = #{tenantId}
+          AND aggregate_type = 'cloudflow-auth'
+          AND aggregate_id = #{userId}
+          AND event_type = 'PASSWORD_RESET_BY_ADMIN'
+        ORDER BY id DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectDirectoryUsers" resultType="com.cloudflow.auth.domain.vo.InnerDirectoryUserVO">
+        SELECT DISTINCT u.user_id AS userId,
+               u.tenant_id AS tenantId,
+               u.dept_id AS deptId,
+               d.dept_name AS deptName,
+               u.user_name AS userName,
+               u.nick_name AS nickName,
+               u.email AS email,
+               u.phonenumber AS phonenumber,
+               u.avatar AS avatar,
+               u.status AS status,
+               u.deleted AS deleted
+        FROM sys_user u
+        LEFT JOIN sys_dept d ON d.dept_id = u.dept_id AND d.tenant_id = u.tenant_id AND d.deleted = 0
+        WHERE u.deleted = 0
+        <if test="tenantId != null">
+            AND u.tenant_id = #{tenantId}
+        </if>
+        <if test="!includeInactive">
+            AND u.status = '0'
+        </if>
+        <if test="!includeAllTenantUsers">
+            AND (
+                1 = 0
+                <if test="userIds != null and userIds.size() > 0">
+                    OR u.user_id IN
+                    <foreach collection="userIds" item="uid" open="(" separator="," close=")">#{uid}</foreach>
+                </if>
+                <if test="userNames != null and userNames.size() > 0">
+                    OR u.user_name IN
+                    <foreach collection="userNames" item="uname" open="(" separator="," close=")">#{uname}</foreach>
+                    OR u.nick_name IN
+                    <foreach collection="userNames" item="uname" open="(" separator="," close=")">#{uname}</foreach>
+                </if>
+                <if test="deptIds != null and deptIds.size() > 0">
+                    OR u.dept_id IN
+                    <foreach collection="deptIds" item="did" open="(" separator="," close=")">#{did}</foreach>
+                </if>
+                <if test="(roleIds != null and roleIds.size() > 0) or (roleKeys != null and roleKeys.size() > 0) or (roleNames != null and roleNames.size() > 0)">
+                    OR EXISTS (
+                        SELECT 1
+                        FROM sys_user_role ur
+                        INNER JOIN sys_role r ON r.role_id = ur.role_id AND r.deleted = 0 AND r.status = '0'
+                        WHERE ur.user_id = u.user_id
+                        <if test="tenantId != null">
+                            AND r.tenant_id = #{tenantId}
+                        </if>
+                        AND (
+                            1 = 0
+                            <if test="roleIds != null and roleIds.size() > 0">
+                                OR r.role_id IN
+                                <foreach collection="roleIds" item="rid" open="(" separator="," close=")">#{rid}</foreach>
+                            </if>
+                            <if test="roleKeys != null and roleKeys.size() > 0">
+                                OR r.role_key IN
+                                <foreach collection="roleKeys" item="rkey" open="(" separator="," close=")">#{rkey}</foreach>
+                            </if>
+                            <if test="roleNames != null and roleNames.size() > 0">
+                                OR r.role_name IN
+                                <foreach collection="roleNames" item="rname" open="(" separator="," close=")">#{rname}</foreach>
+                            </if>
+                        )
+                    )
+                </if>
+            )
+        </if>
+        ORDER BY u.user_id ASC
+    </select>
+
+    <select id="selectDirectoryDepts" resultType="com.cloudflow.auth.domain.vo.InnerDirectoryDeptVO">
+        SELECT dept_id AS deptId,
+               tenant_id AS tenantId,
+               parent_id AS parentId,
+               ancestors AS ancestors,
+               dept_name AS deptName,
+               leader_user_id AS leaderUserId,
+               status AS status
+        FROM sys_dept
+        WHERE deleted = 0
+          AND status = '0'
+        <if test="tenantId != null">
+            AND tenant_id = #{tenantId}
+        </if>
+        <if test="!includeAll">
+            AND (
+                1 = 0
+                <if test="deptIds != null and deptIds.size() > 0">
+                    OR dept_id IN
+                    <foreach collection="deptIds" item="did" open="(" separator="," close=")">#{did}</foreach>
+                </if>
+                <if test="deptNames != null and deptNames.size() > 0">
+                    OR dept_name IN
+                    <foreach collection="deptNames" item="dname" open="(" separator="," close=")">#{dname}</foreach>
+                </if>
+            )
+        </if>
+        ORDER BY order_num ASC, dept_id ASC
+    </select>
+
+    <select id="selectDirectoryRoles" resultType="com.cloudflow.auth.domain.vo.InnerDirectoryRoleVO">
+        SELECT role_id AS roleId,
+               tenant_id AS tenantId,
+               role_name AS roleName,
+               role_key AS roleKey,
+               status AS status
+        FROM sys_role
+        WHERE deleted = 0
+          AND status = '0'
+        <if test="tenantId != null">
+            AND tenant_id = #{tenantId}
+        </if>
+        <if test="!includeAll">
+            AND (
+                1 = 0
+                <if test="roleIds != null and roleIds.size() > 0">
+                    OR role_id IN
+                    <foreach collection="roleIds" item="rid" open="(" separator="," close=")">#{rid}</foreach>
+                </if>
+                <if test="roleKeys != null and roleKeys.size() > 0">
+                    OR role_key IN
+                    <foreach collection="roleKeys" item="rkey" open="(" separator="," close=")">#{rkey}</foreach>
+                </if>
+                <if test="roleNames != null and roleNames.size() > 0">
+                    OR role_name IN
+                    <foreach collection="roleNames" item="rname" open="(" separator="," close=")">#{rname}</foreach>
+                </if>
+            )
+        </if>
+        ORDER BY role_sort ASC, role_id ASC
+    </select>
+
+    <select id="selectActiveRoleKeysByUserId" resultType="java.lang.String">
+        SELECT DISTINCT r.role_key
+        FROM sys_user_role ur
+        INNER JOIN sys_role r ON r.role_id = ur.role_id AND r.deleted = 0 AND r.status = '0'
+        WHERE ur.user_id = #{userId}
+        <if test="tenantId != null">
+            AND r.tenant_id = #{tenantId}
+        </if>
     </select>
 </mapper>

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.auth.mapper.SysDictChangeApprovalMapper">
+
+    <sql id="Base_Column_List">
+        approval_id, tenant_id, approval_no, dict_type, change_scope, action_type, risk_level,
+        target_ids, target_summary, payload_json, applicant_id, applicant_name, dept_id, dept_name,
+        instance_id, status, approval_comment, remark, create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectByDictTypeAndTenant" resultType="com.cloudflow.auth.domain.SysDictChangeApproval">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_dict_change_approval
+        <where>
+            <if test="dictType != null and dictType != ''">
+                AND dict_type = #{dictType}
+            </if>
+            <if test="tenantId != null">
+                AND tenant_id = #{tenantId}
+            </if>
+        </where>
+        ORDER BY create_time DESC, approval_id DESC
+    </select>
+
+    <update id="claimApprovalStatus">
+        UPDATE sys_dict_change_approval
+        SET status = #{nextStatus},
+            approval_comment = #{approvalComment},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE approval_id = #{approvalId}
+          AND tenant_id = #{tenantId}
+          AND instance_id = #{instanceId}
+          AND status = 'IN_PROGRESS'
+    </update>
+
+    <update id="finishClaimedApprovalStatus">
+        UPDATE sys_dict_change_approval
+        SET status = #{status},
+            approval_comment = #{approvalComment},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE approval_id = #{approvalId}
+          AND tenant_id = #{tenantId}
+          AND instance_id = #{instanceId}
+          AND status IN ('APPLYING', 'REJECTED')
+    </update>
+
+</mapper>

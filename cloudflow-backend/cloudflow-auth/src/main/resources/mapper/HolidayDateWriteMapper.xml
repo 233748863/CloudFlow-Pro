@@ -19,6 +19,21 @@
         WHERE calendar_id = #{calendarId} AND tenant_id = #{tenantId} AND deleted = 0
         FOR UPDATE
     </select>
+    <select id="selectTenantCalendars" resultType="com.cloudflow.common.holiday.domain.HolidayCalendar">
+        SELECT calendar_id, tenant_id, calendar_code, calendar_name, region, default_flag, weekly_rest_days,
+               work_start_time, work_end_time, lunch_start_time, lunch_end_time, status, remark, deleted,
+               version, create_by, create_time, update_by, update_time
+        FROM sys_holiday_calendar
+        WHERE tenant_id = #{tenantId} AND deleted = 0
+        ORDER BY default_flag DESC, calendar_id ASC
+    </select>
+    <select id="selectDatesByYear" resultType="com.cloudflow.common.holiday.domain.HolidayDate">
+        SELECT date_id, tenant_id, calendar_id, holiday_date, date_type, holiday_name, triple_pay_flag,
+               year_no, remark, deleted, version, create_by, create_time, update_by, update_time
+        FROM sys_holiday_date
+        WHERE tenant_id = #{tenantId} AND calendar_id = #{calendarId} AND year_no = #{yearNo} AND deleted = 0
+        ORDER BY holiday_date ASC
+    </select>
     <insert id="saveDate">
         INSERT INTO sys_holiday_date
             (tenant_id, calendar_id, holiday_date, date_type, holiday_name, triple_pay_flag,

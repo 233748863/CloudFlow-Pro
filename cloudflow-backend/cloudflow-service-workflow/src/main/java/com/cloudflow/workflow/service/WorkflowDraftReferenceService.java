@@ -1,26 +1,23 @@
 package com.cloudflow.workflow.service;
 
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.workflow.domain.vo.DraftLaunchContextVO;
 import com.cloudflow.workflow.domain.vo.WorkflowFormReferenceVO;
 import com.cloudflow.workflow.exception.WorkflowException;
-import com.cloudflow.workflow.mapper.WorkflowFormReferenceMapper;
 import com.cloudflow.workflow.validator.JsonSchemaValidator;
 import com.fasterxml.jackson.databind.JsonNode;
+import java.util.ArrayList;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.ArrayList;
-import java.util.List;
 
 @Service
 @RequiredArgsConstructor
 public class WorkflowDraftReferenceService {
     private final WorkflowLaunchContextService contexts;
-    private final WorkflowFormReferenceMapper references;
+    private final WorkflowFormReferenceResolver references;
     private final WorkflowDraftJson json;
     private final JsonSchemaValidator validator;
 
@@ -41,10 +38,8 @@ public class WorkflowDraftReferenceService {
         }
         JsonNode selected = selection.field();
         Long scopeDeptId = selected.path("scopeDeptId").asText().isBlank() ? null : Long.valueOf(selected.path("scopeDeptId").asText());
-        Page<WorkflowFormReferenceVO> page = query.<WorkflowFormReferenceVO>build();
-        page.setCurrent(Math.max(1, page.getCurrent()));
-        return PageResult.build(references.pageReferences(page, WorkflowLaunchContextService.requireTenant(),
-                selected.path("type").asText(), selected.path("onlyActive").asBoolean(true), scopeDeptId, selected.path("dictType").asText()));
+        return references.pageReferences(query, WorkflowLaunchContextService.requireTenant(),
+                selected.path("type").asText(), selected.path("onlyActive").asBoolean(true), scopeDeptId, selected.path("dictType").asText());
     }
 
     private Selection find(JsonNode fields, String fieldId, String prefix, List<String> parents) {

@@ -1,29 +1,31 @@
 package com.cloudflow.auth.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.auth.domain.SysApiRatelimitRule;
+import com.cloudflow.auth.domain.dto.SysApiRatelimitRuleSaveDTO;
+import com.cloudflow.auth.domain.vo.SysApiRatelimitRuleVO;
 import com.cloudflow.auth.mapper.SysApiRatelimitRuleMapper;
 import com.cloudflow.auth.service.ISysApiRatelimitRuleService;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
+import com.cloudflow.common.core.domain.PageResult;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.BeanUtils;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 /**
- * GOV-P1-1 API 动态限流规则服务实现。
- *
- * <p>规则编辑后将全量 ACTIVE 规则写入 Redis Hash {@code cloudflow:ratelimit:rules:active}，
- * 并在 pubsub 通道 {@code cloudflow:ratelimit:rules} 上发布 {@code RELOAD} 通知。
+ * API 动态限流规则服务实现（按 tenantId:ruleId 增量同步 Redis Hash，杜绝跨租户清空）。
  */
 @Slf4j
 @Service
@@ -40,71 +42,70 @@ public class SysApiRatelimitRuleServiceImpl implements ISysApiRatelimitRuleServi
 
     @PostConstruct
     public void initOnStartup() {
-        // 启动时把已有 ACTIVE 规则刷一遍到 Redis，避免规则表已存在但缓存为空
         try {
-            publishAllToGateway();
+            publishAllTenantsOnStartup();
         } catch (Exception e) {
             log.warn("启动期发布 API 限流规则到 Redis 失败，等待手动触发", e);
         }
     }
 
     @Override
-    public Page<SysApiRatelimitRule> page(String keyword, String status, String dimension,
-                                          Integer pageNum, Integer pageSize) {
-        LambdaQueryWrapper<SysApiRatelimitRule> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(SysApiRatelimitRule::getDeleted, 0);
-        if (StringUtils.hasText(keyword)) {
-            wrapper.and(w -> w.like(SysApiRatelimitRule::getRuleName, keyword)
-                    .or().like(SysApiRatelimitRule::getRuleCode, keyword)
-                    .or().like(SysApiRatelimitRule::getPathPattern, keyword));
-        }
-        if (StringUtils.hasText(status)) {
-            wrapper.eq(SysApiRatelimitRule::getStatus, status);
-        }
-        if (StringUtils.hasText(dimension)) {
-            wrapper.eq(SysApiRatelimitRule::getDimension, dimension);
-        }
-        wrapper.orderByAsc(SysApiRatelimitRule::getPriority)
-                .orderByDesc(SysApiRatelimitRule::getUpdateTime);
-        return ruleMapper.selectPage(new Page<>(pageNum, pageSize), wrapper);
+    public PageResult<SysApiRatelimitRuleVO> page(String keyword, String status, String dimension,
+                                                  Integer pageNum, Integer pageSize) {
+        int safePage = pageNum == null || pageNum < 1 ? 1 : pageNum;
+        int safeSize = pageSize == null || pageSize < 1 ? 10 : Math.min(pageSize, 200);
+        Page<SysApiRatelimitRule> page = ruleMapper.selectRulePage(new Page<>(safePage, safeSize), keyword, status, dimension);
+        return new PageResult<>(page.getRecords().stream().map(this::toVO).toList(), page.getTotal(), safePage, safeSize);
     }
 
     @Override
-    public SysApiRatelimitRule getById(Long id) {
-        return id == null ? null : ruleMapper.selectById(id);
+    public SysApiRatelimitRuleVO getById(Long id) {
+        if (id == null) {
+            return null;
+        }
+        SysApiRatelimitRule entity = ruleMapper.selectById(id);
+        return entity == null ? null : toVO(entity);
     }
 
     @Override
-    @Transactional
-    public boolean save(SysApiRatelimitRule rule) {
+    @Transactional(rollbackFor = Exception.class)
+    public boolean save(SysApiRatelimitRuleSaveDTO dto) {
+        SysApiRatelimitRule rule = toEntity(dto);
         validate(rule);
+        rule.setDeleted(0);
         rule.setCreateBy(UserContext.getUserName());
         rule.setUpdateBy(UserContext.getUserName());
         int inserted = ruleMapper.insert(rule);
         if (inserted > 0) {
-            publishAllToGateway();
+            syncSingleRule(rule);
         }
         return inserted > 0;
     }
 
     @Override
-    @Transactional
-    public boolean update(SysApiRatelimitRule rule) {
-        if (rule == null || rule.getId() == null) {
+    @Transactional(rollbackFor = Exception.class)
+    public boolean update(SysApiRatelimitRuleSaveDTO dto) {
+        if (dto == null || dto.getId() == null) {
             throw new IllegalArgumentException("ID 必填");
         }
-        rule.setUpdateBy(UserContext.getUserName());
-        rule.setUpdateTime(LocalDateTime.now());
-        int updated = ruleMapper.updateById(rule);
+        SysApiRatelimitRule exist = ruleMapper.selectById(dto.getId());
+        if (exist == null) {
+            throw new IllegalArgumentException("规则不存在");
+        }
+        BeanUtils.copyProperties(dto, exist, "id", "tenantId", "deleted", "createBy", "createTime");
+        validate(exist);
+        exist.setUpdateBy(UserContext.getUserName());
+        exist.setUpdateTime(LocalDateTime.now());
+        int updated = ruleMapper.updateById(exist);
         if (updated > 0) {
-            publishAllToGateway();
+            syncSingleRule(exist);
         }
         return updated > 0;
     }
 
     @Override
     @Audit(name = "删除API限流规则", highRisk = true)
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean remove(Long id) {
         if (id == null) {
             return false;
@@ -118,13 +119,13 @@ public class SysApiRatelimitRuleServiceImpl implements ISysApiRatelimitRuleServi
         exist.setUpdateTime(LocalDateTime.now());
         int updated = ruleMapper.updateById(exist);
         if (updated > 0) {
-            publishAllToGateway();
+            removeRuleFromGateway(exist.getTenantId(), exist.getId());
         }
         return updated > 0;
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean toggleStatus(Long id, String status) {
         if (id == null || !StringUtils.hasText(status)) {
             return false;
@@ -138,34 +139,92 @@ public class SysApiRatelimitRuleServiceImpl implements ISysApiRatelimitRuleServi
         exist.setUpdateTime(LocalDateTime.now());
         int updated = ruleMapper.updateById(exist);
         if (updated > 0) {
-            publishAllToGateway();
+            syncSingleRule(exist);
         }
         return updated > 0;
     }
 
     @Override
-    public List<SysApiRatelimitRule> listActive() {
-        return ruleMapper.selectList(new LambdaQueryWrapper<SysApiRatelimitRule>()
-                .eq(SysApiRatelimitRule::getDeleted, 0)
-                .eq(SysApiRatelimitRule::getStatus, "ACTIVE")
-                .orderByAsc(SysApiRatelimitRule::getPriority));
+    public List<SysApiRatelimitRuleVO> listActive() {
+        return ruleMapper.selectActiveList().stream()
+                .map(this::toVO)
+                .toList();
     }
 
     @Override
     public void publishAllToGateway() {
+        Long tenantId = UserContext.getTenantId();
+        if (tenantId == null) {
+            publishAllTenantsOnStartup();
+            return;
+        }
         try {
-            List<SysApiRatelimitRule> active = listActive();
-            // 先清掉旧 Hash 再批量写入，保证状态完全一致
-            stringRedisTemplate.delete(REDIS_HASH_KEY);
+            String prefix = tenantId + ":";
+            Set<Object> existingFields = stringRedisTemplate.opsForHash().keys(REDIS_HASH_KEY);
+            List<Object> staleFields = new ArrayList<>();
+            for (Object field : existingFields) {
+                if (String.valueOf(field).startsWith(prefix)) {
+                    staleFields.add(field);
+                }
+            }
+            if (!staleFields.isEmpty()) {
+                stringRedisTemplate.opsForHash().delete(REDIS_HASH_KEY, staleFields.toArray());
+            }
+            List<SysApiRatelimitRule> active = ruleMapper.selectActiveList();
             for (SysApiRatelimitRule rule : active) {
                 String json = objectMapper.writeValueAsString(rule);
-                stringRedisTemplate.opsForHash().put(REDIS_HASH_KEY, String.valueOf(rule.getId()), json);
+                stringRedisTemplate.opsForHash().put(REDIS_HASH_KEY, hashField(rule.getTenantId(), rule.getId()), json);
             }
             stringRedisTemplate.convertAndSend(REDIS_CHANNEL, RELOAD_MESSAGE);
-            log.info("API 限流规则已发布到 Redis (Hash {} + 通道 {}), 规则数={}", REDIS_HASH_KEY, REDIS_CHANNEL, active.size());
+            log.info("租户 {} API 限流规则已增量刷新到网关，规则数={}", tenantId, active.size());
         } catch (Exception e) {
             log.error("发布 API 限流规则失败", e);
         }
+    }
+
+    private void publishAllTenantsOnStartup() {
+        try {
+            List<SysApiRatelimitRule> active = ruleMapper.selectAllActiveAcrossTenants();
+            for (SysApiRatelimitRule rule : active) {
+                String json = objectMapper.writeValueAsString(rule);
+                stringRedisTemplate.opsForHash().put(REDIS_HASH_KEY, hashField(rule.getTenantId(), rule.getId()), json);
+            }
+            stringRedisTemplate.convertAndSend(REDIS_CHANNEL, RELOAD_MESSAGE);
+            log.info("启动期全量 API 限流规则已发布到 Redis，规则数={}", active.size());
+        } catch (Exception e) {
+            log.error("启动期发布 API 限流规则失败", e);
+        }
+    }
+
+    private void syncSingleRule(SysApiRatelimitRule rule) {
+        try {
+            String field = hashField(rule.getTenantId(), rule.getId());
+            boolean active = Integer.valueOf(0).equals(rule.getDeleted())
+                    && "ACTIVE".equalsIgnoreCase(rule.getStatus());
+            if (active) {
+                String json = objectMapper.writeValueAsString(rule);
+                stringRedisTemplate.opsForHash().put(REDIS_HASH_KEY, field, json);
+            } else {
+                stringRedisTemplate.opsForHash().delete(REDIS_HASH_KEY, field);
+            }
+            stringRedisTemplate.convertAndSend(REDIS_CHANNEL, RELOAD_MESSAGE);
+        } catch (Exception e) {
+            log.error("增量同步单条 API 限流规则失败: id={}", rule.getId(), e);
+        }
+    }
+
+    private void removeRuleFromGateway(Long tenantId, Long ruleId) {
+        try {
+            stringRedisTemplate.opsForHash().delete(REDIS_HASH_KEY, hashField(tenantId, ruleId));
+            stringRedisTemplate.convertAndSend(REDIS_CHANNEL, RELOAD_MESSAGE);
+        } catch (Exception e) {
+            log.error("从网关移除 API 限流规则失败: id={}", ruleId, e);
+        }
+    }
+
+    private String hashField(Long tenantId, Long ruleId) {
+        long safeTenant = tenantId != null ? tenantId : 100000L;
+        return safeTenant + ":" + ruleId;
     }
 
     private void validate(SysApiRatelimitRule rule) {
@@ -185,7 +244,7 @@ public class SysApiRatelimitRuleServiceImpl implements ISysApiRatelimitRuleServi
             rule.setWindowSeconds(1);
         }
         if (rule.getTenantId() == null) {
-            rule.setTenantId(100000L);
+            rule.setTenantId(UserContext.getTenantId() != null ? UserContext.getTenantId() : 100000L);
         }
         if (!StringUtils.hasText(rule.getDimension())) {
             rule.setDimension("IP");
@@ -202,5 +261,19 @@ public class SysApiRatelimitRuleServiceImpl implements ISysApiRatelimitRuleServi
         if (!StringUtils.hasText(rule.getRejectStrategy())) {
             rule.setRejectStrategy("REJECT");
         }
+    }
+
+    private SysApiRatelimitRule toEntity(SysApiRatelimitRuleSaveDTO dto) {
+        SysApiRatelimitRule entity = new SysApiRatelimitRule();
+        if (dto != null) {
+            BeanUtils.copyProperties(dto, entity);
+        }
+        return entity;
+    }
+
+    private SysApiRatelimitRuleVO toVO(SysApiRatelimitRule entity) {
+        SysApiRatelimitRuleVO vo = new SysApiRatelimitRuleVO();
+        BeanUtils.copyProperties(entity, vo);
+        return vo;
     }
 }

@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.auth.mapper.SysMessageRecordMapper">
+
+    <sql id="Base_Column_List">
+        record_id, tenant_id, trace_id, template_code, channel_type, channel_id,
+        receiver_type, receiver_id, receiver_addr_mask, receiver_addr_cipher, receiver_name,
+        title, content, message_category, biz_type, biz_id, link_url, send_status,
+        skip_reason, retry_count, error_msg, send_time, read_flag, read_time,
+        resend_from_id, outbox_event_id, create_by, create_time, update_by, update_time
+    </sql>
+
+    <sql id="Time_Range_Filter">
+        <if test="beginTime != null">
+            AND create_time &gt;= #{beginTime}
+        </if>
+        <if test="endTime != null and endExclusive">
+            AND create_time &lt; #{endTime}
+        </if>
+        <if test="endTime != null and !endExclusive">
+            AND create_time &lt;= #{endTime}
+        </if>
+    </sql>
+
+    <select id="selectRecordPage" resultType="com.cloudflow.auth.domain.SysMessageRecord">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_message_record
+        WHERE tenant_id = #{tenantId}
+        <if test="channelType != null and channelType != ''">
+            AND channel_type = #{channelType}
+        </if>
+        <if test="sendStatus != null and sendStatus != ''">
+            AND send_status = #{sendStatus}
+        </if>
+        <if test="templateCode != null and templateCode != ''">
+            AND template_code LIKE CONCAT('%', #{templateCode}, '%')
+        </if>
+        <if test="bizType != null and bizType != ''">
+            AND biz_type = #{bizType}
+        </if>
+        <if test="receiverId != null">
+            AND receiver_id = #{receiverId}
+        </if>
+        <include refid="Time_Range_Filter"/>
+        ORDER BY create_time DESC, record_id DESC
+    </select>
+
+    <select id="selectMinePage" resultType="com.cloudflow.auth.domain.SysMessageRecord">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_message_record
+        WHERE tenant_id = #{tenantId}
+          AND receiver_id = #{receiverId}
+          AND channel_type = 'INTERNAL'
+          AND send_status = 'SUCCESS'
+        <if test="category != null and category != ''">
+            AND message_category = #{category}
+        </if>
+        <if test="readFlag != null">
+            AND read_flag = #{readFlag}
+        </if>
+        <include refid="Time_Range_Filter"/>
+        ORDER BY create_time DESC, record_id DESC
+    </select>
+
+    <select id="selectMineDetail" resultType="com.cloudflow.auth.domain.SysMessageRecord">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_message_record
+        WHERE record_id = #{recordId}
+          AND tenant_id = #{tenantId}
+          AND receiver_id = #{receiverId}
+          AND channel_type = 'INTERNAL'
+          AND send_status = 'SUCCESS'
+        LIMIT 1
+    </select>
+
+    <update id="markReadByCondition">
+        UPDATE sys_message_record
+        SET read_flag = 1,
+            read_time = #{readTime},
+            update_time = #{readTime}
+        WHERE tenant_id = #{tenantId}
+          AND receiver_id = #{receiverId}
+          AND channel_type = 'INTERNAL'
+          AND send_status = 'SUCCESS'
+          AND read_flag = 0
+        <if test="recordIds != null and recordIds.size() > 0">
+            AND record_id IN
+            <foreach collection="recordIds" item="id" open="(" separator="," close=")">
+                #{id}
+            </foreach>
+        </if>
+        <if test="category != null and category != ''">
+            AND message_category = #{category}
+        </if>
+    </update>
+
+    <select id="selectUnreadCountsByCategory" resultType="java.util.HashMap">
+        SELECT message_category AS category, COUNT(1) AS cnt
+        FROM sys_message_record
+        WHERE tenant_id = #{tenantId}
+          AND receiver_id = #{receiverId}
+          AND channel_type = 'INTERNAL'
+          AND send_status = 'SUCCESS'
+          AND read_flag = 0
+        GROUP BY message_category
+    </select>
+
+    <select id="selectStatisticsOverview" resultType="java.util.HashMap">
+        SELECT COUNT(1) AS total,
+               SUM(CASE WHEN send_status = 'SUCCESS' THEN 1 ELSE 0 END) AS success_cnt,
+               SUM(CASE WHEN send_status = 'FAILED' THEN 1 ELSE 0 END) AS failed_cnt,
+               SUM(CASE WHEN send_status = 'UNKNOWN' THEN 1 ELSE 0 END) AS unknown_cnt
+        FROM sys_message_record
+        WHERE tenant_id = #{tenantId}
+        <include refid="Time_Range_Filter"/>
+    </select>
+
+    <select id="selectChannelSuccessStats" resultType="java.util.HashMap">
+        SELECT channel_type AS group_key,
+               COUNT(1) AS total_cnt,
+               SUM(CASE WHEN send_status = 'SUCCESS' THEN 1 ELSE 0 END) AS success_cnt
+        FROM sys_message_record
+        WHERE tenant_id = #{tenantId}
+          AND channel_type IS NOT NULL AND channel_type != ''
+        <include refid="Time_Range_Filter"/>
+        GROUP BY channel_type
+        ORDER BY channel_type ASC
+    </select>
+
+    <select id="selectTemplateSuccessStats" resultType="java.util.HashMap">
+        SELECT template_code AS group_key,
+               COUNT(1) AS total_cnt,
+               SUM(CASE WHEN send_status = 'SUCCESS' THEN 1 ELSE 0 END) AS success_cnt
+        FROM sys_message_record
+        WHERE tenant_id = #{tenantId}
+          AND template_code IS NOT NULL AND template_code != ''
+        <include refid="Time_Range_Filter"/>
+        GROUP BY template_code
+        ORDER BY template_code ASC
+    </select>
+
+    <select id="selectTopFailureReasons" resultType="java.util.HashMap">
+        SELECT error_msg AS reason, COUNT(1) AS cnt
+        FROM sys_message_record
+        WHERE tenant_id = #{tenantId}
+          AND send_status = 'FAILED'
+          AND error_msg IS NOT NULL AND error_msg != ''
+        <include refid="Time_Range_Filter"/>
+        GROUP BY error_msg
+        ORDER BY cnt DESC
+        LIMIT 5
+    </select>
+
+    <select id="countDuplicateByReceiverId" resultType="long">
+        SELECT COUNT(1)
+        FROM sys_message_record
+        WHERE tenant_id = #{tenantId}
+          AND template_code = #{templateCode}
+          AND channel_type = #{channelType}
+          AND biz_id = #{bizId}
+          AND receiver_id = #{receiverId}
+          AND send_status IN ('SENDING', 'SUCCESS')
+          AND create_time &gt;= #{threshold}
+    </select>
+
+    <select id="selectDuplicateAddressCandidates" resultType="com.cloudflow.auth.domain.SysMessageRecord">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_message_record
+        WHERE tenant_id = #{tenantId}
+          AND template_code = #{templateCode}
+          AND channel_type = #{channelType}
+          AND biz_id = #{bizId}
+          AND receiver_id IS NULL
+          AND send_status IN ('SENDING', 'SUCCESS')
+          AND create_time &gt;= #{threshold}
+    </select>
+</mapper>

@@ -317,17 +317,16 @@ public class JobPlatformService {
     public PageResult<SysJobLogVO> logs(JobLogQuery query, int pageNum, int pageSize) {
         LocalDateTime beginTime = parseDateTime(query == null ? null : query.getBeginTime(), false);
         LocalDateTime endTime = parseDateTime(query == null ? null : query.getEndTime(), true);
-        LambdaQueryWrapper<SysJobLog> wrapper = new LambdaQueryWrapper<SysJobLog>()
-                .eq(SysJobLog::getTenantId, tenantId())
-                .eq(query != null && query.getJobId() != null, SysJobLog::getJobId, query == null ? null : query.getJobId())
-                .eq(query != null && StringUtils.hasText(query.getHandlerName()), SysJobLog::getHandlerName, query == null ? null : query.getHandlerName())
-                .eq(query != null && StringUtils.hasText(query.getExecuteStatus()), SysJobLog::getExecuteStatus, query == null ? null : query.getExecuteStatus())
-                .ge(beginTime != null, SysJobLog::getStartTime, beginTime)
-                .le(endTime != null, SysJobLog::getStartTime, endTime)
-                .orderByDesc(SysJobLog::getStartTime);
         int p = Math.max(1, pageNum);
         int s = Math.max(1, Math.min(200, pageSize));
-        Page<SysJobLog> page = logMapper.selectPage(new Page<>(p, s), wrapper);
+        Page<SysJobLog> page = logMapper.selectLogPage(
+                new Page<>(p, s),
+                tenantId(),
+                query == null ? null : query.getJobId(),
+                query != null && StringUtils.hasText(query.getHandlerName()) ? query.getHandlerName().trim() : null,
+                query != null && StringUtils.hasText(query.getExecuteStatus()) ? query.getExecuteStatus().trim() : null,
+                beginTime,
+                endTime);
         List<SysJobLogVO> rows = page.getRecords().stream().map(item -> {
             SysJobLogVO vo = new SysJobLogVO();
             BeanUtils.copyProperties(item, vo);
@@ -447,12 +446,14 @@ public class JobPlatformService {
     }
 
     private List<SysJob> findBusinessJobs(String source, String handlerName, boolean lock) {
-        LambdaQueryWrapper<SysJob> query = new LambdaQueryWrapper<SysJob>()
-                .eq(SysJob::getTenantId, tenantId()).eq(SysJob::getDeleted, 0)
-                .eq(SysJob::getHandlerName, handlerName)
-                .in(SysJob::getServiceName, source, "auth".equals(source) ? "cloudflow-auth" : "cloudflow-service-" + source);
-        if (lock) query.last("FOR UPDATE");
-        return jobMapper.selectList(query).stream()
+        List<String> serviceNames = List.of(source, "auth".equals(source) ? "cloudflow-auth" : "cloudflow-service-" + source);
+        List<SysJob> jobs;
+        if (lock) {
+            jobs = jobMapper.selectBusinessJobsForUpdate(tenantId(), handlerName, serviceNames);
+        } else {
+            jobs = jobMapper.selectBusinessJobs(tenantId(), handlerName, serviceNames);
+        }
+        return jobs.stream()
                 .filter(configured -> !StringUtils.hasText(configured.getHandlerParam())).toList();
     }
 

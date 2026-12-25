@@ -55,4 +55,9 @@ public class WfProcessArchive {
      * 原始流程数据（JSON 格式）
      */
     private String originalData;
+
+    /**
+     * 租户 ID
+     */
+    private Long tenantId;
 }

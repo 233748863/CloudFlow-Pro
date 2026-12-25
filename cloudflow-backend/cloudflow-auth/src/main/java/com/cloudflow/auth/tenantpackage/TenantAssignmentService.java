@@ -14,6 +14,8 @@ import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.audit.annotation.HighRiskAction;
 import com.cloudflow.common.audit.domain.SysAuditLogEntity;
 import com.cloudflow.common.audit.mapper.SysAuditLogMapper;
+import com.cloudflow.common.core.permission.TenantPermissionPolicy;
+import org.springframework.beans.factory.annotation.Autowired;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Set;
@@ -29,6 +31,9 @@ public class TenantAssignmentService {
     private final TenantPackageCodec codec;
     private final SysAuditLogMapper audits;
     private final ReportDatasetRegistration reportDatasets;
+
+    @Autowired(required = false)
+    private TenantPermissionPolicy tenantPermissionPolicy;
 
     @HighRiskAction
     @Audit(name = "新增租户并分配套餐", highRisk = true)
@@ -50,6 +55,9 @@ public class TenantAssignmentService {
                 SysTenant saved = mapper.tenant(tenant.getTenantId());
                 TenantBroker.runAs(saved.getTenantId(), reportDatasets::registerTenant);
                 audit(operator, "CREATED", null, saved);
+                if (tenantPermissionPolicy != null) {
+                    tenantPermissionPolicy.evict(saved.getTenantId());
+                }
                 return saved;
             });
         } catch (DuplicateKeyException duplicate) { throw duplicateCode(); }
@@ -95,6 +103,9 @@ public class TenantAssignmentService {
                 requireWrite(mapper.updateTenant(proposed));
                 SysTenant saved = mapper.tenant(current.getTenantId());
                 audit(operator, "UPDATED", current, saved);
+                if (tenantPermissionPolicy != null) {
+                    tenantPermissionPolicy.evict(saved.getTenantId());
+                }
                 return saved;
             });
         } catch (DuplicateKeyException duplicate) { throw duplicateCode(); }

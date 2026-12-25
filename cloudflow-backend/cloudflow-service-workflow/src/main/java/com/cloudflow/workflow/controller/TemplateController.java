@@ -1,28 +1,32 @@
 package com.cloudflow.workflow.controller;
 
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import cn.dev33.satoken.annotation.SaCheckPermission;
+import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.common.core.domain.R;
-import com.cloudflow.workflow.domain.TemplateCategory;
+import com.cloudflow.common.idempotent.annotation.RepeatSubmit;
 import com.cloudflow.workflow.domain.WfProcessDefinition;
-import com.cloudflow.workflow.domain.dto.CategoryTreeNode;
 import com.cloudflow.workflow.domain.dto.CreateFromTemplateRequest;
 import com.cloudflow.workflow.domain.dto.CreateTemplateRequest;
-import com.cloudflow.workflow.domain.dto.TemplateCategoryRequest;
 import com.cloudflow.workflow.domain.dto.TemplateDTO;
 import com.cloudflow.workflow.domain.dto.UpdateTemplateRequest;
-import com.cloudflow.workflow.service.ITemplateCategoryService;
+import com.cloudflow.workflow.domain.vo.ProcessDefinitionVO;
 import com.cloudflow.workflow.service.ITemplateService;
+import java.util.List;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import cn.dev33.satoken.annotation.SaCheckPermission;
 import org.springframework.util.StringUtils;
-import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
-import com.cloudflow.common.idempotent.annotation.RepeatSubmit;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 流程模板控制器
+ * 流程模板控制器（分类统一由 ProcessCategoryController /category/* 提供）。
  */
 @Slf4j
 @RestController
@@ -32,12 +36,9 @@ public class TemplateController {
     @Autowired
     private ITemplateService templateService;
 
-    @Autowired
-    private ITemplateCategoryService templateCategoryService;
-
     @GetMapping
     @SaCheckPermission("workflow:template:list")
-    public R<Page<TemplateDTO>> listTemplates(
+    public R<PageResult<TemplateDTO>> listTemplates(
             @RequestParam(required = false) String categoryId,
             @RequestParam(required = false) String tags,
             @RequestParam(required = false) String keyword,
@@ -49,7 +50,7 @@ public class TemplateController {
             if (StringUtils.hasText(tags)) {
                 tagList = List.of(tags.split(","));
             }
-            Page<TemplateDTO> result = templateService.listTemplates(categoryId, tagList, keyword, status, pageNum, pageSize);
+            PageResult<TemplateDTO> result = templateService.listTemplates(categoryId, tagList, keyword, status, pageNum, pageSize);
             return R.ok(result);
         } catch (Exception e) {
             log.error("查询模板列表失败", e);
@@ -119,92 +120,18 @@ public class TemplateController {
         }
     }
 
+    @RepeatSubmit
     @PostMapping("/{id}/create-workflow")
     @SaCheckPermission("workflow:template:view")
-    public R<WfProcessDefinition> createWorkflowFromTemplate(
+    public R<ProcessDefinitionVO> createWorkflowFromTemplate(
             @PathVariable String id,
             @RequestBody CreateFromTemplateRequest request) {
         try {
             WfProcessDefinition workflow = templateService.createWorkflowFromTemplate(id, request);
-            return R.ok(workflow);
+            return R.ok(ProcessDefinitionVO.from(workflow));
         } catch (Exception e) {
             log.error("从模板创建流程失败, templateId={}", id, e);
             return R.fail("从模板创建流程失败");
         }
-    }
-
-    @GetMapping("/categories")
-    @SaCheckPermission("workflow:template:list")
-    public R<List<CategoryTreeNode>> getCategories() {
-        try {
-            List<CategoryTreeNode> categories = templateCategoryService.listCategoryTree();
-            return R.ok(categories);
-        } catch (Exception e) {
-            log.error("查询模板分类树失败", e);
-            return R.fail("查询模板分类树失败");
-        }
-    }
-
-    @GetMapping("/categories/{id}")
-    @SaCheckPermission("workflow:template:add")
-    public R<TemplateCategory> getCategory(@PathVariable String id) {
-        try {
-            TemplateCategory category = templateCategoryService.getById(id);
-            return R.ok(category);
-        } catch (Exception e) {
-            log.error("获取模板分类详情失败, categoryId={}", id, e);
-            return R.fail("获取模板分类详情失败");
-        }
-    }
-
-    @RepeatSubmit
-    @PostMapping("/categories")
-    @SaCheckPermission("workflow:template:add")
-    public R<TemplateCategory> createCategory(@RequestBody TemplateCategoryRequest request) {
-        try {
-            TemplateCategory category = fillCategoryFromRequest(new TemplateCategory(), request);
-            TemplateCategory saved = templateCategoryService.add(category);
-            return R.ok(saved);
-        } catch (Exception e) {
-            log.error("创建模板分类失败, categoryName={}", request.getName(), e);
-            return R.fail("创建模板分类失败");
-        }
-    }
-
-    @PutMapping("/categories/{id}")
-    @SaCheckPermission("workflow:template:add")
-    public R<TemplateCategory> updateCategory(
-            @PathVariable String id,
-            @RequestBody TemplateCategoryRequest request) {
-        try {
-            TemplateCategory category = templateCategoryService.getById(id);
-            fillCategoryFromRequest(category, request);
-            category.setId(id);
-            TemplateCategory updated = templateCategoryService.update(category);
-            return R.ok(updated);
-        } catch (Exception e) {
-            log.error("更新模板分类失败, categoryId={}", id, e);
-            return R.fail("更新模板分类失败");
-        }
-    }
-
-    @DeleteMapping("/categories/{id}")
-    @SaCheckPermission("workflow:template:add")
-    public R<Void> deleteCategory(@PathVariable String id) {
-        try {
-            templateCategoryService.delete(id);
-            return R.ok();
-        } catch (Exception e) {
-            log.error("删除模板分类失败, categoryId={}", id, e);
-            return R.fail("删除模板分类失败");
-        }
-    }
-
-    private TemplateCategory fillCategoryFromRequest(TemplateCategory target, TemplateCategoryRequest request) {
-        target.setName(StringUtils.hasText(request.getName()) ? request.getName().trim() : request.getName());
-        target.setDescription(StringUtils.hasText(request.getDescription()) ? request.getDescription().trim() : request.getDescription());
-        target.setParentId(StringUtils.hasText(request.getParentId()) ? request.getParentId().trim() : null);
-        target.setOrderNum(request.getOrderNum() == null ? 0 : request.getOrderNum());
-        return target;
     }
 }

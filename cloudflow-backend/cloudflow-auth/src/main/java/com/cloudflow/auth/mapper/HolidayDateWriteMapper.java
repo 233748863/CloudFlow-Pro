@@ -14,5 +14,11 @@ public interface HolidayDateWriteMapper {
 
     Long lockCalendar(@Param("calendarId") Long calendarId, @Param("tenantId") Long tenantId);
 
+    List<HolidayCalendar> selectTenantCalendars(@Param("tenantId") Long tenantId);
+
+    List<HolidayDate> selectDatesByYear(@Param("tenantId") Long tenantId,
+                                        @Param("calendarId") Long calendarId,
+                                        @Param("yearNo") Integer yearNo);
+
     int saveDate(@Param("row") HolidayDate row);
 }

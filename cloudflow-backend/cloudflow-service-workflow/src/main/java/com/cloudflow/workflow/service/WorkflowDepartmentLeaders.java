@@ -1,31 +1,31 @@
 package com.cloudflow.workflow.service;
 
-import com.cloudflow.workflow.domain.system.SysDept;
-import com.cloudflow.workflow.domain.system.SysUser;
-import com.cloudflow.workflow.mapper.system.SysDeptMapper;
-import com.cloudflow.workflow.mapper.system.SysUserMapper;
-
+import com.cloudflow.workflow.domain.vo.directory.AuthDirectoryResolveVO.DirectoryDeptVO;
+import com.cloudflow.workflow.domain.vo.directory.AuthDirectoryResolveVO.DirectoryUserVO;
 import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
 
-/** 同租户有效部门负责人；部门缺人时向父部门查找。 */
+/**
+ * 同租户有效部门负责人解析工具（100% 经由 WorkflowDirectoryService，无 sys_* 直查）。
+ */
 public final class WorkflowDepartmentLeaders {
+
     private WorkflowDepartmentLeaders() {
     }
 
-    public static SysUser find(Long departmentId, Long tenantId, SysDeptMapper departments, SysUserMapper users) {
-        if (tenantId == null) {
+    public static DirectoryUserVO find(Long departmentId, Long tenantId, WorkflowDirectoryService directoryService) {
+        if (tenantId == null || departmentId == null || directoryService == null) {
             return null;
         }
         Set<Long> visited = new HashSet<>();
         Long currentId = departmentId;
         while (currentId != null && currentId > 0 && visited.add(currentId)) {
-            SysDept department = departments.selectById(currentId);
+            DirectoryDeptVO department = directoryService.getDept(tenantId, currentId);
             if (department == null || !Objects.equals(tenantId, department.getTenantId())) {
                 return null;
             }
-            SysUser leader = activeLeader(department, users);
+            DirectoryUserVO leader = activeLeader(department, directoryService);
             if (leader != null) {
                 return leader;
             }
@@ -34,13 +34,15 @@ public final class WorkflowDepartmentLeaders {
         return null;
     }
 
-    public static SysUser activeLeader(SysDept department, SysUserMapper users) {
+    public static DirectoryUserVO activeLeader(DirectoryDeptVO department, WorkflowDirectoryService directoryService) {
         if (department == null || department.getTenantId() == null || department.getLeaderUserId() == null
-                || !"0".equals(department.getStatus()) || !Integer.valueOf(0).equals(department.getDeleted())) {
+                || !"0".equals(department.getStatus())) {
             return null;
         }
-        SysUser leader = users.selectById(department.getLeaderUserId());
-        return leader != null && Objects.equals(department.getTenantId(), leader.getTenantId())
-                && "0".equals(leader.getStatus()) && Integer.valueOf(0).equals(leader.getDeleted()) ? leader : null;
+        DirectoryUserVO leader = directoryService.getActiveUser(department.getTenantId(), department.getLeaderUserId());
+        if (leader != null && Objects.equals(department.getTenantId(), leader.getTenantId()) && leader.isActive()) {
+            return leader;
+        }
+        return null;
     }
 }

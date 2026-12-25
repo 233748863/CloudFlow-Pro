@@ -5,13 +5,16 @@ import lombok.Data;
 import java.util.Set;
 
 /**
- * 在线用户视图对象。
+ * 在线用户视图对象（绝不暴露明文 Token，仅暴露服务端 SHA-256 会话指纹与掩码预览）。
  */
 @Data
 public class OnlineUserDTO {
 
-    /** 当前会话 Token */
-    private String token;
+    /** 服务端 SHA-256 会话标识（用于强制下线，非明文 Token） */
+    private String sessionId;
+
+    /** 脱敏令牌预览（前4位 + **** + 后4位） */
+    private String tokenMask;
 
     /** 用户基础信息 */
     private Long userId;

@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.workflow.mapper.InnerCrmWorkflowMapper">
+
+    <sql id="DefinitionColumns">
+        definition_id AS definitionId,
+        process_key AS processKey,
+        process_name AS processName,
+        version AS version,
+        status AS status,
+        model_json AS modelJson,
+        form_id AS formId,
+        is_latest AS latest,
+        is_archived AS archived
+    </sql>
+
+    <select id="selectLatestPublishedDefinitionByKey"
+            resultType="com.cloudflow.workflow.domain.vo.crm.InnerCrmWfDefinitionVO">
+        SELECT <include refid="DefinitionColumns"/>
+        FROM wf_process_definition
+        WHERE tenant_id = #{tenantId}
+          AND process_key = #{defKey}
+          AND status = 'PUBLISHED'
+          AND deleted = 0
+          AND COALESCE(is_archived, 0) = 0
+        ORDER BY version DESC, definition_id ASC
+        LIMIT 1
+    </select>
+
+    <select id="selectDefinitionById"
+            resultType="com.cloudflow.workflow.domain.vo.crm.InnerCrmWfDefinitionVO">
+        SELECT <include refid="DefinitionColumns"/>
+        FROM wf_process_definition
+        WHERE tenant_id = #{tenantId}
+          AND definition_id = #{definitionId}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectInstanceById"
+            resultType="com.cloudflow.workflow.domain.vo.crm.InnerCrmWfInstanceVO">
+        SELECT instance_id AS instanceId,
+               definition_id AS definitionId,
+               process_def_key AS processDefKey,
+               business_key AS businessKey,
+               title AS title,
+               process_no AS processNo,
+               start_user_id AS startUserId,
+               start_user_name AS startUserName,
+               status AS status,
+               variables AS variables,
+               start_time AS startTime,
+               end_time AS endTime
+        FROM wf_process_instance
+        WHERE tenant_id = #{tenantId}
+          AND instance_id = #{instanceId}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectInstanceHistories"
+            resultType="com.cloudflow.workflow.domain.vo.crm.InnerCrmWfHistoryVO">
+        SELECT history_id AS historyId,
+               task_id AS taskId,
+               instance_id AS instanceId,
+               node_key AS nodeKey,
+               node_name AS nodeName,
+               operator_id AS operatorId,
+               operator_name AS operatorName,
+               on_behalf_of_user_id AS onBehalfOfUserId,
+               on_behalf_of_user_name AS onBehalfOfUserName,
+               action AS action,
+               task_type AS taskType,
+               comment AS comment,
+               duration_seconds AS durationSeconds,
+               create_time AS createTime
+        FROM wf_task_history
+        WHERE tenant_id = #{tenantId}
+          AND instance_id = #{instanceId}
+        ORDER BY create_time ASC, history_id ASC
+    </select>
+
+</mapper>

@@ -59,10 +59,8 @@ public class PortalFinanceFileService {
     private SysFile local(PortalIdentity identity, PortalFinanceFile allowed, String kind, Long id, Long fileId) {
         if (allowed == null || !Objects.equals(kind, allowed.kind()) || !Objects.equals(id, allowed.recordId())
                 || allowed.attachment() == null || !Objects.equals(fileId, allowed.attachment().getFileId())) throw unavailable();
-        SysFile file = files.selectOne(new LambdaQueryWrapper<SysFile>().eq(SysFile::getTenantId, identity.tenantId())
-                .eq(SysFile::getFileId, fileId).eq(SysFile::getBizType, "PORTAL_FINANCE_" + kind)
-                .eq(SysFile::getBizId, id.toString()).eq(SysFile::getAccessType, "PRIVATE")
-                .isNull(SysFile::getPortalOwnerId).eq(SysFile::getDeleted, 0));
+        SysFile file = files.selectOwnedBizFile(
+                identity.tenantId(), fileId, "PORTAL_FINANCE_" + kind, id.toString(), "PRIVATE", true);
         if (file == null || !Objects.equals(file.getFileName(), allowed.attachment().getFileName())
                 || !Objects.equals(file.getFileSize(), allowed.attachment().getFileSize())
                 || !Objects.equals(file.getFileType(), allowed.attachment().getExtension())) throw unavailable();

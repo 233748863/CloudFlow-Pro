@@ -1,32 +1,22 @@
 package com.cloudflow.workflow.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.workflow.domain.WfProcessDefinition;
-import com.cloudflow.workflow.domain.WfProcessInstance;
 import com.cloudflow.workflow.domain.WorkflowVersion;
 import com.cloudflow.workflow.domain.dto.VersionDTO;
 import com.cloudflow.workflow.domain.dto.VersionDetailDTO;
-import com.cloudflow.workflow.domain.system.SysUser;
+import com.cloudflow.workflow.domain.enums.WfProcessStatus;
 import com.cloudflow.workflow.exception.WorkflowException;
 import com.cloudflow.workflow.mapper.WfProcessDefinitionMapper;
 import com.cloudflow.workflow.mapper.WfProcessInstanceMapper;
-import com.cloudflow.workflow.mapper.system.SysUserMapper;
 import com.cloudflow.workflow.service.INotificationService;
 import com.cloudflow.workflow.service.IVersionService;
 import com.cloudflow.workflow.service.WorkflowConfigurationLockService;
 import com.cloudflow.workflow.service.WorkflowConfigurationLockService.LockedConfiguration;
+import com.cloudflow.workflow.service.WorkflowDirectoryService;
 import com.cloudflow.workflow.service.WorkflowTriggerSecrets;
 import com.cloudflow.workflow.util.VersionNumberGenerator;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.BeanUtils;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.StringUtils;
-
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.LocalDateTime;
@@ -37,16 +27,15 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.BeanUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 /**
- * 流程版本服务实现类
- *
- * C6 版本体系统一：唯一版本事实源为 wf_process_definition 多版本行
- * （每个版本一行，version 整数递增，语义化版本号/变更说明/校验和等元数据存于行内新列）。
- * 原 wf_template_version 独立版本表与 wf_process_version_snapshot 发布快照表已下线，
- * 本服务的查询/回滚全部基于 definition 版本行实现，对外 DTO 结构保持不变（前端零改动）。
- *
- * @author CloudFlow
+ * 流程版本服务实现（唯一版本事实源为 wf_process_definition 多版本行；100% XML SQL + WorkflowDirectoryService）。
  */
 @Slf4j
 @Service
@@ -65,7 +54,7 @@ public class VersionServiceImpl implements IVersionService {
     private INotificationService notificationService;
 
     @Autowired
-    private SysUserMapper sysUserMapper;
+    private WorkflowDirectoryService directoryService;
 
     @Autowired
     private WorkflowTriggerSecrets triggerSecrets;
@@ -73,18 +62,11 @@ public class VersionServiceImpl implements IVersionService {
     @Autowired
     private WorkflowConfigurationLockService configurationLocks;
 
-    /**
-     * 为指定版本行填充版本元数据（语义化版本号、变更类型、变更说明、校验和）。
-     * 保存链路在 definition 行落库后调用，与保存同事务；失败抛异常整体回滚。
-     */
     @Override
     @Transactional(rollbackFor = Exception.class)
     public WorkflowVersion createVersion(String workflowId, String definition, String changeLog, String createdBy) {
-        log.info("填充流程版本元数据, definitionId={}, createdBy={}", workflowId, createdBy);
         LockedConfiguration locked = configurationLocks.lockDefinition(workflowId);
         WfProcessDefinition row = locked.requireDefinition(workflowId);
-
-        // 上一版本 = 同 key 下 version 小于本行的最新行
         WfProcessDefinition previous = findPreviousVersionRow(locked, row);
 
         String newVersionNumber;
@@ -107,83 +89,52 @@ public class VersionServiceImpl implements IVersionService {
         if (StringUtils.hasText(createdBy)) {
             row.setUpdateBy(createdBy);
         }
-        int updated = definitionMapper.updateById(row);
-        if (updated != 1) {
+        if (definitionMapper.updateById(row) != 1) {
             throw new WorkflowException("填充版本元数据失败, definitionId=" + workflowId);
         }
-
-        log.info("版本元数据已填充, definitionId={}, versionNumber={}", workflowId, newVersionNumber);
         return toVersionVO(row);
     }
 
-    /**
-     * 获取流程的版本历史列表：同 processKey 的全部版本行，按整数版本倒序
-     */
     @Override
     public List<VersionDTO> getVersionHistory(String workflowId) {
-        log.info("查询流程版本历史, definitionId={}", workflowId);
         WfProcessDefinition row = requireWorkflowAndTenantAccess(workflowId, "查询流程版本历史");
-
-        List<WfProcessDefinition> rows = listVersionRowsByKey(row.getProcessKey(), row.getTenantId());
+        List<WfProcessDefinition> rows = definitionMapper.selectVersionsByKey(row.getTenantId(), row.getProcessKey());
 
         Map<String, String> creatorNameMap = resolveUserNameMap(rows.stream()
-            .map(r -> StringUtils.hasText(r.getUpdateBy()) ? r.getUpdateBy() : r.getCreateBy())
-            .collect(Collectors.toList()));
+                .map(r -> StringUtils.hasText(r.getUpdateBy()) ? r.getUpdateBy() : r.getCreateBy())
+                .collect(Collectors.toList()));
 
-        List<VersionDTO> dtoList = rows.stream()
-            .map(r -> convertToDTO(toVersionVO(r), creatorNameMap))
-            .collect(Collectors.toList());
-
-        log.info("查询到 {} 个版本记录", dtoList.size());
-        return dtoList;
+        return rows.stream()
+                .map(r -> convertToDTO(toVersionVO(r), creatorNameMap))
+                .collect(Collectors.toList());
     }
 
-    /**
-     * 获取特定版本的详细信息（versionId = 版本行 definitionId）
-     */
     @Override
     public VersionDetailDTO getVersionDetail(String versionId) {
-        log.info("查询版本详情, definitionId={}", versionId);
         WfProcessDefinition row = requireWorkflowAndTenantAccess(versionId, "查询版本详情");
         WorkflowVersion vo = toVersionVO(row);
         return convertToDetailDTO(vo, resolveUserName(vo.getCreatedBy()));
     }
 
-    /**
-     * 获取流程的最新版本（同 processKey 下 version 最大的行）
-     */
     @Override
     public WorkflowVersion getLatestVersion(String workflowId) {
         WfProcessDefinition row = requireWorkflowAndTenantAccess(workflowId, "查询最新版本");
-        WfProcessDefinition latest = definitionMapper.selectPage(new Page<>(1, 1, false),
-                versionRowsQuery(row.getProcessKey(), row.getTenantId()))
-                .getRecords().stream().findFirst().orElse(null);
+        WfProcessDefinition latest = definitionMapper.selectLatestVersionByKey(row.getTenantId(), row.getProcessKey());
         return latest != null ? toVersionVO(latest) : null;
     }
 
-    /**
-     * 根据语义化版本号获取版本
-     */
     @Override
     public WorkflowVersion getVersionByNumber(String workflowId, String versionNumber) {
         WfProcessDefinition row = requireWorkflowAndTenantAccess(workflowId, "按版本号查询版本");
-        WfProcessDefinition matched = definitionMapper.selectPage(new Page<>(1, 1, false),
-                versionRowsQuery(row.getProcessKey(), row.getTenantId())
-                        .eq(WfProcessDefinition::getCurrentVersion, versionNumber))
-                .getRecords().stream().findFirst().orElse(null);
+        WfProcessDefinition matched = definitionMapper.selectVersionBySemanticNumber(
+                row.getTenantId(), row.getProcessKey(), versionNumber);
         return matched != null ? toVersionVO(matched) : null;
     }
 
-    /**
-     * 回滚到指定版本：基于目标版本行内容生成新的 PUBLISHED 版本行（不原地改写、不绕过发布状态机），
-     * 同 key 旧在线版本归档、is_latest 指针切换。
-     */
     @Override
     @Transactional(rollbackFor = Exception.class)
     public WorkflowVersion rollbackToVersion(String workflowId, String targetVersionId, String reason,
-                                            Boolean forceRollback, String operatorId) {
-        log.info("开始回滚流程版本, definitionId={}, targetDefinitionId={}, operatorId={}",
-            workflowId, targetVersionId, operatorId);
+                                             Boolean forceRollback, String operatorId) {
         LockedConfiguration locked = configurationLocks.lockDefinition(workflowId);
         WfProcessDefinition current = locked.requireDefinition(workflowId);
         WfProcessDefinition target = locked.requireDefinition(targetVersionId);
@@ -198,12 +149,11 @@ public class VersionServiceImpl implements IVersionService {
         }
         locked.requireBoundForm(target.getFormId());
 
-        if (!Boolean.TRUE.equals(forceRollback) && configurationLocks.countProcessInstances(current,
-                com.cloudflow.workflow.domain.enums.WfProcessStatus.openCodes()) > 0) {
+        if (!Boolean.TRUE.equals(forceRollback)
+                && configurationLocks.countProcessInstances(current, WfProcessStatus.openCodes()) > 0) {
             throw new WorkflowException("该流程有正在运行的实例，请先处理或使用强制回滚");
         }
 
-        // 当前最新版本行（版本号基准）
         WfProcessDefinition latest = locked.latest(current.getProcessKey());
         if (latest == null) {
             throw new WorkflowException("流程没有当前版本");
@@ -214,13 +164,11 @@ public class VersionServiceImpl implements IVersionService {
                 baseNumber, VersionNumberGenerator.ChangeType.MAJOR);
         LocalDateTime now = LocalDateTime.now();
 
-        // 旧 is_latest 指针清零
         latest.setIsLatest(0);
         if (definitionMapper.updateById(latest) != 1) {
             throw WorkflowException.invalidState("流程版本指针更新失败，请刷新后重试");
         }
 
-        // 同 key 在线版本归档（保持"同 key 唯一 PUBLISHED"约束）
         for (WfProcessDefinition previous : locked.versions(current.getProcessKey())) {
             if ("PUBLISHED".equals(previous.getStatus())) {
                 previous.setStatus("ARCHIVED");
@@ -230,7 +178,6 @@ public class VersionServiceImpl implements IVersionService {
             }
         }
 
-        // 基于目标版本行生成新版本行
         WfProcessDefinition rollbackRow = new WfProcessDefinition();
         BeanUtils.copyProperties(target, rollbackRow);
         rollbackRow.setDefinitionId(UUID.randomUUID().toString());
@@ -255,54 +202,18 @@ public class VersionServiceImpl implements IVersionService {
             throw WorkflowException.invalidState("回滚流程版本创建失败");
         }
 
-        log.info("版本回滚成功, 新版本行={}, 版本号={}, 回滚自={}",
-                rollbackRow.getDefinitionId(), newVersionNumber, target.getCurrentVersion());
-
-        // 发送回滚通知
         sendRollbackNotice(current, latest, target, reason);
-
         return toVersionVO(rollbackRow);
     }
 
-    /**
-     * 检查流程是否有正在运行的实例（按 processKey 覆盖同流程全部版本）
-     */
     @Override
     public boolean hasRunningInstances(String workflowId) {
         WfProcessDefinition row = requireWorkflowAndTenantAccess(workflowId, "查询运行中实例");
-        LambdaQueryWrapper<WfProcessInstance> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(WfProcessInstance::getProcessDefKey, row.getProcessKey())
-               .in(WfProcessInstance::getStatus, com.cloudflow.workflow.domain.enums.WfProcessStatus.openCodes());
-        if (row.getTenantId() != null) {
-            wrapper.eq(WfProcessInstance::getTenantId, row.getTenantId());
-        }
-
-        Long count = instanceMapper.selectCount(wrapper);
-        boolean hasRunning = count != null && count > 0;
-        if (hasRunning) {
-            log.warn("流程有 {} 个正在运行的实例, processKey={}", count, row.getProcessKey());
-        }
-        return hasRunning;
+        long count = instanceMapper.countByDefKeyAndStatuses(
+                row.getTenantId(), row.getProcessKey(), WfProcessStatus.openCodes());
+        return count > 0;
     }
 
-    // ==================== 内部工具 ====================
-
-    /** 同 key 版本行查询（version 倒序） */
-    private LambdaQueryWrapper<WfProcessDefinition> versionRowsQuery(String processKey, Long tenantId) {
-        LambdaQueryWrapper<WfProcessDefinition> wrapper = new LambdaQueryWrapper<WfProcessDefinition>()
-                .eq(WfProcessDefinition::getProcessKey, processKey)
-                .orderByDesc(WfProcessDefinition::getVersion);
-        if (tenantId != null) {
-            wrapper.eq(WfProcessDefinition::getTenantId, tenantId);
-        }
-        return wrapper;
-    }
-
-    private List<WfProcessDefinition> listVersionRowsByKey(String processKey, Long tenantId) {
-        return definitionMapper.selectList(versionRowsQuery(processKey, tenantId));
-    }
-
-    /** 上一版本行：同 key 下 version 小于指定行的最新行 */
     private WfProcessDefinition findPreviousVersionRow(LockedConfiguration locked, WfProcessDefinition row) {
         if (row.getVersion() == null) {
             return null;
@@ -312,7 +223,6 @@ public class VersionServiceImpl implements IVersionService {
                 .max(Comparator.comparingInt(WfProcessDefinition::getVersion)).orElse(null);
     }
 
-    /** definition 版本行 → 版本 VO（保持既有 API 字段结构） */
     private WorkflowVersion toVersionVO(WfProcessDefinition row) {
         WorkflowVersion vo = new WorkflowVersion();
         vo.setId(row.getDefinitionId());
@@ -333,34 +243,20 @@ public class VersionServiceImpl implements IVersionService {
     private void sendRollbackNotice(WfProcessDefinition current, WfProcessDefinition latest,
                                     WfProcessDefinition target, String reason) {
         try {
-            if (current.getCreateBy() == null || current.getCreateBy().isEmpty()) {
-                return;
-            }
-            Long createById;
-            try {
-                createById = Long.parseLong(current.getCreateBy());
-            } catch (NumberFormatException e) {
-                log.warn("无法解析创建者ID: {}", current.getCreateBy());
+            Long createById = parseUserId(current.getCreateBy());
+            if (createById == null) {
                 return;
             }
             String operatorName = StringUtils.hasText(UserContext.getUserName()) ? UserContext.getUserName() : "管理员";
             notificationService.sendRollbackNotification(
-                createById,
-                current.getDefinitionId(),
-                current.getProcessName(),
-                latest.getCurrentVersion(),
-                target.getCurrentVersion(),
-                reason != null ? reason : "版本回滚",
-                operatorName
-            );
+                    createById, current.getDefinitionId(), current.getProcessName(),
+                    latest.getCurrentVersion(), target.getCurrentVersion(),
+                    reason != null ? reason : "版本回滚", operatorName);
         } catch (Exception e) {
             log.warn("发送回滚通知失败: {}", e.getMessage());
         }
     }
 
-    /**
-     * 计算流程定义的校验和（使用 SHA-256）
-     */
     private String calculateChecksum(String definition) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
@@ -393,8 +289,7 @@ public class VersionServiceImpl implements IVersionService {
         BeanUtils.copyProperties(version, dto);
         dto.setIsRollback(version.getIsRollback() != null && version.getIsRollback() == 1);
         try {
-            Object definitionObj = objectMapper.readValue(version.getDefinition(), Object.class);
-            dto.setDefinition(definitionObj);
+            dto.setDefinition(objectMapper.readValue(version.getDefinition(), Object.class));
         } catch (Exception e) {
             log.error("解析流程定义失败", e);
             dto.setDefinition(version.getDefinition());
@@ -418,24 +313,17 @@ public class VersionServiceImpl implements IVersionService {
     private Map<String, String> resolveUserNameMap(List<String> rawUserIds) {
         Map<String, String> result = new HashMap<>();
         List<Long> userIds = rawUserIds.stream()
-            .filter(StringUtils::hasText)
-            .map(this::parseUserId)
-            .filter(Objects::nonNull)
-            .distinct()
-            .collect(Collectors.toList());
+                .filter(StringUtils::hasText)
+                .map(this::parseUserId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
         if (userIds.isEmpty()) {
             return result;
         }
-
-        LambdaQueryWrapper<SysUser> wrapper = new LambdaQueryWrapper<SysUser>()
-            .in(SysUser::getUserId, userIds);
-        Long currentTenantId = UserContext.getTenantId();
-        if (currentTenantId != null) {
-            wrapper.eq(SysUser::getTenantId, currentTenantId);
-        }
-
-        for (SysUser user : sysUserMapper.selectList(wrapper)) {
-            result.put(String.valueOf(user.getUserId()), displayNameOf(user));
+        Map<Long, String> resolved = directoryService.resolveUserDisplayNames(UserContext.getTenantId(), userIds);
+        for (Map.Entry<Long, String> entry : resolved.entrySet()) {
+            result.put(String.valueOf(entry.getKey()), entry.getValue());
         }
         return result;
     }
@@ -448,14 +336,8 @@ public class VersionServiceImpl implements IVersionService {
         if (userId == null) {
             return rawUserId;
         }
-        LambdaQueryWrapper<SysUser> wrapper = new LambdaQueryWrapper<SysUser>()
-            .eq(SysUser::getUserId, userId);
-        Long currentTenantId = UserContext.getTenantId();
-        if (currentTenantId != null) {
-            wrapper.eq(SysUser::getTenantId, currentTenantId);
-        }
-        SysUser user = sysUserMapper.selectOne(wrapper);
-        return user != null ? displayNameOf(user) : rawUserId;
+        String displayName = directoryService.resolveUserDisplayName(UserContext.getTenantId(), userId);
+        return StringUtils.hasText(displayName) ? displayName : rawUserId;
     }
 
     private String resolveUserDisplayName(String rawUserId, Map<String, String> userNameMap) {
@@ -471,18 +353,5 @@ public class VersionServiceImpl implements IVersionService {
         } catch (NumberFormatException ignored) {
             return null;
         }
-    }
-
-    private String displayNameOf(SysUser user) {
-        if (user == null) {
-            return null;
-        }
-        if (StringUtils.hasText(user.getNickName())) {
-            return user.getNickName();
-        }
-        if (StringUtils.hasText(user.getUserName())) {
-            return user.getUserName();
-        }
-        return String.valueOf(user.getUserId());
     }
 }

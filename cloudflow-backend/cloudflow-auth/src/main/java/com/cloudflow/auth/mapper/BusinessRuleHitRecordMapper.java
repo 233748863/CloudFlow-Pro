@@ -11,7 +11,22 @@ import org.apache.ibatis.annotations.Param;
  */
 @Mapper
 public interface BusinessRuleHitRecordMapper extends BaseMapper<BusinessRuleHitRecord> {
-    Page<BusinessRuleHitRecord> selectDeduplicatedPage(Page<BusinessRuleHitRecord> page,
-            @Param("ruleCode") String ruleCode, @Param("businessType") String businessType,
+
+    Page<BusinessRuleHitRecord> selectHitRecordPage(
+            Page<BusinessRuleHitRecord> page,
+            @Param("ruleCode") String ruleCode,
+            @Param("businessType") String businessType,
             @Param("hitResult") String hitResult);
+
+    Page<BusinessRuleHitRecord> selectDeduplicatedPage(
+            Page<BusinessRuleHitRecord> page,
+            @Param("ruleCode") String ruleCode,
+            @Param("businessType") String businessType,
+            @Param("hitResult") String hitResult);
+
+    BusinessRuleHitRecord selectLatestByBusiness(
+            @Param("tenantId") Long tenantId,
+            @Param("ruleCode") String ruleCode,
+            @Param("businessType") String businessType,
+            @Param("businessId") Long businessId);
 }

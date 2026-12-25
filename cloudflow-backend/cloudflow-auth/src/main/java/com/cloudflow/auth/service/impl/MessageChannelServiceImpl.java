@@ -178,13 +178,8 @@ public class MessageChannelServiceImpl extends ServiceImpl<SysMessageChannelMapp
 
     @Override
     public SysMessageChannel findEnabled(String channelType) {
-        List<SysMessageChannel> channels = list(new LambdaQueryWrapper<SysMessageChannel>()
-                .eq(SysMessageChannel::getTenantId, tenantId())
-                .eq(SysMessageChannel::getChannelType, channelType == null ? null : channelType.trim().toUpperCase(Locale.ROOT))
-                .eq(SysMessageChannel::getStatus, "ENABLED")
-                .eq(SysMessageChannel::getDeleted, 0)
-                .orderByAsc(SysMessageChannel::getPriority)
-                .orderByAsc(SysMessageChannel::getChannelId));
+        String normalized = channelType == null ? null : channelType.trim().toUpperCase(Locale.ROOT);
+        List<SysMessageChannel> channels = baseMapper.selectEnabledChannels(tenantId(), normalized);
         return channels.isEmpty() ? null : channels.get(0);
     }
 

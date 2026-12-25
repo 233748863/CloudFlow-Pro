@@ -1,33 +1,42 @@
 package com.cloudflow.auth.controller;
 
-import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.annotation.SaCheckLogin;
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.cloudflow.auth.domain.SysUser;
 import com.cloudflow.auth.domain.dto.ResetPasswordDTO;
+import com.cloudflow.auth.domain.dto.SysUserQueryDTO;
+import com.cloudflow.auth.domain.dto.SysUserSaveDTO;
 import com.cloudflow.auth.domain.vo.SysUserOptionVO;
+import com.cloudflow.auth.domain.vo.SysUserVO;
 import com.cloudflow.auth.service.ISysUserService;
 import com.cloudflow.auth.service.PasswordPolicyService;
-import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
+import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.idempotent.annotation.RepeatSubmit;
-import org.springframework.beans.factory.annotation.Autowired;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Collections;
 import java.util.List;
 
 @RestController
-@RequestMapping("/system/user")
+@RequestMapping({"/system/users", "/system/user"})
+@RequiredArgsConstructor
 public class SysUserController {
 
-    @Autowired
-    private ISysUserService sysUserService;
-
-    @Autowired
-    private PasswordPolicyService passwordPolicyService;
+    private final ISysUserService sysUserService;
+    private final PasswordPolicyService passwordPolicyService;
 
     @GetMapping("/options")
     @SaCheckLogin
@@ -36,33 +45,24 @@ public class SysUserController {
         return R.ok(sysUserService.selectUserOptions(page));
     }
 
-    /**
-     * 获取用户列表
-     */
-    @GetMapping("/list")
+    @GetMapping({"", "/list"})
     @SaCheckPermission("system:user:list")
-    public R<List<SysUser>> list(SysUser user) {
-        List<SysUser> list = sysUserService.selectUserList(user);
-        return R.ok(list);
+    public R<PageResult<SysUserVO>> list(SysUserQueryDTO query, PageQuery pageQuery) {
+        return R.ok(sysUserService.selectUserPage(query, pageQuery));
     }
 
-    /**
-     * 获取用户详情
-     */
     @GetMapping("/{userId}")
     @SaCheckPermission("system:user:query")
-    public R<SysUser> getInfo(@PathVariable("userId") Long userId) {
-        return R.ok(sysUserService.selectUserById(userId));
+    public R<SysUserVO> getInfo(@PathVariable("userId") Long userId) {
+        return R.ok(sysUserService.selectUserDetailVO(userId));
     }
 
-    /**
-     * 新增用户
-     */
     @PostMapping
     @RepeatSubmit
     @SaCheckPermission("system:user:add")
-    public R<?> add(@RequestBody SysUser user) {
+    public R<Integer> add(@Valid @RequestBody SysUserSaveDTO dto) {
         try {
+            SysUser user = toEntity(dto);
             user.setPwdResetRequired("1");
             return R.ok(sysUserService.insertUser(user));
         } catch (IllegalStateException ex) {
@@ -70,23 +70,17 @@ public class SysUserController {
         }
     }
 
-    /**
-     * 修改用户
-     */
     @PutMapping
     @RepeatSubmit
     @SaCheckPermission("system:user:edit")
-    public R<?> edit(@RequestBody SysUser user) {
-        return R.ok(sysUserService.updateUser(user));
+    public R<Integer> edit(@Valid @RequestBody SysUserSaveDTO dto) {
+        return R.ok(sysUserService.updateUser(toEntity(dto)));
     }
 
-    /**
-     * 管理员重置用户密码
-     */
     @PutMapping("/{userId}/password")
     @RepeatSubmit
     @SaCheckPermission("system:user:edit")
-    public R<?> resetPassword(@PathVariable("userId") Long userId, @RequestBody ResetPasswordDTO dto) {
+    public R<Integer> resetPassword(@PathVariable("userId") Long userId, @RequestBody ResetPasswordDTO dto) {
         String password = dto.getPassword() == null ? "" : dto.getPassword().trim();
         if (!StringUtils.hasText(password)) {
             return R.fail("密码不能为空");
@@ -99,29 +93,37 @@ public class SysUserController {
         return R.ok(sysUserService.resetPwd(userId, password));
     }
 
-    /**
-     * 删除用户
-     */
     @DeleteMapping("/{userIds}")
     @SaCheckPermission("system:user:remove")
-    public R<?> remove(@PathVariable("userIds") Long[] userIds) {
+    public R<Integer> remove(@PathVariable("userIds") Long[] userIds) {
         return R.ok(sysUserService.deleteUserByIds(userIds));
     }
 
-    /**
-     * 批量查询用户信息
-     *
-     * @param userIds 用户ID列表
-     * @return 用户信息列表
-     */
     @PostMapping("/batch")
     @SaCheckPermission("system:user:query")
-    public R<List<SysUser>> batchGetUsers(@RequestBody List<Long> userIds) {
+    public R<List<SysUserVO>> batchGetUsers(@RequestBody List<Long> userIds) {
         if (CollectionUtils.isEmpty(userIds)) {
             return R.ok(Collections.emptyList());
         }
+        return R.ok(sysUserService.selectUserVOByIds(userIds));
+    }
 
-        List<SysUser> users = sysUserService.selectUserByIds(userIds);
-        return R.ok(users);
+    private SysUser toEntity(SysUserSaveDTO dto) {
+        SysUser user = new SysUser();
+        user.setUserId(dto.getUserId());
+        user.setDeptId(dto.getDeptId());
+        user.setUserName(dto.getUserName());
+        user.setNickName(dto.getNickName());
+        user.setEmail(dto.getEmail());
+        user.setPhonenumber(dto.getPhonenumber());
+        user.setSex(dto.getSex());
+        user.setPassword(dto.getPassword());
+        user.setStatus(dto.getStatus());
+        user.setVersion(dto.getVersion());
+        user.setRemark(dto.getRemark());
+        user.setRoleIds(dto.getRoleIds());
+        user.setPostIds(dto.getPostIds());
+        user.setForceDeptSync(dto.getForceDeptSync());
+        return user;
     }
 }

@@ -4,6 +4,27 @@
         "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.auth.mapper.SysJobLogMapper">
 
+    <select id="selectLogPage" resultType="com.cloudflow.auth.domain.SysJobLog">
+        SELECT * FROM sys_job_log
+        WHERE tenant_id = #{tenantId}
+        <if test="jobId != null">
+            AND job_id = #{jobId}
+        </if>
+        <if test="handlerName != null and handlerName != ''">
+            AND handler_name = #{handlerName}
+        </if>
+        <if test="executeStatus != null and executeStatus != ''">
+            AND execute_status = #{executeStatus}
+        </if>
+        <if test="beginTime != null">
+            AND start_time &gt;= #{beginTime}
+        </if>
+        <if test="endTime != null">
+            AND start_time &lt;= #{endTime}
+        </if>
+        ORDER BY start_time DESC, log_id DESC
+    </select>
+
     <select id="lockRunningOrganizationSync" resultType="com.cloudflow.auth.domain.SysJobLog">
         SELECT * FROM sys_job_log
         WHERE tenant_id = #{tenantId} AND execute_no = #{executeNo}

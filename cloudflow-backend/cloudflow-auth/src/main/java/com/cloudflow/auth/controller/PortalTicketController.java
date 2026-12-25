@@ -4,6 +4,7 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.cloudflow.auth.portal.PortalTicketResponses;
 import com.cloudflow.auth.service.remote.RemotePortalTicketService;
 import com.cloudflow.common.core.domain.PageResult;
+import com.cloudflow.common.core.domain.PortalTicketReplyRequest;
 import com.cloudflow.common.core.domain.PortalTicketRequest;
 import com.cloudflow.common.core.domain.PortalTicketVO;
 import com.cloudflow.common.core.domain.R;
@@ -66,6 +67,27 @@ public class PortalTicketController {
     public R<PortalTicketVO> create(@Valid @RequestBody PortalTicketRequest body, HttpServletRequest request) {
         query(request, Set.of());
         return R.ok(PortalTicketResponses.read(() -> tickets.create(request.getHeader(PortalTokens.HEADER), body)));
+    }
+
+    @PostMapping("/{id}/reply")
+    @SaCheckPermission(value = "crm:portal:ticket:add", type = "portal")
+    @RateLimiter(key = "portal-ticket", count = 120, limitType = LimitType.IP)
+    @RepeatSubmit.Disabled
+    @SysLog(value = "客户门户工单追问", logParams = false)
+    public R<PortalTicketVO> reply(@PathVariable Long id,
+            @Valid @RequestBody PortalTicketReplyRequest body, HttpServletRequest request) {
+        query(request, Set.of());
+        return R.ok(PortalTicketResponses.read(() -> tickets.reply(request.getHeader(PortalTokens.HEADER), id, body)));
+    }
+
+    @PostMapping("/{id}/confirm-close")
+    @SaCheckPermission(value = "crm:portal:ticket:add", type = "portal")
+    @RateLimiter(key = "portal-ticket", count = 120, limitType = LimitType.IP)
+    @RepeatSubmit.Disabled
+    @SysLog(value = "客户门户确认结单", logParams = false)
+    public R<PortalTicketVO> confirmClose(@PathVariable Long id, HttpServletRequest request) {
+        query(request, Set.of());
+        return R.ok(PortalTicketResponses.read(() -> tickets.confirmClose(request.getHeader(PortalTokens.HEADER), id)));
     }
 
     private static void query(HttpServletRequest request, Set<String> allowed) {

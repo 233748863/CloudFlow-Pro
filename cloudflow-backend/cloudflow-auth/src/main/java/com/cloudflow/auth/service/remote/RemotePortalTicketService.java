@@ -2,6 +2,7 @@ package com.cloudflow.auth.service.remote;
 
 import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.common.core.domain.PortalTicketFile;
+import com.cloudflow.common.core.domain.PortalTicketReplyRequest;
 import com.cloudflow.common.core.domain.PortalTicketRequest;
 import com.cloudflow.common.core.domain.PortalTicketVO;
 import com.cloudflow.common.core.domain.R;
@@ -33,4 +34,12 @@ public interface RemotePortalTicketService {
     @GetMapping("/{id}/files/{fileId}")
     R<PortalTicketFile> file(@RequestHeader(PortalTokens.HEADER) String token,
             @PathVariable("id") Long id, @PathVariable("fileId") Long fileId);
+
+    @PostMapping("/{id}/reply")
+    R<PortalTicketVO> reply(@RequestHeader(PortalTokens.HEADER) String token,
+            @PathVariable("id") Long id, @RequestBody PortalTicketReplyRequest body);
+
+    @PostMapping("/{id}/confirm-close")
+    R<PortalTicketVO> confirmClose(@RequestHeader(PortalTokens.HEADER) String token,
+            @PathVariable("id") Long id);
 }

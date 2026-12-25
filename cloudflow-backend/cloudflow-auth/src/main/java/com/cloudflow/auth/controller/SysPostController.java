@@ -1,74 +1,59 @@
 package com.cloudflow.auth.controller;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import cn.dev33.satoken.annotation.SaCheckPermission;
-import com.cloudflow.common.core.domain.R;
 import com.cloudflow.auth.domain.SysPost;
+import com.cloudflow.auth.domain.dto.SysPostSaveDTO;
+import com.cloudflow.auth.domain.vo.SysPostVO;
 import com.cloudflow.auth.service.ISysPostService;
+import com.cloudflow.common.core.domain.PageQuery;
+import com.cloudflow.common.core.domain.PageResult;
+import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.idempotent.annotation.RepeatSubmit;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
-import java.util.Arrays;
 import java.time.LocalDateTime;
-import com.fasterxml.jackson.annotation.JsonFormat;
+import java.util.Arrays;
 import java.util.List;
 
-/**
- * 岗位信息管理控制器
- *
- * @author CloudFlow
- */
 @RestController
-@RequestMapping("/system/post")
+@RequestMapping({"/system/posts", "/system/post"})
 @RequiredArgsConstructor
 public class SysPostController {
 
     private final ISysPostService sysPostService;
 
-    /**
-     * 分页查询岗位列表
-     *
-     * @param postCode 岗位编码（模糊查询）
-     * @param postName 岗位名称（模糊查询）
-     * @param status   状态
-     * @param pageNum  页码
-     * @param pageSize 每页条数
-     */
-    @GetMapping("/list")
+    @GetMapping({"", "/list"})
     @SaCheckPermission("system:post:list")
-    public R<Page<SysPost>> list(
+    public R<PageResult<SysPostVO>> list(
             @RequestParam(required = false) String postCode,
             @RequestParam(required = false) String postName,
             @RequestParam(required = false) String status,
-            @RequestParam(defaultValue = "1") Integer pageNum,
-            @RequestParam(defaultValue = "10") Integer pageSize) {
-        LambdaQueryWrapper<SysPost> wrapper = new LambdaQueryWrapper<>();
-        wrapper.like(postCode != null, SysPost::getPostCode, postCode)
-                .like(postName != null, SysPost::getPostName, postName)
-                .eq(status != null, SysPost::getStatus, status)
-                .orderByAsc(SysPost::getPostSort);
-        Page<SysPost> page = sysPostService.page(new Page<>(pageNum, pageSize), wrapper);
-        return R.ok(page);
+            PageQuery pageQuery) {
+        return R.ok(sysPostService.selectPostPage(postCode, postName, status, pageQuery));
     }
 
-    /**
-     * 根据 ID 获取岗位详情
-     */
     @GetMapping("/{postId}")
     @SaCheckPermission("system:post:query")
-    public R<SysPost> getInfo(@PathVariable Long postId) {
-        return R.ok(sysPostService.getById(postId));
+    public R<SysPostVO> getInfo(@PathVariable("postId") Long postId) {
+        SysPost post = sysPostService.getById(postId);
+        return R.ok(post == null ? null : toVO(post));
     }
 
-    /**
-     * 新增岗位
-     */
     @PostMapping
     @RepeatSubmit
     @SaCheckPermission("system:post:add")
-    public R<Void> add(@RequestBody SysPost post) {
+    public R<Void> add(@Valid @RequestBody SysPostSaveDTO dto) {
+        SysPost post = toEntity(dto);
         if (!sysPostService.checkPostCodeUnique(post)) {
             return R.fail("新增岗位'" + post.getPostName() + "'失败，岗位编码已存在");
         }
@@ -77,13 +62,11 @@ public class SysPostController {
         return R.ok();
     }
 
-    /**
-     * 修改岗位
-     */
     @PutMapping
     @RepeatSubmit
     @SaCheckPermission("system:post:edit")
-    public R<Void> edit(@RequestBody SysPost post) {
+    public R<Void> edit(@Valid @RequestBody SysPostSaveDTO dto) {
+        SysPost post = toEntity(dto);
         if (!sysPostService.checkPostCodeUnique(post)) {
             return R.fail("修改岗位'" + post.getPostName() + "'失败，岗位编码已存在");
         }
@@ -92,25 +75,42 @@ public class SysPostController {
         return R.ok();
     }
 
-    /**
-     * 删除岗位（支持批量）
-     */
     @DeleteMapping("/{postIds}")
     @SaCheckPermission("system:post:remove")
-    public R<Void> remove(@PathVariable Long[] postIds) {
+    public R<Void> remove(@PathVariable("postIds") Long[] postIds) {
         sysPostService.removeByIds(Arrays.asList(postIds));
         return R.ok();
     }
 
-    /**
-     * 获取岗位选择列表（下拉框用，仅返回正常状态的岗位）
-     */
     @GetMapping("/optionselect")
     @SaCheckPermission("system:post:list")
-    public R<List<SysPost>> optionselect() {
-        LambdaQueryWrapper<SysPost> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(SysPost::getStatus, "0")
-                .orderByAsc(SysPost::getPostSort);
-        return R.ok(sysPostService.list(wrapper));
+    public R<List<SysPostVO>> optionselect() {
+        return R.ok(sysPostService.selectActivePostOptions());
+    }
+
+    private SysPost toEntity(SysPostSaveDTO dto) {
+        SysPost post = new SysPost();
+        post.setPostId(dto.getPostId());
+        post.setPostCode(dto.getPostCode());
+        post.setPostName(dto.getPostName());
+        post.setPostSort(dto.getPostSort());
+        post.setStatus(dto.getStatus());
+        post.setVersion(dto.getVersion());
+        post.setRemark(dto.getRemark());
+        return post;
+    }
+
+    private SysPostVO toVO(SysPost post) {
+        SysPostVO vo = new SysPostVO();
+        vo.setPostId(post.getPostId());
+        vo.setPostCode(post.getPostCode());
+        vo.setPostName(post.getPostName());
+        vo.setPostSort(post.getPostSort());
+        vo.setStatus(post.getStatus());
+        vo.setVersion(post.getVersion());
+        vo.setRemark(post.getRemark());
+        vo.setCreateTime(post.getCreateTime());
+        vo.setUpdateTime(post.getUpdateTime());
+        return vo;
     }
 }

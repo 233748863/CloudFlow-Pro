@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.auth.mapper.SysApiRatelimitRuleMapper">
+
+    <sql id="Base_Column_List">
+        id, tenant_id, rule_code, rule_name, service_name, path_pattern,
+        http_method, dimension, rps, burst, window_seconds, status, priority,
+        reject_strategy, remark, deleted, version,
+        create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectRulePage" resultType="com.cloudflow.auth.domain.SysApiRatelimitRule">
+        SELECT <include refid="Base_Column_List" />
+        FROM sys_api_ratelimit_rule
+        WHERE deleted = 0
+        <if test="keyword != null and keyword != ''">
+            AND (rule_name LIKE CONCAT('%', #{keyword}, '%')
+                 OR rule_code LIKE CONCAT('%', #{keyword}, '%')
+                 OR path_pattern LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+        <if test="dimension != null and dimension != ''">
+            AND dimension = #{dimension}
+        </if>
+        ORDER BY priority ASC, update_time DESC
+    </select>
+
+    <select id="selectActiveList" resultType="com.cloudflow.auth.domain.SysApiRatelimitRule">
+        SELECT <include refid="Base_Column_List" />
+        FROM sys_api_ratelimit_rule
+        WHERE deleted = 0
+          AND status = 'ACTIVE'
+        ORDER BY priority ASC
+    </select>
+
+    <select id="selectAllActiveAcrossTenants" resultType="com.cloudflow.auth.domain.SysApiRatelimitRule">
+        SELECT <include refid="Base_Column_List" />
+        FROM sys_api_ratelimit_rule
+        WHERE deleted = 0
+          AND status = 'ACTIVE'
+        ORDER BY priority ASC
+    </select>
+
+</mapper>

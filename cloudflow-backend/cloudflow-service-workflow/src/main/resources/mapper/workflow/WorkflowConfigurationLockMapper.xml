@@ -12,6 +12,7 @@
         <result property="modelJson" column="model_json"/>
         <result property="status" column="status"/>
         <result property="isLatest" column="is_latest"/>
+        <result property="categoryId" column="category_id"/>
         <result property="category" column="category"/>
         <result property="tags" column="tags"/>
         <result property="startPermissionType" column="start_permission_type"/>
@@ -38,7 +39,6 @@
         <result property="tenantId" column="tenant_id"/>
         <result property="formKey" column="form_key"/>
         <result property="formName" column="form_name"/>
-        <result property="fieldsJson" column="fields_json"/>
         <result property="formSchema" column="form_schema"/>
         <result property="version" column="version"/>
         <result property="versionLock" column="version_lock"/>
@@ -51,6 +51,26 @@
         <result property="status" column="status"/>
         <result property="createTime" column="create_time"/>
     </resultMap>
+
+    <sql id="Definition_Columns">
+        definition_id, tenant_id, process_name, process_key, version, lock_version, form_id,
+        model_json, status, is_latest, category_id, category, tags, start_permission_type,
+        start_permission_value, description, dept_id, create_by, update_by, create_time,
+        update_time, deleted, template_id, current_version, change_log, change_type, checksum,
+        is_rollback, rollback_from_version, is_archived
+    </sql>
+
+    <sql id="Form_Columns">
+        id, form_id, tenant_id, form_key, form_name, form_schema, version, version_lock,
+        checksum, change_log, change_type, is_rollback, rollback_from_version, is_latest,
+        status, create_time
+    </sql>
+
+    <sql id="Field_Permission_Columns">
+        permission_id, tenant_id, definition_id, node_key, field_id, visible_flag,
+        editable_flag, required_flag, create_by, create_time, update_by, update_time
+    </sql>
+
     <select id="findProcessKey" resultType="java.lang.String" useCache="false" flushCache="true">
         SELECT process_key FROM wf_process_definition
         WHERE tenant_id = #{tenantId} AND definition_id = #{definitionId} AND deleted = 0
@@ -61,17 +81,20 @@
         ORDER BY process_key
     </select>
     <select id="lockDefinitions" resultMap="definition" useCache="false" flushCache="true">
-        SELECT * FROM wf_process_definition
+        SELECT <include refid="Definition_Columns"/>
+        FROM wf_process_definition
         WHERE process_key = #{processKey} AND tenant_id = #{tenantId}
         ORDER BY definition_id FOR UPDATE
     </select>
     <select id="lockForm" resultMap="form" useCache="false" flushCache="true">
-        SELECT * FROM wf_form_definition
+        SELECT <include refid="Form_Columns"/>
+        FROM wf_form_definition
         WHERE tenant_id = #{tenantId} AND form_id = #{formId} AND is_latest = 1 FOR UPDATE
     </select>
     <select id="lockStartPermissions" resultType="com.cloudflow.workflow.domain.WfFormFieldPermission"
             useCache="false" flushCache="true">
-        SELECT * FROM wf_form_field_permission
+        SELECT <include refid="Field_Permission_Columns"/>
+        FROM wf_form_field_permission
         WHERE tenant_id = #{tenantId} AND definition_id = #{definitionId} AND node_key = '__START__'
         ORDER BY field_id FOR UPDATE
     </select>
@@ -82,13 +105,13 @@
         </if>
     </sql>
     <select id="countDefinitionInstances" resultType="long" useCache="false" flushCache="true">
-        SELECT COUNT(*) FROM wf_process_instance
+        SELECT COUNT(1) FROM wf_process_instance
         WHERE tenant_id = #{tenantId} AND definition_id = #{definitionId} AND deleted = 0
         <include refid="instanceStatusFilter"/>
         FOR UPDATE
     </select>
     <select id="countProcessInstances" resultType="long" useCache="false" flushCache="true">
-        SELECT COUNT(*) FROM wf_process_instance
+        SELECT COUNT(1) FROM wf_process_instance
         WHERE tenant_id = #{tenantId} AND process_def_key = #{processKey} AND deleted = 0
         <include refid="instanceStatusFilter"/>
         FOR UPDATE

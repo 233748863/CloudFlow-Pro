@@ -1,9 +1,10 @@
 package com.cloudflow.auth.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.cloudflow.auth.domain.SysApiRatelimitRule;
+import com.cloudflow.auth.domain.dto.SysApiRatelimitRuleSaveDTO;
+import com.cloudflow.auth.domain.vo.SysApiRatelimitRuleVO;
 import com.cloudflow.auth.service.ISysApiRatelimitRuleService;
+import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.idempotent.annotation.RepeatSubmit;
 import com.cloudflow.common.log.annotation.SysLog;
@@ -21,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * GOV-P1-1 API 动态限流规则后台管理接口。
+ * API 动态限流规则后台管理接口。
  */
 @RestController
 @RequestMapping("/system/api-ratelimit")
@@ -32,23 +33,23 @@ public class SysApiRatelimitRuleController {
 
     @GetMapping("/page")
     @SaCheckPermission("system:apiRateLimit:list")
-    public R<Page<SysApiRatelimitRule>> page(@RequestParam(required = false) String keyword,
-                                             @RequestParam(required = false) String status,
-                                             @RequestParam(required = false) String dimension,
-                                             @RequestParam(defaultValue = "1") Integer pageNum,
-                                             @RequestParam(defaultValue = "10") Integer pageSize) {
+    public R<PageResult<SysApiRatelimitRuleVO>> page(@RequestParam(required = false) String keyword,
+                                                     @RequestParam(required = false) String status,
+                                                     @RequestParam(required = false) String dimension,
+                                                     @RequestParam(defaultValue = "1") Integer pageNum,
+                                                     @RequestParam(defaultValue = "10") Integer pageSize) {
         return R.ok(sysApiRatelimitRuleService.page(keyword, status, dimension, pageNum, pageSize));
     }
 
     @GetMapping("/active")
     @SaCheckPermission("system:apiRateLimit:list")
-    public R<List<SysApiRatelimitRule>> listActive() {
+    public R<List<SysApiRatelimitRuleVO>> listActive() {
         return R.ok(sysApiRatelimitRuleService.listActive());
     }
 
     @GetMapping("/{id}")
     @SaCheckPermission("system:apiRateLimit:list")
-    public R<SysApiRatelimitRule> detail(@PathVariable Long id) {
+    public R<SysApiRatelimitRuleVO> detail(@PathVariable Long id) {
         return R.ok(sysApiRatelimitRuleService.getById(id));
     }
 
@@ -56,7 +57,7 @@ public class SysApiRatelimitRuleController {
     @PostMapping
     @RepeatSubmit
     @SaCheckPermission("system:apiRateLimit:add")
-    public R<Void> add(@RequestBody SysApiRatelimitRule rule) {
+    public R<Void> add(@RequestBody SysApiRatelimitRuleSaveDTO rule) {
         try {
             return sysApiRatelimitRuleService.save(rule) ? R.ok() : R.fail("新增失败");
         } catch (IllegalArgumentException e) {
@@ -68,7 +69,7 @@ public class SysApiRatelimitRuleController {
     @PutMapping
     @RepeatSubmit
     @SaCheckPermission("system:apiRateLimit:edit")
-    public R<Void> edit(@RequestBody SysApiRatelimitRule rule) {
+    public R<Void> edit(@RequestBody SysApiRatelimitRuleSaveDTO rule) {
         try {
             return sysApiRatelimitRuleService.update(rule) ? R.ok() : R.fail("更新失败");
         } catch (IllegalArgumentException e) {

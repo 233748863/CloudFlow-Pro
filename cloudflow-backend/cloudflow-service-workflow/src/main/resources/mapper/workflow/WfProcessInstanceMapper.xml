@@ -4,6 +4,14 @@
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.workflow.mapper.WfProcessInstanceMapper">
 
+    <sql id="Base_Column_List">
+        instance_id, tenant_id, process_no, definition_id, process_def_key,
+        form_version, title, business_key, parent_instance_id, parent_node_key,
+        start_user_id, start_user_name, dept_id, start_time, end_time, status,
+        variables, form_data_json, engine_context_json, priority, lock_version AS version,
+        starter_left, create_by, update_by, create_time, update_time, deleted
+    </sql>
+
     <select id="selectLatestProcessNumber" resultType="java.lang.String" useCache="false" flushCache="true">
         SELECT process_no FROM wf_process_instance
         WHERE tenant_id = #{tenantId} AND process_no LIKE CONCAT(#{prefix}, '%')
@@ -19,20 +27,23 @@
     </select>
 
     <select id="selectForExecution" resultType="com.cloudflow.workflow.domain.WfProcessInstance" useCache="false" flushCache="true">
-        SELECT * FROM wf_process_instance
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_process_instance
         WHERE tenant_id = #{tenantId} AND instance_id = #{instanceId} AND deleted = 0
         FOR UPDATE
     </select>
 
     <select id="findBusinessInstanceCurrent" resultType="com.cloudflow.workflow.domain.WfProcessInstance"
             useCache="false" flushCache="true">
-        SELECT * FROM wf_process_instance
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_process_instance
         WHERE tenant_id = #{tenantId} AND business_key = #{businessKey} AND deleted = 0
         LIMIT 1 FOR UPDATE
     </select>
 
     <select id="selectWaitingInstances" resultType="com.cloudflow.workflow.domain.WfProcessInstance" useCache="false">
-        SELECT * FROM wf_process_instance
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_process_instance
         WHERE tenant_id = #{tenantId} AND deleted = 0 AND instance_id &gt; #{afterId}
           AND status IN ('RUNNING', 'RESTARTED', 'TASK_BACK', 'WITHDRAWN', 'PENDING', 'PAUSED', 'FAILED')
           AND JSON_CONTAINS_PATH(variables, 'one', '$._wf_waits') = 1
@@ -40,7 +51,8 @@
     </select>
 
     <select id="selectArchivedForCleanup" resultType="com.cloudflow.workflow.domain.WfProcessInstance" useCache="false" flushCache="true">
-        SELECT * FROM wf_process_instance
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_process_instance
         WHERE tenant_id = #{tenantId} AND instance_id = #{instanceId} AND deleted = 1
           AND status IN ('PASSED', 'AUTO_PASSED', 'REJECTED', 'TERMINATED', 'INVALIDATED', 'CANCELLED')
         FOR UPDATE
@@ -87,4 +99,80 @@
         ORDER BY i.start_time DESC
     </select>
 
+    <select id="selectActiveByStarterNotLeft" resultType="com.cloudflow.workflow.domain.WfProcessInstance">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_process_instance
+        WHERE tenant_id = #{tenantId}
+          AND start_user_id = #{startUserId}
+          AND starter_left = 0
+          AND deleted = 0
+          AND status IN
+          <foreach collection="statuses" item="st" open="(" separator="," close=")">
+              #{st}
+          </foreach>
+        ORDER BY instance_id ASC
+    </select>
+
+    <update id="markStarterLeft">
+        UPDATE wf_process_instance
+        SET starter_left = 1,
+            lock_version = #{nextVersion}
+        WHERE tenant_id = #{tenantId}
+          AND instance_id = #{instanceId}
+          AND start_user_id = #{startUserId}
+          AND starter_left = 0
+          AND status IN
+          <foreach collection="statuses" item="st" open="(" separator="," close=")">
+              #{st}
+          </foreach>
+    </update>
+
+
+    <select id="countByDefKeyAndStatuses" resultType="java.lang.Long">
+        SELECT COUNT(1)
+        FROM wf_process_instance
+        WHERE process_def_key = #{processDefKey}
+          AND deleted = 0
+          AND status IN
+          <foreach collection="statuses" item="st" open="(" separator="," close=")">
+              #{st}
+          </foreach>
+        <if test="tenantId != null">
+          AND tenant_id = #{tenantId}
+        </if>
+    </select>
+
+    <select id="countByStarter" resultType="java.lang.Long">
+        SELECT COUNT(1)
+        FROM wf_process_instance
+        WHERE start_user_id = #{startUserId}
+          AND deleted = 0
+        <if test="tenantId != null">
+          AND tenant_id = #{tenantId}
+        </if>
+    </select>
+
+    <select id="selectIdsByFilter" resultType="java.lang.String">
+        SELECT instance_id
+        FROM wf_process_instance
+        WHERE deleted = 0
+        <if test="tenantId != null">
+          AND tenant_id = #{tenantId}
+        </if>
+        <if test="statuses != null and statuses.size() > 0">
+          AND status IN
+          <foreach collection="statuses" item="st" open="(" separator="," close=")">
+              #{st}
+          </foreach>
+        </if>
+        <if test="keyword != null and keyword != ''">
+          AND (title LIKE CONCAT('%', #{keyword}, '%') OR process_no LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="processDefKey != null and processDefKey != ''">
+          AND process_def_key = #{processDefKey}
+        </if>
+        <if test="startUserName != null and startUserName != ''">
+          AND start_user_name LIKE CONCAT('%', #{startUserName}, '%')
+        </if>
+    </select>
 </mapper>

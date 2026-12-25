@@ -1,27 +1,19 @@
 package com.cloudflow.workflow.service.monitor.impl;
 
-import com.cloudflow.common.job.annotation.JobHandler;
-
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.cloudflow.common.job.annotation.DistributedJob;
 import com.cloudflow.common.redis.config.RuntimeSysConfigService;
 import com.cloudflow.common.redis.config.SysConfigKeys;
-import com.cloudflow.common.tenant.support.TenantIterator;
 import com.cloudflow.common.tenant.TenantBroker;
+import com.cloudflow.common.tenant.support.TenantIterator;
 import com.cloudflow.common.workflow.callback.registry.BusinessTypeDef;
 import com.cloudflow.common.workflow.callback.registry.BusinessTypeRegistry;
 import com.cloudflow.workflow.domain.WfEscalationChain;
 import com.cloudflow.workflow.domain.WfEscalationLog;
 import com.cloudflow.workflow.domain.WfProcessInstance;
 import com.cloudflow.workflow.domain.WfTask;
-import com.cloudflow.workflow.service.WorkflowHParticipantPolicy;
 import com.cloudflow.workflow.domain.monitor.ProcessMonitor;
 import com.cloudflow.workflow.domain.monitor.TaskMonitor;
 import com.cloudflow.workflow.domain.monitor.TimeoutAlert;
-import com.cloudflow.workflow.domain.system.SysRole;
-import com.cloudflow.workflow.domain.system.SysUser;
-import com.cloudflow.workflow.domain.system.SysUserRole;
+import com.cloudflow.workflow.domain.vo.directory.AuthDirectoryResolveVO.DirectoryUserVO;
 import com.cloudflow.workflow.mapper.ProcessMonitorMapper;
 import com.cloudflow.workflow.mapper.TaskMonitorMapper;
 import com.cloudflow.workflow.mapper.TimeoutAlertMapper;
@@ -29,40 +21,32 @@ import com.cloudflow.workflow.mapper.WfEscalationChainMapper;
 import com.cloudflow.workflow.mapper.WfEscalationLogMapper;
 import com.cloudflow.workflow.mapper.WfProcessInstanceMapper;
 import com.cloudflow.workflow.mapper.WfTaskMapper;
-import com.cloudflow.workflow.mapper.system.SysDeptMapper;
-import com.cloudflow.workflow.mapper.system.SysRoleMapper;
-import com.cloudflow.workflow.mapper.system.SysUserMapper;
-import com.cloudflow.workflow.mapper.system.SysUserRoleMapper;
 import com.cloudflow.workflow.service.INotificationService;
+import com.cloudflow.workflow.service.WorkflowDepartmentLeaders;
+import com.cloudflow.workflow.service.WorkflowDirectoryService;
+import com.cloudflow.workflow.service.WorkflowHParticipantPolicy;
 import com.cloudflow.workflow.service.monitor.ITimeoutDetectionService;
-import com.cloudflow.common.audit.annotation.Audit;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.dao.DuplicateKeyException;
-import org.springframework.scheduling.annotation.Scheduled;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.TransactionDefinition;
-import org.springframework.transaction.support.TransactionTemplate;
-import org.springframework.util.StringUtils;
-
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
-import java.util.Collection;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.util.StringUtils;
 
 /**
- * 超时检测服务实现。
- *
- * @author CloudFlow Team
- * @since 2026-02-22
+ * 超时检测与告警升级服务（由 WfTaskSlaService 统一调度，100% SQL 位于 XML，目录解析走 WorkflowDirectoryService）。
  */
 @Slf4j
 @Service
@@ -85,31 +69,20 @@ public class TimeoutDetectionServiceImpl implements ITimeoutDetectionService {
     private final WfEscalationLogMapper escalationLogMapper;
     private final BusinessTypeRegistry businessTypeRegistry;
     private final ObjectMapper objectMapper;
-    private final SysUserMapper sysUserMapper;
-    private final SysDeptMapper sysDeptMapper;
-    private final SysRoleMapper sysRoleMapper;
-    private final SysUserRoleMapper sysUserRoleMapper;
+    private final WorkflowDirectoryService directoryService;
     private final RuntimeSysConfigService runtimeSysConfigService;
-    private final com.cloudflow.common.redis.core.RedisCache redisCache;
-    private final com.cloudflow.workflow.job.TaskReminderJob taskReminderJob;
     private final TransactionTemplate transactions;
 
-    /**
-     * 定时检测超时任务，每 5 分钟执行一次。
-     */
     @Override
-    @DistributedJob(name = "workflow-timeout-task-check-job", lockTime = 300)
-    @JobHandler(value = "timeoutDetect", desc = "任务超时检测")
     @Transactional(rollbackFor = Exception.class)
     public void detectTimeoutTasks() {
         log.info("开始检测超时任务");
-        tenantIterator.forEachActiveTenant(tid -> detectTimeoutTasksForTenant(tid));
+        tenantIterator.forEachActiveTenant(this::detectTimeoutTasksForTenant);
     }
 
     private void detectTimeoutTasksForTenant(Long tenantId) {
         try {
             List<TaskMonitor> timeoutTasks = taskMonitorMapper.selectTimeoutTasks(tenantId, resolveTaskScanThreshold(tenantId));
-
             int alertCount = 0;
             for (TaskMonitor task : timeoutTasks) {
                 task.setTotalDuration(resolveCurrentTaskDuration(task));
@@ -151,7 +124,6 @@ public class TimeoutDetectionServiceImpl implements ITimeoutDetectionService {
                 performanceStatsRefreshService.refreshForTask(tenantId, task.getTaskId());
                 sendTimeoutAlert(alert);
             }
-
             log.info("超时任务检测完成: tenantId={}, 检测数量={}, 新增告警={}", tenantId, timeoutTasks.size(), alertCount);
         } catch (Exception e) {
             log.error("检测超时任务失败, tenantId={}", tenantId, e);
@@ -169,12 +141,7 @@ public class TimeoutDetectionServiceImpl implements ITimeoutDetectionService {
     }
 
     private Long resolveTaskScanThreshold(Long tenantId) {
-        LambdaQueryWrapper<WfEscalationChain> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(WfEscalationChain::getTenantId, tenantId)
-                .eq(WfEscalationChain::getStatus, 1)
-                .orderByAsc(WfEscalationChain::getTimeoutMinutes);
-        WfEscalationChain first = escalationChainMapper.selectPage(new Page<>(1, 1, false), wrapper)
-                .getRecords().stream().findFirst().orElse(null);
+        WfEscalationChain first = escalationChainMapper.selectMinActiveTimeout(tenantId);
         if (first == null || first.getTimeoutMinutes() == null || first.getTimeoutMinutes() <= 0) {
             return runtimeSysConfigService.getLong(SysConfigKeys.WORKFLOW_TIMEOUT_ESCALATION_SCAN_THRESHOLD_MS, 60000L);
         }
@@ -203,28 +170,17 @@ public class TimeoutDetectionServiceImpl implements ITimeoutDetectionService {
             } catch (DuplicateKeyException e) {
                 continue;
             }
-
             applyEscalationAction(chain, monitor, task, target);
         }
     }
 
     private List<WfEscalationChain> selectMatchedChains(Long tenantId, String bizModule, Long timeoutMillis) {
-        long timeoutMinutes = timeoutMillis == null ? 0 : timeoutMillis / 60000L;
-        List<WfEscalationChain> chains = escalationChainMapper.selectList(new LambdaQueryWrapper<WfEscalationChain>()
-                .eq(WfEscalationChain::getTenantId, tenantId)
-                .eq(WfEscalationChain::getBizModule, bizModule)
-                .eq(WfEscalationChain::getStatus, 1)
-                .le(WfEscalationChain::getTimeoutMinutes, timeoutMinutes)
-                .orderByAsc(WfEscalationChain::getLevelNo));
+        long timeoutMinutes = timeoutMillis == null ? 0L : timeoutMillis / 60000L;
+        List<WfEscalationChain> chains = escalationChainMapper.selectMatchedChains(tenantId, bizModule, timeoutMinutes);
         if (!chains.isEmpty() || "system".equals(bizModule)) {
             return chains;
         }
-        return escalationChainMapper.selectList(new LambdaQueryWrapper<WfEscalationChain>()
-                .eq(WfEscalationChain::getTenantId, tenantId)
-                .eq(WfEscalationChain::getBizModule, "system")
-                .eq(WfEscalationChain::getStatus, 1)
-                .le(WfEscalationChain::getTimeoutMinutes, timeoutMinutes)
-                .orderByAsc(WfEscalationChain::getLevelNo));
+        return escalationChainMapper.selectMatchedChains(tenantId, "system", timeoutMinutes);
     }
 
     private WfEscalationLog buildEscalationLog(Long tenantId,
@@ -233,19 +189,19 @@ public class TimeoutDetectionServiceImpl implements ITimeoutDetectionService {
                                                String bizModule,
                                                WfEscalationChain chain,
                                                EscalationTarget target) {
-        WfEscalationLog log = new WfEscalationLog();
-        log.setTenantId(tenantId);
-        log.setTaskId(monitor.getTaskId());
-        log.setInstanceId(instance != null ? instance.getInstanceId() : monitor.getInstanceId());
-        log.setBizModule(bizModule);
-        log.setLevelNo(chain.getLevelNo());
-        log.setActionType(chain.getActionType());
-        log.setActionTarget(chain.getActionTarget());
-        log.setTargetUserId(target.userId());
-        log.setTargetUserName(target.userName());
-        log.setTriggerAt(LocalDateTime.now());
-        log.setCreateTime(LocalDateTime.now());
-        return log;
+        WfEscalationLog item = new WfEscalationLog();
+        item.setTenantId(tenantId);
+        item.setTaskId(monitor.getTaskId());
+        item.setInstanceId(instance != null ? instance.getInstanceId() : monitor.getInstanceId());
+        item.setBizModule(bizModule);
+        item.setLevelNo(chain.getLevelNo());
+        item.setActionType(chain.getActionType());
+        item.setActionTarget(chain.getActionTarget());
+        item.setTargetUserId(target.userId());
+        item.setTargetUserName(target.userName());
+        item.setTriggerAt(LocalDateTime.now());
+        item.setCreateTime(LocalDateTime.now());
+        return item;
     }
 
     private void applyEscalationAction(WfEscalationChain chain, TaskMonitor monitor, WfTask task, EscalationTarget target) {
@@ -256,16 +212,12 @@ public class TimeoutDetectionServiceImpl implements ITimeoutDetectionService {
         }
 
         if ("REASSIGN".equalsIgnoreCase(chain.getActionType()) && task != null && "TODO".equals(task.getStatus())) {
-            hParticipantPolicy.assertParticipantChange(task, java.util.List.of(target.userId()));
+            hParticipantPolicy.assertParticipantChange(task, List.of(target.userId()));
             task.setAssignee(target.userId());
             task.setAssigneeName(target.userName());
             task.setIsTimeout(1);
+            task.setNextCheckTime(null);
             wfTaskMapper.updateById(task);
-
-            // G3: 改派后移除 SLA 自动通过注册并取消旧提醒——任务已升级转人工跟进，
-            // 否则 SLA 超时通道稍后会把刚改派的任务直接自动通过，改派失去意义
-            redisCache.removeCacheZSet("sys:task:timeouts", task.getTaskId());
-            taskReminderJob.cancelReminders(task.getTaskId());
 
             monitor.setAssigneeId(target.userId());
             monitor.setAssigneeName(target.userName());
@@ -281,8 +233,7 @@ public class TimeoutDetectionServiceImpl implements ITimeoutDetectionService {
                 target.userId(),
                 "任务超时升级提醒",
                 buildEscalationContent(chain, monitor, target),
-                EVENT_TIMEOUT_TASK
-        );
+                EVENT_TIMEOUT_TASK);
     }
 
     private String buildEscalationContent(WfEscalationChain chain, TaskMonitor monitor, EscalationTarget target) {
@@ -294,9 +245,9 @@ public class TimeoutDetectionServiceImpl implements ITimeoutDetectionService {
     }
 
     private EscalationTarget resolveEscalationTarget(WfEscalationChain chain,
-                                                    TaskMonitor monitor,
-                                                    WfTask task,
-                                                    WfProcessInstance instance) {
+                                                     TaskMonitor monitor,
+                                                     WfTask task,
+                                                     WfProcessInstance instance) {
         String target = chain.getActionTarget();
         if (!StringUtils.hasText(target) || "CURRENT_ASSIGNEE".equalsIgnoreCase(target)) {
             return userTarget(monitor.getAssigneeId(), monitor.getAssigneeName(), monitor.getTenantId());
@@ -330,93 +281,32 @@ public class TimeoutDetectionServiceImpl implements ITimeoutDetectionService {
         if (userId == null) {
             return new EscalationTarget(null, null);
         }
-        SysUser user = selectActiveUser(userId, tenantId);
-        return new EscalationTarget(userId, user == null ? fallbackName : resolveUserName(user));
+        DirectoryUserVO user = directoryService.getActiveUser(tenantId, userId);
+        return new EscalationTarget(userId, user == null ? fallbackName : user.displayName());
     }
 
     private EscalationTarget directLeaderTarget(Long sourceUserId, Long tenantId) {
-        SysUser sourceUser = selectActiveUser(sourceUserId, tenantId);
+        DirectoryUserVO sourceUser = directoryService.getActiveUser(tenantId, sourceUserId);
         if (sourceUser == null || sourceUser.getDeptId() == null) {
             return new EscalationTarget(null, null);
         }
-        SysUser leader = com.cloudflow.workflow.service.WorkflowDepartmentLeaders.find(
-                sourceUser.getDeptId(), tenantId, sysDeptMapper, sysUserMapper);
+        DirectoryUserVO leader = WorkflowDepartmentLeaders.find(sourceUser.getDeptId(), tenantId, directoryService);
         return leader == null
                 ? new EscalationTarget(null, null)
-                : new EscalationTarget(leader.getUserId(), resolveUserName(leader));
+                : new EscalationTarget(leader.getUserId(), leader.displayName());
     }
 
     private EscalationTarget roleTarget(String roleKey, Long tenantId) {
-        SysUser user = resolveFirstRoleUser(roleKey, tenantId, null);
-        return user == null
-                ? new EscalationTarget(null, null)
-                : new EscalationTarget(user.getUserId(), resolveUserName(user));
-    }
-
-    private SysUser resolveFirstRoleUser(String roleKey, Long tenantId, Long deptId) {
         if (!StringUtils.hasText(roleKey)) {
-            return null;
+            return new EscalationTarget(null, null);
         }
-        SysRole role = sysRoleMapper.selectPage(new Page<>(1, 1, false), new LambdaQueryWrapper<SysRole>()
-                .eq(SysRole::getTenantId, tenantId)
-                .eq(SysRole::getRoleKey, roleKey)
-                .eq(SysRole::getStatus, "0")
-                .eq(SysRole::getDeleted, 0))
-                .getRecords().stream().findFirst().orElse(null);
-        if (role == null) {
-            return null;
+        List<DirectoryUserVO> users = directoryService.listActiveUsersByRoles(
+                tenantId, null, List.of(roleKey.trim()), null);
+        if (users.isEmpty()) {
+            return new EscalationTarget(null, null);
         }
-        List<Long> userIds = sysUserRoleMapper.selectList(new LambdaQueryWrapper<SysUserRole>()
-                        .eq(SysUserRole::getTenantId, tenantId)
-                        .eq(SysUserRole::getRoleId, role.getRoleId()))
-                .stream()
-                .map(SysUserRole::getUserId)
-                .filter(Objects::nonNull)
-                .distinct()
-                .toList();
-        if (userIds.isEmpty()) {
-            return null;
-        }
-        LambdaQueryWrapper<SysUser> wrapper = activeUserWrapper(tenantId)
-                .in(SysUser::getUserId, userIds)
-                .orderByAsc(SysUser::getUserId);
-        if (deptId != null) {
-            wrapper.eq(SysUser::getDeptId, deptId);
-        }
-        return sysUserMapper.selectPage(new Page<>(1, 1, false), wrapper)
-                .getRecords().stream().findFirst().orElse(null);
-    }
-
-    private SysUser selectActiveUser(Long userId, Long tenantId) {
-        if (userId == null) {
-            return null;
-        }
-        return sysUserMapper.selectPage(new Page<>(1, 1, false), activeUserWrapper(tenantId)
-                .eq(SysUser::getUserId, userId))
-                .getRecords().stream().findFirst().orElse(null);
-    }
-
-    private LambdaQueryWrapper<SysUser> activeUserWrapper(Long tenantId) {
-        LambdaQueryWrapper<SysUser> wrapper = new LambdaQueryWrapper<SysUser>()
-                .eq(SysUser::getStatus, "0")
-                .eq(SysUser::getDeleted, 0);
-        if (tenantId != null) {
-            wrapper.eq(SysUser::getTenantId, tenantId);
-        }
-        return wrapper;
-    }
-
-    private String resolveUserName(SysUser user) {
-        if (user == null) {
-            return null;
-        }
-        if (StringUtils.hasText(user.getNickName())) {
-            return user.getNickName();
-        }
-        if (StringUtils.hasText(user.getUserName())) {
-            return user.getUserName();
-        }
-        return String.valueOf(user.getUserId());
+        DirectoryUserVO first = users.get(0);
+        return new EscalationTarget(first.getUserId(), first.displayName());
     }
 
     private Long parseLong(String value) {
@@ -494,15 +384,9 @@ public class TimeoutDetectionServiceImpl implements ITimeoutDetectionService {
     private record EscalationTarget(Long userId, String userName) {
     }
 
-    /**
-     * 定时检测超时流程，每 5 分钟执行一次。
-     */
     @Override
-    @DistributedJob(name = "workflow-timeout-process-check-job", lockTime = 300)
-    @JobHandler(value = "timeoutDetectSecondary", desc = "流程超时检测")
     public void detectTimeoutProcesses() {
         log.info("开始检测超时流程");
-        // 每条流程独立提交，避免整轮扫描持有不同统计桶的锁而与任务扫描互锁。
         TransactionTemplate itemTransaction = new TransactionTemplate(Objects.requireNonNull(transactions.getTransactionManager()));
         itemTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         itemTransaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
@@ -510,7 +394,7 @@ public class TimeoutDetectionServiceImpl implements ITimeoutDetectionService {
         for (Long tenantId : tenantIterator.listActiveTenantIds()) {
             try {
                 TenantBroker.runAs(tenantId, ignored -> {
-                    cleanupDuplicateActiveAlerts();
+                    cleanupDuplicateActiveAlerts(tenantId);
                     List<ProcessMonitor> processes = processMonitorMapper.selectRunningProcesses(tenantId);
                     for (ProcessMonitor candidate : processes) {
                         try {
@@ -539,7 +423,6 @@ public class TimeoutDetectionServiceImpl implements ITimeoutDetectionService {
             return;
         }
         long duration = ChronoUnit.MILLIS.between(process.getStartTime(), LocalDateTime.now());
-
         String level = determineTimeoutLevel(duration);
         if (level == null) {
             return;
@@ -584,23 +467,14 @@ public class TimeoutDetectionServiceImpl implements ITimeoutDetectionService {
                         alert.getId(), alert.getAlertType(), alert.getTargetId());
                 return;
             }
-
-            String message = buildAlertMessage(alert);
-            log.warn("[超时告警] {}", message);
-
             notificationService.sendNotification(
                     recipientId,
                     buildAlertTitle(alert),
                     buildAlertNoticeContent(alert),
-                    resolveEventType(alert)
-            );
-
+                    resolveEventType(alert));
             alert.setNotificationSent("Y");
             alert.setUpdateTime(LocalDateTime.now());
             timeoutAlertMapper.updateById(alert);
-
-            log.info("超时告警通知已发送: alertId={}, type={}, level={}",
-                    alert.getId(), alert.getAlertType(), alert.getTimeoutLevel());
         } catch (Exception e) {
             log.error("发送超时告警失败: alertId={}", alert.getId(), e);
         }
@@ -614,7 +488,6 @@ public class TimeoutDetectionServiceImpl implements ITimeoutDetectionService {
             if (alert == null || "Y".equals(alert.getResolved())) {
                 return;
             }
-
             String currentLevel = alert.getTimeoutLevel();
             String newLevel = escalateLevel(currentLevel);
             if (!currentLevel.equals(newLevel)) {
@@ -623,8 +496,6 @@ public class TimeoutDetectionServiceImpl implements ITimeoutDetectionService {
                 alert.setUpdateTime(LocalDateTime.now());
                 timeoutAlertMapper.updateById(alert);
                 performanceStatsRefreshService.refreshForTimeoutAlert(alert);
-
-                log.warn("超时告警已升级: alertId={}, {} -> {}", alertId, currentLevel, newLevel);
                 sendTimeoutAlert(alert);
             }
         } catch (Exception e) {
@@ -635,45 +506,24 @@ public class TimeoutDetectionServiceImpl implements ITimeoutDetectionService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void resolveTimeoutAlert(Long alertId, String resolver, String solution) {
-        try {
-            TimeoutAlert alert = timeoutAlertMapper.selectById(alertId);
-            if (alert == null) {
-                return;
-            }
-
-            alert.setResolved("Y");
-            alert.setResolveTime(LocalDateTime.now());
-            alert.setUpdateTime(LocalDateTime.now());
-            timeoutAlertMapper.updateById(alert);
-            performanceStatsRefreshService.refreshForTimeoutAlert(alert);
-
-            log.info("超时告警已解决: alertId={}, resolver={}", alertId, resolver);
-        } catch (Exception e) {
-            log.error("解决超时告警失败: alertId={}", alertId, e);
-            throw e;
+        TimeoutAlert alert = timeoutAlertMapper.selectById(alertId);
+        if (alert == null) {
+            return;
         }
+        alert.setResolved("Y");
+        alert.setResolveNote(solution);
+        alert.setResolvedByName(resolver);
+        alert.setResolveTime(LocalDateTime.now());
+        alert.setUpdateTime(LocalDateTime.now());
+        timeoutAlertMapper.updateById(alert);
+        performanceStatsRefreshService.refreshForTimeoutAlert(alert);
     }
 
-    /**
-     * 查询当前目标最新的一条未解决告警，并把历史重复告警自动收敛。
-     * 这样即使库里已有脏数据，也不会再触发 selectOne 多结果异常。
-     */
     private TimeoutAlert findLatestActiveAlert(Long tenantId, String alertType, String targetId) {
-        LambdaQueryWrapper<TimeoutAlert> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(TimeoutAlert::getTenantId, tenantId)
-                .eq(TimeoutAlert::getAlertType, alertType)
-                .eq(TimeoutAlert::getTargetId, targetId)
-                .and(query -> query.eq(TimeoutAlert::getResolved, "N")
-                        .or()
-                        .isNull(TimeoutAlert::getResolved))
-                .orderByDesc(TimeoutAlert::getAlertTime)
-                .orderByDesc(TimeoutAlert::getId);
-
-        List<TimeoutAlert> alerts = timeoutAlertMapper.selectList(wrapper);
+        List<TimeoutAlert> alerts = timeoutAlertMapper.selectActiveByTarget(tenantId, alertType, targetId);
         if (alerts.isEmpty()) {
             return null;
         }
-
         TimeoutAlert latestAlert = alerts.get(0);
         if (alerts.size() > 1) {
             autoResolveDuplicateAlerts(alerts, latestAlert);
@@ -681,150 +531,89 @@ public class TimeoutDetectionServiceImpl implements ITimeoutDetectionService {
         return latestAlert;
     }
 
-    /**
-     * 启动全量收敛，避免“已不在运行中的旧流程/任务”残留重复未解决告警。
-     * 这样即使脏数据已经脱离当前检测范围，也会在下一轮定时任务中被清掉。
-     */
-    private void cleanupDuplicateActiveAlerts() {
-        LambdaQueryWrapper<TimeoutAlert> wrapper = new LambdaQueryWrapper<>();
-        wrapper.and(query -> query.eq(TimeoutAlert::getResolved, "N")
-                        .or()
-                        .isNull(TimeoutAlert::getResolved))
-                .orderByAsc(TimeoutAlert::getTenantId)
-                .orderByAsc(TimeoutAlert::getAlertType)
-                .orderByAsc(TimeoutAlert::getTargetId)
-                .orderByDesc(TimeoutAlert::getAlertTime)
-                .orderByDesc(TimeoutAlert::getId);
-
-        List<TimeoutAlert> activeAlerts = timeoutAlertMapper.selectList(wrapper);
+    private void cleanupDuplicateActiveAlerts(Long tenantId) {
+        List<TimeoutAlert> activeAlerts = timeoutAlertMapper.selectAllActiveOrdered(tenantId);
         if (activeAlerts.isEmpty()) {
             return;
         }
-
         Set<String> keptKeys = new HashSet<>();
-        Set<String> duplicateKeys = new HashSet<>();
         LocalDateTime now = LocalDateTime.now();
         int resolvedCount = 0;
-
         for (TimeoutAlert alert : activeAlerts) {
-            String alertKey = buildAlertKey(alert.getTenantId(), alert.getAlertType(), alert.getTargetId());
+            String alertKey = alert.getTenantId() + "|" + alert.getAlertType() + "|" + alert.getTargetId();
             if (keptKeys.add(alertKey)) {
                 continue;
             }
-
             alert.setResolved("Y");
             alert.setResolveTime(now);
             alert.setUpdateTime(now);
             timeoutAlertMapper.updateById(alert);
-            duplicateKeys.add(alertKey);
             resolvedCount++;
         }
-
         if (resolvedCount > 0) {
-            log.warn("超时告警全量收敛完成: duplicateGroups={}, resolvedDuplicates={}",
-                    duplicateKeys.size(), resolvedCount);
+            log.warn("超时告警收敛完成: tenantId={}, resolvedDuplicates={}", tenantId, resolvedCount);
         }
     }
 
-    /**
-     * 保留最新告警，把更老的重复未解决告警标记为已解决，避免脏数据持续放大。
-     */
     private void autoResolveDuplicateAlerts(List<TimeoutAlert> alerts, TimeoutAlert latestAlert) {
         LocalDateTime now = LocalDateTime.now();
-        int resolvedCount = 0;
         for (int i = 1; i < alerts.size(); i++) {
             TimeoutAlert duplicateAlert = alerts.get(i);
             duplicateAlert.setResolved("Y");
             duplicateAlert.setResolveTime(now);
             duplicateAlert.setUpdateTime(now);
             timeoutAlertMapper.updateById(duplicateAlert);
-            resolvedCount++;
         }
-
-        log.warn("检测到重复未解决超时告警，已自动收敛: tenantId={}, type={}, targetId={}, keepId={}, resolvedDuplicates={}",
-                latestAlert.getTenantId(), latestAlert.getAlertType(), latestAlert.getTargetId(),
-                latestAlert.getId(), resolvedCount);
     }
 
-    private String buildAlertKey(Long tenantId, String alertType, String targetId) {
-        return tenantId + "|" + alertType + "|" + targetId;
-    }
-
-    /**
-     * 如果任务或流程已经从提醒升级到更高等级，则更新现有告警，避免重复插入。
-     */
     private void upgradeExistingAlert(TimeoutAlert existingAlert, String newLevel) {
         String currentLevel = existingAlert.getTimeoutLevel();
-        int currentPriority = getLevelPriority(currentLevel);
-        int newPriority = getLevelPriority(newLevel);
-        if (newPriority > currentPriority) {
+        if (getLevelPriority(newLevel) > getLevelPriority(currentLevel)) {
             existingAlert.setTimeoutLevel(newLevel);
             existingAlert.setThreshold(getThresholdByLevel(newLevel));
             existingAlert.setUpdateTime(LocalDateTime.now());
             timeoutAlertMapper.updateById(existingAlert);
             performanceStatsRefreshService.refreshForTimeoutAlert(existingAlert);
-
-            log.warn("超时告警已升级: alertId={}, {} -> {}", existingAlert.getId(), currentLevel, newLevel);
             sendTimeoutAlert(existingAlert);
         }
     }
 
     private int getLevelPriority(String level) {
-        switch (level) {
-            case "CRITICAL":
-                return 3;
-            case "WARNING":
-                return 2;
-            case "REMIND":
-                return 1;
-            default:
-                return 0;
-        }
+        return switch (level) {
+            case "CRITICAL" -> 3;
+            case "WARNING" -> 2;
+            case "REMIND" -> 1;
+            default -> 0;
+        };
     }
 
-    /**
-     * 根据超时时长确定告警级别。
-     */
     private String determineTimeoutLevel(Long duration) {
         if (duration >= criticalThreshold()) {
             return "CRITICAL";
-        } else if (duration >= warningThreshold()) {
+        }
+        if (duration >= warningThreshold()) {
             return "WARNING";
-        } else if (duration >= remindThreshold()) {
+        }
+        if (duration >= remindThreshold()) {
             return "REMIND";
         }
         return null;
     }
 
-    /**
-     * 手动升级告警时的级别推进规则。
-     */
     private String escalateLevel(String currentLevel) {
-        switch (currentLevel) {
-            case "REMIND":
-                return "WARNING";
-            case "WARNING":
-                return "CRITICAL";
-            case "CRITICAL":
-            default:
-                return currentLevel;
-        }
+        return switch (currentLevel) {
+            case "REMIND" -> "WARNING";
+            case "WARNING" -> "CRITICAL";
+            default -> currentLevel;
+        };
     }
 
-    /**
-     * 根据级别获取对应阈值。
-     */
     private Long getThresholdByLevel(String level) {
-        switch (level) {
-            case "REMIND":
-                return remindThreshold();
-            case "WARNING":
-                return warningThreshold();
-            case "CRITICAL":
-                return criticalThreshold();
-            default:
-                return remindThreshold();
-        }
+        return switch (level) {
+            case "WARNING" -> warningThreshold();
+            case "CRITICAL" -> criticalThreshold();
+            default -> remindThreshold();
+        };
     }
 
     private long remindThreshold() {
@@ -837,24 +626,6 @@ public class TimeoutDetectionServiceImpl implements ITimeoutDetectionService {
 
     private long criticalThreshold() {
         return runtimeSysConfigService.getLong(SysConfigKeys.WORKFLOW_TIMEOUT_CRITICAL_THRESHOLD_MS, 14400000L);
-    }
-
-    /**
-     * 构建告警消息。
-     */
-    private String buildAlertMessage(TimeoutAlert alert) {
-        StringBuilder sb = new StringBuilder();
-        sb.append("类型=").append(alert.getAlertType());
-        sb.append(", 级别=").append(alert.getTimeoutLevel());
-        sb.append(", 目标=").append(alert.getTargetName());
-
-        if (alert.getAssigneeName() != null) {
-            sb.append(", 处理人=").append(alert.getAssigneeName());
-        }
-
-        long hours = alert.getTimeoutDuration() / 3600000;
-        sb.append(", 超时时长=").append(hours).append("小时");
-        return sb.toString();
     }
 
     private String buildAlertTitle(TimeoutAlert alert) {
@@ -904,12 +675,10 @@ public class TimeoutDetectionServiceImpl implements ITimeoutDetectionService {
         return null;
     }
 
-    /**
-     * 格式化时长，保留给后续通知渠道扩展使用。
-     */
     private String formatDuration(Long millis) {
-        long hours = millis / 3600000;
-        long minutes = (millis % 3600000) / 60000;
+        long safe = millis == null ? 0L : millis;
+        long hours = safe / 3600000L;
+        long minutes = (safe % 3600000L) / 60000L;
         return String.format("%d小时%d分钟", hours, minutes);
     }
 }

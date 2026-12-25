@@ -13,6 +13,8 @@ import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.audit.annotation.HighRiskAction;
 import com.cloudflow.common.audit.domain.SysAuditLogEntity;
 import com.cloudflow.common.audit.mapper.SysAuditLogMapper;
+import com.cloudflow.common.core.permission.TenantPermissionPolicy;
+import org.springframework.beans.factory.annotation.Autowired;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
@@ -30,6 +32,9 @@ public class TenantPackageManagementService {
     private final TenantPackageStore store;
     private final TenantPackageCodec codec;
     private final SysAuditLogMapper audits;
+
+    @Autowired(required = false)
+    private TenantPermissionPolicy tenantPermissionPolicy;
 
     public TenantPackageViews.Page list(int pageNum, int pageSize) {
         Operator operator = access.requireRecent("system:tenant-package:list");
@@ -94,6 +99,9 @@ public class TenantPackageManagementService {
                 requireWrite(mapper.updatePackage(proposed));
                 SysTenantPackage saved = required(mapper.findPackage(operator.tenantId(), current.getPackageId()));
                 audit(operator, "UPDATED", saved.getPackageId(), codec.encode(view(current)), codec.encode(view(saved)));
+                if (tenantPermissionPolicy != null) {
+                    tenantPermissionPolicy.evictAll();
+                }
                 return view(saved);
             });
         } catch (DuplicateKeyException duplicate) { throw duplicateCode(); }

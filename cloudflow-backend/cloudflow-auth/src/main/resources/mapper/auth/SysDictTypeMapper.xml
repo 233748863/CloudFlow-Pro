@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.auth.mapper.SysDictTypeMapper">
+
+    <sql id="Base_Column_List">
+        dict_id, dict_name, dict_type, status, version, create_by, create_time, update_by, update_time, remark, tenant_id
+    </sql>
+
+    <select id="selectDictTypePage" resultType="com.cloudflow.auth.domain.SysDictType">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_dict_type
+        <where>
+            <if test="dictName != null and dictName != ''">
+                AND dict_name LIKE CONCAT('%', #{dictName}, '%')
+            </if>
+            <if test="dictType != null and dictType != ''">
+                AND dict_type LIKE CONCAT('%', #{dictType}, '%')
+            </if>
+            <if test="status != null and status != ''">
+                AND status = #{status}
+            </if>
+        </where>
+        ORDER BY dict_id ASC
+    </select>
+
+</mapper>

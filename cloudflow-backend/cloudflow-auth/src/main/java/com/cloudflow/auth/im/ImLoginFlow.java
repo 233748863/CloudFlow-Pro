@@ -2,7 +2,7 @@ package com.cloudflow.auth.im;
 
 import com.cloudflow.auth.domain.SysTenant;
 import com.cloudflow.auth.domain.SysUser;
-import com.cloudflow.auth.domain.vo.DynamicMapVO;
+import com.cloudflow.auth.domain.vo.LoginTokenVO;
 import com.cloudflow.auth.service.ILegalAgreementService;
 import com.cloudflow.auth.service.LoginCompletionService;
 import com.cloudflow.common.audit.domain.SysAuditLogEntity;
@@ -97,11 +97,14 @@ public class ImLoginFlow {
                 }
                 if (submitted) mfa.verify(proof, code, request);
                 audit(user, proof, submitted);
-                R<DynamicMapVO> signed = completion.completeDetachedLogin(user, tenant, proof.context().legalReleaseCode(), request, proof.startedAt());
+                R<LoginTokenVO> signed = completion.completeDetachedLogin(user, tenant, proof.context().legalReleaseCode(), request, proof.startedAt());
                 if (signed == null || !signed.isSuccess() || signed.getData() == null
-                        || !(signed.getData().values().get("token") instanceof String token) || token.isBlank()) throw ImFailure.loginAccount();
+                        || signed.getData().getToken() == null || signed.getData().getToken().isBlank()) {
+                    throw ImFailure.loginAccount();
+                }
+                String token = signed.getData().getToken();
                 issued.set(token);
-                return new Result(false, null, token, proof.context().redirectPath(), Boolean.TRUE.equals(signed.getData().values().get("forcePasswordChange")));
+                return new Result(false, null, token, proof.context().redirectPath(), Boolean.TRUE.equals(signed.getData().getForcePasswordChange()));
             });
             if (result.requiresTotp()) {
                 ImLoginBrowser.begin(request, response);

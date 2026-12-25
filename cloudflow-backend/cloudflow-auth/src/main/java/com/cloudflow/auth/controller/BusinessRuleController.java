@@ -1,17 +1,27 @@
 package com.cloudflow.auth.controller;
 
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.cloudflow.auth.domain.BusinessRule;
-import com.cloudflow.auth.domain.BusinessRuleHitRecord;
-import com.cloudflow.auth.domain.BusinessRuleVersion;
+import com.cloudflow.auth.domain.dto.BusinessRuleHitRecordCreateDTO;
+import com.cloudflow.auth.domain.dto.BusinessRuleSaveDTO;
+import com.cloudflow.auth.domain.vo.BusinessRuleHitRecordVO;
+import com.cloudflow.auth.domain.vo.BusinessRuleVO;
+import com.cloudflow.auth.domain.vo.BusinessRuleVersionVO;
 import com.cloudflow.auth.service.IBusinessRuleService;
+import com.cloudflow.common.core.domain.PageQuery;
+import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.idempotent.annotation.RepeatSubmit;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.*;
-
-import java.util.Arrays;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 /**
  * 业务规则管理控制器。
@@ -23,44 +33,34 @@ public class BusinessRuleController {
 
     private final IBusinessRuleService businessRuleService;
 
-    @GetMapping("/list")
+    @GetMapping({"", "/list"})
     @SaCheckPermission("system:rule:list")
-    public R<Page<BusinessRule>> list(@RequestParam(required = false) String module,
-                                      @RequestParam(required = false) String ruleCode,
-                                      @RequestParam(required = false) Integer enabled,
-                                      @RequestParam(defaultValue = "1") Integer pageNum,
-                                      @RequestParam(defaultValue = "10") Integer pageSize) {
-        return R.ok(businessRuleService.queryPage(module, ruleCode, enabled, pageNum, pageSize));
+    public R<PageResult<BusinessRuleVO>> list(
+            @RequestParam(required = false) String module,
+            @RequestParam(required = false) String ruleCode,
+            @RequestParam(required = false) Integer enabled,
+            PageQuery pageQuery) {
+        return R.ok(businessRuleService.selectRulePage(module, ruleCode, enabled, pageQuery));
     }
 
     @GetMapping("/{id}")
     @SaCheckPermission("system:rule:list")
-    public R<BusinessRule> getInfo(@PathVariable Long id) {
-        return R.ok(businessRuleService.getById(id));
+    public R<BusinessRuleVO> getInfo(@PathVariable("id") Long id) {
+        return R.ok(businessRuleService.selectRuleVOById(id));
     }
 
     @GetMapping("/effective/{ruleCode}")
     @SaCheckPermission("system:rule:list")
-    public R<BusinessRule> getEffectiveRule(@PathVariable String ruleCode) {
-        return R.ok(businessRuleService.getEffectiveRule(ruleCode));
+    public R<BusinessRuleVO> getEffectiveRule(@PathVariable("ruleCode") String ruleCode) {
+        return R.ok(businessRuleService.getEffectiveRuleVO(ruleCode, null));
     }
 
     @PostMapping
     @RepeatSubmit
     @SaCheckPermission("system:rule:edit")
-    public R<Void> add(@RequestBody BusinessRule rule) {
+    public R<Void> add(@Valid @RequestBody BusinessRuleSaveDTO dto) {
         try {
-            return R.result(businessRuleService.createRule(rule));
-        } catch (IllegalArgumentException e) {
-            return R.fail(e.getMessage());
-        }
-    }
-
-    @PutMapping
-    @SaCheckPermission("system:rule:edit")
-    public R<Void> edit(@RequestBody BusinessRule rule) {
-        try {
-            return R.result(businessRuleService.updateRule(rule));
+            return R.result(businessRuleService.createRule(toEntity(dto)));
         } catch (IllegalArgumentException e) {
             return R.fail(e.getMessage());
         }
@@ -69,9 +69,9 @@ public class BusinessRuleController {
     @PostMapping("/draft")
     @RepeatSubmit
     @SaCheckPermission("system:rule:edit")
-    public R<BusinessRuleVersion> draft(@RequestBody BusinessRule rule) {
+    public R<BusinessRuleVersionVO> draft(@Valid @RequestBody BusinessRuleSaveDTO dto) {
         try {
-            return R.ok(businessRuleService.createDraft(rule));
+            return R.ok(businessRuleService.createDraftVO(toEntity(dto)));
         } catch (IllegalArgumentException e) {
             return R.fail(e.getMessage());
         }
@@ -80,7 +80,7 @@ public class BusinessRuleController {
     @PostMapping("/versions/{versionId}/publish")
     @RepeatSubmit
     @SaCheckPermission("system:rule:publish")
-    public R<Void> publish(@PathVariable Long versionId) {
+    public R<Void> publish(@PathVariable("versionId") Long versionId) {
         try {
             return R.result(businessRuleService.publishVersion(versionId));
         } catch (IllegalArgumentException e) {
@@ -91,7 +91,7 @@ public class BusinessRuleController {
     @PostMapping("/{ruleId}/rollback/{versionId}")
     @RepeatSubmit
     @SaCheckPermission("system:rule:rollback")
-    public R<Void> rollback(@PathVariable Long ruleId, @PathVariable Long versionId) {
+    public R<Void> rollback(@PathVariable("ruleId") Long ruleId, @PathVariable("versionId") Long versionId) {
         try {
             return R.result(businessRuleService.rollbackToVersion(ruleId, versionId));
         } catch (IllegalArgumentException e) {
@@ -101,13 +101,13 @@ public class BusinessRuleController {
 
     @GetMapping("/versions")
     @SaCheckPermission("system:rule:list")
-    public R<Page<BusinessRuleVersion>> versions(@RequestParam(required = false) Long ruleId,
-                                                 @RequestParam(required = false) String ruleCode,
-                                                 @RequestParam(required = false) String status,
-                                                 @RequestParam(defaultValue = "1") Integer pageNum,
-                                                 @RequestParam(defaultValue = "10") Integer pageSize) {
+    public R<PageResult<BusinessRuleVersionVO>> versions(
+            @RequestParam(required = false) Long ruleId,
+            @RequestParam(required = false) String ruleCode,
+            @RequestParam(required = false) String status,
+            PageQuery pageQuery) {
         try {
-            return R.ok(businessRuleService.queryVersions(ruleId, ruleCode, status, pageNum, pageSize));
+            return R.ok(businessRuleService.selectVersionPage(ruleId, ruleCode, status, pageQuery));
         } catch (IllegalArgumentException e) {
             return R.fail(e.getMessage());
         }
@@ -115,25 +115,26 @@ public class BusinessRuleController {
 
     @GetMapping("/hit-records")
     @SaCheckPermission("system:rule:list")
-    public R<Page<BusinessRuleHitRecord>> hitRecords(@RequestParam(required = false) String ruleCode,
-                                                     @RequestParam(required = false) String businessType,
-                                                     @RequestParam(required = false) String hitResult,
-                                                     @RequestParam(defaultValue = "1") Integer pageNum,
-                                                     @RequestParam(defaultValue = "10") Integer pageSize,
-                                                     @RequestParam(defaultValue = "false") boolean deduplicate) {
-        return R.ok(businessRuleService.queryHitRecords(ruleCode, businessType, hitResult, pageNum, pageSize, deduplicate));
+    public R<PageResult<BusinessRuleHitRecordVO>> hitRecords(
+            @RequestParam(required = false) String ruleCode,
+            @RequestParam(required = false) String businessType,
+            @RequestParam(required = false) String hitResult,
+            @RequestParam(defaultValue = "false") boolean deduplicate,
+            PageQuery pageQuery) {
+        return R.ok(businessRuleService.selectHitRecordPage(ruleCode, businessType, hitResult, deduplicate, pageQuery));
     }
 
     @PostMapping("/hit-records")
     @RepeatSubmit.Disabled
     @SaCheckPermission("system:rule:edit")
-    public R<Void> recordHit(@RequestBody BusinessRuleHitRecord record) {
-        return R.result(businessRuleService.recordHit(record));
+    public R<Void> recordHit(@Valid @RequestBody BusinessRuleHitRecordCreateDTO dto) {
+        businessRuleService.recordInnerHit(dto);
+        return R.ok();
     }
 
     @PutMapping("/{id}/enabled")
     @SaCheckPermission("system:rule:enabled")
-    public R<Void> setEnabled(@PathVariable Long id, @RequestParam Integer enabled) {
+    public R<Void> setEnabled(@PathVariable("id") Long id, @RequestParam("enabled") Integer enabled) {
         try {
             return R.result(businessRuleService.setEnabled(id, enabled));
         } catch (IllegalArgumentException e) {
@@ -141,9 +142,17 @@ public class BusinessRuleController {
         }
     }
 
-    @DeleteMapping("/{ids}")
-    @SaCheckPermission("system:rule:edit")
-    public R<Void> remove(@PathVariable Long[] ids) {
-        return R.result(businessRuleService.removeByIds(Arrays.asList(ids)));
+    private BusinessRule toEntity(BusinessRuleSaveDTO dto) {
+        BusinessRule rule = new BusinessRule();
+        rule.setId(dto.getId());
+        rule.setRuleCode(dto.getRuleCode());
+        rule.setRuleName(dto.getRuleName());
+        rule.setModule(dto.getModule());
+        rule.setThresholdValue(dto.getThresholdValue());
+        rule.setEffect(dto.getEffect());
+        rule.setEnabled(dto.getEnabled());
+        rule.setPriority(dto.getPriority());
+        rule.setRemark(dto.getRemark());
+        return rule;
     }
 }

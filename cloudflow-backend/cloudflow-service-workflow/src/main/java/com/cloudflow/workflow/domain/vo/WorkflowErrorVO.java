@@ -3,7 +3,7 @@ package com.cloudflow.workflow.domain.vo;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.List;
-
+import java.util.Map;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -26,7 +26,7 @@ public class WorkflowErrorVO implements Serializable {
 
     private List<String> errors;
 
-    private DynamicMapVO data;
+    private Map<String, String> details;
 
     @Builder.Default
     private LocalDateTime timestamp = LocalDateTime.now();

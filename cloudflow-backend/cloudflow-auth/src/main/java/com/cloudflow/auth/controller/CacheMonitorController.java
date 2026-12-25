@@ -1,228 +1,312 @@
 package com.cloudflow.auth.controller;
 
-import com.cloudflow.auth.domain.vo.DynamicMapVO;
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import com.cloudflow.auth.domain.vo.CacheCommandStatVO;
+import com.cloudflow.auth.domain.vo.CacheKeyDetailVO;
+import com.cloudflow.auth.domain.vo.CacheKeyGroupVO;
+import com.cloudflow.auth.domain.vo.CacheMonitorInfoVO;
+import com.cloudflow.common.core.context.UserContext;
+import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.common.core.domain.R;
+import com.cloudflow.common.core.exception.ServiceException;
+import com.cloudflow.common.core.utils.SecurityUtils;
+import com.cloudflow.common.log.annotation.SysLog;
+import com.cloudflow.common.redis.core.RedisCache;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.connection.DataType;
 import org.springframework.data.redis.connection.RedisServerCommands;
 import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.util.StringUtils;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Properties;
+import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.TimeUnit;
-import java.util.stream.Collectors;
 
 /**
- * 缓存监控控制器
- * 提供 Redis 缓存信息查询接口，用于运维监控
- *
- * @author CloudFlow
+ * 缓存监控控制器（非阻塞 SCAN + 租户前缀隔离 + 敏感键值脱敏）。
  */
 @RestController
 @RequestMapping("/system/cache")
 @RequiredArgsConstructor
 public class CacheMonitorController {
 
-    private final RedisTemplate<String, Object> redisTemplate;
-    /** 用于读取原始字符串值，避免 Jackson 反序列化带 @class 的问题 */
-    private final StringRedisTemplate stringRedisTemplate;
+    private static final int MAX_SCAN_KEYS = 5000;
+    private static final List<String> SENSITIVE_SEGMENTS = List.of(
+            "token", "satoken", "secret", "password", "passwd", "pwd",
+            "captcha", "totp", "oauth", "auth:session", "private", "cipher", "sms:code"
+    );
 
-    /**
-     * 获取 Redis 缓存监控信息
-     * 包含：服务器信息、Key 数量、命令统计、Key 分组统计
-     */
+    private final RedisTemplate<String, Object> redisTemplate;
+    private final StringRedisTemplate stringRedisTemplate;
+    private final RedisCache redisCache;
+    private final ObjectMapper objectMapper;
+
     @GetMapping("/info")
     @SaCheckPermission("system:cache:list")
-    public R<DynamicMapVO> getInfo() {
-        // 获取 Redis 服务器信息
-        Properties info = (Properties) redisTemplate.execute(
-                (RedisCallback<Object>) RedisServerCommands::info);
+    public R<CacheMonitorInfoVO> getInfo() {
+        Properties info = redisTemplate.execute((RedisCallback<Properties>) RedisServerCommands::info);
+        Long dbSize = redisTemplate.execute((RedisCallback<Long>) RedisServerCommands::dbSize);
+        Properties commandStats = redisTemplate.execute(
+                (RedisCallback<Properties>) connection -> connection.serverCommands().info("commandstats"));
 
-        // 获取 Key 总数
-        Long dbSize = redisTemplate.execute(
-                (RedisCallback<Long>) RedisServerCommands::dbSize);
-
-        // 获取命令统计
-        Properties commandStats = (Properties) redisTemplate.execute(
-                (RedisCallback<Object>) connection -> connection.serverCommands().info("commandstats"));
-
-        // 解析命令统计为列表
-        List<Map<String, Object>> commandList = new ArrayList<>();
+        List<CacheCommandStatVO> commandList = new ArrayList<>();
         if (commandStats != null) {
-            commandStats.stringPropertyNames().forEach(key -> {
-                Map<String, Object> data = new HashMap<>(2);
+            for (String key : commandStats.stringPropertyNames()) {
                 String property = commandStats.getProperty(key);
-                // 格式：cmdstat_get:calls=100,usec=200,usec_per_call=2.00
-                data.put("name", key.replace("cmdstat_", ""));
-                data.put("value", property.split(",")[0].split("=")[1]);
-                commandList.add(data);
-            });
-        }
-        // 按调用次数降序排列，取 Top 10
-        commandList.sort((a, b) -> Long.compare(
-                Long.parseLong(b.get("value").toString()),
-                Long.parseLong(a.get("value").toString())));
-        List<Map<String, Object>> topCommands = commandList.stream()
-                .limit(10).collect(Collectors.toList());
-
-        // 获取 Key 分组统计（按冒号前缀分组）
-        Set<String> keys = redisTemplate.keys("*");
-        Map<String, Long> keyGroupMap = new TreeMap<>();
-        if (keys != null) {
-            for (String key : keys) {
-                String prefix = key.contains(":") ? key.substring(0, key.indexOf(":")) : key;
-                keyGroupMap.merge(prefix, 1L, Long::sum);
+                long calls = parseCalls(property);
+                commandList.add(new CacheCommandStatVO(key.replace("cmdstat_", ""), calls));
             }
         }
-        List<Map<String, Object>> keyGroups = keyGroupMap.entrySet().stream()
-                .map(entry -> {
-                    Map<String, Object> group = new HashMap<>(2);
-                    group.put("prefix", entry.getKey());
-                    group.put("count", entry.getValue());
-                    return group;
-                })
-                .sorted((a, b) -> Long.compare(
-                        (Long) b.get("count"), (Long) a.get("count")))
-                .collect(Collectors.toList());
+        commandList.sort(Comparator.comparing(CacheCommandStatVO::getCalls).reversed());
+        List<CacheCommandStatVO> topCommands = commandList.stream().limit(10).toList();
 
-        Map<String, Object> result = new HashMap<>(4);
-        result.put("info", info);
-        result.put("dbSize", dbSize);
-        result.put("commandStats", topCommands);
-        result.put("keyGroups", keyGroups);
-        return R.ok(DynamicMapVO.from(result));
+        String scopePrefix = resolveScopePrefix();
+        Set<String> scopedKeys = redisCache.scanRawKeys(scopePrefix + "*", MAX_SCAN_KEYS);
+        Map<String, Long> keyGroupMap = new TreeMap<>();
+        for (String key : scopedKeys) {
+            String visible = stripScopePrefix(key, scopePrefix);
+            int idx = visible.indexOf(':');
+            String prefix = idx > 0 ? visible.substring(0, idx) : visible;
+            keyGroupMap.merge(prefix, 1L, Long::sum);
+        }
+        List<CacheKeyGroupVO> keyGroups = keyGroupMap.entrySet().stream()
+                .map(entry -> new CacheKeyGroupVO(entry.getKey(), entry.getValue()))
+                .sorted(Comparator.comparing(CacheKeyGroupVO::getCount).reversed())
+                .toList();
+
+        CacheMonitorInfoVO vo = new CacheMonitorInfoVO();
+        if (info != null) {
+            vo.setRedisVersion(info.getProperty("redis_version"));
+            vo.setRedisMode(info.getProperty("redis_mode"));
+            vo.setUsedMemoryHuman(info.getProperty("used_memory_human"));
+            vo.setUsedMemoryPeakHuman(info.getProperty("used_memory_peak_human"));
+            vo.setConnectedClients(info.getProperty("connected_clients"));
+            vo.setUptimeInSeconds(info.getProperty("uptime_in_seconds"));
+            vo.setKeyspaceHits(info.getProperty("keyspace_hits"));
+            vo.setKeyspaceMisses(info.getProperty("keyspace_misses"));
+        }
+        vo.setDbSize(isPlatformAdmin() ? dbSize : (long) scopedKeys.size());
+        vo.setTenantScopePrefix(scopePrefix);
+        vo.setCommandStats(topCommands);
+        vo.setKeyGroups(keyGroups);
+        return R.ok(vo);
     }
 
-    /**
-     * 获取缓存 Key 列表（支持模式匹配）
-     *
-     * @param pattern 匹配模式，默认 *（全部）
-     * @param pageNum 页码，从 1 开始
-     * @param pageSize 每页数量，范围 1-200
-     */
     @GetMapping("/keys")
     @SaCheckPermission("system:cache:list")
-    public R<DynamicMapVO> getKeys(@RequestParam(defaultValue = "*") String pattern,
-                                   @RequestParam(defaultValue = "1") int pageNum,
-                                   @RequestParam(defaultValue = "10") int pageSize) {
-        Set<String> keys = redisTemplate.keys(pattern);
-        List<String> sortedKeys = new ArrayList<>(keys != null ? keys : Collections.emptySet());
-        sortedKeys.sort(String::compareTo);
+    public R<PageResult<String>> getKeys(
+            @RequestParam(defaultValue = "*") String pattern,
+            @RequestParam(defaultValue = "1") int pageNum,
+            @RequestParam(defaultValue = "20") int pageSize) {
+        String scopedPattern = resolveScopedPattern(pattern);
+        Set<String> keys = redisCache.scanRawKeys(scopedPattern, MAX_SCAN_KEYS);
+        List<String> sortedKeys = keys.stream()
+                .filter(k -> !isSensitiveKey(k))
+                .sorted()
+                .toList();
 
         int safePageNum = Math.max(pageNum, 1);
         int safePageSize = Math.min(Math.max(pageSize, 1), 200);
         long requestedOffset = (long) (safePageNum - 1) * safePageSize;
         int fromIndex = (int) Math.min(requestedOffset, sortedKeys.size());
         int toIndex = Math.min(fromIndex + safePageSize, sortedKeys.size());
-
-        Map<String, Object> result = new HashMap<>(4);
-        result.put("rows", sortedKeys.subList(fromIndex, toIndex));
-        result.put("total", sortedKeys.size());
-        result.put("pageNum", safePageNum);
-        result.put("pageSize", safePageSize);
-        return R.ok(DynamicMapVO.from(result));
+        return R.ok(new PageResult<>(sortedKeys.subList(fromIndex, toIndex), sortedKeys.size(), safePageNum, safePageSize));
     }
 
-    /**
-     * 获取指定 Key 的详细信息（值、类型、TTL）
-     *
-     * @param key Redis key 名称（Base64 编码，避免路径特殊字符问题）
-     */
     @GetMapping("/value")
     @SaCheckPermission("system:cache:list")
-    public R<DynamicMapVO> getKeyValue(@RequestParam String key) {
-        if (key == null || key.isEmpty()) {
+    public R<CacheKeyDetailVO> getKeyValue(@RequestParam String key) {
+        if (!StringUtils.hasText(key)) {
             return R.fail("Key 不能为空");
         }
-
+        ensureKeyInScope(key);
         Boolean exists = redisTemplate.hasKey(key);
-        if (exists == null || !exists) {
+        if (!Boolean.TRUE.equals(exists)) {
             return R.fail("Key 不存在: " + key);
         }
 
-        Map<String, Object> result = new HashMap<>(4);
-        result.put("key", key);
-
-        // 获取数据类型
+        CacheKeyDetailVO vo = new CacheKeyDetailVO();
+        vo.setKey(key);
         DataType type = redisTemplate.type(key);
-        result.put("type", type != null ? type.code() : "unknown");
-
-        // 获取 TTL（秒），-1 表示永不过期，-2 表示 key 不存在
+        vo.setType(type != null ? type.code() : "unknown");
         Long ttl = redisTemplate.getExpire(key, TimeUnit.SECONDS);
-        result.put("ttl", ttl != null ? ttl : -2);
+        vo.setTtl(ttl != null ? ttl : -2L);
 
-        // 使用 StringRedisTemplate 读取原始值，避免 Jackson @class 反序列化问题
+        if (isSensitiveKey(key)) {
+            vo.setMasked(true);
+            vo.setSize(0L);
+            vo.setValue("[敏感缓存键内容已脱敏隐藏]");
+            return R.ok(vo);
+        }
+
+        vo.setMasked(false);
         try {
             if (type == DataType.STRING) {
                 String value = stringRedisTemplate.opsForValue().get(key);
-                result.put("value", value);
+                vo.setSize(value == null ? 0L : (long) value.length());
+                vo.setValue(maskSensitiveValue(value));
             } else if (type == DataType.LIST) {
                 Long size = stringRedisTemplate.opsForList().size(key);
-                List<String> list = stringRedisTemplate.opsForList().range(key, 0, Math.min(size != null ? size : 0, 100) - 1);
-                result.put("value", list);
-                result.put("size", size);
+                long end = Math.min(size != null ? size : 0L, 100L) - 1;
+                List<String> list = end >= 0 ? stringRedisTemplate.opsForList().range(key, 0, end) : List.of();
+                vo.setSize(size != null ? size : 0L);
+                vo.setValue(maskSensitiveValue(toJson(list)));
             } else if (type == DataType.SET) {
                 Set<String> members = stringRedisTemplate.opsForSet().members(key);
-                result.put("value", members);
-                result.put("size", members != null ? members.size() : 0);
+                vo.setSize(members != null ? (long) members.size() : 0L);
+                vo.setValue(maskSensitiveValue(toJson(members)));
             } else if (type == DataType.ZSET) {
                 Long size = stringRedisTemplate.opsForZSet().size(key);
-                Set<String> range = stringRedisTemplate.opsForZSet().range(key, 0, Math.min(size != null ? size : 0, 100) - 1);
-                result.put("value", range);
-                result.put("size", size);
+                long end = Math.min(size != null ? size : 0L, 100L) - 1;
+                Set<String> range = end >= 0 ? stringRedisTemplate.opsForZSet().range(key, 0, end) : Set.of();
+                vo.setSize(size != null ? size : 0L);
+                vo.setValue(maskSensitiveValue(toJson(range)));
             } else if (type == DataType.HASH) {
                 Map<Object, Object> entries = stringRedisTemplate.opsForHash().entries(key);
-                result.put("value", entries);
-                result.put("size", entries.size());
+                vo.setSize((long) entries.size());
+                vo.setValue(maskSensitiveValue(toJson(entries)));
             } else {
-                result.put("value", "[不支持的类型: " + (type != null ? type.code() : "unknown") + "]");
+                vo.setSize(0L);
+                vo.setValue("[不支持的类型: " + vo.getType() + "]");
             }
         } catch (Exception e) {
-            result.put("value", "[读取失败: " + e.getMessage() + "]");
+            vo.setSize(0L);
+            vo.setValue("[读取失败: " + e.getMessage() + "]");
         }
-
-        return R.ok(DynamicMapVO.from(result));
+        return R.ok(vo);
     }
 
-    /**
-     * 删除指定的 Key
-     *
-     * @param key 要删除的 key 名称
-     */
+    @SysLog("删除缓存键")
     @DeleteMapping("/key")
     @SaCheckPermission("system:cache:remove")
     public R<Boolean> deleteKey(@RequestParam String key) {
-        if (key == null || key.isEmpty()) {
+        if (!StringUtils.hasText(key)) {
             return R.fail("Key 不能为空");
         }
+        ensureKeyInScope(key);
+        if (isSensitiveKey(key)) {
+            throw new ServiceException("禁止直接删除认证或安全类缓存键", 403);
+        }
         Boolean deleted = redisTemplate.delete(key);
-        return R.ok(deleted != null && deleted);
+        return R.ok(Boolean.TRUE.equals(deleted));
     }
 
-    /**
-     * 按前缀批量删除 Key
-     *
-     * @param prefix key 前缀（会自动追加 * 通配符）
-     */
+    @SysLog("按前缀清理缓存")
     @DeleteMapping("/prefix")
     @SaCheckPermission("system:cache:remove")
     public R<Long> deleteByPrefix(@RequestParam String prefix) {
-        if (prefix == null || prefix.isEmpty()) {
-            return R.fail("前缀不能为空");
+        if (!StringUtils.hasText(prefix) || "*".equals(prefix.trim())) {
+            return R.fail("不允许删除全部缓存，请指定具体前缀");
         }
-        // 安全检查：不允许删除所有 key
-        if ("*".equals(prefix.trim())) {
-            return R.fail("不允许删除所有 Key，请使用具体前缀");
+        String scopedPattern = resolveScopedPattern(prefix.endsWith("*") ? prefix : prefix + "*");
+        if ("*".equals(scopedPattern) || scopedPattern.equals(resolveScopePrefix() + "*")) {
+            return R.fail("请指定更细粒度的业务前缀");
         }
-        String pattern = prefix.endsWith("*") ? prefix : prefix + "*";
-        Set<String> keys = redisTemplate.keys(pattern);
-        if (keys != null && !keys.isEmpty()) {
-            Long count = redisTemplate.delete(keys);
-            return R.ok(count != null ? count : 0L);
+        Set<String> keys = redisCache.scanRawKeys(scopedPattern, MAX_SCAN_KEYS);
+        List<String> deletable = keys.stream().filter(k -> !isSensitiveKey(k)).toList();
+        if (deletable.isEmpty()) {
+            return R.ok(0L);
         }
-        return R.ok(0L);
+        Long count = redisTemplate.delete(deletable);
+        return R.ok(count != null ? count : 0L);
+    }
+
+    private boolean isPlatformAdmin() {
+        Long tenantId = UserContext.getTenantId();
+        return SecurityUtils.isAdmin() && (tenantId == null || Long.valueOf(100000L).equals(tenantId));
+    }
+
+    private String resolveScopePrefix() {
+        if (isPlatformAdmin()) {
+            return "";
+        }
+        Long tenantId = UserContext.getTenantId();
+        if (tenantId == null) {
+            throw new ServiceException("缺少租户上下文，拒绝访问缓存监控", 403);
+        }
+        return "tenant:" + tenantId + ":";
+    }
+
+    private String resolveScopedPattern(String pattern) {
+        String clean = StringUtils.hasText(pattern) ? pattern.trim() : "*";
+        String scopePrefix = resolveScopePrefix();
+        if (scopePrefix.isEmpty()) {
+            return clean;
+        }
+        return clean.startsWith(scopePrefix) ? clean : scopePrefix + clean;
+    }
+
+    private void ensureKeyInScope(String key) {
+        String scopePrefix = resolveScopePrefix();
+        if (!scopePrefix.isEmpty() && !key.startsWith(scopePrefix)) {
+            throw new ServiceException("无权访问其他租户的缓存键", 403);
+        }
+    }
+
+    private String stripScopePrefix(String key, String scopePrefix) {
+        if (!scopePrefix.isEmpty() && key.startsWith(scopePrefix)) {
+            return key.substring(scopePrefix.length());
+        }
+        return key;
+    }
+
+    private boolean isSensitiveKey(String key) {
+        String lower = key == null ? "" : key.toLowerCase(Locale.ROOT);
+        for (String seg : SENSITIVE_SEGMENTS) {
+            if (lower.contains(seg)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private String maskSensitiveValue(String value) {
+        if (value == null) {
+            return null;
+        }
+        String lower = value.toLowerCase(Locale.ROOT);
+        if (lower.contains("password") || lower.contains("secret") || lower.contains("authorization") || lower.contains("bearer ")) {
+            return "[包含敏感凭据，已脱敏隐藏]";
+        }
+        return value.length() > 4096 ? value.substring(0, 4096) + "...(truncated)" : value;
+    }
+
+    private String toJson(Object value) {
+        try {
+            return objectMapper.writeValueAsString(value);
+        } catch (JsonProcessingException e) {
+            return String.valueOf(value);
+        }
+    }
+
+    private long parseCalls(String property) {
+        if (!StringUtils.hasText(property)) {
+            return 0L;
+        }
+        for (String part : property.split(",")) {
+            if (part.startsWith("calls=")) {
+                try {
+                    return Long.parseLong(part.substring("calls=".length()));
+                } catch (NumberFormatException ignored) {
+                    return 0L;
+                }
+            }
+        }
+        return 0L;
     }
 }

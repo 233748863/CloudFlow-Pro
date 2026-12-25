@@ -6,22 +6,23 @@ import com.cloudflow.auth.domain.SysUser;
 import com.cloudflow.auth.mapper.OAuthMapper;
 import com.cloudflow.auth.oauth2.OAuthAccessToken;
 import com.cloudflow.common.core.constant.CacheConstants;
+import com.cloudflow.common.core.security.LoginSessionPrincipal;
 import com.cloudflow.common.holiday.api.HolidayCalendarService;
 import com.cloudflow.common.redis.core.RedisCache;
 import com.cloudflow.common.redis.core.UserDataScopeStore;
 import com.cloudflow.common.security.core.TokenService;
 import com.cloudflow.common.security.oauth2.OAuthTokens;
 import com.cloudflow.common.tenant.TenantContext;
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
 
 @Component
 @RequiredArgsConstructor
@@ -80,10 +81,11 @@ public class ImSecurityEffects {
         SaSession session = StpUtil.getSessionByLoginId(userId, false);
         if (session != null && user != null) {
             StpUtil.logout(userId);
-        } else if (session != null && session.get(TokenService.LOGIN_USER_SESSION_KEY) instanceof Map<?, ?> claims) {
-            Object owner = claims.containsKey("ownerTenantId") ? claims.get("ownerTenantId") : claims.get("tenantId");
-            if (Long.toString(tenantId).equals(String.valueOf(owner))
-                    && Long.toString(userId).equals(String.valueOf(claims.get("userId")))) StpUtil.logout(userId);
+        } else if (session != null && session.get(TokenService.LOGIN_USER_SESSION_KEY) instanceof LoginSessionPrincipal principal) {
+            Long owner = principal.getOwnerTenantId() != null ? principal.getOwnerTenantId() : principal.getTenantId();
+            if (Objects.equals(tenantId, owner) && Objects.equals(userId, principal.getUserId())) {
+                StpUtil.logout(userId);
+            }
         }
         return user;
     }

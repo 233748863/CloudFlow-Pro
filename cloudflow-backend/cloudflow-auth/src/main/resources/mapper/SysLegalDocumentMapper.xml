@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.auth.mapper.SysLegalDocumentMapper">
+
+    <sql id="Base_Column_List">
+        document_id, release_id, tenant_id, release_code, doc_type, title, version,
+        content, external_url, required, sort_order, status,
+        create_by, create_time, update_by, update_time, remark
+    </sql>
+
+    <select id="selectActiveByReleaseAndType" resultType="com.cloudflow.auth.domain.SysLegalDocument">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_legal_document
+        WHERE release_id = #{releaseId}
+          AND doc_type = #{docType}
+          AND status = #{status}
+        ORDER BY document_id ASC
+        LIMIT 1
+    </select>
+
+    <select id="selectActiveByRelease" resultType="com.cloudflow.auth.domain.SysLegalDocument">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_legal_document
+        WHERE release_id = #{releaseId}
+          AND status = #{status}
+        ORDER BY sort_order ASC, document_id ASC
+    </select>
+
+</mapper>

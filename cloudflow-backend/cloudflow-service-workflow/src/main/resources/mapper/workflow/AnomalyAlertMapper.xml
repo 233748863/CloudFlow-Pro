@@ -22,7 +22,6 @@
         <result property="resolveTime" column="resolve_time"/>
         <result property="createTime" column="create_time"/>
         <result property="updateTime" column="update_time"/>
-        <result property="alertCount" column="alert_count"/>
     </resultMap>
 
     <sql id="AnomalyAlertColumns">
@@ -152,6 +151,33 @@
         FROM wf_anomaly_alert aa
         WHERE aa.tenant_id = #{tenantId}
           AND aa.process_def_key = #{processDefKey}
+        ORDER BY aa.alert_time DESC, aa.create_time DESC
+    </select>
+
+    <!-- 分页查询异常告警列表 -->
+    <select id="selectAnomalyAlertsPage" resultMap="AnomalyAlertResult">
+        SELECT
+            <include refid="AnomalyAlertColumns"/>
+        FROM wf_anomaly_alert aa
+        <where>
+            aa.tenant_id = #{tenantId}
+            <if test="anomalyType != null and anomalyType != ''">
+                AND aa.anomaly_type = #{anomalyType}
+            </if>
+            <if test="severity != null and severity != ''">
+                AND aa.severity = #{severity}
+            </if>
+            <if test="resolved != null">
+                <choose>
+                    <when test="resolved == true">
+                        AND aa.resolved = 'Y'
+                    </when>
+                    <otherwise>
+                        AND aa.resolved = 'N'
+                    </otherwise>
+                </choose>
+            </if>
+        </where>
         ORDER BY aa.alert_time DESC, aa.create_time DESC
     </select>
 

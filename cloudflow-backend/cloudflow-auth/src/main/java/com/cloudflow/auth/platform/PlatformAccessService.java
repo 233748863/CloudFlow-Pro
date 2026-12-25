@@ -13,16 +13,18 @@ import com.cloudflow.common.audit.annotation.HighRiskAction;
 import com.cloudflow.common.audit.domain.SysAuditLogEntity;
 import com.cloudflow.common.audit.mapper.SysAuditLogMapper;
 import com.cloudflow.common.core.exception.ServiceException;
+import com.cloudflow.common.core.security.LoginSessionPrincipal;
 import com.cloudflow.common.security.core.TokenService;
 import com.cloudflow.common.tenant.TenantBroker;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
+import java.util.stream.Collectors;
 
 @Service
 public class PlatformAccessService {
@@ -131,18 +133,21 @@ public class PlatformAccessService {
             throw rejected;
         }
         if (!Objects.equals(userId, actor.user().getUserId()) || !Objects.equals(tenantId, actor.user().getTenantId())) return Set.of();
-        return PLATFORM_PERMISSIONS.stream().filter(permission -> !"system:tenant:switch".equals(permission)).collect(java.util.stream.Collectors.toUnmodifiableSet());
+        return PLATFORM_PERMISSIONS.stream()
+                .filter(permission -> !"system:tenant:switch".equals(permission))
+                .collect(Collectors.toUnmodifiableSet());
     }
 
     private Actor requireActor() {
         if (!properties.configured()) throw new ServiceException("平台管理身份尚未配置，功能已停用", 503);
         String token = tokens.getCurrentTokenValue();
-        Map<String, Object> login = tokens.getLoginUserByToken(token);
+        LoginSessionPrincipal login = tokens.getLoginUserByToken(token);
         if (login == null || token == null || token.isBlank()) throw new ServiceException("内部登录状态无效", 401);
-        Long userId = positiveLong(login.get("userId"));
-        Long tenantId = positiveLong(login.get("tenantId"));
+        Long userId = login.getUserId();
+        Long tenantId = login.getTenantId();
         Long authenticatedUserId = positiveLong(StpUtil.getStpLogic().getLoginIdByToken(token));
-        if (userId == null || tenantId == null || !userId.equals(authenticatedUserId)
+        if (userId == null || userId <= 0L || tenantId == null || tenantId <= 0L
+                || !userId.equals(authenticatedUserId)
                 || !properties.permits(userId, tenantId)) throw identityRequired();
         SysUser user = TenantBroker.applyWithoutTenant(ignored -> users.selectById(userId));
         if (user == null || !userId.equals(user.getUserId()) || !tenantId.equals(user.getTenantId())

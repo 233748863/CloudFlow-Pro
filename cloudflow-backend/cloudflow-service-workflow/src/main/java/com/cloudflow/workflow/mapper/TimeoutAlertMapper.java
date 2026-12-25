@@ -1,6 +1,7 @@
 package com.cloudflow.workflow.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.workflow.domain.monitor.PerformanceTimeoutLevelBreakdownItem;
 import com.cloudflow.workflow.domain.monitor.TimeoutAlert;
 import org.apache.ibatis.annotations.Mapper;
@@ -65,4 +66,20 @@ public interface TimeoutAlertMapper extends BaseMapper<TimeoutAlert> {
             @Param("processDefKey") String processDefKey,
             @Param("tenantId") Long tenantId
     );
+
+    List<TimeoutAlert> selectActiveByTarget(@Param("tenantId") Long tenantId,
+                                            @Param("alertType") String alertType,
+                                            @Param("targetId") String targetId);
+
+    List<TimeoutAlert> selectAllActiveOrdered(@Param("tenantId") Long tenantId);
+
+    Page<TimeoutAlert> selectTimeoutAlertsPage(Page<TimeoutAlert> page,
+                                               @Param("alertType") String alertType,
+                                               @Param("alertLevel") String alertLevel,
+                                               @Param("resolved") Boolean resolved,
+                                               @Param("tenantId") Long tenantId);
+
+    Page<TimeoutAlert> selectEscalationTasksPage(Page<TimeoutAlert> page,
+                                                 @Param("tenantId") Long tenantId,
+                                                 @Param("escalatedToId") Long escalatedToId);
 }

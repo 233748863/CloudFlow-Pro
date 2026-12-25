@@ -9,17 +9,25 @@ import com.cloudflow.common.idempotent.annotation.RepeatSubmit;
 import com.cloudflow.common.log.annotation.SysLog;
 import com.cloudflow.common.ratelimiter.annotation.RateLimiter;
 import com.cloudflow.common.ratelimiter.enums.LimitType;
+import com.cloudflow.workflow.domain.dto.DraftSaveRequest;
 import com.cloudflow.workflow.domain.vo.DraftDetailVO;
 import com.cloudflow.workflow.domain.vo.DraftLaunchContextVO;
 import com.cloudflow.workflow.domain.vo.DraftSaveResult;
 import com.cloudflow.workflow.domain.vo.DraftSummaryVO;
 import com.cloudflow.workflow.domain.vo.WorkflowFormReferenceVO;
-import com.cloudflow.workflow.service.WorkflowDraftReferenceService;
 import com.cloudflow.workflow.service.WfFormDraftService;
-import com.cloudflow.workflow.service.WorkflowDraftJson;
+import com.cloudflow.workflow.service.WorkflowDraftReferenceService;
 import com.cloudflow.workflow.service.WorkflowLaunchContextService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/wf/draft")
@@ -27,7 +35,6 @@ import org.springframework.web.bind.annotation.*;
 public class WorkflowDraftController {
     private final WfFormDraftService drafts;
     private final WorkflowLaunchContextService contexts;
-    private final WorkflowDraftJson json;
     private final WorkflowDraftReferenceService references;
 
     @GetMapping("/context/{definitionId}")
@@ -49,8 +56,8 @@ public class WorkflowDraftController {
     @RepeatSubmit
     @SysLog(value = "保存本人流程草稿", logParams = false)
     @RateLimiter(time = 60, count = 30, limitType = LimitType.USER)
-    public R<DraftSaveResult> saveDraft(@RequestBody String body) {
-        return R.ok(drafts.save(json.readRequest(body)));
+    public R<DraftSaveResult> saveDraft(@RequestBody DraftSaveRequest request) {
+        return R.ok(drafts.save(request));
     }
 
     @GetMapping("/list")

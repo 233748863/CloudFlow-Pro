@@ -5,6 +5,8 @@ import com.cloudflow.auth.domain.dto.HolidayCalendarDTO;
 import com.cloudflow.auth.domain.dto.HolidayDateBatchDTO;
 import com.cloudflow.auth.domain.dto.HolidayDateItemDTO;
 import com.cloudflow.auth.domain.vo.DayTypeVO;
+import com.cloudflow.auth.domain.vo.HolidayCalendarVO;
+import com.cloudflow.auth.domain.vo.HolidayYearViewVO;
 import com.cloudflow.auth.domain.vo.SysHolidayDateVO;
 import com.cloudflow.auth.mapper.HolidayDateWriteMapper;
 import com.cloudflow.common.audit.annotation.Audit;
@@ -54,10 +56,41 @@ public class HolidayManagementService {
         this.dateWriteMapper = dateWriteMapper;
     }
 
+    public PageResult<HolidayCalendarVO> listVO(int pageNum, int pageSize) {
+        PageResult<HolidayCalendar> raw = list(pageNum, pageSize);
+        List<HolidayCalendarVO> items = raw.getItems().stream().map(this::toCalendarVO).toList();
+        return PageResult.of(items, raw.getTotal(), raw.getPageNum(), raw.getPageSize());
+    }
+
+    public HolidayCalendarVO getVO(Long id) {
+        return toCalendarVO(get(id));
+    }
+
+    public HolidayYearViewVO yearView(Long calendarId, int year) {
+        HolidayCalendarVO calendar = getVO(calendarId);
+        List<DayTypeVO> days = new ArrayList<>(366);
+        LocalDate start = LocalDate.of(year, 1, 1);
+        LocalDate end = LocalDate.of(year, 12, 31);
+        for (LocalDate date = start; !date.isAfter(end); date = date.plusDays(1)) {
+            days.add(toVO(calendarService.getDateType(calendarId, date)));
+        }
+        List<SysHolidayDateVO> overrides = dates(calendarId, year);
+        return HolidayYearViewVO.builder()
+                .calendar(calendar)
+                .year(year)
+                .days(days)
+                .overrides(overrides)
+                .build();
+    }
+
+    private HolidayCalendarVO toCalendarVO(HolidayCalendar entity) {
+        HolidayCalendarVO vo = new HolidayCalendarVO();
+        BeanUtils.copyProperties(entity, vo);
+        return vo;
+    }
+
     public PageResult<HolidayCalendar> list(int pageNum, int pageSize) {
-        List<HolidayCalendar> rows = calendarMapper.selectList(new LambdaQueryWrapper<HolidayCalendar>()
-                .eq(HolidayCalendar::getTenantId, tenantId()).eq(HolidayCalendar::getDeleted, 0)
-                .orderByDesc(HolidayCalendar::getDefaultFlag).orderByAsc(HolidayCalendar::getCalendarId));
+        List<HolidayCalendar> rows = dateWriteMapper.selectTenantCalendars(tenantId());
         int p = Math.max(1, pageNum), s = Math.max(1, Math.min(200, pageSize));
         int from = Math.min((p - 1) * s, rows.size()), to = Math.min(from + s, rows.size());
         return new PageResult<>(rows.subList(from, to), rows.size(), p, s);
@@ -131,9 +164,8 @@ public class HolidayManagementService {
     public List<SysHolidayDateVO> dates(Long calendarId, Integer yearNo) {
         if (yearNo == null) throw new ServiceException("年份不能为空");
         get(calendarId);
-        return dateMapper.selectList(new LambdaQueryWrapper<HolidayDate>().eq(HolidayDate::getCalendarId, calendarId)
-                .eq(HolidayDate::getTenantId, tenantId()).eq(HolidayDate::getYearNo, yearNo).eq(HolidayDate::getDeleted, 0)
-                .orderByAsc(HolidayDate::getHolidayDate)).stream().map(row -> { SysHolidayDateVO vo = new SysHolidayDateVO(); BeanUtils.copyProperties(row, vo); return vo; }).toList();
+        return dateWriteMapper.selectDatesByYear(tenantId(), calendarId, yearNo)
+                .stream().map(row -> { SysHolidayDateVO vo = new SysHolidayDateVO(); BeanUtils.copyProperties(row, vo); return vo; }).toList();
     }
 
     @Transactional(rollbackFor = Exception.class)

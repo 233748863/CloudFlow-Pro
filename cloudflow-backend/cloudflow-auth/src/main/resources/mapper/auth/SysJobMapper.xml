@@ -18,4 +18,29 @@
         FOR UPDATE
     </select>
 
+    <select id="selectBusinessJobs" resultType="com.cloudflow.auth.domain.SysJob">
+        SELECT *
+        FROM sys_job
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND handler_name = #{handlerName}
+          AND service_name IN
+          <foreach collection="serviceNames" item="serviceName" open="(" separator="," close=")">
+              #{serviceName}
+          </foreach>
+    </select>
+
+    <select id="selectBusinessJobsForUpdate" resultType="com.cloudflow.auth.domain.SysJob">
+        SELECT *
+        FROM sys_job
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND handler_name = #{handlerName}
+          AND service_name IN
+          <foreach collection="serviceNames" item="serviceName" open="(" separator="," close=")">
+              #{serviceName}
+          </foreach>
+        FOR UPDATE
+    </select>
+
 </mapper>

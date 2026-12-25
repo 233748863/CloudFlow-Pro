@@ -85,10 +85,11 @@ public class OAuthClientService {
             }
             validate(request, mapper);
             String before = state(current);
-            if ("REPLACE".equals(request.getSecretAction()) && "CONFIDENTIAL".equals(current.getClientType())) {
-                current.setClientSecretEncrypted(secrets.encrypt(request.getClientSecret()));
-            } else if (!"KEEP".equals(request.getSecretAction()) || request.getClientSecret() != null) {
-                throw OAuthFailure.invalid("密钥变更意图无效，保留密钥时不能提交密钥值");
+            if ("REPLACE".equals(request.getSecretAction()) || request.getClientSecret() != null) {
+                throw OAuthFailure.invalid("客户端密钥禁止由前端直接提交，请调用服务端安全轮换接口");
+            }
+            if (!"KEEP".equals(request.getSecretAction())) {
+                throw OAuthFailure.invalid("密钥变更意图无效，保留密钥时须为 KEEP");
             }
             assign(current, request, operator);
             if ("ACTIVE".equals(current.getStatus()) && "CONFIDENTIAL".equals(current.getClientType())) secrets.requireKey();
@@ -100,6 +101,32 @@ public class OAuthClientService {
             return current;
         });
         return view(row);
+    }
+
+    @HighRiskAction
+    @Audit(name = "轮换第三方客户端密钥", highRisk = true)
+    public OAuthViews.Created rotateSecret(Long clientId, Integer expectedVersion) {
+        PlatformAccessService.Operator operator = platform.requireRecent("system:oauth2:client:manage");
+        String raw = OAuthDigests.random();
+        OAuthClient row = database.write(mapper -> {
+            OAuthClient current = mapper.lockClient(clientId);
+            version(current, expectedVersion);
+            if (!"CONFIDENTIAL".equals(current.getClientType())) {
+                throw OAuthFailure.invalid("公共客户端不使用密钥，无法轮换");
+            }
+            secrets.requireKey();
+            String before = state(current);
+            current.setClientSecretEncrypted(secrets.encrypt(raw));
+            current.setUpdateBy(String.valueOf(operator.userId()));
+            current.setUpdateTime(LocalDateTime.now());
+            if (mapper.updateClient(current) != 1) throw conflict();
+            current.setVersion(current.getVersion() + 1);
+            revocations.invalidate(mapper, current.getTenantId(), clientId, null, null, "CLIENT_SECRET_ROTATED");
+            mapper.revokeApprovals(current.getTenantId(), clientId, null, LocalDateTime.now());
+            audit.append(operator.tenantId(), operator.userId(), "CLIENT_SECRET_ROTATE", before, state(current), true);
+            return current;
+        });
+        return new OAuthViews.Created(view(row), raw);
     }
 
     @HighRiskAction

@@ -1,6 +1,29 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.auth.mapper.BusinessRuleHitRecordMapper">
+
+    <sql id="Base_Column_List">
+        id, tenant_id, rule_code, business_type, business_id,
+        threshold_value, actual_value, effect, hit_result, created_time
+    </sql>
+
+    <select id="selectHitRecordPage" resultType="com.cloudflow.auth.domain.BusinessRuleHitRecord">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_business_rule_hit_record
+        <where>
+            <if test="ruleCode != null and ruleCode != ''">
+                AND rule_code LIKE CONCAT('%', #{ruleCode}, '%')
+            </if>
+            <if test="businessType != null and businessType != ''">
+                AND business_type = #{businessType}
+            </if>
+            <if test="hitResult != null and hitResult != ''">
+                AND hit_result = #{hitResult}
+            </if>
+        </where>
+        ORDER BY created_time DESC, id DESC
+    </select>
+
     <select id="selectDeduplicatedPage" resultType="com.cloudflow.auth.domain.BusinessRuleHitRecord">
         SELECT hit.id, hit.tenant_id, hit.rule_code, hit.business_type, hit.business_id,
                hit.threshold_value, hit.actual_value, hit.effect, hit.hit_result, hit.created_time
@@ -25,4 +48,16 @@
         </if>
         ORDER BY hit.created_time DESC, hit.id DESC
     </select>
+
+    <select id="selectLatestByBusiness" resultType="com.cloudflow.auth.domain.BusinessRuleHitRecord">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_business_rule_hit_record
+        WHERE tenant_id = #{tenantId}
+          AND rule_code = #{ruleCode}
+          AND business_type = #{businessType}
+          AND business_id = #{businessId}
+        ORDER BY created_time DESC, id DESC
+        LIMIT 1
+    </select>
+
 </mapper>

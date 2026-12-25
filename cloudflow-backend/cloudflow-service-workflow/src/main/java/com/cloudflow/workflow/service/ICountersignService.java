@@ -2,7 +2,7 @@ package com.cloudflow.workflow.service;
 
 import com.cloudflow.workflow.domain.WfCountersignTask;
 import com.cloudflow.workflow.domain.WfTask;
-import com.cloudflow.workflow.domain.vo.DynamicMapVO;
+import com.cloudflow.workflow.domain.vo.CountersignProgressVO;
 
 import java.util.List;
 
@@ -28,7 +28,7 @@ public interface ICountersignService {
     String vote(String taskId, Long voterId, String voterName, String voteResult, String comment);
 
     /** 查询会签进度 */
-    DynamicMapVO getCountersignProgress(String countersignId);
+    CountersignProgressVO getCountersignProgress(String countersignId);
 
     /** 判断任务是否为会签任务 */
     boolean isCountersignTask(WfTask task);

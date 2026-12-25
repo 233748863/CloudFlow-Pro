@@ -17,6 +17,7 @@ import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.audit.annotation.HighRiskAction;
 import com.cloudflow.common.audit.domain.SysAuditLogEntity;
 import com.cloudflow.common.audit.mapper.SysAuditLogMapper;
+import com.cloudflow.common.core.permission.TenantPermissionPolicy;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -38,6 +39,9 @@ public class TenantPackageSyncService {
     private final TenantPackageCodec codec;
     private final SysAuditLogMapper audits;
     private final Clock clock;
+
+    @Autowired(required = false)
+    private TenantPermissionPolicy tenantPermissionPolicy;
 
     @Autowired
     public TenantPackageSyncService(PlatformAccessService access, TenantPackageStore store, TenantPackageCodec codec, SysAuditLogMapper audits) {
@@ -221,6 +225,9 @@ public class TenantPackageSyncService {
         requireWrite(mapper.applyTenant(tenant, item.before().tenantVersion(), item.before().packageId()));
         finishItem(mapper, operator, row, "APPLIED", null);
         audit(operator, "ITEM_APPLIED", syncId, codec.encode(item.before()), codec.encode(item.proposed()));
+        if (tenantPermissionPolicy != null) {
+            tenantPermissionPolicy.evict(tenant.getTenantId());
+        }
     }
 
     @HighRiskAction

@@ -35,10 +35,6 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-aop</artifactId>
         </dependency>
-        <dependency>
-            <groupId>cn.dev33</groupId>
-            <artifactId>sa-token-spring-boot3-starter</artifactId>
-        </dependency>
 
         <!-- 远程调用 -->
         <dependency>
@@ -53,27 +49,11 @@
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-starter-circuitbreaker-resilience4j</artifactId>
         </dependency>
-        <dependency>
-            <groupId>io.github.openfeign</groupId>
-            <artifactId>feign-core</artifactId>
-        </dependency>
 
-        <!-- CloudFlow 公共模块 -->
+        <!-- 统一公共 Web 底座 + 按需可选公共模块 -->
         <dependency>
             <groupId>com.cloudflow</groupId>
-            <artifactId>cloudflow-common-security</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.cloudflow</groupId>
-            <artifactId>cloudflow-common-core</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.cloudflow</groupId>
-            <artifactId>cloudflow-common-redis</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.cloudflow</groupId>
-            <artifactId>cloudflow-common-sensitive</artifactId>
+            <artifactId>cloudflow-common-web-starter</artifactId>
         </dependency>
         <dependency>
             <groupId>com.cloudflow</groupId>
@@ -81,48 +61,11 @@
         </dependency>
         <dependency>
             <groupId>com.cloudflow</groupId>
-            <artifactId>cloudflow-common-data</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.cloudflow</groupId>
-            <artifactId>cloudflow-common-datasource</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.cloudflow</groupId>
             <artifactId>cloudflow-common-workflow-callback</artifactId>
         </dependency>
         <dependency>
             <groupId>com.cloudflow</groupId>
-            <artifactId>cloudflow-common-idempotent</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.cloudflow</groupId>
-            <artifactId>cloudflow-common-ratelimiter</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.cloudflow</groupId>
-            <artifactId>cloudflow-common-audit</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.cloudflow</groupId>
-            <artifactId>cloudflow-common-log</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.cloudflow</groupId>
-            <artifactId>cloudflow-common-event</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.cloudflow</groupId>
-            <artifactId>cloudflow-common-message</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.cloudflow</groupId>
             <artifactId>cloudflow-common-holiday</artifactId>
-        </dependency>
-        <!-- 配置敏感信息密文化（yaml 中 ENC(...) 占位的启动期解密） -->
-        <dependency>
-            <groupId>com.cloudflow</groupId>
-            <artifactId>cloudflow-common-config-secret</artifactId>
         </dependency>
 
         <!-- 工作流模块直接使用的第三方库 -->
@@ -133,22 +76,6 @@
         <dependency>
             <groupId>org.apache.httpcomponents.client5</groupId>
             <artifactId>httpclient5</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.apache.httpcomponents.core5</groupId>
-            <artifactId>httpcore5</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.data</groupId>
-            <artifactId>spring-data-redis</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.fasterxml.jackson.datatype</groupId>
-            <artifactId>jackson-datatype-jsr310</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.redisson</groupId>
-            <artifactId>redisson</artifactId>
         </dependency>
 
         <!-- 监控与运维 -->
@@ -161,13 +88,12 @@
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
 
-        <!-- 开发辅助 -->
+        <!-- Lombok -->
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
             <scope>provided</scope>
         </dependency>
-
     </dependencies>
 
     <build>

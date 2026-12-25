@@ -20,7 +20,9 @@ import com.cloudflow.workflow.domain.*;
 import com.cloudflow.workflow.domain.enums.WfProcessStatus;
 import com.cloudflow.workflow.domain.enums.WfTaskStatus;
 import com.cloudflow.workflow.domain.enums.WfTaskType;
-import com.cloudflow.workflow.domain.vo.DynamicMapVO;
+import com.cloudflow.workflow.domain.vo.FlowchartVO;
+import com.cloudflow.workflow.domain.vo.ProcessTraceVO;
+import com.cloudflow.workflow.domain.vo.WorkflowActionResultVO;
 import com.cloudflow.workflow.domain.vo.UserBriefVO;
 import com.cloudflow.workflow.event.WorkflowEventPublisher;
 import com.cloudflow.workflow.exception.PermissionDeniedException;
@@ -203,7 +205,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public R<?> recallProcess(String instanceId) {
+    public R<Void> recallProcess(String instanceId) {
         log.info("[recallProcess] 开始撤回流程, instanceId={}", instanceId);
 
         WfProcessInstance instance = processInstanceMapper.selectById(instanceId);
@@ -243,7 +245,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public R<?> pauseProcess(String instanceId) {
+    public R<Void> pauseProcess(String instanceId) {
         log.info("[pauseProcess] 暂停流程, instanceId={}", instanceId);
 
         permissionService.checkDefinitionPermission("暂停流程");
@@ -265,7 +267,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public R<?> resumeProcess(String instanceId) {
+    public R<Void> resumeProcess(String instanceId) {
         log.info("[resumeProcess] 恢复流程, instanceId={}", instanceId);
 
         permissionService.checkDefinitionPermission("恢复流程");
@@ -332,7 +334,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
     }
 
     @Override
-    public DynamicMapVO getProcessTrace(String instanceId) {
+    public ProcessTraceVO getProcessTrace(String instanceId) {
         log.info("[getProcessTrace] 查询流程追踪, instanceId={}", instanceId);
 
         WfProcessInstance instance = processInstanceMapper.selectById(instanceId);
@@ -341,21 +343,16 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
         }
         permissionService.checkViewInstancePermission(instance);
 
-        // 查询历史记录
         List<WfTaskHistory> histories = taskHistoryMapper.selectList(
             new LambdaQueryWrapper<WfTaskHistory>()
                 .eq(WfTaskHistory::getInstanceId, instanceId)
                 .orderByAsc(WfTaskHistory::getCreateTime)
         );
-
-        // 查询当前活动任务
         List<WfTask> activeTasks = taskMapper.selectList(
             new LambdaQueryWrapper<WfTask>()
                 .eq(WfTask::getInstanceId, instanceId)
                 .eq(WfTask::getStatus, WfTaskStatus.TODO.getCode())
         );
-
-        // 已完成节点
         List<WfNodeRecord> nodeRecords = nodeRecordMapper.selectList(
             new LambdaQueryWrapper<WfNodeRecord>()
                 .eq(WfNodeRecord::getInstanceId, instanceId)
@@ -363,13 +360,10 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
         );
         List<String> finishedNodeKeys = new ArrayList<>(
             collectFinishedNodeKeys(instance.getStatus(), histories, nodeRecords));
-
-        // 活动节点
         List<String> activeNodeKeys = new ArrayList<>(
             collectActiveNodeKeys(instance.getStatus(), activeTasks, nodeRecords));
 
-        // 构建历史详情
-        List<Map<String, Object>> historyDetails = buildTraceHistoryDetails(
+        List<Map<String, Object>> historyDetailMaps = buildTraceHistoryDetails(
             histories, nodeRecords, instance.getStatus());
         if (!histories.isEmpty()) {
             List<String> historyIds = histories.stream().map(WfTaskHistory::getHistoryId).collect(Collectors.toList());
@@ -377,7 +371,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
             for (WorkflowUrgeTiming timing : urgeEffectMapper.selectTimings(instance.getTenantId(), historyIds)) {
                 timingsByHistory.put(timing.getHistoryId(), timing);
             }
-            for (Map<String, Object> detail : historyDetails) {
+            for (Map<String, Object> detail : historyDetailMaps) {
                 WorkflowUrgeTiming timing = timingsByHistory.get(detail.get("historyId"));
                 if (timing != null) {
                     detail.put("lastUrgeTime", timing.getUrgeTime());
@@ -386,12 +380,10 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
             }
         }
 
-        // 构建活动任务详情（统一聚合：人工任务、自动节点与网关节点都进入 trace）
-        List<Map<String, Object>> activeDetails = buildTraceActiveDetails(
+        List<Map<String, Object>> activeDetailMaps = buildTraceActiveDetails(
             activeTasks, nodeRecords, instance.getStatus());
         List<WorkflowGatewayTrace> gatewayRounds = gateways.trace(instance);
 
-        // 构建步骤详情
         List<Map<String, Object>> stepsDetail = null;
         try {
             WfProcessDefinition def = resolveDefinitionByInstance(instance);
@@ -402,7 +394,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
                     WfNodeConfig gatewayNode = nodeExecutionService.findNode(root, round.getNodeKey());
                     round.setNodeName(gatewayNode == null ? round.getNodeKey() : gatewayNode.getTitle());
                 }
-                for (Map<String, Object> detail : activeDetails) {
+                for (Map<String, Object> detail : activeDetailMaps) {
                     WfNodeConfig activeNode = nodeExecutionService.findNode(root, String.valueOf(detail.get("nodeKey")));
                     detail.put("allowUrge", com.cloudflow.workflow.service.WorkflowNodePolicy.allows(activeNode, "allowUrge"));
                     if (activeNode != null) detail.put("nodeType", activeNode.getType());
@@ -421,35 +413,92 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
             log.warn("[getProcessTrace] 构建步骤详情失败: {}", e.getMessage());
         }
 
-        // 检测并行分支
-        List<Map<String, Object>> parallelBranches = new ArrayList<>();
+        List<ProcessTraceVO.TraceHistoryItemVO> historyDetails = new ArrayList<>();
+        for (Map<String, Object> item : historyDetailMaps) {
+            historyDetails.add(ProcessTraceVO.TraceHistoryItemVO.builder()
+                    .historyId(asString(item.get("historyId")))
+                    .taskId(asString(item.get("taskId")))
+                    .nodeKey(asString(item.get("nodeKey")))
+                    .nodeName(asString(item.get("nodeName")))
+                    .nodeType(asString(item.get("nodeType")))
+                    .operatorId(asLong(item.get("operatorId")))
+                    .operatorName(asString(item.get("operatorName")))
+                    .onBehalfOfUserId(asLong(item.get("onBehalfOfUserId")))
+                    .onBehalfOfUserName(asString(item.get("onBehalfOfUserName")))
+                    .action(asString(item.get("action")))
+                    .taskType(asString(item.get("taskType")))
+                    .comment(asString(item.get("comment")))
+                    .createTime(item.get("createTime") instanceof LocalDateTime t ? t : null)
+                    .completeTime(item.get("completeTime") instanceof LocalDateTime t ? t : null)
+                    .durationSeconds(asLong(item.get("durationSeconds")))
+                    .adminOverride(item.get("adminOverride") instanceof Boolean b ? b : null)
+                    .originalAssigneeId(asString(item.get("originalAssigneeId")))
+                    .originalAssigneeName(asString(item.get("originalAssigneeName")))
+                    .lastUrgeTime(item.get("lastUrgeTime") instanceof LocalDateTime t ? t : null)
+                    .urgeElapsedSeconds(asLong(item.get("urgeElapsedSeconds")))
+                    .build());
+        }
+
+        List<ProcessTraceVO.TraceActiveItemVO> activeDetails = new ArrayList<>();
+        for (Map<String, Object> item : activeDetailMaps) {
+            activeDetails.add(ProcessTraceVO.TraceActiveItemVO.builder()
+                    .taskId(asString(item.get("taskId")))
+                    .taskType(asString(item.get("taskType")))
+                    .nodeKey(asString(item.get("nodeKey")))
+                    .nodeName(asString(item.get("nodeName")))
+                    .nodeType(asString(item.get("nodeType")))
+                    .assignee(asLong(item.get("assignee")))
+                    .assigneeId(asLong(item.get("assigneeId")))
+                    .assigneeName(asString(item.get("assigneeName")))
+                    .createTime(item.get("createTime") instanceof LocalDateTime t ? t : null)
+                    .allowUrge(item.get("allowUrge") instanceof Boolean b ? b : null)
+                    .build());
+        }
+
+        List<ProcessTraceVO.TraceParallelBranchVO> parallelBranches = new ArrayList<>();
         if (activeNodeKeys.size() > 1) {
-            for (Map<String, Object> detail : activeDetails) {
-                Map<String, Object> branch = new HashMap<>();
-                branch.put("nodeKey", detail.get("nodeKey"));
-                branch.put("nodeName", detail.get("nodeName"));
-                branch.put("assignee", firstNotBlank(
-                    detail.get("assigneeName") != null ? String.valueOf(detail.get("assigneeName")) : null,
-                    detail.get("assigneeId") != null ? String.valueOf(detail.get("assigneeId")) : null,
-                    detail.get("assignee") != null ? String.valueOf(detail.get("assignee")) : null
-                ));
-                parallelBranches.add(branch);
+            for (Map<String, Object> detail : activeDetailMaps) {
+                parallelBranches.add(ProcessTraceVO.TraceParallelBranchVO.builder()
+                        .nodeKey(asString(detail.get("nodeKey")))
+                        .nodeName(asString(detail.get("nodeName")))
+                        .assignee(firstNotBlank(
+                            detail.get("assigneeName") != null ? String.valueOf(detail.get("assigneeName")) : null,
+                            detail.get("assigneeId") != null ? String.valueOf(detail.get("assigneeId")) : null,
+                            detail.get("assignee") != null ? String.valueOf(detail.get("assignee")) : null
+                        ))
+                        .build());
             }
         }
 
-        Map<String, Object> result = new HashMap<>();
-        result.put("instanceId", instanceId);
-        result.put("status", instance.getStatus());
-        result.put("finished", finishedNodeKeys);
-        result.put("active", activeNodeKeys);
-        result.put("historyDetails", historyDetails);
-        result.put("activeDetails", activeDetails);
-        result.put("parallelBranches", parallelBranches);
-        result.put("gatewayRounds", gatewayRounds);
-        if (stepsDetail != null) {
-            result.put("stepsDetail", stepsDetail);
+        return ProcessTraceVO.builder()
+                .instanceId(instanceId)
+                .status(instance.getStatus())
+                .finished(finishedNodeKeys)
+                .active(activeNodeKeys)
+                .historyDetails(historyDetails)
+                .activeDetails(activeDetails)
+                .parallelBranches(parallelBranches)
+                .gatewayRounds(gatewayRounds)
+                .stepsDetail(stepsDetail)
+                .build();
+    }
+
+    private String asString(Object value) {
+        return value == null ? null : String.valueOf(value);
+    }
+
+    private Long asLong(Object value) {
+        if (value instanceof Number num) {
+            return num.longValue();
         }
-        return DynamicMapVO.from(result);
+        if (value instanceof String s && StringUtils.hasText(s)) {
+            try {
+                return Long.parseLong(s.trim());
+            } catch (NumberFormatException ignored) {
+                return null;
+            }
+        }
+        return null;
     }
 
     private Set<String> collectFinishedNodeKeys(String processStatus,
@@ -684,7 +733,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
     @Override
     public PageResult<WfProcessInstance> getMyInstances(Long userId, PageQuery pageQuery) {
         Page<WfProcessInstance> page = new Page<>(pageQuery.getPageNum(), pageQuery.getPageSize());
-        Map<String, Object> params = pageQuery.getParams() != null ? pageQuery.getParams() : Collections.emptyMap();
+        Map<String, Object> params = com.cloudflow.workflow.domain.dto.WorkflowFilterPageQuery.extractParams(pageQuery);
         LambdaQueryWrapper<WfProcessInstance> queryWrapper = new LambdaQueryWrapper<>();
         queryWrapper.eq(WfProcessInstance::getStartUserId, userId);
         Long currentTenantId = UserContext.getTenantId();
@@ -1046,7 +1095,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
     // ==================== P1-6: 流程图渲染数据 ====================
 
     @Override
-    public DynamicMapVO getFlowchartData(String instanceId) {
+    public FlowchartVO getFlowchartData(String instanceId) {
         log.info("[getFlowchartData] 获取流程图数据, instanceId={}", instanceId);
 
         WfProcessInstance instance = processInstanceMapper.selectById(instanceId);
@@ -1055,13 +1104,11 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
         }
         permissionService.checkViewInstancePermission(instance);
 
-        // 查询流程定义获取模型JSON
         WfProcessDefinition def = resolveDefinitionByInstance(instance);
         if (def == null || !StringUtils.hasText(def.getModelJson())) {
             throw WorkflowException.processNotFound(instance.getProcessDefKey());
         }
 
-        // 查询运行时状态
         List<WfTaskHistory> histories = taskHistoryMapper.selectList(
             new LambdaQueryWrapper<WfTaskHistory>()
                 .eq(WfTaskHistory::getInstanceId, instanceId)
@@ -1078,17 +1125,11 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
                 .eq(WfTask::getStatus, WfTaskStatus.TODO.getCode())
         );
 
-        // 已完成节点Key集合
-        Set<String> finishedNodeKeys = collectFinishedNodeKeys(
-            instance.getStatus(), histories, nodeRecords);
+        Set<String> finishedNodeKeys = collectFinishedNodeKeys(instance.getStatus(), histories, nodeRecords);
+        Set<String> activeNodeKeys = collectActiveNodeKeys(instance.getStatus(), activeTasks, nodeRecords);
 
-        // 活动节点Key集合
-        Set<String> activeNodeKeys = collectActiveNodeKeys(
-            instance.getStatus(), activeTasks, nodeRecords);
-
-        // 解析模型JSON，递归构建节点和连线
-        List<Map<String, Object>> nodes = new ArrayList<>();
-        List<Map<String, Object>> edges = new ArrayList<>();
+        List<FlowchartVO.FlowchartNodeVO> nodes = new ArrayList<>();
+        List<FlowchartVO.FlowchartEdgeVO> edges = new ArrayList<>();
 
         try {
             JsonNode graphRoot = objectMapper.readTree(def.getModelJson());
@@ -1105,7 +1146,6 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
                 if (!StringUtils.hasText(nodeId)) {
                     continue;
                 }
-
                 String status = resolveNodeRuntimeStatus(
                     nodeId,
                     jsonText(node, "type"),
@@ -1115,27 +1155,19 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
                 );
                 nodeStatus.put(nodeId, status);
 
-                Map<String, Object> nodeData = new HashMap<>();
-                nodeData.put("id", nodeId);
-                nodeData.put("type", jsonText(node, "type"));
-                nodeData.put("label", firstNotBlank(jsonText(node, "title"), jsonText(node, "label"), "未命名节点"));
-                nodeData.put("status", status);
-                nodeData.put("x", node.hasNonNull("x") ? node.get("x").asInt() : 250);
-                nodeData.put("y", node.hasNonNull("y") ? node.get("y").asInt() : (index * 120 + 60));
-
                 String icon = firstNotBlank(jsonText(node, "icon"), jsonText(node.path("props"), "icon"));
-                if (StringUtils.hasText(icon)) {
-                    nodeData.put("icon", icon);
-                }
-                if (StringUtils.hasText(jsonText(node, "approverType"))) {
-                    nodeData.put("approverType", jsonText(node, "approverType"));
-                }
-                for (String displayField : List.of("signType", "joinNodeKey")) {
-                    if (StringUtils.hasText(jsonText(node, displayField))) {
-                        nodeData.put(displayField, jsonText(node, displayField));
-                    }
-                }
-                nodes.add(nodeData);
+                nodes.add(FlowchartVO.FlowchartNodeVO.builder()
+                        .id(nodeId)
+                        .type(jsonText(node, "type"))
+                        .label(firstNotBlank(jsonText(node, "title"), jsonText(node, "label"), "未命名节点"))
+                        .status(status)
+                        .x(node.hasNonNull("x") ? node.get("x").asInt() : 250)
+                        .y(node.hasNonNull("y") ? node.get("y").asInt() : (index * 120 + 60))
+                        .icon(StringUtils.hasText(icon) ? icon : null)
+                        .approverType(StringUtils.hasText(jsonText(node, "approverType")) ? jsonText(node, "approverType") : null)
+                        .signType(StringUtils.hasText(jsonText(node, "signType")) ? jsonText(node, "signType") : null)
+                        .joinNodeKey(StringUtils.hasText(jsonText(node, "joinNodeKey")) ? jsonText(node, "joinNodeKey") : null)
+                        .build());
                 index++;
             }
 
@@ -1145,40 +1177,39 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
                 if (!StringUtils.hasText(source) || !StringUtils.hasText(target)) {
                     continue;
                 }
-                Map<String, Object> edgeData = new HashMap<>();
-                edgeData.put("id", firstNotBlank(jsonText(edge, "id"), source + "->" + target));
-                edgeData.put("source", source);
-                edgeData.put("target", target);
+                Boolean isDefault = null;
                 if (edge.hasNonNull("isDefault")) {
-                    edgeData.put("isDefault", Set.of("true", "1", "yes", "y")
-                            .contains(jsonText(edge, "isDefault").toLowerCase(java.util.Locale.ROOT)));
+                    isDefault = Set.of("true", "1", "yes", "y")
+                            .contains(jsonText(edge, "isDefault").toLowerCase(java.util.Locale.ROOT));
                 }
-
                 String targetStatus = nodeStatus.getOrDefault(target, "pending");
-                edgeData.put("status", ("completed".equals(targetStatus) || "active".equals(targetStatus)) ? "active" : "pending");
-
+                String edgeStatus = ("completed".equals(targetStatus) || "active".equals(targetStatus)) ? "active" : "pending";
                 String condition = firstNotBlank(
                     jsonText(edge, "condition"),
                     jsonText(edge, "expression"),
                     jsonText(edge, "expr"),
                     jsonText(edge, "label")
                 );
-                if (StringUtils.hasText(condition)) {
-                    edgeData.put("label", condition);
-                }
-                edges.add(edgeData);
+                edges.add(FlowchartVO.FlowchartEdgeVO.builder()
+                        .id(firstNotBlank(jsonText(edge, "id"), source + "->" + target))
+                        .source(source)
+                        .target(target)
+                        .isDefault(isDefault)
+                        .status(edgeStatus)
+                        .label(StringUtils.hasText(condition) ? condition : null)
+                        .build());
             }
         } catch (Exception e) {
             log.error("[getFlowchartData] 解析流程模型失败: {}", e.getMessage(), e);
             throw new WorkflowException("PARSE_FAILED", "解析流程模型失败", e);
         }
 
-        Map<String, Object> result = new HashMap<>();
-        result.put("instanceId", instanceId);
-        result.put("processStatus", instance.getStatus());
-        result.put("nodes", nodes);
-        result.put("edges", edges);
-        return DynamicMapVO.from(result);
+        return FlowchartVO.builder()
+                .instanceId(instanceId)
+                .processStatus(instance.getStatus())
+                .nodes(nodes)
+                .edges(edges)
+                .build();
     }
 
     private String resolveNodeRuntimeStatus(String nodeId, String nodeType,
@@ -1224,14 +1255,14 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public R<?> invalidateProcess(String instanceId, String reason) {
+    public R<WorkflowActionResultVO> invalidateProcess(String instanceId, String reason) {
         permissionService.checkDefinitionPermission("作废流程");
         return doInvalidateProcess(instanceId, reason);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public R<?> invalidateProcessByBusiness(Long tenantId, String instanceId, String businessType, Long businessId, String reason) {
+    public R<WorkflowActionResultVO> invalidateProcessByBusiness(Long tenantId, String instanceId, String businessType, Long businessId, String reason) {
         if (tenantId == null) {
             throw WorkflowException.validationError("tenantId不能为空");
         }
@@ -1261,7 +1292,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
         return doInvalidateProcess(instanceId, StringUtils.hasText(reason) ? reason : "业务单据撤销");
     }
 
-    private R<?> doInvalidateProcess(String instanceId, String reason) {
+    private R<WorkflowActionResultVO> doInvalidateProcess(String instanceId, String reason) {
         if (!StringUtils.hasText(reason)) {
             throw WorkflowException.validationError("作废原因不能为空");
         }
@@ -1333,7 +1364,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
         }
 
         log.info("[invalidateProcess] 流程作废完成, 删除{}个待办任务", pendingTasks.size());
-        return R.ok(Map.of("deletedTasks", pendingTasks.size()));
+        return R.ok(WorkflowActionResultVO.builder().instanceId(instanceId).status(WfProcessStatus.INVALIDATED.getCode()).deletedTasks(pendingTasks.size()).reason(sanitizedReason).message("流程已作废").build());
     }
 
     // ==================== 私有方法 ====================
@@ -1717,23 +1748,9 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
             }
         }
 
-        // 3) 回填字段
-        for (WfProcessInstance instance : instances) {
-            WfProcessDefinition definition = null;
-            if (StringUtils.hasText(instance.getDefinitionId())) {
-                definition = defById.get(instance.getDefinitionId());
-            }
-            if (definition != null) {
-                instance.setFormId(definition.getFormId());
-            }
-
-            WfTask activeTask = activeTaskByInstance.get(instance.getInstanceId());
-            if (activeTask != null) {
-                instance.setTaskId(activeTask.getTaskId());
-                instance.setCurrentNodeName(activeTask.getNodeName());
-                instance.setAssignee(activeTask.getAssignee());
-                instance.setAssigneeName(activeTask.getAssigneeName());
-            }
+        // 纯物理表实体 WfProcessInstance 不再携带临时展示字段，待办/审批中心视图由 ApprovalCenterMapper.xml 聚合提供
+        if (instances.isEmpty() || activeTaskByInstance.isEmpty() || defById.isEmpty()) {
+            return;
         }
     }
 
@@ -1741,7 +1758,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
 
     @Override
     @Audit(name = "终止流程实例", highRisk = true)
-    public R<?> terminateProcess(String instanceId, String reason) {
+    public R<WorkflowActionResultVO> terminateProcess(String instanceId, String reason) {
         log.info("[terminateProcess] 终止流程, instanceId={}, reason={}", instanceId, reason);
 
         // 1. 权限校验 - 仅管理员可操作
@@ -1792,7 +1809,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
     /**
      * terminateProcess 的事务内业务段（外层已持有 lock:instance:{instanceId}）
      */
-    private R<?> doTerminateProcess(String instanceId, String reason, Long currentUserId) {
+    private R<WorkflowActionResultVO> doTerminateProcess(String instanceId, String reason, Long currentUserId) {
         // 锁内重读实例，避免拿锁前读到的快照已过期
         WfProcessInstance instance = processInstanceMapper.selectForExecution(UserContext.getTenantId(), instanceId);
         if (instance == null) {
@@ -1865,11 +1882,12 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
         log.info("流程终止成功: instanceId={}, deletedTasks={}, reason={}",
                  instanceId, deletedTasks, reason);
 
-        Map<String, Object> result = new HashMap<>();
-        result.put("instanceId", instanceId);
-        result.put("deletedTasks", deletedTasks);
-        result.put("reason", reason);
-        result.put("message", "流程已终止");
-        return R.ok(result);
+        return R.ok(WorkflowActionResultVO.builder()
+                .instanceId(instanceId)
+                .status(WfProcessStatus.TERMINATED.getCode())
+                .deletedTasks((int) deletedTasks)
+                .reason(reason)
+                .message("流程已终止")
+                .build());
     }
 }

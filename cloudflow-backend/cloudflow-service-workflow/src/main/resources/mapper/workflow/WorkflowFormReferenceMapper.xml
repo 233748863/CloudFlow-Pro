@@ -39,29 +39,9 @@
             <when test="type == 'EMPLOYEE'">
                 SELECT CAST(employee_row.id AS CHAR) AS id, employee_row.name AS label, CAST(employee_row.dept_id AS CHAR) AS department_id
                 FROM hr_employee employee_row
-                LEFT JOIN sys_dept department_row ON department_row.tenant_id = employee_row.tenant_id
-                    AND department_row.dept_id = employee_row.dept_id AND department_row.deleted = 0
                 WHERE employee_row.tenant_id = #{tenantId} AND employee_row.deleted = 0
                 <if test="onlyActive">AND employee_row.employee_status NOT IN ('RESIGNED','LEFT','TERMINATED','SUSPENDED')</if>
-                <if test="scopeDeptId != null">AND (employee_row.dept_id = #{scopeDeptId} OR FIND_IN_SET(#{scopeDeptId}, department_row.ancestors) > 0)</if>
                 ORDER BY employee_row.id
-            </when>
-            <when test="type == 'USER_MULTI'">
-                SELECT CAST(user_row.user_id AS CHAR) AS id, user_row.nick_name AS label, CAST(user_row.dept_id AS CHAR) AS department_id
-                FROM sys_user user_row
-                LEFT JOIN sys_dept department_row ON department_row.tenant_id = user_row.tenant_id
-                    AND department_row.dept_id = user_row.dept_id AND department_row.deleted = 0
-                WHERE user_row.tenant_id = #{tenantId} AND user_row.deleted = 0
-                <if test="onlyActive">AND user_row.status = '0'</if>
-                <if test="scopeDeptId != null">AND (user_row.dept_id = #{scopeDeptId} OR FIND_IN_SET(#{scopeDeptId}, department_row.ancestors) > 0)</if>
-                ORDER BY user_row.user_id
-            </when>
-            <when test="type == 'DEPT' or type == 'DEPT_MULTI'">
-                SELECT CAST(dept_id AS CHAR) AS id, dept_name AS label, NULL AS department_id
-                FROM sys_dept WHERE tenant_id = #{tenantId} AND deleted = 0
-                <if test="onlyActive">AND status = '0'</if>
-                <if test="scopeDeptId != null">AND (dept_id = #{scopeDeptId} OR FIND_IN_SET(#{scopeDeptId}, ancestors) > 0)</if>
-                ORDER BY dept_id
             </when>
             <when test="type == 'POST'">
                 SELECT CAST(post_id AS CHAR) AS id, post_name AS label, NULL AS department_id
@@ -91,30 +71,14 @@
         <choose>
             <when test="type == 'EMPLOYEE'">
                 SELECT employee_row.id, employee_row.name, employee_row.employee_no AS employeeNo,
-                    employee_row.dept_id AS deptId, department_row.dept_name AS deptName, department_row.ancestors AS deptAncestors,
+                    employee_row.dept_id AS deptId,
                     employee_row.post_id AS postId, post_row.post_name AS postName,
                     employee_row.position_id AS positionId, position_row.position_name AS positionName
                 FROM hr_employee employee_row
-                LEFT JOIN sys_dept department_row ON department_row.dept_id = employee_row.dept_id
-                    AND department_row.tenant_id = employee_row.tenant_id AND department_row.deleted = 0
                 LEFT JOIN sys_post post_row ON post_row.post_id = employee_row.post_id AND post_row.tenant_id = employee_row.tenant_id
                 LEFT JOIN hr_position position_row ON position_row.id = employee_row.position_id AND position_row.tenant_id = employee_row.tenant_id
                 WHERE employee_row.tenant_id = #{tenantId} AND employee_row.id = #{referenceId} AND employee_row.deleted = 0
                 <if test="onlyActive">AND employee_row.employee_status NOT IN ('RESIGNED','LEFT','TERMINATED','SUSPENDED')</if>
-            </when>
-            <when test="type == 'USER_MULTI'">
-                SELECT user_row.user_id AS id, user_row.nick_name AS name, user_row.dept_id AS deptId,
-                    department_row.dept_name AS deptName, department_row.ancestors AS deptAncestors
-                FROM sys_user user_row
-                LEFT JOIN sys_dept department_row ON department_row.dept_id = user_row.dept_id
-                    AND department_row.tenant_id = user_row.tenant_id AND department_row.deleted = 0
-                WHERE user_row.tenant_id = #{tenantId} AND user_row.user_id = #{referenceId} AND user_row.deleted = 0
-                <if test="onlyActive">AND user_row.status = '0'</if>
-            </when>
-            <when test="type == 'DEPT' or type == 'DEPT_MULTI'">
-                SELECT dept_id AS id, dept_id AS deptId, dept_name AS deptName, dept_name AS name, ancestors AS deptAncestors
-                FROM sys_dept WHERE tenant_id = #{tenantId} AND dept_id = #{referenceId} AND deleted = 0
-                <if test="onlyActive">AND status = '0'</if>
             </when>
             <when test="type == 'POST'">
                 SELECT post_id AS id, post_id AS postId, post_name AS postName, post_name AS name, post_code AS postCode

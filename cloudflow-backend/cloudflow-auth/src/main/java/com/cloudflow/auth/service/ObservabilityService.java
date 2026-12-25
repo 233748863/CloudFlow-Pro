@@ -1,8 +1,9 @@
 package com.cloudflow.auth.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.auth.domain.vo.ObservabilityModels;
+import com.cloudflow.auth.domain.vo.SysApiErrorLogVO;
+import com.cloudflow.auth.domain.vo.SysOperationLogVO;
 import com.cloudflow.auth.mapper.ObservabilityMapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.TraceContext;
@@ -15,12 +16,16 @@ import com.cloudflow.common.log.domain.SysLogEntity;
 import com.cloudflow.common.log.mapper.SysApiErrorLogMapper;
 import com.cloudflow.common.log.mapper.SysLogMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
+
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -30,33 +35,39 @@ public class ObservabilityService {
     private final SysLogMapper operations;
     private final ObservabilityMapper queries;
 
-    public PageResult<SysApiErrorLog> errors(int pageNum, int pageSize, String serviceName, String exceptionClass,
-                                           String status, String traceId, LocalDate start, LocalDate end) {
+    public PageResult<SysApiErrorLogVO> errors(int pageNum, int pageSize, String serviceName, String exceptionClass,
+                                               String status, String traceId, LocalDate start, LocalDate end) {
         validatePage(pageNum, pageSize);
         LocalDateTime[] range = range(start, end);
-        if (StringUtils.hasText(status) && !STATUSES.contains(status)) throw new ServiceException("未知错误处理状态");
-        LambdaQueryWrapper<SysApiErrorLog> query = new LambdaQueryWrapper<SysApiErrorLog>()
-                .eq(SysApiErrorLog::getTenantId, tenantId())
-                .eq(StringUtils.hasText(serviceName), SysApiErrorLog::getServiceName, serviceName)
-                .like(StringUtils.hasText(exceptionClass), SysApiErrorLog::getExceptionClass, exceptionClass)
-                .eq(StringUtils.hasText(status), SysApiErrorLog::getProcessStatus, status)
-                .eq(StringUtils.hasText(traceId), SysApiErrorLog::getTraceId, traceId)
-                .ge(SysApiErrorLog::getOccurTime, range[0]).lt(SysApiErrorLog::getOccurTime, range[1])
-                .orderByDesc(SysApiErrorLog::getOccurTime, SysApiErrorLog::getErrorId);
-        query.select(SysApiErrorLog.class, field -> !Set.of("exception_stack", "request_params").contains(field.getColumn()));
-        return PageResult.build(errors.selectPage(new Page<>(pageNum, pageSize), query));
+        if (StringUtils.hasText(status) && !STATUSES.contains(status)) {
+            throw new ServiceException("未知错误处理状态");
+        }
+        Page<SysApiErrorLog> page = errors.selectErrorPage(
+                new Page<>(pageNum, pageSize),
+                tenantId(),
+                blankToNull(serviceName),
+                blankToNull(exceptionClass),
+                blankToNull(status),
+                blankToNull(traceId),
+                range[0],
+                range[1]);
+        List<SysApiErrorLogVO> items = page.getRecords().stream().map(this::toErrorVO).toList();
+        return new PageResult<>(items, page.getTotal(), pageNum, pageSize);
     }
 
-    public SysApiErrorLog detail(Long errorId) {
-        SysApiErrorLog entry = errors.selectOne(new LambdaQueryWrapper<SysApiErrorLog>()
-                .eq(SysApiErrorLog::getTenantId, tenantId()).eq(SysApiErrorLog::getErrorId, errorId));
-        if (entry == null) throw new ServiceException("错误记录不存在或无权访问", 404);
-        return entry;
+    public SysApiErrorLogVO detail(Long errorId) {
+        SysApiErrorLog entry = errors.selectOwnedErrorById(tenantId(), errorId);
+        if (entry == null) {
+            throw new ServiceException("错误记录不存在或无权访问", 404);
+        }
+        return toErrorVO(entry);
     }
 
     @Audit(name = "处理API错误日志")
     public void process(Long errorId, String expectedStatus, String status, String remark) {
-        if (!STATUSES.contains(status) || !STATUSES.contains(expectedStatus)) throw new ServiceException("未知错误处理状态");
+        if (!STATUSES.contains(status) || !STATUSES.contains(expectedStatus)) {
+            throw new ServiceException("未知错误处理状态");
+        }
         if (queries.processError(tenantId(), errorId, expectedStatus, status, LogSanitizer.limit(remark, 500),
                 LogSanitizer.limit(UserContext.getUserName(), 64)) != 1) {
             throw new ServiceException("记录不存在、无权访问或处理状态已变化，请刷新后重试", 409);
@@ -64,21 +75,27 @@ public class ObservabilityService {
     }
 
     public ObservabilityModels.TraceBundle trace(String traceId, int pageNum, int pageSize) {
-        if (!TraceContext.isValid(traceId)) throw new ServiceException("追踪编号格式不正确");
+        if (!TraceContext.isValid(traceId)) {
+            throw new ServiceException("追踪编号格式不正确");
+        }
         validatePage(pageNum, pageSize);
         Long tenantId = tenantId();
-        Page<SysLogEntity> operationPage = operations.selectPage(new Page<>(pageNum, pageSize), new LambdaQueryWrapper<SysLogEntity>()
-                .eq(SysLogEntity::getTenantId, tenantId).eq(SysLogEntity::getTraceId, traceId)
-                .orderByAsc(SysLogEntity::getCreateTime, SysLogEntity::getLogId));
-        Page<SysApiErrorLog> errorPage = errors.selectPage(new Page<>(pageNum, pageSize), new LambdaQueryWrapper<SysApiErrorLog>()
-                .eq(SysApiErrorLog::getTenantId, tenantId).eq(SysApiErrorLog::getTraceId, traceId)
-                .orderByAsc(SysApiErrorLog::getOccurTime, SysApiErrorLog::getErrorId));
-        return new ObservabilityModels.TraceBundle(traceId, PageResult.build(operationPage), PageResult.build(errorPage),
+        Page<SysLogEntity> operationPage = operations.selectByTraceIdPage(new Page<>(pageNum, pageSize), tenantId, traceId);
+        Page<SysApiErrorLog> errorPage = errors.selectByTraceIdPage(new Page<>(pageNum, pageSize), tenantId, traceId);
+        PageResult<SysOperationLogVO> opResult = new PageResult<>(
+                operationPage.getRecords().stream().map(this::toOpVO).toList(),
+                operationPage.getTotal(), pageNum, pageSize);
+        PageResult<SysApiErrorLogVO> errResult = new PageResult<>(
+                errorPage.getRecords().stream().map(this::toErrorVO).toList(),
+                errorPage.getTotal(), pageNum, pageSize);
+        return new ObservabilityModels.TraceBundle(traceId, opResult, errResult,
                 PageResult.build(queries.frontendTrace(new Page<>(pageNum, pageSize), tenantId, traceId)));
     }
 
     public List<ObservabilityModels.SlowEndpoint> slowTop(LocalDate start, LocalDate end, String sort) {
-        if (!Set.of("duration", "volume").contains(sort)) throw new ServiceException("排序方式不正确");
+        if (!Set.of("duration", "volume").contains(sort)) {
+            throw new ServiceException("排序方式不正确");
+        }
         LocalDateTime[] range = range(start, end);
         return queries.slowTop(tenantId(), range[0], range[1], sort);
     }
@@ -86,7 +103,7 @@ public class ObservabilityService {
     public List<ObservabilityModels.ErrorTrend> trend(LocalDate start, LocalDate end) {
         LocalDateTime[] range = range(start, end);
         List<ObservabilityModels.ErrorTrend> rows = queries.errorTrend(tenantId(), range[0], range[1]);
-        java.util.Map<String, Long> counts = rows.stream().collect(java.util.stream.Collectors.toMap(
+        Map<String, Long> counts = rows.stream().collect(Collectors.toMap(
                 ObservabilityModels.ErrorTrend::getDate, ObservabilityModels.ErrorTrend::getErrorCount));
         return range[0].toLocalDate().datesUntil(range[1].toLocalDate()).map(date -> {
             ObservabilityModels.ErrorTrend row = new ObservabilityModels.ErrorTrend();
@@ -96,8 +113,22 @@ public class ObservabilityService {
         }).toList();
     }
 
+    private SysApiErrorLogVO toErrorVO(SysApiErrorLog entity) {
+        SysApiErrorLogVO vo = new SysApiErrorLogVO();
+        BeanUtils.copyProperties(entity, vo);
+        return vo;
+    }
+
+    private SysOperationLogVO toOpVO(SysLogEntity entity) {
+        SysOperationLogVO vo = new SysOperationLogVO();
+        BeanUtils.copyProperties(entity, vo);
+        return vo;
+    }
+
     private void validatePage(int pageNum, int pageSize) {
-        if (pageNum < 1 || pageNum > 100000 || pageSize < 1 || pageSize > 200) throw new ServiceException("分页参数不正确");
+        if (pageNum < 1 || pageNum > 100000 || pageSize < 1 || pageSize > 200) {
+            throw new ServiceException("分页参数不正确");
+        }
     }
 
     private LocalDateTime[] range(LocalDate start, LocalDate end) {
@@ -111,7 +142,13 @@ public class ObservabilityService {
 
     private Long tenantId() {
         Long tenantId = UserContext.getTenantId();
-        if (tenantId == null || UserContext.getUserId() == null) throw new ServiceException("缺少登录租户信息", 401);
+        if (tenantId == null || UserContext.getUserId() == null) {
+            throw new ServiceException("缺少登录租户信息", 401);
+        }
         return tenantId;
+    }
+
+    private String blankToNull(String value) {
+        return StringUtils.hasText(value) ? value.trim() : null;
     }
 }

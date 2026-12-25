@@ -103,7 +103,7 @@ public class WorkflowFormFileService {
         ReadContext context = access.instance(instance.getInstanceId(), null);
         if (context.form() == null) return;
         Map<String, Set<Long>> bindings = new LinkedHashMap<>();
-        collectFiles(validator.parseFields(context.form().getFieldsJson()), access.getRawVariables(instance), "", bindings);
+        collectFiles(validator.parseFields(context.form().getFormSchema()), access.getRawVariables(instance), "", bindings);
         for (Map.Entry<String, Set<Long>> binding : bindings.entrySet()) {
             List<Long> identifiers = new ArrayList<>(binding.getValue());
             if (!identifiers.isEmpty() && files.bindFiles(WorkflowLaunchContextService.requireTenant(), instance.getDefinitionId(), instance.getInstanceId(),

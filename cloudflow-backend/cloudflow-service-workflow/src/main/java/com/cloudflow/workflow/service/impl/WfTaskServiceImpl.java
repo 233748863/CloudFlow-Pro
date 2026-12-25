@@ -7,7 +7,6 @@ import com.cloudflow.workflow.domain.enums.WfTaskType;
 import com.cloudflow.workflow.model.WorkflowGatewayRewindPlan;
 import com.cloudflow.workflow.service.TaskSemanticContext;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -21,13 +20,13 @@ import com.cloudflow.workflow.domain.*;
 import com.cloudflow.workflow.domain.enums.WfProcessStatus;
 import com.cloudflow.workflow.domain.enums.WfTaskStatus;
 import com.cloudflow.workflow.domain.monitor.TaskMonitor;
-import com.cloudflow.workflow.domain.system.SysUser;
+import com.cloudflow.workflow.domain.vo.TaskActionResultVO;
+import com.cloudflow.workflow.domain.vo.WfTaskVO;
+import com.cloudflow.workflow.domain.vo.directory.AuthDirectoryResolveVO.DirectoryUserVO;
 import com.cloudflow.workflow.event.WorkflowEventPublisher;
 import com.cloudflow.workflow.exception.PermissionDeniedException;
 import com.cloudflow.workflow.exception.WorkflowException;
-import com.cloudflow.workflow.job.TaskReminderJob;
 import com.cloudflow.workflow.mapper.*;
-import com.cloudflow.workflow.mapper.system.SysUserMapper;
 import com.cloudflow.workflow.model.WorkflowGraphModelResolver;
 import com.cloudflow.workflow.model.WorkflowRuntimeGraph;
 import com.cloudflow.workflow.processor.ApprovalPostProcessor;
@@ -88,7 +87,9 @@ public class WfTaskServiceImpl implements IWfTaskService {
     @Autowired
     private com.cloudflow.workflow.service.monitor.IProcessMonitorService processMonitorService;
     @Autowired
-    private SysUserMapper sysUserMapper;
+    private WorkflowDirectoryService directoryService;
+    @Autowired
+    private WfTaskDelegationMapper taskDelegationMapper;
     @Autowired
     private WorkflowPermissionService permissionService;
     @Autowired
@@ -111,7 +112,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
     @Autowired
     private ApprovalPostProcessor approvalPostProcessor;
     @Autowired
-    private TaskReminderJob taskReminderJob;
+    private WfTaskSlaService taskSlaService;
     @Autowired
     private WorkflowGraphModelResolver workflowGraphModelResolver;
     @Autowired
@@ -145,12 +146,12 @@ public class WfTaskServiceImpl implements IWfTaskService {
             .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
 
     @Override
-    public R<?> completeTask(String taskId, String action, String comment, Map<String, Object> variables, String delegateUserId) {
+    public R<TaskActionResultVO> completeTask(String taskId, String action, String comment, Map<String, Object> variables, String delegateUserId) {
         return executeTaskCompletion(taskId, action, comment, variables, delegateUserId, null);
     }
 
     @Override
-    public R<?> completeAutomaticTask(String taskId, String action, String comment, Map<String, Object> variables) {
+    public R<TaskActionResultVO> completeAutomaticTask(String taskId, String action, String comment, Map<String, Object> variables) {
         String normalizedAction = normalizeCompleteAction(action);
         if (!"APPROVE".equals(normalizedAction) && !"REJECT".equals(normalizedAction)) {
             throw WorkflowException.validationError("自动处理仅支持通过或驳回");
@@ -161,7 +162,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
                 () -> executeTaskCompletion(taskId, normalizedAction, comment, variables, null, taskType));
     }
 
-    private R<?> executeTaskCompletion(String taskId, String action, String comment,
+    private R<TaskActionResultVO> executeTaskCompletion(String taskId, String action, String comment,
                                        Map<String, Object> variables, String delegateUserId, String taskType) {
         Long currentUserId = UserContext.getUserId();
         log.info("[completeTask] 开始处理任务, taskId={}, action={}, userId={}", taskId, action, currentUserId);
@@ -230,7 +231,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
      * 调用前提：外层已持有 lock:task:{taskId}（会签任务还持有 lock:countersign:{csId}），
      * 事务由外层 TransactionTemplate 管理，锁在事务提交后才释放。
      */
-    private R<?> doCompleteTask(String taskId, String normalizedAction, String comment,
+    private R<TaskActionResultVO> doCompleteTask(String taskId, String normalizedAction, String comment,
                                 Map<String, Object> variables, String delegateUserId, Long currentUserId, String taskType) {
         WfTask task = agents.lockTask(taskId);
         if (task == null) {
@@ -239,7 +240,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
 
         WorkflowExecutionContext.Frame context = WorkflowExecutionContext.parse(task.getExecutionContext());
         if (context != null) gateways.assertActive(requireTaskInstanceForOperation(task, "处理"), context);
-        R<?> result = WorkflowExecutionContext.call(context, () -> doCompleteLockedTask(task, normalizedAction, comment,
+        R<TaskActionResultVO> result = WorkflowExecutionContext.call(context, () -> doCompleteLockedTask(task, normalizedAction, comment,
                 variables, delegateUserId, currentUserId, taskType));
         if (result != null && result.isSuccess() && WorkflowCompletionContext.isTimeoutTask(taskId)) {
             taskTimeoutNotifications.completed(task, requireTaskInstanceForOperation(task, "超时处理通知"), normalizedAction);
@@ -247,7 +248,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
         return result;
     }
 
-    private R<?> doCompleteLockedTask(WfTask task, String normalizedAction, String comment,
+    private R<TaskActionResultVO> doCompleteLockedTask(WfTask task, String normalizedAction, String comment,
                                       Map<String, Object> variables, String delegateUserId, Long currentUserId, String taskType) {
         WorkflowImCompletionContext.require(task, normalizedAction);
         String taskId = task.getTaskId();
@@ -320,7 +321,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
 
         // 删除当前任务
         if (!"APPROVE".equals(normalizedAction) || !addSignGroups.retainOriginal(task)) taskMapper.deleteById(taskId);
-        taskReminderJob.cancelAfterCommit(taskId);
+        taskSlaService.cancelAfterCommit(taskId);
         cleanupTaskReadData(taskId);
 
         WfProcessInstance instance = requireTaskInstanceForOperation(task, "处理");
@@ -337,12 +338,12 @@ public class WfTaskServiceImpl implements IWfTaskService {
             mergeVariables(instance, editableVariables, task);
             WfTask original = delegationReturns.restore(task, normalizedAction, comment);
             WfNodeConfig returnedNode = nodePolicy.resolveNode(instance, original.getNodeKey());
-            taskReminderJob.registerAfterCommit(original.getTaskId(), returnedNode == null ? null : returnedNode.getSlaHours());
+            taskSlaService.registerAfterCommit(original.getTaskId(), returnedNode == null ? null : returnedNode.getSlaHours());
             workflowEventPublisher.publishTaskCompleted(instance, taskId, task.getNodeKey(), task.getNodeName(),
                     normalizedAction, comment, history.getTaskType());
             workflowEventPublisher.publishTaskAssigned(instance, original.getTaskId(), original.getNodeKey(), original.getNodeName(),
                     original.getAssignee(), original.getAssigneeName(), original.getTaskType());
-            return R.ok(Map.of("returnedTaskId", original.getTaskId(), "version", original.getVersion()));
+            return R.ok(TaskActionResultVO.builder().taskId(taskId).action(normalizedAction).returnedTaskId(original.getTaskId()).version(original.getVersion()).build());
         }
 
         // 拒绝操作
@@ -352,7 +353,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
                     "REJECT", comment, history.getTaskType());
             workflowEventPublisher.publishProcessRejected(instance, task.getNodeName(), comment);
             notifyInitiator(instance, task.getNodeName(), normalizedAction, comment);
-            return R.ok();
+            return R.ok(TaskActionResultVO.builder().message("操作成功").build());
         }
 
         // 审批通过 - 变量合并
@@ -372,7 +373,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
         WorkflowAddSignService.Completion completion = addSignGroups.completed(instance, task, history);
         if (completion == null) {
             workflowEventPublisher.publishTaskCompleted(instance, taskId, task.getNodeKey(), task.getNodeName(), normalizedAction, comment, history.getTaskType());
-            return R.ok(Map.of("waitingForAddSign", true));
+            return R.ok(TaskActionResultVO.builder().taskId(taskId).action(normalizedAction).waitingForAddSign(true).build());
         }
         advanceApprovedTask(instance, completion.task(), mergedVariables);
 
@@ -382,16 +383,16 @@ public class WfTaskServiceImpl implements IWfTaskService {
         workflowEventPublisher.publishTaskCompleted(instance, taskId, task.getNodeKey(), task.getNodeName(),
                 normalizedAction, comment, history.getTaskType());
 
-        return R.ok();
+        return R.ok(TaskActionResultVO.builder().message("操作成功").build());
     }
 
     @Override
-    public R<?> rejectTask(String taskId, String targetNodeKey, String comment) {
+    public R<TaskActionResultVO> rejectTask(String taskId, String targetNodeKey, String comment) {
         return rejectTask(taskId, targetNodeKey, comment, null);
     }
 
     @Override
-    public R<?> rejectTask(String taskId, String targetNodeKey, String comment, String strategy) {
+    public R<TaskActionResultVO> rejectTask(String taskId, String targetNodeKey, String comment, String strategy) {
         log.info("[rejectTask] 开始驳回任务, taskId={}, targetNodeKey={}", taskId, targetNodeKey);
 
         if (!StringUtils.hasText(taskId)) {
@@ -438,11 +439,11 @@ public class WfTaskServiceImpl implements IWfTaskService {
     /**
      * rejectTask 的事务内业务段（外层已持有 lock:task:{taskId}，事务由 TransactionTemplate 管理）
      */
-    private R<?> doRejectTask(String taskId, String targetNodeKey, String comment) {
+    private R<TaskActionResultVO> doRejectTask(String taskId, String targetNodeKey, String comment) {
         return doRejectTask(taskId, targetNodeKey, comment, "REJECT");
     }
 
-    private R<?> doRejectTask(String taskId, String targetNodeKey, String comment, String action) {
+    private R<TaskActionResultVO> doRejectTask(String taskId, String targetNodeKey, String comment, String action) {
         if (!StringUtils.hasText(targetNodeKey)) {
             throw WorkflowException.validationError("目标节点Key不能为空");
         }
@@ -498,7 +499,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
 
         // 删除当前任务
         taskMapper.deleteById(taskId);
-        taskReminderJob.cancelAfterCommit(taskId);
+        taskSlaService.cancelAfterCommit(taskId);
         cleanupTaskReadData(taskId);
 
         // 在目标节点创建新任务
@@ -520,7 +521,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
         auditService.log(WorkflowAuditService.AuditAction.TASK_REJECT, taskId, "targetNodeKey=" + targetNodeKey);
         workflowEventPublisher.publishTaskCompleted(instance, taskId, task.getNodeKey(), task.getNodeName(),
                 action, comment, history.getTaskType());
-        return R.ok();
+        return R.ok(TaskActionResultVO.builder().message("操作成功").build());
     }
 
     private void advanceApprovedTask(WfProcessInstance instance, WfTask task, Map<String, Object> variables) {
@@ -537,7 +538,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
     @Override
     @Audit(name = "移除顺序加签人员", highRisk = true)
     @Transactional(rollbackFor = Exception.class)
-    public R<?> removeOrderedSignatures(String taskId, List<Long> userIds, String reason) {
+    public R<TaskActionResultVO> removeOrderedSignatures(String taskId, List<Long> userIds, String reason) {
         WorkflowAddSignService.Reduction reduction = addSignGroups.remove(taskId, userIds, reason);
         if (reduction.completion() != null) {
             WfTask completed = reduction.completion().task();
@@ -548,7 +549,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
             WorkflowExecutionContext.run(WorkflowExecutionContext.parse(completed.getExecutionContext()),
                     () -> advanceApprovedTask(instance, completed, WorkflowWaitState.variables(instance)));
         }
-        return R.ok(reduction.removed());
+        return R.ok(TaskActionResultVO.builder().taskId(taskId).action("REMOVE_ADD_SIGN").affectedCount(reduction.removed()).build());
     }
 
     private WfNodeConfig resolveTaskNode(WfTask task, WfProcessInstance instance) {
@@ -559,7 +560,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
         return workflowGraphModelResolver.parseRuntimeGraph(definition.getModelJson()).getNode(task.getNodeKey());
     }
 
-    private R<?> doRejectByStrategy(String taskId, String targetNodeKey, String comment, String requestedStrategy) {
+    private R<TaskActionResultVO> doRejectByStrategy(String taskId, String targetNodeKey, String comment, String requestedStrategy) {
         WfTask task = agents.lockTask(taskId);
         if (task == null) {
             throw WorkflowException.taskNotFound(taskId);
@@ -572,7 +573,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
                 : doRejectLockedByStrategy(task, instance, targetNodeKey, comment, requestedStrategy));
     }
 
-    private R<?> doRejectLockedByStrategy(WfTask task, WfProcessInstance instance, String targetNodeKey,
+    private R<TaskActionResultVO> doRejectLockedByStrategy(WfTask task, WfProcessInstance instance, String targetNodeKey,
                                           String comment, String requestedStrategy) {
         String taskId = task.getTaskId();
         permissionService.checkRejectPermission(task);
@@ -616,7 +617,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
         };
     }
 
-    private R<?> rejectToInitiator(WfTask task, WfProcessInstance instance, String comment) {
+    private R<TaskActionResultVO> rejectToInitiator(WfTask task, WfProcessInstance instance, String comment) {
         WfProcessDefinition definition = resolveDefinitionByInstance(instance);
         if (definition == null) {
             throw WorkflowException.processNotFound(instance.getProcessDefKey());
@@ -633,7 +634,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
         returned.setNodeName("发起人修改");
         returned.setAssignee(instance.getStartUserId());
         returned.setAssigneeName(instance.getStartUserName());
-        returned.setAllowEdit(true);
+        returned.setTaskKind("NORMAL");
         returned.setTaskType(WfTaskType.REJECT.name());
         returned.setStatus(WfTaskStatus.TODO.getCode());
         returned.setCreateTime(LocalDateTime.now());
@@ -643,19 +644,19 @@ public class WfTaskServiceImpl implements IWfTaskService {
         workflowEventPublisher.publishTaskAssigned(instance, returned.getTaskId(), returned.getNodeKey(),
                 returned.getNodeName(), returned.getAssignee(), returned.getAssigneeName(), returned.getTaskType());
         notifyInitiator(instance, task.getNodeName(), "REJECT", comment);
-        return R.ok();
+        return R.ok(TaskActionResultVO.builder().message("操作成功").build());
     }
 
-    private R<?> finishByRejection(WfTask task, WfProcessInstance instance, String comment, String reason) {
+    private R<TaskActionResultVO> finishByRejection(WfTask task, WfProcessInstance instance, String comment, String reason) {
         recordStrategyRejection(task, instance, comment, WfTaskType.REJECT.name(), reason);
         cancelTasksForRejection(instance, null);
         nodeExecutionService.completeInstance(instance, WfProcessStatus.REJECTED.getCode());
         workflowEventPublisher.publishProcessRejected(instance, task.getNodeName(), comment);
         notifyInitiator(instance, task.getNodeName(), "REJECT", comment);
-        return R.ok();
+        return R.ok(TaskActionResultVO.builder().message("操作成功").build());
     }
 
-    private R<?> rejectToParent(WfTask task, WfProcessInstance instance, String comment) {
+    private R<TaskActionResultVO> rejectToParent(WfTask task, WfProcessInstance instance, String comment) {
         if (!StringUtils.hasText(instance.getParentInstanceId())) {
             return rejectToInitiator(task, instance, comment);
         }
@@ -688,7 +689,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
         processStateService.transition(parent, WfProcessStatus.TASK_BACK);
         WorkflowExecutionContext.run(waiting.context(), () -> TaskSemanticContext.withType(WfTaskType.REJECT_JUMP.name(),
                 () -> nodeExecutionService.runNode(parent, parentNode, WorkflowWaitState.variables(parent), 0, root)));
-        return R.ok();
+        return R.ok(TaskActionResultVO.builder().message("操作成功").build());
     }
 
     private void recordStrategyRejection(WfTask task, WfProcessInstance instance, String comment,
@@ -729,22 +730,20 @@ public class WfTaskServiceImpl implements IWfTaskService {
     }
 
     private void cancelTasksForRejection(WfProcessInstance instance, WfTask retainedTask) {
-        LambdaQueryWrapper<WfTask> query = new LambdaQueryWrapper<WfTask>()
-                .eq(WfTask::getInstanceId, instance.getInstanceId());
-        if (retainedTask != null) {
-            query.eq(WfTask::getCandidateRoles, retainedTask.getCandidateRoles())
-                    .ne(WfTask::getTaskId, retainedTask.getTaskId());
-        }
+        List<WfTask> pendingCancelTasks = taskMapper.selectByInstanceForCancel(
+                instance.getInstanceId(),
+                retainedTask != null ? retainedTask.getCandidateRoles() : null,
+                retainedTask != null ? retainedTask.getTaskId() : null);
         Set<String> cancelledCountersigns = new HashSet<>();
         if (retainedTask != null) {
             cancelledCountersigns.add(countersignService.extractCountersignId(retainedTask));
         }
-        for (WfTask pendingTask : taskMapper.selectList(query)) {
+        for (WfTask pendingTask : pendingCancelTasks) {
             if (countersignService.isCountersignTask(pendingTask)) {
                 cancelledCountersigns.add(countersignService.extractCountersignId(pendingTask));
             }
             completeTaskMonitor(pendingTask, LocalDateTime.now(), "REJECT_CANCEL");
-            taskReminderJob.cancelAfterCommit(pendingTask.getTaskId());
+            taskSlaService.cancelAfterCommit(pendingTask.getTaskId());
             cleanupTaskReadData(pendingTask.getTaskId());
             taskMapper.deleteById(pendingTask.getTaskId());
         }
@@ -759,17 +758,129 @@ public class WfTaskServiceImpl implements IWfTaskService {
     }
 
     @Override
-    public WfTask getTodoTask(String taskId) {
+    public R<TaskActionResultVO> consultTask(String taskId, Long targetUserId, String comment) {
+        Long currentUserId = UserContext.getUserId();
+        if (!StringUtils.hasText(taskId) || targetUserId == null) {
+            throw WorkflowException.validationError("任务ID和委派目标用户不能为空");
+        }
+        BusinessLock taskLock = businessLocks.getLock("lock:task:" + taskId);
+        try {
+            if (!taskLock.tryLock(5, TimeUnit.SECONDS)) {
+                throw WorkflowException.invalidState("任务处理中，请勿重复提交");
+            }
+            return businessLocks.execute(transactionTemplate, status -> {
+                WfTask task = agents.lockTask(taskId);
+                if (task == null || !WfTaskStatus.TODO.getCode().equals(task.getStatus())) {
+                    throw WorkflowException.taskNotFound(taskId);
+                }
+                permissionService.checkTaskPermission(task);
+                if (countersignService.isCountersignTask(task)) {
+                    throw WorkflowException.validationError("会签任务不支持委派征询");
+                }
+                if (WorkflowDelegationReturnService.requiresReturn(task)) {
+                    throw WorkflowException.validationError("已委派任务不可二次委派");
+                }
+                WfProcessInstance instance = requireTaskInstanceForOperation(task, "委派");
+                DirectoryUserVO targetUser = delegationReturns.target(task, targetUserId);
+                hParticipantPolicy.assertParticipantChange(task, List.of(targetUserId));
+                String targetName = WorkflowDelegationReturnService.display(targetUser);
+                String safeComment = StringUtils.hasText(comment) ? securityUtils.sanitizeXss(comment) : "委派征询";
+
+                String delegationId = UUID.randomUUID().toString();
+                WfTaskDelegation delegation = new WfTaskDelegation();
+                delegation.setDelegationId(delegationId);
+                delegation.setTenantId(task.getTenantId());
+                delegation.setTaskId(task.getTaskId());
+                delegation.setInstanceId(task.getInstanceId());
+                delegation.setFromUserId(task.getAssignee());
+                delegation.setFromUserName(task.getAssigneeName());
+                delegation.setToUserId(targetUserId);
+                delegation.setToUserName(targetName);
+                delegation.setDelegationType("DELEGATE_RETURN");
+                delegation.setAgentMode("DELEGATE");
+                delegation.setStatus("ACTIVE");
+                delegation.setReason(safeComment);
+                delegation.setCreateTime(LocalDateTime.now());
+                taskDelegationMapper.insert(delegation);
+
+                task.setStatus("DELEGATED");
+                if (taskMapper.updateById(task) != 1) {
+                    throw WorkflowException.invalidState("任务状态已变更，请刷新后重试");
+                }
+                taskSlaService.cancelAfterCommit(task.getTaskId());
+
+                WfTask consult = new WfTask();
+                consult.setTaskId(UUID.randomUUID().toString());
+                consult.setTenantId(task.getTenantId());
+                consult.setInstanceId(task.getInstanceId());
+                consult.setNodeKey(task.getNodeKey());
+                consult.setNodeName(task.getNodeName());
+                consult.setExecutionContext(task.getExecutionContext());
+                consult.setAssignee(targetUserId);
+                consult.setAssigneeName(targetName);
+                consult.setTaskType(WfTaskType.DELEGATE.name());
+                consult.setTaskKind("CONSULT");
+                consult.setParentTaskId(task.getTaskId());
+                consult.setCandidateRoles("DELEGATE_FROM:" + task.getTaskId() + ":" + delegationId);
+                consult.setStatus(WfTaskStatus.TODO.getCode());
+                consult.setPriority(task.getPriority());
+                consult.setCreateTime(LocalDateTime.now());
+                hParticipantPolicy.assertTaskAssignment(consult, consult.getAssignee());
+                agents.createTask(consult);
+                createTaskMonitor(instance, consult);
+
+                WfTaskHistory history = new WfTaskHistory();
+                history.setHistoryId(UUID.randomUUID().toString());
+                history.setTenantId(task.getTenantId());
+                history.setTaskId(task.getTaskId());
+                history.setInstanceId(task.getInstanceId());
+                history.setNodeKey(task.getNodeKey());
+                history.setNodeName(task.getNodeName());
+                history.setOperatorId(currentUserId);
+                history.setOperatorName(UserContext.getUserName());
+                history.setAction("CONSULT");
+                history.setTaskType(WfTaskType.DELEGATE.name());
+                history.setComment(safeComment);
+                history.setCreateTime(LocalDateTime.now());
+                historyState.record(instance, task, history);
+                taskHistoryMapper.insert(history);
+
+                sysNoticeService.send(targetUserId, "任务委派征询",
+                        String.format("您收到一条委派征询任务: %s (流程: %s)，意见: %s",
+                                task.getNodeName(), instance.getTitle(), safeComment),
+                        "1", currentUserId, UserContext.getUserName());
+                auditService.log(WorkflowAuditService.AuditAction.TASK_COMPLETE, taskId,
+                        "action=CONSULT, targetUserId=" + targetUserId);
+                return R.ok(TaskActionResultVO.builder()
+                        .taskId(consult.getTaskId())
+                        .action("CONSULT")
+                        .message("已委派给 " + targetName)
+                        .build());
+            });
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new WorkflowException("SYSTEM_BUSY", "系统繁忙，请稍后重试");
+        } finally {
+            businessLocks.close(taskLock);
+        }
+    }
+
+    @Override
+    public WfTaskVO getTodoTask(String taskId) {
         Long tenantId = com.cloudflow.workflow.service.WorkflowLaunchContextService.requireTenant();
         Long userId = com.cloudflow.workflow.service.WorkflowLaunchContextService.requireUser();
-        if (taskId == null || !taskId.matches("[A-Za-z0-9_-]{1,64}")) throw WorkflowException.permissionDenied("待办链接无效");
+        if (taskId == null || !taskId.matches("[A-Za-z0-9_-]{1,64}")) {
+            throw WorkflowException.permissionDenied("待办链接无效");
+        }
         WfTask task = taskMapper.selectById(taskId);
         if (task == null || !Objects.equals(task.getTenantId(), tenantId) || !"TODO".equals(task.getStatus())
-                || !Objects.equals(task.getAssignee(), userId) && !agents.canRead(task, userId)) {
+                || (!Objects.equals(task.getAssignee(), userId) && !agents.canRead(task, userId))) {
             throw WorkflowException.permissionDenied("任务已处理、已转交或无权查看");
         }
         permissionService.checkTaskReadPermission(task);
-        enrichTodoTasks(List.of(task), userId);
+        WfTaskVO vo = WfTaskVO.fromEntity(task);
+        vo.setAgentMode(agents.resolveAgentMode(task, userId));
+        enrichTodoTaskVOs(List.of(vo), userId);
         WfTask current = taskMapper.selectById(taskId);
         if (current == null || !Objects.equals(current.getTenantId(), tenantId) || !"TODO".equals(current.getStatus())
                 || !Objects.equals(current.getVersion(), task.getVersion()) || !Objects.equals(current.getAssignee(), task.getAssignee())
@@ -777,97 +888,57 @@ public class WfTaskServiceImpl implements IWfTaskService {
             throw WorkflowException.permissionDenied("任务已处理、已转交或无权查看");
         }
         permissionService.checkTaskReadPermission(current);
-        return task;
+        return vo;
     }
 
     @Override
-    public PageResult<WfTask> getTodoTasks(Long userId, PageQuery pageQuery) {
-        log.info("[getTodoTasks] 查询待办任务, userId={}", userId);
+    public PageResult<WfTaskVO> getTodoTasks(Long userId, PageQuery pageQuery) {
         Long currentTenantId = UserContext.getTenantId();
-        Map<String, Object> params = pageQuery.getParams() != null ? pageQuery.getParams() : Collections.emptyMap();
+        Map<String, Object> params = com.cloudflow.workflow.domain.dto.WorkflowFilterPageQuery.extractParams(pageQuery);
 
-        // 提取搜索条件
         String keyword = Objects.toString(params.get("keyword"), null);
         String processDefKey = Objects.toString(params.get("processDefKey"), null);
         String startTimeFrom = Objects.toString(params.get("startTimeFrom"), null);
         String startTimeTo = Objects.toString(params.get("startTimeTo"), null);
         String startUserName = Objects.toString(params.get("startUserName"), null);
 
-        // 实例筛选
         List<String> filteredInstanceIds = null;
-        boolean hasInstanceFilter = StringUtils.hasText(keyword) || StringUtils.hasText(processDefKey) || StringUtils.hasText(startUserName);
-
-        if (hasInstanceFilter) {
-            LambdaQueryWrapper<WfProcessInstance> instanceWrapper = new LambdaQueryWrapper<>();
-            instanceWrapper.in(WfProcessInstance::getStatus, WfProcessStatus.activeCodes());
-            if (currentTenantId != null) {
-                instanceWrapper.eq(WfProcessInstance::getTenantId, currentTenantId);
-            }
-            if (StringUtils.hasText(keyword)) {
-                instanceWrapper.and(w -> w.like(WfProcessInstance::getTitle, keyword).or().like(WfProcessInstance::getProcessNo, keyword));
-            }
-            if (StringUtils.hasText(processDefKey)) {
-                instanceWrapper.eq(WfProcessInstance::getProcessDefKey, processDefKey);
-            }
-            if (StringUtils.hasText(startUserName)) {
-                instanceWrapper.like(WfProcessInstance::getStartUserName, startUserName);
-            }
-            instanceWrapper.select(WfProcessInstance::getInstanceId);
-            List<WfProcessInstance> matchedInstances = processInstanceMapper.selectList(instanceWrapper);
-            filteredInstanceIds = matchedInstances.stream().map(WfProcessInstance::getInstanceId).collect(Collectors.toList());
+        if (StringUtils.hasText(keyword) || StringUtils.hasText(processDefKey) || StringUtils.hasText(startUserName)) {
+            filteredInstanceIds = processInstanceMapper.selectIdsByFilter(
+                    currentTenantId, WfProcessStatus.activeCodes(), keyword, processDefKey, startUserName);
             if (filteredInstanceIds.isEmpty()) {
                 return new PageResult<>(new ArrayList<>(), 0L, (long) pageQuery.getPageNum(), (long) pageQuery.getPageSize());
             }
         }
 
-        Page<WfTask> page = new Page<>(pageQuery.getPageNum(), pageQuery.getPageSize());
-        LambdaQueryWrapper<WfTask> queryWrapper = new LambdaQueryWrapper<>();
         List<String> receivedTaskIds = Objects.equals(userId, UserContext.getUserId())
                 ? agents.receivedTasks().stream().map(WfTask::getTaskId).toList() : List.of();
-        queryWrapper.and(owner -> {
-            owner.eq(WfTask::getAssignee, userId);
-            if (!receivedTaskIds.isEmpty()) owner.or().in(WfTask::getTaskId, receivedTaskIds);
-        });
-        queryWrapper.eq(WfTask::getStatus, WfTaskStatus.TODO.getCode());
-        if (currentTenantId != null) {
-            queryWrapper.eq(WfTask::getTenantId, currentTenantId);
-        }
+        LocalDateTime fromDt = parseDateStart(startTimeFrom);
+        LocalDateTime toDt = parseDateEnd(startTimeTo);
 
-        if (filteredInstanceIds != null) {
-            queryWrapper.in(WfTask::getInstanceId, filteredInstanceIds);
-        }
+        Page<WfTask> resultPage = taskMapper.selectTodoTasksPage(
+                new Page<>(pageQuery.getPageNum(), pageQuery.getPageSize()),
+                currentTenantId, userId, receivedTaskIds, filteredInstanceIds, fromDt, toDt);
 
-        // 时间范围筛选
-        if (StringUtils.hasText(startTimeFrom)) {
-            try {
-                LocalDateTime fromDate = java.time.LocalDate.parse(startTimeFrom, DateTimeFormatter.ofPattern("yyyy-MM-dd")).atStartOfDay();
-                queryWrapper.ge(WfTask::getCreateTime, fromDate);
-            } catch (Exception e) { log.warn("[getTodoTasks] 解析开始时间失败"); }
-        }
-        if (StringUtils.hasText(startTimeTo)) {
-            try {
-                LocalDateTime toDate = java.time.LocalDate.parse(startTimeTo, DateTimeFormatter.ofPattern("yyyy-MM-dd")).atStartOfDay();
-                LocalDateTime endOfDay = toDate.withHour(23).withMinute(59).withSecond(59);
-                queryWrapper.le(WfTask::getCreateTime, endOfDay);
-            } catch (Exception e) { log.warn("[getTodoTasks] 解析结束时间失败"); }
-        }
+        List<WfTaskVO> taskVOs = resultPage.getRecords().stream()
+                .filter(permissionService::canReadTask)
+                .map(entity -> {
+                    WfTaskVO vo = WfTaskVO.fromEntity(entity);
+                    vo.setAgentMode(agents.resolveAgentMode(entity, userId));
+                    return vo;
+                })
+                .collect(Collectors.toList());
 
-        queryWrapper.orderByDesc(WfTask::getCreateTime);
-        Page<WfTask> resultPage = taskMapper.selectPage(page, queryWrapper);
-        List<WfTask> tasks = resultPage.getRecords().stream().filter(permissionService::canReadTask).toList();
-
-        if (tasks != null && !tasks.isEmpty()) {
-            enrichTodoTasks(tasks, userId);
+        if (!taskVOs.isEmpty()) {
+            enrichTodoTaskVOs(taskVOs, userId);
         }
-
-        return new PageResult<>(tasks, resultPage.getTotal(), resultPage.getCurrent(), resultPage.getSize());
+        return new PageResult<>(taskVOs, resultPage.getTotal(), resultPage.getCurrent(), resultPage.getSize());
     }
 
     @Override
-    public PageResult<WfTask> getDoneTasks(Long userId, PageQuery pageQuery) {
-        log.info("[getDoneTasks] 查询已办任务, userId={}", userId);
+    public PageResult<WfTaskVO> getDoneTasks(Long userId, PageQuery pageQuery) {
         Long currentTenantId = UserContext.getTenantId();
-        Map<String, Object> params = pageQuery.getParams() != null ? pageQuery.getParams() : Collections.emptyMap();
+        Map<String, Object> params = com.cloudflow.workflow.domain.dto.WorkflowFilterPageQuery.extractParams(pageQuery);
 
         String keyword = Objects.toString(params.get("keyword"), null);
         String processDefKey = Objects.toString(params.get("processDefKey"), null);
@@ -876,56 +947,41 @@ public class WfTaskServiceImpl implements IWfTaskService {
         String startUserName = Objects.toString(params.get("startUserName"), null);
 
         List<String> filteredInstanceIds = null;
-        boolean hasInstanceFilter = StringUtils.hasText(keyword) || StringUtils.hasText(processDefKey) || StringUtils.hasText(startUserName);
-        if (hasInstanceFilter) {
-            LambdaQueryWrapper<WfProcessInstance> instanceWrapper = new LambdaQueryWrapper<>();
-            if (currentTenantId != null) {
-                instanceWrapper.eq(WfProcessInstance::getTenantId, currentTenantId);
-            }
-            if (StringUtils.hasText(keyword)) {
-                instanceWrapper.and(w -> w.like(WfProcessInstance::getTitle, keyword).or().like(WfProcessInstance::getProcessNo, keyword));
-            }
-            if (StringUtils.hasText(processDefKey)) {
-                instanceWrapper.eq(WfProcessInstance::getProcessDefKey, processDefKey);
-            }
-            if (StringUtils.hasText(startUserName)) {
-                instanceWrapper.like(WfProcessInstance::getStartUserName, startUserName);
-            }
-            instanceWrapper.select(WfProcessInstance::getInstanceId);
-            List<WfProcessInstance> matchedInstances = processInstanceMapper.selectList(instanceWrapper);
-            filteredInstanceIds = matchedInstances.stream().map(WfProcessInstance::getInstanceId).collect(Collectors.toList());
+        if (StringUtils.hasText(keyword) || StringUtils.hasText(processDefKey) || StringUtils.hasText(startUserName)) {
+            filteredInstanceIds = processInstanceMapper.selectIdsByFilter(
+                    currentTenantId, null, keyword, processDefKey, startUserName);
             if (filteredInstanceIds.isEmpty()) {
                 return new PageResult<>(new ArrayList<>(), 0L, (long) pageQuery.getPageNum(), (long) pageQuery.getPageSize());
             }
         }
 
-        Page<WfTaskHistory> page = new Page<>(pageQuery.getPageNum(), pageQuery.getPageSize());
-        LambdaQueryWrapper<WfTaskHistory> wrapper = WorkflowHistoryAttribution.completedHistory();
-        wrapper.and(historyOwner -> historyOwner.eq(WfTaskHistory::getOperatorId, userId)
-                .or().eq(WfTaskHistory::getOnBehalfOfUserId, userId));
-        if (currentTenantId != null) {
-            wrapper.eq(WfTaskHistory::getTenantId, currentTenantId);
+        LocalDateTime fromDt = parseDateStart(startTimeFrom);
+        LocalDateTime toDt = parseDateEnd(startTimeTo);
+        Page<WfTaskHistory> resultPage = taskHistoryMapper.selectDoneHistoryPage(
+                new Page<>(pageQuery.getPageNum(), pageQuery.getPageSize()),
+                currentTenantId, userId, filteredInstanceIds, fromDt, toDt);
+
+        List<WfTaskVO> taskVOs = toDoneTaskVOs(resultPage.getRecords());
+        enrichDoneTaskVOs(taskVOs);
+        return new PageResult<>(taskVOs, resultPage.getTotal(), resultPage.getCurrent(), resultPage.getSize());
+    }
+
+    private LocalDateTime parseDateStart(String value) {
+        if (!StringUtils.hasText(value)) return null;
+        try {
+            return java.time.LocalDate.parse(value, DateTimeFormatter.ofPattern("yyyy-MM-dd")).atStartOfDay();
+        } catch (Exception e) {
+            return null;
         }
-        if (filteredInstanceIds != null) {
-            wrapper.in(WfTaskHistory::getInstanceId, filteredInstanceIds);
+    }
+
+    private LocalDateTime parseDateEnd(String value) {
+        if (!StringUtils.hasText(value)) return null;
+        try {
+            return java.time.LocalDate.parse(value, DateTimeFormatter.ofPattern("yyyy-MM-dd")).atTime(23, 59, 59);
+        } catch (Exception e) {
+            return null;
         }
-        if (StringUtils.hasText(startTimeFrom)) {
-            try {
-                LocalDateTime fromDate = java.time.LocalDate.parse(startTimeFrom, DateTimeFormatter.ofPattern("yyyy-MM-dd")).atStartOfDay();
-                wrapper.ge(WfTaskHistory::getCreateTime, fromDate);
-            } catch (Exception e) { log.warn("[getDoneTasks] 解析开始时间失败"); }
-        }
-        if (StringUtils.hasText(startTimeTo)) {
-            try {
-                LocalDateTime toDate = java.time.LocalDate.parse(startTimeTo, DateTimeFormatter.ofPattern("yyyy-MM-dd")).atStartOfDay();
-                wrapper.le(WfTaskHistory::getCreateTime, toDate.withHour(23).withMinute(59).withSecond(59));
-            } catch (Exception e) { log.warn("[getDoneTasks] 解析结束时间失败"); }
-        }
-        wrapper.orderByDesc(WfTaskHistory::getCreateTime);
-        Page<WfTaskHistory> resultPage = taskHistoryMapper.selectPage(page, wrapper);
-        List<WfTask> tasks = toDoneTasks(resultPage.getRecords());
-        enrichDoneTasks(tasks);
-        return new PageResult<>(tasks, resultPage.getTotal(), resultPage.getCurrent(), resultPage.getSize());
     }
 
     @Override
@@ -954,10 +1010,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
     }
 
     private void markCompletedTaskReadAsNoop(String taskId, Long userId) {
-        WfTaskHistory history = taskHistoryMapper.selectPage(new Page<>(1, 1, false), new LambdaQueryWrapper<WfTaskHistory>()
-                .eq(WfTaskHistory::getTaskId, taskId)
-                .orderByDesc(WfTaskHistory::getCreateTime))
-                .getRecords().stream().findFirst().orElse(null);
+        WfTaskHistory history = taskHistoryMapper.selectLatestByTaskId(taskId);
         if (history == null) {
             throw WorkflowException.taskNotFound(taskId);
         }
@@ -971,7 +1024,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public R<?> urgeTask(String taskId, String reason) {
+    public R<TaskActionResultVO> urgeTask(String taskId, String reason) {
         Long currentUserId = UserContext.getUserId();
         if (!StringUtils.hasText(taskId)) {
             throw WorkflowException.validationError("任务ID不能为空");
@@ -1005,7 +1058,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
             "发起人催办了任务: " + task.getNodeName() + "，原因: " + (StringUtils.hasText(reason) ? reason : "无"),
             "2", currentUserId, UserContext.getUserName());
 
-        return R.ok();
+        return R.ok(TaskActionResultVO.builder().message("操作成功").build());
     }
 
     // ==================== 私有方法 ====================
@@ -1028,7 +1081,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
     /**
      * 处理转办操作
      */
-    private R<?> handleDelegate(WfTask task, WfProcessInstance instance, String delegateUserId, String comment) {
+    private R<TaskActionResultVO> handleDelegate(WfTask task, WfProcessInstance instance, String delegateUserId, String comment) {
         Long delegateId;
         try {
             delegateId = Long.valueOf(delegateUserId);
@@ -1036,11 +1089,9 @@ public class WfTaskServiceImpl implements IWfTaskService {
             throw WorkflowException.validationError("转办目标用户ID格式非法: " + delegateUserId);
         }
 
-        SysUser delegateUser = delegationReturns.target(task, delegateId);
+        DirectoryUserVO delegateUser = delegationReturns.target(task, delegateId);
         hParticipantPolicy.assertParticipantChange(task, List.of(delegateId));
-        String delegateUserName = StringUtils.hasText(delegateUser.getNickName())
-            ? delegateUser.getNickName()
-            : delegateUser.getUserName();
+        String delegateUserName = WorkflowDelegationReturnService.display(delegateUser);
 
         WfTask newTask = new WfTask();
         newTask.setTaskType(WfTaskType.TRANSFER.name());
@@ -1065,13 +1116,13 @@ public class WfTaskServiceImpl implements IWfTaskService {
 
         notifyInitiator(instance, task.getNodeName(), "DELEGATE", comment);
         auditService.log(WorkflowAuditService.AuditAction.TASK_COMPLETE, task.getTaskId(), "action=DELEGATE, delegateUserId=" + delegateUserId);
-        return R.ok();
+        return R.ok(TaskActionResultVO.builder().message("操作成功").build());
     }
 
     /**
      * 处理会签投票
      */
-    private R<?> handleCountersignVote(WfTask task, String taskId, String action, String comment, Map<String, Object> variables) {
+    private R<TaskActionResultVO> handleCountersignVote(WfTask task, String taskId, String action, String comment, Map<String, Object> variables) {
         Long currentUserId = UserContext.getUserId();
         String userName = UserContext.getUserName();
         if (!"APPROVE".equals(action) && !"REJECT".equals(action)) {
@@ -1107,7 +1158,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
             completeCountersignFlow(task, countersignResult, variables, "COUNTERSIGN_" + voteResult,
                     comment, history.getTaskType());
         }
-        return R.ok(countersignResult);
+        return R.ok(TaskActionResultVO.builder().taskId(taskId).action("COUNTERSIGN_" + voteResult).countersignResult(countersignResult).build());
     }
 
     private void completeCountersignFlow(WfTask task, String countersignResult, Map<String, Object> variables,
@@ -1285,7 +1336,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
         if (task == null || !StringUtils.hasText(task.getInstanceId()) || !StringUtils.hasText(task.getNodeKey())) {
             return false;
         }
-        if (Boolean.TRUE.equals(task.getAllowEdit())) {
+        if ("START".equalsIgnoreCase(task.getNodeKey())) {
             return true;
         }
 
@@ -1298,7 +1349,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
         try {
             WfNodeConfig root = workflowGraphModelResolver.parseRuntimeRoot(def.getModelJson());
             WfNodeConfig node = nodeExecutionService.findNode(root, task.getNodeKey());
-            return node != null && Boolean.TRUE.equals(node.getAllowEdit());
+            return node != null && ("START".equalsIgnoreCase(node.getType()) || Boolean.TRUE.equals(node.getAllowEdit()));
         } catch (Exception e) {
             log.warn("[isTaskNodeAllowEdit] 解析节点编辑权限失败, taskId={}, nodeKey={}: {}",
                     task.getTaskId(), task.getNodeKey(), e.getMessage());
@@ -1375,10 +1426,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
             throw WorkflowException.validationError("驳回目标必须是当前节点的上游节点（不允许驳回到并行兄弟分支或下游节点）");
         }
 
-        Long executedCount = taskHistoryMapper.selectCount(
-            new LambdaQueryWrapper<WfTaskHistory>()
-                .eq(WfTaskHistory::getInstanceId, instanceId)
-                .eq(WfTaskHistory::getNodeKey, targetNodeKey));
+        Long executedCount = taskHistoryMapper.countByInstanceAndNode(instanceId, targetNodeKey);
         if (executedCount == null || executedCount == 0) {
             throw WorkflowException.validationError("只能驳回到已实际执行过的上游节点");
         }
@@ -1389,7 +1437,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
      */
     private void cleanupTaskReadData(String taskId) {
         try {
-            taskReadMapper.delete(new LambdaQueryWrapper<WfTaskRead>().eq(WfTaskRead::getTaskId, taskId));
+            taskReadMapper.deleteByTaskId(null, taskId);
         } catch (Exception e) {
             log.warn("[cleanupTaskReadData] 清理失败: {}", e.getMessage());
         }
@@ -1434,22 +1482,17 @@ public class WfTaskServiceImpl implements IWfTaskService {
         return objectMapper.writeValueAsString(merged);
     }
 
-    /**
-     * 批量填充待办任务的关联信息（流程实例、定义、已读状态、步骤信息、按钮权限）
-     */
-    private void enrichTodoTasks(List<WfTask> tasks, Long userId) {
-        // 批量查询实例
-        List<String> instanceIds = tasks.stream().map(WfTask::getInstanceId).distinct().collect(Collectors.toList());
+    private void enrichTodoTaskVOs(List<WfTaskVO> tasks, Long userId) {
+        List<String> instanceIds = tasks.stream().map(WfTaskVO::getInstanceId).distinct().collect(Collectors.toList());
         List<WfProcessInstance> instances = processInstanceMapper.selectBatchIds(instanceIds);
         Map<String, WfProcessInstance> instanceMap = instances.stream()
-            .collect(Collectors.toMap(WfProcessInstance::getInstanceId, inst -> inst));
+                .collect(Collectors.toMap(WfProcessInstance::getInstanceId, inst -> inst));
 
-        // 批量查询流程定义（严格按实例 definitionId 锁定）
         List<String> definitionIds = instances.stream()
-            .map(WfProcessInstance::getDefinitionId)
-            .filter(StringUtils::hasText)
-            .distinct()
-            .collect(Collectors.toList());
+                .map(WfProcessInstance::getDefinitionId)
+                .filter(StringUtils::hasText)
+                .distinct()
+                .collect(Collectors.toList());
         Map<String, WfProcessDefinition> defById = new HashMap<>();
         if (!definitionIds.isEmpty()) {
             List<WfProcessDefinition> defsById = processDefinitionMapper.selectBatchIds(definitionIds);
@@ -1462,36 +1505,29 @@ public class WfTaskServiceImpl implements IWfTaskService {
             }
         }
 
-        // 批量查询已读状态
-        List<String> taskIds = tasks.stream().map(WfTask::getTaskId).collect(Collectors.toList());
-        List<WfTaskRead> readRecords = taskReadMapper.selectList(
-            new LambdaQueryWrapper<WfTaskRead>().in(WfTaskRead::getTaskId, taskIds).eq(WfTaskRead::getUserId, userId));
+        List<String> taskIds = tasks.stream().map(WfTaskVO::getTaskId).collect(Collectors.toList());
+        List<WfTaskRead> readRecords = taskIds.isEmpty()
+                ? Collections.emptyList()
+                : taskReadMapper.selectByTaskIdsAndUser(taskIds, userId);
         Map<String, WfTaskRead> readMap = readRecords.stream()
-            .collect(Collectors.toMap(WfTaskRead::getTaskId, r -> r));
+                .collect(Collectors.toMap(WfTaskRead::getTaskId, r -> r, (a, b) -> a));
 
-        // 批量查询处理人用户名
-        List<Long> assigneeIds = tasks.stream().map(WfTask::getAssignee).filter(Objects::nonNull).distinct().collect(Collectors.toList());
-        Map<Long, String> userNameMap = new HashMap<>();
-        if (!assigneeIds.isEmpty()) {
-            List<SysUser> assigneeUsers = sysUserMapper.selectBatchIds(assigneeIds);
-            for (SysUser u : assigneeUsers) {
-                userNameMap.put(u.getUserId(), u.getNickName() != null ? u.getNickName() : u.getUserName());
-            }
-        }
+        List<Long> assigneeIds = tasks.stream().map(WfTaskVO::getAssignee).filter(Objects::nonNull).distinct().collect(Collectors.toList());
+        Map<Long, String> userNameMap = assigneeIds.isEmpty()
+                ? Collections.emptyMap()
+                : directoryService.resolveUserDisplayNames(UserContext.getTenantId(), assigneeIds);
 
-        // 批量查询历史记录（用于步骤信息）
-        List<WfTaskHistory> allHistories = taskHistoryMapper.selectList(
-            new LambdaQueryWrapper<WfTaskHistory>().in(WfTaskHistory::getInstanceId, instanceIds).orderByAsc(WfTaskHistory::getCreateTime));
+        List<WfTaskHistory> allHistories = instanceIds.isEmpty()
+                ? Collections.emptyList()
+                : taskHistoryMapper.selectByInstanceIdsOrdered(instanceIds);
         Map<String, List<WfTaskHistory>> historiesByInstance = allHistories.stream()
-            .collect(Collectors.groupingBy(WfTaskHistory::getInstanceId));
+                .collect(Collectors.groupingBy(WfTaskHistory::getInstanceId));
 
-        // 缓存已解析的步骤列表和节点树
         Map<String, List<Map<String, String>>> stepsCache = new HashMap<>();
         Map<String, WfNodeConfig> rootNodeCache = new HashMap<>();
         Map<String, Map<String, Object>> variablesByInstance = parseVariablesByInstance(instances);
 
-        for (WfTask task : tasks) {
-            if (task.getProxyUserId() != null) agents.canRead(task, task.getProxyUserId());
+        for (WfTaskVO task : tasks) {
             WfProcessInstance instance = instanceMap.get(task.getInstanceId());
             if (instance != null) {
                 task.setProcessDefKey(instance.getProcessDefKey());
@@ -1504,18 +1540,15 @@ public class WfTaskServiceImpl implements IWfTaskService {
                     task.setProcessName(def.getProcessName());
                     task.setFormId(def.getFormId());
                 }
-
                 task.setVariables(variablesByInstance.get(instance.getInstanceId()));
             }
 
-            // 填充处理人用户名
             if (task.getAssignee() != null) {
                 task.setAssigneeName(userNameMap.getOrDefault(task.getAssignee(), String.valueOf(task.getAssignee())));
             } else {
                 task.setAssigneeName("待认领");
             }
 
-            // 设置已读状态
             WfTaskRead readRecord = readMap.get(task.getTaskId());
             if (readRecord != null) {
                 task.setIsRead(true);
@@ -1524,12 +1557,8 @@ public class WfTaskServiceImpl implements IWfTaskService {
                 task.setIsRead(false);
             }
 
-            // 填充步骤信息和按钮权限
             try {
-                if (instance == null) continue;
-                if (!StringUtils.hasText(instance.getDefinitionId())) {
-                    log.warn("[enrichTodoTasks] instanceId={} 缺少 definitionId，跳过步骤信息解析",
-                        instance.getInstanceId());
+                if (instance == null || !StringUtils.hasText(instance.getDefinitionId())) {
                     continue;
                 }
                 String definitionCacheKey = "ID:" + instance.getDefinitionId();
@@ -1543,13 +1572,10 @@ public class WfTaskServiceImpl implements IWfTaskService {
                         rootNodeCache.put(definitionCacheKey, root);
                     }
                 }
-
                 if (steps != null && !steps.isEmpty()) {
                     List<WfTaskHistory> histories = historiesByInstance.getOrDefault(task.getInstanceId(), new ArrayList<>());
                     enrichTaskStepInfo(task, steps, histories);
                 }
-
-                // 提取当前节点的按钮权限
                 WfNodeConfig cachedRoot = rootNodeCache.get(definitionCacheKey);
                 if (cachedRoot != null && StringUtils.hasText(task.getNodeKey())) {
                     WfNodeConfig currentNode = nodeExecutionService.findNode(cachedRoot, task.getNodeKey());
@@ -1561,28 +1587,23 @@ public class WfTaskServiceImpl implements IWfTaskService {
                         if (nodeButtons != null && !nodeButtons.isEmpty()) {
                             task.setButtonPermissions(nodeButtons);
                         }
-                        
-                        // P2-12: 设置是否允许编辑表单
-                        if (currentNode.getAllowEdit() != null) {
-                            task.setAllowEdit(currentNode.getAllowEdit());
-                        } else {
-                            task.setAllowEdit(false);
-                        }
+                        task.setAllowEdit(Boolean.TRUE.equals(currentNode.getAllowEdit())
+                                || "START".equalsIgnoreCase(currentNode.getType()));
                     }
                 }
             } catch (Exception e) {
-                log.warn("[enrichTodoTasks] 填充步骤信息失败, taskId={}: {}", task.getTaskId(), e.getMessage());
+                log.warn("[enrichTodoTaskVOs] 填充步骤信息失败, taskId={}: {}", task.getTaskId(), e.getMessage());
             }
         }
     }
 
-    private List<WfTask> toDoneTasks(List<WfTaskHistory> histories) {
+    private List<WfTaskVO> toDoneTaskVOs(List<WfTaskHistory> histories) {
         if (histories == null || histories.isEmpty()) {
             return new ArrayList<>();
         }
-        List<WfTask> tasks = new ArrayList<>();
+        List<WfTaskVO> tasks = new ArrayList<>();
         for (WfTaskHistory history : histories) {
-            WfTask task = new WfTask();
+            WfTaskVO task = new WfTaskVO();
             task.setHistoryId(history.getHistoryId());
             task.setTaskType(history.getTaskType());
             task.setTaskId(history.getTaskId());
@@ -1605,22 +1626,22 @@ public class WfTaskServiceImpl implements IWfTaskService {
         return tasks;
     }
 
-    private void enrichDoneTasks(List<WfTask> tasks) {
+    private void enrichDoneTaskVOs(List<WfTaskVO> tasks) {
         if (tasks == null || tasks.isEmpty()) {
             return;
         }
-        List<String> instanceIds = tasks.stream().map(WfTask::getInstanceId).filter(StringUtils::hasText).distinct().collect(Collectors.toList());
+        List<String> instanceIds = tasks.stream().map(WfTaskVO::getInstanceId).filter(StringUtils::hasText).distinct().collect(Collectors.toList());
         if (instanceIds.isEmpty()) {
             return;
         }
         List<WfProcessInstance> instances = processInstanceMapper.selectBatchIds(instanceIds);
         Map<String, WfProcessInstance> instanceMap = instances.stream()
-            .collect(Collectors.toMap(WfProcessInstance::getInstanceId, inst -> inst));
+                .collect(Collectors.toMap(WfProcessInstance::getInstanceId, inst -> inst));
         List<String> definitionIds = instances.stream()
-            .map(WfProcessInstance::getDefinitionId)
-            .filter(StringUtils::hasText)
-            .distinct()
-            .collect(Collectors.toList());
+                .map(WfProcessInstance::getDefinitionId)
+                .filter(StringUtils::hasText)
+                .distinct()
+                .collect(Collectors.toList());
         Map<String, WfProcessDefinition> defById = new HashMap<>();
         if (!definitionIds.isEmpty()) {
             List<WfProcessDefinition> defs = processDefinitionMapper.selectBatchIds(definitionIds);
@@ -1632,13 +1653,11 @@ public class WfTaskServiceImpl implements IWfTaskService {
                 }
             }
         }
-        List<WfTaskHistory> allHistories = taskHistoryMapper.selectList(
-            new LambdaQueryWrapper<WfTaskHistory>().in(WfTaskHistory::getInstanceId, instanceIds).orderByAsc(WfTaskHistory::getCreateTime));
+        List<WfTaskHistory> allHistories = taskHistoryMapper.selectByInstanceIdsOrdered(instanceIds);
         Map<String, List<WfTaskHistory>> historiesByInstance = allHistories.stream()
-            .collect(Collectors.groupingBy(WfTaskHistory::getInstanceId));
-
+                .collect(Collectors.groupingBy(WfTaskHistory::getInstanceId));
         Map<String, WfTaskHistory> historyById = allHistories.stream()
-                .collect(Collectors.toMap(WfTaskHistory::getHistoryId, history -> history));
+                .collect(Collectors.toMap(WfTaskHistory::getHistoryId, history -> history, (a, b) -> a));
         Map<String, Map<String, Object>> variablesByInstance = parseVariablesByInstance(instances);
         Map<String, WfNodeConfig> rootsByDefinition = new HashMap<>();
         Map<String, List<Map<String, String>>> stepsByDefinition = new HashMap<>();
@@ -1651,11 +1670,11 @@ public class WfTaskServiceImpl implements IWfTaskService {
                 rootsByDefinition.put(definition.getDefinitionId(), root);
                 stepsByDefinition.put(definition.getDefinitionId(), nodeExecutionService.extractApprovalSteps(root));
             } catch (Exception failure) {
-                log.warn("[enrichDoneTasks] 解析流程定义失败, definitionId={}: {}", definition.getDefinitionId(), failure.getMessage());
+                log.warn("[enrichDoneTaskVOs] 解析流程定义失败, definitionId={}: {}", definition.getDefinitionId(), failure.getMessage());
             }
         }
 
-        for (WfTask task : tasks) {
+        for (WfTaskVO task : tasks) {
             WfProcessInstance instance = instanceMap.get(task.getInstanceId());
             if (instance == null) {
                 continue;
@@ -1688,7 +1707,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
                         enrichTaskStepInfo(task, steps, historiesByInstance.getOrDefault(task.getInstanceId(), new ArrayList<>()));
                     }
                 } catch (Exception e) {
-                    log.warn("[enrichDoneTasks] 填充步骤信息失败, taskId={}: {}", task.getTaskId(), e.getMessage());
+                    log.warn("[enrichDoneTaskVOs] 填充步骤信息失败, taskId={}: {}", task.getTaskId(), e.getMessage());
                 }
             }
         }
@@ -1710,26 +1729,15 @@ public class WfTaskServiceImpl implements IWfTaskService {
         return result;
     }
 
-    /**
-     * 在批量富化场景下解析实例对应流程定义（仅按 definitionId）。
-     */
-    private WfProcessDefinition resolveDefinitionForInstance(
-        WfProcessInstance instance,
-        Map<String, WfProcessDefinition> defById
-    ) {
-        if (instance == null) {
-            return null;
-        }
-        if (!StringUtils.hasText(instance.getDefinitionId())) {
+    private WfProcessDefinition resolveDefinitionForInstance(WfProcessInstance instance,
+                                                             Map<String, WfProcessDefinition> defById) {
+        if (instance == null || !StringUtils.hasText(instance.getDefinitionId())) {
             return null;
         }
         return defById.get(instance.getDefinitionId());
     }
 
-    /**
-     * 为任务填充流程步骤信息
-     */
-    private void enrichTaskStepInfo(WfTask task, List<Map<String, String>> steps, List<WfTaskHistory> histories) {
+    private void enrichTaskStepInfo(WfTaskVO task, List<Map<String, String>> steps, List<WfTaskHistory> histories) {
         if (steps == null || steps.isEmpty()) return;
         task.setTotalSteps(steps.size());
 
@@ -1743,7 +1751,6 @@ public class WfTaskServiceImpl implements IWfTaskService {
 
         if (currentIndex >= 0) {
             task.setCurrentStepIndex(currentIndex + 1);
-
             if (currentIndex > 0) {
                 Map<String, String> prevStep = steps.get(currentIndex - 1);
                 task.setPreviousNodeName(prevStep.get("nodeTitle"));
@@ -1765,7 +1772,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
                 Map<String, String> nextStep = steps.get(currentIndex + 1);
                 task.setNextNodeName(nextStep.get("nodeTitle"));
                 task.setNextAssigneeName(nodeExecutionService.resolveAssigneeDescription(
-                    nextStep.get("approverType"), nextStep.get("approverValue")));
+                        nextStep.get("approverType"), nextStep.get("approverValue")));
             } else {
                 task.setNextNodeName("流程结束");
                 task.setNextAssigneeName("-");
@@ -1778,11 +1785,11 @@ public class WfTaskServiceImpl implements IWfTaskService {
     // ==================== 加签/减签功能实现 ====================
 
     @Override
-    public R<?> addSignature(String taskId, java.util.List<Long> userIds, String comment) {
+    public R<TaskActionResultVO> addSignature(String taskId, java.util.List<Long> userIds, String comment) {
         return executeSignatureChange(taskId, () -> doAddSignature(taskId, userIds, comment));
     }
 
-    private R<?> doAddSignature(String taskId, java.util.List<Long> userIds, String comment) {
+    private R<TaskActionResultVO> doAddSignature(String taskId, java.util.List<Long> userIds, String comment) {
         Long currentUserId = UserContext.getUserId();
         log.info("[addSignature] 开始加签, taskId={}, userIds={}, userId={}", taskId, userIds, currentUserId);
 
@@ -1853,12 +1860,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
                 // 为每个新增人员创建会签任务
                 for (Long userId : userIds) {
                     // 检查用户是否已经是会签人
-                    Long existingTaskCount = taskMapper.selectCount(
-                        new LambdaQueryWrapper<WfTask>()
-                            .eq(WfTask::getInstanceId, task.getInstanceId())
-                            .eq(WfTask::getNodeKey, task.getNodeKey())
-                            .eq(WfTask::getAssignee, userId)
-                    );
+                    long existingTaskCount = taskMapper.countByInstanceNodeAssignee(task.getInstanceId(), task.getNodeKey(), userId);
                     if (existingTaskCount > 0 || countersignService.hasUserVoted(countersignId, userId)) {
                         log.warn("[addSignature] 用户{}已是会签人，跳过", userId);
                         continue;
@@ -1877,10 +1879,12 @@ public class WfTaskServiceImpl implements IWfTaskService {
                     newTask.setStatus(WfTaskStatus.TODO.getCode());
                     newTask.setCreateTime(LocalDateTime.now());
                     newTask.setCandidateRoles("CS:" + countersignId);
+                    newTask.setTaskKind("COUNTERSIGN");
+                    newTask.setCountersignGroupId(countersignId);
 
                     addedCount++;
 
-                    SysUser toUser = delegationReturns.target(task, userId);
+                    DirectoryUserVO toUser = delegationReturns.target(task, userId);
                     String toUserName = WorkflowDelegationReturnService.display(toUser);
                     newTask.setAssigneeName(toUserName);
                     hParticipantPolicy.assertTaskAssignment(newTask, newTask.getAssignee());
@@ -1927,7 +1931,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
                     "addedUsers=" + addedCount + ", comment=" + comment);
 
                 log.info("[addSignature] 加签完成, 新增{}人", addedCount);
-                return R.ok(Map.of("addedCount", addedCount));
+                return R.ok(TaskActionResultVO.builder().taskId(taskId).action("ADD_SIGN").affectedCount(addedCount).build());
             } else {
                 throw WorkflowException.invalidState("加签操作处理中，请勿重复提交");
             }
@@ -1942,11 +1946,11 @@ public class WfTaskServiceImpl implements IWfTaskService {
     }
 
     @Override
-    public R<?> reductionSignature(String taskId, java.util.List<Long> userIds, String comment) {
+    public R<TaskActionResultVO> reductionSignature(String taskId, java.util.List<Long> userIds, String comment) {
         return executeSignatureChange(taskId, () -> doReductionSignature(taskId, userIds, comment));
     }
 
-    private R<?> doReductionSignature(String taskId, java.util.List<Long> userIds, String comment) {
+    private R<TaskActionResultVO> doReductionSignature(String taskId, java.util.List<Long> userIds, String comment) {
         Long currentUserId = UserContext.getUserId();
         log.info("[reductionSignature] 开始减签, taskId={}, userIds={}, userId={}", taskId, userIds, currentUserId);
 
@@ -2019,13 +2023,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
                     }
 
                     // 查找该用户的待办任务
-                    List<WfTask> userTasks = taskMapper.selectList(
-                        new LambdaQueryWrapper<WfTask>()
-                            .eq(WfTask::getInstanceId, task.getInstanceId())
-                            .eq(WfTask::getNodeKey, task.getNodeKey())
-                            .eq(WfTask::getAssignee, userId)
-                            .eq(WfTask::getStatus, WfTaskStatus.TODO.getCode())
-                    );
+                    List<WfTask> userTasks = taskMapper.selectTodoByInstanceNodeAssignee(task.getInstanceId(), task.getNodeKey(), userId);
 
                     if (userTasks.isEmpty()) {
                         log.warn("[reductionSignature] 用户{}没有待办任务，跳过", userId);
@@ -2064,7 +2062,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
                         historyState.record(requireTaskInstanceForOperation(task, "减签"), userTask, history);
                         taskHistoryMapper.insert(history);
                         completeTaskMonitor(userTask, history.getCreateTime(), "REDUCTION_SIGN");
-                        taskReminderJob.cancelAfterCommit(userTask.getTaskId());
+                        taskSlaService.cancelAfterCommit(userTask.getTaskId());
                         cleanupTaskReadData(userTask.getTaskId());
 
                         removedCount++;
@@ -2104,7 +2102,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
                     "removedUsers=" + removedCount + ", comment=" + comment);
 
                 log.info("[reductionSignature] 减签完成, 移除{}人", removedCount);
-                return R.ok(Map.of("removedCount", removedCount));
+                return R.ok(TaskActionResultVO.builder().taskId(taskId).action("REDUCE_SIGN").affectedCount(removedCount).build());
             } else {
                 throw WorkflowException.invalidState("减签操作处理中，请勿重复提交");
             }
@@ -2118,7 +2116,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
         }
     }
 
-    private R<?> executeSignatureChange(String taskId, java.util.function.Supplier<R<?>> operation) {
+    private R<TaskActionResultVO> executeSignatureChange(String taskId, java.util.function.Supplier<R<TaskActionResultVO>> operation) {
         if (!StringUtils.hasText(taskId)) throw WorkflowException.validationError("任务ID不能为空");
         WfTask probe = taskMapper.selectById(taskId);
         if (probe == null) throw WorkflowException.taskNotFound(taskId);
@@ -2170,7 +2168,7 @@ public class WfTaskServiceImpl implements IWfTaskService {
 
     private void createTaskMonitor(WfProcessInstance instance, WfTask task) {
         WfNodeConfig node = nodePolicy.resolveNode(instance, task.getNodeKey());
-        taskReminderJob.registerAfterCommit(task.getTaskId(), node == null ? null : node.getSlaHours());
+        taskSlaService.registerAfterCommit(task.getTaskId(), node == null ? null : node.getSlaHours());
         try {
             if (instance != null) {
                 processMonitorService.incrementTaskCount(instance.getInstanceId());

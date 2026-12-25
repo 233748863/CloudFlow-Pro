@@ -4,8 +4,11 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.auth.domain.SysDept;
 import com.cloudflow.auth.domain.SysUser;
+import com.cloudflow.auth.domain.vo.SysDeptTreeVO;
 import com.cloudflow.auth.mapper.SysDeptMapper;
 import com.cloudflow.auth.mapper.SysUserMapper;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.exception.ErrorCodeConstants;
@@ -31,11 +34,59 @@ public class SysDeptAdminService {
     private final UserDataScopeService userDataScopeService;
     private final HolidayCalendarService holidayCalendarService;
 
+    public List<SysDeptTreeVO> getDeptTreeWithStats() {
+        Long tenantId = UserContext.getTenantId();
+        List<SysDeptTreeVO> flat = sysDeptMapper.selectDeptTreeRows(tenantId);
+        if (flat == null || flat.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, SysDeptTreeVO> byId = new LinkedHashMap<>();
+        for (SysDeptTreeVO node : flat) {
+            node.setChildren(new ArrayList<>());
+            byId.put(node.getDeptId(), node);
+        }
+        List<SysDeptTreeVO> roots = new ArrayList<>();
+        for (SysDeptTreeVO node : flat) {
+            SysDeptTreeVO parent = node.getParentId() != null ? byId.get(node.getParentId()) : null;
+            if (parent == null) {
+                roots.add(node);
+            } else {
+                parent.getChildren().add(node);
+            }
+        }
+        return roots;
+    }
+
+    public SysDeptTreeVO getDeptDetailVO(Long deptId) {
+        Long tenantId = UserContext.getTenantId();
+        List<SysDeptTreeVO> flat = sysDeptMapper.selectDeptTreeRows(tenantId);
+        for (SysDeptTreeVO node : flat) {
+            if (Objects.equals(node.getDeptId(), deptId)) {
+                return node;
+            }
+        }
+        return null;
+    }
+
     @Transactional(rollbackFor = Exception.class)
     public boolean addDept(SysDept dept) {
         Long tenantId = UserContext.getTenantId();
         if (tenantId == null) {
             throw new ServiceException("缺少租户上下文，不能新增部门", ErrorCodeConstants.BAD_REQUEST);
+        }
+        if (dept.getParentId() != null && dept.getParentId() > 0L) {
+            SysDept parent = sysDeptMapper.selectById(dept.getParentId());
+            if (parent != null) {
+                dept.setAncestors(parent.getAncestors() + "," + dept.getParentId());
+            } else {
+                dept.setAncestors("0");
+            }
+        } else {
+            dept.setAncestors("0");
+            dept.setParentId(0L);
+        }
+        if (dept.getStatus() == null) {
+            dept.setStatus("0");
         }
         dept.setTenantId(tenantId);
         validateLeader(dept.getLeaderUserId(), tenantId);
@@ -47,6 +98,7 @@ public class SysDeptAdminService {
         if (sysDeptMapper.insert(dept) != 1) {
             throw new ServiceException("部门新增失败，请刷新后重试", ErrorCodeConstants.CONCURRENT_MODIFICATION);
         }
+        userDataScopeService.refreshByDeptId(dept.getDeptId());
         holidayCalendarService.invalidateAssignments();
         return true;
     }
@@ -54,6 +106,16 @@ public class SysDeptAdminService {
     @Transactional(rollbackFor = Exception.class)
     public boolean updateDept(SysDept dept) {
         SysDept current = requireDept(dept.getDeptId());
+        Long previousParentId = current.getParentId();
+        if (dept.getParentId() != null && dept.getParentId() > 0L) {
+            SysDept parent = sysDeptMapper.selectById(dept.getParentId());
+            if (parent != null) {
+                dept.setAncestors(parent.getAncestors() + "," + dept.getParentId());
+            }
+        } else {
+            dept.setAncestors("0");
+            dept.setParentId(0L);
+        }
         dept.setTenantId(current.getTenantId());
         if (dept.isLeaderUserIdSpecified()) validateLeader(dept.getLeaderUserId(), current.getTenantId());
         if (dept.getVersion() == null) {
@@ -72,6 +134,11 @@ public class SysDeptAdminService {
         if (sysDeptMapper.update(dept, changes) != 1) {
             throw new ServiceException("部门已被其他操作修改，请刷新后重试", ErrorCodeConstants.CONCURRENT_MODIFICATION);
         }
+        List<Long> refreshIds = new ArrayList<>();
+        if (dept.getDeptId() != null) refreshIds.add(dept.getDeptId());
+        if (dept.getParentId() != null) refreshIds.add(dept.getParentId());
+        if (previousParentId != null) refreshIds.add(previousParentId);
+        userDataScopeService.refreshByDeptIds(refreshIds);
         holidayCalendarService.invalidateAssignments();
         return true;
     }

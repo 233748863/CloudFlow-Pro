@@ -63,20 +63,13 @@ public class SmsCodeService {
             throw new ServiceException("手机号或业务场景格式不正确");
         }
         LocalDateTime now = LocalDateTime.now();
-        Long recent = codeMapper.selectCount(new LambdaQueryWrapper<SysSmsCode>()
-                .eq(SysSmsCode::getTenantId, tenantId())
-                .eq(SysSmsCode::getPhone, phone)
-                .eq(SysSmsCode::getBizScene, bizScene)
-                .ge(SysSmsCode::getCreateTime, now.minusSeconds(60)));
-        if (recent != null && recent > 0) {
+        long recent = codeMapper.countSentSince(tenantId(), phone, bizScene, now.minusSeconds(60));
+        if (recent > 0) {
             throw new ServiceException("验证码发送过于频繁，请60秒后再试");
         }
         if (dailyLimit > 0) {
-            long todayCount = codeMapper.selectCount(new LambdaQueryWrapper<SysSmsCode>()
-                    .eq(SysSmsCode::getTenantId, tenantId())
-                    .eq(SysSmsCode::getPhone, phone)
-                    .eq(SysSmsCode::getBizScene, bizScene)
-                    .ge(SysSmsCode::getCreateTime, java.time.LocalDate.now().atStartOfDay()));
+            long todayCount = codeMapper.countSentSince(
+                    tenantId(), phone, bizScene, java.time.LocalDate.now().atStartOfDay());
             if (todayCount >= dailyLimit) {
                 throw new ServiceException("验证码发送已达到每日上限");
             }
@@ -128,11 +121,7 @@ public class SmsCodeService {
                 || !dto.getCode().trim().matches("\\d{6}")) {
             throw new ServiceException("手机号、业务场景或验证码格式不正确");
         }
-        List<SysSmsCode> rows = codeMapper.selectList(new LambdaQueryWrapper<SysSmsCode>()
-                .eq(SysSmsCode::getTenantId, tenantId()).eq(SysSmsCode::getPhone, phone)
-                .eq(SysSmsCode::getBizScene, bizScene).eq(SysSmsCode::getUsedFlag, 0)
-                .gt(SysSmsCode::getExpireTime, LocalDateTime.now())
-                .orderByDesc(SysSmsCode::getCreateTime));
+        List<SysSmsCode> rows = codeMapper.selectActiveCodes(tenantId(), phone, bizScene, LocalDateTime.now());
         if (rows.isEmpty()) throw new ServiceException("验证码不存在或已过期");
         SysSmsCode record = rows.get(0);
         if (record.getVerifyFailCount() != null && record.getVerifyFailCount() >= 5) {

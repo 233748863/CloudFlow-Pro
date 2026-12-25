@@ -1,14 +1,16 @@
 package com.cloudflow.auth.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
-import com.cloudflow.auth.domain.SysCodegenTable;
 import com.cloudflow.auth.domain.dto.CodegenImportDTO;
 import com.cloudflow.auth.domain.dto.CodegenSaveDTO;
 import com.cloudflow.auth.domain.dto.CodegenWriteDTO;
+import com.cloudflow.auth.domain.dto.SysCodegenTableQueryDTO;
 import com.cloudflow.auth.domain.vo.CodegenDetailVO;
 import com.cloudflow.auth.domain.vo.CodegenOptionsVO;
+import com.cloudflow.auth.domain.vo.CodegenPreviewFileVO;
 import com.cloudflow.auth.domain.vo.CodegenWriteResultVO;
 import com.cloudflow.auth.domain.vo.DbTableVO;
+import com.cloudflow.auth.domain.vo.SysCodegenTableVO;
 import com.cloudflow.auth.service.ISysCodegenService;
 import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.common.core.domain.R;
@@ -30,7 +32,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
-import java.util.Map;
 
 /**
  * 代码生成器管理接口。
@@ -45,9 +46,6 @@ public class SysCodegenController {
     @Value("${cloudflow.codegen.enabled:false}")
     private boolean enabled;
 
-    /**
-     * 查询当前数据源中尚未导入的表。
-     */
     @GetMapping("/db/list")
     @SaCheckPermission("system:codegen:list")
     public R<PageResult<DbTableVO>> dbTableList(
@@ -61,8 +59,8 @@ public class SysCodegenController {
 
     @GetMapping("/list")
     @SaCheckPermission("system:codegen:list")
-    public R<PageResult<SysCodegenTable>> list(
-            SysCodegenTable query,
+    public R<PageResult<SysCodegenTableVO>> list(
+            SysCodegenTableQueryDTO query,
             @RequestParam(defaultValue = "1") Integer pageNum,
             @RequestParam(defaultValue = "10") Integer pageSize) {
         ensureEnabled();
@@ -115,7 +113,7 @@ public class SysCodegenController {
     @SysLog("预览生成代码")
     @GetMapping("/{tableId}/preview")
     @SaCheckPermission("system:codegen:preview")
-    public R<Map<String, String>> preview(@PathVariable Long tableId) {
+    public R<List<CodegenPreviewFileVO>> preview(@PathVariable Long tableId) {
         ensureEnabled();
         return R.ok(codegenService.preview(tableId));
     }

@@ -1,9 +1,10 @@
 package com.cloudflow.auth.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.cloudflow.auth.domain.SysUserBlacklist;
+import com.cloudflow.auth.domain.dto.SysUserBlacklistSaveDTO;
+import com.cloudflow.auth.domain.vo.SysUserBlacklistVO;
 import com.cloudflow.auth.service.ISysUserBlacklistService;
+import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.idempotent.annotation.RepeatSubmit;
 import com.cloudflow.common.log.annotation.SysLog;
@@ -19,7 +20,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * GOV-P0-1 用户黑名单后台管理接口。
+ * 用户黑名单后台管理接口。
  */
 @RestController
 @RequestMapping("/system/userBlacklist")
@@ -30,16 +31,16 @@ public class SysUserBlacklistController {
 
     @GetMapping("/page")
     @SaCheckPermission("system:userBlacklist:list")
-    public R<Page<SysUserBlacklist>> page(@RequestParam(required = false) String keyword,
-                                          @RequestParam(required = false) String status,
-                                          @RequestParam(defaultValue = "1") Integer pageNum,
-                                          @RequestParam(defaultValue = "10") Integer pageSize) {
+    public R<PageResult<SysUserBlacklistVO>> page(@RequestParam(required = false) String keyword,
+                                                  @RequestParam(required = false) String status,
+                                                  @RequestParam(defaultValue = "1") Integer pageNum,
+                                                  @RequestParam(defaultValue = "10") Integer pageSize) {
         return R.ok(sysUserBlacklistService.page(keyword, status, pageNum, pageSize));
     }
 
     @GetMapping("/{id}")
     @SaCheckPermission("system:userBlacklist:list")
-    public R<SysUserBlacklist> detail(@PathVariable Long id) {
+    public R<SysUserBlacklistVO> detail(@PathVariable Long id) {
         return R.ok(sysUserBlacklistService.getById(id));
     }
 
@@ -47,7 +48,7 @@ public class SysUserBlacklistController {
     @PostMapping
     @RepeatSubmit
     @SaCheckPermission("system:userBlacklist:add")
-    public R<Void> ban(@RequestBody SysUserBlacklist rule) {
+    public R<Void> ban(@RequestBody SysUserBlacklistSaveDTO rule) {
         try {
             return sysUserBlacklistService.ban(rule) ? R.ok() : R.fail("拉黑失败");
         } catch (IllegalArgumentException e) {
@@ -59,7 +60,7 @@ public class SysUserBlacklistController {
     @PutMapping
     @RepeatSubmit
     @SaCheckPermission("system:userBlacklist:edit")
-    public R<Void> edit(@RequestBody SysUserBlacklist rule) {
+    public R<Void> edit(@RequestBody SysUserBlacklistSaveDTO rule) {
         try {
             return sysUserBlacklistService.update(rule) ? R.ok() : R.fail("更新失败");
         } catch (IllegalArgumentException e) {

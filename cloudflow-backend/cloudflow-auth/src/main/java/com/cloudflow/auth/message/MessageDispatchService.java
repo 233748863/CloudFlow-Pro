@@ -406,13 +406,7 @@ public class MessageDispatchService {
         Set<Long> allUserIds = new java.util.LinkedHashSet<>();
         roleMembers.values().forEach(allUserIds::addAll);
         List<SysUser> users = allUserIds.isEmpty() && allDepartmentIds.isEmpty() ? List.of()
-                : userMapper.selectList(new LambdaQueryWrapper<SysUser>()
-                        .eq(SysUser::getTenantId, tenantId).eq(SysUser::getStatus, "0").eq(SysUser::getDeleted, 0)
-                        .and(scope -> {
-                            if (!allUserIds.isEmpty()) scope.in(SysUser::getUserId, allUserIds);
-                            if (!allUserIds.isEmpty() && !allDepartmentIds.isEmpty()) scope.or();
-                            if (!allDepartmentIds.isEmpty()) scope.in(SysUser::getDeptId, allDepartmentIds);
-                        }));
+                : userMapper.selectActiveByUsersOrDepts(tenantId, allUserIds, allDepartmentIds);
         for (MessageReceiver receiver : source) {
             if (receiver == null) continue;
             String type = receiver.getReceiverType() == null ? "USER" : receiver.getReceiverType().toUpperCase(Locale.ROOT);
@@ -458,38 +452,20 @@ public class MessageDispatchService {
 
     private SysMessageTemplate findTemplate(Long tenantId, String code, MessageChannelType type) {
         if (!StringUtils.hasText(code)) return null;
-        return templateMapper.selectOne(new LambdaQueryWrapper<SysMessageTemplate>()
-                .eq(SysMessageTemplate::getTenantId, tenantId)
-                .eq(SysMessageTemplate::getTemplateCode, code)
-                .eq(SysMessageTemplate::getChannelType, type.name())
-                .eq(SysMessageTemplate::getStatus, "ENABLED")
-                .eq(SysMessageTemplate::getDeleted, 0));
+        return templateMapper.selectEnabledByCodeAndChannel(tenantId, code, type.name());
     }
 
     private List<SysMessageChannel> findChannels(Long tenantId, MessageChannelType type) {
-        return channelMapper.selectList(new LambdaQueryWrapper<SysMessageChannel>()
-                .eq(SysMessageChannel::getTenantId, tenantId)
-                .eq(SysMessageChannel::getChannelType, type.name())
-                .eq(SysMessageChannel::getStatus, "ENABLED")
-                .eq(SysMessageChannel::getDeleted, 0)
-                .orderByAsc(SysMessageChannel::getPriority, SysMessageChannel::getChannelId));
+        return channelMapper.selectEnabledChannels(tenantId, type.name());
     }
 
     private boolean isSubscribed(Long tenantId, Long userId, String category, MessageChannelType type) {
-        SysMessageSubscribe row = subscribeMapper.selectOne(new LambdaQueryWrapper<SysMessageSubscribe>()
-                .eq(SysMessageSubscribe::getTenantId, tenantId)
-                .eq(SysMessageSubscribe::getUserId, userId)
-                .eq(SysMessageSubscribe::getMessageCategory, category)
-                .eq(SysMessageSubscribe::getChannelType, type.name()));
+        SysMessageSubscribe row = subscribeMapper.selectByUserCategoryChannel(tenantId, userId, category, type.name());
         return row == null || !Integer.valueOf(0).equals(row.getEnabledFlag());
     }
 
     private LocalDateTime quietUntil(Long tenantId, Long userId, String category, MessageChannelType type) {
-        SysMessageSubscribe row = subscribeMapper.selectOne(new LambdaQueryWrapper<SysMessageSubscribe>()
-                .eq(SysMessageSubscribe::getTenantId, tenantId)
-                .eq(SysMessageSubscribe::getUserId, userId)
-                .eq(SysMessageSubscribe::getMessageCategory, category)
-                .eq(SysMessageSubscribe::getChannelType, type.name()));
+        SysMessageSubscribe row = subscribeMapper.selectByUserCategoryChannel(tenantId, userId, category, type.name());
         if (row == null || row.getQuietStart() == null || row.getQuietEnd() == null
                 || row.getQuietStart().equals(row.getQuietEnd())) return null;
         LocalTime now = LocalTime.now();
@@ -517,18 +493,13 @@ public class MessageDispatchService {
         // 去重键明确包含 bizId；没有业务号时不能把不同通知误合并。
         if (receiver == null || !StringUtils.hasText(bizId)) return false;
         LocalDateTime threshold = LocalDateTime.now().minusSeconds(windowSeconds);
-        LambdaQueryWrapper<SysMessageRecord> wrapper = new LambdaQueryWrapper<SysMessageRecord>()
-                .eq(SysMessageRecord::getTenantId, tenantId)
-                .eq(SysMessageRecord::getTemplateCode, templateCode)
-                .eq(SysMessageRecord::getChannelType, channelType.name())
-                .eq(SysMessageRecord::getBizId, bizId)
-                .in(SysMessageRecord::getSendStatus, "SENDING", "SUCCESS")
-                .ge(SysMessageRecord::getCreateTime, threshold);
         if (receiver.getReceiverId() != null) {
-            return recordMapper.selectCount(wrapper.eq(SysMessageRecord::getReceiverId, receiver.getReceiverId())) > 0;
+            return recordMapper.countDuplicateByReceiverId(
+                    tenantId, templateCode, channelType.name(), bizId, receiver.getReceiverId(), threshold) > 0;
         }
         if (!StringUtils.hasText(receiver.getReceiverAddress())) return false;
-        for (SysMessageRecord candidate : recordMapper.selectList(wrapper.isNull(SysMessageRecord::getReceiverId))) {
+        for (SysMessageRecord candidate : recordMapper.selectDuplicateAddressCandidates(
+                tenantId, templateCode, channelType.name(), bizId, threshold)) {
             try {
                 if (receiver.getReceiverAddress().equals(secretCipher.decrypt(candidate.getReceiverAddrCipher()))) return true;
             } catch (RuntimeException ignored) {

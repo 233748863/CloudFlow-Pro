@@ -92,7 +92,7 @@ public class ProcessCopyServiceImpl implements IProcessCopyService {
 
         Page<WfProcessCopy> page = new Page<>(pageQuery.getPageNum(), pageQuery.getPageSize());
         LambdaQueryWrapper<WfProcessCopy> wrapper = new LambdaQueryWrapper<>();
-        Map<String, Object> params = pageQuery.getParams() != null ? pageQuery.getParams() : Collections.emptyMap();
+        Map<String, Object> params = com.cloudflow.workflow.domain.dto.WorkflowFilterPageQuery.extractParams(pageQuery);
         wrapper.eq(WfProcessCopy::getUserId, userId);
         Long tenantId = UserContext.getTenantId();
         if (tenantId != null) {
@@ -247,11 +247,10 @@ public class ProcessCopyServiceImpl implements IProcessCopyService {
         // 填充
         for (WfProcessCopy copy : records) {
             WfProcessInstance inst = instanceMap.get(copy.getInstanceId());
-            if (inst != null) {
-                copy.setProcessStatus(inst.getStatus());
+            if (inst != null && !StringUtils.hasText(copy.getTitle())) {
                 String processName = processNameByDefinitionId.get(inst.getDefinitionId());
                 if (StringUtils.hasText(processName)) {
-                    copy.setProcessName(processName);
+                    copy.setTitle(processName);
                 }
             }
         }

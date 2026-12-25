@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.workflow.mapper.WfProcessSnapshotMapper">
+
+    <sql id="Base_Column_List">
+        snapshot_id, tenant_id, instance_id, node_key, node_name, status, version, variables, active_tasks, create_time
+    </sql>
+
+</mapper>

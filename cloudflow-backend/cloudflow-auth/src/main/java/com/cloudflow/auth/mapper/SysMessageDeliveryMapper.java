@@ -11,6 +11,11 @@ import org.apache.ibatis.annotations.Param;
 
 @Mapper
 public interface SysMessageDeliveryMapper extends BaseMapper<SysMessageDelivery> {
+    SysMessageDelivery selectBySourceKey(@Param("tenantId") Long tenantId,
+            @Param("outboxEventId") String outboxEventId,
+            @Param("channelType") String channelType,
+            @Param("receiverKey") String receiverKey);
+
     SysMessageDelivery lockDelivery(@Param("tenantId") Long tenantId, @Param("deliveryId") Long deliveryId);
 
     SysMessageChannel lockChannel(@Param("tenantId") Long tenantId, @Param("channelId") Long channelId);

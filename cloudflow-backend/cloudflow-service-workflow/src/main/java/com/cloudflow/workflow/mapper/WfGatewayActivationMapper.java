@@ -10,10 +10,20 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface WfGatewayActivationMapper extends BaseMapper<WfGatewayActivation> {
     List<WorkflowGatewayTrace> selectTrace(@Param("tenantId") Long tenantId, @Param("instanceId") String instanceId);
-    WfGatewayActivation selectForUpdate(@Param("tenantId") Long tenantId, @Param("instanceId") String instanceId,
+
+    WfGatewayActivation selectForUpdate(@Param("tenantId") Long tenantId,
+                                        @Param("instanceId") String instanceId,
                                         @Param("activationId") String activationId);
-    int markReleased(@Param("tenantId") Long tenantId, @Param("instanceId") String instanceId,
-                     @Param("activationId") String activationId, @Param("version") Integer version);
+
+    List<WfGatewayActivation> selectByInstance(@Param("tenantId") Long tenantId,
+                                               @Param("instanceId") String instanceId);
+
+    int markReleased(@Param("tenantId") Long tenantId,
+                     @Param("instanceId") String instanceId,
+                     @Param("activationId") String activationId,
+                     @Param("version") Integer version);
+
     int markCancelled(@Param("tenantId") Long tenantId, @Param("instanceId") String instanceId);
+
     int deleteArchived(@Param("tenantId") Long tenantId, @Param("instanceId") String instanceId);
 }

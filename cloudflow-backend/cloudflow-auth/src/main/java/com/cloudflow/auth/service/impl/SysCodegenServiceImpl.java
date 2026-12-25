@@ -1,6 +1,5 @@
 package com.cloudflow.auth.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudflow.auth.domain.SysCodegenColumn;
@@ -8,11 +7,15 @@ import com.cloudflow.auth.domain.SysCodegenTable;
 import com.cloudflow.auth.domain.dto.CodegenImportDTO;
 import com.cloudflow.auth.domain.dto.CodegenSaveDTO;
 import com.cloudflow.auth.domain.dto.CodegenWriteDTO;
+import com.cloudflow.auth.domain.dto.SysCodegenTableQueryDTO;
 import com.cloudflow.auth.domain.vo.CodegenDetailVO;
 import com.cloudflow.auth.domain.vo.CodegenOptionsVO;
+import com.cloudflow.auth.domain.vo.CodegenPreviewFileVO;
 import com.cloudflow.auth.domain.vo.CodegenWriteResultVO;
 import com.cloudflow.auth.domain.vo.DbColumnMetadataVO;
 import com.cloudflow.auth.domain.vo.DbTableVO;
+import com.cloudflow.auth.domain.vo.SysCodegenColumnVO;
+import com.cloudflow.auth.domain.vo.SysCodegenTableVO;
 import com.cloudflow.auth.mapper.SysCodegenColumnMapper;
 import com.cloudflow.auth.mapper.SysCodegenTableMapper;
 import com.cloudflow.auth.service.ISysCodegenService;
@@ -70,7 +73,7 @@ public class SysCodegenServiceImpl extends ServiceImpl<SysCodegenTableMapper, Sy
     private static final Set<String> ALLOWED_TEMPLATES = Set.of("CRUD", "TREE", "SUB", "INNER", "HR_TYPED");
     private static final Set<String> AUDIT_COLUMNS = Set.of(
             "deleted", "version", "create_by", "create_time", "update_by", "update_time");
-    private static final Set<String> SENSITIVE_ROOTS = Set.of("DB", "config", ".git", "target");
+    private static final Set<String> SENSITIVE_ROOTS = Set.of("db", "config", ".git", "target");
 
     private final SysCodegenColumnMapper columnMapper;
     private final CodegenTemplateRenderer templateRenderer;
@@ -88,30 +91,27 @@ public class SysCodegenServiceImpl extends ServiceImpl<SysCodegenTableMapper, Sy
     }
 
     @Override
-    public PageResult<SysCodegenTable> selectImportedTablePage(SysCodegenTable query,
-                                                               int pageNum, int pageSize) {
-        LambdaQueryWrapper<SysCodegenTable> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(SysCodegenTable::getTenantId, currentTenantId())
-                .eq(SysCodegenTable::getDeleted, 0)
-                .like(query != null && StringUtils.hasText(query.getTableName()),
-                        SysCodegenTable::getTableName, query == null ? null : query.getTableName())
-                .like(query != null && StringUtils.hasText(query.getFunctionName()),
-                        SysCodegenTable::getFunctionName, query == null ? null : query.getFunctionName())
-                .eq(query != null && StringUtils.hasText(query.getModuleName()),
-                        SysCodegenTable::getModuleName, query == null ? null : query.getModuleName())
-                .orderByDesc(SysCodegenTable::getTableId);
-        Page<SysCodegenTable> page = page(new Page<>(pageNum, pageSize), wrapper);
-        return new PageResult<>(page.getRecords(), page.getTotal(), page.getCurrent(), page.getSize());
+    public PageResult<SysCodegenTableVO> selectImportedTablePage(SysCodegenTableQueryDTO query,
+                                                                 int pageNum, int pageSize) {
+        Page<SysCodegenTable> page = baseMapper.selectTablePage(
+                new Page<>(pageNum, pageSize),
+                currentTenantId(),
+                query == null ? null : blankToNull(query.getTableName()),
+                query == null ? null : blankToNull(query.getFunctionName()),
+                query == null ? null : blankToNull(query.getModuleName()));
+        List<SysCodegenTableVO> items = page.getRecords().stream()
+                .map(this::toTableVO)
+                .toList();
+        return new PageResult<>(items, page.getTotal(), page.getCurrent(), page.getSize());
     }
 
     @Override
     public CodegenDetailVO getDetail(Long tableId) {
         SysCodegenTable table = getOwnedTable(tableId);
-        List<SysCodegenColumn> columns = columnMapper.selectList(
-                new LambdaQueryWrapper<SysCodegenColumn>()
-                        .eq(SysCodegenColumn::getTableId, tableId)
-                        .orderByAsc(SysCodegenColumn::getSortNo));
-        return new CodegenDetailVO(table, columns);
+        List<SysCodegenColumn> columns = columnMapper.selectByTableId(tableId);
+        return new CodegenDetailVO(
+                toTableVO(table),
+                columns.stream().map(this::toColumnVO).toList());
     }
 
     @Override
@@ -154,20 +154,23 @@ public class SysCodegenServiceImpl extends ServiceImpl<SysCodegenTableMapper, Sy
         if (dto == null || dto.getTable() == null) {
             throw new ServiceException("表配置不能为空");
         }
-        SysCodegenTable incoming = dto.getTable();
+        SysCodegenTable incoming = toTableEntity(dto.getTable());
         validateTableConfig(incoming);
         if (dto.getColumns() == null || dto.getColumns().isEmpty()) {
             throw new ServiceException("字段配置不能为空");
         }
+        List<SysCodegenColumn> incomingColumns = dto.getColumns().stream()
+                .map(this::toColumnEntity)
+                .toList();
         Set<String> columnNames = new HashSet<>();
-        for (SysCodegenColumn column : dto.getColumns()) {
+        for (SysCodegenColumn column : incomingColumns) {
             validateColumnConfig(column);
             normalizeColumnFlags(column);
             if (!columnNames.add(column.getColumnName().toLowerCase(Locale.ROOT))) {
                 throw new ServiceException("字段名不能重复：" + column.getColumnName());
             }
         }
-        validateTemplateRelations(incoming, dto.getColumns(), columnNames);
+        validateTemplateRelations(incoming, incomingColumns, columnNames);
         SysCodegenTable existing = getOwnedTable(incoming.getTableId());
         BeanUtils.copyProperties(incoming, existing, "tenantId", "deleted", "version", "createBy", "createTime");
         existing.setTenantId(currentTenantId());
@@ -175,11 +178,9 @@ public class SysCodegenServiceImpl extends ServiceImpl<SysCodegenTableMapper, Sy
         existing.setUpdateTime(LocalDateTime.now());
         updateById(existing);
 
-        columnMapper.delete(new LambdaQueryWrapper<SysCodegenColumn>()
-                .eq(SysCodegenColumn::getTableId, existing.getTableId()));
+        columnMapper.deleteByTableId(existing.getTableId());
         int sort = 0;
-        for (SysCodegenColumn incomingColumn : dto.getColumns() == null
-                ? List.<SysCodegenColumn>of() : dto.getColumns()) {
+        for (SysCodegenColumn incomingColumn : incomingColumns) {
             incomingColumn.setColumnId(null);
             incomingColumn.setTableId(existing.getTableId());
             incomingColumn.setSortNo(incomingColumn.getSortNo() == null ? sort : incomingColumn.getSortNo());
@@ -198,13 +199,12 @@ public class SysCodegenServiceImpl extends ServiceImpl<SysCodegenTableMapper, Sy
         if (metadata == null) {
             throw new ServiceException("数据库表不存在：" + table.getTableName());
         }
-        List<SysCodegenColumn> oldColumns = columnMapper.selectList(
-                new LambdaQueryWrapper<SysCodegenColumn>().eq(SysCodegenColumn::getTableId, tableId));
+        List<SysCodegenColumn> oldColumns = columnMapper.selectByTableId(tableId);
         Map<String, SysCodegenColumn> oldByName = oldColumns.stream()
                 .collect(Collectors.toMap(SysCodegenColumn::getColumnName, Function.identity(), (a, b) -> a));
         List<SysCodegenColumn> synced = buildColumns(table.getTableName(), tableId,
                 baseMapper.selectDatabaseColumns(table.getTableName()), oldByName);
-        columnMapper.delete(new LambdaQueryWrapper<SysCodegenColumn>().eq(SysCodegenColumn::getTableId, tableId));
+        columnMapper.deleteByTableId(tableId);
         synced.forEach(columnMapper::insert);
         table.setTableComment(metadata.getTableComment());
         table.setUpdateBy(currentUserName());
@@ -214,15 +214,25 @@ public class SysCodegenServiceImpl extends ServiceImpl<SysCodegenTableMapper, Sy
 
     @Override
     @Audit(name = "预览生成代码")
-    public Map<String, String> preview(Long tableId) {
-        CodegenDetailVO detail = getDetail(tableId);
-        return templateRenderer.render(detail.getTable(), detail.getColumns());
+    public List<CodegenPreviewFileVO> preview(Long tableId) {
+        Map<String, String> rendered = renderFiles(tableId);
+        List<CodegenPreviewFileVO> files = new ArrayList<>(rendered.size());
+        for (Map.Entry<String, String> entry : rendered.entrySet()) {
+            files.add(new CodegenPreviewFileVO(entry.getKey(), inferLanguage(entry.getKey()), entry.getValue()));
+        }
+        return files;
+    }
+
+    private Map<String, String> renderFiles(Long tableId) {
+        SysCodegenTable table = getOwnedTable(tableId);
+        List<SysCodegenColumn> columns = columnMapper.selectByTableId(tableId);
+        return templateRenderer.render(table, columns);
     }
 
     @Override
     @Audit(name = "下载生成代码")
     public void download(Long tableId, HttpServletResponse response) {
-        Map<String, String> files = preview(tableId);
+        Map<String, String> files = renderFiles(tableId);
         String fileName = getOwnedTable(tableId).getTableName() + "-generated.zip";
         response.setContentType("application/zip");
         response.setHeader("Content-Disposition", "attachment; filename*=UTF-8''"
@@ -246,7 +256,7 @@ public class SysCodegenServiceImpl extends ServiceImpl<SysCodegenTableMapper, Sy
         }
         Path root = resolveProjectRoot();
         Path targetRoot = resolveSafeTarget(root, dto.getTargetRoot());
-        Map<String, String> files = preview(tableId);
+        Map<String, String> files = renderFiles(tableId);
         List<String> written = new ArrayList<>();
         List<String> skipped = new ArrayList<>();
         List<String> overwritten = new ArrayList<>();
@@ -292,8 +302,7 @@ public class SysCodegenServiceImpl extends ServiceImpl<SysCodegenTableMapper, Sy
             if (baseMapper.markDeleted(table) != 1) {
                 throw new ServiceException("生成配置已变化，请刷新后重试");
             }
-            columnMapper.delete(new LambdaQueryWrapper<SysCodegenColumn>()
-                    .eq(SysCodegenColumn::getTableId, tableId));
+            columnMapper.deleteByTableId(tableId);
         }
     }
 
@@ -339,8 +348,7 @@ public class SysCodegenServiceImpl extends ServiceImpl<SysCodegenTableMapper, Sy
             if (!updateById(table)) {
                 throw new ServiceException("生成配置已变化，请刷新后重试");
             }
-            columnMapper.delete(new LambdaQueryWrapper<SysCodegenColumn>()
-                    .eq(SysCodegenColumn::getTableId, table.getTableId()));
+            columnMapper.deleteByTableId(table.getTableId());
         }
         List<SysCodegenColumn> columns = buildColumns(tableName, table.getTableId(),
                 baseMapper.selectDatabaseColumns(tableName), Map.of());
@@ -452,14 +460,48 @@ public class SysCodegenServiceImpl extends ServiceImpl<SysCodegenTableMapper, Sy
         if (tableId == null) {
             throw new ServiceException("表ID不能为空");
         }
-        SysCodegenTable table = getOne(new LambdaQueryWrapper<SysCodegenTable>()
-                .eq(SysCodegenTable::getTableId, tableId)
-                .eq(SysCodegenTable::getTenantId, currentTenantId())
-                .eq(SysCodegenTable::getDeleted, 0));
+        SysCodegenTable table = baseMapper.selectOwnedById(currentTenantId(), tableId);
         if (table == null) {
             throw new ServiceException("代码生成表不存在", 404);
         }
         return table;
+    }
+
+    private SysCodegenTableVO toTableVO(SysCodegenTable entity) {
+        SysCodegenTableVO vo = new SysCodegenTableVO();
+        BeanUtils.copyProperties(entity, vo);
+        return vo;
+    }
+
+    private SysCodegenTable toTableEntity(SysCodegenTableVO vo) {
+        SysCodegenTable entity = new SysCodegenTable();
+        BeanUtils.copyProperties(vo, entity);
+        return entity;
+    }
+
+    private SysCodegenColumnVO toColumnVO(SysCodegenColumn entity) {
+        SysCodegenColumnVO vo = new SysCodegenColumnVO();
+        BeanUtils.copyProperties(entity, vo);
+        return vo;
+    }
+
+    private SysCodegenColumn toColumnEntity(SysCodegenColumnVO vo) {
+        SysCodegenColumn entity = new SysCodegenColumn();
+        BeanUtils.copyProperties(vo, entity);
+        return entity;
+    }
+
+    private String inferLanguage(String path) {
+        if (path == null) {
+            return "text";
+        }
+        String lower = path.toLowerCase(Locale.ROOT);
+        if (lower.endsWith(".java")) return "java";
+        if (lower.endsWith(".xml")) return "xml";
+        if (lower.endsWith(".ts") || lower.endsWith(".tsx")) return "typescript";
+        if (lower.endsWith(".sql")) return "sql";
+        if (lower.endsWith(".json")) return "json";
+        return "text";
     }
 
     private void validateTableConfig(SysCodegenTable table) {

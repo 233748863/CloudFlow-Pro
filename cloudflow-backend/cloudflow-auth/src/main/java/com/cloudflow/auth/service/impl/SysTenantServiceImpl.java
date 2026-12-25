@@ -1,17 +1,18 @@
 package com.cloudflow.auth.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.cloudflow.auth.domain.SysFile;
 import com.cloudflow.auth.domain.SysTenant;
-import com.cloudflow.auth.domain.SysUser;
 import com.cloudflow.auth.domain.dto.TenantStatisticsDTO;
 import com.cloudflow.auth.domain.dto.TenantStorageSummaryDTO;
+import com.cloudflow.auth.domain.vo.SysTenantVO;
 import com.cloudflow.auth.mapper.SysFileMapper;
 import com.cloudflow.auth.mapper.SysTenantMapper;
-import com.cloudflow.auth.mapper.SysUserMapper;
 import com.cloudflow.auth.service.ISysTenantService;
 import com.cloudflow.common.audit.annotation.Audit;
+import com.cloudflow.common.core.domain.PageQuery;
+import com.cloudflow.common.core.domain.PageResult;
+import com.cloudflow.common.core.permission.TenantPermissionPolicy;
 import com.cloudflow.common.tenant.TenantContext;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,8 +32,6 @@ import java.util.stream.Collectors;
 
 /**
  * 租户 Service 实现类。
- *
- * @author CloudFlow
  */
 @Slf4j
 @Service
@@ -41,10 +40,27 @@ public class SysTenantServiceImpl extends ServiceImpl<SysTenantMapper, SysTenant
     private static final long MB_BYTES = 1024L * 1024L;
 
     @Autowired
-    private SysUserMapper sysUserMapper;
-
-    @Autowired
     private SysFileMapper sysFileMapper;
+
+    @Autowired(required = false)
+    private TenantPermissionPolicy tenantPermissionPolicy;
+
+    @Override
+    public PageResult<SysTenantVO> selectTenantPage(String tenantCode, String tenantName, String contactName, String status, PageQuery pageQuery) {
+        PageQuery effective = pageQuery == null ? new PageQuery() : pageQuery;
+        Page<SysTenantVO> page = new Page<>(effective.getPageNum(), effective.getPageSize());
+        Page<SysTenantVO> result = executeWithoutTenant(() ->
+                this.baseMapper.selectTenantPage(page, tenantCode, tenantName, contactName, status));
+        return PageResult.of(result.getRecords(), result.getTotal(), effective.getPageNum(), effective.getPageSize());
+    }
+
+    @Override
+    public SysTenantVO selectTenantDetailVO(Long tenantId) {
+        if (tenantId == null) {
+            return null;
+        }
+        return executeWithoutTenant(() -> this.baseMapper.selectTenantDetailVO(tenantId));
+    }
 
     @Override
     public boolean isTenantExpired(Long tenantId) {
@@ -163,6 +179,25 @@ public class SysTenantServiceImpl extends ServiceImpl<SysTenantMapper, SysTenant
         return currentUsedBytes + normalizedIncomingBytes <= storageLimitBytes;
     }
 
+    @Override
+    public boolean updateById(SysTenant entity) {
+        boolean updated = super.updateById(entity);
+        if (updated && entity != null && entity.getTenantId() != null && tenantPermissionPolicy != null) {
+            tenantPermissionPolicy.evict(entity.getTenantId());
+        }
+        return updated;
+    }
+
+    @Override
+    @Audit(name = "删除租户", highRisk = true)
+    public boolean removeById(java.io.Serializable id) {
+        boolean removed = super.removeById(id);
+        if (removed && id instanceof Long tenantId && tenantPermissionPolicy != null) {
+            tenantPermissionPolicy.evict(tenantId);
+        }
+        return removed;
+    }
+
     private Map<Long, Long> countActiveUsersBatch(Collection<Long> tenantIds) {
         List<Long> normalizedTenantIds = normalizeTenantIds(tenantIds);
         if (normalizedTenantIds.isEmpty()) {
@@ -170,14 +205,8 @@ public class SysTenantServiceImpl extends ServiceImpl<SysTenantMapper, SysTenant
         }
 
         return executeWithoutTenant(() -> {
-            QueryWrapper<SysUser> wrapper = new QueryWrapper<>();
-            wrapper.select("tenant_id", "COUNT(*) AS user_count")
-                .in("tenant_id", normalizedTenantIds)
-                .eq("deleted", 0)
-                .groupBy("tenant_id");
-
             Map<Long, Long> activeUserCountMap = new HashMap<>();
-            for (Map<String, Object> row : sysUserMapper.selectMaps(wrapper)) {
+            for (Map<String, Object> row : this.baseMapper.countActiveUsersByTenantIds(normalizedTenantIds)) {
                 Long tenantId = toLong(row.get("tenant_id"));
                 Long userCount = toLong(row.get("user_count"));
                 if (tenantId != null) {

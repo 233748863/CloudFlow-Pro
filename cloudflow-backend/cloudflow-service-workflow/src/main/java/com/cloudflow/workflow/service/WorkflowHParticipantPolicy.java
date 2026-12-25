@@ -1,22 +1,17 @@
 package com.cloudflow.workflow.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.workflow.domain.WfNodeConfig;
 import com.cloudflow.workflow.domain.WfProcessDefinition;
 import com.cloudflow.workflow.domain.WfProcessInstance;
 import com.cloudflow.workflow.domain.WfTask;
 import com.cloudflow.workflow.domain.WfTaskHistory;
-import com.cloudflow.workflow.domain.system.SysRole;
-import com.cloudflow.workflow.domain.system.SysUser;
-import com.cloudflow.workflow.domain.system.SysUserRole;
+import com.cloudflow.workflow.domain.vo.directory.AuthDirectoryResolveVO.DirectoryRoleVO;
+import com.cloudflow.workflow.domain.vo.directory.AuthDirectoryResolveVO.DirectoryUserVO;
 import com.cloudflow.workflow.exception.WorkflowException;
-import com.cloudflow.workflow.mapper.WfProcessInstanceMapper;
 import com.cloudflow.workflow.mapper.WfProcessDefinitionMapper;
+import com.cloudflow.workflow.mapper.WfProcessInstanceMapper;
 import com.cloudflow.workflow.mapper.WfTaskHistoryMapper;
-import com.cloudflow.workflow.mapper.system.SysRoleMapper;
-import com.cloudflow.workflow.mapper.system.SysUserMapper;
-import com.cloudflow.workflow.mapper.system.SysUserRoleMapper;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -60,11 +55,9 @@ public class WorkflowHParticipantPolicy {
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private final WfProcessInstanceMapper instanceMapper;
-    private final SysUserMapper userMapper;
+    private final WorkflowDirectoryService directoryService;
     private final WorkflowNodePolicy nodePolicy;
     private final WfProcessDefinitionMapper definitionMapper;
-    private final SysRoleMapper roleMapper;
-    private final SysUserRoleMapper userRoleMapper;
     private final WfTaskHistoryMapper historyMapper;
 
     public void assertStart(Long tenantId, Long startUserId, Map<String, Object> variables,
@@ -81,9 +74,11 @@ public class WorkflowHParticipantPolicy {
         if (settlement(context)) {
             assertActive(tenantId, List.of(startUserId));
             Long employeeUser = stringId(variables.get("settlementEmployeeUserId"));
-            List<SysUser> existing = userMapper.selectList(new LambdaQueryWrapper<SysUser>()
-                    .eq(SysUser::getTenantId, tenantId).eq(SysUser::getDeleted, 0).eq(SysUser::getUserId, employeeUser));
-            if (existing.size() != 1 || !Objects.equals(existing.get(0).getUserId(), employeeUser)) throw failure("H_EXCLUSIONS_INVALID", "离职本人须为本租户真实账号，停用账号仍须回避");
+            DirectoryUserVO existing = directoryService.getUser(tenantId, employeeUser, true);
+            if (existing == null || !Objects.equals(existing.getUserId(), employeeUser)
+                    || (existing.getDeleted() != null && existing.getDeleted() != 0)) {
+                throw failure("H_EXCLUSIONS_INVALID", "离职本人须为本租户真实账号，停用账号仍须回避");
+            }
         } else assertActive(tenantId, context.excluded());
     }
 
@@ -388,15 +383,16 @@ public class WorkflowHParticipantPolicy {
     private void assertFinance(Long tenantId, Set<Long> userIds) { assertRole(tenantId, userIds, "finance"); }
 
     private void assertRole(Long tenantId, Set<Long> userIds, String roleKey) {
-        List<SysRole> roles = roleMapper.selectList(new LambdaQueryWrapper<SysRole>()
-                .eq(SysRole::getTenantId, tenantId).eq(SysRole::getRoleKey, roleKey)
-                .eq(SysRole::getStatus, "0").eq(SysRole::getDeleted, 0));
+        List<DirectoryRoleVO> roles = directoryService.listRoles(tenantId, null, List.of(roleKey), null);
         if (roles.size() != 1) throw failure("H_FINANCE_UNAVAILABLE", "当前租户没有唯一有效的所需审批角色");
-        List<SysUserRole> members = userRoleMapper.selectList(new LambdaQueryWrapper<SysUserRole>()
-                .eq(SysUserRole::getTenantId, tenantId).eq(SysUserRole::getRoleId, roles.get(0).getRoleId())
-                .in(SysUserRole::getUserId, userIds));
+        List<DirectoryUserVO> members = directoryService.listActiveUsersByRoles(
+                tenantId, List.of(roles.get(0).getRoleId()), null, null);
         Set<Long> qualified = new LinkedHashSet<>();
-        members.forEach(member -> qualified.add(member.getUserId()));
+        for (DirectoryUserVO member : members) {
+            if (member != null && member.getUserId() != null && userIds.contains(member.getUserId())) {
+                qualified.add(member.getUserId());
+            }
+        }
         if (!qualified.equals(userIds)) throw failure("H_FINANCE_UNAVAILABLE", "冻结审批人已失去本租户所需审批资格");
     }
 
@@ -562,10 +558,10 @@ public class WorkflowHParticipantPolicy {
 
     private void assertStagesApproved(Context context, Map<String, String> stages) {
         if (stages.isEmpty()) return;
-        List<WfTaskHistory> histories = historyMapper.selectList(new LambdaQueryWrapper<WfTaskHistory>()
-                .eq(WfTaskHistory::getTenantId, context.instance().getTenantId())
-                .eq(WfTaskHistory::getInstanceId, context.instance().getInstanceId())
-                .in(WfTaskHistory::getAction, "APPROVE", "COUNTERSIGN_APPROVE"));
+        List<WfTaskHistory> histories = historyMapper.selectByInstanceAndActions(
+                context.instance().getTenantId(),
+                context.instance().getInstanceId(),
+                List.of("APPROVE", "COUNTERSIGN_APPROVE"));
         if (refund(context) || advance(context) || settlement(context)) {
             assertRefundStagesApproved(context, stages, histories);
             return;
@@ -644,11 +640,7 @@ public class WorkflowHParticipantPolicy {
     }
 
     private void assertActive(Long tenantId, Collection<Long> userIds) {
-        List<SysUser> users = userMapper.selectList(new LambdaQueryWrapper<SysUser>()
-                .eq(SysUser::getTenantId, tenantId).eq(SysUser::getStatus, "0").eq(SysUser::getDeleted, 0)
-                .in(SysUser::getUserId, userIds));
-        Set<Long> found = new LinkedHashSet<>();
-        for (SysUser user : users) found.add(user.getUserId());
+        Set<Long> found = directoryService.filterActiveUserIds(tenantId, userIds);
         if (!found.equals(new LinkedHashSet<>(userIds))) throw failure("H_APPROVER_UNAVAILABLE", "审批参与人不存在、已停用或不属于当前租户");
     }
 

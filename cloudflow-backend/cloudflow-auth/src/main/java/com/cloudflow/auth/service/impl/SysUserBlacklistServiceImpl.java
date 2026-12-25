@@ -1,29 +1,28 @@
 package com.cloudflow.auth.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.auth.domain.SysUserBlacklist;
+import com.cloudflow.auth.domain.dto.SysUserBlacklistSaveDTO;
+import com.cloudflow.auth.domain.vo.SysUserBlacklistVO;
 import com.cloudflow.auth.mapper.SysUserBlacklistMapper;
 import com.cloudflow.auth.service.ISysUserBlacklistService;
 import com.cloudflow.auth.service.UserSessionRevoker;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
+import com.cloudflow.common.core.domain.PageResult;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.BeanUtils;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.StringUtils;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 
 /**
- * GOV-P0-1 用户黑名单服务实现。
- *
- * <p>拉黑后写 Redis KEY {@code acl:user:black:{userId}} 带 expire_at TTL;
- * LoginServiceImpl 登录时优先查 Redis,未命中回退查表。
+ * 用户黑名单服务实现。
  */
 @Slf4j
 @Service
@@ -38,30 +37,29 @@ public class SysUserBlacklistServiceImpl implements ISysUserBlacklistService {
     private final UserSessionRevoker userSessionRevoker;
 
     @Override
-    public Page<SysUserBlacklist> page(String keyword, String status, Integer pageNum, Integer pageSize) {
-        LambdaQueryWrapper<SysUserBlacklist> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(SysUserBlacklist::getDeleted, 0);
-        if (StringUtils.hasText(keyword)) {
-            wrapper.and(w -> w.like(SysUserBlacklist::getUserName, keyword)
-                    .or().like(SysUserBlacklist::getReason, keyword));
-        }
-        if (StringUtils.hasText(status)) {
-            wrapper.eq(SysUserBlacklist::getStatus, status);
-        }
-        wrapper.orderByDesc(SysUserBlacklist::getUpdateTime);
-        return blacklistMapper.selectPage(new Page<>(pageNum, pageSize), wrapper);
+    public PageResult<SysUserBlacklistVO> page(String keyword, String status, Integer pageNum, Integer pageSize) {
+        int safePage = pageNum == null || pageNum < 1 ? 1 : pageNum;
+        int safeSize = pageSize == null || pageSize < 1 ? 10 : Math.min(pageSize, 200);
+        Page<SysUserBlacklist> page = blacklistMapper.selectBlacklistPage(new Page<>(safePage, safeSize), keyword, status);
+        return new PageResult<>(page.getRecords().stream().map(this::toVO).toList(), page.getTotal(), safePage, safeSize);
     }
 
     @Override
-    public SysUserBlacklist getById(Long id) {
-        return id == null ? null : blacklistMapper.selectById(id);
+    public SysUserBlacklistVO getById(Long id) {
+        if (id == null) {
+            return null;
+        }
+        SysUserBlacklist entity = blacklistMapper.selectById(id);
+        return entity == null ? null : toVO(entity);
     }
 
     @Override
-    @Transactional
-    public boolean ban(SysUserBlacklist rule) {
+    @Transactional(rollbackFor = Exception.class)
+    public boolean ban(SysUserBlacklistSaveDTO dto) {
+        SysUserBlacklist rule = toEntity(dto);
         validate(rule);
         rule.setStatus("ACTIVE");
+        rule.setDeleted(0);
         if (UserContext.getUserId() != null) {
             rule.setOpUserId(UserContext.getUserId());
         }
@@ -77,28 +75,32 @@ public class SysUserBlacklistServiceImpl implements ISysUserBlacklistService {
     }
 
     @Override
-    @Transactional
-    public boolean update(SysUserBlacklist rule) {
-        if (rule == null || rule.getId() == null) {
+    @Transactional(rollbackFor = Exception.class)
+    public boolean update(SysUserBlacklistSaveDTO dto) {
+        if (dto == null || dto.getId() == null) {
             throw new IllegalArgumentException("ID 必填");
         }
-        rule.setUpdateBy(UserContext.getUserName());
-        rule.setUpdateTime(LocalDateTime.now());
-        int updated = blacklistMapper.updateById(rule);
+        SysUserBlacklist exist = blacklistMapper.selectById(dto.getId());
+        if (exist == null) {
+            throw new IllegalArgumentException("黑名单记录不存在");
+        }
+        BeanUtils.copyProperties(dto, exist, "id", "tenantId", "deleted", "createBy", "createTime");
+        exist.setUpdateBy(UserContext.getUserName());
+        exist.setUpdateTime(LocalDateTime.now());
+        int updated = blacklistMapper.updateById(exist);
         if (updated > 0) {
-            SysUserBlacklist latest = blacklistMapper.selectById(rule.getId());
-            if (latest != null && "ACTIVE".equalsIgnoreCase(latest.getStatus())) {
-                writeToRedis(latest);
-                userSessionRevoker.revokeByUserId(latest.getUserId());
-            } else if (latest != null) {
-                stringRedisTemplate.delete(REDIS_KEY_PREFIX + latest.getUserId());
+            if ("ACTIVE".equalsIgnoreCase(exist.getStatus())) {
+                writeToRedis(exist);
+                userSessionRevoker.revokeByUserId(exist.getUserId());
+            } else {
+                stringRedisTemplate.delete(REDIS_KEY_PREFIX + exist.getUserId());
             }
         }
         return updated > 0;
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     @Audit(name = "删除用户黑名单", highRisk = true)
     public boolean remove(Long id) {
         if (id == null) {
@@ -119,7 +121,7 @@ public class SysUserBlacklistServiceImpl implements ISysUserBlacklistService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean unban(Long id) {
         if (id == null) {
             return false;
@@ -147,12 +149,7 @@ public class SysUserBlacklistServiceImpl implements ISysUserBlacklistService {
         if (Boolean.TRUE.equals(hit)) {
             return true;
         }
-        Long count = blacklistMapper.selectCount(new LambdaQueryWrapper<SysUserBlacklist>()
-                .eq(SysUserBlacklist::getUserId, userId)
-                .eq(SysUserBlacklist::getDeleted, 0)
-                .eq(SysUserBlacklist::getStatus, "ACTIVE")
-                .and(w -> w.isNull(SysUserBlacklist::getExpireAt).or().gt(SysUserBlacklist::getExpireAt, LocalDateTime.now())));
-        return count != null && count > 0;
+        return blacklistMapper.countActiveBan(userId, LocalDateTime.now()) > 0;
     }
 
     private void writeToRedis(SysUserBlacklist rule) {
@@ -183,5 +180,19 @@ public class SysUserBlacklistServiceImpl implements ISysUserBlacklistService {
         if (rule.getTenantId() == null) {
             throw new IllegalArgumentException("租户上下文缺失");
         }
+    }
+
+    private SysUserBlacklist toEntity(SysUserBlacklistSaveDTO dto) {
+        SysUserBlacklist entity = new SysUserBlacklist();
+        if (dto != null) {
+            BeanUtils.copyProperties(dto, entity);
+        }
+        return entity;
+    }
+
+    private SysUserBlacklistVO toVO(SysUserBlacklist entity) {
+        SysUserBlacklistVO vo = new SysUserBlacklistVO();
+        BeanUtils.copyProperties(entity, vo);
+        return vo;
     }
 }

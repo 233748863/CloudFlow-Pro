@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.auth.mapper.SysRoleMutexMapper">
+
+    <sql id="Base_Column_List">
+        id, tenant_id, role_id_1, role_id_2, create_by, create_time
+    </sql>
+
+    <select id="selectMutexRuleList" resultType="com.cloudflow.auth.domain.vo.SysRoleMutexVO">
+        SELECT m.id AS id,
+               m.tenant_id AS tenantId,
+               m.role_id_1 AS roleId1,
+               r1.role_name AS roleName1,
+               m.role_id_2 AS roleId2,
+               r2.role_name AS roleName2,
+               m.create_by AS createBy,
+               m.create_time AS createTime
+        FROM sys_role_mutex m
+        LEFT JOIN sys_role r1 ON r1.role_id = m.role_id_1 AND r1.deleted = 0
+        LEFT JOIN sys_role r2 ON r2.role_id = m.role_id_2 AND r2.deleted = 0
+        <where>
+            <if test="tenantId != null">
+                AND m.tenant_id = #{tenantId}
+            </if>
+        </where>
+        ORDER BY m.id DESC
+    </select>
+
+    <delete id="deleteByRoleIds">
+        DELETE FROM sys_role_mutex
+        WHERE (role_id_1 IN
+        <foreach collection="roleIds" item="rid" open="(" separator="," close=")">#{rid}</foreach>
+        OR role_id_2 IN
+        <foreach collection="roleIds" item="rid" open="(" separator="," close=")">#{rid}</foreach>)
+        <if test="tenantId != null">
+            AND tenant_id = #{tenantId}
+        </if>
+    </delete>
+
+</mapper>

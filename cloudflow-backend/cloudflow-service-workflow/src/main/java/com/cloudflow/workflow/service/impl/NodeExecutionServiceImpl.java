@@ -3,7 +3,6 @@ package com.cloudflow.workflow.service.impl;
 import com.cloudflow.workflow.domain.enums.WfTaskType;
 import com.cloudflow.workflow.service.TaskSemanticContext;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import java.time.LocalDateTime;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.R;
@@ -14,20 +13,12 @@ import com.cloudflow.workflow.domain.*;
 import com.cloudflow.workflow.domain.monitor.TaskMonitor;
 import com.cloudflow.workflow.domain.enums.WfProcessStatus;
 import com.cloudflow.workflow.domain.enums.WfTaskStatus;
-import com.cloudflow.workflow.domain.system.SysDept;
-import com.cloudflow.workflow.domain.system.SysRole;
-import com.cloudflow.workflow.domain.system.SysUser;
-import com.cloudflow.workflow.domain.system.SysUserRole;
+import com.cloudflow.workflow.domain.vo.directory.AuthDirectoryResolveVO.DirectoryUserVO;
 import com.cloudflow.workflow.event.WorkflowEventPublisher;
 import com.cloudflow.workflow.exception.WorkflowException;
 import com.cloudflow.workflow.handler.NodeHandlerFactory;
 import com.cloudflow.workflow.expression.ConditionExpressionEngine;
-import com.cloudflow.workflow.job.TaskReminderJob;
 import com.cloudflow.workflow.mapper.*;
-import com.cloudflow.workflow.mapper.system.SysDeptMapper;
-import com.cloudflow.workflow.mapper.system.SysRoleMapper;
-import com.cloudflow.workflow.mapper.system.SysUserMapper;
-import com.cloudflow.workflow.mapper.system.SysUserRoleMapper;
 import com.cloudflow.workflow.model.WorkflowGraphModelResolver;
 import com.cloudflow.workflow.model.WorkflowRuntimeGraph;
 import com.cloudflow.workflow.model.WorkflowGatewayTopology;
@@ -78,13 +69,7 @@ public class NodeExecutionServiceImpl implements INodeExecutionService {
     @Autowired
     private WfProcessSnapshotMapper snapshotMapper;
     @Autowired
-    private SysUserMapper sysUserMapper;
-    @Autowired
-    private SysRoleMapper sysRoleMapper;
-    @Autowired
-    private SysUserRoleMapper sysUserRoleMapper;
-    @Autowired
-    private SysDeptMapper sysDeptMapper;
+    private WorkflowDirectoryService directoryService;
     @Autowired
     private MessageSender sysNoticeService;
     @Autowired
@@ -102,7 +87,7 @@ public class NodeExecutionServiceImpl implements INodeExecutionService {
     @Autowired
     private ConditionExpressionEngine conditionExpressionEngine;
     @Autowired
-    private TaskReminderJob taskReminderJob;
+    private WfTaskSlaService slaService;
     @Autowired
     private GlobalListenerDispatcher globalListenerDispatcher;
     @Autowired
@@ -287,7 +272,6 @@ public class NodeExecutionServiceImpl implements INodeExecutionService {
         }
         task.setAssignee(assigneeId);
         task.setAssigneeName(resolveUserDisplayName(task.getAssignee()));
-        task.setAllowEdit(Boolean.TRUE.equals(node.getAllowEdit()));
         task.setStatus(WfTaskStatus.TODO.getCode());
         task.setCreateTime(LocalDateTime.now());
         hParticipantPolicy.assertTaskAssignment(task, task.getAssignee());
@@ -304,7 +288,7 @@ public class NodeExecutionServiceImpl implements INodeExecutionService {
 
         // SLA 超时注册
         if (node.getSlaHours() != null && node.getSlaHours() > 0) {
-            taskReminderJob.registerAfterCommit(task.getTaskId(), node.getSlaHours());
+            slaService.registerAfterCommit(task.getTaskId(), node.getSlaHours());
         }
 
         // 发布任务分配事件
@@ -420,13 +404,8 @@ public class NodeExecutionServiceImpl implements INodeExecutionService {
         if (userId == null) {
             return null;
         }
-        SysUser assigneeUser = sysUserMapper.selectById(userId);
-        if (assigneeUser == null) {
-            return null;
-        }
-        return StringUtils.hasText(assigneeUser.getNickName())
-            ? assigneeUser.getNickName()
-            : assigneeUser.getUserName();
+        DirectoryUserVO assigneeUser = directoryService.getUser(UserContext.getTenantId(), userId, true);
+        return assigneeUser != null ? assigneeUser.displayName() : null;
     }
 
     /**
@@ -1062,6 +1041,7 @@ public class NodeExecutionServiceImpl implements INodeExecutionService {
      */
     private List<Map<String, Object>> resolveApproverUsers(String approverType, String approverValue) {
         List<Map<String, Object>> approverUsers = new ArrayList<>();
+        Long tenantId = UserContext.getTenantId();
         try {
             if ("INITIATOR".equals(approverType)) {
                 Map<String, Object> u = new HashMap<>();
@@ -1069,65 +1049,46 @@ public class NodeExecutionServiceImpl implements INodeExecutionService {
                 u.put("userName", "发起人");
                 approverUsers.add(u);
             } else if ("USER".equals(approverType) && StringUtils.hasText(approverValue)) {
-                SysUser user = sysUserMapper.selectById(Long.valueOf(approverValue));
+                DirectoryUserVO user = directoryService.getActiveUser(tenantId, Long.valueOf(approverValue.trim()));
                 if (user != null) {
                     Map<String, Object> u = new HashMap<>();
                     u.put("userId", user.getUserId());
-                    u.put("userName", user.getNickName() != null ? user.getNickName() : user.getUserName());
+                    u.put("userName", user.displayName());
                     approverUsers.add(u);
                 }
             } else if ("ROLE".equals(approverType) && StringUtils.hasText(approverValue)) {
-                Set<Long> userIds = new LinkedHashSet<>();
-                for (String roleKey : approverValue.split(",")) {
-                    String normalizedRoleKey = roleKey.trim().toLowerCase(Locale.ROOT);
-                    if (!StringUtils.hasText(normalizedRoleKey)) {
-                        continue;
-                    }
-                    SysRole role = sysRoleMapper.selectOne(
-                        new LambdaQueryWrapper<SysRole>().eq(SysRole::getRoleKey, normalizedRoleKey));
-                    if (role == null) {
-                        continue;
-                    }
-                    List<SysUserRole> userRoles = sysUserRoleMapper.selectList(
-                        new LambdaQueryWrapper<SysUserRole>().eq(SysUserRole::getRoleId, role.getRoleId()));
-                    if (userRoles != null) {
-                        userRoles.stream().map(SysUserRole::getUserId).forEach(userIds::add);
-                    }
-                }
-                if (!userIds.isEmpty()) {
-                    List<SysUser> users = sysUserMapper.selectBatchIds(userIds);
-                    for (SysUser user : users) {
-                        Map<String, Object> u = new HashMap<>();
-                        u.put("userId", user.getUserId());
-                        u.put("userName", user.getNickName() != null ? user.getNickName() : user.getUserName());
-                        approverUsers.add(u);
-                    }
+                List<String> roleKeys = Arrays.stream(approverValue.split(","))
+                        .map(s -> s.trim().toLowerCase(Locale.ROOT))
+                        .filter(StringUtils::hasText)
+                        .distinct()
+                        .toList();
+                List<DirectoryUserVO> users = directoryService.listActiveUsersByRoles(tenantId, null, roleKeys, null);
+                for (DirectoryUserVO user : users) {
+                    Map<String, Object> u = new HashMap<>();
+                    u.put("userId", user.getUserId());
+                    u.put("userName", user.displayName());
+                    approverUsers.add(u);
                 }
             } else if (("USERS".equals(approverType) || "USER_LIST".equals(approverType)) && StringUtils.hasText(approverValue)) {
-                String[] ids = approverValue.split(",");
                 List<Long> userIds = new ArrayList<>();
-                for (String id : ids) {
+                for (String id : approverValue.split(",")) {
                     try { userIds.add(Long.valueOf(id.trim())); } catch (NumberFormatException ignored) {}
                 }
-                if (!userIds.isEmpty()) {
-                    List<SysUser> users = sysUserMapper.selectBatchIds(userIds);
-                    for (SysUser user : users) {
-                        Map<String, Object> u = new HashMap<>();
-                        u.put("userId", user.getUserId());
-                        u.put("userName", user.getNickName() != null ? user.getNickName() : user.getUserName());
-                        approverUsers.add(u);
-                    }
+                List<DirectoryUserVO> users = directoryService.listUsersByIds(tenantId, userIds, false);
+                for (DirectoryUserVO user : users) {
+                    Map<String, Object> u = new HashMap<>();
+                    u.put("userId", user.getUserId());
+                    u.put("userName", user.displayName());
+                    approverUsers.add(u);
                 }
             } else if ("DEPT".equals(approverType) && StringUtils.hasText(approverValue)) {
-                List<SysUser> deptUsers = sysUserMapper.selectList(
-                    new LambdaQueryWrapper<SysUser>().eq(SysUser::getDeptId, Long.valueOf(approverValue)));
-                if (deptUsers != null) {
-                    for (SysUser user : deptUsers) {
-                        Map<String, Object> u = new HashMap<>();
-                        u.put("userId", user.getUserId());
-                        u.put("userName", user.getNickName() != null ? user.getNickName() : user.getUserName());
-                        approverUsers.add(u);
-                    }
+                List<DirectoryUserVO> deptUsers = directoryService.listActiveUsersByDeptIds(
+                        tenantId, List.of(Long.valueOf(approverValue.trim())));
+                for (DirectoryUserVO user : deptUsers) {
+                    Map<String, Object> u = new HashMap<>();
+                    u.put("userId", user.getUserId());
+                    u.put("userName", user.displayName());
+                    approverUsers.add(u);
                 }
             }
         } catch (Exception e) {
@@ -1466,8 +1427,8 @@ public class NodeExecutionServiceImpl implements INodeExecutionService {
             snapshot.setStatus(instance.getStatus());
             snapshot.setVariables(instance.getVariables());
 
-            List<WfTask> activeTasks = taskMapper.selectList(
-                new LambdaQueryWrapper<WfTask>().eq(WfTask::getInstanceId, instance.getInstanceId())
+            List<WfTask> activeTasks = taskMapper.selectByInstanceAndStatus(
+                instance.getTenantId(), instance.getInstanceId(), null
             );
             snapshot.setActiveTasks(objectMapper.writeValueAsString(activeTasks));
             snapshot.setCreateTime(LocalDateTime.now());

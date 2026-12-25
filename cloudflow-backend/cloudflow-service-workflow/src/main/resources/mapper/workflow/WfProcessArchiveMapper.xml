@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.workflow.mapper.WfProcessArchiveMapper">
+
+    <sql id="Base_Column_List">
+        id, workflow_id, workflow_name, archived_by, archived_at, archive_reason, can_restore, original_data, tenant_id
+    </sql>
+
+    <select id="selectArchivedPage" resultType="com.cloudflow.workflow.domain.WfProcessArchive">
+        SELECT a.id, a.workflow_id, a.workflow_name, a.archived_by, a.archived_at,
+               a.archive_reason, a.can_restore, a.original_data, a.tenant_id
+        FROM wf_template_archive a
+        <where>
+            <if test="tenantId != null">
+                AND EXISTS (
+                    SELECT 1 FROM wf_process_definition d
+                    WHERE d.definition_id = a.workflow_id
+                      AND d.tenant_id = #{tenantId}
+                )
+            </if>
+            <if test="keyword != null and keyword != ''">
+                AND (a.workflow_name LIKE CONCAT('%', #{keyword}, '%')
+                  OR a.archive_reason LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="archivedAfter != null">
+                AND a.archived_at <![CDATA[>=]]> #{archivedAfter}
+            </if>
+            <if test="archivedBefore != null">
+                AND a.archived_at <![CDATA[<=]]> #{archivedBefore}
+            </if>
+        </where>
+        ORDER BY a.archived_at DESC
+    </select>
+
+    <delete id="deleteByWorkflowId">
+        DELETE FROM wf_template_archive
+        WHERE workflow_id = #{workflowId}
+    </delete>
+
+</mapper>

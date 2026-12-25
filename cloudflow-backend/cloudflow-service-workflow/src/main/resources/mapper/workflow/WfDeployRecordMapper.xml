@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.workflow.mapper.WfDeployRecordMapper">
+
+    <sql id="Base_Column_List">
+        id, tenant_id, process_def_id, process_key, version, deploy_status, deploy_by, deployer_name, deploy_time, deploy_note, change_log, can_rollback, rollback_from_version, rollback_reason, rollback_by, rollback_time, approval_id, deploy_window_id, impact_analysis, created_time, updated_time
+    </sql>
+
+    <delete id="deleteByProcessDefId">
+        DELETE FROM wf_deploy_record
+        WHERE process_def_id = #{processDefId}
+    </delete>
+
+</mapper>

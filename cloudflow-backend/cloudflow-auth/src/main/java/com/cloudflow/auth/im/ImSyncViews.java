@@ -86,7 +86,7 @@ public final class ImSyncViews {
         Report planned = report(row, currentVersion, application.preview(), null, pageNum, pageSize);
         List<Entry> entries = new ArrayList<>();
         int index = Math.multiplyExact(pageNum - 1, pageSize);
-        for (Entry entry : planned.entries().getRows()) {
+        for (Entry entry : planned.entries().getItems()) {
             if (index < application.outcomes().size()) {
                 ImSyncApplication.Outcome outcome = application.outcomes().get(index);
                 entries.add(new Entry(entry.kind(), entry.externalId(), outcome.localId(), outcome.action(), outcome.reasons(),

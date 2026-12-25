@@ -10,6 +10,7 @@ import com.cloudflow.workflow.domain.WfFormDefinition;
 import com.cloudflow.workflow.domain.WfProcessDefinition;
 import com.cloudflow.workflow.domain.WfProcessInstance;
 import com.cloudflow.workflow.domain.WfTask;
+import com.cloudflow.workflow.domain.vo.FormDefinitionVO;
 import com.cloudflow.workflow.exception.PermissionDeniedException;
 import com.cloudflow.workflow.exception.WorkflowException;
 import com.cloudflow.workflow.mapper.WfFormDefinitionMapper;
@@ -58,8 +59,8 @@ public class WfFormServiceImpl implements IWfFormService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     @CacheEvict(value = "formDefinition", allEntries = true)
-    public R<?> saveFormDefinition(WfFormDefinition definition) {
-        return R.ok(formVersions.save(definition));
+    public R<FormDefinitionVO> saveFormDefinition(WfFormDefinition definition) {
+        return R.ok(FormDefinitionVO.from(formVersions.save(definition)));
     }
 
     @Override
@@ -156,7 +157,7 @@ public class WfFormServiceImpl implements IWfFormService {
         LambdaQueryWrapper<WfFormDefinition> queryWrapper = new LambdaQueryWrapper<>();
         queryWrapper.eq(WfFormDefinition::getIsLatest, 1);
         Long currentTenantId = UserContext.getTenantId();
-        Map<String, Object> params = pageQuery.getParams() != null ? pageQuery.getParams() : Collections.emptyMap();
+        Map<String, Object> params = com.cloudflow.workflow.domain.dto.WorkflowFilterPageQuery.extractParams(pageQuery);
 
         if (currentTenantId != null) {
             queryWrapper.eq(WfFormDefinition::getTenantId, currentTenantId);

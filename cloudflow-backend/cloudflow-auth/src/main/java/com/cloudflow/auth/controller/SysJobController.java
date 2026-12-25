@@ -8,6 +8,7 @@ import com.cloudflow.auth.domain.dto.JobLogQuery;
 import com.cloudflow.auth.domain.dto.JobToggleDTO;
 import com.cloudflow.auth.domain.dto.JobTriggerDTO;
 import com.cloudflow.auth.domain.dto.SysJobDTO;
+import com.cloudflow.auth.domain.dto.SysJobQueryDTO;
 import com.cloudflow.auth.domain.vo.CronValidateVO;
 import com.cloudflow.auth.domain.vo.JobTriggerResultVO;
 import com.cloudflow.auth.domain.vo.SysJobHandlerVO;
@@ -36,22 +37,32 @@ import java.util.List;
  * 集中定时任务管理。
  */
 @RestController
-@RequestMapping("/system/job")
+@RequestMapping({"/system/jobs", "/system/job"})
 @RequiredArgsConstructor
 public class SysJobController {
     private final JobPlatformService service;
 
-    @GetMapping("/list")
+    @GetMapping({"", "/list"})
     @SaCheckPermission("system:job:list")
-    public R<PageResult<SysJobVO>> list(SysJob query,
+    public R<PageResult<SysJobVO>> list(SysJobQueryDTO query,
                                         @RequestParam(defaultValue = "1") Integer pageNum,
                                         @RequestParam(defaultValue = "10") Integer pageSize) {
-        return R.ok(service.list(query, pageNum, pageSize));
+        SysJob filter = new SysJob();
+        if (query != null) {
+            filter.setJobName(query.getJobName());
+            filter.setJobGroup(query.getJobGroup());
+            filter.setServiceName(query.getServiceName());
+            filter.setHandlerName(query.getHandlerName());
+            filter.setStatus(query.getStatus());
+        }
+        return R.ok(service.list(filter, pageNum, pageSize));
     }
 
     @GetMapping("/{jobId}")
     @SaCheckPermission("system:job:list")
-    public R<SysJobVO> getInfo(@PathVariable Long jobId) { return R.ok(service.get(jobId)); }
+    public R<SysJobVO> getInfo(@PathVariable("jobId") Long jobId) {
+        return R.ok(service.get(jobId));
+    }
 
     @GetMapping("/handlers")
     @SaCheckPermission("system:job:list")
@@ -63,26 +74,33 @@ public class SysJobController {
     @RepeatSubmit
     @PostMapping
     @SaCheckPermission("system:job:add")
-    public R<Void> add(@RequestBody @Valid SysJobDTO dto) { service.add(dto); return R.ok(); }
+    public R<Void> add(@RequestBody @Valid SysJobDTO dto) {
+        service.add(dto);
+        return R.ok();
+    }
 
     @SysLog("修改定时任务")
     @PutMapping
     @SaCheckPermission("system:job:edit")
-    public R<Void> edit(@RequestBody @Valid SysJobDTO dto) { service.edit(dto); return R.ok(); }
+    public R<Void> edit(@RequestBody @Valid SysJobDTO dto) {
+        service.edit(dto);
+        return R.ok();
+    }
 
     @SysLog("删除定时任务")
     @DeleteMapping("/{jobIds}")
     @SaCheckPermission("system:job:remove")
-    public R<Void> remove(@PathVariable List<Long> jobIds,
+    public R<Void> remove(@PathVariable("jobIds") List<Long> jobIds,
                           @RequestParam(defaultValue = "false") Boolean confirmCritical) {
-        service.remove(jobIds, confirmCritical); return R.ok();
+        service.remove(jobIds, confirmCritical);
+        return R.ok();
     }
 
     @SysLog("手动触发定时任务")
     @RepeatSubmit
     @PostMapping("/{jobId}/trigger")
     @SaCheckPermission("system:job:trigger")
-    public R<JobTriggerResultVO> trigger(@PathVariable Long jobId,
+    public R<JobTriggerResultVO> trigger(@PathVariable("jobId") Long jobId,
                                          @RequestBody(required = false) JobTriggerDTO dto) {
         return R.ok(service.trigger(jobId, dto));
     }
@@ -90,16 +108,19 @@ public class SysJobController {
     @SysLog("启停定时任务")
     @PutMapping("/{jobId}/toggle")
     @SaCheckPermission("system:job:toggle")
-    public R<Void> toggle(@PathVariable Long jobId, @RequestBody @Valid JobToggleDTO dto) {
-        service.toggle(jobId, dto); return R.ok();
+    public R<Void> toggle(@PathVariable("jobId") Long jobId, @RequestBody @Valid JobToggleDTO dto) {
+        service.toggle(jobId, dto);
+        return R.ok();
     }
 
     @RepeatSubmit.Disabled
     @PostMapping("/cron/validate")
     @SaCheckPermission("system:job:list")
-    public R<CronValidateVO> validateCron(@RequestBody CronValidateDTO dto) { return R.ok(service.validateCron(dto)); }
+    public R<CronValidateVO> validateCron(@RequestBody CronValidateDTO dto) {
+        return R.ok(service.validateCron(dto));
+    }
 
-    @GetMapping("/log")
+    @GetMapping({"/logs", "/log"})
     @SaCheckPermission("system:job:log")
     public R<PageResult<SysJobLogVO>> logList(JobLogQuery query,
                                               @RequestParam(defaultValue = "1") Integer pageNum,
@@ -107,12 +128,16 @@ public class SysJobController {
         return R.ok(service.logs(query, pageNum, pageSize));
     }
 
-    @GetMapping("/log/{logId}")
+    @GetMapping({"/logs/{logId}", "/log/{logId}"})
     @SaCheckPermission("system:job:log")
-    public R<SysJobLogVO> logDetail(@PathVariable Long logId) { return R.ok(service.log(logId)); }
+    public R<SysJobLogVO> logDetail(@PathVariable("logId") Long logId) {
+        return R.ok(service.log(logId));
+    }
 
     @SysLog("清理定时任务日志")
-    @DeleteMapping("/log/clean")
+    @DeleteMapping({"/logs/clean", "/log/clean"})
     @SaCheckPermission("system:job:remove")
-    public R<Integer> cleanLog(@RequestBody JobLogCleanDTO dto) { return R.ok(service.cleanLogs(dto)); }
+    public R<Integer> cleanLog(@RequestBody JobLogCleanDTO dto) {
+        return R.ok(service.cleanLogs(dto));
+    }
 }

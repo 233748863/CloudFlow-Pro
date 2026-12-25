@@ -63,4 +63,13 @@ public class OAuthClientController {
     public R<OAuthViews.Client> disable(@PathVariable Long clientId, @RequestBody OAuthViews.Version request) {
         return R.ok(service.disable(clientId, request == null ? null : request.version()));
     }
+
+    @PostMapping("/{clientId}/rotate-secret")
+    @SaCheckPermission("system:oauth2:client:manage")
+    @RepeatSubmit
+    @RateLimiter(key = "oauth2:client:manage", time = 60, count = 10, limitType = LimitType.USER)
+    @SysLog(value = "轮换第三方客户端密钥", logParams = false)
+    public R<OAuthViews.Created> rotateSecret(@PathVariable Long clientId, @RequestBody OAuthViews.Version request) {
+        return R.ok(service.rotateSecret(clientId, request == null ? null : request.version()));
+    }
 }

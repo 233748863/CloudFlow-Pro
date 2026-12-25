@@ -6,7 +6,7 @@ import com.cloudflow.workflow.domain.vo.DraftLaunchContextVO;
 import com.cloudflow.workflow.domain.vo.FieldPermissionVO;
 import com.cloudflow.workflow.exception.WorkflowException;
 import com.cloudflow.workflow.exception.WorkflowFormValidationException;
-import com.cloudflow.workflow.mapper.WorkflowFormReferenceMapper;
+import com.cloudflow.workflow.service.WorkflowFormReferenceResolver;
 import com.cloudflow.workflow.validator.JsonSchemaValidator;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
@@ -33,7 +33,7 @@ import java.util.UUID;
 @Slf4j
 public class WorkflowFormInputService {
     private static final Set<String> SINGLE_REFERENCES = Set.of("EMPLOYEE", "DEPT", "POST", "POSITION");
-    private final WorkflowFormReferenceMapper references;
+    private final WorkflowFormReferenceResolver references;
     private final WorkflowDraftJson json;
     private final JsonSchemaValidator validator;
 

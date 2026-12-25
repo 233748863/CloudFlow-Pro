@@ -70,7 +70,7 @@ public class WorkflowFormVersionService {
         permissions.checkDefinitionPermission("比较表单版本");
         WfFormDefinition latest = resolve(identifier);
         WfFormDefinition before = requireVersion(latest, from); WfFormDefinition after = requireVersion(latest, to);
-        return differences.compare(before.getFieldsJson(), after.getFieldsJson(), from, to);
+        return differences.compare(before.getFormSchema(), after.getFormSchema(), from, to);
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -81,7 +81,7 @@ public class WorkflowFormVersionService {
         if (latest == null || expectedLock == null || !expectedLock.equals(latest.getVersionLock())) throw conflict();
         WfFormDefinition target = requireVersion(latest, targetVersion);
         WfFormDefinition requested = new WfFormDefinition();
-        requested.setFormName(target.getFormName()); requested.setFieldsJson(target.getFieldsJson());
+        requested.setFormName(target.getFormName()); requested.setFormSchema(target.getFormSchema());
         requested.setChangeLog(StringUtils.hasText(changeLog) ? changeLog : "回滚至v" + targetVersion);
         return persist(requested, latest, latest.getTenantId(), latest.getFormId(), latest.getFormKey(), targetVersion);
     }
@@ -104,26 +104,27 @@ public class WorkflowFormVersionService {
         if (!StringUtils.hasText(requested.getFormName()) || requested.getFormName().trim().length() > 64) throw WorkflowException.validationError("表单名称须为1至64个字符");
         String name = security.sanitizeXss(requested.getFormName().trim());
         if (!StringUtils.hasText(name)) throw WorkflowException.validationError("表单名称无效");
-        String source = StringUtils.hasText(requested.getFieldsJson()) ? requested.getFieldsJson() : requested.getFormSchema();
+        String source = requested.getFormSchema();
         validator.validateFormSchema(source);
         String schema = differences.normalized(source); String checksum = differences.checksum(schema);
         String changeLog = requested.getChangeLog() == null ? "" : requested.getChangeLog().trim();
         if (changeLog.length() > 500) throw WorkflowException.validationError("变更说明最多500个字符");
-        if (latest != null && rollbackFrom == null && checksum.equals(differences.checksum(latest.getFieldsJson()))) {
+        if (latest != null && rollbackFrom == null && checksum.equals(differences.checksum(latest.getFormSchema()))) {
             if (forms.updateVersionLockOnly(tenantId, latest.getId(), latest.getVersionLock(), name, formKey, checksum) != 1) throw conflict();
             latest.setVersionLock(Math.addExact(latest.getVersionLock(), 1)); latest.setFormName(name); latest.setFormKey(formKey); latest.setChecksum(checksum);
             cache.evictForm(formId); return latest;
         }
-        WorkflowFormVersionDiff.Difference diff = differences.compare(latest == null ? "[]" : latest.getFieldsJson(), schema, latest == null ? null : latest.getVersion(), latest == null ? 1 : latest.getVersion() + 1);
+        WorkflowFormVersionDiff.Difference diff = differences.compare(latest == null ? "[]" : latest.getFormSchema(), schema, latest == null ? null : latest.getVersion(), latest == null ? 1 : latest.getVersion() + 1);
         WfFormDefinition saved = new WfFormDefinition();
         saved.setTenantId(tenantId); saved.setFormId(formId); saved.setFormKey(formKey); saved.setFormName(name);
-        saved.setFieldsJson(schema); saved.setFormSchema(schema); saved.setVersion(latest == null ? 1 : Math.addExact(latest.getVersion(), 1));
+        saved.setFormSchema(schema); saved.setVersion(latest == null ? 1 : Math.addExact(latest.getVersion(), 1));
         saved.setVersionLock(latest == null ? 0 : Math.addExact(latest.getVersionLock(), 1)); saved.setIsLatest(1);
         saved.setStatus(latest == null ? "ACTIVE" : latest.getStatus()); saved.setChecksum(checksum);
         saved.setChangeType("UNCHANGED".equals(diff.changeType()) ? "MODIFY_FIELD" : diff.changeType());
         saved.setChangeLog(changeLog.isEmpty() ? diff.summary() : security.sanitizeXss(changeLog));
         saved.setIsRollback(rollbackFrom == null ? 0 : 1); saved.setRollbackFromVersion(rollbackFrom);
-        saved.setCreateTime(LocalDateTime.now()); saved.setCreateBy(String.valueOf(WorkflowLaunchContextService.requireUser()));
+        String operatorId = String.valueOf(WorkflowLaunchContextService.requireUser());
+        saved.setCreateTime(LocalDateTime.now());
         try {
             if (forms.insert(saved) != 1 || latest != null && forms.markNotLatest(tenantId, latest.getId(), latest.getVersionLock()) != 1) throw conflict();
         } catch (DuplicateKeyException duplicate) { throw conflict(); }
@@ -131,7 +132,7 @@ public class WorkflowFormVersionService {
         audit.setTenantId(tenantId); audit.setBizModule("workflow"); audit.setAuditName(rollbackFrom == null ? "保存表单版本" : "回滚表单版本"); audit.setAuditField("formVersion");
         audit.setBeforeVal(latest == null ? "" : String.valueOf(latest.getVersion())); audit.setAfterVal(String.valueOf(saved.getVersion()));
         audit.setAfterJson(json.canonical(Map.of("formId", formId, "version", saved.getVersion(), "checksum", checksum, "isRollback", saved.getIsRollback())));
-        audit.setCreateBy(saved.getCreateBy()); audit.setCreateTime(saved.getCreateTime()); audit.setHighRisk(rollbackFrom == null ? 0 : 1); audit.setRiskLevel(rollbackFrom == null ? "LOW" : "MEDIUM");
+        audit.setCreateBy(operatorId); audit.setCreateTime(saved.getCreateTime()); audit.setHighRisk(rollbackFrom == null ? 0 : 1); audit.setRiskLevel(rollbackFrom == null ? "LOW" : "MEDIUM");
         if (audits.insert(audit) != 1) throw WorkflowException.invalidState("表单版本审计保存失败");
         cache.evictForm(formId);
         return saved;

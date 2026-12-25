@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.auth.mapper.SysTenantMapper">
+
+    <sql id="Base_Column_List">
+        tenant_id, tenant_code, tenant_name, contact_name, contact_phone, contact_email,
+        allowed_email_domains, domain, status, expire_time, user_limit, storage_limit,
+        storage_used, package_id, package_version, package_override, effective_menu_ids,
+        version, create_by, create_time, update_by, update_time, remark, deleted
+    </sql>
+
+    <select id="selectTenantPage" resultType="com.cloudflow.auth.domain.vo.SysTenantVO">
+        SELECT
+            t.tenant_id AS tenantId,
+            t.tenant_code AS tenantCode,
+            t.tenant_name AS tenantName,
+            t.contact_name AS contactName,
+            t.contact_phone AS contactPhone,
+            t.contact_email AS contactEmail,
+            t.allowed_email_domains AS allowedEmailDomains,
+            t.domain AS domain,
+            t.status AS status,
+            t.expire_time AS expireTime,
+            t.user_limit AS userLimit,
+            COALESCE(u.active_user_count, 0) AS activeUserCount,
+            t.storage_limit AS storageLimit,
+            t.storage_used AS storageUsed,
+            t.package_id AS packageId,
+            p.package_name AS packageName,
+            t.package_version AS packageVersion,
+            t.package_override AS packageOverride,
+            t.effective_menu_ids AS effectiveMenuIds,
+            t.version AS version,
+            t.create_by AS createBy,
+            t.create_time AS createTime,
+            t.remark AS remark
+        FROM sys_tenant t
+        LEFT JOIN sys_tenant_package p ON p.package_id = t.package_id AND p.deleted = 0
+        LEFT JOIN (
+            SELECT tenant_id, COUNT(*) AS active_user_count
+            FROM sys_user
+            WHERE deleted = 0
+            GROUP BY tenant_id
+        ) u ON u.tenant_id = t.tenant_id
+        WHERE t.deleted = 0
+        <if test="tenantCode != null and tenantCode != ''">
+            AND t.tenant_code LIKE CONCAT('%', #{tenantCode}, '%')
+        </if>
+        <if test="tenantName != null and tenantName != ''">
+            AND t.tenant_name LIKE CONCAT('%', #{tenantName}, '%')
+        </if>
+        <if test="contactName != null and contactName != ''">
+            AND t.contact_name LIKE CONCAT('%', #{contactName}, '%')
+        </if>
+        <if test="status != null and status != ''">
+            AND t.status = #{status}
+        </if>
+        ORDER BY t.create_time DESC, t.tenant_id DESC
+    </select>
+
+    <select id="selectTenantDetailVO" resultType="com.cloudflow.auth.domain.vo.SysTenantVO">
+        SELECT
+            t.tenant_id AS tenantId,
+            t.tenant_code AS tenantCode,
+            t.tenant_name AS tenantName,
+            t.contact_name AS contactName,
+            t.contact_phone AS contactPhone,
+            t.contact_email AS contactEmail,
+            t.allowed_email_domains AS allowedEmailDomains,
+            t.domain AS domain,
+            t.status AS status,
+            t.expire_time AS expireTime,
+            t.user_limit AS userLimit,
+            COALESCE((SELECT COUNT(*) FROM sys_user u WHERE u.tenant_id = t.tenant_id AND u.deleted = 0), 0) AS activeUserCount,
+            t.storage_limit AS storageLimit,
+            t.storage_used AS storageUsed,
+            t.package_id AS packageId,
+            p.package_name AS packageName,
+            t.package_version AS packageVersion,
+            t.package_override AS packageOverride,
+            t.effective_menu_ids AS effectiveMenuIds,
+            t.version AS version,
+            t.create_by AS createBy,
+            t.create_time AS createTime,
+            t.remark AS remark
+        FROM sys_tenant t
+        LEFT JOIN sys_tenant_package p ON p.package_id = t.package_id AND p.deleted = 0
+        WHERE t.tenant_id = #{tenantId} AND t.deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="countActiveUsersByTenantIds" resultType="java.util.HashMap">
+        SELECT tenant_id, COUNT(*) AS user_count
+        FROM sys_user
+        WHERE deleted = 0
+          AND tenant_id IN
+          <foreach collection="tenantIds" item="tenantId" open="(" separator="," close=")">
+              #{tenantId}
+          </foreach>
+        GROUP BY tenant_id
+    </select>
+
+</mapper>

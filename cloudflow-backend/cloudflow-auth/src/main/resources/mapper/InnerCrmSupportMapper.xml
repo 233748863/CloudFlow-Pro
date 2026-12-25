@@ -1,0 +1,354 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.auth.mapper.InnerCrmSupportMapper">
+
+    <sql id="FileColumns">
+        f.file_id AS fileId,
+        f.file_name AS fileName,
+        f.file_type AS fileType,
+        f.file_size AS fileSize,
+        f.file_path AS storagePath,
+        f.bucket AS storageBucket,
+        f.storage_type AS storageType,
+        f.object_key AS objectKey,
+        f.file_hash AS fileHash,
+        f.access_type AS accessType,
+        f.biz_type AS bizType,
+        f.biz_id AS bizId,
+        f.create_by AS uploaderId,
+        f.portal_owner_id AS portalOwnerId,
+        f.create_time AS createTime
+    </sql>
+
+    <select id="selectUserPermissions" resultType="java.lang.String">
+        SELECT DISTINCT menu.perms
+        FROM sys_user account
+        JOIN sys_tenant tenant_entry
+          ON tenant_entry.tenant_id = account.tenant_id
+          AND tenant_entry.deleted = 0
+          AND tenant_entry.status = '0'
+          AND (tenant_entry.expire_time IS NULL OR tenant_entry.expire_time &gt; CURRENT_TIMESTAMP)
+        JOIN sys_user_role membership
+          ON membership.tenant_id = account.tenant_id
+          AND membership.user_id = account.user_id
+        JOIN sys_role role_entry
+          ON role_entry.role_id = membership.role_id
+          AND role_entry.tenant_id = account.tenant_id
+          AND role_entry.deleted = 0
+          AND role_entry.status = '0'
+        JOIN sys_role_menu grant_entry
+          ON grant_entry.tenant_id = account.tenant_id
+          AND grant_entry.role_id = role_entry.role_id
+        JOIN sys_menu menu
+          ON menu.menu_id = grant_entry.menu_id
+          AND menu.status = '0'
+        WHERE account.tenant_id = #{tenantId}
+          AND account.user_id = #{userId}
+          AND account.deleted = 0
+          AND account.status = '0'
+          AND menu.perms IS NOT NULL
+          AND menu.perms != ''
+        ORDER BY menu.perms ASC
+    </select>
+
+    <select id="selectUserInfo" resultType="com.cloudflow.auth.domain.vo.crm.InnerCrmUserVO">
+        SELECT u.user_id AS userId,
+               u.user_name AS userName,
+               u.nick_name AS nickName,
+               u.email AS email,
+               u.dept_id AS deptId,
+               d.dept_name AS deptName,
+               u.status AS status
+        FROM sys_user u
+        LEFT JOIN sys_dept d
+          ON d.dept_id = u.dept_id
+          AND d.tenant_id = u.tenant_id
+          AND d.deleted = 0
+        WHERE u.tenant_id = #{tenantId}
+          AND u.user_id = #{userId}
+          AND u.deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectActiveUserIds" resultType="java.lang.Long">
+        SELECT u.user_id
+        FROM sys_user u
+        WHERE u.tenant_id = #{tenantId}
+          AND u.deleted = 0
+          AND u.status = '0'
+          AND u.user_id IN
+          <foreach collection="userIds" item="uid" open="(" separator="," close=")">
+              #{uid}
+          </foreach>
+        ORDER BY u.user_id ASC
+    </select>
+
+    <select id="selectActiveUserIdsByPermission" resultType="java.lang.Long">
+        SELECT DISTINCT account.user_id
+        FROM sys_user account
+        JOIN sys_tenant tenant_entry
+          ON tenant_entry.tenant_id = account.tenant_id
+          AND tenant_entry.deleted = 0
+          AND tenant_entry.status = '0'
+          AND (tenant_entry.expire_time IS NULL OR tenant_entry.expire_time &gt; CURRENT_TIMESTAMP)
+        JOIN sys_user_role membership
+          ON membership.tenant_id = account.tenant_id
+          AND membership.user_id = account.user_id
+        JOIN sys_role role_entry
+          ON role_entry.role_id = membership.role_id
+          AND role_entry.tenant_id = account.tenant_id
+          AND role_entry.deleted = 0
+          AND role_entry.status = '0'
+        JOIN sys_role_menu grant_entry
+          ON grant_entry.tenant_id = account.tenant_id
+          AND grant_entry.role_id = role_entry.role_id
+        JOIN sys_menu menu
+          ON menu.menu_id = grant_entry.menu_id
+          AND menu.status = '0'
+        WHERE account.tenant_id = #{tenantId}
+          AND account.deleted = 0
+          AND account.status = '0'
+          AND menu.perms = #{permCode}
+        ORDER BY account.user_id ASC
+    </select>
+
+    <select id="selectUserRoles" resultType="com.cloudflow.auth.domain.vo.crm.InnerCrmRoleVO">
+        SELECT r.role_id AS roleId,
+               r.role_key AS roleKey,
+               r.role_name AS roleName,
+               r.ds_type AS dataScope,
+               r.ds_scope AS dsScope
+        FROM sys_user_role ur
+        JOIN sys_role r
+          ON r.role_id = ur.role_id
+          AND r.tenant_id = ur.tenant_id
+          AND r.deleted = 0
+          AND r.status = '0'
+        WHERE ur.tenant_id = #{tenantId}
+          AND ur.user_id = #{userId}
+        ORDER BY r.role_sort ASC, r.role_id ASC
+    </select>
+
+    <select id="selectDeptById" resultType="com.cloudflow.auth.domain.vo.crm.InnerCrmDeptVO">
+        SELECT d.dept_id AS deptId,
+               d.parent_id AS parentId,
+               d.dept_name AS deptName,
+               d.ancestors AS ancestors,
+               d.leader_user_id AS leaderUserId,
+               COALESCE(NULLIF(u.nick_name, ''), u.user_name) AS leader,
+               d.status AS status
+        FROM sys_dept d
+        LEFT JOIN sys_user u
+          ON u.user_id = d.leader_user_id
+          AND u.tenant_id = d.tenant_id
+          AND u.deleted = 0
+        WHERE d.tenant_id = #{tenantId}
+          AND d.dept_id = #{deptId}
+          AND d.deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectDeptTree" resultType="com.cloudflow.auth.domain.vo.crm.InnerCrmDeptVO">
+        SELECT d.dept_id AS deptId,
+               d.parent_id AS parentId,
+               d.dept_name AS deptName,
+               d.ancestors AS ancestors,
+               d.leader_user_id AS leaderUserId,
+               COALESCE(NULLIF(u.nick_name, ''), u.user_name) AS leader,
+               d.status AS status
+        FROM sys_dept d
+        LEFT JOIN sys_user u
+          ON u.user_id = d.leader_user_id
+          AND u.tenant_id = d.tenant_id
+          AND u.deleted = 0
+        WHERE d.tenant_id = #{tenantId}
+          AND d.deleted = 0
+        ORDER BY d.order_num ASC, d.dept_id ASC
+    </select>
+
+    <select id="selectConfigValue" resultType="java.lang.String">
+        SELECT c.config_value
+        FROM sys_config c
+        WHERE c.config_key = #{configKey}
+          AND (
+              c.tenant_id = #{tenantId}
+              OR c.config_scope = '0'
+              OR c.tenant_id = 0
+          )
+        ORDER BY CASE WHEN c.tenant_id = #{tenantId} THEN 0 ELSE 1 END ASC,
+                 c.config_id ASC
+        LIMIT 1
+    </select>
+
+    <select id="selectDictItems" resultType="com.cloudflow.auth.domain.vo.crm.InnerCrmDictItemVO">
+        SELECT d.dict_value AS dictValue,
+               d.dict_label AS dictLabel
+        FROM sys_dict_data d
+        WHERE d.dict_type = #{dictType}
+          AND d.status = '0'
+          AND d.tenant_id IN (0, #{tenantId})
+        ORDER BY CASE WHEN d.tenant_id = #{tenantId} THEN 0 ELSE 1 END ASC,
+                 d.dict_sort ASC,
+                 d.dict_code ASC
+    </select>
+
+    <select id="selectPortalIdentity" resultType="com.cloudflow.auth.domain.vo.crm.InnerCrmPortalIdentityVO">
+        SELECT pu.portal_user_id AS portalUserId,
+               pu.tenant_id AS tenantId,
+               pu.customer_id AS customerId,
+               pu.ref_biz_id AS contactId,
+               pu.user_type AS userType,
+               pu.ref_biz_type AS refBizType,
+               pu.session_version AS sessionVersion,
+               pu.status AS status,
+               t.status AS tenantStatus,
+               CASE
+                   WHEN t.tenant_id IS NOT NULL
+                        AND t.deleted = 0
+                        AND t.status = '0'
+                        AND (t.expire_time IS NULL OR t.expire_time &gt; CURRENT_TIMESTAMP)
+                   THEN 1
+                   ELSE 0
+               END AS tenantActive
+        FROM sys_portal_user pu
+        LEFT JOIN sys_tenant t
+          ON t.tenant_id = pu.tenant_id
+          AND t.deleted = 0
+        WHERE pu.portal_user_id = #{portalUserId}
+          AND pu.deleted = 0
+        <if test="tenantId != null">
+          AND pu.tenant_id = #{tenantId}
+        </if>
+        LIMIT 1
+    </select>
+
+    <select id="countActiveTenant" resultType="java.lang.Integer">
+        SELECT COUNT(1)
+        FROM sys_tenant
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND status = '0'
+          AND (expire_time IS NULL OR expire_time &gt; CURRENT_TIMESTAMP)
+    </select>
+
+    <select id="selectFiles" resultType="com.cloudflow.auth.domain.vo.crm.InnerCrmFileVO">
+        SELECT <include refid="FileColumns"/>
+        FROM sys_file f
+        WHERE f.tenant_id = #{tenantId}
+          AND f.deleted = 0
+        <if test="bizType != null and bizType != ''">
+          AND f.biz_type = #{bizType}
+        </if>
+        <if test="bizId != null and bizId != ''">
+          AND f.biz_id = #{bizId}
+        </if>
+        <if test="fileIds != null and !fileIds.isEmpty()">
+          AND f.file_id IN
+          <foreach collection="fileIds" item="fid" open="(" separator="," close=")">
+              #{fid}
+          </foreach>
+        </if>
+        <if test="accessType != null and accessType != ''">
+          AND f.access_type = #{accessType}
+        </if>
+        <if test="createBy != null and createBy != ''">
+          AND f.create_by = #{createBy}
+        </if>
+        <if test="portalOwnerId != null">
+          AND f.portal_owner_id = #{portalOwnerId}
+        </if>
+        <if test="requireNoPortalOwner != null and requireNoPortalOwner">
+          AND f.portal_owner_id IS NULL
+        </if>
+        <if test="requirePortalOwner != null and requirePortalOwner">
+          AND f.portal_owner_id IS NOT NULL
+        </if>
+        ORDER BY f.file_id ASC
+    </select>
+
+    <select id="selectFileById" resultType="com.cloudflow.auth.domain.vo.crm.InnerCrmFileVO">
+        SELECT <include refid="FileColumns"/>
+        FROM sys_file f
+        WHERE f.tenant_id = #{tenantId}
+          AND f.file_id = #{fileId}
+          AND f.deleted = 0
+        LIMIT 1
+    </select>
+
+    <update id="bindFiles">
+        UPDATE sys_file
+        SET biz_type = #{bizType},
+            biz_id = #{bizId}
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND file_id IN
+          <foreach collection="fileIds" item="fid" open="(" separator="," close=")">
+              #{fid}
+          </foreach>
+        <choose>
+            <when test="expectedBizType != null and expectedBizType != ''">
+              AND biz_type = #{expectedBizType}
+            </when>
+            <otherwise>
+              AND (
+                  biz_type IS NULL
+                  OR biz_type = ''
+                  OR (biz_type = #{bizType} AND (biz_id IS NULL OR biz_id = '' OR biz_id = #{bizId}))
+              )
+            </otherwise>
+        </choose>
+        <if test="portalOwnerId != null">
+          AND portal_owner_id = #{portalOwnerId}
+        </if>
+        <if test="accessType != null and accessType != ''">
+          AND access_type = #{accessType}
+        </if>
+    </update>
+
+    <insert id="insertPrivateFile"
+            parameterType="com.cloudflow.auth.domain.dto.crm.InnerCrmPrivateFileInsertParam"
+            useGeneratedKeys="true"
+            keyProperty="fileId"
+            keyColumn="file_id">
+        INSERT INTO sys_file (
+            tenant_id,
+            file_name,
+            file_path,
+            url,
+            storage_type,
+            file_size,
+            file_type,
+            create_by,
+            create_time,
+            deleted,
+            remark,
+            file_hash,
+            bucket,
+            object_key,
+            access_type,
+            biz_type,
+            biz_id,
+            ref_count
+        ) VALUES (
+            #{tenantId},
+            #{fileName},
+            #{storagePath},
+            #{url},
+            #{storageType},
+            #{fileSize},
+            #{fileType},
+            #{createBy},
+            #{createTime},
+            #{deleted},
+            #{remark},
+            #{fileHash},
+            #{storageBucket},
+            #{objectKey},
+            #{accessType},
+            #{bizType},
+            #{bizId},
+            #{refCount}
+        )
+    </insert>
+
+</mapper>

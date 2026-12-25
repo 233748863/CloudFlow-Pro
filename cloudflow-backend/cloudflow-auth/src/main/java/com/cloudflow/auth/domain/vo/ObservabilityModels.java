@@ -1,8 +1,6 @@
 package com.cloudflow.auth.domain.vo;
 
 import com.cloudflow.common.core.domain.PageResult;
-import com.cloudflow.common.log.domain.SysApiErrorLog;
-import com.cloudflow.common.log.domain.SysLogEntity;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.Data;
 import java.math.BigDecimal;
@@ -12,7 +10,8 @@ public final class ObservabilityModels {
     private ObservabilityModels() {
     }
 
-    public record TraceBundle(String traceId, PageResult<SysLogEntity> operations, PageResult<SysApiErrorLog> errors,
+    public record TraceBundle(String traceId, PageResult<SysOperationLogVO> operations,
+                              PageResult<SysApiErrorLogVO> errors,
                               PageResult<FrontendEntry> frontend) {
     }
 

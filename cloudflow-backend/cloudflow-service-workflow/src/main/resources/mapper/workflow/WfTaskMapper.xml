@@ -7,15 +7,36 @@
         <id column="task_id" property="taskId"/>
         <result column="lock_version" property="version"/>
     </resultMap>
+
+    <sql id="Base_Column_List">
+        task_id, tenant_id, instance_id, node_key, node_name, assignee, assignee_name,
+        proxy_user_id, agent_setting_id, execution_context, disabled_from_user_id,
+        disabled_from_user_name, disabled_release_version, disabled_release_event_id,
+        candidate_roles, task_type, task_kind, parent_task_id, countersign_group_id,
+        status, lock_version, priority, is_timeout, create_time, due_time, next_check_time
+    </sql>
+
     <select id="selectForUpdate" resultMap="TaskResult">
-        SELECT * FROM wf_task WHERE tenant_id = #{tenantId} AND task_id = #{taskId} FOR UPDATE
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_task
+        WHERE tenant_id = #{tenantId} AND task_id = #{taskId}
+        FOR UPDATE
     </select>
+
     <select id="selectInstanceForUpdate" resultMap="TaskResult" useCache="false" flushCache="true">
-        SELECT * FROM wf_task WHERE tenant_id = #{tenantId} AND instance_id = #{instanceId} FOR UPDATE
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_task
+        WHERE tenant_id = #{tenantId} AND instance_id = #{instanceId}
+        FOR UPDATE
     </select>
+
     <select id="selectSignMembersForUpdate" resultMap="TaskResult" useCache="false" flushCache="true">
-        SELECT * FROM wf_task WHERE tenant_id = #{tenantId} AND instance_id = #{instanceId}
-          AND candidate_roles = #{reference} FOR UPDATE
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_task
+        WHERE tenant_id = #{tenantId}
+          AND instance_id = #{instanceId}
+          AND (countersign_group_id = #{reference} OR candidate_roles = #{reference})
+        FOR UPDATE
     </select>
 
     <select id="selectBatchByIds" resultType="com.cloudflow.workflow.domain.vo.TaskDetailVO">
@@ -48,4 +69,419 @@
         ORDER BY t.create_time DESC
     </select>
 
+    <select id="selectByInstanceAndStatus" resultMap="TaskResult">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_task
+        WHERE instance_id = #{instanceId}
+        <if test="tenantId != null">
+            AND tenant_id = #{tenantId}
+        </if>
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+        ORDER BY create_time ASC
+    </select>
+
+    <select id="selectByInstanceNodeAndStatus" resultMap="TaskResult">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_task
+        WHERE instance_id = #{instanceId}
+          AND node_key = #{nodeKey}
+        <if test="tenantId != null">
+            AND tenant_id = #{tenantId}
+        </if>
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+        ORDER BY create_time ASC
+    </select>
+
+    <select id="selectByParentTaskId" resultMap="TaskResult">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_task
+        WHERE parent_task_id = #{parentTaskId}
+        <if test="tenantId != null">
+            AND tenant_id = #{tenantId}
+        </if>
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+        ORDER BY create_time ASC
+    </select>
+
+    <select id="selectByCountersignGroup" resultMap="TaskResult">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_task
+        WHERE countersign_group_id = #{countersignGroupId}
+        <if test="tenantId != null">
+            AND tenant_id = #{tenantId}
+        </if>
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+        ORDER BY create_time ASC
+    </select>
+
+    <select id="selectDueSlaTasks" resultMap="TaskResult">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_task
+        WHERE tenant_id = #{tenantId}
+          AND status = 'TODO'
+          AND next_check_time IS NOT NULL
+          AND next_check_time <![CDATA[<=]]> #{now}
+        ORDER BY next_check_time ASC
+        LIMIT #{limit}
+    </select>
+
+    <update id="updateSlaCheckTime">
+        UPDATE wf_task
+        SET due_time = COALESCE(#{dueTime}, due_time),
+            next_check_time = #{nextCheckTime}
+        WHERE task_id = #{taskId}
+          AND status = 'TODO'
+    </update>
+
+    <update id="clearSlaCheckTime">
+        UPDATE wf_task
+        SET next_check_time = NULL
+        WHERE task_id = #{taskId}
+    </update>
+
+    <update id="cancelTasksByInstance">
+        UPDATE wf_task
+        SET status = 'CANCELLED',
+            next_check_time = NULL
+        WHERE instance_id = #{instanceId}
+          AND status = 'TODO'
+        <if test="tenantId != null">
+            AND tenant_id = #{tenantId}
+        </if>
+        <if test="excludeTaskId != null and excludeTaskId != ''">
+            AND task_id != #{excludeTaskId}
+        </if>
+    </update>
+
+    <select id="countTodoByAssignee" resultType="java.lang.Integer">
+        SELECT COUNT(1)
+        FROM wf_task
+        WHERE tenant_id = #{tenantId}
+          AND status = 'TODO'
+          AND (assignee = #{assignee} OR proxy_user_id = #{assignee})
+    </select>
+
+    <select id="countByInstanceAndStatus" resultType="java.lang.Integer">
+        SELECT COUNT(1)
+        FROM wf_task
+        WHERE instance_id = #{instanceId}
+        <if test="tenantId != null">
+            AND tenant_id = #{tenantId}
+        </if>
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+    </select>
+
+    <select id="selectTodoByAssignee" resultMap="TaskResult">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_task
+        WHERE status = 'TODO'
+          AND assignee = #{assignee}
+        <if test="tenantId != null">
+            AND tenant_id = #{tenantId}
+        </if>
+        ORDER BY create_time DESC
+    </select>
+
+    <select id="selectTodoByProxyUser" resultMap="TaskResult">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_task
+        WHERE status = 'TODO'
+          AND proxy_user_id = #{proxyUserId}
+        <if test="tenantId != null">
+            AND tenant_id = #{tenantId}
+        </if>
+        ORDER BY create_time DESC
+    </select>
+
+    <select id="selectTodoByAgentSettingId" resultMap="TaskResult">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_task
+        WHERE status = 'TODO'
+          AND agent_setting_id = #{agentSettingId}
+        <if test="tenantId != null">
+            AND tenant_id = #{tenantId}
+        </if>
+        ORDER BY create_time DESC
+    </select>
+
+    <select id="selectTodoByInstanceIds" resultMap="TaskResult">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_task
+        WHERE status = 'TODO'
+        <if test="tenantId != null">
+            AND tenant_id = #{tenantId}
+        </if>
+        <if test="instanceIds != null and instanceIds.size() > 0">
+            AND instance_id IN
+            <foreach collection="instanceIds" item="id" open="(" separator="," close=")">
+                #{id}
+            </foreach>
+        </if>
+        ORDER BY create_time ASC
+    </select>
+
+    <select id="selectByDisabledFromUser" resultMap="TaskResult">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_task
+        WHERE tenant_id = #{tenantId}
+          AND status = 'TODO'
+          AND disabled_from_user_id = #{disabledFromUserId}
+        ORDER BY create_time ASC
+    </select>
+
+    <select id="selectUnclaimedTodoByRoleTokens" resultMap="TaskResult">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_task
+        WHERE tenant_id = #{tenantId}
+          AND status = #{status}
+          AND assignee IS NULL
+          AND candidate_roles IS NOT NULL
+          AND candidate_roles != ''
+        ORDER BY create_time ASC
+    </select>
+
+    <select id="countByInstanceAndAssignee" resultType="java.lang.Integer">
+        SELECT COUNT(1)
+        FROM wf_task
+        WHERE instance_id = #{instanceId}
+          AND assignee = #{assignee}
+        <if test="tenantId != null">
+          AND tenant_id = #{tenantId}
+        </if>
+    </select>
+
+    <select id="selectTodoByInstanceAndProxy" resultMap="TaskResult">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_task
+        WHERE instance_id = #{instanceId}
+          AND proxy_user_id = #{proxyUserId}
+          AND status = 'TODO'
+        <if test="tenantId != null">
+          AND tenant_id = #{tenantId}
+        </if>
+    </select>
+
+    <update id="updateBindingByVersion">
+        UPDATE wf_task
+        SET proxy_user_id = #{proxyUserId},
+            agent_setting_id = #{agentSettingId},
+            lock_version = #{expectedVersion} + 1
+        WHERE tenant_id = #{tenantId}
+          AND task_id = #{taskId}
+          AND status = #{status}
+          AND lock_version = #{expectedVersion}
+    </update>
+
+    <update id="bumpVersionIfTodo">
+        UPDATE wf_task
+        SET lock_version = #{expectedVersion} + 1
+        WHERE tenant_id = #{tenantId}
+          AND task_id = #{taskId}
+          AND status = 'TODO'
+          AND lock_version = #{expectedVersion}
+    </update>
+
+    <select id="selectTodoPageByAssignee" resultMap="TaskResult">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_task
+        WHERE tenant_id = #{tenantId}
+          AND assignee = #{assignee}
+          AND status = 'TODO'
+        ORDER BY create_time DESC, task_id ASC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="selectByInstanceCandidateStatus" resultMap="TaskResult">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_task
+        WHERE tenant_id = #{tenantId}
+          AND instance_id = #{instanceId}
+          AND candidate_roles = #{candidateRoles}
+          AND status = #{status}
+        ORDER BY create_time ASC
+    </select>
+
+    <select id="selectByCandidateRoles" resultMap="TaskResult">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_task
+        WHERE candidate_roles = #{candidateRoles}
+        ORDER BY create_time ASC
+    </select>
+
+    <delete id="deleteByInstance">
+        DELETE FROM wf_task
+        WHERE tenant_id = #{tenantId}
+          AND instance_id = #{instanceId}
+    </delete>
+
+    <select id="selectTodoForOffboard" resultMap="TaskResult">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_task
+        WHERE tenant_id = #{tenantId}
+          AND status = 'TODO'
+          AND (assignee = #{userId} OR disabled_from_user_id = #{userId})
+        ORDER BY task_id ASC
+    </select>
+
+    <update id="transferOffboardTask">
+        UPDATE wf_task
+        SET assignee = #{successorUserId},
+            assignee_name = #{successorName},
+            task_type = #{taskType},
+            lock_version = #{nextVersion},
+            disabled_from_user_id = NULL,
+            disabled_from_user_name = NULL,
+            disabled_release_version = NULL,
+            disabled_release_event_id = NULL
+        WHERE tenant_id = #{tenantId}
+          AND task_id = #{taskId}
+          AND status = 'TODO'
+          <choose>
+              <when test="expectedVersion != null">
+                  AND lock_version = #{expectedVersion}
+              </when>
+              <otherwise>
+                  AND lock_version IS NULL
+              </otherwise>
+          </choose>
+          <choose>
+              <when test="directlyAssigned">
+                  AND assignee = #{fromUserId}
+              </when>
+              <otherwise>
+                  AND assignee IS NULL
+                  AND disabled_from_user_id = #{fromUserId}
+                  AND disabled_release_version = #{expectedVersion}
+                  AND disabled_release_event_id = #{disabledReleaseEventId}
+              </otherwise>
+          </choose>
+    </update>
+
+
+    <select id="countTodoByAssigneeSince" resultType="java.lang.Long">
+        SELECT COUNT(1)
+        FROM wf_task
+        WHERE assignee = #{assignee}
+          AND status = 'TODO'
+        <if test="tenantId != null">
+          AND tenant_id = #{tenantId}
+        </if>
+        <if test="since != null">
+          AND create_time <![CDATA[>=]]> #{since}
+        </if>
+    </select>
+
+    <select id="countTimeoutTodoByAssignee" resultType="java.lang.Long">
+        SELECT COUNT(1)
+        FROM wf_task
+        WHERE assignee = #{assignee}
+          AND status = 'TODO'
+          AND is_timeout = 1
+        <if test="tenantId != null">
+          AND tenant_id = #{tenantId}
+        </if>
+    </select>
+
+    <select id="selectAllTodoByTenant" resultType="com.cloudflow.workflow.domain.WfTask">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_task
+        WHERE status = 'TODO'
+        <if test="tenantId != null">
+          AND tenant_id = #{tenantId}
+        </if>
+    </select>
+
+    <select id="selectTodoTasksPage" resultType="com.cloudflow.workflow.domain.WfTask">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_task
+        WHERE status = 'TODO'
+          AND (
+              assignee = #{assignee}
+              <if test="receivedTaskIds != null and receivedTaskIds.size() > 0">
+                  OR task_id IN
+                  <foreach collection="receivedTaskIds" item="tid" open="(" separator="," close=")">
+                      #{tid}
+                  </foreach>
+              </if>
+          )
+        <if test="tenantId != null">
+          AND tenant_id = #{tenantId}
+        </if>
+        <if test="instanceIds != null and instanceIds.size() > 0">
+          AND instance_id IN
+          <foreach collection="instanceIds" item="iid" open="(" separator="," close=")">
+              #{iid}
+          </foreach>
+        </if>
+        <if test="startTimeFrom != null">
+          AND create_time <![CDATA[>=]]> #{startTimeFrom}
+        </if>
+        <if test="startTimeTo != null">
+          AND create_time <![CDATA[<=]]> #{startTimeTo}
+        </if>
+        ORDER BY create_time DESC
+    </select>
+
+    <select id="selectByInstanceForCancel" resultType="com.cloudflow.workflow.domain.WfTask">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_task
+        WHERE instance_id = #{instanceId}
+        <if test="candidateRoles != null">
+          AND candidate_roles = #{candidateRoles}
+        </if>
+        <if test="excludeTaskId != null">
+          AND task_id != #{excludeTaskId}
+        </if>
+    </select>
+
+    <select id="countByInstanceNodeAssignee" resultType="java.lang.Long">
+        SELECT COUNT(1)
+        FROM wf_task
+        WHERE instance_id = #{instanceId}
+          AND node_key = #{nodeKey}
+          AND assignee = #{assignee}
+    </select>
+
+    <select id="selectTodoByInstanceNodeAssignee" resultType="com.cloudflow.workflow.domain.WfTask">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_task
+        WHERE instance_id = #{instanceId}
+          AND node_key = #{nodeKey}
+          AND assignee = #{assignee}
+          AND status = 'TODO'
+    </select>
+
+    <select id="selectTodoByInstanceAndActor" resultType="com.cloudflow.workflow.domain.WfTask">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_task
+        WHERE tenant_id = #{tenantId}
+          AND instance_id = #{instanceId}
+          AND status = 'TODO'
+          AND (assignee = #{userId} OR proxy_user_id = #{userId})
+    </select>
+
+    <update id="releaseDisabledUserTask">
+        UPDATE wf_task
+        SET disabled_from_user_id = #{userId},
+            disabled_from_user_name = #{assigneeName},
+            disabled_release_version = #{nextVersion},
+            disabled_release_event_id = #{sourceEventId},
+            assignee = NULL,
+            assignee_name = NULL,
+            lock_version = #{nextVersion}
+        WHERE tenant_id = #{tenantId}
+          AND task_id = #{taskId}
+          AND assignee = #{userId}
+          AND status = 'TODO'
+    </update>
 </mapper>

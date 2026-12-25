@@ -1,19 +1,27 @@
 package com.cloudflow.workflow.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.cloudflow.common.core.context.UserContext;
-import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.common.core.domain.R;
+import com.cloudflow.common.idempotent.annotation.RepeatSubmit;
 import com.cloudflow.workflow.domain.WfProcessCopy;
 import com.cloudflow.workflow.domain.dto.BatchCopyReadRequest;
+import com.cloudflow.workflow.domain.dto.WorkflowFilterPageQuery;
+import com.cloudflow.workflow.domain.vo.ProcessCopyVO;
 import com.cloudflow.workflow.service.IProcessCopyService;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
-import cn.dev33.satoken.annotation.SaCheckPermission;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 流程抄送控制器
- * 提供"抄送我的"列表查询、已读标记、未读数量等接口
+ * 流程抄送控制器。
  */
 @RestController
 @RequestMapping("/copy")
@@ -22,20 +30,15 @@ public class ProcessCopyController {
 
     private final IProcessCopyService processCopyService;
 
-    /**
-     * 查询"抄送我的"列表（分页）
-     * 支持筛选参数：keyword（标题搜索）、isRead（0-未读/1-已读）、processDefKey（流程类型）
-     */
     @GetMapping("/list")
     @SaCheckPermission("workflow:copy:list")
-    public R<PageResult<WfProcessCopy>> getMyCopyList(@ModelAttribute PageQuery pageQuery) {
+    public R<PageResult<ProcessCopyVO>> getMyCopyList(@ModelAttribute WorkflowFilterPageQuery pageQuery) {
         Long userId = UserContext.getUserId();
-        return R.ok(processCopyService.getMyCopyList(userId, pageQuery));
+        PageResult<WfProcessCopy> page = processCopyService.getMyCopyList(userId, pageQuery);
+        List<ProcessCopyVO> items = page.getItems().stream().map(ProcessCopyVO::from).toList();
+        return R.ok(PageResult.of(items, page.getTotal(), page.getPageNum(), page.getPageSize()));
     }
 
-    /**
-     * 获取未读抄送数量
-     */
     @GetMapping("/unread-count")
     @SaCheckPermission("workflow:copy:list")
     public R<Integer> getUnreadCount() {
@@ -43,23 +46,19 @@ public class ProcessCopyController {
         return R.ok(processCopyService.getUnreadCount(userId));
     }
 
-    /**
-     * 标记单条抄送记录为已读
-     */
+    @RepeatSubmit.Disabled
     @PostMapping("/read/{copyId}")
     @SaCheckPermission("workflow:copy:read")
-    public R<?> markAsRead(@PathVariable("copyId") Long copyId) {
+    public R<Void> markAsRead(@PathVariable("copyId") Long copyId) {
         Long userId = UserContext.getUserId();
         processCopyService.markAsRead(copyId, userId);
         return R.ok();
     }
 
-    /**
-     * 批量标记为已读
-     */
+    @RepeatSubmit.Disabled
     @PostMapping("/batch-read")
     @SaCheckPermission("workflow:copy:read")
-    public R<?> batchMarkAsRead(@RequestBody BatchCopyReadRequest dto) {
+    public R<Void> batchMarkAsRead(@RequestBody BatchCopyReadRequest dto) {
         Long userId = UserContext.getUserId();
         processCopyService.batchMarkAsRead(dto.getCopyIds(), userId);
         return R.ok();

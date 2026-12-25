@@ -4,8 +4,43 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.auth.mapper.SysCodegenTableMapper">
 
+    <sql id="Base_Column_List">
+        table_id, tenant_id, table_name, table_comment, module_name,
+        business_name, class_name, function_name, package_name, author,
+        tpl_category, parent_menu_id, sub_table_name, sub_table_fk,
+        tree_parent_code, tree_name_code, tenant_field_flag, logic_delete_flag,
+        version_field_flag, remark, deleted, version,
+        create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectTablePage" resultType="com.cloudflow.auth.domain.SysCodegenTable">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_codegen_table
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          <if test="tableName != null and tableName != ''">
+              AND table_name LIKE CONCAT('%', #{tableName}, '%')
+          </if>
+          <if test="functionName != null and functionName != ''">
+              AND function_name LIKE CONCAT('%', #{functionName}, '%')
+          </if>
+          <if test="moduleName != null and moduleName != ''">
+              AND module_name = #{moduleName}
+          </if>
+        ORDER BY table_id DESC
+    </select>
+
+    <select id="selectOwnedById" resultType="com.cloudflow.auth.domain.SysCodegenTable">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_codegen_table
+        WHERE table_id = #{tableId}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+    </select>
+
     <select id="selectIncludingDeleted" resultType="com.cloudflow.auth.domain.SysCodegenTable">
-        SELECT * FROM sys_codegen_table
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_codegen_table
         WHERE tenant_id = #{tenantId} AND table_name = #{tableName}
     </select>
 

@@ -1,26 +1,29 @@
 package com.cloudflow.auth.service;
 
+import com.cloudflow.auth.domain.SysDept;
 import com.cloudflow.auth.domain.SysTenant;
 import com.cloudflow.auth.domain.SysUser;
 import com.cloudflow.auth.domain.dto.UserInfo;
-import com.cloudflow.auth.domain.vo.DynamicMapVO;
+import com.cloudflow.auth.domain.vo.LoginTokenVO;
 import com.cloudflow.auth.mapper.SysDeptMapper;
 import com.cloudflow.auth.mapper.SysUserMapper;
 import com.cloudflow.common.core.context.UserDataScopeSnapshot;
 import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.core.exception.ErrorCodeConstants;
 import com.cloudflow.common.core.exception.ServiceException;
+import com.cloudflow.common.core.security.LoginSessionPrincipal;
 import com.cloudflow.common.core.utils.IpUtils;
 import com.cloudflow.common.security.cookie.AuthCookieSupport;
 import com.cloudflow.common.security.core.TokenService;
 import com.cloudflow.common.tenant.TenantBroker;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import java.time.LocalDateTime;
-import java.util.HashMap;
-import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 
 @Service
 @RequiredArgsConstructor
@@ -37,7 +40,7 @@ public class LoginCompletionService {
     private final TokenService tokenService;
     private final ILegalAgreementService legalAgreementService;
 
-    public R<DynamicMapVO> completeLogin(
+    public R<LoginTokenVO> completeLogin(
             SysUser user,
             SysTenant tenant,
             String legalReleaseCode,
@@ -48,14 +51,15 @@ public class LoginCompletionService {
         return completeLogin(user, tenant, legalReleaseCode, request, response, startAt, false);
     }
 
-    public R<DynamicMapVO> completeDetachedLogin(SysUser user, SysTenant tenant, String legalReleaseCode,
+    public R<LoginTokenVO> completeDetachedLogin(SysUser user, SysTenant tenant, String legalReleaseCode,
             HttpServletRequest request, long startAt) {
         return completeLogin(user, tenant, legalReleaseCode, request, null, startAt, true);
     }
 
-    private R<DynamicMapVO> completeLogin(SysUser user, SysTenant tenant, String legalReleaseCode,
+    private R<LoginTokenVO> completeLogin(SysUser user, SysTenant tenant, String legalReleaseCode,
             HttpServletRequest request, HttpServletResponse response, long startAt, boolean detached) {
-        UserInfo userInfo = TenantBroker.applyAs(tenant.getTenantId(), tenantId -> sysUserService.findUserInfo(user.getUserName(), tenantId));
+        UserInfo userInfo = TenantBroker.applyAs(tenant.getTenantId(),
+                tenantId -> sysUserService.findUserInfo(user.getUserName(), tenantId));
         if (userInfo == null) {
             loginLogService.recordLoginFailure(
                     user.getUserName(),
@@ -69,7 +73,8 @@ public class LoginCompletionService {
 
         String loginIp = IpUtils.getIpAddr(request);
         LocalDateTime loginTime = LocalDateTime.now();
-        if (user.getVersion() == null || sysUserMapper.recordLogin(user.getUserId(), user.getTenantId(), user.getVersion(), loginIp, loginTime) != 1) {
+        if (user.getVersion() == null || sysUserMapper.recordLogin(
+                user.getUserId(), user.getTenantId(), user.getVersion(), loginIp, loginTime) != 1) {
             throw new ServiceException("账号或组织信息已变化，请重新登录", ErrorCodeConstants.UNAUTHORIZED);
         }
         UserLoginHistoryService.LoginRiskContext loginRiskContext = userLoginHistoryService.recordLogin(user, loginIp, loginTime);
@@ -78,33 +83,40 @@ public class LoginCompletionService {
         loginRiskNoticeService.notifyIfLocationChanged(user, loginRiskContext);
         loginLockService.clearFailures(user.getUserName(), tenant.getTenantId());
 
-        Map<String, Object> loginUser = new HashMap<>();
-        loginUser.put("userId", user.getUserId());
-        loginUser.put("ownerTenantId", user.getTenantId());
-        loginUser.put("userVersion", user.getVersion());
-        loginUser.put("username", user.getUserName());
-        loginUser.put("nickName", user.getNickName());
-        loginUser.put("deptId", user.getDeptId());
+        String deptName = null;
         if (user.getDeptId() != null) {
-            com.cloudflow.auth.domain.SysDept dept = sysDeptMapper.selectById(user.getDeptId());
-            loginUser.put("deptName", dept != null ? dept.getDeptName() : null);
+            SysDept dept = sysDeptMapper.selectById(user.getDeptId());
+            deptName = dept != null ? dept.getDeptName() : null;
         }
-        loginUser.put("tenantId", user.getTenantId());
-        loginUser.put("tenantCode", tenant.getTenantCode());
-        loginUser.put("tenantName", tenant.getTenantName());
-        loginUser.put("avatar", user.getAvatar());
-        loginUser.put("roles", userInfo.getRoles());
-        loginUser.put("permissions", userInfo.getPermissions());
         boolean forcePasswordChange = forcePasswordChangeService.isRequired(user);
-        loginUser.put("forcePasswordChange", forcePasswordChange);
-
         UserDataScopeSnapshot dataScopeSnapshot = userDataScopeService.refresh(user.getUserId());
-        if (dataScopeSnapshot != null) {
-            loginUser.put("dsType", dataScopeSnapshot.getDsType());
-            loginUser.put("dsDeptIds", dataScopeSnapshot.getDsDeptIds());
-        }
 
-        String token = detached ? tokenService.createDetachedToken(loginUser) : tokenService.createToken(loginUser);
+        LoginSessionPrincipal principal = LoginSessionPrincipal.builder()
+                .userId(user.getUserId())
+                .tenantId(user.getTenantId())
+                .ownerTenantId(user.getTenantId())
+                .tenantCode(tenant.getTenantCode())
+                .tenantName(tenant.getTenantName())
+                .deptId(user.getDeptId())
+                .deptName(deptName)
+                .username(user.getUserName())
+                .nickName(user.getNickName())
+                .avatar(user.getAvatar())
+                .email(user.getEmail())
+                .phonenumber(user.getPhonenumber())
+                .sex(user.getSex())
+                .status(user.getStatus())
+                .userVersion(user.getVersion().longValue())
+                .forcePasswordChange(forcePasswordChange)
+                .roleKeys(userInfo.getRoles() == null ? new LinkedHashSet<>() : new LinkedHashSet<>(userInfo.getRoles()))
+                .permissions(userInfo.getPermissions() == null ? new LinkedHashSet<>() : new LinkedHashSet<>(userInfo.getPermissions()))
+                .dataScope(dataScopeSnapshot != null ? dataScopeSnapshot.getDsType() : null)
+                .dsDeptIds(dataScopeSnapshot != null && dataScopeSnapshot.getDsDeptIds() != null
+                        ? new ArrayList<>(dataScopeSnapshot.getDsDeptIds()) : new ArrayList<>())
+                .ipaddr(loginIp)
+                .build();
+
+        String token = detached ? tokenService.createDetachedToken(principal) : tokenService.createToken(principal);
         try {
             loginLogService.recordLoginSuccess(
                     user.getUserName(),
@@ -112,15 +124,21 @@ public class LoginCompletionService {
                     request,
                     System.currentTimeMillis() - startAt
             );
-            if (!detached) AuthCookieSupport.addAuthCookies(request, response, token, tokenService.getExpirationSeconds());
+            if (!detached) {
+                AuthCookieSupport.addAuthCookies(request, response, token, tokenService.getExpirationSeconds());
+            }
             legalAgreementService.recordConsent(user, legalReleaseCode, request, "LOGIN");
 
-            Map<String, Object> result = new HashMap<>();
-            result.put("token", token);
-            result.put("forcePasswordChange", forcePasswordChange);
-            return R.ok(DynamicMapVO.from(result));
+            LoginTokenVO result = LoginTokenVO.builder()
+                    .token(token)
+                    .forcePasswordChange(forcePasswordChange)
+                    .requiresTotp(false)
+                    .build();
+            return R.ok(result);
         } catch (RuntimeException failure) {
-            if (detached) tokenService.deleteToken(token);
+            if (detached) {
+                tokenService.deleteToken(token);
+            }
             throw failure;
         }
     }

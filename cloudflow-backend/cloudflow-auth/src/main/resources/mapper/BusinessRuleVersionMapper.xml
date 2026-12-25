@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.auth.mapper.BusinessRuleVersionMapper">
+
+    <sql id="Base_Column_List">
+        id, tenant_id, rule_id, rule_code, version_no, threshold_value, effect, enabled,
+        priority, remark, status, snapshot_json, publisher_name, published_time,
+        create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectVersionPage" resultType="com.cloudflow.auth.domain.BusinessRuleVersion">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_business_rule_version
+        <where>
+            <if test="ruleId != null">
+                AND rule_id = #{ruleId}
+            </if>
+            <if test="ruleCode != null and ruleCode != ''">
+                AND rule_code LIKE CONCAT('%', #{ruleCode}, '%')
+            </if>
+            <if test="status != null and status != ''">
+                AND status = #{status}
+            </if>
+        </where>
+        ORDER BY version_no DESC, id DESC
+    </select>
+
+    <select id="selectMaxVersionNo" resultType="java.lang.Integer">
+        SELECT MAX(version_no)
+        FROM sys_business_rule_version
+        WHERE rule_id = #{ruleId}
+    </select>
+
+    <select id="selectPublishedByRule" resultType="com.cloudflow.auth.domain.BusinessRuleVersion">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_business_rule_version
+        WHERE tenant_id = #{tenantId}
+          AND rule_id = #{ruleId}
+          AND status = 'PUBLISHED'
+        ORDER BY version_no DESC, id DESC
+    </select>
+
+    <update id="archiveOtherPublished">
+        UPDATE sys_business_rule_version
+        SET status = 'ARCHIVED',
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE rule_id = #{ruleId}
+          AND status = 'PUBLISHED'
+          AND id != #{keepVersionId}
+    </update>
+
+</mapper>

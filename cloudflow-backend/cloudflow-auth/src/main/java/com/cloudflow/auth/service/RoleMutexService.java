@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.auth.domain.SysRole;
 import com.cloudflow.auth.domain.SysRoleMutex;
 import com.cloudflow.auth.domain.dto.RoleMutexRequest;
+import com.cloudflow.auth.domain.vo.SysRoleMutexVO;
 import com.cloudflow.auth.mapper.SysRoleMapper;
 import com.cloudflow.auth.mapper.SysRoleMutexMapper;
 import com.cloudflow.common.audit.annotation.Audit;
@@ -27,6 +28,10 @@ public class RoleMutexService {
 
     private final SysRoleMutexMapper roleMutexMapper;
     private final SysRoleMapper roleMapper;
+
+    public List<SysRoleMutexVO> listRuleVOs() {
+        return roleMutexMapper.selectMutexRuleList(UserContext.getTenantId());
+    }
 
     public List<SysRoleMutex> listRules() {
         LambdaQueryWrapper<SysRoleMutex> wrapper = new LambdaQueryWrapper<SysRoleMutex>()
@@ -90,13 +95,7 @@ public class RoleMutexService {
         if (ids.isEmpty()) {
             return;
         }
-        LambdaQueryWrapper<SysRoleMutex> wrapper = new LambdaQueryWrapper<SysRoleMutex>()
-                .and(query -> query.in(SysRoleMutex::getRoleId1, ids).or().in(SysRoleMutex::getRoleId2, ids));
-        Long tenantId = UserContext.getTenantId();
-        if (tenantId != null) {
-            wrapper.eq(SysRoleMutex::getTenantId, tenantId);
-        }
-        roleMutexMapper.delete(wrapper);
+        roleMutexMapper.deleteByRoleIds(ids, UserContext.getTenantId());
     }
 
     public void assertNoConflict(Long[] roleIds, Long tenantId) {

@@ -92,4 +92,54 @@
         </if>
     </select>
 
+    <update id="updateStatusByTask">
+        UPDATE wf_task_monitor
+        SET status = #{status},
+            action = #{action},
+            update_time = #{updateTime}
+            <if test="clearCompleteTime">
+                , complete_time = NULL
+            </if>
+            <if test="!clearCompleteTime and completeTime != null">
+                , complete_time = #{completeTime}
+            </if>
+        WHERE tenant_id = #{tenantId}
+          AND task_id = #{taskId}
+    </update>
+
+    <update id="cancelOpenByInstance">
+        UPDATE wf_task_monitor
+        SET status = 'CANCELLED',
+            complete_time = #{finishedAt},
+            action = #{action},
+            update_time = #{finishedAt}
+        WHERE tenant_id = #{tenantId}
+          AND instance_id = #{instanceId}
+          AND status IN ('PENDING', 'SUSPENDED', 'DELEGATED')
+    </update>
+
+    <update id="reassignByVersion">
+        UPDATE wf_task_monitor
+        SET assignee_id = #{assigneeId},
+            assignee_name = #{assigneeName},
+            action = #{action},
+            update_time = #{updateTime},
+            version = #{expectedVersion} + 1
+        WHERE tenant_id = #{tenantId}
+          AND id = #{id}
+          AND version = #{expectedVersion}
+    </update>
+
+
+    <update id="releaseDisabledTaskMonitor">
+        UPDATE wf_task_monitor
+        SET assignee_id = NULL,
+            assignee_name = NULL,
+            action = 'DISABLE',
+            update_time = #{now},
+            version = #{nextVersion}
+        WHERE tenant_id = #{tenantId}
+          AND id = #{id}
+          AND version = #{expectedVersion}
+    </update>
 </mapper>

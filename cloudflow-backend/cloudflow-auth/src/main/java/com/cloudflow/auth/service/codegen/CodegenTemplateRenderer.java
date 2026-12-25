@@ -3,37 +3,36 @@ package com.cloudflow.auth.service.codegen;
 import com.cloudflow.auth.domain.SysCodegenColumn;
 import com.cloudflow.auth.domain.SysCodegenTable;
 import com.cloudflow.common.core.exception.ServiceException;
-import org.apache.velocity.VelocityContext;
-import org.apache.velocity.app.VelocityEngine;
+import freemarker.template.Configuration;
+import freemarker.template.Template;
+import freemarker.template.TemplateExceptionHandler;
 import org.springframework.stereotype.Component;
 
-import java.io.InputStreamReader;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Properties;
 
 /**
- * 外置 Velocity 模板渲染器。
+ * 外置 Freemarker 模板渲染器（统一模板引擎，替换旧版 Velocity）。
  */
 @Component
 public class CodegenTemplateRenderer {
 
-    private final VelocityEngine velocityEngine;
+    private final Configuration freemarkerConfig;
 
     public CodegenTemplateRenderer() {
-        Properties properties = new Properties();
-        properties.setProperty("resource.loaders", "class");
-        properties.setProperty("resource.loader.class.class",
-                "org.apache.velocity.runtime.resource.loader.ClasspathResourceLoader");
-        properties.setProperty("resource.default_encoding", StandardCharsets.UTF_8.name());
-        velocityEngine = new VelocityEngine(properties);
-        velocityEngine.init();
+        Configuration config = new Configuration(Configuration.VERSION_2_3_32);
+        config.setClassLoaderForTemplateLoading(Thread.currentThread().getContextClassLoader(), "/");
+        config.setDefaultEncoding(StandardCharsets.UTF_8.name());
+        config.setTemplateExceptionHandler(TemplateExceptionHandler.RETHROW_HANDLER);
+        config.setNumberFormat("computer");
+        config.setLogTemplateExceptions(false);
+        this.freemarkerConfig = config;
     }
 
     public Map<String, String> render(SysCodegenTable table, List<SysCodegenColumn> sourceColumns) {
@@ -79,7 +78,7 @@ public class CodegenTemplateRenderer {
                 .toList();
         boolean customQuery = "SUB".equals(table.getTplCategory());
 
-        VelocityContext context = new VelocityContext();
+        Map<String, Object> context = new HashMap<>();
         context.put("table", table);
         context.put("columns", columns);
         context.put("pkColumn", pkColumn);
@@ -117,56 +116,47 @@ public class CodegenTemplateRenderer {
         String javaRoot = "src/main/java/" + table.getPackageName().replace('.', '/');
         String entityFolder = "HR_TYPED".equals(table.getTplCategory()) ? "/domain/entity/" : "/domain/";
         rendered.put(javaRoot + entityFolder + table.getClassName() + ".java",
-                merge("codegen/java/entity.java.vm", context));
+                merge("codegen/java/entity.java.ftl", context));
 
         if ("HR_TYPED".equals(table.getTplCategory())) {
             rendered.put("snippets/" + table.getClassName() + "ResourceController.java.txt",
-                    merge("codegen/java/hrTypedController.java.vm", context));
+                    merge("codegen/java/hrTypedController.java.ftl", context));
             return rendered;
         }
 
         rendered.put(javaRoot + "/controller/" + table.getClassName() + "Controller.java",
-                merge("codegen/java/controller.java.vm", context));
+                merge("codegen/java/controller.java.ftl", context));
 
         rendered.put(javaRoot + "/mapper/" + table.getClassName() + "Mapper.java",
-                merge("codegen/java/mapper.java.vm", context));
+                merge("codegen/java/mapper.java.ftl", context));
         rendered.put(javaRoot + "/service/I" + table.getClassName() + "Service.java",
-                merge("codegen/java/service.java.vm", context));
+                merge("codegen/java/service.java.ftl", context));
         rendered.put(javaRoot + "/service/impl/" + table.getClassName() + "ServiceImpl.java",
-                merge("codegen/java/serviceImpl.java.vm", context));
+                merge("codegen/java/serviceImpl.java.ftl", context));
         if (customQuery) {
             rendered.put("src/main/resources/mapper/" + table.getModuleName() + "/"
                             + table.getClassName() + "Mapper.xml",
-                    merge("codegen/java/mapper.xml.vm", context));
+                    merge("codegen/java/mapper.xml.ftl", context));
         }
 
         rendered.put("sql/" + table.getTableName() + ".sql",
-                merge("codegen/sql/ddl.sql.vm", context));
-        // INNER 模板只生成内部接口，不产生任何外部权限码或菜单片段。
+                merge("codegen/sql/ddl.sql.ftl", context));
         if (!"INNER".equals(table.getTplCategory())) {
             rendered.put("sql/" + table.getBusinessName() + "-menu.sql",
-                    merge("codegen/sql/menu.sql.vm", context));
+                    merge("codegen/sql/menu.sql.ftl", context));
         }
         return rendered;
     }
 
-    private String merge(String templatePath, VelocityContext context) {
-        try (InputStreamReader reader = new InputStreamReader(
-                requireResource(templatePath), StandardCharsets.UTF_8)) {
+    private String merge(String templatePath, Map<String, Object> context) {
+        try {
+            Template template = freemarkerConfig.getTemplate(templatePath, StandardCharsets.UTF_8.name());
             StringWriter writer = new StringWriter();
-            velocityEngine.evaluate(context, writer, "cloudflow-codegen", reader);
+            template.process(context, writer);
             return writer.toString();
         } catch (Exception e) {
             throw new ServiceException("生成模板失败：" + templatePath, e);
         }
-    }
-
-    private java.io.InputStream requireResource(String path) {
-        java.io.InputStream stream = Thread.currentThread().getContextClassLoader().getResourceAsStream(path);
-        if (stream == null) {
-            throw new ServiceException("代码模板不存在：" + path);
-        }
-        return stream;
     }
 
     private boolean hasType(List<SysCodegenColumn> columns, String type) {

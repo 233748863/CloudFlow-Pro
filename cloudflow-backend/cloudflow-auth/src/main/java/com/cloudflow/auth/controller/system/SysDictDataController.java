@@ -1,38 +1,40 @@
 package com.cloudflow.auth.controller.system;
 
-import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.annotation.SaCheckLogin;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.cloudflow.auth.domain.SysDictData;
-import com.cloudflow.auth.domain.SysDictVersion;
 import com.cloudflow.auth.domain.dto.DictChangeResult;
+import com.cloudflow.auth.domain.dto.SysDictDataSaveDTO;
 import com.cloudflow.auth.domain.vo.DictChangeApprovalDetailVO;
 import com.cloudflow.auth.domain.vo.DictChangeApprovalSummaryVO;
-import com.cloudflow.auth.mapper.SysDictDataMapper;
+import com.cloudflow.auth.domain.vo.SysDictDataVO;
 import com.cloudflow.auth.service.ISysDictTypeService;
 import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.idempotent.annotation.RepeatSubmit;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.*;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
 /**
  * 字典数据管理
- *
- * @author CloudFlow
  */
 @RestController
 @RequestMapping("/system/dict/data")
+@RequiredArgsConstructor
 public class SysDictDataController {
 
-    @Autowired
-    private SysDictDataMapper dictDataMapper;
+    private final ISysDictTypeService sysDictTypeService;
 
-    @Autowired
-    private ISysDictTypeService sysDictTypeService;
-
-    /** 根据字典类型查询字典数据列表 */
     @GetMapping("/type/{dictType}")
     @SaCheckLogin
     @SaCheckPermission("system:lookup:read")
@@ -47,71 +49,64 @@ public class SysDictDataController {
     public record DictionaryOption(String dictType, String dictLabel, String dictValue, Integer dictSort,
             String cssClass, String listClass, String isDefault, String status) { }
 
-    /** 查询字典数据列表（管理页面用，包含停用的） */
-    @GetMapping("/list")
+    @GetMapping({"", "/list"})
     @SaCheckPermission("system:dict:list")
-    public R<List<SysDictData>> list(@RequestParam(required = false) String dictType) {
-        LambdaQueryWrapper<SysDictData> wrapper = new LambdaQueryWrapper<>();
-        if (dictType != null && !dictType.isEmpty()) {
-            wrapper.eq(SysDictData::getDictType, dictType);
-        }
-        wrapper.orderByAsc(SysDictData::getDictSort);
-        return R.ok(dictDataMapper.selectList(wrapper));
+    public R<List<SysDictDataVO>> list(@RequestParam(required = false) String dictType) {
+        return R.ok(sysDictTypeService.selectDictDataListForAdmin(dictType));
     }
 
-    /** 查询字典数据详情 */
     @GetMapping("/{dictCode}")
     @SaCheckPermission("system:dict:query")
-    public R<SysDictData> getInfo(@PathVariable("dictCode") Long dictCode) {
-        return R.ok(dictDataMapper.selectById(dictCode));
+    public R<SysDictDataVO> getInfo(@PathVariable("dictCode") Long dictCode) {
+        return R.ok(sysDictTypeService.selectDictDataVOById(dictCode));
     }
 
-    /** 新增字典数据 */
     @PostMapping
     @RepeatSubmit
     @SaCheckPermission("system:dict:add")
-    public R<?> add(@RequestBody SysDictData dictData) {
-        return R.ok(sysDictTypeService.saveDictData(dictData));
+    public R<DictChangeResult> add(@Valid @RequestBody SysDictDataSaveDTO dto) {
+        return R.ok(sysDictTypeService.saveDictData(toEntity(dto)));
     }
 
-    /** 修改字典数据 */
     @PutMapping
     @RepeatSubmit
     @SaCheckPermission("system:dict:edit")
-    public R<?> edit(@RequestBody SysDictData dictData) {
-        return R.ok(sysDictTypeService.updateDictData(dictData));
+    public R<DictChangeResult> edit(@Valid @RequestBody SysDictDataSaveDTO dto) {
+        return R.ok(sysDictTypeService.updateDictData(toEntity(dto)));
     }
 
-    /** 删除字典数据 */
     @DeleteMapping("/{dictCodes}")
     @SaCheckPermission("system:dict:remove")
     public R<DictChangeResult> remove(@PathVariable("dictCodes") Long[] dictCodes) {
         return R.ok(sysDictTypeService.deleteDictDataByIds(dictCodes));
     }
 
-    @GetMapping("/version/{dictType}")
-    @SaCheckPermission("system:dict:list")
-    public R<List<SysDictVersion>> versions(@PathVariable String dictType) {
-        return R.ok(sysDictTypeService.listDictVersions(dictType));
-    }
-
-    @GetMapping("/approval/list")
+    @GetMapping("/approvals")
     @SaCheckPermission("system:dict:list")
     public R<List<DictChangeApprovalSummaryVO>> approvalList(@RequestParam(required = false) String dictType) {
         return R.ok(sysDictTypeService.listDictChangeApprovals(dictType));
     }
 
-    @GetMapping("/approval/{approvalId}")
+    @GetMapping("/approvals/{approvalId}")
     @SaCheckPermission("system:dict:query")
-    public R<DictChangeApprovalDetailVO> approvalDetail(@PathVariable Long approvalId) {
+    public R<DictChangeApprovalDetailVO> approvalDetail(@PathVariable("approvalId") Long approvalId) {
         return R.ok(sysDictTypeService.getDictChangeApprovalDetail(approvalId));
     }
 
-    @PostMapping("/version/{versionId}/rollback")
-    @RepeatSubmit
-    @SaCheckPermission("system:dict:edit")
-    public R<?> rollback(@PathVariable Long versionId) {
-        sysDictTypeService.rollbackDictVersion(versionId);
-        return R.ok();
+    private SysDictData toEntity(SysDictDataSaveDTO dto) {
+        SysDictData entity = new SysDictData();
+        entity.setDictCode(dto.getDictCode());
+        entity.setDictSort(dto.getDictSort());
+        entity.setDictLabel(dto.getDictLabel());
+        entity.setDictValue(dto.getDictValue());
+        entity.setDictType(dto.getDictType());
+        entity.setCssClass(dto.getCssClass());
+        entity.setListClass(dto.getListClass());
+        entity.setIsDefault(dto.getIsDefault());
+        entity.setStatus(dto.getStatus());
+        entity.setRiskLevel(dto.getRiskLevel());
+        entity.setVersion(dto.getVersion());
+        entity.setRemark(dto.getRemark());
+        return entity;
     }
 }

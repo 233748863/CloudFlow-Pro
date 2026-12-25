@@ -1,11 +1,15 @@
 package com.cloudflow.auth.service;
 
 import com.cloudflow.auth.domain.SysMenu;
+import com.cloudflow.auth.domain.vo.SysMenuTreeVO;
+
 import java.util.List;
 import java.util.Set;
 
 public interface ISysMenuService {
     List<SysMenu> selectMenuList(SysMenu menu, Long userId);
+    List<SysMenuTreeVO> selectMenuTreeVO(String menuName, String status, Long userId);
+    SysMenuTreeVO selectMenuDetailVO(Long menuId);
     List<SysMenu> selectMenuTreeByUserId(Long userId);
     SysMenu selectMenuById(Long menuId);
     Set<String> selectMenuPermsByUserId(Long userId);

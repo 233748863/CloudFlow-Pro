@@ -1,42 +1,30 @@
 package com.cloudflow.workflow.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.PageResult;
-import com.cloudflow.common.datascope.DataScopeUtils;
 import com.cloudflow.common.core.utils.SecurityUtils;
+import com.cloudflow.common.datascope.DataScopeUtils;
 import com.cloudflow.common.redis.core.SysConfigHelper;
 import com.cloudflow.workflow.domain.WfProcessInstance;
 import com.cloudflow.workflow.domain.WfReconcileAlert;
 import com.cloudflow.workflow.domain.WfTask;
+import com.cloudflow.workflow.domain.enums.WfProcessStatus;
 import com.cloudflow.workflow.domain.monitor.*;
-import com.cloudflow.workflow.domain.system.SysDept;
-import com.cloudflow.workflow.domain.system.SysRole;
-import com.cloudflow.workflow.domain.system.SysUser;
-import com.cloudflow.workflow.domain.system.SysUserRole;
+import com.cloudflow.workflow.domain.vo.directory.AuthDirectoryResolveVO.DirectoryUserVO;
 import com.cloudflow.workflow.exception.BusinessException;
 import com.cloudflow.workflow.exception.PermissionDeniedException;
 import com.cloudflow.workflow.mapper.*;
-import com.cloudflow.workflow.mapper.system.SysDeptMapper;
-import com.cloudflow.workflow.mapper.system.SysRoleMapper;
-import com.cloudflow.workflow.mapper.system.SysUserMapper;
-import com.cloudflow.workflow.mapper.system.SysUserRoleMapper;
 import com.cloudflow.workflow.service.INotificationService;
 import com.cloudflow.workflow.service.IWorkflowMonitorService;
+import com.cloudflow.workflow.service.WorkflowDepartmentLeaders;
+import com.cloudflow.workflow.service.WorkflowDirectoryService;
 import com.cloudflow.workflow.service.monitor.ITimeoutDetectionService;
 import com.cloudflow.workflow.service.monitor.impl.PerformanceStatsRefreshService;
-import com.cloudflow.common.audit.annotation.Audit;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.StringUtils;
-
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -44,13 +32,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 /**
- * 工作流监控服务实现
- * Phase 2 新增功能
- *
- * @author CloudFlow Team
- * @since 2026-02-22
+ * 工作流监控服务实现（100% XML SQL + WorkflowDirectoryService）。
  */
 @Slf4j
 @Service
@@ -65,10 +54,7 @@ public class WorkflowMonitorServiceImpl implements IWorkflowMonitorService {
     private final WfReconcileAlertMapper reconcileAlertMapper;
     private final WfTaskMapper wfTaskMapper;
     private final WfProcessInstanceMapper processInstanceMapper;
-    private final SysUserMapper sysUserMapper;
-    private final SysDeptMapper sysDeptMapper;
-    private final SysRoleMapper sysRoleMapper;
-    private final SysUserRoleMapper sysUserRoleMapper;
+    private final WorkflowDirectoryService directoryService;
     private final INotificationService notificationService;
     private final ITimeoutDetectionService timeoutDetectionService;
     private final PerformanceStatsRefreshService performanceStatsRefreshService;
@@ -83,133 +69,97 @@ public class WorkflowMonitorServiceImpl implements IWorkflowMonitorService {
     private static final String HEALTH_WARNING = "预警";
     private static final String HEALTH_OBSERVING = "观察中";
 
-    @Override
-    public MonitorOverview getMonitorOverview() {
-        log.info("获取监控概览数据");
-        
-        Long tenantId = resolveTenantId();
-        
-        MonitorOverview overview = new MonitorOverview();
-        LocalDateTime todayStart = LocalDateTime.now().withHour(0).withMinute(0).withSecond(0);
-        
-        // 今日统计
-        overview.setTodayStarted(processMonitorMapper.countByDateAndStatus(todayStart, null, tenantId));
-        overview.setTodayCompleted(processMonitorMapper.countByDateAndStatus(todayStart, "PASSED", tenantId)
-                + processMonitorMapper.countByDateAndStatus(todayStart, "AUTO_PASSED", tenantId));
-        overview.setTodayTimeout(timeoutAlertMapper.countByDate(todayStart, tenantId));
-        overview.setTodayAnomaly(anomalyAlertMapper.countByDate(todayStart, tenantId));
-        
-        // 当前状态
-        overview.setRunningCount(com.cloudflow.workflow.domain.enums.WfProcessStatus.activeCodes().stream()
-                .mapToInt(status -> processMonitorMapper.countByStatus(status, tenantId)).sum());
-        overview.setPendingTaskCount(processMonitorMapper.countPendingTasks(tenantId));
-        
-        // 告警统计
-        overview.setWarningAlertCount(timeoutAlertMapper.countByLevel("WARNING", tenantId));
-        overview.setCriticalAlertCount(timeoutAlertMapper.countByLevel("CRITICAL", tenantId));
-        overview.setUnresolvedAnomalyCount(anomalyAlertMapper.countUnresolved(tenantId));
-        
-        // 性能指标
-        overview.setAvgCompletionTimeMs(processMonitorMapper.getAvgCompletionTime(tenantId));
-        overview.setSuccessRate(processMonitorMapper.getSuccessRate(tenantId));
-        
-        return overview;
-    }
-
-    @Override
-    public List<ProcessTrend> getProcessTrend(Integer days, String processDefKey) {
-        log.info("获取流程趋势数据: days={}, processDefKey={}", days, processDefKey);
-        
-        Long tenantId = resolveTenantId();
-        
-        LocalDateTime startDate = LocalDateTime.now().minusDays(days);
-        return processMonitorMapper.getProcessTrend(startDate, processDefKey, tenantId);
-    }
-
-    @Override
-    public PageResult<ProcessMonitor> getProcessMonitors(String processDefKey, String status,
-                                             String startTimeFrom, String startTimeTo,
-                                             Integer pageNum, Integer pageSize) {
-        log.info("获取流程监控列表: processDefKey={}, status={}", processDefKey, status);
-        
-        Page<ProcessMonitor> resultPage = processMonitorMapper.selectPageByDataScope(
-                new Page<>(pageNum, pageSize), processDefKey, status, startTimeFrom, startTimeTo,
-                resolveTenantId(), DataScopeUtils.listScope("dept_id", "start_user_id"));
-        
-        return new PageResult<>(resultPage.getRecords(), resultPage.getTotal(), 
-                               resultPage.getCurrent(), resultPage.getSize());
-    }
-
-    @Override
-    public ProcessMonitor getProcessMonitor(String instanceId) {
-        log.info("获取流程监控详情: instanceId={}", instanceId);
-        return processMonitorMapper.selectByInstanceIdWithDataScope(
-                instanceId, resolveTenantId(), DataScopeUtils.listScope("dept_id", "start_user_id"));
-    }
-
-    @Override
-    public PageResult<TimeoutAlert> getTimeoutAlerts(String alertType, String alertLevel,
-                                         Boolean resolved, Integer pageNum, Integer pageSize) {
-        log.info("获取超时告警列表: alertType={}, alertLevel={}, resolved={}", 
-                alertType, alertLevel, resolved);
-        
-        Page<TimeoutAlert> page = new Page<>(pageNum, pageSize);
-        LambdaQueryWrapper<TimeoutAlert> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(TimeoutAlert::getTenantId, resolveTenantId());
-        
-        if (StringUtils.hasText(alertType)) {
-            wrapper.eq(TimeoutAlert::getAlertType, alertType);
-        }
-        if (StringUtils.hasText(alertLevel)) {
-            wrapper.eq(TimeoutAlert::getTimeoutLevel, alertLevel);
-        }
-        if (resolved != null) {
-            wrapper.eq(TimeoutAlert::getResolved, resolved ? "Y" : "N");
-        }
-        
-        wrapper.orderByDesc(TimeoutAlert::getAlertTime);
-        Page<TimeoutAlert> resultPage = timeoutAlertMapper.selectPage(page, wrapper);
-        
-        return new PageResult<>(resultPage.getRecords(), resultPage.getTotal(), 
-                               resultPage.getCurrent(), resultPage.getSize());
-    }
-
     private static final Map<String, String> TIMEOUT_LEVEL_LABELS = Map.of(
             "REMIND", "提醒",
             "WARNING", "警告",
             "CRITICAL", "严重"
     );
     private static final Map<String, String> ANOMALY_TYPE_LABELS = Map.ofEntries(
-            Map.entry("EXECUTION_FAILED",     "执行失败"),
-            Map.entry("NO_ASSIGNEE",          "无人认领"),
-            Map.entry("DEADLOCK",             "死锁"),
-            Map.entry("DATA_INCONSISTENCY",   "数据不一致"),
-            Map.entry("BUSINESS_EXCEPTION",   "业务异常"),
-            Map.entry("CALLBACK_FAILED",      "回调失败"),
-            Map.entry("NODE_TIMEOUT",         "节点超时"),
+            Map.entry("EXECUTION_FAILED", "执行失败"),
+            Map.entry("NO_ASSIGNEE", "无人认领"),
+            Map.entry("DEADLOCK", "死锁"),
+            Map.entry("DATA_INCONSISTENCY", "数据不一致"),
+            Map.entry("BUSINESS_EXCEPTION", "业务异常"),
+            Map.entry("CALLBACK_FAILED", "回调失败"),
+            Map.entry("NODE_TIMEOUT", "节点超时"),
             Map.entry("APPROVER_UNAVAILABLE", "审批人不可用"),
-            Map.entry("APPROVER_INVALID",     "审批人无效"),
-            Map.entry("APPROVAL_NODE_TIMEOUT","审批节点超时")
+            Map.entry("APPROVER_INVALID", "审批人无效"),
+            Map.entry("APPROVAL_NODE_TIMEOUT", "审批节点超时")
     );
 
     @Override
-    @Transactional
+    public MonitorOverview getMonitorOverview() {
+        Long tenantId = resolveTenantId();
+        MonitorOverview overview = new MonitorOverview();
+        LocalDateTime todayStart = LocalDateTime.now().withHour(0).withMinute(0).withSecond(0).withNano(0);
+
+        overview.setTodayStarted(processMonitorMapper.countByDateAndStatus(todayStart, null, tenantId));
+        overview.setTodayCompleted(processMonitorMapper.countByDateAndStatus(todayStart, "PASSED", tenantId)
+                + processMonitorMapper.countByDateAndStatus(todayStart, "AUTO_PASSED", tenantId));
+        overview.setTodayTimeout(timeoutAlertMapper.countByDate(todayStart, tenantId));
+        overview.setTodayAnomaly(anomalyAlertMapper.countByDate(todayStart, tenantId));
+
+        overview.setRunningCount(WfProcessStatus.activeCodes().stream()
+                .mapToInt(status -> processMonitorMapper.countByStatus(status, tenantId)).sum());
+        overview.setPendingTaskCount(processMonitorMapper.countPendingTasks(tenantId));
+
+        overview.setWarningAlertCount(timeoutAlertMapper.countByLevel("WARNING", tenantId));
+        overview.setCriticalAlertCount(timeoutAlertMapper.countByLevel("CRITICAL", tenantId));
+        overview.setUnresolvedAnomalyCount(anomalyAlertMapper.countUnresolved(tenantId));
+
+        overview.setAvgCompletionTimeMs(processMonitorMapper.getAvgCompletionTime(tenantId));
+        overview.setSuccessRate(processMonitorMapper.getSuccessRate(tenantId));
+        return overview;
+    }
+
+    @Override
+    public List<ProcessTrend> getProcessTrend(Integer days, String processDefKey) {
+        Long tenantId = resolveTenantId();
+        LocalDateTime startDate = LocalDateTime.now().minusDays(days);
+        return processMonitorMapper.getProcessTrend(startDate, processDefKey, tenantId);
+    }
+
+    @Override
+    public PageResult<ProcessMonitor> getProcessMonitors(String processDefKey, String status,
+                                                         String startTimeFrom, String startTimeTo,
+                                                         Integer pageNum, Integer pageSize) {
+        Page<ProcessMonitor> resultPage = processMonitorMapper.selectPageByDataScope(
+                new Page<>(pageNum, pageSize), processDefKey, status, startTimeFrom, startTimeTo,
+                resolveTenantId(), DataScopeUtils.listScope("dept_id", "start_user_id"));
+        return new PageResult<>(resultPage.getRecords(), resultPage.getTotal(),
+                resultPage.getCurrent(), resultPage.getSize());
+    }
+
+    @Override
+    public ProcessMonitor getProcessMonitor(String instanceId) {
+        return processMonitorMapper.selectByInstanceIdWithDataScope(
+                instanceId, resolveTenantId(), DataScopeUtils.listScope("dept_id", "start_user_id"));
+    }
+
+    @Override
+    public PageResult<TimeoutAlert> getTimeoutAlerts(String alertType, String alertLevel,
+                                                     Boolean resolved, Integer pageNum, Integer pageSize) {
+        Page<TimeoutAlert> resultPage = timeoutAlertMapper.selectTimeoutAlertsPage(
+                new Page<>(pageNum, pageSize), alertType, alertLevel, resolved, resolveTenantId());
+        return new PageResult<>(resultPage.getRecords(), resultPage.getTotal(),
+                resultPage.getCurrent(), resultPage.getSize());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
     public TimeoutAlertHandleResult handleTimeoutAlert(Long alertId, String action) {
-        log.info("处理超时告警: alertId={}, action={}", alertId, action);
-        
         TimeoutAlert alert = timeoutAlertMapper.selectById(alertId);
         if (alert == null) {
             throw new BusinessException("ALERT_NOT_FOUND", "告警不存在");
         }
         checkTenantAccess(alert.getTenantId());
-        
+
         if (ACTION_NOTIFY.equals(action)) {
             timeoutDetectionService.sendTimeoutAlert(alert);
             TimeoutAlert refreshed = timeoutAlertMapper.selectById(alertId);
             if (refreshed == null || !"Y".equals(refreshed.getNotificationSent())) {
                 throw new BusinessException("ALERT_NOTIFICATION_FAILED", "未找到可接收通知的用户");
             }
-            log.info("已发送超时告警通知: alertId={}", alertId);
             return new TimeoutAlertHandleResult(alertId, action, null, null, null, "已发送通知");
         }
 
@@ -223,26 +173,15 @@ public class WorkflowMonitorServiceImpl implements IWorkflowMonitorService {
     @Override
     public PageResult<TimeoutAlert> getTimeoutEscalationTasks(Integer pageNum, Integer pageSize) {
         Long currentUserId = requireCurrentUserId();
-        Page<TimeoutAlert> page = new Page<>(pageNum, pageSize);
-        LambdaQueryWrapper<TimeoutAlert> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(TimeoutAlert::getTenantId, resolveTenantId())
-                .eq(TimeoutAlert::getEscalated, "Y")
-                .eq(TimeoutAlert::getResolved, "N");
-
-        if (!SecurityUtils.isAdmin(currentUserId)) {
-            wrapper.eq(TimeoutAlert::getEscalatedToId, currentUserId);
-        }
-
-        wrapper.orderByDesc(TimeoutAlert::getEscalatedTime)
-                .orderByDesc(TimeoutAlert::getAlertTime);
-
-        Page<TimeoutAlert> resultPage = timeoutAlertMapper.selectPage(page, wrapper);
+        Long filterUserId = SecurityUtils.isAdmin(currentUserId) ? null : currentUserId;
+        Page<TimeoutAlert> resultPage = timeoutAlertMapper.selectEscalationTasksPage(
+                new Page<>(pageNum, pageSize), resolveTenantId(), filterUserId);
         return new PageResult<>(resultPage.getRecords(), resultPage.getTotal(),
                 resultPage.getCurrent(), resultPage.getSize());
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public TimeoutAlert resolveTimeoutAlert(Long alertId, String resolveNote) {
         TimeoutAlert alert = timeoutAlertMapper.selectById(alertId);
         if (alert == null) {
@@ -253,7 +192,6 @@ public class WorkflowMonitorServiceImpl implements IWorkflowMonitorService {
         if ("Y".equals(alert.getResolved())) {
             return alert;
         }
-
         if (!"Y".equals(alert.getEscalated()) || alert.getEscalatedToId() == null) {
             throw new BusinessException("ALERT_NOT_ESCALATED", "未升级告警不能通过升级处置关闭");
         }
@@ -279,78 +217,42 @@ public class WorkflowMonitorServiceImpl implements IWorkflowMonitorService {
 
     @Override
     public PageResult<AnomalyAlert> getAnomalyAlerts(String anomalyType, String severity,
-                                         Boolean resolved, Integer pageNum, Integer pageSize) {
-        log.info("获取异常告警列表: anomalyType={}, severity={}, resolved={}", 
-                anomalyType, severity, resolved);
-        
-        Page<AnomalyAlert> page = new Page<>(pageNum, pageSize);
-        LambdaQueryWrapper<AnomalyAlert> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(AnomalyAlert::getTenantId, resolveTenantId());
-        
-        if (StringUtils.hasText(anomalyType)) {
-            wrapper.eq(AnomalyAlert::getAnomalyType, anomalyType);
-        }
-        if (StringUtils.hasText(severity)) {
-            wrapper.eq(AnomalyAlert::getSeverity, severity);
-        }
-        if (resolved != null) {
-            applyAnomalyResolvedFilter(wrapper, resolved);
-        }
-        
-        wrapper.orderByDesc(AnomalyAlert::getAlertTime);
-        Page<AnomalyAlert> resultPage = anomalyAlertMapper.selectPage(page, wrapper);
-        
-        return new PageResult<>(resultPage.getRecords(), resultPage.getTotal(), 
-                               resultPage.getCurrent(), resultPage.getSize());
+                                                     Boolean resolved, Integer pageNum, Integer pageSize) {
+        Page<AnomalyAlert> resultPage = anomalyAlertMapper.selectAnomalyAlertsPage(
+                new Page<>(pageNum, pageSize), anomalyType, severity, resolved, resolveTenantId());
+        return new PageResult<>(resultPage.getRecords(), resultPage.getTotal(),
+                resultPage.getCurrent(), resultPage.getSize());
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void resolveAnomalyAlert(Long alertId, String resolveNote) {
-        log.info("解决异常告警: alertId={}, resolveNote={}", alertId, resolveNote);
-        
         AnomalyAlert alert = anomalyAlertMapper.selectById(alertId);
         if (alert == null) {
-            throw new RuntimeException("告警不存在");
+            throw new BusinessException("ALERT_NOT_FOUND", "告警不存在");
         }
         checkTenantAccess(alert.getTenantId());
-        
+
         alert.setResolved("Y");
         alert.setResolveNote(resolveNote);
         alert.setResolveTime(LocalDateTime.now());
         alert.setUpdateTime(LocalDateTime.now());
         anomalyAlertMapper.updateById(alert);
         performanceStatsRefreshService.refreshForAnomalyAlert(alert);
-        
-        log.info("异常告警已解决: alertId={}", alertId);
     }
 
     @Override
     public PageResult<WfReconcileAlert> getReconcileAlerts(String bizModule, Boolean resolved,
                                                            Integer pageNum, Integer pageSize) {
-        Page<WfReconcileAlert> page = new Page<>(pageNum, pageSize);
-        LambdaQueryWrapper<WfReconcileAlert> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(WfReconcileAlert::getTenantId, resolveTenantId());
-        if (StringUtils.hasText(bizModule)) {
-            wrapper.eq(WfReconcileAlert::getBizModule, bizModule.trim().toLowerCase());
-        }
-        if (resolved != null) {
-            if (resolved) {
-                wrapper.isNotNull(WfReconcileAlert::getResolvedAt);
-            } else {
-                wrapper.isNull(WfReconcileAlert::getResolvedAt);
-            }
-        }
-        wrapper.orderByDesc(WfReconcileAlert::getDetectedAt)
-                .orderByDesc(WfReconcileAlert::getId);
-
-        Page<WfReconcileAlert> resultPage = reconcileAlertMapper.selectPage(page, wrapper);
+        String normalizedModule = StringUtils.hasText(bizModule) ? bizModule.trim().toLowerCase() : null;
+        Page<WfReconcileAlert> resultPage = reconcileAlertMapper.selectReconcileAlertsPage(
+                new Page<>(pageNum, pageSize), resolveTenantId(), normalizedModule, resolved);
         return new PageResult<>(resultPage.getRecords(), resultPage.getTotal(),
                 resultPage.getCurrent(), resultPage.getSize());
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public WfReconcileAlert resolveReconcileAlert(Long alertId) {
         WfReconcileAlert alert = reconcileAlertMapper.selectById(alertId);
         if (alert == null) {
@@ -365,8 +267,6 @@ public class WorkflowMonitorServiceImpl implements IWorkflowMonitorService {
         alert.setResolvedBy(requireCurrentUserId());
         alert.setUpdateTime(LocalDateTime.now());
         reconcileAlertMapper.updateById(alert);
-        log.info("流程业务对账告警已人工处理: alertId={}, bizModule={}, bizId={}, wfInstanceId={}",
-                alert.getId(), alert.getBizModule(), alert.getBizId(), alert.getWfInstanceId());
         return alert;
     }
 
@@ -382,11 +282,9 @@ public class WorkflowMonitorServiceImpl implements IWorkflowMonitorService {
         LocalDate compareStartDate = compareEndDate.minusDays(daySpan - 1L);
 
         List<PerformanceStats> currentRows = performanceStatsMapper.selectPerformanceStats(
-                normalizedStartDate, normalizedEndDate, processDefKey, tenantId
-        );
+                normalizedStartDate, normalizedEndDate, processDefKey, tenantId);
         List<PerformanceStats> compareRows = performanceStatsMapper.selectPerformanceStats(
-                compareStartDate, compareEndDate, processDefKey, tenantId
-        );
+                compareStartDate, compareEndDate, processDefKey, tenantId);
 
         PerformanceDashboardContext context = new PerformanceDashboardContext();
         context.setStartDate(normalizedStartDate);
@@ -412,20 +310,18 @@ public class WorkflowMonitorServiceImpl implements IWorkflowMonitorService {
         Long tenantId = resolveTenantId();
         LocalDate[] normalizedRange = normalizeDateRange(startDate, endDate);
         List<PerformanceTimeoutLevelBreakdownItem> timeoutLevels = timeoutAlertMapper.selectTimeoutLevelBreakdown(
-                normalizedRange[0], normalizedRange[1], processDefKey, tenantId
-        );
+                normalizedRange[0], normalizedRange[1], processDefKey, tenantId);
         List<PerformanceAnomalyTypeBreakdownItem> anomalyTypes = anomalyAlertMapper.selectAnomalyTypeBreakdown(
-                normalizedRange[0], normalizedRange[1], processDefKey, tenantId
-        );
+                normalizedRange[0], normalizedRange[1], processDefKey, tenantId);
 
-        int timeoutTotal = timeoutLevels.stream().mapToInt((item) -> safeInt(item.getCount())).sum();
-        int anomalyTotal = anomalyTypes.stream().mapToInt((item) -> safeInt(item.getCount())).sum();
+        int timeoutTotal = timeoutLevels.stream().mapToInt(item -> safeInt(item.getCount())).sum();
+        int anomalyTotal = anomalyTypes.stream().mapToInt(item -> safeInt(item.getCount())).sum();
 
-        timeoutLevels.forEach((item) -> {
+        timeoutLevels.forEach(item -> {
             item.setLabel(resolveTimeoutLevelLabel(item.getLevel()));
             item.setRate(roundRate(safeInt(item.getCount()), timeoutTotal));
         });
-        anomalyTypes.forEach((item) -> {
+        anomalyTypes.forEach(item -> {
             item.setLabel(resolveAnomalyTypeLabel(item.getType()));
             item.setRate(roundRate(safeInt(item.getCount()), anomalyTotal));
         });
@@ -442,18 +338,10 @@ public class WorkflowMonitorServiceImpl implements IWorkflowMonitorService {
     }
 
     @Override
-    public List<PerformanceStats> getPerformanceStats(LocalDate startDate, LocalDate endDate, 
-                                                      String processDefKey) {
-        log.info("获取性能统计数据: startDate={}, endDate={}, processDefKey={}", 
-                startDate, endDate, processDefKey);
-
+    public List<PerformanceStats> getPerformanceStats(LocalDate startDate, LocalDate endDate, String processDefKey) {
         LocalDate[] normalizedRange = normalizeDateRange(startDate, endDate);
         return performanceStatsMapper.selectPerformanceStats(
-                normalizedRange[0],
-                normalizedRange[1],
-                processDefKey,
-                resolveTenantId()
-        );
+                normalizedRange[0], normalizedRange[1], processDefKey, resolveTenantId());
     }
 
     private PerformanceDashboardSummary buildSummary(List<PerformanceStats> rows) {
@@ -470,7 +358,6 @@ public class WorkflowMonitorServiceImpl implements IWorkflowMonitorService {
             }
             grouped.computeIfAbsent(row.getStatDate(), ignored -> new PerformanceAccumulator()).add(row);
         }
-
         List<PerformanceDashboardTrendPoint> trendPoints = new ArrayList<>();
         for (Map.Entry<LocalDate, PerformanceAccumulator> entry : grouped.entrySet()) {
             trendPoints.add(entry.getValue().toTrendPoint(entry.getKey()));
@@ -483,10 +370,9 @@ public class WorkflowMonitorServiceImpl implements IWorkflowMonitorService {
         for (PerformanceStats row : rows) {
             String processKey = StringUtils.hasText(row.getProcessDefKey()) ? row.getProcessDefKey() : "__unknown__";
             PerformanceAccumulator accumulator = grouped.computeIfAbsent(processKey, ignored -> new PerformanceAccumulator());
-            accumulator.setProcess(processKey, row.getProcessName());
+            accumulator.setProcess(processKey, row.getProcessDefName());
             accumulator.add(row);
         }
-
         return grouped.values().stream()
                 .map(PerformanceAccumulator::toProcessRow)
                 .sorted(Comparator
@@ -501,15 +387,14 @@ public class WorkflowMonitorServiceImpl implements IWorkflowMonitorService {
         if (!StringUtils.hasText(processDefKey)) {
             return "全部流程";
         }
-
         for (PerformanceStats row : currentRows) {
-            if (processDefKey.equals(row.getProcessDefKey()) && StringUtils.hasText(row.getProcessName())) {
-                return row.getProcessName();
+            if (processDefKey.equals(row.getProcessDefKey()) && StringUtils.hasText(row.getProcessDefName())) {
+                return row.getProcessDefName();
             }
         }
         for (PerformanceStats row : compareRows) {
-            if (processDefKey.equals(row.getProcessDefKey()) && StringUtils.hasText(row.getProcessName())) {
-                return row.getProcessName();
+            if (processDefKey.equals(row.getProcessDefKey()) && StringUtils.hasText(row.getProcessDefName())) {
+                return row.getProcessDefName();
             }
         }
         return processDefKey;
@@ -542,16 +427,15 @@ public class WorkflowMonitorServiceImpl implements IWorkflowMonitorService {
         if ("Y".equals(alert.getResolved())) {
             throw new BusinessException("ALERT_ALREADY_RESOLVED", "已解决告警不能升级");
         }
-
         if ("Y".equals(alert.getEscalated()) && alert.getEscalatedToId() != null) {
             return buildEscalationResult(alert, "告警已升级");
         }
 
-        SysUser recipient = resolveEscalationRecipient(alert);
+        DirectoryUserVO recipient = resolveEscalationRecipient(alert);
         LocalDateTime now = LocalDateTime.now();
         alert.setEscalated("Y");
         alert.setEscalatedToId(recipient.getUserId());
-        alert.setEscalatedToName(getDisplayName(recipient));
+        alert.setEscalatedToName(recipient.displayName());
         alert.setEscalatedTime(now);
         alert.setUpdateTime(now);
         timeoutAlertMapper.updateById(alert);
@@ -561,62 +445,49 @@ public class WorkflowMonitorServiceImpl implements IWorkflowMonitorService {
                 recipient.getUserId(),
                 "超时告警升级待办",
                 buildEscalationNoticeContent(alert),
-                EVENT_TIMEOUT_ALERT_ESCALATED
-        );
+                EVENT_TIMEOUT_ALERT_ESCALATED);
 
-        log.info("超时告警已升级: alertId={}, escalatedToId={}", alert.getId(), recipient.getUserId());
         return buildEscalationResult(alert, "已升级给 " + alert.getEscalatedToName());
     }
 
     private TimeoutAlertHandleResult buildEscalationResult(TimeoutAlert alert, String message) {
         String escalatedTime = alert.getEscalatedTime() != null
-                ? alert.getEscalatedTime().format(DATE_TIME_FORMATTER)
-                : null;
+                ? alert.getEscalatedTime().format(DATE_TIME_FORMATTER) : null;
         return new TimeoutAlertHandleResult(
-                alert.getId(),
-                ACTION_ESCALATE,
-                alert.getEscalatedToId(),
-                alert.getEscalatedToName(),
-                escalatedTime,
-                message
-        );
+                alert.getId(), ACTION_ESCALATE, alert.getEscalatedToId(),
+                alert.getEscalatedToName(), escalatedTime, message);
     }
 
     private String buildEscalationNoticeContent(TimeoutAlert alert) {
         long timeoutHours = alert.getTimeoutDuration() == null
-                ? 0L
-                : Math.max(1L, (long) Math.ceil(alert.getTimeoutDuration() / 3600000.0));
+                ? 0L : Math.max(1L, (long) Math.ceil(alert.getTimeoutDuration() / 3600000.0));
         return String.format(
                 "告警「%s」已升级给您处置。类型：%s，级别：%s，目标ID：%s，已超时：%d小时。",
                 alert.getTargetName(),
                 "TASK".equals(alert.getAlertType()) ? "任务超时" : "流程超时",
                 alert.getTimeoutLevel(),
                 alert.getTargetId(),
-                timeoutHours
-        );
+                timeoutHours);
     }
 
-    private SysUser resolveEscalationRecipient(TimeoutAlert alert) {
+    private DirectoryUserVO resolveEscalationRecipient(TimeoutAlert alert) {
         Long tenantId = alert.getTenantId() != null ? alert.getTenantId() : resolveTenantId();
         Long sourceUserId = resolveEscalationSourceUserId(alert, tenantId);
-        SysUser sourceUser = sourceUserId != null ? selectActiveUser(sourceUserId, tenantId) : null;
-        SysUser leader = resolveDeptLeader(sourceUser, tenantId);
-        if (leader != null) {
-            return leader;
+        DirectoryUserVO sourceUser = sourceUserId != null ? directoryService.getActiveUser(tenantId, sourceUserId) : null;
+        if (sourceUser != null && sourceUser.getDeptId() != null) {
+            DirectoryUserVO leader = WorkflowDepartmentLeaders.find(sourceUser.getDeptId(), tenantId, directoryService);
+            if (leader != null) {
+                return leader;
+            }
+            DirectoryUserVO manager = resolveFirstUserByRole("manager", tenantId, sourceUser.getDeptId());
+            if (manager != null) {
+                return manager;
+            }
         }
-
-        SysUser manager = sourceUser != null && sourceUser.getDeptId() != null
-                ? resolveFirstUserByRole("manager", tenantId, sourceUser.getDeptId())
-                : null;
-        if (manager != null) {
-            return manager;
-        }
-
-        SysUser admin = resolveFirstUserByRole("admin", tenantId, null);
+        DirectoryUserVO admin = resolveFirstUserByRole("admin", tenantId, null);
         if (admin != null) {
             return admin;
         }
-
         throw new BusinessException("ESCALATION_RECIPIENT_NOT_FOUND", "未找到可接收升级告警的用户");
     }
 
@@ -635,7 +506,6 @@ public class WorkflowMonitorServiceImpl implements IWorkflowMonitorService {
             }
             return null;
         }
-
         if ("PROCESS".equals(alert.getAlertType())) {
             WfProcessInstance instance = processInstanceMapper.selectById(alert.getTargetId());
             if (instance != null && isSameTenant(instance.getTenantId(), tenantId)) {
@@ -644,74 +514,15 @@ public class WorkflowMonitorServiceImpl implements IWorkflowMonitorService {
             ProcessMonitor monitor = processMonitorMapper.selectByInstanceId(alert.getTargetId(), tenantId);
             return monitor != null ? monitor.getStartUserId() : null;
         }
-
         return null;
     }
 
-    private SysUser resolveDeptLeader(SysUser sourceUser, Long tenantId) {
-        return sourceUser == null ? null : com.cloudflow.workflow.service.WorkflowDepartmentLeaders.find(
-                sourceUser.getDeptId(), tenantId, sysDeptMapper, sysUserMapper);
-    }
-
-    private SysUser resolveFirstUserByRole(String roleKey, Long tenantId, Long preferredDeptId) {
-        SysRole role = sysRoleMapper.selectPage(new Page<>(1, 1, false), new LambdaQueryWrapper<SysRole>()
-                .eq(SysRole::getTenantId, tenantId)
-                .eq(SysRole::getRoleKey, roleKey)
-                .eq(SysRole::getStatus, "0")
-                .eq(SysRole::getDeleted, "0"))
-                .getRecords().stream().findFirst().orElse(null);
-        if (role == null) {
-            return null;
-        }
-
-        List<Long> userIds = sysUserRoleMapper.selectList(new LambdaQueryWrapper<SysUserRole>()
-                        .eq(SysUserRole::getTenantId, tenantId)
-                        .eq(SysUserRole::getRoleId, role.getRoleId()))
-                .stream()
-                .map(SysUserRole::getUserId)
-                .filter(Objects::nonNull)
-                .distinct()
-                .toList();
-        if (userIds.isEmpty()) {
-            return null;
-        }
-
-        if (preferredDeptId != null) {
-            SysUser deptUser = selectFirstActiveUser(userIds, tenantId, preferredDeptId);
-            return deptUser;
-        }
-
-        return selectFirstActiveUser(userIds, tenantId, null);
-    }
-
-    private SysUser selectFirstActiveUser(List<Long> userIds, Long tenantId, Long deptId) {
-        if (userIds == null || userIds.isEmpty()) {
-            return null;
-        }
-        LambdaQueryWrapper<SysUser> wrapper = activeUserWrapper(tenantId)
-                .in(SysUser::getUserId, userIds)
-                .orderByAsc(SysUser::getUserId);
-        if (deptId != null) {
-            wrapper.eq(SysUser::getDeptId, deptId);
-        }
-        return sysUserMapper.selectPage(new Page<>(1, 1, false), wrapper)
-                .getRecords().stream().findFirst().orElse(null);
-    }
-
-    private SysUser selectActiveUser(Long userId, Long tenantId) {
-        if (userId == null) {
-            return null;
-        }
-        return sysUserMapper.selectPage(new Page<>(1, 1, false), activeUserWrapper(tenantId)
-                .eq(SysUser::getUserId, userId))
-                .getRecords().stream().findFirst().orElse(null);
-    }
-
-    private LambdaQueryWrapper<SysUser> activeUserWrapper(Long tenantId) {
-        return new LambdaQueryWrapper<SysUser>()
-                .eq(SysUser::getTenantId, tenantId)
-                .eq(SysUser::getStatus, "0")
-                .eq(SysUser::getDeleted, "0");
+    private DirectoryUserVO resolveFirstUserByRole(String roleKey, Long tenantId, Long preferredDeptId) {
+        List<DirectoryUserVO> users = directoryService.listActiveUsersByRoles(tenantId, null, List.of(roleKey), null);
+        return users.stream()
+                .filter(u -> u != null && u.isActive() && (preferredDeptId == null || Objects.equals(preferredDeptId, u.getDeptId())))
+                .min(Comparator.comparing(DirectoryUserVO::getUserId, Comparator.nullsLast(Long::compareTo)))
+                .orElse(null);
     }
 
     private boolean isSameTenant(Long dataTenantId, Long tenantId) {
@@ -729,13 +540,6 @@ public class WorkflowMonitorServiceImpl implements IWorkflowMonitorService {
     private String resolveCurrentUserName() {
         String userName = UserContext.getUserName();
         return StringUtils.hasText(userName) ? userName : String.valueOf(requireCurrentUserId());
-    }
-
-    private String getDisplayName(SysUser user) {
-        if (user == null) {
-            return null;
-        }
-        return StringUtils.hasText(user.getNickName()) ? user.getNickName() : user.getUserName();
     }
 
     private String resolveTimeoutLevelLabel(String level) {
@@ -788,21 +592,7 @@ public class WorkflowMonitorServiceImpl implements IWorkflowMonitorService {
         return value == null ? 0L : value;
     }
 
-    /**
-     * 兼容异常告警历史数据。
-     * 旧数据里 resolved 可能是 0/1，新数据会统一写为 Y/N。
-     */
-    private void applyAnomalyResolvedFilter(LambdaQueryWrapper<AnomalyAlert> wrapper, boolean resolved) {
-        if (resolved) {
-            wrapper.eq(AnomalyAlert::getResolved, "Y");
-            return;
-        }
-
-        wrapper.eq(AnomalyAlert::getResolved, "N");
-    }
-
     private final class PerformanceAccumulator {
-
         private String processDefKey;
         private String processName;
         private int totalCount;
@@ -827,28 +617,26 @@ public class WorkflowMonitorServiceImpl implements IWorkflowMonitorService {
         }
 
         void add(PerformanceStats row) {
-            setProcess(row.getProcessDefKey(), row.getProcessName());
+            setProcess(row.getProcessDefKey(), row.getProcessDefName());
             totalCount += safeInt(row.getTotalCount());
             completedCount += safeInt(row.getCompletedCount());
             failedCount += safeInt(row.getFailedCount());
             timeoutInstanceCount += safeInt(row.getTimeoutInstanceCount());
-            timeoutEventCount += safeInt(row.getTimeoutEventCount() != null ? row.getTimeoutEventCount() : row.getTimeoutCount());
+            timeoutEventCount += safeInt(row.getTimeoutCount());
             anomalyInstanceCount += safeInt(row.getAnomalyInstanceCount());
-            anomalyEventCount += safeInt(row.getAnomalyEventCount() != null ? row.getAnomalyEventCount() : row.getAnomalyCount());
+            anomalyEventCount += safeInt(row.getAnomalyCount());
 
             int rowDurationSamples = safeInt(row.getCompletedCount()) + safeInt(row.getFailedCount());
-            long rowAvgDurationMs = safeLong(row.getAvgDurationMs() != null ? row.getAvgDurationMs() : row.getAvgDuration());
+            long rowAvgDurationMs = safeLong(row.getAvgDuration());
             if (rowDurationSamples > 0) {
                 durationWeightedTotal += rowAvgDurationMs * rowDurationSamples;
                 durationSampleCount += rowDurationSamples;
             }
-
-            long rowMinDurationMs = safeLong(row.getMinDurationMs() != null ? row.getMinDurationMs() : row.getMinDuration());
+            long rowMinDurationMs = safeLong(row.getMinDuration());
             if (rowMinDurationMs > 0) {
                 minDurationMs = Math.min(minDurationMs, rowMinDurationMs);
             }
-
-            long rowMaxDurationMs = safeLong(row.getMaxDurationMs() != null ? row.getMaxDurationMs() : row.getMaxDuration());
+            long rowMaxDurationMs = safeLong(row.getMaxDuration());
             if (rowMaxDurationMs > 0) {
                 maxDurationMs = Math.max(maxDurationMs, rowMaxDurationMs);
             }
@@ -922,8 +710,7 @@ public class WorkflowMonitorServiceImpl implements IWorkflowMonitorService {
             processRow.setAnomalyInstanceRate(summary.getAnomalyInstanceRate());
             processRow.setHealthLabel(summary.getHealthLabel());
             processRow.setRiskScore(roundScore(
-                    summary.getFailedRate() + summary.getTimeoutInstanceRate() + summary.getAnomalyInstanceRate()
-            ));
+                    summary.getFailedRate() + summary.getTimeoutInstanceRate() + summary.getAnomalyInstanceRate()));
             return processRow;
         }
     }

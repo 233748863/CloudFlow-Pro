@@ -158,20 +158,14 @@ public class WorkflowFormAccessService {
             nodes.add(task.getNodeKey());
             return nodes;
         }
-        tasks.selectList(new LambdaQueryWrapper<WfTask>().eq(WfTask::getTenantId, instance.getTenantId())
-                .eq(WfTask::getInstanceId, instance.getInstanceId()).eq(WfTask::getStatus, "TODO")
-                .and(task -> task.eq(WfTask::getAssignee, userId).or().eq(WfTask::getProxyUserId, userId)))
+        tasks.selectTodoByInstanceAndActor(instance.getTenantId(), instance.getInstanceId(), userId)
                 .stream().filter(authorization::canReadTask).map(WfTask::getNodeKey).filter(StringUtils::hasText).forEach(nodes::add);
         if (!nodes.isEmpty()) return nodes;
-        List<WfTaskHistory> history = histories.selectList(new LambdaQueryWrapper<WfTaskHistory>().eq(WfTaskHistory::getTenantId, instance.getTenantId())
-                .eq(WfTaskHistory::getInstanceId, instance.getInstanceId())
-                .and(historyOwner -> historyOwner.eq(WfTaskHistory::getOperatorId, userId).or().eq(WfTaskHistory::getOnBehalfOfUserId, userId))
-                .orderByDesc(WfTaskHistory::getCreateTime));
+        List<WfTaskHistory> history = histories.selectByInstanceAndActorDesc(instance.getTenantId(), instance.getInstanceId(), userId);
         history.stream().map(WfTaskHistory::getNodeKey).filter(StringUtils::hasText).findFirst().ifPresent(nodes::add);
         if (!nodes.isEmpty()) return nodes;
         if (Objects.equals(userId, instance.getStartUserId())) return Set.of("__START__");
-        copies.selectList(new LambdaQueryWrapper<WfProcessCopy>().eq(WfProcessCopy::getTenantId, instance.getTenantId())
-                .eq(WfProcessCopy::getInstanceId, instance.getInstanceId()).eq(WfProcessCopy::getUserId, userId).orderByDesc(WfProcessCopy::getCreateTime))
+        copies.selectByInstanceAndUserDesc(instance.getTenantId(), instance.getInstanceId(), userId)
                 .stream().map(WfProcessCopy::getNodeId).filter(StringUtils::hasText).findFirst().ifPresent(nodes::add);
         return nodes;
     }
@@ -215,7 +209,7 @@ public class WorkflowFormAccessService {
         return root.isArray() ? root : root.path("fields");
     }
 
-    private String schema(WfFormDefinition form) { return StringUtils.hasText(form.getFieldsJson()) ? form.getFieldsJson() : form.getFormSchema(); }
+    private String schema(WfFormDefinition form) { return form.getFormSchema(); }
     private void requireTenant(Long tenantId) { if (!Objects.equals(WorkflowLaunchContextService.requireTenant(), tenantId)) throw WorkflowException.permissionDenied("无权访问其他租户的流程表单"); }
 
     public record ReadContext(WfProcessDefinition definition, WfFormDefinition form, String instanceId, Set<String> nodeKeys,

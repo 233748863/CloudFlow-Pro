@@ -24,8 +24,8 @@ public class WorkflowTemplate implements Serializable {
     /** 模板描述 */
     private String description;
 
-    /** 分类ID */
-    private String categoryId;
+    /** 分类ID（统一关联 wf_process_category.category_id） */
+    private Long categoryId;
 
     /** 标签列表（JSON格式） */
     private String tags;
@@ -85,11 +85,11 @@ public class WorkflowTemplate implements Serializable {
         this.description = description;
     }
 
-    public String getCategoryId() {
+    public Long getCategoryId() {
         return categoryId;
     }
 
-    public void setCategoryId(String categoryId) {
+    public void setCategoryId(Long categoryId) {
         this.categoryId = categoryId;
     }
 

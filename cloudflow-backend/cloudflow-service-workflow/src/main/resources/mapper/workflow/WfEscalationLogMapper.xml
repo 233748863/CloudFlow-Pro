@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.workflow.mapper.WfEscalationLogMapper">
+
+    <sql id="Base_Column_List">
+        id, tenant_id, task_id, instance_id, biz_module, level_no, action_type, action_target, target_user_id, target_user_name, trigger_at, create_time
+    </sql>
+
+</mapper>

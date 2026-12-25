@@ -3,12 +3,24 @@
         PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.workflow.mapper.WfTaskHistoryMapper">
+
+    <sql id="Base_Column_List">
+        history_id, tenant_id, instance_id, task_id, node_key, node_name, task_type,
+        operator_id, operator_name, on_behalf_of_user_id, on_behalf_of_user_name,
+        action, comment, duration_seconds, variables_changed, create_time
+    </sql>
+
     <select id="selectTaskForUpdate" resultType="com.cloudflow.workflow.domain.WfTaskHistory" useCache="false" flushCache="true">
-        SELECT * FROM wf_task_history WHERE tenant_id = #{tenantId} AND task_id = #{taskId} FOR UPDATE
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_task_history
+        WHERE tenant_id = #{tenantId} AND task_id = #{taskId}
+        FOR UPDATE
     </select>
 
     <select id="selectLatestTaskAction" resultType="java.lang.String" useCache="false" flushCache="true">
-        SELECT action FROM wf_task_history WHERE tenant_id = #{tenantId} AND task_id = #{taskId}
+        SELECT action
+        FROM wf_task_history
+        WHERE tenant_id = #{tenantId} AND task_id = #{taskId}
         ORDER BY create_time DESC,
             CASE WHEN JSON_VALID(variables_changed)
                 THEN CAST(JSON_UNQUOTE(JSON_EXTRACT(variables_changed, '$._wf_execution.sequence')) AS UNSIGNED)
@@ -40,4 +52,134 @@
         ORDER BY h.create_time DESC
     </select>
 
+    <select id="countParticipantByInstance" resultType="java.lang.Integer">
+        SELECT COUNT(1)
+        FROM wf_task_history
+        WHERE instance_id = #{instanceId}
+          AND (operator_id = #{userId} OR on_behalf_of_user_id = #{userId})
+        <if test="tenantId != null">
+          AND tenant_id = #{tenantId}
+        </if>
+    </select>
+
+    <select id="selectByInstanceAndActions" resultType="com.cloudflow.workflow.domain.WfTaskHistory">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_task_history
+        WHERE instance_id = #{instanceId}
+        <if test="tenantId != null">
+          AND tenant_id = #{tenantId}
+        </if>
+        <if test="actions != null and actions.size() > 0">
+          AND action IN
+          <foreach collection="actions" item="act" open="(" separator="," close=")">
+              #{act}
+          </foreach>
+        </if>
+        ORDER BY create_time ASC, history_id ASC
+    </select>
+
+    <select id="selectByInstanceOrdered" resultType="com.cloudflow.workflow.domain.WfTaskHistory">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_task_history
+        WHERE instance_id = #{instanceId}
+        <if test="tenantId != null">
+          AND tenant_id = #{tenantId}
+        </if>
+        ORDER BY create_time ASC, history_id ASC
+    </select>
+
+    <select id="selectByTaskIdOrdered" resultType="com.cloudflow.workflow.domain.WfTaskHistory">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_task_history
+        WHERE task_id = #{taskId}
+        <if test="tenantId != null">
+          AND tenant_id = #{tenantId}
+        </if>
+        ORDER BY create_time ASC, history_id ASC
+    </select>
+
+
+    <select id="countCompletedByOwner" resultType="java.lang.Long">
+        SELECT COUNT(1)
+        FROM wf_task_history
+        WHERE (action IS NULL OR action NOT IN ('AGENT_ASSIST', 'AGENT_RETURN'))
+          AND (on_behalf_of_user_id = #{userId} OR (on_behalf_of_user_id IS NULL AND operator_id = #{userId}))
+        <if test="tenantId != null">
+          AND tenant_id = #{tenantId}
+        </if>
+        <if test="startTime != null">
+          AND create_time <![CDATA[>=]]> #{startTime}
+        </if>
+        <if test="endTime != null">
+          AND create_time <![CDATA[<=]]> #{endTime}
+        </if>
+    </select>
+
+    <select id="selectAvgDurationSecondsByOwner" resultType="java.lang.Double">
+        SELECT AVG(duration_seconds)
+        FROM wf_task_history
+        WHERE (action IS NULL OR action NOT IN ('AGENT_ASSIST', 'AGENT_RETURN'))
+          AND (on_behalf_of_user_id = #{userId} OR (on_behalf_of_user_id IS NULL AND operator_id = #{userId}))
+          AND duration_seconds IS NOT NULL
+        <if test="tenantId != null">
+          AND tenant_id = #{tenantId}
+        </if>
+    </select>
+
+    <select id="selectDoneHistoryPage" resultType="com.cloudflow.workflow.domain.WfTaskHistory">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_task_history
+        WHERE (action IS NULL OR action NOT IN ('AGENT_ASSIST', 'AGENT_RETURN'))
+          AND (operator_id = #{userId} OR on_behalf_of_user_id = #{userId})
+        <if test="tenantId != null">
+          AND tenant_id = #{tenantId}
+        </if>
+        <if test="instanceIds != null and instanceIds.size() > 0">
+          AND instance_id IN
+          <foreach collection="instanceIds" item="id" open="(" separator="," close=")">
+              #{id}
+          </foreach>
+        </if>
+        <if test="startTimeFrom != null">
+          AND create_time <![CDATA[>=]]> #{startTimeFrom}
+        </if>
+        <if test="startTimeTo != null">
+          AND create_time <![CDATA[<=]]> #{startTimeTo}
+        </if>
+        ORDER BY create_time DESC
+    </select>
+
+    <select id="selectLatestByTaskId" resultType="com.cloudflow.workflow.domain.WfTaskHistory">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_task_history
+        WHERE task_id = #{taskId}
+        ORDER BY create_time DESC
+        LIMIT 1
+    </select>
+
+    <select id="countByInstanceAndNode" resultType="java.lang.Long">
+        SELECT COUNT(1)
+        FROM wf_task_history
+        WHERE instance_id = #{instanceId}
+          AND node_key = #{nodeKey}
+    </select>
+
+    <select id="selectByInstanceIdsOrdered" resultType="com.cloudflow.workflow.domain.WfTaskHistory">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_task_history
+        WHERE instance_id IN
+        <foreach collection="instanceIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        ORDER BY create_time ASC
+    </select>
+
+    <select id="selectByInstanceAndActorDesc" resultType="com.cloudflow.workflow.domain.WfTaskHistory">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_task_history
+        WHERE tenant_id = #{tenantId}
+          AND instance_id = #{instanceId}
+          AND (operator_id = #{userId} OR on_behalf_of_user_id = #{userId})
+        ORDER BY create_time DESC
+    </select>
 </mapper>

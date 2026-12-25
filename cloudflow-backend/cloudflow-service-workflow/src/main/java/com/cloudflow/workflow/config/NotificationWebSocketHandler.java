@@ -1,7 +1,8 @@
 package com.cloudflow.workflow.config;
 
-import com.cloudflow.common.security.core.TokenService;
+import com.cloudflow.common.core.security.LoginSessionPrincipal;
 import com.cloudflow.common.redis.core.SysConfigHelper;
+import com.cloudflow.common.security.core.TokenService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PreDestroy;
@@ -23,26 +24,23 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 /**
- * WebSocket 通知通道
- *
- * P3-6 协议：握手阶段不再校验 token；连接建立后客户端必须在配置的认证超时时间内发送
- * 首帧 {"type":"AUTH","token":"xxx"}，服务端校验通过回 {"type":"AUTH_OK"} 并进入业务消息处理；
- * 校验失败回 {"type":"AUTH_FAIL"} 并立即关闭；超时未鉴权则服务端主动关闭（reason=AUTH_TIMEOUT）。
+ * WebSocket 通知通道。
  */
 @Component
 public class NotificationWebSocketHandler extends TextWebSocketHandler {
 
     private static final Logger log = LoggerFactory.getLogger(NotificationWebSocketHandler.class);
 
-    /** 兜底默认值：WS 首次认证超时毫秒（实际值从 sys.workflow.notification.authTimeoutMs 读取） */
     private static final long DEFAULT_AUTH_TIMEOUT_MS = 5000L;
     private static final String MSG_AUTH_OK = "{\"type\":\"AUTH_OK\"}";
     private static final String MSG_AUTH_FAIL = "{\"type\":\"AUTH_FAIL\"}";
 
     private final Map<Long, Map<String, WebSocketSession>> userSessions = new ConcurrentHashMap<>();
     private final Map<String, Boolean> authenticated = new ConcurrentHashMap<>();
+
     @Autowired
     private ObjectMapper objectMapper;
+
     private final ScheduledExecutorService authTimer = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "ws-auth-timeout");
         t.setDaemon(true);
@@ -100,19 +98,14 @@ public class NotificationWebSocketHandler extends TextWebSocketHandler {
                 closeQuietly(session, CloseStatus.NOT_ACCEPTABLE);
                 return;
             }
-            Map<String, Object> userMap;
+            LoginSessionPrincipal principal;
             try {
-                userMap = tokenService.verifyToken(token);
+                principal = tokenService.verifyToken(token);
             } catch (Exception e) {
                 log.warn("[WS] token 校验异常 sid={} err={}", sid, e.getMessage());
-                userMap = null;
+                principal = null;
             }
-            if (userMap == null) {
-                sendQuietly(session, MSG_AUTH_FAIL);
-                closeQuietly(session, CloseStatus.NOT_ACCEPTABLE);
-                return;
-            }
-            Long userId = extractUserId(userMap);
+            Long userId = principal != null ? principal.getUserId() : null;
             if (userId == null) {
                 sendQuietly(session, MSG_AUTH_FAIL);
                 closeQuietly(session, CloseStatus.NOT_ACCEPTABLE);
@@ -122,7 +115,6 @@ public class NotificationWebSocketHandler extends TextWebSocketHandler {
             return;
         }
 
-        // 已鉴权连接的业务消息（当前仅做日志占位，后续按需扩展）
         log.debug("[WS] 收到业务消息 sid={} type={}", sid, type);
     }
 
@@ -167,9 +159,6 @@ public class NotificationWebSocketHandler extends TextWebSocketHandler {
         }
     }
 
-    /**
-     * 按 topic 推送消息，前端通过 subscribeWsTopic(topic) 订阅。
-     */
     public void sendTopicMessage(Long userId, String topic, Object payload) {
         if (userId == null) {
             return;
@@ -180,12 +169,7 @@ public class NotificationWebSocketHandler extends TextWebSocketHandler {
         sendMessage(userId, envelope);
     }
 
-    private Long extractUserId(Map<String, Object> userMap) {
-        return toLong(userMap.get("userId"));
-    }
-
     private void registerAuthenticatedSession(WebSocketSession session, Long userId) {
-        // 同一账号的多个设备或标签页分别登记；鉴权确认先于该连接的业务消息。
         synchronized (session) {
             session.getAttributes().put("userId", userId);
             authenticated.put(session.getId(), Boolean.TRUE);

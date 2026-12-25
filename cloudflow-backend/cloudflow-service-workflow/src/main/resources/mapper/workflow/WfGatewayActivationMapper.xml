@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.workflow.mapper.WfGatewayActivationMapper">
+
+    <sql id="Base_Column_List">
+        activation_id, tenant_id, instance_id, gateway_id, join_node_key, join_type,
+        parent_context, expected_count, status, version, create_time, update_time, released_time
+    </sql>
+
     <select id="selectTrace" resultType="com.cloudflow.workflow.domain.vo.WorkflowGatewayTrace" useCache="false" flushCache="true">
         SELECT activation.activation_id AS round_id, activation.gateway_id AS node_key,
                activation.join_node_key, activation.join_type, activation.expected_count,
@@ -12,20 +18,32 @@
          WHERE activation.tenant_id = #{tenantId} AND activation.instance_id = #{instanceId}
          ORDER BY activation.create_time DESC, activation.activation_id
     </select>
+
     <select id="selectForUpdate" resultType="com.cloudflow.workflow.domain.WfGatewayActivation" useCache="false" flushCache="true">
-        SELECT * FROM wf_gateway_activation
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_gateway_activation
         WHERE tenant_id = #{tenantId} AND instance_id = #{instanceId} AND activation_id = #{activationId}
         FOR UPDATE
     </select>
+
+    <select id="selectByInstance" resultType="com.cloudflow.workflow.domain.WfGatewayActivation">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_gateway_activation
+        WHERE tenant_id = #{tenantId} AND instance_id = #{instanceId}
+        ORDER BY create_time ASC
+    </select>
+
     <update id="markReleased">
         UPDATE wf_gateway_activation SET status = 'RELEASED', released_time = NOW(), update_time = NOW(), version = version + 1
         WHERE tenant_id = #{tenantId} AND instance_id = #{instanceId} AND activation_id = #{activationId}
           AND status = 'WAITING' AND version = #{version}
     </update>
+
     <update id="markCancelled">
         UPDATE wf_gateway_activation SET status = 'CANCELLED', update_time = NOW(), version = version + 1
         WHERE tenant_id = #{tenantId} AND instance_id = #{instanceId} AND status = 'WAITING'
     </update>
+
     <delete id="deleteArchived">
         DELETE FROM wf_gateway_activation
         WHERE tenant_id = #{tenantId} AND instance_id = #{instanceId}

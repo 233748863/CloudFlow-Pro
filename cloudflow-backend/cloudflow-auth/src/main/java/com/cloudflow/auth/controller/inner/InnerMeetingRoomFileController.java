@@ -1,15 +1,20 @@
 package com.cloudflow.auth.controller.inner;
 
 import com.cloudflow.auth.domain.SysFile;
+import com.cloudflow.auth.domain.vo.InnerFileUploadVO;
 import com.cloudflow.auth.service.ISysFileService;
 import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.idempotent.annotation.RepeatSubmit;
 import com.cloudflow.common.security.annotation.Inner;
 import jakarta.servlet.http.HttpServletResponse;
-import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 @RestController
@@ -21,10 +26,13 @@ public class InnerMeetingRoomFileController {
     @PostMapping(value = "/{roomId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Inner(allowedServices = "cloudflow-service-oa")
     @RepeatSubmit.Disabled
-    public R<Map<String, Object>> upload(@PathVariable("roomId") Long roomId, @RequestPart("file") MultipartFile file) {
+    public R<InnerFileUploadVO> upload(@PathVariable("roomId") Long roomId, @RequestPart("file") MultipartFile file) {
         SysFile stored = files.uploadMeetingRoomPhoto(file, roomId);
-        return R.ok(Map.of("fileId", stored.getFileId().toString(), "fileName", stored.getFileName(),
-                "size", stored.getFileSize(), "extension", stored.getFileType()));
+        return R.ok(new InnerFileUploadVO(
+                stored.getFileId().toString(),
+                stored.getFileName(),
+                stored.getFileSize(),
+                stored.getFileType()));
     }
 
     @GetMapping("/{roomId}/{fileId}/content")

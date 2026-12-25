@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.workflow.mapper.WfProcessCopyMapper">
+
+    <sql id="Base_Column_List">
+        id, tenant_id, instance_id, process_def_key, title, node_id, node_name, start_user_id, start_user_name, user_id, form_data, is_read, read_time, create_time
+    </sql>
+
+    <select id="countByInstanceAndUser" resultType="java.lang.Integer">
+        SELECT COUNT(1)
+        FROM wf_process_copy
+        WHERE instance_id = #{instanceId}
+          AND user_id = #{userId}
+        <if test="tenantId != null">
+          AND tenant_id = #{tenantId}
+        </if>
+    </select>
+
+    <select id="countUnreadByUser" resultType="java.lang.Integer">
+        SELECT COUNT(1)
+        FROM wf_process_copy
+        WHERE user_id = #{userId}
+          AND (is_read = 0 OR is_read IS NULL)
+        <if test="tenantId != null">
+          AND tenant_id = #{tenantId}
+        </if>
+    </select>
+
+    <select id="countByUserFilter" resultType="java.lang.Integer">
+        SELECT COUNT(1)
+        FROM wf_process_copy
+        WHERE user_id = #{userId}
+        <if test="tenantId != null">
+          AND tenant_id = #{tenantId}
+        </if>
+        <if test="isRead != null">
+          AND is_read = #{isRead}
+        </if>
+        <if test="title != null and title != ''">
+          AND title LIKE CONCAT('%', #{title}, '%')
+        </if>
+    </select>
+
+    <select id="selectPageByUserFilter" resultType="com.cloudflow.workflow.domain.WfProcessCopy">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_process_copy
+        WHERE user_id = #{userId}
+        <if test="tenantId != null">
+          AND tenant_id = #{tenantId}
+        </if>
+        <if test="isRead != null">
+          AND is_read = #{isRead}
+        </if>
+        <if test="title != null and title != ''">
+          AND title LIKE CONCAT('%', #{title}, '%')
+        </if>
+        ORDER BY create_time DESC, id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <update id="markAllReadByUser">
+        UPDATE wf_process_copy
+        SET is_read = 1,
+            read_time = #{readTime}
+        WHERE user_id = #{userId}
+          AND (is_read = 0 OR is_read IS NULL)
+        <if test="tenantId != null">
+          AND tenant_id = #{tenantId}
+        </if>
+    </update>
+
+    <update id="markReadById">
+        UPDATE wf_process_copy
+        SET is_read = 1,
+            read_time = #{readTime}
+        WHERE id = #{id}
+          AND user_id = #{userId}
+        <if test="tenantId != null">
+          AND tenant_id = #{tenantId}
+        </if>
+    </update>
+
+    <select id="selectByInstance" resultType="com.cloudflow.workflow.domain.WfProcessCopy">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_process_copy
+        WHERE instance_id = #{instanceId}
+        <if test="tenantId != null">
+          AND tenant_id = #{tenantId}
+        </if>
+        ORDER BY create_time ASC
+    </select>
+
+
+    <select id="selectByInstanceAndUserDesc" resultType="com.cloudflow.workflow.domain.WfProcessCopy">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_process_copy
+        WHERE tenant_id = #{tenantId}
+          AND instance_id = #{instanceId}
+          AND user_id = #{userId}
+        ORDER BY create_time DESC
+    </select>
+</mapper>

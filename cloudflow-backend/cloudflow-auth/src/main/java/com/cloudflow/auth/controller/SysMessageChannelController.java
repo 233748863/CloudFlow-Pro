@@ -11,9 +11,6 @@ import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.idempotent.annotation.RepeatSubmit;
 import com.cloudflow.common.log.annotation.SysLog;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -32,30 +29,29 @@ import java.util.List;
  * 消息渠道管理。
  */
 @RestController
-@RequestMapping("/system/message/channel")
+@RequestMapping({"/system/messages/channels", "/system/message/channel"})
 @RequiredArgsConstructor
 public class SysMessageChannelController {
     private final MessageChannelService service;
-    private final ObjectMapper json;
 
-    @GetMapping("/list")
+    @GetMapping({"", "/list"})
     @SaCheckPermission("system:message:channel:list")
-    public R<PageResult<SysMessageChannelVO>> list(@RequestParam(required = false) String channelType,
-                                                   @RequestParam(required = false) String status,
-                                                   @RequestParam(defaultValue = "1") Integer pageNum,
-                                                   @RequestParam(defaultValue = "10") Integer pageSize) {
+    public R<PageResult<SysMessageChannelVO>> list(
+            @RequestParam(required = false) String channelType,
+            @RequestParam(required = false) String status,
+            @RequestParam(defaultValue = "1") Integer pageNum,
+            @RequestParam(defaultValue = "10") Integer pageSize) {
         return R.ok(service.list(channelType, status, pageNum, pageSize));
     }
 
     @GetMapping("/{channelId}")
     @SaCheckPermission("system:message:channel:list")
-    public R<JsonNode> getInfo(@PathVariable Long channelId) {
+    public R<SysMessageChannelVO> getInfo(@PathVariable("channelId") Long channelId) {
         SysMessageChannelVO channel = service.get(channelId);
-        ObjectNode document = json.valueToTree(channel);
-        if (StpUtil.hasPermission("system:message:channel:edit")) {
-            document.put("fromAddress", channel.getFromAddress());
+        if (channel != null && !StpUtil.hasPermission("system:message:channel:edit")) {
+            channel.setFromAddress(null);
         }
-        return R.ok(document);
+        return R.ok(channel);
     }
 
     @SysLog("新增消息渠道")
@@ -79,14 +75,15 @@ public class SysMessageChannelController {
     @RepeatSubmit.Disabled
     @PostMapping("/{channelId}/test")
     @SaCheckPermission("system:message:channel:edit")
-    public R<ChannelTestResultVO> test(@PathVariable Long channelId, @RequestBody(required = false) ChannelTestDTO dto) {
+    public R<ChannelTestResultVO> test(@PathVariable("channelId") Long channelId,
+                                       @RequestBody(required = false) ChannelTestDTO dto) {
         return R.ok(service.test(channelId, dto));
     }
 
     @SysLog("删除消息渠道")
     @DeleteMapping("/{channelIds}")
     @SaCheckPermission("system:message:channel:remove")
-    public R<Void> remove(@PathVariable List<Long> channelIds) {
+    public R<Void> remove(@PathVariable("channelIds") List<Long> channelIds) {
         service.remove(channelIds);
         return R.ok();
     }

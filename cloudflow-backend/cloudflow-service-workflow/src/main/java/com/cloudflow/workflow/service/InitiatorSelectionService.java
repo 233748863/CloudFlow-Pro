@@ -1,37 +1,32 @@
 package com.cloudflow.workflow.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.workflow.domain.WfNodeConfig;
 import com.cloudflow.workflow.domain.WfProcessInstance;
 import com.cloudflow.workflow.domain.WfTaskCandidate;
-import com.cloudflow.workflow.domain.system.SysUser;
-import com.cloudflow.workflow.domain.system.SysUserRole;
+import com.cloudflow.workflow.domain.vo.directory.AuthDirectoryResolveVO.DirectoryUserVO;
 import com.cloudflow.workflow.exception.WorkflowException;
 import com.cloudflow.workflow.mapper.WfTaskCandidateMapper;
-import com.cloudflow.workflow.mapper.system.SysUserMapper;
-import com.cloudflow.workflow.mapper.system.SysUserRoleMapper;
 import com.cloudflow.workflow.model.WorkflowGraphModelResolver;
 import com.cloudflow.workflow.model.WorkflowRuntimeGraph;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-import org.springframework.util.StringUtils;
-
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
 @Service
 @RequiredArgsConstructor
 public class InitiatorSelectionService {
     private final WfTaskCandidateMapper candidateMapper;
-    private final SysUserMapper userMapper;
-    private final SysUserRoleMapper userRoleMapper;
+    private final WorkflowDirectoryService directoryService;
     private final WorkflowGraphModelResolver graphResolver;
 
     public void saveSelections(WfProcessInstance instance, String modelJson, Map<String, List<Long>> nodeAssignees) {
@@ -66,9 +61,8 @@ public class InitiatorSelectionService {
             LocalDateTime selectedAt = LocalDateTime.now();
             for (int selectedIndex = 0; selectedIndex < selected.size(); selectedIndex++) {
                 Long userId = selected.get(selectedIndex);
-                SysUser user = userMapper.selectById(userId);
-                if (user == null || !Objects.equals(user.getTenantId(), instance.getTenantId())
-                        || Integer.valueOf(1).equals(user.getDeleted()) || !"0".equals(user.getStatus())) {
+                DirectoryUserVO user = directoryService.getActiveUser(instance.getTenantId(), userId);
+                if (user == null || !Objects.equals(user.getTenantId(), instance.getTenantId())) {
                     throw WorkflowException.validationError("选择的审批人不存在、已停用或不属于当前租户");
                 }
                 assertSelectable(node, user, instance.getTenantId());
@@ -79,7 +73,7 @@ public class InitiatorSelectionService {
                 candidate.setNodeKey(nodeId);
                 candidate.setSource("INITIATOR_SELECTED");
                 candidate.setUserId(userId);
-                candidate.setUserName(StringUtils.hasText(user.getNickName()) ? user.getNickName() : user.getUserName());
+                candidate.setUserName(user.displayName());
                 candidate.setCandidateType("USER");
                 candidate.setStatus("PENDING");
                 candidate.setCreateTime(selectedAt);
@@ -92,7 +86,7 @@ public class InitiatorSelectionService {
         snapshots.forEach(candidateMapper::insert);
     }
 
-    public void assertSelectable(WfNodeConfig node, SysUser user, Long tenantId) {
+    public void assertSelectable(WfNodeConfig node, DirectoryUserVO user, Long tenantId) {
         Map<String, Object> scope = node.getSelectableScope();
         if (scope == null || scope.isEmpty()) {
             return;
@@ -105,28 +99,37 @@ public class InitiatorSelectionService {
             throw WorkflowException.validationError("选择的审批人不在节点限定部门内");
         }
         List<Long> roleIds = scopeIds(scope.get("roleIds"));
-        if (!roleIds.isEmpty() && userRoleMapper.selectCount(new LambdaQueryWrapper<SysUserRole>()
-                .eq(SysUserRole::getTenantId, tenantId).eq(SysUserRole::getUserId, user.getUserId())
-                .in(SysUserRole::getRoleId, roleIds)) == 0) {
-            throw WorkflowException.validationError("选择的审批人不具备节点限定角色");
+        if (!roleIds.isEmpty()) {
+            List<DirectoryUserVO> roleUsers = directoryService.listActiveUsersByRoles(tenantId, roleIds, null, null);
+            boolean matched = roleUsers.stream().anyMatch(u -> Objects.equals(u.getUserId(), user.getUserId()));
+            if (!matched) {
+                throw WorkflowException.validationError("选择的审批人不具备节点限定角色");
+            }
         }
     }
 
-    public List<SysUser> selectableUsers(WfNodeConfig node, Long tenantId) {
+    public List<DirectoryUserVO> selectableUsers(WfNodeConfig node, Long tenantId) {
         Map<String, Object> scope = node.getSelectableScope() == null ? Map.of() : node.getSelectableScope();
         List<Long> roleIds = scopeIds(scope.get("roleIds"));
         List<Long> deptIds = scopeIds(scope.get("deptIds"));
-        LambdaQueryWrapper<SysUser> query = new LambdaQueryWrapper<SysUser>().eq(SysUser::getTenantId, tenantId)
-                .eq(SysUser::getStatus, "0").eq(SysUser::getDeleted, 0);
-        if (!deptIds.isEmpty()) query.in(SysUser::getDeptId, deptIds);
+        List<DirectoryUserVO> candidates;
         if (!roleIds.isEmpty()) {
-            List<Long> userIds = userRoleMapper.selectList(new LambdaQueryWrapper<SysUserRole>()
-                    .eq(SysUserRole::getTenantId, tenantId).in(SysUserRole::getRoleId, roleIds)).stream()
-                    .map(SysUserRole::getUserId).distinct().toList();
-            if (userIds.isEmpty()) return List.of();
-            query.in(SysUser::getUserId, userIds);
+            candidates = directoryService.listActiveUsersByRoles(tenantId, roleIds, null, null);
+            if (!deptIds.isEmpty()) {
+                Set<Long> deptSet = new HashSet<>(deptIds);
+                candidates = candidates.stream()
+                        .filter(u -> u.getDeptId() != null && deptSet.contains(u.getDeptId()))
+                        .toList();
+            }
+        } else if (!deptIds.isEmpty()) {
+            candidates = directoryService.listActiveUsersByDeptIds(tenantId, deptIds);
+        } else {
+            candidates = directoryService.listAllActiveTenantUsers(tenantId);
         }
-        return userMapper.selectList(query.orderByAsc(SysUser::getUserId));
+        return candidates.stream()
+                .filter(DirectoryUserVO::isActive)
+                .sorted(Comparator.comparing(DirectoryUserVO::getUserId))
+                .toList();
     }
 
     public static List<Long> scopeIds(Object value) {

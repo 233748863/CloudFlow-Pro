@@ -1,7 +1,8 @@
 package com.cloudflow.auth.mapper;
 
-import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.annotation.InterceptorIgnore;
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.auth.domain.SysCodegenTable;
 import com.cloudflow.auth.domain.vo.DbColumnMetadataVO;
 import com.cloudflow.auth.domain.vo.DbTableVO;
@@ -15,6 +16,17 @@ import java.util.List;
  */
 @Mapper
 public interface SysCodegenTableMapper extends BaseMapper<SysCodegenTable> {
+
+    @InterceptorIgnore(tenantLine = "true")
+    Page<SysCodegenTable> selectTablePage(Page<SysCodegenTable> page,
+                                          @Param("tenantId") Long tenantId,
+                                          @Param("tableName") String tableName,
+                                          @Param("functionName") String functionName,
+                                          @Param("moduleName") String moduleName);
+
+    @InterceptorIgnore(tenantLine = "true")
+    SysCodegenTable selectOwnedById(@Param("tenantId") Long tenantId,
+                                    @Param("tableId") Long tableId);
 
     @InterceptorIgnore(tenantLine = "true")
     SysCodegenTable selectIncludingDeleted(@Param("tenantId") Long tenantId,

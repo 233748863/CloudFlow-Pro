@@ -102,17 +102,11 @@ public class WfFormDraftService {
         }
         Page<WfFormDraft> page = new Page<>(Math.max(1, query.getPageNum() == null ? 1 : query.getPageNum()),
                 Math.max(1, Math.min(100, query.getPageSize() == null ? 10 : query.getPageSize())));
-        LambdaQueryWrapper<WfFormDraft> filter = new LambdaQueryWrapper<WfFormDraft>()
-                .select(WfFormDraft::getDraftId, WfFormDraft::getDefinitionId, WfFormDraft::getDefinitionName,
-                        WfFormDraft::getTitle, WfFormDraft::getLastSaveTime, WfFormDraft::getExpireTime,
-                        WfFormDraft::getLockVersion, WfFormDraft::getDefinitionSnapshotHash)
-                .eq(WfFormDraft::getTenantId, WorkflowLaunchContextService.requireTenant())
-                .eq(WfFormDraft::getUserId, WorkflowLaunchContextService.requireUser())
-                .eq(StringUtils.hasText(definitionId), WfFormDraft::getDefinitionId, definitionId)
-                .orderByDesc(WfFormDraft::getLastSaveTime).orderByDesc(WfFormDraft::getDraftId);
-        if (StringUtils.hasText(keyword)) filter.and(part -> part.like(WfFormDraft::getTitle, keyword)
-                .or().like(WfFormDraft::getDefinitionName, keyword));
-        Page<WfFormDraft> result = drafts.selectPage(page, filter);
+        Page<WfFormDraft> result = drafts.selectOwnedPage(page,
+                WorkflowLaunchContextService.requireTenant(),
+                WorkflowLaunchContextService.requireUser(),
+                definitionId,
+                keyword);
         return new PageResult<>(result.getRecords().stream().map(this::summary).toList(),
                 result.getTotal(), result.getCurrent(), result.getSize());
     }

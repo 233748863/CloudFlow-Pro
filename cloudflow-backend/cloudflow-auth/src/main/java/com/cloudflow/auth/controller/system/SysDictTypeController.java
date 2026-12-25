@@ -2,89 +2,111 @@ package com.cloudflow.auth.controller.system;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.cloudflow.auth.domain.SysDictType;
-import com.cloudflow.auth.domain.SysDictVersion;
+import com.cloudflow.auth.domain.dto.SysDictTypeSaveDTO;
+import com.cloudflow.auth.domain.vo.SysDictTypeVO;
+import com.cloudflow.auth.domain.vo.SysDictVersionVO;
 import com.cloudflow.auth.service.ISysDictTypeService;
+import com.cloudflow.common.core.domain.PageQuery;
+import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.idempotent.annotation.RepeatSubmit;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.*;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
 /**
  * 字典类型管理
- *
- * @author CloudFlow
  */
 @RestController
-@RequestMapping("/system/dict/type")
+@RequestMapping({"/system/dict/types", "/system/dict/type"})
+@RequiredArgsConstructor
 public class SysDictTypeController {
 
-    @Autowired
-    private ISysDictTypeService sysDictTypeService;
+    private final ISysDictTypeService sysDictTypeService;
 
-    /** 查询字典类型列表 */
-    @GetMapping("/list")
+    @GetMapping({"", "/list"})
     @SaCheckPermission("system:dict:list")
-    public R<List<SysDictType>> list() {
-        return R.ok(sysDictTypeService.selectDictTypeAll());
+    public R<PageResult<SysDictTypeVO>> list(
+            @RequestParam(required = false) String dictName,
+            @RequestParam(required = false) String dictType,
+            @RequestParam(required = false) String status,
+            PageQuery pageQuery) {
+        return R.ok(sysDictTypeService.selectDictTypePage(dictName, dictType, status, pageQuery));
     }
 
-    /** 查询字典类型详情 */
     @GetMapping("/{dictId}")
     @SaCheckPermission("system:dict:query")
-    public R<SysDictType> getInfo(@PathVariable("dictId") Long dictId) {
-        return R.ok(sysDictTypeService.getById(dictId));
+    public R<SysDictTypeVO> getInfo(@PathVariable("dictId") Long dictId) {
+        return R.ok(sysDictTypeService.selectDictTypeVOById(dictId));
     }
 
-    /** 新增字典类型 */
     @PostMapping
     @RepeatSubmit
     @SaCheckPermission("system:dict:add")
-    public R<?> add(@RequestBody SysDictType dictType) {
+    public R<Boolean> add(@Valid @RequestBody SysDictTypeSaveDTO dto) {
+        SysDictType dictType = toEntity(dto);
         if (!sysDictTypeService.checkDictTypeUnique(dictType)) {
             return R.fail("字典类型'" + dictType.getDictType() + "'已存在");
         }
         return R.ok(sysDictTypeService.insertDictType(dictType));
     }
 
-    /** 修改字典类型 */
     @PutMapping
     @RepeatSubmit
     @SaCheckPermission("system:dict:edit")
-    public R<?> edit(@RequestBody SysDictType dictType) {
+    public R<Boolean> edit(@Valid @RequestBody SysDictTypeSaveDTO dto) {
+        SysDictType dictType = toEntity(dto);
         if (!sysDictTypeService.checkDictTypeUnique(dictType)) {
             return R.fail("字典类型'" + dictType.getDictType() + "'已存在");
         }
         return R.ok(sysDictTypeService.updateDictType(dictType));
     }
 
-    /** 删除字典类型 */
     @DeleteMapping("/{dictIds}")
     @SaCheckPermission("system:dict:remove")
-    public R<?> remove(@PathVariable("dictIds") Long[] dictIds) {
+    public R<Void> remove(@PathVariable("dictIds") Long[] dictIds) {
         sysDictTypeService.deleteDictTypeByIds(dictIds);
         return R.ok();
     }
 
-    @GetMapping("/{dictType}/version/list")
+    @GetMapping("/{dictType}/versions")
     @SaCheckPermission("system:dict:list")
-    public R<List<SysDictVersion>> versionList(@PathVariable String dictType) {
-        return R.ok(sysDictTypeService.listDictVersions(dictType));
+    public R<List<SysDictVersionVO>> versionList(@PathVariable("dictType") String dictType) {
+        return R.ok(sysDictTypeService.listDictVersionVOs(dictType));
     }
 
-    @PostMapping("/version/{versionId}/rollback")
+    @PostMapping("/versions/{versionId}/rollback")
     @RepeatSubmit
     @SaCheckPermission("system:dict:edit")
-    public R<?> rollback(@PathVariable Long versionId) {
+    public R<Void> rollback(@PathVariable("versionId") Long versionId) {
         sysDictTypeService.rollbackDictVersion(versionId);
         return R.ok();
     }
 
-    /** 获取字典选择框列表（不需要权限，供下拉框使用） */
     @GetMapping("/optionselect")
     @SaCheckPermission("system:dict:list")
-    public R<List<SysDictType>> optionselect() {
-        return R.ok(sysDictTypeService.selectDictTypeAll());
+    public R<List<SysDictTypeVO>> optionselect() {
+        return R.ok(sysDictTypeService.selectDictTypeOptionVOList());
+    }
+
+    private SysDictType toEntity(SysDictTypeSaveDTO dto) {
+        SysDictType entity = new SysDictType();
+        entity.setDictId(dto.getDictId());
+        entity.setDictName(dto.getDictName());
+        entity.setDictType(dto.getDictType());
+        entity.setStatus(dto.getStatus());
+        entity.setVersion(dto.getVersion());
+        entity.setRemark(dto.getRemark());
+        return entity;
     }
 }

@@ -139,45 +139,64 @@ public class SliderPuzzleUtil {
     }
 
     private static void paintBackground(Graphics2D gBg, int width, int height, Random random) {
-        Color topColor = new Color(54 + random.nextInt(28), 126 + random.nextInt(36), 144 + random.nextInt(28));
-        Color bottomColor = new Color(69 + random.nextInt(32), 97 + random.nextInt(28), 126 + random.nextInt(34));
-        GradientPaint gradient = new GradientPaint(0, 0, topColor, width, height, bottomColor);
+        // 统一企业级科技蓝-深石板几何底图，替换旧版杂色气泡底图
+        Color[][] themes = new Color[][] {
+            {new Color(29, 78, 216), new Color(15, 23, 42)},
+            {new Color(37, 99, 235), new Color(30, 41, 59)},
+            {new Color(30, 64, 175), new Color(17, 24, 39)},
+            {new Color(59, 130, 246), new Color(30, 58, 138)}
+        };
+        Color[] theme = themes[random.nextInt(themes.length)];
+        GradientPaint gradient = new GradientPaint(0, 0, theme[0], width, height, theme[1]);
         gBg.setPaint(gradient);
         gBg.fillRect(0, 0, width, height);
 
-        Color[] palette = new Color[] {
-            new Color(45, 212, 191),
-            new Color(96, 165, 250),
-            new Color(99, 102, 241),
-            new Color(244, 114, 182),
-            new Color(250, 204, 21)
-        };
-
-        for (int i = 0; i < 16; i++) {
-            Color base = palette[random.nextInt(palette.length)];
-            int radius = 14 + random.nextInt(34);
-            gBg.setColor(alpha(base, 36 + random.nextInt(42)));
-            gBg.fillOval(random.nextInt(width), random.nextInt(height), radius, radius);
+        // 细密建筑辅助网格线
+        gBg.setColor(new Color(255, 255, 255, 20));
+        gBg.setStroke(new BasicStroke(1.0f));
+        int gridStep = 24;
+        for (int gx = gridStep; gx < width; gx += gridStep) {
+            gBg.drawLine(gx, 0, gx, height);
+        }
+        for (int gy = gridStep; gy < height; gy += gridStep) {
+            gBg.drawLine(0, gy, width, gy);
         }
 
+        // 克制的几何圆环与斜切光面（提供充足纹理辨识度，同时保持清爽高级感）
+        Color[] accents = new Color[] {
+            new Color(147, 197, 253),
+            new Color(96, 165, 250),
+            new Color(191, 219, 254),
+            new Color(129, 140, 248)
+        };
         for (int i = 0; i < 6; i++) {
-            Color base = palette[random.nextInt(palette.length)];
-            gBg.setColor(alpha(base, 38 + random.nextInt(24)));
-            gBg.setStroke(new BasicStroke(1.2f + random.nextFloat() * 1.2f));
-            gBg.drawLine(
-                random.nextInt(width),
-                random.nextInt(height),
-                random.nextInt(width),
-                random.nextInt(height)
-            );
+            Color base = accents[random.nextInt(accents.length)];
+            int diameter = 36 + random.nextInt(72);
+            int cx = random.nextInt(width) - diameter / 2;
+            int cy = random.nextInt(height) - diameter / 2;
+            gBg.setColor(alpha(base, 24 + random.nextInt(26)));
+            gBg.fillOval(cx, cy, diameter, diameter);
+            gBg.setColor(alpha(Color.WHITE, 46));
+            gBg.setStroke(new BasicStroke(1.2f));
+            gBg.drawOval(cx, cy, diameter, diameter);
+        }
+
+        // 几何斜切光带
+        for (int i = 0; i < 4; i++) {
+            int rx = random.nextInt(width - 40);
+            int ry = random.nextInt(height - 20);
+            int rw = 36 + random.nextInt(64);
+            int rh = 12 + random.nextInt(24);
+            gBg.setColor(new Color(255, 255, 255, 22 + random.nextInt(24)));
+            gBg.fillRoundRect(rx, ry, rw, rh, 8, 8);
         }
 
         gBg.setPaint(new RadialGradientPaint(
-            width * 0.22f,
-            height * 0.24f,
-            Math.max(width, height) * 0.52f,
+            width * 0.2f,
+            height * 0.18f,
+            Math.max(width, height) * 0.65f,
             new float[] {0f, 1f},
-            new Color[] {new Color(255, 255, 255, 110), new Color(255, 255, 255, 0)}
+            new Color[] {new Color(255, 255, 255, 85), new Color(255, 255, 255, 0)}
         ));
         gBg.fillRect(0, 0, width, height);
     }
@@ -247,12 +266,12 @@ public class SliderPuzzleUtil {
         gSlider.fillRect(0, -circleR, sliderImgWidth, sliderImgHeight);
         gSlider.setComposite(AlphaComposite.SrcOver);
 
-        // 绘制拼图块边框
+        // 绘制拼图块边框（高对比纯白 + 品牌蓝外描边）
         gSlider.setClip(null);
-        gSlider.setColor(new Color(255, 255, 255, 245));
+        gSlider.setColor(new Color(255, 255, 255, 248));
         gSlider.setStroke(new BasicStroke(2.0f));
         gSlider.draw(path);
-        gSlider.setColor(new Color(94, 234, 212, 88));
+        gSlider.setColor(new Color(96, 165, 250, 120));
         gSlider.setStroke(new BasicStroke(1.1f));
         gSlider.draw(path);
 

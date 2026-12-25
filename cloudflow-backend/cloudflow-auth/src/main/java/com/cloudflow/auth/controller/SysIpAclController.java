@@ -1,9 +1,10 @@
 package com.cloudflow.auth.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.cloudflow.auth.domain.SysIpAcl;
+import com.cloudflow.auth.domain.dto.SysIpAclSaveDTO;
+import com.cloudflow.auth.domain.vo.SysIpAclVO;
 import com.cloudflow.auth.service.ISysIpAclService;
+import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.idempotent.annotation.RepeatSubmit;
 import com.cloudflow.common.log.annotation.SysLog;
@@ -21,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * GOV-P0-1 IP 黑白名单后台管理接口。
+ * IP 黑白名单后台管理接口。
  */
 @RestController
 @RequestMapping("/system/ipAcl")
@@ -32,23 +33,23 @@ public class SysIpAclController {
 
     @GetMapping("/page")
     @SaCheckPermission("system:ipAcl:list")
-    public R<Page<SysIpAcl>> page(@RequestParam(required = false) String keyword,
-                                  @RequestParam(required = false) String mode,
-                                  @RequestParam(required = false) String status,
-                                  @RequestParam(defaultValue = "1") Integer pageNum,
-                                  @RequestParam(defaultValue = "10") Integer pageSize) {
+    public R<PageResult<SysIpAclVO>> page(@RequestParam(required = false) String keyword,
+                                          @RequestParam(required = false) String mode,
+                                          @RequestParam(required = false) String status,
+                                          @RequestParam(defaultValue = "1") Integer pageNum,
+                                          @RequestParam(defaultValue = "10") Integer pageSize) {
         return R.ok(sysIpAclService.page(keyword, mode, status, pageNum, pageSize));
     }
 
     @GetMapping("/active")
     @SaCheckPermission("system:ipAcl:list")
-    public R<List<SysIpAcl>> listActive() {
+    public R<List<SysIpAclVO>> listActive() {
         return R.ok(sysIpAclService.listActive());
     }
 
     @GetMapping("/{id}")
     @SaCheckPermission("system:ipAcl:list")
-    public R<SysIpAcl> detail(@PathVariable Long id) {
+    public R<SysIpAclVO> detail(@PathVariable Long id) {
         return R.ok(sysIpAclService.getById(id));
     }
 
@@ -56,7 +57,7 @@ public class SysIpAclController {
     @PostMapping
     @RepeatSubmit
     @SaCheckPermission("system:ipAcl:add")
-    public R<Void> add(@RequestBody SysIpAcl rule) {
+    public R<Void> add(@RequestBody SysIpAclSaveDTO rule) {
         try {
             return sysIpAclService.save(rule) ? R.ok() : R.fail("新增失败");
         } catch (IllegalArgumentException e) {
@@ -68,7 +69,7 @@ public class SysIpAclController {
     @PutMapping
     @RepeatSubmit
     @SaCheckPermission("system:ipAcl:edit")
-    public R<Void> edit(@RequestBody SysIpAcl rule) {
+    public R<Void> edit(@RequestBody SysIpAclSaveDTO rule) {
         try {
             return sysIpAclService.update(rule) ? R.ok() : R.fail("更新失败");
         } catch (IllegalArgumentException e) {

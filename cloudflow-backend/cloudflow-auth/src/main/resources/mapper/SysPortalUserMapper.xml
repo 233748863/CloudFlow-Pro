@@ -28,4 +28,20 @@
         WHERE tenant_id = #{tenantId} AND biz_type = 'PORTAL_ACTIVATION' AND biz_id = CAST(#{portalUserId} AS CHAR)
         ORDER BY record_id DESC LIMIT 1
     </select>
+    <select id="selectContactPortalPage" resultType="com.cloudflow.auth.domain.SysPortalUser">
+        SELECT * FROM sys_portal_user
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND user_type = 'CUSTOMER_CONTACT'
+          AND ref_biz_type = 'CRM_CONTACT'
+          AND ref_biz_id IN
+          <foreach collection="visibleIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+          <if test="keyword != null and keyword != ''">
+              AND login_account LIKE CONCAT('%', #{keyword}, '%')
+          </if>
+          <if test="status != null and status != ''">
+              AND status = #{status}
+          </if>
+        ORDER BY portal_user_id DESC
+    </select>
 </mapper>

@@ -1,12 +1,140 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper
-PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
-"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.workflow.mapper.WfProcessDefinitionMapper">
+
+    <resultMap id="BaseResultMap" type="com.cloudflow.workflow.domain.WfProcessDefinition">
+        <id property="definitionId" column="definition_id"/>
+        <result property="tenantId" column="tenant_id"/>
+        <result property="processName" column="process_name"/>
+        <result property="processKey" column="process_key"/>
+        <result property="version" column="version"/>
+        <result property="formId" column="form_id"/>
+        <result property="modelJson" column="model_json"/>
+        <result property="status" column="status"/>
+        <result property="createTime" column="create_time"/>
+        <result property="startPermissionType" column="start_permission_type"/>
+        <result property="startPermissionValue" column="start_permission_value"/>
+        <result property="categoryId" column="category_id"/>
+        <result property="category" column="category"/>
+        <result property="tags" column="tags"/>
+        <result property="versionLock" column="lock_version"/>
+        <result property="isLatest" column="is_latest"/>
+        <result property="templateId" column="template_id"/>
+        <result property="currentVersion" column="current_version"/>
+        <result property="changeLog" column="change_log"/>
+        <result property="changeType" column="change_type"/>
+        <result property="checksum" column="checksum"/>
+        <result property="isRollback" column="is_rollback"/>
+        <result property="rollbackFromVersion" column="rollback_from_version"/>
+        <result property="isArchived" column="is_archived"/>
+        <result property="description" column="description"/>
+        <result property="deptId" column="dept_id"/>
+        <result property="createBy" column="create_by"/>
+        <result property="updateBy" column="update_by"/>
+        <result property="updateTime" column="update_time"/>
+        <result property="deleted" column="deleted"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        definition_id, tenant_id, process_name, process_key, version, form_id, model_json, status,
+        create_time, start_permission_type, start_permission_value, category_id, category, tags,
+        lock_version, is_latest, template_id, current_version, change_log, change_type, checksum,
+        is_rollback, rollback_from_version, is_archived, description, dept_id, create_by,
+        update_by, update_time, deleted
+    </sql>
 
     <delete id="deletePhysicalById">
         DELETE FROM wf_process_definition
         WHERE definition_id = #{definitionId}
     </delete>
+
+    <select id="countPublishedActive" resultType="java.lang.Long">
+        SELECT COUNT(1)
+        FROM wf_process_definition
+        WHERE tenant_id = #{tenantId}
+          AND status = 'PUBLISHED'
+          AND deleted = 0
+          AND (is_archived = 0 OR is_archived IS NULL)
+    </select>
+
+    <select id="selectPublishedActivePage" resultMap="BaseResultMap">
+        SELECT definition_id, process_name, version
+        FROM wf_process_definition
+        WHERE tenant_id = #{tenantId}
+          AND status = 'PUBLISHED'
+          AND deleted = 0
+          AND (is_archived = 0 OR is_archived IS NULL)
+        ORDER BY process_name ASC, version DESC, definition_id ASC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="selectPublishedActiveByTenant" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_process_definition
+        WHERE tenant_id = #{tenantId}
+          AND status = 'PUBLISHED'
+          AND deleted = 0
+          AND (is_archived = 0 OR is_archived IS NULL)
+          AND (is_latest = 1 OR is_latest IS NULL)
+        <if test="categoryId != null">
+          AND category_id = #{categoryId}
+        </if>
+        <if test="keyword != null and keyword != ''">
+          AND (process_name LIKE CONCAT('%', #{keyword}, '%')
+               OR process_key LIKE CONCAT('%', #{keyword}, '%')
+               OR description LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        ORDER BY update_time DESC, definition_id ASC
+    </select>
+
+    <select id="selectLatestPublishedByKey" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_process_definition
+        WHERE tenant_id = #{tenantId}
+          AND process_key = #{processKey}
+          AND status = 'PUBLISHED'
+          AND deleted = 0
+          AND (is_archived = 0 OR is_archived IS NULL)
+        ORDER BY version DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectVersionsByKey" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_process_definition
+        WHERE process_key = #{processKey}
+          AND deleted = 0
+        <if test="tenantId != null">
+          AND tenant_id = #{tenantId}
+        </if>
+        ORDER BY version DESC
+    </select>
+
+    <select id="selectLatestVersionByKey" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_process_definition
+        WHERE process_key = #{processKey}
+          AND deleted = 0
+        <if test="tenantId != null">
+          AND tenant_id = #{tenantId}
+        </if>
+        ORDER BY version DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectVersionBySemanticNumber" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_process_definition
+        WHERE process_key = #{processKey}
+          AND current_version = #{currentVersion}
+          AND deleted = 0
+        <if test="tenantId != null">
+          AND tenant_id = #{tenantId}
+        </if>
+        ORDER BY version DESC
+        LIMIT 1
+    </select>
 
 </mapper>

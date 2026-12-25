@@ -81,11 +81,11 @@ public class JsonSchemaValidator {
         }
     }
 
-    public JsonNode parseFields(String fieldsJson) {
-        if (fieldsJson == null || fieldsJson.isBlank()) throw invalidSchema("表单字段定义不能为空");
-        if (fieldsJson.length() > 1_048_576) throw invalidSchema("表单字段定义不能超过1048576字符");
+    public JsonNode parseFields(String formSchema) {
+        if (formSchema == null || formSchema.isBlank()) throw invalidSchema("表单字段定义不能为空");
+        if (formSchema.length() > 1_048_576) throw invalidSchema("表单字段定义不能超过1048576字符");
         try {
-            JsonNode fields = objectMapper.readTree(fieldsJson);
+            JsonNode fields = objectMapper.readTree(formSchema);
             if (fields == null || !fields.isArray()) throw invalidSchema("表单字段定义必须为数组");
             return fields;
         } catch (WorkflowException exception) {
@@ -95,13 +95,13 @@ public class JsonSchemaValidator {
         }
     }
 
-    public FormValidationResult validateFormData(String fieldsJson, Map<String, ?> data) {
-        return validateFormData(fieldsJson, data, true, DENY_LOOKUP);
+    public FormValidationResult validateFormData(String formSchema, Map<String, ?> data) {
+        return validateFormData(formSchema, data, true, DENY_LOOKUP);
     }
 
-    public FormValidationResult validateFormData(String fieldsJson, Map<String, ?> data, boolean complete, ValueLookup lookup) {
-        validateFormSchema(fieldsJson);
-        return validateValues(parseFields(fieldsJson), data, complete, lookup);
+    public FormValidationResult validateFormData(String formSchema, Map<String, ?> data, boolean complete, ValueLookup lookup) {
+        validateFormSchema(formSchema);
+        return validateValues(parseFields(formSchema), data, complete, lookup);
     }
 
     public FormValidationResult validateValues(JsonNode fields, Map<String, ?> data, boolean complete, ValueLookup lookup) {

@@ -61,7 +61,7 @@ public class DataSourceManagementService {
                     properties.getAllowedServices().stream().filter(DataSourceNetworkPolicy.SERVICES::contains).sorted().toList(),
                     new PageResult<>(rows, mapper.count(store.tenantId()), pageNum, pageSize));
         });
-        store.write(mapper -> { audit(operator, "LIST", null, "", "rows=" + result.page().getRows().size(), false); return null; });
+        store.write(mapper -> { audit(operator, "LIST", null, "", "rows=" + result.page().getItems().size(), false); return null; });
         return result;
     }
 

@@ -83,10 +83,8 @@ public class MessageDeliveryService {
         source.put("sourceModule", envelope.getSourceModule());
         source.set("request", MessagePayloadCodec.internalTree(request, json));
         String payloadHash = MessagePayloadCodec.digest(source, json);
-        SysMessageDelivery existing = deliveries.selectOne(new LambdaQueryWrapper<SysMessageDelivery>()
-                .eq(SysMessageDelivery::getTenantId, envelope.getTenantId())
-                .eq(SysMessageDelivery::getOutboxEventId, envelope.getEventId())
-                .eq(SysMessageDelivery::getChannelType, type.name()).eq(SysMessageDelivery::getReceiverKey, receiverKey));
+        SysMessageDelivery existing = deliveries.selectBySourceKey(
+                envelope.getTenantId(), envelope.getEventId(), type.name(), receiverKey);
         if (existing != null) {
             if (!Objects.equals(existing.getPayloadHash(), payloadHash)) {
                 throw new ServiceException("同源消息内容不一致，已停止投递", 409);
@@ -94,11 +92,8 @@ public class MessageDeliveryService {
             return ownedRecord(envelope.getTenantId(), existing.getRecordId());
         }
         SysMessageTemplate template = StringUtils.hasText(request.getTemplateCode())
-                ? templates.selectOne(new LambdaQueryWrapper<SysMessageTemplate>()
-                    .eq(SysMessageTemplate::getTenantId, envelope.getTenantId())
-                    .eq(SysMessageTemplate::getTemplateCode, request.getTemplateCode())
-                    .eq(SysMessageTemplate::getChannelType, type.name()).eq(SysMessageTemplate::getStatus, "ENABLED")
-                    .eq(SysMessageTemplate::getDeleted, 0)) : null;
+                ? templates.selectEnabledByCodeAndChannel(
+                        envelope.getTenantId(), request.getTemplateCode(), type.name()) : null;
         boolean direct = StringUtils.hasText(request.getContent())
                 && (template == null || Boolean.TRUE.equals(request.getRenderedContent()));
         if (template != null && Integer.valueOf(1).equals(template.getForceSendFlag())) {
@@ -117,10 +112,7 @@ public class MessageDeliveryService {
         if (title != null && title.length() > 500 || content != null && content.length() > 1_048_576) {
             throw new ServiceException("邮件标题最多500字符，正文最多1048576字符");
         }
-        List<SysMessageChannel> available = channels.selectList(new LambdaQueryWrapper<SysMessageChannel>()
-                .eq(SysMessageChannel::getTenantId, envelope.getTenantId()).eq(SysMessageChannel::getChannelType, type.name())
-                .eq(SysMessageChannel::getStatus, "ENABLED").eq(SysMessageChannel::getDeleted, 0)
-                .orderByAsc(SysMessageChannel::getPriority, SysMessageChannel::getChannelId));
+        List<SysMessageChannel> available = channels.selectEnabledChannels(envelope.getTenantId(), type.name());
         SysMessageChannel channel = available.stream().filter(value -> Integer.valueOf(1).equals(value.getImplementedFlag()))
                 .findFirst().orElse(null);
         String reason = null;
@@ -408,8 +400,7 @@ public class MessageDeliveryService {
         }
         Long userId = payload.context().getReceiver().getReceiverId();
         if (userId != null) {
-            SysUser user = users.selectOne(new LambdaQueryWrapper<SysUser>().eq(SysUser::getTenantId, payload.tenantId())
-                    .eq(SysUser::getUserId, userId).eq(SysUser::getStatus, "0").eq(SysUser::getDeleted, 0));
+            SysUser user = users.selectActiveByTenantAndId(payload.tenantId(), userId);
             if (user == null) return "RECEIVER_UNAVAILABLE";
             if (!Boolean.TRUE.equals(payload.request().getForceSend())) {
                 SysMessageSubscribe subscription = subscription(payload);
@@ -431,11 +422,11 @@ public class MessageDeliveryService {
     }
 
     private SysMessageSubscribe subscription(MessageDeliveryPayload payload) {
-        return subscriptions.selectOne(new LambdaQueryWrapper<SysMessageSubscribe>()
-                .eq(SysMessageSubscribe::getTenantId, payload.tenantId())
-                .eq(SysMessageSubscribe::getUserId, payload.context().getReceiver().getReceiverId())
-                .eq(SysMessageSubscribe::getMessageCategory, payload.context().getMessageCategory())
-                .eq(SysMessageSubscribe::getChannelType, payload.request().safeChannelTypes().get(0).name()));
+        return subscriptions.selectByUserCategoryChannel(
+                payload.tenantId(),
+                payload.context().getReceiver().getReceiverId(),
+                payload.context().getMessageCategory(),
+                payload.request().safeChannelTypes().get(0).name());
     }
 
     private LocalDateTime quietUntil(MessageDeliveryPayload payload, LocalDateTime now) {
@@ -499,10 +490,7 @@ public class MessageDeliveryService {
     private boolean switchChannel(SysMessageDelivery delivery, MessageDeliveryPayload payload) {
         Set<Long> attempted = payload.attempts().stream().map(MessageDeliveryPayload.Attempt::channelId)
                 .collect(java.util.stream.Collectors.toSet());
-        SysMessageChannel next = channels.selectList(new LambdaQueryWrapper<SysMessageChannel>()
-                .eq(SysMessageChannel::getTenantId, delivery.getTenantId()).eq(SysMessageChannel::getChannelType, delivery.getChannelType())
-                .eq(SysMessageChannel::getStatus, "ENABLED").eq(SysMessageChannel::getDeleted, 0)
-                .eq(SysMessageChannel::getImplementedFlag, 1).orderByAsc(SysMessageChannel::getPriority, SysMessageChannel::getChannelId))
+        SysMessageChannel next = channels.selectEnabledImplementedChannels(delivery.getTenantId(), delivery.getChannelType())
                 .stream().filter(channel -> !attempted.contains(channel.getChannelId())).findFirst().orElse(null);
         if (next == null) return false;
         ChannelSendContext context = payload.context().toBuilder().channelId(next.getChannelId()).build();

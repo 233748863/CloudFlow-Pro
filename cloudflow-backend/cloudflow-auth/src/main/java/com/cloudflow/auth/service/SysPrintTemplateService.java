@@ -258,10 +258,8 @@ public class SysPrintTemplateService {
     }
 
     private SysFile requireFile(Long id, SysPrintTemplate template, Long tenant) {
-        SysFile file = fileMapper.selectOne(new LambdaQueryWrapper<SysFile>()
-                .eq(SysFile::getFileId, id).eq(SysFile::getTenantId, tenant).eq(SysFile::getDeleted, 0)
-                .eq(SysFile::getBizType, "PRINT_TEMPLATE").eq(SysFile::getBizId, template.getTemplateId().toString())
-                .eq(SysFile::getAccessType, "PRIVATE"));
+        SysFile file = fileMapper.selectOwnedBizFile(
+                tenant, id, "PRINT_TEMPLATE", template.getTemplateId().toString(), "PRIVATE", false);
         if (file == null) throw new ServiceException("模板附件不存在或无权访问", 403);
         return file;
     }

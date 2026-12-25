@@ -3,6 +3,7 @@ package com.cloudflow.workflow.service.impl;
 import com.cloudflow.workflow.domain.WfNodeConfig;
 import com.cloudflow.workflow.domain.WfProcessDefinition;
 import com.cloudflow.workflow.domain.dto.SimulationNodeDetail;
+import com.cloudflow.workflow.domain.dto.SimulationPreviewRequest;
 import com.cloudflow.workflow.domain.dto.SimulationRequest;
 import com.cloudflow.workflow.domain.dto.SimulationResult;
 import com.cloudflow.workflow.exception.WorkflowException;
@@ -50,18 +51,39 @@ public class SimulationServiceImpl implements ISimulationService {
             return result;
         }
 
+        return runInMemorySimulation(definition.getModelJson(), request.getVariables(),
+                request.isSimulateAllBranches(), request.getMaxDepth());
+    }
+
+    @Override
+    public SimulationResult previewModel(SimulationPreviewRequest request) {
+        SimulationResult result = new SimulationResult();
+        if (request == null || !StringUtils.hasText(request.getModelJson())) {
+            result.setSuccess(false);
+            result.getErrors().add("待仿真的流程画布模型为空");
+            return result;
+        }
+        return runInMemorySimulation(request.getModelJson(), request.getVariables(),
+                request.isSimulateAllBranches(), request.getMaxDepth());
+    }
+
+    private SimulationResult runInMemorySimulation(String modelJson,
+                                                   Map<String, Object> rawVariables,
+                                                   boolean simulateAllBranches,
+                                                   int requestedMaxDepth) {
+        SimulationResult result = new SimulationResult();
         WorkflowRuntimeGraph graph;
         try {
-            graph = graphModelResolver.parseRuntimeGraph(definition.getModelJson());
+            graph = graphModelResolver.parseRuntimeGraph(modelJson);
         } catch (Exception e) {
             result.setSuccess(false);
             result.getErrors().add("流程模型解析失败: " + e.getMessage());
             return result;
         }
 
-        WorkflowExecutionContext.assertNoOverrides(request.getVariables());
-        Map<String, Object> variables = WorkflowExecutionContext.copyVariables(request.getVariables());
-        int maxDepth = request.getMaxDepth() > 0 ? request.getMaxDepth() : 50;
+        WorkflowExecutionContext.assertNoOverrides(rawVariables);
+        Map<String, Object> variables = WorkflowExecutionContext.copyVariables(rawVariables);
+        int maxDepth = requestedMaxDepth > 0 ? requestedMaxDepth : 50;
 
         Set<String> allNodeIds = graph.getNodeIds();
         result.setTotalNodes(allNodeIds.size());
@@ -89,7 +111,7 @@ public class SimulationServiceImpl implements ISimulationService {
         result.setPaths(paths);
         String startNodeId = graph.getStartNodeId();
 
-        if (request.isSimulateAllBranches()) {
+        if (simulateAllBranches) {
             simulateAllBranches(graph, startNodeId, variables, maxDepth, detailMap, paths, new ArrayList<>(), new HashSet<>(), result);
         } else {
             SimulationResult.SimulationPath path = new SimulationResult.SimulationPath();

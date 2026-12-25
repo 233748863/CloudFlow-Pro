@@ -1,9 +1,54 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.workflow.mapper.WfCountersignTaskMapper">
+
+    <sql id="Base_Column_List">
+        countersign_id, tenant_id, instance_id, node_key, node_name, sign_type, pass_percent,
+        pass_weight, total_weight, approve_weight, reject_weight, total_count, voted_count,
+        approve_count, reject_count, status, assignee_order, current_index, version,
+        create_time, complete_time
+    </sql>
+
     <select id="selectForUpdate" resultType="com.cloudflow.workflow.domain.WfCountersignTask" useCache="false" flushCache="true">
-        SELECT * FROM wf_countersign_task
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_countersign_task
         WHERE tenant_id = #{tenantId} AND countersign_id = #{countersignId}
         FOR UPDATE
     </select>
+
+    <select id="selectByInstance" resultType="com.cloudflow.workflow.domain.WfCountersignTask">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_countersign_task
+        WHERE instance_id = #{instanceId}
+        ORDER BY create_time DESC
+    </select>
+
+    <select id="selectLatestByInstanceAndNode" resultType="com.cloudflow.workflow.domain.WfCountersignTask">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_countersign_task
+        WHERE instance_id = #{instanceId}
+          AND node_key = #{nodeKey}
+        ORDER BY create_time DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectVotingByInstanceAndNode" resultType="com.cloudflow.workflow.domain.WfCountersignTask">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_countersign_task
+        WHERE instance_id = #{instanceId}
+          AND node_key = #{nodeKey}
+          AND status = 'VOTING'
+        ORDER BY create_time DESC
+        LIMIT 1
+    </select>
+
+    <update id="finishVotingByInstance">
+        UPDATE wf_countersign_task
+        SET status = #{status},
+            complete_time = #{completeTime}
+        WHERE tenant_id = #{tenantId}
+          AND instance_id = #{instanceId}
+          AND status = 'VOTING'
+    </update>
+
 </mapper>

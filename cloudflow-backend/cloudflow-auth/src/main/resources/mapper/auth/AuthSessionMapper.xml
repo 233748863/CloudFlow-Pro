@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.auth.mapper.AuthSessionMapper">
+
+    <sql id="Tenant_Base_Columns">
+        tenant_id, tenant_code, tenant_name, status, expire_time, allowed_email_domains, deleted
+    </sql>
+
+    <sql id="User_Base_Columns">
+        user_id, tenant_id, dept_id, user_name, nick_name, email, phonenumber,
+        avatar, password, status, deleted, version, pwd_reset_required, create_time
+    </sql>
+
+    <select id="selectActiveTenants" resultType="com.cloudflow.auth.domain.vo.AuthTenantOptionVO">
+        SELECT tenant_id AS tenantId,
+               tenant_code AS tenantCode,
+               tenant_name AS tenantName
+        FROM sys_tenant
+        WHERE deleted = 0
+          AND status = '0'
+          AND tenant_code IS NOT NULL
+          AND tenant_code != ''
+          AND (expire_time IS NULL OR expire_time &gt; #{now})
+        ORDER BY tenant_name ASC, tenant_id ASC
+    </select>
+
+    <select id="selectSwitchTenantPage" resultType="com.cloudflow.auth.domain.vo.AuthTenantOptionVO">
+        SELECT tenant_id AS tenantId,
+               tenant_code AS tenantCode,
+               tenant_name AS tenantName
+        FROM sys_tenant
+        WHERE deleted = 0
+          AND status = '0'
+          AND (expire_time IS NULL OR expire_time &gt; #{now})
+        <if test="keyword != null and keyword != ''">
+            AND (tenant_name LIKE CONCAT('%', #{keyword}, '%')
+                 OR tenant_code LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        ORDER BY tenant_name ASC, tenant_id ASC
+    </select>
+
+    <select id="selectTenantByCode" resultType="com.cloudflow.auth.domain.SysTenant">
+        SELECT <include refid="Tenant_Base_Columns" />
+        FROM sys_tenant
+        WHERE deleted = 0
+          AND tenant_code = #{tenantCode}
+        LIMIT 1
+    </select>
+
+    <select id="selectTenantById" resultType="com.cloudflow.auth.domain.SysTenant">
+        SELECT <include refid="Tenant_Base_Columns" />
+        FROM sys_tenant
+        WHERE deleted = 0
+          AND tenant_id = #{tenantId}
+        LIMIT 1
+    </select>
+
+    <select id="selectUserById" resultType="com.cloudflow.auth.domain.SysUser">
+        SELECT <include refid="User_Base_Columns" />
+        FROM sys_user
+        WHERE user_id = #{userId}
+        LIMIT 1
+    </select>
+
+    <select id="selectUserByUsernameAndTenant" resultType="com.cloudflow.auth.domain.SysUser">
+        SELECT <include refid="User_Base_Columns" />
+        FROM sys_user
+        WHERE tenant_id = #{tenantId}
+          AND user_name = #{username}
+        LIMIT 1
+    </select>
+
+    <select id="selectUserByIdAndTenant" resultType="com.cloudflow.auth.domain.SysUser">
+        SELECT <include refid="User_Base_Columns" />
+        FROM sys_user
+        WHERE user_id = #{userId}
+          AND tenant_id = #{tenantId}
+        LIMIT 1
+    </select>
+
+    <select id="countUserByUsernameAndTenant" resultType="long">
+        SELECT COUNT(1)
+        FROM sys_user
+        WHERE tenant_id = #{tenantId}
+          AND user_name = #{username}
+          AND deleted = 0
+    </select>
+
+    <select id="selectDeptNameById" resultType="java.lang.String">
+        SELECT dept_name
+        FROM sys_dept
+        WHERE dept_id = #{deptId}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="countActiveOAuthGrants" resultType="long">
+        SELECT COUNT(1)
+        FROM sys_oauth2_approve
+        WHERE tenant_id = #{tenantId}
+          AND user_id = #{userId}
+          AND revoked_time IS NULL
+          AND expires_time &gt; NOW()
+    </select>
+
+</mapper>

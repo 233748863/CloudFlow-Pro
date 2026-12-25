@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.auth.mapper.SysDictOrphanAlertMapper">
+
+    <sql id="Base_Column_List">
+        id, tenant_id, dict_type, table_name, column_name, orphan_value, orphan_count,
+        status, detected_at, resolved_at, remark
+    </sql>
+
+</mapper>

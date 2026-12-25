@@ -5,6 +5,7 @@ import com.cloudflow.auth.domain.SysDept;
 import com.cloudflow.auth.domain.SysPost;
 import com.cloudflow.auth.domain.SysTenant;
 import com.cloudflow.auth.domain.SysUser;
+import com.cloudflow.auth.domain.dto.HrUserProvisionDTO;
 import com.cloudflow.auth.domain.vo.SysTenantStatusVO;
 import com.cloudflow.auth.mapper.SysDeptMapper;
 import com.cloudflow.auth.mapper.SysTenantMapper;
@@ -167,6 +168,39 @@ public class RemoteAuthController {
     public R<Long> createUser(@RequestBody SysUser user) {
         if (!StringUtils.hasText(user.getStatus())) {
             user.setStatus("0");
+        }
+        user.setPwdResetRequired(ForcePasswordChangeService.REQUIRED);
+        sysUserService.insertUser(user);
+        return R.ok(user.getUserId());
+    }
+
+    @Inner(allowedServices = {HR_CALLERS})
+    @PostMapping("/users/provision-from-hr")
+    public R<Long> provisionUserFromHr(@RequestBody HrUserProvisionDTO dto) {
+        if (dto == null || !StringUtils.hasText(dto.getUserName())) {
+            return R.fail("用户名不能为空");
+        }
+        String normalizedUserName = dto.getUserName().trim();
+        SysUser existing = sysUserService.selectUserByUserName(normalizedUserName);
+        if (existing != null && existing.getUserId() != null) {
+            return R.ok(existing.getUserId());
+        }
+        SysUser user = new SysUser();
+        user.setTenantId(dto.getTenantId());
+        user.setDeptId(dto.getDeptId());
+        user.setUserName(normalizedUserName);
+        user.setNickName(StringUtils.hasText(dto.getNickName()) ? dto.getNickName().trim() : normalizedUserName);
+        user.setEmail(dto.getEmail());
+        user.setPhonenumber(dto.getPhonenumber());
+        user.setSex(StringUtils.hasText(dto.getSex()) ? dto.getSex() : "2");
+        user.setPassword(dto.getPassword());
+        user.setStatus(StringUtils.hasText(dto.getStatus()) ? dto.getStatus() : "0");
+        user.setRemark(dto.getRemark());
+        if (dto.getPostIds() != null && !dto.getPostIds().isEmpty()) {
+            user.setPostIds(dto.getPostIds().toArray(new Long[0]));
+        }
+        if (dto.getRoleIds() != null && !dto.getRoleIds().isEmpty()) {
+            user.setRoleIds(dto.getRoleIds().toArray(new Long[0]));
         }
         user.setPwdResetRequired(ForcePasswordChangeService.REQUIRED);
         sysUserService.insertUser(user);

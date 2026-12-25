@@ -1,34 +1,26 @@
 package com.cloudflow.auth.service;
 
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.cloudflow.auth.domain.SysApiRatelimitRule;
+import com.cloudflow.auth.domain.dto.SysApiRatelimitRuleSaveDTO;
+import com.cloudflow.auth.domain.vo.SysApiRatelimitRuleVO;
+import com.cloudflow.common.core.domain.PageResult;
 
 import java.util.List;
 
-/**
- * GOV-P1-1 API 动态限流规则服务。
- */
 public interface ISysApiRatelimitRuleService {
 
-    Page<SysApiRatelimitRule> page(String keyword, String status, String dimension,
-                                   Integer pageNum, Integer pageSize);
+    PageResult<SysApiRatelimitRuleVO> page(String keyword, String status, String dimension, Integer pageNum, Integer pageSize);
 
-    SysApiRatelimitRule getById(Long id);
+    SysApiRatelimitRuleVO getById(Long id);
 
-    boolean save(SysApiRatelimitRule rule);
+    boolean save(SysApiRatelimitRuleSaveDTO dto);
 
-    boolean update(SysApiRatelimitRule rule);
+    boolean update(SysApiRatelimitRuleSaveDTO dto);
 
     boolean remove(Long id);
 
     boolean toggleStatus(Long id, String status);
 
-    /** 列出所有 ACTIVE 规则（按 priority 升序），供网关冷启动加载。 */
-    List<SysApiRatelimitRule> listActive();
+    List<SysApiRatelimitRuleVO> listActive();
 
-    /**
-     * 把当前所有 ACTIVE 规则全量写入 Redis Hash + 发布 RELOAD 通知，
-     * 网关 DynamicRateLimitFilter 订阅后即时刷新本地缓存。
-     */
     void publishAllToGateway();
 }

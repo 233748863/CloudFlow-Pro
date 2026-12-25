@@ -89,10 +89,8 @@ public class SysFileServiceImpl implements ISysFileService {
             throw new ServiceException("打印模板附件上下文无效", 403);
         }
         fileConfigurations.lockTenant(tenantId);
-        SysFile file = sysFileMapper.selectOne(new LambdaQueryWrapper<SysFile>()
-                .eq(SysFile::getFileId, fileId).eq(SysFile::getTenantId, tenantId).eq(SysFile::getDeleted, 0)
-                .eq(SysFile::getBizType, "PRINT_TEMPLATE").eq(SysFile::getBizId, templateId.toString())
-                .eq(SysFile::getAccessType, "PRIVATE"));
+        SysFile file = sysFileMapper.selectOwnedBizFile(
+                tenantId, fileId, "PRINT_TEMPLATE", templateId.toString(), "PRIVATE", false);
         if (file == null) throw new ServiceException("打印模板附件不存在或无权移除", 403);
         deleteStoredFile(file, tenantId);
     }

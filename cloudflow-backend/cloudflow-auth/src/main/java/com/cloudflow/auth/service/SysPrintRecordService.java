@@ -28,13 +28,14 @@ public class SysPrintRecordService {
     }
 
     public PageResult<SysPrintRecord> list(String bizType, String bizId, Long operatorId, int pageNum, int pageSize) {
-        LambdaQueryWrapper<SysPrintRecord> query = new LambdaQueryWrapper<SysPrintRecord>()
-                .eq(SysPrintRecord::getTenantId, tenant())
-                .eq(bizType != null && !bizType.isBlank(), SysPrintRecord::getBizType, bizType)
-                .eq(bizId != null && !bizId.isBlank(), SysPrintRecord::getBizId, bizId)
-                .eq(operatorId != null, SysPrintRecord::getOperatorId, operatorId)
-                .orderByDesc(SysPrintRecord::getPrintTime).orderByDesc(SysPrintRecord::getRecordId);
-        Page<SysPrintRecord> page = mapper.selectPage(new Page<>(Math.max(1, pageNum), Math.max(1, Math.min(200, pageSize))), query);
+        int safePage = Math.max(1, pageNum);
+        int safeSize = Math.max(1, Math.min(200, pageSize));
+        Page<SysPrintRecord> page = mapper.selectRecordPage(
+                new Page<>(safePage, safeSize),
+                tenant(),
+                bizType != null && !bizType.isBlank() ? bizType.trim() : null,
+                bizId != null && !bizId.isBlank() ? bizId.trim() : null,
+                operatorId);
         return new PageResult<>(page.getRecords(), page.getTotal(), page.getCurrent(), page.getSize());
     }
 

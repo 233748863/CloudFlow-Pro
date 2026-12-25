@@ -3,6 +3,7 @@ package com.cloudflow.auth.controller.system;
 import cn.dev33.satoken.annotation.SaCheckLogin;
 import com.cloudflow.auth.download.FileDownloadService;
 import com.cloudflow.auth.download.FileDownloadTickets;
+import com.cloudflow.common.core.annotation.DomainPermissionChecked;
 import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.core.file.FilePreviewRequest;
 import com.cloudflow.common.log.annotation.SysLog;
@@ -25,6 +26,7 @@ public class FileDownloadController {
 
     @GetMapping("/{fileId}/url")
     @SaCheckLogin
+    @DomainPermissionChecked(reason = "FileDownloadService 按租户、业务对象与文件归属校验访问权")
     @RateLimiter(time = 60, count = 60, limitType = LimitType.USER)
     @SysLog(value = "申请文件下载", logParams = false)
     public R<FileDownloadTickets.Access> url(@PathVariable Long fileId, @ModelAttribute FilePreviewRequest context, HttpServletResponse response) {
@@ -34,12 +36,16 @@ public class FileDownloadController {
 
     @GetMapping("/download")
     @SaCheckLogin
+    @DomainPermissionChecked(reason = "FileDownloadService 按一次性下载票据与会话租户校验访问权")
     @RateLimiter(time = 60, count = 120, limitType = LimitType.USER)
     @SysLog(value = "下载文件", logParams = false)
-    public void download(@RequestParam String token, HttpServletResponse response) { service.download(token, response); }
+    public void download(@RequestParam String token, HttpServletResponse response) {
+        service.download(token, response);
+    }
 
     @GetMapping("/url")
     @SaCheckLogin
+    @DomainPermissionChecked(reason = "FileDownloadService 按业务引用归属与租户隔离校验访问权")
     @RateLimiter(time = 60, count = 60, limitType = LimitType.USER)
     @SysLog(value = "申请业务引用文件下载", logParams = false)
     public R<FileDownloadTickets.Access> urlByReference(@ModelAttribute FilePreviewRequest context, HttpServletResponse response) {

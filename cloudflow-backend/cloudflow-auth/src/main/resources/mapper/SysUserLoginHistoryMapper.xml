@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.auth.mapper.SysUserLoginHistoryMapper">
+
+    <sql id="Base_Column_List">
+        id, tenant_id, user_id, login_ip, network_segment, location_label,
+        login_time, create_by, create_time
+    </sql>
+
+    <select id="selectLoginHistoryPage" resultType="com.cloudflow.auth.domain.vo.SysLoginLogVO">
+        SELECT h.id,
+               h.tenant_id,
+               h.user_id,
+               COALESCE(u.user_name, h.create_by) AS username,
+               u.nick_name,
+               h.login_ip,
+               h.network_segment,
+               h.location_label,
+               h.login_time,
+               h.create_by,
+               h.create_time
+        FROM sys_user_login_history h
+        LEFT JOIN sys_user u ON u.user_id = h.user_id AND u.deleted = 0
+        <where>
+            <if test="username != null and username != ''">
+                AND (u.user_name LIKE CONCAT('%', #{username}, '%')
+                     OR u.nick_name LIKE CONCAT('%', #{username}, '%')
+                     OR h.create_by LIKE CONCAT('%', #{username}, '%'))
+            </if>
+            <if test="loginIp != null and loginIp != ''">
+                AND h.login_ip LIKE CONCAT('%', #{loginIp}, '%')
+            </if>
+            <if test="startTime != null">
+                AND h.login_time &gt;= #{startTime}
+            </if>
+            <if test="endTime != null">
+                AND h.login_time &lt;= #{endTime}
+            </if>
+        </where>
+        ORDER BY h.login_time DESC, h.id DESC
+    </select>
+
+    <select id="selectLoginHistoryById" resultType="com.cloudflow.auth.domain.vo.SysLoginLogVO">
+        SELECT h.id,
+               h.tenant_id,
+               h.user_id,
+               COALESCE(u.user_name, h.create_by) AS username,
+               u.nick_name,
+               h.login_ip,
+               h.network_segment,
+               h.location_label,
+               h.login_time,
+               h.create_by,
+               h.create_time
+        FROM sys_user_login_history h
+        LEFT JOIN sys_user u ON u.user_id = h.user_id AND u.deleted = 0
+        WHERE h.id = #{id}
+    </select>
+
+    <select id="selectLoginHistoryTrend" resultType="com.cloudflow.auth.domain.vo.LogTrendPointVO">
+        SELECT DATE_FORMAT(login_time, '%Y-%m-%d') AS date,
+               COUNT(1) AS success,
+               0 AS fail
+        FROM sys_user_login_history
+        WHERE login_time &gt;= #{startTime}
+        GROUP BY DATE_FORMAT(login_time, '%Y-%m-%d')
+        ORDER BY date ASC
+    </select>
+
+</mapper>

@@ -52,9 +52,8 @@ public class PortalTicketFileService {
     private SysFile authorized(PortalIdentity identity, String token, String resourceType, Long ticketId, Long fileId) {
         PortalTicketFileTokens.validate(resourceType, ticketId, fileId);
         if ("UPLOAD".equals(resourceType)) {
-            SysFile file = files.selectOne(new LambdaQueryWrapper<SysFile>().eq(SysFile::getTenantId, identity.tenantId())
-                    .eq(SysFile::getPortalOwnerId, identity.portalUserId()).eq(SysFile::getFileId, fileId)
-                    .eq(SysFile::getBizType, "PORTAL_TICKET_UPLOAD").eq(SysFile::getAccessType, "PRIVATE").eq(SysFile::getDeleted, 0));
+            SysFile file = files.selectPortalUploadedFile(
+                    identity.tenantId(), identity.portalUserId(), fileId, "PORTAL_TICKET_UPLOAD");
             if (file == null) throw unavailable();
             return file;
         }

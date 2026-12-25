@@ -1,6 +1,7 @@
 package com.cloudflow.workflow.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.annotation.InterceptorIgnore;
 import com.cloudflow.workflow.domain.WfFormDraft;
 import com.cloudflow.workflow.domain.WfFormDefinition;
@@ -32,4 +33,10 @@ public interface WfFormDraftMapper extends BaseMapper<WfFormDraft> {
     List<WfFormDraft> findExpired(@Param("tenantId") Long tenantId, @Param("cutoff") LocalDateTime cutoff);
     int deleteExpired(@Param("tenantId") Long tenantId, @Param("draftId") String draftId,
                       @Param("expectedVersion") int expectedVersion, @Param("cutoff") LocalDateTime cutoff);
+
+    Page<WfFormDraft> selectOwnedPage(Page<WfFormDraft> page,
+                                      @Param("tenantId") Long tenantId,
+                                      @Param("userId") Long userId,
+                                      @Param("definitionId") String definitionId,
+                                      @Param("keyword") String keyword);
 }

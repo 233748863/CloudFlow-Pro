@@ -1,14 +1,21 @@
 package com.cloudflow.auth.service;
 
 import com.cloudflow.auth.domain.SysUser;
+import com.cloudflow.auth.domain.dto.SysUserQueryDTO;
 import com.cloudflow.auth.domain.dto.UserInfo;
 import com.cloudflow.auth.domain.vo.SysUserOptionVO;
+import com.cloudflow.auth.domain.vo.SysUserVO;
 import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
 import java.util.List;
 
 public interface ISysUserService {
     PageResult<SysUserOptionVO> selectUserOptions(PageQuery page);
+    PageResult<SysUserVO> selectUserPage(SysUserQueryDTO query, PageQuery pageQuery);
+    SysUserVO selectUserDetailVO(Long userId);
+    List<SysUserVO> selectUserVOByIds(List<Long> userIds);
+    void updateUserProfile(Long userId, String nickName, String email, String phonenumber);
+    void changePasswordDirect(Long userId, String encodedPassword, String pwdResetRequired);
     List<SysUser> selectUserList(SysUser user);
     SysUser selectUserById(Long userId);
     SysUser selectUserByUserName(String userName);

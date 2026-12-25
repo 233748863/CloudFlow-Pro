@@ -35,10 +35,7 @@ public class SysFileConfigService {
     private final FileStorageSecretCipher cipher;
 
     public PageResult<SysFileConfig> page(PageQuery query) {
-        Page<SysFileConfig> result = mapper.selectPage(new Page<>(query.getPageNum(), query.getPageSize()),
-                new LambdaQueryWrapper<SysFileConfig>().eq(SysFileConfig::getTenantId, tenantId())
-                        .eq(SysFileConfig::getDeleted, 0).orderByDesc(SysFileConfig::getMasterFlag)
-                        .orderByAsc(SysFileConfig::getConfigId));
+        Page<SysFileConfig> result = mapper.selectConfigPage(new Page<>(query.getPageNum(), query.getPageSize()), tenantId());
         return new PageResult<>(result.getRecords().stream().map(this::view).toList(), result.getTotal(), result.getCurrent(), result.getSize());
     }
 
@@ -56,9 +53,7 @@ public class SysFileConfigService {
 
     public SysFileConfig current() {
         Long tenantId = tenantId();
-        List<SysFileConfig> matches = withoutTenant(() -> mapper.selectList(new LambdaQueryWrapper<SysFileConfig>()
-                .in(SysFileConfig::getTenantId, List.of(tenantId, 0L)).eq(SysFileConfig::getDeleted, 0)
-                .eq(SysFileConfig::getMasterFlag, 1).eq(SysFileConfig::getStatus, "ENABLED")));
+        List<SysFileConfig> matches = mapper.selectEnabledMasters(tenantId);
         List<SysFileConfig> tenantConfigs = matches.stream().filter(config -> tenantId.equals(config.getTenantId())).toList();
         List<SysFileConfig> platformConfigs = matches.stream().filter(config -> Long.valueOf(0).equals(config.getTenantId())).toList();
         if (tenantConfigs.size() > 1 || platformConfigs.size() > 1) throw new ServiceException("同一租户存在多个主用存储配置，请修复配置");

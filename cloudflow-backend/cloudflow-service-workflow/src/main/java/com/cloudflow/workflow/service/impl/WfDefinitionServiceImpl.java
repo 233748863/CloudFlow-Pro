@@ -10,7 +10,8 @@ import com.cloudflow.common.core.domain.R;
 import com.cloudflow.workflow.domain.WfProcessDefinition;
 import com.cloudflow.workflow.domain.WfProcessInstance;
 import com.cloudflow.workflow.domain.enums.WfProcessStatus;
-import com.cloudflow.workflow.domain.vo.DynamicMapVO;
+import com.cloudflow.workflow.domain.vo.FlowchartVO;
+import com.cloudflow.workflow.domain.vo.WorkflowActionResultVO;
 import com.cloudflow.workflow.domain.vo.StartableDefinitionVO;
 import com.cloudflow.workflow.exception.PermissionDeniedException;
 import com.cloudflow.workflow.exception.WorkflowException;
@@ -88,7 +89,7 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     @CacheEvict(value = "processDefinition", allEntries = true)
-    public R<?> saveProcessDefinition(WfProcessDefinition definition) {
+    public R<WorkflowActionResultVO> saveProcessDefinition(WfProcessDefinition definition) {
         log.info("[saveProcessDefinition] 开始保存流程定义, processKey={}", definition.getProcessKey());
 
         // 参数校验
@@ -175,11 +176,11 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
                 auditService.log(WorkflowAuditService.AuditAction.DEFINITION_UPDATE, existing.getDefinitionId(),
                         "processKey=" + existing.getProcessKey() + ", version=" + existing.getVersion());
 
-                Map<String, Object> result = new HashMap<>();
-                result.put("id", existing.getDefinitionId());
-                result.put("version", existing.getVersion());
-                result.put("processKey", existing.getProcessKey());
-                return R.ok(result);
+                return R.ok(WorkflowActionResultVO.builder()
+                        .id(existing.getDefinitionId())
+                        .version(existing.getVersion())
+                        .processKey(existing.getProcessKey())
+                        .build());
             }
         }
 
@@ -228,18 +229,17 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
         
         auditService.log(WorkflowAuditService.AuditAction.DEFINITION_CREATE, definition.getDefinitionId(),
             "processKey=" + definition.getProcessKey() + ", version=" + version);
-        // P1-13: 返回结构化对象，前端通过 .id 获取 definitionId
-        Map<String, Object> result = new HashMap<>();
-        result.put("id", definition.getDefinitionId());
-        result.put("version", version);
-        result.put("processKey", definition.getProcessKey());
-        return R.ok(result);
+        return R.ok(WorkflowActionResultVO.builder()
+                .id(definition.getDefinitionId())
+                .version(version)
+                .processKey(definition.getProcessKey())
+                .build());
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     @CacheEvict(value = "processDefinition", allEntries = true)
-    public R<?> deployProcessDefinition(String definitionId) {
+    public R<Void> deployProcessDefinition(String definitionId) {
         log.info("[deployProcessDefinition] 开始发布流程定义, definitionId={}", definitionId);
 
         permissionService.checkDefinitionPermission("发布");
@@ -301,7 +301,7 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     @Audit(name = "删除流程定义", diff = true, highRisk = true)
-    public R<?> deleteProcessDefinition(String definitionId) {
+    public R<String> deleteProcessDefinition(String definitionId) {
         log.info("[deleteProcessDefinition] 开始删除流程定义, definitionId={}", definitionId);
 
         permissionService.checkDefinitionPermission("删除");
@@ -335,7 +335,7 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
             throw WorkflowException.invalidState("流程定义删除失败，请刷新后重试");
         }
         auditService.log(WorkflowAuditService.AuditAction.DEFINITION_DELETE, definitionId, "DELETE");
-        return R.ok();
+        return R.ok("流程定义已删除");
     }
 
     @Override
@@ -353,7 +353,7 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
     public PageResult<WfProcessDefinition> listProcessDefinitions(PageQuery pageQuery) {
         Page<WfProcessDefinition> page = new Page<>(pageQuery.getPageNum(), pageQuery.getPageSize());
         LambdaQueryWrapper<WfProcessDefinition> queryWrapper = new LambdaQueryWrapper<>();
-        Map<String, Object> params = pageQuery.getParams() != null ? pageQuery.getParams() : Collections.emptyMap();
+        Map<String, Object> params = com.cloudflow.workflow.domain.dto.WorkflowFilterPageQuery.extractParams(pageQuery);
 
         String status = Objects.toString(params.get("status"), null);
         Long currentUserId = UserContext.getUserId();
@@ -410,15 +410,8 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
         if (tenantId == null || userId == null) {
             throw new PermissionDeniedException("登录身份及租户不能为空");
         }
-        LambdaQueryWrapper<WfProcessDefinition> query = new LambdaQueryWrapper<WfProcessDefinition>()
-                .eq(WfProcessDefinition::getTenantId, tenantId)
-                .eq(WfProcessDefinition::getStatus, "PUBLISHED")
-                .and(archive -> archive.isNull(WfProcessDefinition::getIsArchived)
-                        .or().eq(WfProcessDefinition::getIsArchived, 0))
-                .orderByDesc(WfProcessDefinition::getVersion)
-                .orderByDesc(WfProcessDefinition::getCreateTime);
         Map<String, WfProcessDefinition> latest = new LinkedHashMap<>();
-        for (WfProcessDefinition definition : processDefinitionMapper.selectList(query)) {
+        for (WfProcessDefinition definition : processDefinitionMapper.selectPublishedActiveByTenant(tenantId, null, null)) {
             if (Objects.equals(tenantId, definition.getTenantId())
                     && "PUBLISHED".equals(definition.getStatus())
                     && (definition.getIsArchived() == null || definition.getIsArchived() == 0)
@@ -456,7 +449,7 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
     // ==================== P1-6: 流程图结构（定义级别） ====================
 
     @Override
-    public DynamicMapVO getFlowchartStructure(String definitionId) {
+    public FlowchartVO getFlowchartStructure(String definitionId) {
         log.info("[getFlowchartStructure] 获取流程定义流程图结构, definitionId={}", definitionId);
 
         WfProcessDefinition def = processDefinitionMapper.selectById(definitionId);
@@ -468,8 +461,8 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
             throw WorkflowException.validationError("流程定义模型为空");
         }
 
-        List<Map<String, Object>> nodes = new ArrayList<>();
-        List<Map<String, Object>> edges = new ArrayList<>();
+        List<FlowchartVO.FlowchartNodeVO> nodes = new ArrayList<>();
+        List<FlowchartVO.FlowchartEdgeVO> edges = new ArrayList<>();
 
         try {
             JsonNode graphRoot = objectMapper.readTree(def.getModelJson());
@@ -486,27 +479,18 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
                     continue;
                 }
 
-                Map<String, Object> nodeData = new HashMap<>();
-                nodeData.put("id", nodeId);
-                nodeData.put("type", jsonText(node, "type"));
-                nodeData.put("label", firstNotBlank(jsonText(node, "title"), jsonText(node, "label"), "未命名节点"));
-                nodeData.put("x", node.hasNonNull("x") ? node.get("x").asInt() : 250);
-                nodeData.put("y", node.hasNonNull("y") ? node.get("y").asInt() : (idx * 120 + 60));
-
                 String icon = firstNotBlank(jsonText(node, "icon"), jsonText(node.path("props"), "icon"));
-                if (StringUtils.hasText(icon)) {
-                    nodeData.put("icon", icon);
-                }
-                if (StringUtils.hasText(jsonText(node, "approverType"))) {
-                    nodeData.put("approverType", jsonText(node, "approverType"));
-                }
-                if (StringUtils.hasText(jsonText(node, "approverValue"))) {
-                    nodeData.put("approverValue", jsonText(node, "approverValue"));
-                }
-                if (StringUtils.hasText(jsonText(node, "condition"))) {
-                    nodeData.put("condition", jsonText(node, "condition"));
-                }
-                nodes.add(nodeData);
+                nodes.add(FlowchartVO.FlowchartNodeVO.builder()
+                        .id(nodeId)
+                        .type(jsonText(node, "type"))
+                        .label(firstNotBlank(jsonText(node, "title"), jsonText(node, "label"), "未命名节点"))
+                        .x(node.hasNonNull("x") ? node.get("x").asInt() : 250)
+                        .y(node.hasNonNull("y") ? node.get("y").asInt() : (idx * 120 + 60))
+                        .icon(StringUtils.hasText(icon) ? icon : null)
+                        .approverType(StringUtils.hasText(jsonText(node, "approverType")) ? jsonText(node, "approverType") : null)
+                        .approverValue(StringUtils.hasText(jsonText(node, "approverValue")) ? jsonText(node, "approverValue") : null)
+                        .condition(StringUtils.hasText(jsonText(node, "condition")) ? jsonText(node, "condition") : null)
+                        .build());
                 idx++;
             }
 
@@ -516,20 +500,18 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
                 if (!StringUtils.hasText(source) || !StringUtils.hasText(target)) {
                     continue;
                 }
-                Map<String, Object> edgeData = new HashMap<>();
-                edgeData.put("id", firstNotBlank(jsonText(edge, "id"), source + "->" + target));
-                edgeData.put("source", source);
-                edgeData.put("target", target);
                 String condition = firstNotBlank(
                     jsonText(edge, "condition"),
                     jsonText(edge, "expression"),
                     jsonText(edge, "expr"),
                     jsonText(edge, "label")
                 );
-                if (StringUtils.hasText(condition)) {
-                    edgeData.put("label", condition);
-                }
-                edges.add(edgeData);
+                edges.add(FlowchartVO.FlowchartEdgeVO.builder()
+                        .id(firstNotBlank(jsonText(edge, "id"), source + "->" + target))
+                        .source(source)
+                        .target(target)
+                        .label(StringUtils.hasText(condition) ? condition : null)
+                        .build());
             }
         } catch (WorkflowException e) {
             throw e;
@@ -538,14 +520,14 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
             throw new WorkflowException("PARSE_FAILED", "解析流程模型失败", e);
         }
 
-        Map<String, Object> result = new HashMap<>();
-        result.put("definitionId", definitionId);
-        result.put("processKey", def.getProcessKey());
-        result.put("processName", def.getProcessName());
-        result.put("version", def.getVersion());
-        result.put("nodes", nodes);
-        result.put("edges", edges);
-        return DynamicMapVO.from(result);
+        return FlowchartVO.builder()
+                .definitionId(definitionId)
+                .processKey(def.getProcessKey())
+                .processName(def.getProcessName())
+                .version(def.getVersion())
+                .nodes(nodes)
+                .edges(edges)
+                .build();
     }
 
     // ==================== P0-5: modelJson XSS 过滤 ====================

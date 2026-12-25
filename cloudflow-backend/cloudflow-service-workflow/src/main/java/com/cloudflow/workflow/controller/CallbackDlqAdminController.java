@@ -3,15 +3,24 @@ package com.cloudflow.workflow.controller;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.common.core.domain.R;
+import com.cloudflow.common.idempotent.annotation.RepeatSubmit;
+import com.cloudflow.common.log.annotation.SysLog;
 import com.cloudflow.workflow.callback.CallbackDlqReplayer;
 import com.cloudflow.workflow.domain.WfCallbackDeadLetter;
+import com.cloudflow.workflow.domain.vo.CallbackDeadLetterVO;
 import com.cloudflow.workflow.mapper.WfCallbackDeadLetterMapper;
-import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.*;
-
+import com.cloudflow.workflow.service.WorkflowTriggerService;
 import java.time.LocalDateTime;
-import com.cloudflow.common.idempotent.annotation.RepeatSubmit;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/wf/callback/dlq")
@@ -23,7 +32,7 @@ public class CallbackDlqAdminController {
     private final CallbackDlqReplayer dlqReplayer;
 
     @GetMapping("/list")
-    public R<Page<WfCallbackDeadLetter>> list(
+    public R<PageResult<CallbackDeadLetterVO>> list(
             @RequestParam(defaultValue = "1") long current,
             @RequestParam(defaultValue = "20") long size,
             @RequestParam(required = false) String status,
@@ -37,14 +46,21 @@ public class CallbackDlqAdminController {
         }
         q.orderByDesc(WfCallbackDeadLetter::getId);
         Page<WfCallbackDeadLetter> result = deadLetterMapper.selectPage(new Page<>(current, size), q);
-        result.getRecords().stream().filter(entry -> com.cloudflow.workflow.service.WorkflowTriggerService.BUSINESS_TYPE.equals(entry.getBusinessType()))
-                .forEach(entry -> entry.setPayloadJson("{\"request_cipher\":\"****\"}"));
-        return R.ok(result);
+        List<CallbackDeadLetterVO> items = result.getRecords().stream()
+                .map(entry -> {
+                    CallbackDeadLetterVO vo = CallbackDeadLetterVO.from(entry);
+                    if (WorkflowTriggerService.BUSINESS_TYPE.equals(vo.getBusinessType())) {
+                        vo.setPayloadJson("{\"request_cipher\":\"****\"}");
+                    }
+                    return vo;
+                })
+                .toList();
+        return R.ok(PageResult.of(items, result.getTotal(), (int) current, (int) size));
     }
 
     @RepeatSubmit
     @PostMapping("/{id}/replay")
-    @com.cloudflow.common.log.annotation.SysLog("重放工作流死信")
+    @SysLog("重放工作流死信")
     public R<Void> replay(@PathVariable Long id) {
         WfCallbackDeadLetter dlq = deadLetterMapper.selectById(id);
         if (dlq == null) {
@@ -56,7 +72,7 @@ public class CallbackDlqAdminController {
 
     @RepeatSubmit
     @PostMapping("/{id}/ignore")
-    @com.cloudflow.common.log.annotation.SysLog("忽略工作流死信")
+    @SysLog("忽略工作流死信")
     public R<Void> ignore(@PathVariable Long id) {
         WfCallbackDeadLetter dlq = deadLetterMapper.selectById(id);
         if (dlq == null) {

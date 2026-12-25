@@ -6,19 +6,22 @@ import com.cloudflow.auth.domain.SysRole;
 import com.cloudflow.auth.domain.SysTenant;
 import com.cloudflow.auth.domain.SysUser;
 import com.cloudflow.auth.mapper.OAuthMapper;
+import com.cloudflow.common.core.permission.LoginSessionPolicy;
+import com.cloudflow.common.core.security.LoginSessionPrincipal;
 import com.cloudflow.common.security.core.TokenService;
-import com.cloudflow.common.security.service.CurrentPermissionService;
 import com.cloudflow.common.security.oauth2.OAuthFailure;
 import com.cloudflow.common.security.oauth2.OAuthScope;
+import com.cloudflow.common.security.service.CurrentPermissionService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
 
 @Component
 @RequiredArgsConstructor
@@ -28,17 +31,18 @@ public class OAuthActors {
     private final TokenService tokens;
     private final CurrentPermissionService currentPermissions;
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.cloudflow.common.core.permission.LoginSessionPolicy loginSessionPolicy;
+    @Autowired(required = false)
+    private LoginSessionPolicy loginSessionPolicy;
 
     public Actor current(String permission) {
         String token = tokens.getCurrentTokenValue();
-        Map<String, Object> login = tokens.getLoginUserByToken(token);
+        LoginSessionPrincipal login = tokens.getLoginUserByToken(token);
         if (token == null || token.isBlank() || login == null) throw OAuthFailure.unauthenticated();
-        Long userId = number(login.get("userId"));
-        Long tenantId = number(login.get("tenantId"));
+        Long userId = login.getUserId();
+        Long tenantId = login.getTenantId();
         Object authenticated = StpUtil.getStpLogic().getLoginIdByToken(token);
-        if (userId == null || tenantId == null || !userId.toString().equals(String.valueOf(authenticated))) throw OAuthFailure.unauthenticated();
+        if (userId == null || userId <= 0L || tenantId == null || tenantId <= 0L
+                || !userId.toString().equals(String.valueOf(authenticated))) throw OAuthFailure.unauthenticated();
         Actor actor = database.read(mapper -> load(mapper, tenantId, userId, mapper.user(tenantId, userId), true));
         if (!actor.permissions().contains(permission)) throw OAuthFailure.forbidden();
         return new Actor(actor.user(), actor.tenant(), actor.roles(), actor.permissions(), actor.dsType(), actor.deptIds(), token);
@@ -52,10 +56,11 @@ public class OAuthActors {
         Long tenantId = actor.user().getTenantId();
         Long userId = actor.user().getUserId();
         SysUser user = mapper.lockUser(tenantId, userId);
-        Map<String, Object> login = tokens.getLoginUserByToken(actor.internalToken());
+        LoginSessionPrincipal login = tokens.getLoginUserByToken(actor.internalToken());
         Object authenticated = StpUtil.getStpLogic().getLoginIdByToken(actor.internalToken());
-        if (login == null || !Objects.equals(tenantId, number(login.get("tenantId")))
-                || !Objects.equals(userId, number(login.get("userId"))) || !userId.toString().equals(String.valueOf(authenticated))) {
+        if (login == null || !Objects.equals(tenantId, login.getTenantId())
+                || !Objects.equals(userId, login.getUserId())
+                || !userId.toString().equals(String.valueOf(authenticated))) {
             throw OAuthFailure.unauthenticated();
         }
         return load(mapper, tenantId, userId, user, true);

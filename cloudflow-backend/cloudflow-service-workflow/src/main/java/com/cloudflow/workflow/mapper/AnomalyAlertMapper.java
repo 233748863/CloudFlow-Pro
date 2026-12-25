@@ -1,6 +1,7 @@
 package com.cloudflow.workflow.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.workflow.domain.monitor.AnomalyAlert;
 import com.cloudflow.workflow.domain.monitor.PerformanceAnomalyTypeBreakdownItem;
 import org.apache.ibatis.annotations.Mapper;
@@ -83,4 +84,10 @@ public interface AnomalyAlertMapper extends BaseMapper<AnomalyAlert> {
             @Param("processDefKey") String processDefKey,
             @Param("tenantId") Long tenantId
     );
+
+    Page<AnomalyAlert> selectAnomalyAlertsPage(Page<AnomalyAlert> page,
+                                               @Param("anomalyType") String anomalyType,
+                                               @Param("severity") String severity,
+                                               @Param("resolved") Boolean resolved,
+                                               @Param("tenantId") Long tenantId);
 }

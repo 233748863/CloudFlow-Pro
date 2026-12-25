@@ -2,43 +2,43 @@ package com.cloudflow.workflow.strategy.impl;
 
 import com.cloudflow.workflow.domain.WfNodeConfig;
 import com.cloudflow.workflow.domain.WfProcessInstance;
-import com.cloudflow.workflow.domain.system.SysDept;
-import com.cloudflow.workflow.domain.system.SysUser;
-import com.cloudflow.workflow.mapper.system.SysDeptMapper;
-import com.cloudflow.workflow.mapper.system.SysUserMapper;
+import com.cloudflow.workflow.domain.vo.directory.AuthDirectoryResolveVO.DirectoryDeptVO;
+import com.cloudflow.workflow.domain.vo.directory.AuthDirectoryResolveVO.DirectoryUserVO;
+import com.cloudflow.workflow.service.WorkflowDirectoryService;
 import com.cloudflow.workflow.strategy.AssignUserStrategy;
 import com.cloudflow.workflow.strategy.AssigneeResolutionException;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
-
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
 
+/**
+ * 多级主管分配策略（100% 通过 WorkflowDirectoryService 解析，严格校验租户与启用态）。
+ */
 @Component
 @RequiredArgsConstructor
 public class MultiLevelManagerAssignStrategy implements AssignUserStrategy {
     public static final int MAX_LEVEL = 10;
-    private final SysUserMapper userMapper;
-    private final SysDeptMapper deptMapper;
+
+    private final WorkflowDirectoryService directoryService;
     private final DeptManagerAssignStrategy deptManagerStrategy;
 
     @Override
     public Long resolve(WfNodeConfig node, WfProcessInstance instance) {
         int targetLevel = node.getDirectorLevel() == null ? 1 : node.getDirectorLevel();
         if (targetLevel < 1 || targetLevel > MAX_LEVEL) {
-            throw new AssigneeResolutionException("主管层级必须在1至10之间");
+            throw new AssigneeResolutionException("主管层级必须在 1 至 10 之间");
         }
-        SysUser starter = instance.getStartUserId() == null ? null : userMapper.selectById(instance.getStartUserId());
-        Long deptId = starter != null && Objects.equals(starter.getTenantId(), instance.getTenantId())
-                && "0".equals(starter.getStatus()) && Integer.valueOf(0).equals(starter.getDeleted())
-                ? starter.getDeptId() : null;
+        DirectoryUserVO starter = instance.getStartUserId() == null ? null
+                : directoryService.getActiveUser(instance.getTenantId(), instance.getStartUserId());
+        Long deptId = starter != null && starter.isActive() ? starter.getDeptId() : null;
         Set<Long> visited = new HashSet<>();
         Long highestLeader = null;
         int foundLevel = 0;
         while (deptId != null && visited.size() < MAX_LEVEL && visited.add(deptId)) {
-            SysDept dept = deptMapper.selectById(deptId);
+            DirectoryDeptVO dept = directoryService.getDept(instance.getTenantId(), deptId);
             if (dept == null || !Objects.equals(dept.getTenantId(), instance.getTenantId())) {
                 break;
             }

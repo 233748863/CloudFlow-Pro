@@ -1,6 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.auth.mapper.SysMessageDeliveryMapper">
+    <select id="selectBySourceKey" resultType="com.cloudflow.auth.domain.SysMessageDelivery">
+        SELECT * FROM sys_message_delivery
+        WHERE tenant_id = #{tenantId}
+          AND outbox_event_id = #{outboxEventId}
+          AND channel_type = #{channelType}
+          AND receiver_key = #{receiverKey}
+        LIMIT 1
+    </select>
     <select id="lockDelivery" resultType="com.cloudflow.auth.domain.SysMessageDelivery">
         SELECT * FROM sys_message_delivery
         WHERE tenant_id = #{tenantId} AND delivery_id = #{deliveryId} FOR UPDATE

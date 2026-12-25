@@ -49,7 +49,10 @@ public class WfProcessDefinition implements Serializable {
     /** 启动权限值 (JSON格式) */
     private String startPermissionValue;
 
-    /** 1.4: 流程分类 */
+    /** 流程分类ID（关联 wf_process_category） */
+    private Long categoryId;
+
+    /** 流程分类编码快照 */
     private String category;
 
     /** 1.4: 流程标签 (JSON数组) */
@@ -197,6 +200,14 @@ public class WfProcessDefinition implements Serializable {
 
     public void setStartPermissionValue(String startPermissionValue) {
         this.startPermissionValue = startPermissionValue;
+    }
+
+    public Long getCategoryId() {
+        return categoryId;
+    }
+
+    public void setCategoryId(Long categoryId) {
+        this.categoryId = categoryId;
     }
 
     public String getCategory() {

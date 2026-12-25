@@ -1,33 +1,31 @@
 package com.cloudflow.workflow.strategy.impl;
 
+import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.workflow.domain.WfNodeConfig;
 import com.cloudflow.workflow.domain.WfProcessInstance;
-import com.cloudflow.workflow.domain.system.SysUser;
-import com.cloudflow.workflow.mapper.system.SysUserMapper;
+import com.cloudflow.workflow.domain.vo.directory.AuthDirectoryResolveVO.DirectoryUserVO;
+import com.cloudflow.workflow.service.WorkflowDirectoryService;
 import com.cloudflow.workflow.strategy.AssignUserStrategy;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.stream.Collectors;
-
 /**
- * 指定多人策略 —— 逗号分隔的多个用户ID
- * approverType = "USERS" 或 "USER_LIST", approverValue = "1,2,3"
- *
- * 主要用于会签场景，直接指定多个审批人
+ * 指定多用户策略（校验租户 + status=0 + deleted=0）。
  */
 @Component
+@RequiredArgsConstructor
 public class UsersAssignStrategy implements AssignUserStrategy {
 
     private static final Logger log = LoggerFactory.getLogger(UsersAssignStrategy.class);
 
-    @Autowired
-    private SysUserMapper sysUserMapper;
+    private final WorkflowDirectoryService directoryService;
 
     @Override
     public Long resolve(WfNodeConfig node, WfProcessInstance instance) {
@@ -41,17 +39,26 @@ public class UsersAssignStrategy implements AssignUserStrategy {
         if (!StringUtils.hasText(value)) {
             return new ArrayList<>();
         }
-
-        List<Long> userIds = new ArrayList<>();
-        String[] parts = value.split(",");
-        for (String part : parts) {
+        List<Long> rawIds = new ArrayList<>();
+        for (String part : value.split(",")) {
             try {
-                userIds.add(Long.valueOf(part.trim()));
+                rawIds.add(Long.valueOf(part.trim()));
             } catch (NumberFormatException e) {
                 log.warn("[UsersAssignStrategy] 无效的用户ID: {}", part);
             }
         }
-        return userIds;
+        if (rawIds.isEmpty()) {
+            return new ArrayList<>();
+        }
+        Long tenantId = instance != null && instance.getTenantId() != null ? instance.getTenantId() : UserContext.getTenantId();
+        Set<Long> activeIds = directoryService.filterActiveUserIds(tenantId, rawIds);
+        List<Long> ordered = new ArrayList<>();
+        for (Long id : rawIds) {
+            if (activeIds.contains(id) && !ordered.contains(id)) {
+                ordered.add(id);
+            }
+        }
+        return ordered;
     }
 
     @Override
@@ -65,17 +72,17 @@ public class UsersAssignStrategy implements AssignUserStrategy {
             return "指定多人";
         }
         try {
-            String[] ids = approverValue.split(",");
             List<Long> userIds = new ArrayList<>();
-            for (String id : ids) {
-                try { userIds.add(Long.valueOf(id.trim())); } catch (NumberFormatException ignored) {}
+            for (String id : approverValue.split(",")) {
+                try {
+                    userIds.add(Long.valueOf(id.trim()));
+                } catch (NumberFormatException ignored) {
+                }
             }
             if (!userIds.isEmpty()) {
-                List<SysUser> users = sysUserMapper.selectBatchIds(userIds);
-                if (users != null && !users.isEmpty()) {
-                    return users.stream()
-                            .map(u -> u.getNickName() != null ? u.getNickName() : u.getUserName())
-                            .collect(Collectors.joining(", "));
+                List<DirectoryUserVO> users = directoryService.listUsersByIds(UserContext.getTenantId(), userIds, true);
+                if (!users.isEmpty()) {
+                    return users.stream().map(DirectoryUserVO::displayName).collect(Collectors.joining(", "));
                 }
             }
         } catch (Exception e) {

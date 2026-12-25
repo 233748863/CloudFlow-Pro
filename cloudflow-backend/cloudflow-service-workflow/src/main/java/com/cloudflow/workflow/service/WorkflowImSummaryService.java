@@ -30,7 +30,7 @@ public class WorkflowImSummaryService {
         if (context.form() == null || context.versionUnknown() || !"TODO".equals(task.getStatus())) return List.of();
         WfFormDefinition latest = definitions.selectLatest(task.getTenantId(), context.form().getFormId());
         if (latest == null || !Objects.equals(task.getTenantId(), latest.getTenantId())) return List.of();
-        String schema = StringUtils.hasText(latest.getFieldsJson()) ? latest.getFieldsJson() : latest.getFormSchema();
+        String schema = latest.getFormSchema();
         validator.validateFormSchema(schema);
         return policy.extract(access.projection(context, context.rawValues()), validator.parseFields(schema));
     }

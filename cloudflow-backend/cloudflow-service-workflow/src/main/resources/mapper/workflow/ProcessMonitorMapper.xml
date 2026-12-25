@@ -9,7 +9,10 @@
     </select>
 
     <select id="lockForAnomalyScan" resultMap="ProcessMonitorResult">
-        SELECT p.*, p.process_def_name AS process_name
+        SELECT p.id, p.tenant_id, p.instance_id, p.process_def_id, p.process_def_key,
+               p.process_def_name AS process_name, p.business_key, p.status, p.start_time,
+               p.end_time, p.duration, p.node_count, p.task_count, p.start_user_id,
+               p.start_user_name, p.error_message, p.version, p.create_time, p.update_time
         FROM wf_process_monitor p WHERE p.tenant_id = #{tenantId} AND p.id = #{id}
         FOR UPDATE
     </select>
@@ -21,21 +24,15 @@
         <result property="processDefId" column="process_def_id"/>
         <result property="processDefKey" column="process_def_key"/>
         <result property="processDefName" column="process_name"/>
-        <result property="processName" column="process_name"/>
         <result property="businessKey" column="business_key"/>
         <result property="status" column="status"/>
         <result property="startTime" column="start_time"/>
         <result property="endTime" column="end_time"/>
-        <result property="durationMs" column="duration_ms"/>
         <result property="duration" column="duration"/>
         <result property="nodeCount" column="node_count"/>
         <result property="taskCount" column="task_count"/>
-        <result property="completedTaskCount" column="completed_task_count"/>
         <result property="startUserId" column="start_user_id"/>
         <result property="startUserName" column="start_user_name"/>
-        <result property="deptId" column="dept_id"/>
-        <result property="initiator" column="initiator"/>
-        <result property="initiatorName" column="initiator_name"/>
         <result property="createTime" column="create_time"/>
         <result property="errorMessage" column="error_message"/>
         <result property="version" column="version"/>
@@ -137,16 +134,20 @@
             p.instance_id,
             p.process_def_id,
             p.process_def_key,
-            p.process_def_name as process_name,
+            p.process_def_name AS process_name,
+            p.business_key,
             p.status,
             p.start_time,
             p.end_time,
-            COALESCE(p.duration, TIMESTAMPDIFF(SECOND, p.start_time, NOW()) * 1000) as duration_ms,
+            p.duration,
+            p.node_count,
             p.task_count,
-            p.task_count as completed_task_count,
-            p.start_user_name as initiator,
-            p.start_user_name as initiator_name,
-            p.create_time
+            p.start_user_id,
+            p.start_user_name,
+            p.error_message,
+            p.version,
+            p.create_time,
+            p.update_time
         FROM wf_process_monitor p
         <where>
             p.tenant_id = #{tenantId}
@@ -173,18 +174,21 @@
             p.instance_id,
             p.process_def_id,
             p.process_def_key,
-            p.process_def_name as process_name,
+            p.process_def_name AS process_name,
+            p.business_key,
             p.status,
             p.start_time,
             p.end_time,
-            COALESCE(p.duration, TIMESTAMPDIFF(SECOND, p.start_time, NOW()) * 1000) as duration_ms,
+            p.duration,
+            p.node_count,
             p.task_count,
-            p.task_count as completed_task_count,
-            p.start_user_name as initiator,
-            p.start_user_name as initiator_name,
+            p.start_user_id AS start_user_id,
+            p.start_user_name,
+            p.error_message,
+            p.version,
             p.create_time,
-            i.dept_id AS dept_id,
-            p.start_user_id AS start_user_id
+            p.update_time,
+            i.dept_id AS dept_id
         FROM wf_process_monitor p
                  LEFT JOIN wf_process_instance i ON i.instance_id = p.instance_id AND i.tenant_id = p.tenant_id
         <where>
@@ -221,15 +225,11 @@
             p.update_time,
             p.process_def_id,
             p.process_def_key,
-            p.process_def_name as process_name,
+            p.process_def_name AS process_name,
             p.status,
             p.start_time,
             p.end_time,
-            COALESCE(p.duration, TIMESTAMPDIFF(SECOND, p.start_time, NOW()) * 1000) as duration_ms,
             p.task_count,
-            p.task_count as completed_task_count,
-            p.start_user_name as initiator,
-            p.start_user_name as initiator_name,
             p.create_time
         FROM wf_process_monitor p
         WHERE p.instance_id = #{instanceId}
@@ -245,18 +245,21 @@
             p.instance_id,
             p.process_def_id,
             p.process_def_key,
-            p.process_def_name as process_name,
+            p.process_def_name AS process_name,
+            p.business_key,
             p.status,
             p.start_time,
             p.end_time,
-            COALESCE(p.duration, TIMESTAMPDIFF(SECOND, p.start_time, NOW()) * 1000) as duration_ms,
+            p.duration,
+            p.node_count,
             p.task_count,
-            p.task_count as completed_task_count,
-            p.start_user_name as initiator,
-            p.start_user_name as initiator_name,
+            p.start_user_id AS start_user_id,
+            p.start_user_name,
+            p.error_message,
+            p.version,
             p.create_time,
-            i.dept_id AS dept_id,
-            p.start_user_id AS start_user_id
+            p.update_time,
+            i.dept_id AS dept_id
         FROM wf_process_monitor p
                  LEFT JOIN wf_process_instance i ON i.instance_id = p.instance_id AND i.tenant_id = p.tenant_id
         WHERE p.instance_id = #{instanceId}
@@ -296,16 +299,20 @@
             p.instance_id,
             p.process_def_id,
             p.process_def_key,
-            p.process_def_name as process_name,
+            p.process_def_name AS process_name,
+            p.business_key,
             p.status,
             p.start_time,
             p.end_time,
-            TIMESTAMPDIFF(SECOND, p.start_time, NOW()) * 1000 as duration_ms,
+            p.duration,
+            p.node_count,
             p.task_count,
-            p.task_count as completed_task_count,
-            p.start_user_name as initiator,
-            p.start_user_name as initiator_name,
-            p.create_time
+            p.start_user_id,
+            p.start_user_name,
+            p.error_message,
+            p.version,
+            p.create_time,
+            p.update_time
         FROM wf_process_monitor p
         WHERE p.status IN ('RUNNING', 'WITHDRAWN', 'TASK_BACK', 'RESTARTED', 'PENDING')
         AND p.tenant_id = #{tenantId}
@@ -320,16 +327,20 @@
             p.instance_id,
             p.process_def_id,
             p.process_def_key,
-            p.process_def_name as process_name,
+            p.process_def_name AS process_name,
+            p.business_key,
             p.status,
             p.start_time,
             p.end_time,
-            COALESCE(p.duration, TIMESTAMPDIFF(SECOND, p.start_time, NOW()) * 1000) as duration_ms,
+            p.duration,
+            p.node_count,
             p.task_count,
-            p.task_count as completed_task_count,
-            p.start_user_name as initiator,
-            p.start_user_name as initiator_name,
-            p.create_time
+            p.start_user_id,
+            p.start_user_name,
+            p.error_message,
+            p.version,
+            p.create_time,
+            p.update_time
         FROM wf_process_monitor p
         WHERE p.tenant_id = #{tenantId}
         <if test="startTime != null">
@@ -349,16 +360,20 @@
             p.instance_id,
             p.process_def_id,
             p.process_def_key,
-            p.process_def_name as process_name,
+            p.process_def_name AS process_name,
+            p.business_key,
             p.status,
             p.start_time,
             p.end_time,
-            COALESCE(p.duration, TIMESTAMPDIFF(SECOND, p.start_time, NOW()) * 1000) as duration_ms,
+            p.duration,
+            p.node_count,
             p.task_count,
-            p.task_count as completed_task_count,
-            p.start_user_name as initiator,
-            p.start_user_name as initiator_name,
-            p.create_time
+            p.start_user_id,
+            p.start_user_name,
+            p.error_message,
+            p.version,
+            p.create_time,
+            p.update_time
         FROM wf_process_monitor p
         WHERE p.tenant_id = #{tenantId}
         AND p.process_def_key = #{processDefKey}

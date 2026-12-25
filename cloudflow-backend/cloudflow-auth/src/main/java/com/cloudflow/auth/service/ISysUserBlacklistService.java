@@ -1,25 +1,22 @@
 package com.cloudflow.auth.service;
 
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.cloudflow.auth.domain.SysUserBlacklist;
+import com.cloudflow.auth.domain.dto.SysUserBlacklistSaveDTO;
+import com.cloudflow.auth.domain.vo.SysUserBlacklistVO;
+import com.cloudflow.common.core.domain.PageResult;
 
-/**
- * GOV-P0-1 用户黑名单服务。
- */
 public interface ISysUserBlacklistService {
 
-    Page<SysUserBlacklist> page(String keyword, String status, Integer pageNum, Integer pageSize);
+    PageResult<SysUserBlacklistVO> page(String keyword, String status, Integer pageNum, Integer pageSize);
 
-    SysUserBlacklist getById(Long id);
+    SysUserBlacklistVO getById(Long id);
 
-    boolean ban(SysUserBlacklist rule);
+    boolean ban(SysUserBlacklistSaveDTO dto);
 
-    boolean update(SysUserBlacklist rule);
+    boolean update(SysUserBlacklistSaveDTO dto);
 
     boolean remove(Long id);
 
     boolean unban(Long id);
 
-    /** 检查用户是否被拉黑(Redis 优先, 未命中回退查表)。 */
     boolean isBanned(Long userId);
 }

@@ -192,9 +192,8 @@ public class LocalImportFileStore implements ImportFileStore {
         Long fileId;
         try { fileId = Long.valueOf(match.group(1)); }
         catch (NumberFormatException exception) { throw new ServiceException("导入文件引用无效", 404); }
-        SysFile file = fileMapper.selectOne(new LambdaQueryWrapper<SysFile>().eq(SysFile::getTenantId, task.getTenantId())
-                .eq(SysFile::getFileId, fileId).eq(SysFile::getDeleted, 0).eq(SysFile::getBizType, "IMPORT_TASK")
-                .eq(SysFile::getBizId, String.valueOf(task.getTaskId())));
+        SysFile file = fileMapper.selectOwnedBizFile(
+                task.getTenantId(), fileId, "IMPORT_TASK", String.valueOf(task.getTaskId()), null, false);
         if (file == null) throw new ServiceException("导入文件不存在或无权访问", 403);
         return file;
     }
@@ -216,9 +215,8 @@ public class LocalImportFileStore implements ImportFileStore {
                     ImportTask current = tasks.ownedForUpdate(tenantId, task.getOperatorId(), task.getTaskId());
                     if (current == null || !current.getCreateTime().isBefore(cutoff) || Set.of("IMPORTING", "VALIDATING").contains(current.getStatus())) return false;
                     configurations.lockTenant(tenantId);
-                    List<SysFile> bound = fileMapper.selectList(new LambdaQueryWrapper<SysFile>()
-                            .eq(SysFile::getTenantId, tenantId).eq(SysFile::getDeleted, 0).eq(SysFile::getBizType, "IMPORT_TASK")
-                            .eq(SysFile::getBizId, String.valueOf(task.getTaskId())).orderByAsc(SysFile::getFileId));
+                    List<SysFile> bound = fileMapper.selectOwnedBizFiles(
+                            tenantId, "IMPORT_TASK", String.valueOf(task.getTaskId()));
                     bound.forEach(file -> discardFile(current, file));
                     tasks.clearErrors(tenantId, current.getOperatorId(), current.getTaskId());
                     if (tasks.discardTask(tenantId, current.getOperatorId(), current.getTaskId()) != 1) throw new ServiceException("导入任务清理状态已改变");

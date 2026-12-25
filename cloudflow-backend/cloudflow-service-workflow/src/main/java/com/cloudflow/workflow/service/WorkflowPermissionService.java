@@ -1,34 +1,26 @@
 package com.cloudflow.workflow.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.workflow.domain.WfProcessInstance;
 import com.cloudflow.workflow.domain.WfTask;
-import com.cloudflow.workflow.domain.WfTaskHistory;
-import com.cloudflow.workflow.domain.system.SysRole;
-import com.cloudflow.workflow.domain.system.SysUser;
-import com.cloudflow.workflow.domain.system.SysUserRole;
+import com.cloudflow.workflow.domain.vo.directory.AuthDirectoryResolveVO.DirectoryRoleVO;
+import com.cloudflow.workflow.domain.vo.directory.AuthDirectoryResolveVO.DirectoryUserVO;
 import com.cloudflow.workflow.exception.PermissionDeniedException;
+import com.cloudflow.workflow.mapper.WfProcessCopyMapper;
 import com.cloudflow.workflow.mapper.WfTaskHistoryMapper;
 import com.cloudflow.workflow.mapper.WfTaskMapper;
-import com.cloudflow.workflow.mapper.WfProcessCopyMapper;
-import com.cloudflow.workflow.mapper.system.SysRoleMapper;
-import com.cloudflow.workflow.mapper.system.SysUserMapper;
-import com.cloudflow.workflow.mapper.system.SysUserRoleMapper;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.util.StringUtils;
-
-import java.util.Collections;
-import java.util.List;
-import java.util.Objects;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 /**
- * 工作流权限校验服务
+ * 工作流权限校验服务（目录走 WorkflowDirectoryService，查询 100% 位于 Mapper XML）。
  */
 @Service
 public class WorkflowPermissionService {
@@ -36,13 +28,7 @@ public class WorkflowPermissionService {
     private static final Logger log = LoggerFactory.getLogger(WorkflowPermissionService.class);
 
     @Autowired
-    private SysUserRoleMapper sysUserRoleMapper;
-
-    @Autowired
-    private SysRoleMapper sysRoleMapper;
-
-    @Autowired
-    private SysUserMapper sysUserMapper;
+    private WorkflowDirectoryService directoryService;
 
     @Autowired
     private WfTaskMapper taskMapper;
@@ -56,9 +42,6 @@ public class WorkflowPermissionService {
     @Autowired
     private WorkflowAgentService agents;
 
-    /**
-     * 校验当前用户是否有权限处理任务
-     */
     public void checkTaskPermission(WfTask task) {
         Long currentUserId = UserContext.getUserId();
         if (currentUserId == null) {
@@ -78,9 +61,6 @@ public class WorkflowPermissionService {
         }
     }
 
-    /**
-     * 校验当前用户是否有权限撤回流程
-     */
     public void checkRecallPermission(WfProcessInstance instance) {
         Long currentUserId = UserContext.getUserId();
         if (currentUserId == null) {
@@ -94,9 +74,6 @@ public class WorkflowPermissionService {
         }
     }
 
-    /**
-     * 校验当前用户是否有权限催办
-     */
     public void checkUrgePermission(WfProcessInstance instance) {
         Long currentUserId = UserContext.getUserId();
         if (currentUserId == null) {
@@ -109,15 +86,14 @@ public class WorkflowPermissionService {
         }
     }
 
-    /**
-     * 校验当前用户是否有权限驳回任务
-     */
     public void checkRejectPermission(WfTask task) {
         checkTaskPermission(task);
     }
 
     public void checkTaskReadPermission(WfTask task) {
-        if (!canReadTask(task)) throw new PermissionDeniedException("无权读取此任务");
+        if (!canReadTask(task)) {
+            throw new PermissionDeniedException("无权读取此任务");
+        }
     }
 
     public boolean canReadTask(WfTask task) {
@@ -126,78 +102,44 @@ public class WorkflowPermissionService {
                 && (Objects.equals(task.getAssignee(), userId) || agents.canRead(task, userId) || isAdmin(userId));
     }
 
-    /**
-     * 校验当前用户是否有权限查看流程实例
-     */
     public void checkViewInstancePermission(WfProcessInstance instance) {
         Long currentUserId = UserContext.getUserId();
         Long currentTenantId = UserContext.getTenantId();
         if (currentUserId == null) {
             throw new PermissionDeniedException("用户未登录");
         }
-
-        // 先做租户隔离，防止跨租户通过 instanceId 直接探测数据
         if (currentTenantId != null && !Objects.equals(currentTenantId, instance.getTenantId())) {
             throw new PermissionDeniedException("无权访问该租户流程实例");
         }
-
         if (isAdmin(currentUserId)) {
             return;
         }
-
-        // 发起人可查看自己的流程实例
         if (instance.getStartUserId() != null && instance.getStartUserId().equals(currentUserId)) {
             return;
         }
-
-        // 当前待办处理人可查看
-        LambdaQueryWrapper<WfTask> todoWrapper = new LambdaQueryWrapper<WfTask>()
-                .eq(WfTask::getInstanceId, instance.getInstanceId())
-                .eq(WfTask::getAssignee, currentUserId);
-        if (currentTenantId != null) {
-            todoWrapper.eq(WfTask::getTenantId, currentTenantId);
-        }
-        Long todoCount = taskMapper.selectCount(todoWrapper);
-        if (todoCount != null && todoCount > 0) {
+        int todoCount = taskMapper.countByInstanceAndAssignee(currentTenantId, instance.getInstanceId(), currentUserId);
+        if (todoCount > 0) {
             return;
         }
-
-        if (taskMapper.selectList(new LambdaQueryWrapper<WfTask>().eq(WfTask::getTenantId, instance.getTenantId())
-                .eq(WfTask::getInstanceId, instance.getInstanceId()).eq(WfTask::getProxyUserId, currentUserId)
-                .eq(WfTask::getStatus, "TODO")).stream().anyMatch(task -> agents.canRead(task, currentUserId))) return;
-
-        // 历史处理人可查看（用于已办、轨迹回看）
-        LambdaQueryWrapper<WfTaskHistory> historyWrapper = new LambdaQueryWrapper<WfTaskHistory>()
-                .eq(WfTaskHistory::getInstanceId, instance.getInstanceId())
-                .and(history -> history.eq(WfTaskHistory::getOperatorId, currentUserId)
-                        .or().eq(WfTaskHistory::getOnBehalfOfUserId, currentUserId));
-        if (currentTenantId != null) {
-            historyWrapper.eq(WfTaskHistory::getTenantId, currentTenantId);
-        }
-        Long historyCount = taskHistoryMapper.selectCount(historyWrapper);
-        if (historyCount != null && historyCount > 0) {
+        List<WfTask> proxyTasks = taskMapper.selectTodoByInstanceAndProxy(
+                instance.getTenantId(), instance.getInstanceId(), currentUserId);
+        if (proxyTasks.stream().anyMatch(task -> agents.canRead(task, currentUserId))) {
             return;
         }
-
-        LambdaQueryWrapper<com.cloudflow.workflow.domain.WfProcessCopy> copyWrapper =
-                new LambdaQueryWrapper<com.cloudflow.workflow.domain.WfProcessCopy>()
-                        .eq(com.cloudflow.workflow.domain.WfProcessCopy::getInstanceId, instance.getInstanceId())
-                        .eq(com.cloudflow.workflow.domain.WfProcessCopy::getUserId, currentUserId);
-        if (currentTenantId != null) {
-            copyWrapper.eq(com.cloudflow.workflow.domain.WfProcessCopy::getTenantId, currentTenantId);
-        }
-        Long copyCount = processCopyMapper.selectCount(copyWrapper);
-        if (copyCount != null && copyCount > 0) {
+        int historyCount = taskHistoryMapper.countParticipantByInstance(
+                currentTenantId, instance.getInstanceId(), currentUserId);
+        if (historyCount > 0) {
             return;
         }
-
+        int copyCount = processCopyMapper.countByInstanceAndUser(
+                currentTenantId, instance.getInstanceId(), currentUserId);
+        if (copyCount > 0) {
+            return;
+        }
         log.warn("用户 {} 尝试查看无权限流程实例 {}", currentUserId, instance.getInstanceId());
         throw new PermissionDeniedException("无权查看此流程实例");
     }
 
-    /**
-     * 校验当前用户是否有权限操作流程定义
-     */
     public void checkDefinitionPermission(String operation) {
         Long currentUserId = UserContext.getUserId();
         if (currentUserId == null) {
@@ -208,7 +150,6 @@ public class WorkflowPermissionService {
         }
     }
 
-    /** 每次调用独立鉴权；列表入口显式复用同请求内的身份事实。 */
     public boolean canStartProcess(Long userId, String permissionType, String permissionValue) {
         return startPermissionCheck(userId).allows(permissionType, permissionValue);
     }
@@ -235,8 +176,12 @@ public class WorkflowPermissionService {
 
         @Override
         public boolean allows(String permissionType, String permissionValue) {
-            if (userId == null || permissionType == null) return false;
-            if ("ALL".equals(permissionType)) return true;
+            if (userId == null || permissionType == null) {
+                return false;
+            }
+            if ("ALL".equals(permissionType)) {
+                return true;
+            }
             Set<Long> targets;
             try {
                 targets = WorkflowStartPermissions.identifiers(permissionValue);
@@ -244,14 +189,15 @@ public class WorkflowPermissionService {
                 log.warn("启动权限配置无效，拒绝发起: {}", invalid.getMessage());
                 return false;
             }
-            if (targets.isEmpty()) return false;
+            if (targets.isEmpty()) {
+                return false;
+            }
             return switch (permissionType) {
                 case "USER" -> targets.contains(userId);
                 case "DEPT" -> {
                     if (!departmentLoaded) {
-                        SysUser user = sysUserMapper.selectById(userId);
-                        if (user != null && (tenantId == null || Objects.equals(tenantId, user.getTenantId()))
-                                && "0".equals(user.getStatus()) && Integer.valueOf(0).equals(user.getDeleted())) {
+                        DirectoryUserVO user = directoryService.getActiveUser(tenantId, userId);
+                        if (user != null) {
                             departmentId = user.getDeptId();
                         }
                         departmentLoaded = true;
@@ -260,7 +206,7 @@ public class WorkflowPermissionService {
                 }
                 case "ROLE" -> {
                     if (roleIds == null) {
-                        roleIds = getUserRoles(userId).stream().map(SysRole::getRoleId).collect(Collectors.toSet());
+                        roleIds = resolveUserRoleIds(tenantId, userId);
                     }
                     yield roleIds.stream().anyMatch(targets::contains);
                 }
@@ -269,50 +215,26 @@ public class WorkflowPermissionService {
         }
     }
 
-    /**
-     * 判断用户是否为管理员
-     */
     public boolean isAdmin(Long userId) {
         if (userId == null) {
             return false;
         }
-        try {
-            return getUserRoles(userId).stream()
-                    .map(SysRole::getRoleKey)
-                    .filter(StringUtils::hasText)
-                    .anyMatch(roleKey -> "admin".equalsIgnoreCase(roleKey) || "administrator".equalsIgnoreCase(roleKey));
-        } catch (Exception e) {
-            log.error("[isAdmin] 查询用户角色失败, userId={}, error={}", userId, e.getMessage(), e);
-            return false;
-        }
+        return directoryService.isAdmin(UserContext.getTenantId(), userId);
     }
 
-    private List<SysRole> getUserRoles(Long userId) {
-        Long currentTenantId = UserContext.getTenantId();
-        LambdaQueryWrapper<SysUserRole> userRoleWrapper =
-                new LambdaQueryWrapper<SysUserRole>().eq(SysUserRole::getUserId, userId);
-        if (currentTenantId != null) {
-            userRoleWrapper.eq(SysUserRole::getTenantId, currentTenantId);
+    private Set<Long> resolveUserRoleIds(Long tenantId, Long userId) {
+        List<String> keys = directoryService.getUserRoleKeys(tenantId, userId);
+        if (keys == null || keys.isEmpty()) {
+            return Collections.emptySet();
         }
-        List<SysUserRole> userRoles = sysUserRoleMapper.selectList(userRoleWrapper);
-        if (userRoles == null || userRoles.isEmpty()) {
-            return Collections.emptyList();
+        List<DirectoryRoleVO> roles = directoryService.listRoles(tenantId, null, keys, null);
+        Set<Long> ids = new LinkedHashSet<>();
+        for (DirectoryRoleVO role : roles) {
+            if (role != null && role.getRoleId() != null) {
+                ids.add(role.getRoleId());
+            }
         }
-        List<Long> roleIds = userRoles.stream()
-                .map(SysUserRole::getRoleId)
-                .collect(Collectors.toList());
-        if (roleIds.isEmpty()) {
-            return Collections.emptyList();
-        }
-        LambdaQueryWrapper<SysRole> roleWrapper = new LambdaQueryWrapper<SysRole>()
-                .in(SysRole::getRoleId, roleIds)
-                .eq(SysRole::getStatus, "0")
-                .eq(SysRole::getDeleted, 0);
-        if (currentTenantId != null) {
-            roleWrapper.eq(SysRole::getTenantId, currentTenantId);
-        }
-        List<SysRole> roles = sysRoleMapper.selectList(roleWrapper);
-        return roles == null ? Collections.emptyList() : roles;
+        return ids;
     }
 
     private void checkTenantIsolation(Long resourceTenantId, String resourceName) {

@@ -7,8 +7,10 @@ import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.idempotent.annotation.RepeatSubmit;
 import com.cloudflow.common.log.annotation.SysLog;
 import com.cloudflow.workflow.domain.WfFormDefinition;
+import com.cloudflow.workflow.domain.vo.FormDefinitionVO;
 import com.cloudflow.workflow.service.WorkflowFormVersionDiff;
 import com.cloudflow.workflow.service.WorkflowFormVersionService;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -27,22 +29,34 @@ public class WorkflowFormVersionController {
 
     @GetMapping("/versions")
     @SaCheckPermission("workflow:form:history")
-    public R<PageResult<WfFormDefinition>> list(@PathVariable String formId, @ModelAttribute PageQuery query) { return R.ok(versions.versions(formId, query)); }
+    public R<PageResult<FormDefinitionVO>> list(@PathVariable String formId, @ModelAttribute PageQuery query) {
+        PageResult<WfFormDefinition> page = versions.versions(formId, query);
+        List<FormDefinitionVO> items = page.getItems().stream().map(FormDefinitionVO::from).toList();
+        return R.ok(PageResult.of(items, page.getTotal(), page.getPageNum(), page.getPageSize()));
+    }
 
     @GetMapping("/versions/{version}")
     @SaCheckPermission("workflow:form:history")
-    public R<WfFormDefinition> detail(@PathVariable String formId, @PathVariable Integer version) { return R.ok(versions.version(formId, version)); }
+    public R<FormDefinitionVO> detail(@PathVariable String formId, @PathVariable Integer version) {
+        return R.ok(FormDefinitionVO.from(versions.version(formId, version)));
+    }
 
     @GetMapping("/versions/compare")
     @SaCheckPermission("workflow:form:history")
-    public R<WorkflowFormVersionDiff.Difference> compare(@PathVariable String formId, @RequestParam Integer from, @RequestParam Integer to) { return R.ok(versions.compare(formId, from, to)); }
+    public R<WorkflowFormVersionDiff.Difference> compare(@PathVariable String formId,
+                                                         @RequestParam Integer from,
+                                                         @RequestParam Integer to) {
+        return R.ok(versions.compare(formId, from, to));
+    }
 
     @PostMapping("/rollback/{version}")
     @SaCheckPermission("workflow:form:rollback")
     @RepeatSubmit
     @SysLog(value = "回滚表单版本", logParams = false)
-    public R<WfFormDefinition> rollback(@PathVariable String formId, @PathVariable Integer version, @RequestBody Rollback request) {
-        return R.ok(versions.rollback(formId, version, request.versionLock(), request.changeLog()));
+    public R<FormDefinitionVO> rollback(@PathVariable String formId,
+                                        @PathVariable Integer version,
+                                        @RequestBody Rollback request) {
+        return R.ok(FormDefinitionVO.from(versions.rollback(formId, version, request.versionLock(), request.changeLog())));
     }
 
     public record Rollback(Integer versionLock, String changeLog) { }

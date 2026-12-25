@@ -64,7 +64,7 @@ public class ProcessMonitorServiceImpl implements IProcessMonitorService {
     @Transactional(rollbackFor = Exception.class)
     public void recordProcessEnd(String instanceId, String status, String errorMessage) {
         try {
-            ProcessMonitor monitor = processMonitorMapper.selectByInstanceId(instanceId);
+            ProcessMonitor monitor = processMonitorMapper.selectByInstanceId(instanceId, SecurityUtils.getTenantId());
             if (monitor == null) {
                 log.warn("流程监控记录不存在: instanceId={}", instanceId);
                 return;
@@ -92,7 +92,7 @@ public class ProcessMonitorServiceImpl implements IProcessMonitorService {
     @Transactional(rollbackFor = Exception.class)
     public void incrementNodeCount(String instanceId) {
         try {
-            ProcessMonitor monitor = processMonitorMapper.selectByInstanceId(instanceId);
+            ProcessMonitor monitor = processMonitorMapper.selectByInstanceId(instanceId, SecurityUtils.getTenantId());
             if (monitor == null) {
                 log.warn("流程监控记录不存在: instanceId={}", instanceId);
                 return;
@@ -111,7 +111,7 @@ public class ProcessMonitorServiceImpl implements IProcessMonitorService {
     @Transactional(rollbackFor = Exception.class)
     public void incrementTaskCount(String instanceId) {
         try {
-            ProcessMonitor monitor = processMonitorMapper.selectByInstanceId(instanceId);
+            ProcessMonitor monitor = processMonitorMapper.selectByInstanceId(instanceId, SecurityUtils.getTenantId());
             if (monitor == null) {
                 log.warn("流程监控记录不存在: instanceId={}", instanceId);
                 return;
@@ -128,7 +128,7 @@ public class ProcessMonitorServiceImpl implements IProcessMonitorService {
 
     @Override
     public ProcessMonitor getByInstanceId(String instanceId) {
-        return processMonitorMapper.selectByInstanceId(instanceId);
+        return processMonitorMapper.selectByInstanceId(instanceId, SecurityUtils.getTenantId());
     }
 
     @Override

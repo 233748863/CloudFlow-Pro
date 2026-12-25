@@ -16,16 +16,14 @@ import com.cloudflow.common.audit.annotation.Audit;
 
 import java.time.LocalDateTime;
 import java.math.BigDecimal;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.workflow.domain.*;
 import com.cloudflow.workflow.domain.monitor.TaskMonitor;
-import com.cloudflow.workflow.domain.system.SysUser;
-import com.cloudflow.workflow.domain.vo.DynamicMapVO;
+import com.cloudflow.workflow.domain.vo.CountersignProgressVO;
+import com.cloudflow.workflow.domain.vo.directory.AuthDirectoryResolveVO.DirectoryUserVO;
 import com.cloudflow.workflow.exception.WorkflowException;
 import com.cloudflow.workflow.mapper.*;
-import com.cloudflow.workflow.mapper.system.SysUserMapper;
+import com.cloudflow.workflow.service.WfTaskSlaService;
+import com.cloudflow.workflow.service.WorkflowDirectoryService;
 import com.cloudflow.workflow.service.monitor.IProcessMonitorService;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -99,7 +97,7 @@ public class CountersignServiceImpl implements ICountersignService {
     private IProcessMonitorService processMonitorService;
 
     @Autowired
-    private SysUserMapper sysUserMapper;
+    private WorkflowDirectoryService directoryService;
 
     @Autowired
     private WorkflowBusinessLockService businessLocks;
@@ -116,7 +114,7 @@ public class CountersignServiceImpl implements ICountersignService {
     private com.cloudflow.common.message.api.MessageSender sysNoticeService;
 
     @Autowired
-    private com.cloudflow.workflow.job.TaskReminderJob taskReminderJob;
+    private WfTaskSlaService slaService;
 
     /**
      * 创建会签任务
@@ -309,13 +307,9 @@ public class CountersignServiceImpl implements ICountersignService {
             }
 
             // 6. 检查是否重复投票
-            Long existingVoteCount = countersignVoteMapper.selectCount(
-                new LambdaQueryWrapper<WfCountersignVote>()
-                    .eq(WfCountersignVote::getCountersignId, countersignId)
-                    .eq(WfCountersignVote::getVoterId, voterId)
-                    .in("WEIGHT".equals(csTask.getSignType()), WfCountersignVote::getVoteResult, "APPROVE", "REJECT")
-            );
-            if (existingVoteCount != null && existingVoteCount > 0) {
+            int existingVoteCount = countersignVoteMapper.countVotedByUser(
+                    countersignId, voterId, "WEIGHT".equals(csTask.getSignType()));
+            if (existingVoteCount > 0) {
                 throw WorkflowException.invalidState("您已经投过票了，不能重复投票");
             }
 
@@ -338,9 +332,7 @@ public class CountersignServiceImpl implements ICountersignService {
             vote.setVoteTime(LocalDateTime.now());
             try {
                 if ("WEIGHT".equals(csTask.getSignType())) {
-                    int changed = countersignVoteMapper.update(vote, new LambdaUpdateWrapper<WfCountersignVote>()
-                            .eq(WfCountersignVote::getVoteId, vote.getVoteId())
-                            .eq(WfCountersignVote::getVoteResult, "PENDING"));
+                    int changed = countersignVoteMapper.updatePendingVote(vote);
                     if (changed != 1) {
                         throw WorkflowException.invalidState("票权记录已变更，请刷新后重试");
                     }
@@ -382,7 +374,7 @@ public class CountersignServiceImpl implements ICountersignService {
 
             // P2修复: 取消任务提醒
             try {
-                taskReminderJob.cancelAfterCommit(taskId);
+                slaService.cancelAfterCommit(taskId);
             } catch (Exception e) {
                 log.warn("[vote] 取消任务提醒失败, taskId={}: {}", taskId, e.getMessage());
             }
@@ -577,10 +569,7 @@ public class CountersignServiceImpl implements ICountersignService {
         }
         String countersignId = countersign.getCountersignId();
         try {
-            List<WfTask> remainingTasks = taskMapper.selectList(
-                new LambdaQueryWrapper<WfTask>()
-                    .eq(WfTask::getCandidateRoles, "CS:" + countersignId)
-            );
+            List<WfTask> remainingTasks = taskMapper.selectByCandidateRoles("CS:" + countersignId);
 
             if (remainingTasks != null && !remainingTasks.isEmpty()) {
                 LocalDateTime now = LocalDateTime.now();
@@ -602,58 +591,49 @@ public class CountersignServiceImpl implements ICountersignService {
      * @param countersignId 会签任务ID
      * @return 会签进度信息
      */
-    public DynamicMapVO getCountersignProgress(String countersignId) {
+    public CountersignProgressVO getCountersignProgress(String countersignId) {
         WfCountersignTask csTask = countersignTaskMapper.selectById(countersignId);
         if (csTask == null) {
             throw WorkflowException.validationError("会签任务不存在: " + countersignId);
         }
 
-        // 查询所有投票记录
-        List<WfCountersignVote> votes = countersignVoteMapper.selectList(
-            new LambdaQueryWrapper<WfCountersignVote>()
-                .eq(WfCountersignVote::getCountersignId, countersignId)
-                .orderByAsc(WfCountersignVote::getVoteTime)
-        );
+        List<WfCountersignVote> votes = countersignVoteMapper.selectByCountersignId(countersignId);
+        CountersignProgressVO progress = new CountersignProgressVO();
+        progress.setCountersignId(csTask.getCountersignId());
+        progress.setNodeKey(csTask.getNodeKey());
+        progress.setNodeName(csTask.getNodeName());
+        progress.setSignType(csTask.getSignType());
+        progress.setPassPercent(csTask.getPassPercent());
+        progress.setPassWeight(csTask.getPassWeight());
+        progress.setTotalWeight(csTask.getTotalWeight());
+        progress.setApproveWeight(csTask.getApproveWeight());
+        progress.setRejectWeight(csTask.getRejectWeight());
+        progress.setTotalCount(csTask.getTotalCount());
+        progress.setVotedCount(csTask.getVotedCount());
+        progress.setApproveCount(csTask.getApproveCount());
+        progress.setRejectCount(csTask.getRejectCount());
+        progress.setStatus(csTask.getStatus());
+        progress.setCreateTime(csTask.getCreateTime());
+        progress.setCompleteTime(csTask.getCompleteTime());
 
-        Map<String, Object> progress = new HashMap<>();
-        progress.put("countersignId", csTask.getCountersignId());
-        progress.put("nodeKey", csTask.getNodeKey());
-        progress.put("nodeName", csTask.getNodeName());
-        progress.put("signType", csTask.getSignType());
-        progress.put("passPercent", csTask.getPassPercent());
-        progress.put("passWeight", csTask.getPassWeight());
-        progress.put("totalWeight", csTask.getTotalWeight());
-        progress.put("approveWeight", csTask.getApproveWeight());
-        progress.put("rejectWeight", csTask.getRejectWeight());
-        progress.put("totalCount", csTask.getTotalCount());
-        progress.put("votedCount", csTask.getVotedCount());
-        progress.put("approveCount", csTask.getApproveCount());
-        progress.put("rejectCount", csTask.getRejectCount());
-        progress.put("status", csTask.getStatus());
-        progress.put("createTime", csTask.getCreateTime());
-        progress.put("completeTime", csTask.getCompleteTime());
-
-        // 投票详情
-        List<Map<String, Object>> voteDetails = new ArrayList<>();
+        List<CountersignProgressVO.VoteItemVO> voteDetails = new ArrayList<>();
         for (WfCountersignVote v : votes) {
-            Map<String, Object> detail = new HashMap<>();
-            detail.put("voterId", v.getVoterId());
-            detail.put("voterName", v.getVoterName());
-            detail.put("voteResult", v.getVoteResult());
-            detail.put("voteWeight", v.getVoteWeight());
-            detail.put("comment", v.getComment());
-            detail.put("voteTime", v.getVoteTime());
+            CountersignProgressVO.VoteItemVO detail = new CountersignProgressVO.VoteItemVO();
+            detail.setVoterId(v.getVoterId());
+            detail.setVoterName(v.getVoterName());
+            detail.setVoteResult(v.getVoteResult());
+            detail.setVoteWeight(v.getVoteWeight());
+            detail.setComment(v.getComment());
+            detail.setVoteTime(v.getVoteTime());
             voteDetails.add(detail);
         }
-        progress.put("votes", voteDetails);
+        progress.setVotes(voteDetails);
 
-        // 计算通过率
-        if (csTask.getTotalCount() > 0) {
+        if (csTask.getTotalCount() != null && csTask.getTotalCount() > 0) {
             double approveRate = (double) csTask.getApproveCount() / csTask.getTotalCount() * 100;
-            progress.put("approveRate", Math.round(approveRate * 100.0) / 100.0);
+            progress.setApproveRate(Math.round(approveRate * 100.0) / 100.0);
         }
-
-        return DynamicMapVO.from(progress);
+        return progress;
     }
 
     /**
@@ -678,12 +658,7 @@ public class CountersignServiceImpl implements ICountersignService {
      * 查询指定实例和节点的会签任务
      */
     public WfCountersignTask getCountersignByNode(String instanceId, String nodeKey) {
-        return countersignTaskMapper.selectPage(new Page<>(1, 1, false),
-            new LambdaQueryWrapper<WfCountersignTask>()
-                .eq(WfCountersignTask::getInstanceId, instanceId)
-                .eq(WfCountersignTask::getNodeKey, nodeKey)
-                .eq(WfCountersignTask::getStatus, "VOTING"))
-                .getRecords().stream().findFirst().orElse(null);
+        return countersignTaskMapper.selectVotingByInstanceAndNode(instanceId, nodeKey);
     }
 
     // ==================== 加签/减签辅助方法 ====================
@@ -693,12 +668,7 @@ public class CountersignServiceImpl implements ICountersignService {
      */
     @Override
     public WfCountersignTask getCountersignTask(String instanceId, String nodeKey) {
-        return countersignTaskMapper.selectPage(new Page<>(1, 1, false),
-            new LambdaQueryWrapper<WfCountersignTask>()
-                .eq(WfCountersignTask::getInstanceId, instanceId)
-                .eq(WfCountersignTask::getNodeKey, nodeKey)
-                .orderByDesc(WfCountersignTask::getCreateTime))
-                .getRecords().stream().findFirst().orElse(null);
+        return countersignTaskMapper.selectLatestByInstanceAndNode(instanceId, nodeKey);
     }
 
     /**
@@ -725,13 +695,7 @@ public class CountersignServiceImpl implements ICountersignService {
         if (countersignId == null || userId == null) {
             return false;
         }
-        Long count = countersignVoteMapper.selectCount(
-            new LambdaQueryWrapper<WfCountersignVote>()
-                .eq(WfCountersignVote::getCountersignId, countersignId)
-                .eq(WfCountersignVote::getVoterId, userId)
-                .in(WfCountersignVote::getVoteResult, "APPROVE", "REJECT")
-        );
-        return count != null && count > 0;
+        return countersignVoteMapper.countVotedByUser(countersignId, userId, true) > 0;
     }
 
     /**
@@ -799,10 +763,8 @@ public class CountersignServiceImpl implements ICountersignService {
     }
 
     private WfCountersignVote pendingWeightSnapshot(WfCountersignTask countersign, WfTask task) {
-        WfCountersignVote snapshot = countersignVoteMapper.selectOne(new LambdaQueryWrapper<WfCountersignVote>()
-                .eq(WfCountersignVote::getCountersignId, countersign.getCountersignId())
-                .eq(WfCountersignVote::getTaskId, task.getTaskId())
-                .eq(WfCountersignVote::getVoteResult, "PENDING"));
+        WfCountersignVote snapshot = countersignVoteMapper.selectPendingSnapshot(
+                countersign.getCountersignId(), task.getTaskId(), task.getAssignee());
         if (snapshot == null || snapshot.getVoteWeight() == null) {
             throw WorkflowException.invalidState("待投票权重快照不存在");
         }
@@ -818,9 +780,8 @@ public class CountersignServiceImpl implements ICountersignService {
         WfProcessInstance instance = processInstanceMapper.selectById(task.getInstanceId());
         WfNodeConfig node = nodePolicy.resolveNode(instance, task.getNodeKey());
         BigDecimal weight = weightService.resolve(node, instance, List.of(task.getAssignee())).get(task.getAssignee());
-        WfCountersignVote existing = countersignVoteMapper.selectOne(new LambdaQueryWrapper<WfCountersignVote>()
-                .eq(WfCountersignVote::getCountersignId, countersign.getCountersignId())
-                .eq(WfCountersignVote::getVoterId, task.getAssignee()));
+        WfCountersignVote existing = countersignVoteMapper.selectByCountersignAndVoter(
+                countersign.getCountersignId(), task.getAssignee());
         if (existing != null) {
             if (!"REMOVED".equals(existing.getVoteResult())) {
                 throw WorkflowException.validationError("该人员已参与票签，不能重复加签");
@@ -843,10 +804,8 @@ public class CountersignServiceImpl implements ICountersignService {
         }
         hParticipantPolicy.assertFrozenParticipants(countersign.getInstanceId());
         WfCountersignVote snapshot = pendingWeightSnapshot(countersign, task);
-        int changed = countersignVoteMapper.update(null, new LambdaUpdateWrapper<WfCountersignVote>()
-                .eq(WfCountersignVote::getVoteId, snapshot.getVoteId())
-                .eq(WfCountersignVote::getVoteResult, "PENDING")
-                .set(WfCountersignVote::getVoteResult, "REMOVED"));
+        int changed = countersignVoteMapper.markPendingCancelledByTask(
+                countersign.getCountersignId(), task.getTaskId(), task.getAssignee(), "REMOVED", "减签", LocalDateTime.now());
         if (changed != 1) {
             throw WorkflowException.invalidState("票权记录已变更，无法减签");
         }
@@ -854,8 +813,7 @@ public class CountersignServiceImpl implements ICountersignService {
     }
 
     private void cleanupWeightedTasks(WfCountersignTask countersign) {
-        List<WfTask> remaining = taskMapper.selectList(new LambdaQueryWrapper<WfTask>()
-                .eq(WfTask::getCandidateRoles, "CS:" + countersign.getCountersignId()));
+        List<WfTask> remaining = taskMapper.selectByCandidateRoles("CS:" + countersign.getCountersignId());
         String semantic = "PASSED".equals(countersign.getStatus()) ? "AUTO_PASS" : "AUTO_REJECT";
         LocalDateTime now = LocalDateTime.now();
         for (WfTask task : remaining) {
@@ -885,13 +843,9 @@ public class CountersignServiceImpl implements ICountersignService {
             record.setExecutorName("系统");
             record.setCreateTime(now);
             nodeRecordMapper.insert(record);
-            WfCountersignVote snapshot = pendingWeightSnapshot(countersign, task);
-            countersignVoteMapper.update(null, new LambdaUpdateWrapper<WfCountersignVote>()
-                    .eq(WfCountersignVote::getVoteId, snapshot.getVoteId())
-                    .eq(WfCountersignVote::getVoteResult, "PENDING")
-                    .set(WfCountersignVote::getVoteResult, semantic)
-                    .set(WfCountersignVote::getVoteTime, now));
-            taskReminderJob.cancelAfterCommit(task.getTaskId());
+            countersignVoteMapper.markPendingCancelledByTask(
+                    countersign.getCountersignId(), task.getTaskId(), task.getAssignee(), semantic, "票签自动结束", now);
+            slaService.cancelAfterCommit(task.getTaskId());
             completeTaskMonitor(task, now, semantic);
             if (taskMapper.deleteById(task.getTaskId()) != 1) {
                 throw WorkflowException.invalidState("未投票任务已变更，请重试");
@@ -914,6 +868,8 @@ public class CountersignServiceImpl implements ICountersignService {
         task.setAssigneeName(resolveUserDisplayName(assigneeId));
         task.setStatus("TODO");
         task.setCreateTime(LocalDateTime.now());
+        task.setTaskKind("COUNTERSIGN");
+        task.setCountersignGroupId(csTask.getCountersignId());
         task.setCandidateRoles("CS:" + csTask.getCountersignId());
         hParticipantPolicy.assertTaskAssignment(task, assigneeId);
         return task;
@@ -975,12 +931,7 @@ public class CountersignServiceImpl implements ICountersignService {
         if (userId == null) {
             return null;
         }
-        SysUser user = sysUserMapper.selectById(userId);
-        if (user == null) {
-            return null;
-        }
-        return org.springframework.util.StringUtils.hasText(user.getNickName())
-                ? user.getNickName()
-                : user.getUserName();
+        DirectoryUserVO user = directoryService.getUser(UserContext.getTenantId(), userId, true);
+        return user != null ? user.displayName() : null;
     }
 }

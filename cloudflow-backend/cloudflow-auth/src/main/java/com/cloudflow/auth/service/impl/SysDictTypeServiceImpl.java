@@ -1,7 +1,6 @@
 package com.cloudflow.auth.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudflow.auth.constant.AuthBusinessTypes;
@@ -13,6 +12,9 @@ import com.cloudflow.auth.domain.dto.DictChangeApprovalPayload;
 import com.cloudflow.auth.domain.dto.DictChangeResult;
 import com.cloudflow.auth.domain.vo.DictChangeApprovalDetailVO;
 import com.cloudflow.auth.domain.vo.DictChangeApprovalSummaryVO;
+import com.cloudflow.auth.domain.vo.SysDictDataVO;
+import com.cloudflow.auth.domain.vo.SysDictTypeVO;
+import com.cloudflow.auth.domain.vo.SysDictVersionVO;
 import com.cloudflow.auth.event.DictChangeApprovalSubmittedEvent;
 import com.cloudflow.auth.mapper.SysDictChangeApprovalMapper;
 import com.cloudflow.auth.mapper.SysDictDataMapper;
@@ -22,8 +24,11 @@ import com.cloudflow.auth.service.ISysDictTypeService;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.audit.annotation.HighRiskAction;
 import com.cloudflow.common.core.context.UserContext;
-import com.cloudflow.common.core.domain.R;
+import com.cloudflow.common.core.domain.PageQuery;
+import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.common.core.domain.ProcessStartResult;
+import com.cloudflow.common.core.domain.R;
+import com.cloudflow.common.tenant.TenantBroker;
 import com.cloudflow.common.core.exception.ErrorCodeConstants;
 import com.cloudflow.common.core.exception.ServiceException;
 import com.cloudflow.common.core.utils.SecurityUtils;
@@ -102,31 +107,34 @@ public class SysDictTypeServiceImpl extends ServiceImpl<SysDictTypeMapper, SysDi
     public void loadDictDataToRedis() {
         clearLegacyDictCaches();
 
-        List<SysDictData> all = dictDataMapper.selectList(new LambdaQueryWrapper<SysDictData>()
-                .eq(SysDictData::getStatus, "0")
-                .orderByAsc(SysDictData::getDictType)
-                .orderByAsc(SysDictData::getDictSort));
+        List<SysDictData> all = TenantBroker.applyWithoutTenant(ignore -> dictDataMapper.selectAllActiveOrderByTypeAndSort());
         if (all == null || all.isEmpty()) {
             log.info("dict cache warmup completed, no records");
             return;
         }
 
-        Set<String> dictTypes = new HashSet<>();
+        Map<Long, Map<String, List<SysDictHelper.DictItem>>> grouped = new HashMap<>();
         for (SysDictData data : all) {
-            dictTypes.add(data.getDictType());
+            Long tenantKey = data.getTenantId() != null && data.getTenantId() > 0L
+                    ? data.getTenantId()
+                    : SysDictHelper.PLATFORM_TENANT_ID;
+            grouped.computeIfAbsent(tenantKey, k -> new HashMap<>())
+                    .computeIfAbsent(data.getDictType(), k -> new ArrayList<>())
+                    .add(toDictItem(data));
         }
-        for (String dictType : dictTypes) {
-            List<SysDictHelper.DictItem> items = all.stream()
-                    .filter(data -> dictType.equals(data.getDictType()))
-                    .map(this::toDictItem)
-                    .collect(Collectors.toCollection(ArrayList::new));
-            sysDictHelper.setDictDataCache(dictType, items);
+        int bucketCount = 0;
+        for (Map.Entry<Long, Map<String, List<SysDictHelper.DictItem>>> tenantEntry : grouped.entrySet()) {
+            Long tenantId = tenantEntry.getKey();
+            for (Map.Entry<String, List<SysDictHelper.DictItem>> typeEntry : tenantEntry.getValue().entrySet()) {
+                sysDictHelper.setDictDataCache(tenantId, typeEntry.getKey(), typeEntry.getValue());
+                bucketCount++;
+            }
         }
-        log.info("dict cache warmup completed, dictTypeCount={}, itemCount={}", dictTypes.size(), all.size());
+        log.info("dict cache warmup completed, tenantTypeBuckets={}, itemCount={}", bucketCount, all.size());
     }
 
     private void clearLegacyDictCaches() {
-        for (String key : sysDictHelper.keys(SysDictHelper.DICT_DATA_PREFIX + "*")) {
+        for (String key : sysDictHelper.keys("sys:dict:data:*")) {
             sysDictHelper.deleteRawCacheKey(key);
         }
     }
@@ -142,18 +150,53 @@ public class SysDictTypeServiceImpl extends ServiceImpl<SysDictTypeMapper, SysDi
     }
 
     @Override
+    public PageResult<SysDictTypeVO> selectDictTypePage(String dictName, String dictType, String status, PageQuery pageQuery) {
+        PageQuery effective = pageQuery == null ? new PageQuery() : pageQuery;
+        Page<SysDictType> page = new Page<>(effective.getPageNum(), effective.getPageSize());
+        Page<SysDictType> result = this.baseMapper.selectDictTypePage(page, dictName, dictType, status);
+        List<SysDictTypeVO> items = result.getRecords().stream().map(this::toDictTypeVO).collect(Collectors.toList());
+        return PageResult.of(items, result.getTotal(), effective.getPageNum(), effective.getPageSize());
+    }
+
+    @Override
+    public SysDictTypeVO selectDictTypeVOById(Long dictId) {
+        SysDictType entity = getById(dictId);
+        return entity == null ? null : toDictTypeVO(entity);
+    }
+
+    @Override
+    public List<SysDictTypeVO> selectDictTypeOptionVOList() {
+        return selectDictTypeAll().stream().map(this::toDictTypeVO).collect(Collectors.toList());
+    }
+
+    @Override
+    public List<SysDictDataVO> selectDictDataListForAdmin(String dictType) {
+        return dictDataMapper.selectByDictTypeForAdmin(dictType).stream()
+                .map(this::toDictDataVO)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public SysDictDataVO selectDictDataVOById(Long dictCode) {
+        SysDictData entity = dictDataMapper.selectById(dictCode);
+        return entity == null ? null : toDictDataVO(entity);
+    }
+
+    @Override
+    public List<SysDictVersionVO> listDictVersionVOs(String dictType) {
+        return listDictVersions(dictType).stream().map(this::toDictVersionVO).collect(Collectors.toList());
+    }
+
+    @Override
     public void refreshDictCache(String dictType) {
         if (dictType == null || dictType.isEmpty()) {
             return;
         }
-        List<SysDictData> list = dictDataMapper.selectList(new LambdaQueryWrapper<SysDictData>()
-                .eq(SysDictData::getDictType, dictType)
-                .eq(SysDictData::getStatus, "0")
-                .orderByAsc(SysDictData::getDictSort));
+        List<SysDictData> list = dictDataMapper.selectActiveByDictType(dictType);
         List<SysDictHelper.DictItem> items = list.stream()
                 .map(this::toDictItem)
                 .collect(Collectors.toCollection(ArrayList::new));
-        sysDictHelper.setDictDataCache(dictType, items);
+        sysDictHelper.setDictDataCache(resolveTenantId(), dictType, items);
     }
 
     @Override
@@ -182,15 +225,12 @@ public class SysDictTypeServiceImpl extends ServiceImpl<SysDictTypeMapper, SysDi
             return result;
         }
 
-        List<SysDictData> list = dictDataMapper.selectList(new LambdaQueryWrapper<SysDictData>()
-                .eq(SysDictData::getDictType, dictType)
-                .eq(SysDictData::getStatus, "0")
-                .orderByAsc(SysDictData::getDictSort));
+        List<SysDictData> list = dictDataMapper.selectActiveByDictType(dictType);
         if (!list.isEmpty()) {
             List<SysDictHelper.DictItem> items = list.stream()
                     .map(this::toDictItem)
                     .collect(Collectors.toCollection(ArrayList::new));
-            sysDictHelper.setDictDataCache(dictType, items);
+            sysDictHelper.setDictDataCache(resolveTenantId(), dictType, items);
         }
         return list;
     }
@@ -324,11 +364,7 @@ public class SysDictTypeServiceImpl extends ServiceImpl<SysDictTypeMapper, SysDi
 
     @Override
     public List<SysDictVersion> listDictVersions(String dictType) {
-        return dictVersionMapper.selectList(new LambdaQueryWrapper<SysDictVersion>()
-                .eq(SysDictVersion::getDictType, dictType)
-                .eq(UserContext.getTenantId() != null, SysDictVersion::getTenantId, UserContext.getTenantId())
-                .orderByDesc(SysDictVersion::getVersionNo)
-                .orderByDesc(SysDictVersion::getPublishedAt));
+        return dictVersionMapper.selectByDictType(dictType, UserContext.getTenantId());
     }
 
     @Override
@@ -370,11 +406,7 @@ public class SysDictTypeServiceImpl extends ServiceImpl<SysDictTypeMapper, SysDi
 
     @Override
     public List<DictChangeApprovalSummaryVO> listDictChangeApprovals(String dictType) {
-        return dictChangeApprovalMapper.selectList(new LambdaQueryWrapper<SysDictChangeApproval>()
-                        .eq(StringUtils.hasText(dictType), SysDictChangeApproval::getDictType, dictType)
-                        .eq(resolveTenantId() != null, SysDictChangeApproval::getTenantId, resolveTenantId())
-                        .orderByDesc(SysDictChangeApproval::getCreateTime)
-                        .orderByDesc(SysDictChangeApproval::getApprovalId))
+        return dictChangeApprovalMapper.selectByDictTypeAndTenant(dictType, resolveTenantId())
                 .stream()
                 .map(this::toDictChangeApprovalSummary)
                 .toList();
@@ -575,11 +607,7 @@ public class SysDictTypeServiceImpl extends ServiceImpl<SysDictTypeMapper, SysDi
         if (dictTypeEntity == null) {
             return;
         }
-        List<SysDictData> dictDataList = dictDataMapper.selectList(new LambdaQueryWrapper<SysDictData>()
-                .eq(SysDictData::getDictType, dictType)
-                .eq(UserContext.getTenantId() != null, SysDictData::getTenantId, UserContext.getTenantId())
-                .orderByAsc(SysDictData::getDictSort)
-                .orderByAsc(SysDictData::getDictCode));
+        List<SysDictData> dictDataList = dictDataMapper.selectByDictTypeForAdmin(dictType);
         DictSnapshot snapshot = new DictSnapshot(dictTypeEntity, dictDataList);
 
         SysDictVersion version = new SysDictVersion();
@@ -593,13 +621,8 @@ public class SysDictTypeServiceImpl extends ServiceImpl<SysDictTypeMapper, SysDi
     }
 
     private Integer nextVersionNo(String dictType, Long tenantId) {
-        SysDictVersion latest = dictVersionMapper.selectPage(new Page<>(1, 1, false),
-                new LambdaQueryWrapper<SysDictVersion>()
-                .eq(SysDictVersion::getDictType, dictType)
-                .eq(tenantId != null, SysDictVersion::getTenantId, tenantId)
-                .orderByDesc(SysDictVersion::getVersionNo))
-                .getRecords().stream().findFirst().orElse(null);
-        return latest == null || latest.getVersionNo() == null ? 1 : latest.getVersionNo() + 1;
+        Integer maxVersion = dictVersionMapper.selectMaxVersionNo(dictType, tenantId);
+        return maxVersion == null ? 1 : maxVersion + 1;
     }
 
     private String serializeSnapshot(DictSnapshot snapshot) {
@@ -920,16 +943,15 @@ public class SysDictTypeServiceImpl extends ServiceImpl<SysDictTypeMapper, SysDi
         if (tenantId == null || !Objects.equals(tenantId, resolveTenantId())) {
             throw new ServiceException("字典审批回调租户不匹配", ErrorCodeConstants.FORBIDDEN);
         }
-        UpdateWrapper<SysDictChangeApproval> wrapper = new UpdateWrapper<>();
-        wrapper.eq("approval_id", dto.getBusinessId())
-                .eq("tenant_id", tenantId)
-                .eq("instance_id", dto.getProcessInstanceId())
-                .eq("status", "IN_PROGRESS")
-                .set("status", nextStatus)
-                .set("approval_comment", dto.getApprovalComment())
-                .set("update_by", WorkflowCallbackConstants.WORKFLOW_UPDATE_BY)
-                .set("update_time", LocalDateTime.now());
-        if (dictChangeApprovalMapper.update(null, wrapper) <= 0) {
+        int updated = dictChangeApprovalMapper.claimApprovalStatus(
+                dto.getBusinessId(),
+                tenantId,
+                dto.getProcessInstanceId(),
+                nextStatus,
+                dto.getApprovalComment(),
+                WorkflowCallbackConstants.WORKFLOW_UPDATE_BY,
+                LocalDateTime.now());
+        if (updated <= 0) {
             throw new ServiceException("字典审批回调实例不匹配或已处理", ErrorCodeConstants.CONCURRENT_MODIFICATION);
         }
         return requireDictChangeApproval(dto.getBusinessId());
@@ -940,18 +962,62 @@ public class SysDictTypeServiceImpl extends ServiceImpl<SysDictTypeMapper, SysDi
                                        String instanceId,
                                        String approvalComment,
                                        String operator) {
-        UpdateWrapper<SysDictChangeApproval> wrapper = new UpdateWrapper<>();
-        wrapper.eq("approval_id", approvalId)
-                .eq("tenant_id", resolveTenantId())
-                .eq("instance_id", instanceId)
-                .in("status", "APPLYING", "REJECTED")
-                .set("status", status)
-                .set("approval_comment", approvalComment)
-                .set("update_by", operator)
-                .set("update_time", LocalDateTime.now());
-        if (dictChangeApprovalMapper.update(null, wrapper) <= 0) {
+        int updated = dictChangeApprovalMapper.finishClaimedApprovalStatus(
+                approvalId,
+                resolveTenantId(),
+                instanceId,
+                status,
+                approvalComment,
+                operator,
+                LocalDateTime.now());
+        if (updated <= 0) {
             throw new ServiceException("字典审批状态落库失败", ErrorCodeConstants.CONCURRENT_MODIFICATION);
         }
+    }
+
+    private SysDictTypeVO toDictTypeVO(SysDictType entity) {
+        SysDictTypeVO vo = new SysDictTypeVO();
+        vo.setDictId(entity.getDictId());
+        vo.setDictName(entity.getDictName());
+        vo.setDictType(entity.getDictType());
+        vo.setStatus(entity.getStatus());
+        vo.setVersion(entity.getVersion());
+        vo.setRemark(entity.getRemark());
+        vo.setCreateBy(entity.getCreateBy());
+        vo.setCreateTime(entity.getCreateTime());
+        vo.setUpdateBy(entity.getUpdateBy());
+        vo.setUpdateTime(entity.getUpdateTime());
+        return vo;
+    }
+
+    private SysDictDataVO toDictDataVO(SysDictData entity) {
+        SysDictDataVO vo = new SysDictDataVO();
+        vo.setDictCode(entity.getDictCode());
+        vo.setDictSort(entity.getDictSort());
+        vo.setDictLabel(entity.getDictLabel());
+        vo.setDictValue(entity.getDictValue());
+        vo.setDictType(entity.getDictType());
+        vo.setCssClass(entity.getCssClass());
+        vo.setListClass(entity.getListClass());
+        vo.setIsDefault(entity.getIsDefault());
+        vo.setStatus(entity.getStatus());
+        vo.setRiskLevel(entity.getRiskLevel());
+        vo.setVersion(entity.getVersion());
+        vo.setRemark(entity.getRemark());
+        vo.setCreateBy(entity.getCreateBy());
+        vo.setCreateTime(entity.getCreateTime());
+        return vo;
+    }
+
+    private SysDictVersionVO toDictVersionVO(SysDictVersion entity) {
+        SysDictVersionVO vo = new SysDictVersionVO();
+        vo.setId(entity.getId());
+        vo.setDictType(entity.getDictType());
+        vo.setVersionNo(entity.getVersionNo());
+        vo.setSnapshotJson(entity.getSnapshotJson());
+        vo.setPublishedBy(entity.getPublishedBy());
+        vo.setPublishedAt(entity.getPublishedAt());
+        return vo;
     }
 
     private void updateApprovalStatus(Long approvalId,

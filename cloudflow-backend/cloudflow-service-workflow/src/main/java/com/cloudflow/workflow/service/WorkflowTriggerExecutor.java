@@ -3,9 +3,8 @@ package com.cloudflow.workflow.service;
 import com.cloudflow.common.message.api.MessageSender;
 import com.cloudflow.workflow.domain.WfNodeConfig;
 import com.cloudflow.workflow.domain.WfProcessInstance;
-import com.cloudflow.workflow.domain.system.SysUser;
+import com.cloudflow.workflow.domain.vo.directory.AuthDirectoryResolveVO.DirectoryUserVO;
 import com.cloudflow.workflow.exception.WorkflowException;
-import com.cloudflow.workflow.mapper.system.SysUserMapper;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -26,7 +25,7 @@ public class WorkflowTriggerExecutor {
     private final HttpClientService http;
     private final WorkflowTriggerSecrets secrets;
     private final MessageSender messages;
-    private final SysUserMapper users;
+    private final WorkflowDirectoryService directoryService;
     private final ObjectMapper mapper;
 
     public Map<String, Object> prepare(WfNodeConfig node, WfProcessInstance instance, Map<String, Object> variables) {
@@ -68,8 +67,8 @@ public class WorkflowTriggerExecutor {
             Long tenantId = new BigDecimal(String.valueOf(request.get("tenantId"))).longValueExact();
             for (Object identifier : recipients) {
                 Long userId = new BigDecimal(String.valueOf(identifier)).longValueExact();
-                SysUser user = users.selectById(userId);
-                if (user == null || !Objects.equals(user.getTenantId(), tenantId) || !"0".equals(user.getStatus())) {
+                DirectoryUserVO user = directoryService.getActiveUser(tenantId, userId);
+                if (user == null || !Objects.equals(user.getTenantId(), tenantId)) {
                     throw WorkflowException.validationError("消息接收人不存在、已停用或属于其他租户");
                 }
             }

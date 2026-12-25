@@ -25,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import jakarta.servlet.http.HttpServletRequest;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -59,14 +60,8 @@ public class LegalAgreementServiceImpl extends ServiceImpl<SysLegalReleaseMapper
         if (release == null) {
             throw new ServiceException("条款版本不存在或未发布");
         }
-        SysLegalDocument document = TenantBroker.applyWithoutTenant(ignored -> firstRecord(
-                legalDocumentMapper.selectPage(new Page<>(1, 1, false),
-                        new LambdaQueryWrapper<SysLegalDocument>()
-                                .eq(SysLegalDocument::getReleaseId, release.getReleaseId())
-                                .eq(SysLegalDocument::getDocType, docType)
-                                .eq(SysLegalDocument::getStatus, DOCUMENT_STATUS_ACTIVE)
-                                .orderByAsc(SysLegalDocument::getDocumentId))
-        ));
+        SysLegalDocument document = legalDocumentMapper.selectActiveByReleaseAndType(
+                release.getReleaseId(), docType, DOCUMENT_STATUS_ACTIVE);
         if (document == null) {
             throw new ServiceException("条款文档不存在或未发布");
         }
@@ -133,54 +128,54 @@ public class LegalAgreementServiceImpl extends ServiceImpl<SysLegalReleaseMapper
     }
 
     private SysLegalRelease resolveActiveRelease(Long tenantId) {
-        SysLegalRelease tenantRelease = findLatestPublished(tenantId);
-        return tenantRelease != null ? tenantRelease : findLatestPublished(GLOBAL_TENANT_ID);
+        LocalDate today = LocalDate.now();
+        SysLegalRelease tenantRelease = findLatestPublished(tenantId, today);
+        return tenantRelease != null ? tenantRelease : findLatestPublished(GLOBAL_TENANT_ID, today);
     }
 
     private SysLegalRelease resolveRelease(Long tenantId, String releaseCode) {
         if (!StringUtils.hasText(releaseCode)) {
             return null;
         }
-        SysLegalRelease tenantRelease = findPublishedByCode(tenantId, releaseCode.trim());
-        return tenantRelease != null ? tenantRelease : findPublishedByCode(GLOBAL_TENANT_ID, releaseCode.trim());
+        LocalDate today = LocalDate.now();
+        String trimmedCode = releaseCode.trim();
+        SysLegalRelease tenantRelease = findPublishedByCode(tenantId, trimmedCode, today);
+        return tenantRelease != null ? tenantRelease : findPublishedByCode(GLOBAL_TENANT_ID, trimmedCode, today);
     }
 
-    private SysLegalRelease findLatestPublished(Long tenantId) {
+    private SysLegalRelease findLatestPublished(Long tenantId, LocalDate today) {
         if (tenantId == null) {
             return null;
         }
         return TenantBroker.applyWithoutTenant(ignored -> firstRecord(
                 this.page(new Page<>(1, 1, false),
-                        new LambdaQueryWrapper<SysLegalRelease>()
-                                .eq(SysLegalRelease::getTenantId, tenantId)
-                                .eq(SysLegalRelease::getStatus, STATUS_PUBLISHED)
+                        effectiveReleaseQuery(tenantId, today)
                                 .orderByDesc(SysLegalRelease::getEffectiveDate)
                                 .orderByDesc(SysLegalRelease::getReleaseId))
         ));
     }
 
-    private SysLegalRelease findPublishedByCode(Long tenantId, String releaseCode) {
+    private SysLegalRelease findPublishedByCode(Long tenantId, String releaseCode, LocalDate today) {
         if (tenantId == null) {
             return null;
         }
         return TenantBroker.applyWithoutTenant(ignored -> firstRecord(
                 this.page(new Page<>(1, 1, false),
-                        new LambdaQueryWrapper<SysLegalRelease>()
-                                .eq(SysLegalRelease::getTenantId, tenantId)
+                        effectiveReleaseQuery(tenantId, today)
                                 .eq(SysLegalRelease::getReleaseCode, releaseCode)
-                                .eq(SysLegalRelease::getStatus, STATUS_PUBLISHED)
                                 .orderByDesc(SysLegalRelease::getReleaseId))
         ));
     }
 
+    private LambdaQueryWrapper<SysLegalRelease> effectiveReleaseQuery(Long tenantId, LocalDate today) {
+        return new LambdaQueryWrapper<SysLegalRelease>()
+                .eq(SysLegalRelease::getTenantId, tenantId)
+                .eq(SysLegalRelease::getStatus, STATUS_PUBLISHED)
+                .le(SysLegalRelease::getEffectiveDate, today);
+    }
+
     private List<SysLegalDocument> listDocuments(SysLegalRelease release) {
-        return TenantBroker.applyWithoutTenant(ignored -> legalDocumentMapper.selectList(
-                new LambdaQueryWrapper<SysLegalDocument>()
-                        .eq(SysLegalDocument::getReleaseId, release.getReleaseId())
-                        .eq(SysLegalDocument::getStatus, DOCUMENT_STATUS_ACTIVE)
-                        .orderByAsc(SysLegalDocument::getSortOrder)
-                        .orderByAsc(SysLegalDocument::getDocumentId)
-        ));
+        return legalDocumentMapper.selectActiveByRelease(release.getReleaseId(), DOCUMENT_STATUS_ACTIVE);
     }
 
     private <T> T firstRecord(Page<T> page) {

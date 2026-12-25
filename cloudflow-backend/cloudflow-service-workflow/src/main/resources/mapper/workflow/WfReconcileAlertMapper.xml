@@ -49,4 +49,27 @@
           AND COALESCE(pi.end_time, pi.start_time, pi.create_time) >= DATE_SUB(NOW(), INTERVAL #{windowDays} DAY)
     </select>
 
+
+    <select id="selectReconcileAlertsPage" resultType="com.cloudflow.workflow.domain.WfReconcileAlert">
+        SELECT id, tenant_id, biz_module, biz_id, wf_instance_id, biz_status, wf_status,
+               detected_at, resolved_at, resolved_by, create_time, update_time
+        FROM wf_reconcile_alert
+        <where>
+            tenant_id = #{tenantId}
+            <if test="bizModule != null and bizModule != ''">
+                AND biz_module = #{bizModule}
+            </if>
+            <if test="resolved != null">
+                <choose>
+                    <when test="resolved == true">
+                        AND resolved_at IS NOT NULL
+                    </when>
+                    <otherwise>
+                        AND resolved_at IS NULL
+                    </otherwise>
+                </choose>
+            </if>
+        </where>
+        ORDER BY detected_at DESC, id DESC
+    </select>
 </mapper>
