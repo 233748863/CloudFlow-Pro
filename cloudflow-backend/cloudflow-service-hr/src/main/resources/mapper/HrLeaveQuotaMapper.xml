@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrLeaveQuotaMapper">
+
+    <sql id="Base_Column_List">
+        id, tenant_id, employee_id, leave_type_id, period_id, total_quota,
+        used_quota, frozen_quota, available_quota, last_calc_time, expiry_date, create_time,
+        update_time, create_by, update_by, deleted
+    </sql>
+
+    <select id="selectScopedById" resultType="com.cloudflow.hr.domain.entity.HrLeaveQuota">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_leave_quota
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+    </select>
+
+    <select id="selectByEmployeeAndPeriod" resultType="com.cloudflow.hr.domain.entity.HrLeaveQuota">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_leave_quota
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND period_id = #{periodId}
+          AND deleted = 0
+        ORDER BY leave_type_id ASC
+    </select>
+
+    <select id="selectActiveByEmployee" resultType="com.cloudflow.hr.domain.entity.HrLeaveQuota">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_leave_quota
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND deleted = 0
+        ORDER BY id ASC
+    </select>
+
+    <select id="countByEmployeeAndPeriods" resultType="long">
+        SELECT COUNT(*)
+        FROM hr_leave_quota
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND deleted = 0
+          AND period_id IN
+          <foreach collection="periodIds" item="pId" open="(" separator="," close=")">#{pId}</foreach>
+    </select>
+
+    <select id="selectByEmployeeOrderDesc" resultType="com.cloudflow.hr.domain.entity.HrLeaveQuota">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_leave_quota
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND deleted = 0
+        ORDER BY update_time DESC, id DESC
+    </select>
+
+    <select id="selectByPeriodOrderAsc" resultType="com.cloudflow.hr.domain.entity.HrLeaveQuota">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_leave_quota
+        WHERE tenant_id = #{tenantId}
+          AND period_id = #{periodId}
+          AND deleted = 0
+        ORDER BY employee_id ASC, leave_type_id ASC
+    </select>
+
+    <select id="selectByEmployeeTypePeriod" resultType="com.cloudflow.hr.domain.entity.HrLeaveQuota">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_leave_quota
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND leave_type_id = #{leaveTypeId}
+          AND period_id = #{periodId}
+        LIMIT 1
+    </select>
+
+</mapper>

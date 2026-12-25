@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * HR 福利缴费明细 VO（金额由 HrTypedCrudService.maskRow 按权限脱敏，剔除 deleted/tenantId）。
+ * HR 福利缴费明细 VO（剔除 deleted/tenantId）。
  */
 @Data
 @Schema(name = "HrBenefitPaymentVO", description = "HR 福利缴费明细 VO")

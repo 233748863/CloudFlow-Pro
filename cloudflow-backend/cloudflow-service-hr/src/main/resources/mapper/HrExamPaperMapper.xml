@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrExamPaperMapper">
+
+    <resultMap id="PaperResultMap" type="com.cloudflow.hr.domain.entity.HrExamPaper">
+        <id column="id" property="id"/>
+        <result column="tenant_id" property="tenantId"/>
+        <result column="course_id" property="courseId"/>
+        <result column="paper_name" property="paperName"/>
+        <result column="total_score" property="totalScore"/>
+        <result column="pass_score" property="passScore"/>
+        <result column="duration_minutes" property="durationMinutes"/>
+        <result column="question_count" property="questionCount"/>
+        <result column="question_ids" property="questionIds"
+                typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+        <result column="generate_mode" property="generateMode"/>
+        <result column="config" property="config"
+                typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+        <result column="status" property="status"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="create_by" property="createBy"/>
+        <result column="update_by" property="updateBy"/>
+        <result column="deleted" property="deleted"/>
+        <result column="version" property="version"/>
+    </resultMap>
+
+    <select id="selectPaperPage" resultMap="PaperResultMap">
+        SELECT id, tenant_id, course_id, paper_name, total_score, pass_score,
+               duration_minutes, question_count, question_ids, generate_mode, config, status,
+               create_time, update_time, create_by, update_by, deleted, version
+        FROM hr_exam_paper
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="courseId != null">
+          AND course_id = #{courseId}
+        </if>
+        <if test="status != null and status != ''">
+          AND status = #{status}
+        </if>
+        <if test="keyword != null and keyword != ''">
+          AND paper_name LIKE CONCAT('%', #{keyword}, '%')
+        </if>
+        ORDER BY id DESC
+    </select>
+
+</mapper>

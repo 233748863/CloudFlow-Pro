@@ -13,6 +13,11 @@ public interface HrEmployeeReferralMapper extends BaseMapper<HrEmployeeReferral>
     HrEmployeeReferral lockByCandidate(@Param("tenantId") Long tenantId, @Param("candidateId") Long candidateId);
     List<Long> pendingEmployment(@Param("tenantId") Long tenantId, @Param("afterId") Long afterId, @Param("limit") int limit);
     int incrementHired(@Param("tenantId") Long tenantId, @Param("requisitionId") Long requisitionId);
+    int revertPaidBonusForSettlement(@Param("tenantId") Long tenantId,
+                                     @Param("referralId") Long referralId,
+                                     @Param("expectedVersion") Integer expectedVersion,
+                                     @Param("updateBy") String updateBy,
+                                     @Param("updateTime") java.time.LocalDateTime updateTime);
     Long lockReferrer(@Param("tenantId") Long tenantId, @Param("employeeId") Long employeeId);
     long salaryCount(@Param("tenantId") Long tenantId, @Param("employeeId") Long employeeId, @Param("periodId") Long periodId);
     long pendingBonus(@Param("tenantId") Long tenantId, @Param("employeeId") Long employeeId, @Param("periodId") Long periodId);

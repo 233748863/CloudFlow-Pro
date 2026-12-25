@@ -1,8 +1,5 @@
 package com.cloudflow.hr.domain.dto;
 
-import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableName;
 import com.cloudflow.common.encrypt.annotation.EncryptField;
 import lombok.Data;
 
@@ -10,10 +7,8 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Data
-@TableName("hr_work_injury_compensation")
 public class HrWorkInjuryCompensationPayload {
 
-    @TableId(type = IdType.AUTO)
     private Long id;
 
     private Long tenantId;

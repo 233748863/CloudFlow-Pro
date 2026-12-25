@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrExamQuestionBankMapper">
+
+    <resultMap id="QuestionResultMap" type="com.cloudflow.hr.domain.entity.HrExamQuestionBank">
+        <id column="id" property="id"/>
+        <result column="tenant_id" property="tenantId"/>
+        <result column="category_id" property="categoryId"/>
+        <result column="question_type" property="questionType"/>
+        <result column="content" property="content"/>
+        <result column="options" property="options"
+                typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+        <result column="answer" property="answer"
+                typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+        <result column="score" property="score"/>
+        <result column="difficulty" property="difficulty"/>
+        <result column="analysis" property="analysis"/>
+        <result column="status" property="status"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="create_by" property="createBy"/>
+        <result column="update_by" property="updateBy"/>
+        <result column="deleted" property="deleted"/>
+        <result column="version" property="version"/>
+    </resultMap>
+
+    <select id="selectQuestionPage" resultMap="QuestionResultMap">
+        SELECT id, tenant_id, category_id, question_type, content, options, answer,
+               score, difficulty, analysis, status,
+               create_time, update_time, create_by, update_by, deleted, version
+        FROM hr_exam_question_bank
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="questionType != null and questionType != ''">
+          AND question_type = #{questionType}
+        </if>
+        <if test="difficulty != null">
+          AND difficulty = #{difficulty}
+        </if>
+        <if test="status != null and status != ''">
+          AND status = #{status}
+        </if>
+        <if test="keyword != null and keyword != ''">
+          AND (content LIKE CONCAT('%', #{keyword}, '%')
+               OR analysis LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        ORDER BY id DESC
+    </select>
+
+    <select id="selectActiveByCategory" resultMap="QuestionResultMap">
+        SELECT id, tenant_id, category_id, question_type, content, options, answer,
+               score, difficulty, analysis, status,
+               create_time, update_time, create_by, update_by, deleted, version
+        FROM hr_exam_question_bank
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND status = 'ACTIVE'
+        <if test="categoryId != null">
+          AND category_id = #{categoryId}
+        </if>
+    </select>
+
+</mapper>

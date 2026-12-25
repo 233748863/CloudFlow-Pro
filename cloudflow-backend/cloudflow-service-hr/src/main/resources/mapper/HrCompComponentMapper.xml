@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrCompComponentMapper">
+
+    <sql id="Base_Column_List">
+        id, tenant_id, component_code, component_name, component_type, category,
+        taxable, sort_order, status, create_time, update_time, version
+    </sql>
+
+    <select id="selectComponentList" resultType="com.cloudflow.hr.domain.entity.HrCompComponent">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_comp_component
+        WHERE tenant_id = #{tenantId}
+        <if test="status != null">
+            AND status = #{status}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND (component_code LIKE CONCAT('%', #{keyword}, '%')
+                 OR component_name LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        ORDER BY sort_order ASC, id DESC
+    </select>
+
+    <select id="selectByCodesOrIds" resultType="com.cloudflow.hr.domain.entity.HrCompComponent">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_comp_component
+        WHERE tenant_id = #{tenantId}
+          AND (
+            <choose>
+                <when test="codes != null and !codes.isEmpty()">
+                    component_code IN
+                    <foreach collection="codes" item="code" open="(" separator="," close=")">
+                        #{code}
+                    </foreach>
+                </when>
+                <otherwise>1 = 0</otherwise>
+            </choose>
+            <if test="ids != null and !ids.isEmpty()">
+                OR id IN
+                <foreach collection="ids" item="id" open="(" separator="," close=")">
+                    #{id}
+                </foreach>
+            </if>
+          )
+        ORDER BY sort_order ASC, id ASC
+    </select>
+
+    <select id="selectActiveByIdsOrderAsc" resultType="com.cloudflow.hr.domain.entity.HrCompComponent">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_comp_component
+        WHERE tenant_id = #{tenantId}
+          AND status = 1
+          AND id IN
+          <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY sort_order ASC, id ASC
+    </select>
+
+</mapper>

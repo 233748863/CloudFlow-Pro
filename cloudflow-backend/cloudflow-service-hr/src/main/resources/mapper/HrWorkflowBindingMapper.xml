@@ -1,0 +1,293 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrWorkflowBindingMapper">
+
+    <update id="bindLifecycleInstance">
+        UPDATE hr_lifecycle_application
+        SET process_instance_id = #{instanceId}, update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+          AND (process_instance_id IS NULL OR process_instance_id = '' OR process_instance_id = #{expectedToken})
+    </update>
+
+    <update id="bindRecruitmentInstance">
+        UPDATE hr_recruitment_requisition
+        SET process_instance_id = #{instanceId}, update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+          AND (process_instance_id IS NULL OR process_instance_id = '' OR process_instance_id = #{expectedToken})
+    </update>
+
+    <update id="bindOfferInstance">
+        UPDATE hr_offer
+        SET process_instance_id = #{instanceId}, update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+          AND (process_instance_id IS NULL OR process_instance_id = '' OR process_instance_id = #{expectedToken})
+    </update>
+
+    <update id="bindTimeRequestInstance">
+        UPDATE hr_time_request
+        SET process_instance_id = #{instanceId}, update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+          AND (process_instance_id IS NULL OR process_instance_id = '' OR process_instance_id = #{expectedToken})
+    </update>
+
+    <update id="bindCompChangeInstance">
+        UPDATE hr_comp_change
+        SET process_instance_id = #{instanceId}, update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+          AND (process_instance_id IS NULL OR process_instance_id = '' OR process_instance_id = #{expectedToken})
+    </update>
+
+    <update id="bindPerformancePlanInstance">
+        UPDATE hr_performance_objective
+        SET plan_process_instance_id = #{instanceId}, update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+          AND (plan_process_instance_id IS NULL OR plan_process_instance_id = '' OR plan_process_instance_id = #{expectedToken})
+    </update>
+
+    <update id="bindPerformanceResultInstance">
+        UPDATE hr_performance_objective
+        SET result_process_instance_id = #{instanceId}, update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+          AND (result_process_instance_id IS NULL OR result_process_instance_id = '' OR result_process_instance_id = #{expectedToken})
+    </update>
+
+    <update id="bindCertificateInstance">
+        UPDATE hr_certificate_request
+        SET process_instance_id = #{instanceId}, update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+          AND (process_instance_id IS NULL OR process_instance_id = '' OR process_instance_id = #{expectedToken})
+    </update>
+
+    <update id="bindContractSignInstance">
+        UPDATE hr_contract_signature
+        SET process_instance_id = #{instanceId}, update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+          AND (process_instance_id IS NULL OR process_instance_id = '' OR process_instance_id = #{expectedToken})
+    </update>
+
+    <update id="bindTrainingEnrollmentInstance">
+        UPDATE hr_training_enrollment
+        SET process_instance_id = #{instanceId}, update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+          AND (process_instance_id IS NULL OR process_instance_id = '' OR process_instance_id = #{expectedToken})
+    </update>
+
+    <update id="bindTalentReviewInstance">
+        UPDATE hr_talent_review
+        SET process_instance_id = #{instanceId}, update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+          AND (process_instance_id IS NULL OR process_instance_id = '' OR process_instance_id = #{expectedToken})
+    </update>
+
+    <update id="bindTalentSuccessionInstance">
+        UPDATE hr_talent_succession_plan
+        SET process_instance_id = #{instanceId}, update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+          AND (process_instance_id IS NULL OR process_instance_id = '' OR process_instance_id = #{expectedToken})
+    </update>
+
+    <update id="bindBenefitRequestInstance">
+        UPDATE hr_benefit_request
+        SET process_instance_id = #{instanceId}, update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+          AND (process_instance_id IS NULL OR process_instance_id = '' OR process_instance_id = #{expectedToken})
+    </update>
+
+    <update id="bindMallOrderInstance">
+        UPDATE hr_mall_order
+        SET process_instance_id = #{instanceId}, update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+          AND (process_instance_id IS NULL OR process_instance_id = '' OR process_instance_id = #{expectedToken})
+    </update>
+
+    <update id="bindWorkInjuryInstance">
+        UPDATE hr_work_injury
+        SET process_instance_id = #{instanceId}, update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+          AND (process_instance_id IS NULL OR process_instance_id = '' OR process_instance_id = #{expectedToken})
+    </update>
+
+    <update id="bindLaborDisputeInstance">
+        UPDATE hr_labor_dispute
+        SET process_instance_id = #{instanceId}, update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+          AND (process_instance_id IS NULL OR process_instance_id = '' OR process_instance_id = #{expectedToken})
+    </update>
+
+    <update id="bindAttendanceAppealInstance">
+        UPDATE hr_attendance_appeal
+        SET instance_id = #{instanceId}, update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+          AND (instance_id IS NULL OR instance_id = '' OR instance_id = #{expectedToken})
+    </update>
+
+    <update id="bindPayrollCorrectionInstance">
+        UPDATE hr_payroll_correction
+        SET instance_id = #{instanceId}, update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId} AND correction_id = #{id} AND deleted = 0
+          AND (instance_id IS NULL OR instance_id = '' OR instance_id = #{expectedToken})
+    </update>
+
+    <update id="updateLifecycleStatusByCallback">
+        UPDATE hr_lifecycle_application
+        SET status = #{targetStatus}, update_by = #{updateBy}, update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+          AND process_instance_id = #{instanceId}
+          AND status IN
+          <foreach collection="allowedStatuses" item="st" open="(" separator="," close=")">#{st}</foreach>
+    </update>
+
+    <update id="updateRecruitmentStatusByCallback">
+        UPDATE hr_recruitment_requisition
+        SET status = #{targetStatus}, update_by = #{updateBy}, update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+          AND process_instance_id = #{instanceId}
+          AND status IN
+          <foreach collection="allowedStatuses" item="st" open="(" separator="," close=")">#{st}</foreach>
+    </update>
+
+    <update id="updateOfferStatusByCallback">
+        UPDATE hr_offer
+        SET status = #{targetStatus}, update_by = #{updateBy}, update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+          AND process_instance_id = #{instanceId}
+          AND status IN
+          <foreach collection="allowedStatuses" item="st" open="(" separator="," close=")">#{st}</foreach>
+    </update>
+
+    <update id="updateTimeRequestStatusByCallback">
+        UPDATE hr_time_request
+        SET status = #{targetStatus}, update_by = #{updateBy}, update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+          AND process_instance_id = #{instanceId}
+          AND status IN
+          <foreach collection="allowedStatuses" item="st" open="(" separator="," close=")">#{st}</foreach>
+    </update>
+
+    <update id="updateCompChangeStatusByCallback">
+        UPDATE hr_comp_change
+        SET status = #{targetStatus}, update_by = #{updateBy}, update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+          AND process_instance_id = #{instanceId}
+          AND status IN
+          <foreach collection="allowedStatuses" item="st" open="(" separator="," close=")">#{st}</foreach>
+    </update>
+
+    <update id="updatePerformancePlanStatusByCallback">
+        UPDATE hr_performance_objective
+        SET status = #{targetStatus}, update_by = #{updateBy}, update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+          AND plan_process_instance_id = #{instanceId}
+          AND status IN
+          <foreach collection="allowedStatuses" item="st" open="(" separator="," close=")">#{st}</foreach>
+    </update>
+
+    <update id="updatePerformanceResultStatusByCallback">
+        UPDATE hr_performance_objective
+        SET status = #{targetStatus}, update_by = #{updateBy}, update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+          AND result_process_instance_id = #{instanceId}
+          AND status IN
+          <foreach collection="allowedStatuses" item="st" open="(" separator="," close=")">#{st}</foreach>
+    </update>
+
+    <update id="updateCertificateStatusByCallback">
+        UPDATE hr_certificate_request
+        SET status = #{targetStatus}, update_by = #{updateBy}, update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+          AND process_instance_id = #{instanceId}
+          AND status IN
+          <foreach collection="allowedStatuses" item="st" open="(" separator="," close=")">#{st}</foreach>
+    </update>
+
+    <update id="updateContractSignStatusByCallback">
+        UPDATE hr_contract_signature
+        SET sign_status = #{targetStatus}, update_by = #{updateBy}, update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+          AND process_instance_id = #{instanceId}
+          AND sign_status IN
+          <foreach collection="allowedStatuses" item="st" open="(" separator="," close=")">#{st}</foreach>
+    </update>
+
+    <update id="updateTrainingEnrollmentStatusByCallback">
+        UPDATE hr_training_enrollment
+        SET status = #{targetStatus}, update_by = #{updateBy}, update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+          AND process_instance_id = #{instanceId}
+          AND status IN
+          <foreach collection="allowedStatuses" item="st" open="(" separator="," close=")">#{st}</foreach>
+    </update>
+
+    <update id="updateTalentReviewStatusByCallback">
+        UPDATE hr_talent_review
+        SET status = #{targetStatus}, update_by = #{updateBy}, update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+          AND process_instance_id = #{instanceId}
+          AND status IN
+          <foreach collection="allowedStatuses" item="st" open="(" separator="," close=")">#{st}</foreach>
+    </update>
+
+    <update id="updateTalentSuccessionStatusByCallback">
+        UPDATE hr_talent_succession_plan
+        SET status = #{targetStatus}, update_by = #{updateBy}, update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+          AND process_instance_id = #{instanceId}
+          AND status IN
+          <foreach collection="allowedStatuses" item="st" open="(" separator="," close=")">#{st}</foreach>
+    </update>
+
+    <update id="updateBenefitRequestStatusByCallback">
+        UPDATE hr_benefit_request
+        SET status = #{targetStatus}, update_by = #{updateBy}, update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+          AND process_instance_id = #{instanceId}
+          AND status IN
+          <foreach collection="allowedStatuses" item="st" open="(" separator="," close=")">#{st}</foreach>
+    </update>
+
+    <update id="updateMallOrderStatusByCallback">
+        UPDATE hr_mall_order
+        SET status = #{targetStatus}, update_by = #{updateBy}, update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+          AND process_instance_id = #{instanceId}
+          AND status IN
+          <foreach collection="allowedStatuses" item="st" open="(" separator="," close=")">#{st}</foreach>
+    </update>
+
+    <update id="updateWorkInjuryStatusByCallback">
+        UPDATE hr_work_injury
+        SET status = #{targetStatus}, update_by = #{updateBy}, update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+          AND process_instance_id = #{instanceId}
+          AND status IN
+          <foreach collection="allowedStatuses" item="st" open="(" separator="," close=")">#{st}</foreach>
+    </update>
+
+    <update id="updateLaborDisputeStatusByCallback">
+        UPDATE hr_labor_dispute
+        SET status = #{targetStatus}, update_by = #{updateBy}, update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+          AND process_instance_id = #{instanceId}
+          AND status IN
+          <foreach collection="allowedStatuses" item="st" open="(" separator="," close=")">#{st}</foreach>
+    </update>
+
+    <update id="updateAttendanceAppealStatusByCallback">
+        UPDATE hr_attendance_appeal
+        SET status = #{targetStatus}, update_by = #{updateBy}, update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+          AND instance_id = #{instanceId}
+          AND status IN
+          <foreach collection="allowedStatuses" item="st" open="(" separator="," close=")">#{st}</foreach>
+    </update>
+
+    <update id="updatePayrollCorrectionStatusByCallback">
+        UPDATE hr_payroll_correction
+        SET status = #{targetStatus}, update_by = #{updateBy}, update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId} AND correction_id = #{id} AND deleted = 0
+          AND instance_id = #{instanceId}
+          AND status IN
+          <foreach collection="allowedStatuses" item="st" open="(" separator="," close=")">#{st}</foreach>
+    </update>
+
+</mapper>

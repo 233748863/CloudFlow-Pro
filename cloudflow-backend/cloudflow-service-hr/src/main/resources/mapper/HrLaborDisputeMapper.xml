@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrLaborDisputeMapper">
+
+    <resultMap id="DisputeResultMap" type="com.cloudflow.hr.domain.entity.HrLaborDispute">
+        <id column="id" property="id"/>
+        <result column="tenant_id" property="tenantId"/>
+        <result column="dispute_no" property="disputeNo"/>
+        <result column="applicant_employee_id" property="applicantEmployeeId"/>
+        <result column="applicant_external_name" property="applicantExternalName"/>
+        <result column="applicant_external_phone" property="applicantExternalPhone"/>
+        <result column="dispute_type" property="disputeType"/>
+        <result column="claim_amount" property="claimAmount"/>
+        <result column="claim_description" property="claimDescription"/>
+        <result column="status" property="status"/>
+        <result column="process_instance_id" property="processInstanceId"/>
+        <result column="opened_at" property="openedAt"/>
+        <result column="closed_at" property="closedAt"/>
+        <result column="close_reason" property="remark"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="create_by" property="createBy"/>
+        <result column="update_by" property="updateBy"/>
+        <result column="deleted" property="deleted"/>
+        <result column="version" property="version"/>
+    </resultMap>
+
+    <sql id="DisputeScopePredicate">
+        <if test="excludedDisputeIds != null and excludedDisputeIds.size() > 0">
+          AND d.id NOT IN
+          <foreach collection="excludedDisputeIds" item="exId" open="(" separator="," close=")">
+              #{exId}
+          </foreach>
+        </if>
+        <choose>
+            <when test="scopeMode == 'ALL'">
+            </when>
+            <when test="scopeMode == 'DEPT'">
+              AND (
+                  (e.dept_id IS NOT NULL
+                   <if test="deptIds != null and deptIds.size() > 0">
+                     AND e.dept_id IN
+                     <foreach collection="deptIds" item="deptId" open="(" separator="," close=")">
+                         #{deptId}
+                     </foreach>
+                   </if>
+                   <if test="deptIds == null or deptIds.size() == 0">
+                     AND 1 = 0
+                   </if>
+                  )
+                  OR d.create_by = #{currentUserName}
+                  <if test="allowedDisputeIds != null and allowedDisputeIds.size() > 0">
+                    OR d.id IN
+                    <foreach collection="allowedDisputeIds" item="allowId" open="(" separator="," close=")">
+                        #{allowId}
+                    </foreach>
+                  </if>
+              )
+            </when>
+            <otherwise>
+              AND (
+                  (e.user_id IS NOT NULL AND e.user_id = #{currentUserId})
+                  OR d.create_by = #{currentUserName}
+                  <if test="allowedDisputeIds != null and allowedDisputeIds.size() > 0">
+                    OR d.id IN
+                    <foreach collection="allowedDisputeIds" item="allowId" open="(" separator="," close=")">
+                        #{allowId}
+                    </foreach>
+                  </if>
+              )
+            </otherwise>
+        </choose>
+    </sql>
+
+    <select id="selectDisputePage" resultMap="DisputeResultMap">
+        SELECT d.id, d.tenant_id, d.dispute_no, d.applicant_employee_id, d.applicant_external_name,
+               d.applicant_external_phone, d.dispute_type, d.claim_amount, d.claim_description,
+               d.status, d.process_instance_id, d.opened_at, d.closed_at, d.close_reason,
+               d.create_time, d.update_time, d.create_by, d.update_by, d.deleted, d.version
+        FROM hr_labor_dispute d
+        LEFT JOIN hr_employee e
+               ON e.id = d.applicant_employee_id
+              AND e.tenant_id = d.tenant_id
+              AND e.deleted = 0
+        WHERE d.tenant_id = #{tenantId}
+          AND d.deleted = 0
+        <if test="disputeNo != null and disputeNo != ''">
+          AND d.dispute_no LIKE CONCAT('%', #{disputeNo}, '%')
+        </if>
+        <if test="applicantEmployeeId != null">
+          AND d.applicant_employee_id = #{applicantEmployeeId}
+        </if>
+        <if test="disputeType != null and disputeType != ''">
+          AND d.dispute_type = #{disputeType}
+        </if>
+        <if test="status != null and status != ''">
+          AND d.status = #{status}
+        </if>
+        <if test="openedFrom != null">
+          AND d.opened_at &gt;= #{openedFrom}
+        </if>
+        <if test="openedTo != null">
+          AND d.opened_at &lt;= #{openedTo}
+        </if>
+        <if test="keyword != null and keyword != ''">
+          AND (d.dispute_no LIKE CONCAT('%', #{keyword}, '%')
+               OR d.applicant_external_name LIKE CONCAT('%', #{keyword}, '%')
+               OR e.name LIKE CONCAT('%', #{keyword}, '%')
+               OR d.claim_description LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <include refid="DisputeScopePredicate"/>
+        ORDER BY d.id DESC
+    </select>
+
+    <select id="selectScopedById" resultMap="DisputeResultMap">
+        SELECT d.id, d.tenant_id, d.dispute_no, d.applicant_employee_id, d.applicant_external_name,
+               d.applicant_external_phone, d.dispute_type, d.claim_amount, d.claim_description,
+               d.status, d.process_instance_id, d.opened_at, d.closed_at, d.close_reason,
+               d.create_time, d.update_time, d.create_by, d.update_by, d.deleted, d.version
+        FROM hr_labor_dispute d
+        LEFT JOIN hr_employee e
+               ON e.id = d.applicant_employee_id
+              AND e.tenant_id = d.tenant_id
+              AND e.deleted = 0
+        WHERE d.tenant_id = #{tenantId}
+          AND d.id = #{id}
+          AND d.deleted = 0
+        <include refid="DisputeScopePredicate"/>
+        LIMIT 1
+    </select>
+
+</mapper>

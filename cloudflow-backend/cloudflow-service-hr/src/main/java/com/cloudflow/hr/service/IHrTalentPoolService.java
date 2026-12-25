@@ -11,15 +11,14 @@ import java.util.List;
 
 /**
  * HR 人才池业务接口。
- *
- * <p>除常规 CRUD 外，还承担"高潜员工自动入 HiPo 池"的回调逻辑：
- * 盘点发布回调中按 grid_cell ∈ {1,4} 调用 {@link #joinDefaultHipoPool}。
  */
 public interface IHrTalentPoolService {
 
     Long createPool(HrTalentPoolDTO dto);
 
     void updatePool(Long poolId, HrTalentPoolDTO dto);
+
+    void deletePool(Long poolId);
 
     PageResult<HrTalentPoolListVO> pagePools(HrTalentPoolQueryDTO query);
 

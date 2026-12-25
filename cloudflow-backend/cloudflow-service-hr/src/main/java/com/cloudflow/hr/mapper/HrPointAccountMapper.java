@@ -24,4 +24,7 @@ public interface HrPointAccountMapper extends BaseMapper<HrPointAccount> {
     int unfreeze(@Param("accountId") Long accountId,
                  @Param("tenantId") Long tenantId,
                  @Param("points") Integer points);
+
+    HrPointAccount selectByEmployee(@Param("tenantId") Long tenantId,
+                                    @Param("employeeId") Long employeeId);
 }

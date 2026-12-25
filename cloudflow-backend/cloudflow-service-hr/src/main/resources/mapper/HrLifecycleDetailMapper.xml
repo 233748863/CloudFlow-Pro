@@ -3,14 +3,19 @@
 PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.hr.mapper.HrLifecycleDetailMapper">
-    <resultMap id="onboardingDetailResult" type="com.cloudflow.hr.domain.entity.HrLifecycleDetail" autoMapping="true">
+
+    <resultMap id="lifecycleDetailResult" type="com.cloudflow.hr.domain.entity.HrLifecycleDetail" autoMapping="true">
         <id property="id" column="id" />
         <result property="detailJson" column="detail_json"
                 typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler" />
     </resultMap>
 
-    <select id="selectOnboardingDetail" resultMap="onboardingDetailResult">
-        SELECT id, tenant_id, application_id, detail_type, detail_json, create_time, update_time
+    <sql id="Base_Column_List">
+        id, tenant_id, application_id, detail_type, detail_json, create_time, update_time
+    </sql>
+
+    <select id="selectOnboardingDetail" resultMap="lifecycleDetailResult">
+        SELECT <include refid="Base_Column_List"/>
         FROM hr_lifecycle_detail
         WHERE tenant_id = #{tenantId}
           AND application_id = #{applicationId}
@@ -18,4 +23,36 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         ORDER BY id ASC
         LIMIT 1
     </select>
+
+    <select id="selectByApplicationId" resultMap="lifecycleDetailResult">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_lifecycle_detail
+        WHERE tenant_id = #{tenantId}
+          AND application_id = #{applicationId}
+        ORDER BY id ASC
+    </select>
+
+    <select id="selectByApplicationIds" resultMap="lifecycleDetailResult">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_lifecycle_detail
+        WHERE tenant_id = #{tenantId}
+          AND application_id IN
+          <foreach collection="applicationIds" item="appId" open="(" separator="," close=")">
+              #{appId}
+          </foreach>
+        ORDER BY id ASC
+    </select>
+
+    <select id="selectOnboardingDetailsByAppIds" resultMap="lifecycleDetailResult">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_lifecycle_detail
+        WHERE tenant_id = #{tenantId}
+          AND detail_type = 'ONBOARDING'
+          AND application_id IN
+          <foreach collection="applicationIds" item="appId" open="(" separator="," close=")">
+              #{appId}
+          </foreach>
+        ORDER BY id ASC
+    </select>
+
 </mapper>

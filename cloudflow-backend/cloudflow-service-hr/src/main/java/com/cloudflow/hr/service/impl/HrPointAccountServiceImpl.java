@@ -2,11 +2,9 @@ package com.cloudflow.hr.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.PageResult;
-import com.cloudflow.common.core.web.MapConverters;
-import com.cloudflow.common.tenant.TenantContext;
 import com.cloudflow.hr.domain.dto.benefit.HrPointTransactionQueryDTO;
 import com.cloudflow.hr.domain.entity.HrPointAccount;
 import com.cloudflow.hr.domain.entity.HrPointTransaction;
@@ -15,9 +13,9 @@ import com.cloudflow.hr.domain.vo.benefit.HrPointTransactionVO;
 import com.cloudflow.hr.exception.HrBusinessException;
 import com.cloudflow.hr.mapper.HrPointAccountMapper;
 import com.cloudflow.hr.mapper.HrPointTransactionMapper;
+import com.cloudflow.hr.service.HrDomainGuardService;
+import com.cloudflow.hr.service.HrEssSupport;
 import com.cloudflow.hr.service.IHrPointAccountService;
-import com.cloudflow.hr.service.HrTypedCrudService;
-import com.cloudflow.common.audit.annotation.Audit;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -27,32 +25,30 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
-import java.util.LinkedHashMap;
-import java.util.Map;
+import java.util.List;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class HrPointAccountServiceImpl implements IHrPointAccountService {
 
-    private static final long DEFAULT_TENANT_ID = 100000L;
-
     private final HrPointAccountMapper accountMapper;
     private final HrPointTransactionMapper transactionMapper;
-    private final HrTypedCrudService crudService;
+    private final HrDomainGuardService guardService;
+    private final HrEssSupport essSupport;
     private final ObjectMapper objectMapper;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public HrPointAccount findOrCreateAccount(Long employeeId) {
         QueryWrapper<HrPointAccount> qw = new QueryWrapper<>();
-        qw.eq("tenant_id", currentTenantId()).eq("employee_id", employeeId).eq("deleted", 0);
+        qw.eq("tenant_id", guardService.currentTenantId()).eq("employee_id", employeeId).eq("deleted", 0);
         HrPointAccount account = accountMapper.selectOne(qw);
         if (account != null) {
             return account;
         }
         account = new HrPointAccount();
-        account.setTenantId(currentTenantId());
+        account.setTenantId(guardService.currentTenantId());
         account.setEmployeeId(employeeId);
         account.setAvailablePoints(0);
         account.setTotalEarned(0);
@@ -60,25 +56,21 @@ public class HrPointAccountServiceImpl implements IHrPointAccountService {
         account.setFrozenPoints(0);
         account.setLastActiveAt(LocalDateTime.now());
         account.setDeleted(0);
-        account.setCreateBy(currentUserName());
-        account.setUpdateBy(currentUserName());
+        account.setCreateBy(guardService.currentUserName());
+        account.setUpdateBy(guardService.currentUserName());
         accountMapper.insert(account);
         return account;
     }
 
     @Override
     public HrPointAccountVO getMyAccount() {
-        Long userId = UserContext.getUserId();
-        if (userId == null) {
-            throw new HrBusinessException("UNAUTHORIZED", "未登录用户");
-        }
-        return getEmployeeAccount(userId);
+        return getEmployeeAccount(essSupport.currentEmployeeId());
     }
 
     @Override
     public HrPointAccountVO getEmployeeAccount(Long employeeId) {
         QueryWrapper<HrPointAccount> qw = new QueryWrapper<>();
-        qw.eq("tenant_id", currentTenantId()).eq("employee_id", employeeId).eq("deleted", 0);
+        qw.eq("tenant_id", guardService.currentTenantId()).eq("employee_id", employeeId).eq("deleted", 0);
         HrPointAccount account = accountMapper.selectOne(qw);
         if (account == null) {
             account = findOrCreateAccount(employeeId);
@@ -88,10 +80,20 @@ public class HrPointAccountServiceImpl implements IHrPointAccountService {
 
     @Override
     public PageResult<HrPointTransactionVO> listTransactions(Long accountId, HrPointTransactionQueryDTO query) {
-        Map<String, Object> q = new LinkedHashMap<>(MapConverters.toServiceQuery(query, objectMapper));
-        q.put("accountId", accountId);
-        Map<String, Object> raw = crudService.page(HrPointTransaction.class, q);
-        return MapConverters.toPageResult(raw, HrPointTransactionVO.class, objectMapper);
+        int pageNum = query != null && query.getPageNum() != null && query.getPageNum() > 0 ? query.getPageNum() : 1;
+        int pageSize = query != null && query.getPageSize() != null && query.getPageSize() > 0 ? Math.min(query.getPageSize(), 200) : 20;
+        IPage<HrPointTransaction> page = transactionMapper.selectTransactionPage(
+                new Page<>(pageNum, pageSize),
+                guardService.currentTenantId(),
+                accountId,
+                query == null ? null : query.getDirection(),
+                query == null ? null : query.getBizType(),
+                query == null ? null : query.getOccurredFrom(),
+                query == null ? null : query.getOccurredTo());
+        List<HrPointTransactionVO> items = page.getRecords().stream()
+                .map(row -> objectMapper.convertValue(row, HrPointTransactionVO.class))
+                .toList();
+        return PageResult.of(items, page.getTotal(), pageNum, pageSize);
     }
 
     @Override
@@ -104,7 +106,7 @@ public class HrPointAccountServiceImpl implements IHrPointAccountService {
         if (claim.existing()) {
             return claim.transactionId();
         }
-        int rows = accountMapper.credit(accountId, currentTenantId(), points);
+        int rows = accountMapper.credit(accountId, guardService.currentTenantId(), points);
         if (rows == 0) {
             throw new HrBusinessException("ACCOUNT_NOT_FOUND", "积分账户不存在：" + accountId);
         }
@@ -122,7 +124,7 @@ public class HrPointAccountServiceImpl implements IHrPointAccountService {
         if (claim.existing()) {
             return claim.transactionId();
         }
-        int rows = accountMapper.debit(accountId, currentTenantId(), points);
+        int rows = accountMapper.debit(accountId, guardService.currentTenantId(), points);
         if (rows == 0) {
             throw new HrBusinessException("INSUFFICIENT_POINTS", "积分余额不足或账户不存在");
         }
@@ -140,7 +142,7 @@ public class HrPointAccountServiceImpl implements IHrPointAccountService {
         if (claim.existing()) {
             return claim.transactionId();
         }
-        int rows = accountMapper.freeze(accountId, currentTenantId(), points);
+        int rows = accountMapper.freeze(accountId, guardService.currentTenantId(), points);
         if (rows == 0) {
             throw new HrBusinessException("INSUFFICIENT_POINTS", "积分余额不足无法冻结");
         }
@@ -158,7 +160,7 @@ public class HrPointAccountServiceImpl implements IHrPointAccountService {
         if (claim.existing()) {
             return claim.transactionId();
         }
-        int rows = accountMapper.unfreeze(accountId, currentTenantId(), points);
+        int rows = accountMapper.unfreeze(accountId, guardService.currentTenantId(), points);
         if (rows == 0) {
             throw new HrBusinessException("INSUFFICIENT_FROZEN_POINTS", "冻结积分不足无法解冻");
         }
@@ -194,7 +196,7 @@ public class HrPointAccountServiceImpl implements IHrPointAccountService {
             throw new HrBusinessException("ACCOUNT_NOT_FOUND", "积分账户不存在：" + accountId);
         }
         HrPointTransaction txn = new HrPointTransaction();
-        txn.setTenantId(currentTenantId());
+        txn.setTenantId(guardService.currentTenantId());
         txn.setAccountId(accountId);
         txn.setEmployeeId(latest.getEmployeeId());
         txn.setTxnNo("PT-" + System.currentTimeMillis() + "-" + accountId + "-" + System.nanoTime());
@@ -205,8 +207,8 @@ public class HrPointAccountServiceImpl implements IHrPointAccountService {
         txn.setBalanceAfter(latest.getAvailablePoints());
         txn.setRemark(remark);
         txn.setDeleted(0);
-        txn.setCreateBy(currentUserName());
-        txn.setUpdateBy(currentUserName());
+        txn.setCreateBy(guardService.currentUserName());
+        txn.setUpdateBy(guardService.currentUserName());
         try {
             transactionMapper.insert(txn);
             return new TransactionClaim(txn.getId(), false);
@@ -226,9 +228,9 @@ public class HrPointAccountServiceImpl implements IHrPointAccountService {
         }
         UpdateWrapper<HrPointTransaction> uw = new UpdateWrapper<>();
         uw.eq("id", transactionId)
-                .eq("tenant_id", currentTenantId())
+                .eq("tenant_id", guardService.currentTenantId())
                 .set("balance_after", latest.getAvailablePoints())
-                .set("update_by", currentUserName())
+                .set("update_by", guardService.currentUserName())
                 .set("update_time", LocalDateTime.now());
         transactionMapper.update(null, uw);
     }
@@ -237,42 +239,18 @@ public class HrPointAccountServiceImpl implements IHrPointAccountService {
         if (!StringUtils.hasText(sourceType) || sourceId == null || !StringUtils.hasText(direction)) {
             return null;
         }
-        QueryWrapper<HrPointTransaction> qw = new QueryWrapper<>();
-        qw.eq("tenant_id", currentTenantId())
-                .eq("source_type", sourceType)
-                .eq("source_id", sourceId)
-                .eq("direction", direction)
-                .eq("deleted", 0)
-                .orderByAsc("id");
-        HrPointTransaction existing = firstRecord(transactionMapper.selectPage(new Page<>(1, 1, false), qw));
-        return existing == null ? null : existing.getId();
-    }
-
-    private <T> T firstRecord(Page<T> page) {
-        return page.getRecords().isEmpty() ? null : page.getRecords().get(0);
+        return transactionMapper.selectExistingIdBySource(
+                guardService.currentTenantId(), sourceType, sourceId, direction);
     }
 
     private HrPointAccount selectCurrentTenantAccount(Long accountId) {
         QueryWrapper<HrPointAccount> qw = new QueryWrapper<>();
         qw.eq("id", accountId)
-                .eq("tenant_id", currentTenantId())
+                .eq("tenant_id", guardService.currentTenantId())
                 .eq("deleted", 0);
         return accountMapper.selectOne(qw);
     }
 
     private record TransactionClaim(Long transactionId, boolean existing) {
-    }
-
-    private long currentTenantId() {
-        Long tenantId = TenantContext.getTenantId();
-        if (tenantId != null) {
-            return tenantId;
-        }
-        tenantId = UserContext.getTenantId();
-        return tenantId == null ? DEFAULT_TENANT_ID : tenantId;
-    }
-
-    private String currentUserName() {
-        return StringUtils.hasText(UserContext.getUserName()) ? UserContext.getUserName() : "system";
     }
 }

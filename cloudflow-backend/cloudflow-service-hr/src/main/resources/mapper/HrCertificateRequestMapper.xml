@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrCertificateRequestMapper">
+
+    <sql id="Base_Column_List">
+        id, tenant_id, request_no, employee_id, certificate_type, purpose,
+        language, recipient_org, copies, status, process_instance_id, issued_at,
+        pdf_file_id, remark, create_time, update_time, create_by, update_by, deleted, version
+    </sql>
+
+    <select id="selectMyPage" resultType="com.cloudflow.hr.domain.entity.HrCertificateRequest">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_certificate_request
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND deleted = 0
+        <if test="status != null and status != ''">
+          AND status = #{status}
+        </if>
+        <if test="certificateType != null and certificateType != ''">
+          AND certificate_type = #{certificateType}
+        </if>
+        ORDER BY update_time DESC, id DESC
+    </select>
+
+    <select id="selectRecentByEmployee" resultType="com.cloudflow.hr.domain.entity.HrCertificateRequest">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_certificate_request
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND deleted = 0
+        ORDER BY update_time DESC, id DESC
+        LIMIT #{limit}
+    </select>
+
+    <update id="markIssued">
+        UPDATE hr_certificate_request
+        SET pdf_file_id = #{pdfFileId},
+            status = 'ISSUED',
+            issued_at = #{issuedAt},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND id = #{id}
+          AND deleted = 0
+    </update>
+
+    <update id="markCancelled">
+        UPDATE hr_certificate_request
+        SET status = 'CANCELLED',
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND id = #{id}
+          AND deleted = 0
+    </update>
+
+    <update id="bindProcessInstanceIfEmpty">
+        UPDATE hr_certificate_request
+        SET process_instance_id = #{processInstanceId},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND id = #{id}
+          AND (process_instance_id IS NULL OR process_instance_id = '')
+    </update>
+
+</mapper>

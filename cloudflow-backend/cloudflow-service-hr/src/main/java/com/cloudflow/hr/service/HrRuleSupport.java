@@ -175,12 +175,7 @@ public class HrRuleSupport {
                 candidates = employeeMapper.selectAttendanceCandidates(tenantId(), employeeIds, deptIds);
             }
         } else {
-            LambdaQueryWrapper<HrEmployee> query = new LambdaQueryWrapper<HrEmployee>()
-                    .eq(HrEmployee::getTenantId, tenantId()).eq(HrEmployee::getDeleted, 0)
-                    .in(employeeIds != null && !employeeIds.isEmpty(), HrEmployee::getId, employeeIds)
-                    .in(deptIds != null && !deptIds.isEmpty(), HrEmployee::getDeptId, deptIds)
-                    .orderByAsc(HrEmployee::getId);
-            candidates = employeeMapper.selectList(query);
+            candidates = employeeMapper.selectByIdsOrDepts(tenantId(), employeeIds, deptIds);
         }
         return candidates.stream().filter(employee -> {
             try { assertLoadedEmployeeScope(employee); return true; }

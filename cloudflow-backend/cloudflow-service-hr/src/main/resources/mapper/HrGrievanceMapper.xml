@@ -1,6 +1,48 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.hr.mapper.HrGrievanceMapper">
+
+    <sql id="GrievanceColumns">
+        grievance_id, tenant_id, grievance_no, employee_id, employee_name, dept_id,
+        grievance_type, subject, description, cause, expectation, against_type,
+        against_id, against_name, related_biz_type, related_biz_id, attachment_url,
+        priority, status, handler_id, handler_name, accept_time, resolution_detail,
+        resolution_date, satisfied_flag, escalated_dispute_id, instance_id,
+        deleted, version, create_by, create_time, update_by, update_time
+    </sql>
+
+    <sql id="GrievanceFilterPredicate">
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND (against_type != 'USER' OR against_id IS NULL OR against_id != #{userId})
+        <choose>
+            <when test="mine">
+              AND employee_id = #{myEmployeeId}
+            </when>
+            <otherwise>
+              <if test="myEmployeeId != null">
+                AND employee_id != #{myEmployeeId}
+              </if>
+              <if test="!isHr">
+                AND handler_id = #{userId}
+              </if>
+            </otherwise>
+        </choose>
+        <if test="status != null and status != ''">
+          AND status = #{status}
+        </if>
+        <if test="grievanceType != null and grievanceType != ''">
+          AND grievance_type = #{grievanceType}
+        </if>
+        <if test="deptId != null">
+          AND dept_id = #{deptId}
+        </if>
+        <if test="handlerId != null">
+          AND handler_id = #{handlerId}
+        </if>
+    </sql>
+
     <!-- Retain deleted source associations so they cannot become independent disputes. -->
     <select id="selectDisputeSources" resultType="com.cloudflow.hr.domain.entity.HrGrievance">
         SELECT grievance_id, tenant_id, employee_id, against_type, against_id, handler_id,
@@ -9,6 +51,38 @@
         WHERE tenant_id = #{tenantId} AND escalated_dispute_id IS NOT NULL
         <if test="disputeId != null">AND escalated_dispute_id = #{disputeId}</if>
     </select>
+
+    <select id="selectGrievancePage" resultType="com.cloudflow.hr.domain.entity.HrGrievance">
+        SELECT <include refid="GrievanceColumns"/>
+        FROM hr_grievance
+        <include refid="GrievanceFilterPredicate"/>
+        ORDER BY create_time DESC, grievance_id DESC
+    </select>
+
+    <select id="selectGrievanceList" resultType="com.cloudflow.hr.domain.entity.HrGrievance">
+        SELECT <include refid="GrievanceColumns"/>
+        FROM hr_grievance
+        <include refid="GrievanceFilterPredicate"/>
+        ORDER BY create_time DESC, grievance_id DESC
+    </select>
+
+    <select id="selectSubmittedList" resultType="com.cloudflow.hr.domain.entity.HrGrievance">
+        SELECT <include refid="GrievanceColumns"/>
+        FROM hr_grievance
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND status = 'SUBMITTED'
+    </select>
+
+    <select id="countActiveByEmployee" resultType="long">
+        SELECT COUNT(*)
+        FROM hr_grievance
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND deleted = 0
+          AND status IN ('SUBMITTED', 'ACCEPTED', 'INVESTIGATING')
+    </select>
+
     <select id="selectHrUsers" resultType="map">
         SELECT DISTINCT account.user_id AS userId, account.nick_name AS userName
         FROM sys_user account
@@ -18,6 +92,7 @@
           AND role_config.deleted = 0 AND role_config.status = '0' AND role_config.role_key = 'hr'
         ORDER BY account.user_id
     </select>
+
     <select id="selectHandlers" resultType="map">
         SELECT DISTINCT account.user_id AS userId, account.nick_name AS userName
         FROM sys_user account
@@ -30,11 +105,5 @@
           AND (role_config.role_key = 'admin' OR menu.perms = 'hr:grievance:manage:handle')
         ORDER BY account.user_id
     </select>
-    <select id="selectActiveUser" resultType="map">
-        SELECT user_id AS userId, nick_name AS userName FROM sys_user
-        WHERE tenant_id = #{tenantId} AND user_id = #{userId} AND deleted = 0 AND status = '0'
-    </select>
-    <select id="selectDeptName" resultType="string">
-        SELECT dept_name FROM sys_dept WHERE tenant_id = #{tenantId} AND dept_id = #{deptId} AND deleted = 0
-    </select>
+
 </mapper>

@@ -65,12 +65,8 @@ public class HrExitInterviewService {
             employeeIds = employeeIds.stream().filter(identifier -> access.employee(identifier).getName().contains(query.getKeyword().trim())).toList();
         }
         if (employeeIds.isEmpty()) return new PageResult<>(List.of(), 0L, query.getPageNum(), query.getPageSize());
-        Page<HrExitInterview> page = interviews.selectPage(new Page<>(query.getPageNum(), query.getPageSize()),
-                new LambdaQueryWrapper<HrExitInterview>().eq(HrExitInterview::getTenantId, tenantId())
-                        .in(HrExitInterview::getEmployeeId, employeeIds)
-                        .eq(query.getLifecycleApplicationId() != null, HrExitInterview::getLifecycleApplicationId, query.getLifecycleApplicationId())
-                        .eq(query.getStatus() != null, HrExitInterview::getStatus, query.getStatus())
-                        .orderByDesc(HrExitInterview::getInterviewTime).orderByDesc(HrExitInterview::getInterviewId));
+        Page<HrExitInterview> page = interviews.selectScopedPage(new Page<>(query.getPageNum(), query.getPageSize()),
+                tenantId(), employeeIds, query.getLifecycleApplicationId(), query.getStatus());
         return new PageResult<>(page.getRecords().stream().map(this::view).toList(), page.getTotal(), page.getCurrent(), page.getSize());
     }
 
@@ -81,18 +77,11 @@ public class HrExitInterviewService {
         if (query.getPageNum() == null || query.getPageSize() == null) throw invalid("分页参数不能为空");
         List<Long> employeeIds = access.scopedEmployees(query, false).stream().filter(identifier -> !access.owner(identifier)).toList();
         if (employeeIds.isEmpty()) return new PageResult<>(List.of(), 0L, query.getPageNum(), query.getPageSize());
-        LambdaQueryWrapper<HrLifecycleApplication> filter = new LambdaQueryWrapper<HrLifecycleApplication>()
-                .eq(HrLifecycleApplication::getTenantId, tenantId()).eq(HrLifecycleApplication::getDeleted, 0)
-                .eq(HrLifecycleApplication::getType, "RESIGNATION").in(HrLifecycleApplication::getEmployeeId, employeeIds);
-        if (query.getKeyword() != null && !query.getKeyword().isBlank()) {
-            String keyword = query.getKeyword().trim();
-            List<Long> namedEmployees = employeeIds.stream().filter(identifier -> access.employee(identifier).getName().contains(keyword)).toList();
-            filter.and(matches -> {
-                matches.like(HrLifecycleApplication::getApplicationNo, keyword);
-                if (!namedEmployees.isEmpty()) matches.or().in(HrLifecycleApplication::getEmployeeId, namedEmployees);
-            });
-        }
-        Page<HrLifecycleApplication> page = applications.selectPage(new Page<>(query.getPageNum(), query.getPageSize()), filter.orderByDesc(HrLifecycleApplication::getId));
+        String keyword = query.getKeyword() != null && !query.getKeyword().isBlank() ? query.getKeyword().trim() : null;
+        List<Long> namedEmployees = keyword == null ? List.of()
+                : employeeIds.stream().filter(identifier -> access.employee(identifier).getName().contains(keyword)).toList();
+        Page<HrLifecycleApplication> page = applications.selectResignationPage(
+                new Page<>(query.getPageNum(), query.getPageSize()), tenantId(), employeeIds, null, keyword, namedEmployees);
         return new PageResult<>(page.getRecords().stream().map(application -> new HrExitInterviewView.Option(application.getId(),
                 access.employee(application.getEmployeeId()).getName() + " · " + application.getApplicationNo()
                         + (application.getEffectiveDate() == null ? "" : " · " + application.getEffectiveDate()))).toList(), page.getTotal(), page.getCurrent(), page.getSize());

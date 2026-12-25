@@ -47,4 +47,14 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
           AND deleted = 0
     </update>
 
+    <select id="selectByEmployee" resultType="com.cloudflow.hr.domain.entity.HrPointAccount">
+        SELECT id, tenant_id, employee_id, available_points, frozen_points,
+               total_earned, total_spent, deleted, version, create_time, update_time
+        FROM hr_point_account
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
 </mapper>

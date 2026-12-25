@@ -1,11 +1,5 @@
 package com.cloudflow.hr.domain.dto;
 
-import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableField;
-import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableName;
-import com.baomidou.mybatisplus.annotation.Version;
-import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
 import lombok.Data;
 
 import java.math.BigDecimal;
@@ -14,10 +8,8 @@ import java.util.List;
 import java.util.Map;
 
 @Data
-@TableName(value = "hr_exam_paper", autoResultMap = true)
 public class HrExamPaperPayload {
 
-    @TableId(type = IdType.AUTO)
     private Long id;
 
     private Long tenantId;
@@ -28,12 +20,10 @@ public class HrExamPaperPayload {
     private Integer durationMinutes;
     private Integer questionCount;
 
-    @TableField(typeHandler = JacksonTypeHandler.class)
     private List<Long> questionIds;
 
     private String generateMode;
 
-    @TableField(typeHandler = JacksonTypeHandler.class)
     private Map<String, Object> config;
 
     private String status;
@@ -42,6 +32,5 @@ public class HrExamPaperPayload {
     private String createBy;
     private String updateBy;
     private Integer deleted;
-    @Version
     private Integer version;
 }

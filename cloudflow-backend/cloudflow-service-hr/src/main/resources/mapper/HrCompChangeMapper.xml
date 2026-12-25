@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrCompChangeMapper">
+
+    <resultMap id="BaseResultMap" type="com.cloudflow.hr.domain.entity.HrCompChange">
+        <id column="id" property="id"/>
+        <result column="tenant_id" property="tenantId"/>
+        <result column="change_no" property="changeNo"/>
+        <result column="employee_id" property="employeeId"/>
+        <result column="change_type" property="changeType"/>
+        <result column="salary_component_id" property="salaryComponentId"/>
+        <result column="payroll_period_id" property="payrollPeriodId"/>
+        <result column="source_biz_type" property="sourceBizType"/>
+        <result column="source_biz_id" property="sourceBizId"/>
+        <result column="before_total" property="beforeTotalText"/>
+        <result column="after_total" property="afterTotalText"/>
+        <result column="change_amount" property="changeAmountText"/>
+        <result column="effective_date" property="effectiveDate"/>
+        <result column="reason" property="reason"/>
+        <result column="status" property="status"/>
+        <result column="process_instance_id" property="processInstanceId"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="create_by" property="createBy"/>
+        <result column="update_by" property="updateBy"/>
+        <result column="deleted" property="deleted"/>
+        <result column="version" property="version"/>
+    </resultMap>
+
+    <sql id="Alias_Column_List">
+        c.id, c.tenant_id, c.change_no, c.employee_id, c.change_type, c.salary_component_id,
+        c.payroll_period_id, c.source_biz_type, c.source_biz_id, c.before_total, c.after_total, c.change_amount,
+        c.effective_date, c.reason, c.status, c.process_instance_id, c.create_time, c.update_time,
+        c.create_by, c.update_by, c.deleted, c.version
+    </sql>
+
+    <select id="selectCompChangePage" resultMap="BaseResultMap">
+        SELECT <include refid="Alias_Column_List"/>
+        FROM hr_comp_change c
+        LEFT JOIN hr_employee e ON e.id = c.employee_id AND e.tenant_id = c.tenant_id AND e.deleted = 0
+        WHERE c.tenant_id = #{tenantId} AND c.deleted = 0
+        <if test="employeeId != null">
+            AND c.employee_id = #{employeeId}
+        </if>
+        <if test="status != null and status != ''">
+            AND c.status = #{status}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND (c.change_no LIKE CONCAT('%', #{keyword}, '%')
+                 OR e.name LIKE CONCAT('%', #{keyword}, '%')
+                 OR e.employee_no LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="scopeMode == 'SELF'">
+            AND e.user_id = #{userId}
+        </if>
+        <if test="scopeMode == 'DEPT'">
+            <choose>
+                <when test="deptIds != null and deptIds.size() > 0">
+                    AND e.dept_id IN
+                    <foreach collection="deptIds" item="deptId" open="(" separator="," close=")">
+                        #{deptId}
+                    </foreach>
+                </when>
+                <otherwise>
+                    AND 1 = 0
+                </otherwise>
+            </choose>
+        </if>
+        ORDER BY c.update_time DESC, c.id DESC
+    </select>
+
+    <select id="selectByEmployeeAndSourceBizType" resultMap="BaseResultMap">
+        SELECT <include refid="Alias_Column_List"/>
+        FROM hr_comp_change c
+        WHERE c.tenant_id = #{tenantId}
+          AND c.employee_id = #{employeeId}
+          AND c.source_biz_type = #{sourceBizType}
+          AND c.deleted = 0
+    </select>
+
+    <select id="selectApprovedPayrollVariables" resultMap="BaseResultMap">
+        SELECT <include refid="Alias_Column_List"/>
+        FROM hr_comp_change c
+        WHERE c.tenant_id = #{tenantId}
+          AND c.employee_id = #{employeeId}
+          AND c.deleted = 0
+          AND c.status = 'APPROVED'
+          AND c.change_type IN ('BONUS', 'OVERTIME', 'REFERRAL_BONUS', 'LEAVE_ENCASHMENT')
+          AND (
+              (c.source_biz_type IN ('HR_OVERTIME', 'HR_REFERRAL', 'CRM_COMMISSION')
+               AND c.payroll_period_id = #{payrollPeriodId})
+              OR
+              ((c.source_biz_type IS NULL OR c.source_biz_type NOT IN ('HR_OVERTIME', 'HR_REFERRAL', 'CRM_COMMISSION'))
+               AND c.effective_date BETWEEN #{startDate} AND #{endDate})
+          )
+    </select>
+
+</mapper>

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrTalentPoolMemberMapper">
+
+    <select id="selectByPoolAndStatus" resultType="com.cloudflow.hr.domain.entity.HrTalentPoolMember">
+        SELECT id, tenant_id, pool_id, employee_id, joined_at, joined_review_id,
+               exit_at, exit_reason, status, remark,
+               create_time, update_time, create_by, update_by, deleted, version
+        FROM hr_talent_pool_member
+        WHERE tenant_id = #{tenantId}
+          AND pool_id = #{poolId}
+          AND deleted = 0
+        <if test="status != null and status != ''">
+          AND status = #{status}
+        </if>
+        ORDER BY joined_at DESC, id DESC
+    </select>
+
+    <select id="selectByPoolAndEmployee" resultType="com.cloudflow.hr.domain.entity.HrTalentPoolMember">
+        SELECT id, tenant_id, pool_id, employee_id, joined_at, joined_review_id,
+               exit_at, exit_reason, status, remark,
+               create_time, update_time, create_by, update_by, deleted, version
+        FROM hr_talent_pool_member
+        WHERE tenant_id = #{tenantId}
+          AND pool_id = #{poolId}
+          AND employee_id = #{employeeId}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+</mapper>

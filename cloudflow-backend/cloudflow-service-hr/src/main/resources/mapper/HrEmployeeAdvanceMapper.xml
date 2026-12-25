@@ -72,4 +72,19 @@
             AND salary.status IN ('PENDING', 'SUBMITTED')
         ORDER BY salary.id
     </select>
+    <select id="selectSalaryDeductLoans" resultMap="mybatis-plus_HrEmployeeAdvance">
+        SELECT *
+        FROM hr_employee_advance
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND repay_mode = 'SALARY_DEDUCT'
+          AND status IN ('PAID', 'REPAYING')
+    </select>
+    <select id="selectByEmployeeOrderPaidTimeAsc" resultMap="mybatis-plus_HrEmployeeAdvance">
+        SELECT *
+        FROM hr_employee_advance
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+        ORDER BY paid_time ASC, advance_id ASC
+    </select>
 </mapper>

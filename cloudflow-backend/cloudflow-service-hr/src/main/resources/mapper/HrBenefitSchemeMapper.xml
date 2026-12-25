@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrBenefitSchemeMapper">
+
+    <resultMap id="BaseResultMap" type="com.cloudflow.hr.domain.entity.HrBenefitScheme">
+        <id column="id" property="id"/>
+        <result column="tenant_id" property="tenantId"/>
+        <result column="scheme_code" property="schemeCode"/>
+        <result column="scheme_name" property="schemeName"/>
+        <result column="city" property="city"/>
+        <result column="benefit_config" property="benefitConfig"
+                typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+        <result column="effective_date" property="effectiveDate"/>
+        <result column="status" property="status"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="version" property="version"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, tenant_id, scheme_code, scheme_name, city, benefit_config,
+        effective_date, status, create_time, update_time, version
+    </sql>
+
+    <select id="selectSchemeList" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_benefit_scheme
+        WHERE tenant_id = #{tenantId}
+        <if test="status != null">
+            AND status = #{status}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND (scheme_code LIKE CONCAT('%', #{keyword}, '%')
+                 OR scheme_name LIKE CONCAT('%', #{keyword}, '%')
+                 OR city LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        ORDER BY update_time DESC, id DESC
+    </select>
+
+</mapper>

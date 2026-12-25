@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrPayrollPeriodMapper">
+
+    <sql id="Base_Column_List">
+        period_id, tenant_id, period_name, start_date, end_date, frequency,
+        pay_date, status, remark, deleted, version, create_by,
+        create_time, update_by, update_time
+    </sql>
+
+    <select id="selectPeriodList" resultType="com.cloudflow.hr.domain.entity.HrPayrollPeriod">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_payroll_period
+        WHERE tenant_id = #{tenantId} AND deleted = 0
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+        <if test="frequency != null and frequency != ''">
+            AND frequency = #{frequency}
+        </if>
+        ORDER BY start_date DESC, period_id DESC
+    </select>
+
+    <select id="selectOverlapping" resultType="com.cloudflow.hr.domain.entity.HrPayrollPeriod">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_payroll_period
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND start_date &lt;= #{endDate}
+          AND end_date &gt;= #{startDate}
+        ORDER BY start_date ASC, period_id ASC
+    </select>
+
+    <select id="selectOpenStartingAfter" resultType="com.cloudflow.hr.domain.entity.HrPayrollPeriod">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_payroll_period
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND status = 'OPEN'
+          AND start_date &gt; #{afterDate}
+        ORDER BY start_date ASC
+    </select>
+
+    <select id="countOverlappingExcluding" resultType="long">
+        SELECT COUNT(*)
+        FROM hr_payroll_period
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="excludePeriodId != null">
+          AND period_id &lt;&gt; #{excludePeriodId}
+        </if>
+          AND start_date &lt;= #{endDate}
+          AND end_date &gt;= #{startDate}
+    </select>
+
+</mapper>

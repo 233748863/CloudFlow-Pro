@@ -1,6 +1,5 @@
 package com.cloudflow.hr.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.R;
@@ -13,14 +12,15 @@ import com.cloudflow.hr.client.WorkflowServiceClient;
 import com.cloudflow.hr.client.dto.ProcessStartDTO;
 import com.cloudflow.hr.domain.dto.HrContractSignaturePayload;
 import com.cloudflow.hr.domain.entity.HrContractSignature;
+import com.cloudflow.hr.domain.entity.HrEmployee;
 import com.cloudflow.hr.domain.entity.HrEmployeeContract;
 import com.cloudflow.hr.event.HrContractSignatureSubmittedEvent;
 import com.cloudflow.hr.exception.HrBusinessException;
 import com.cloudflow.hr.mapper.HrContractSignatureMapper;
 import com.cloudflow.hr.mapper.HrEmployeeContractMapper;
+import com.cloudflow.hr.mapper.HrEmployeeMapper;
 import com.cloudflow.hr.service.HrEssSupport;
 import com.cloudflow.hr.service.IHrContractSignatureService;
-import com.cloudflow.common.audit.annotation.Audit;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -32,6 +32,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 @Slf4j
@@ -45,6 +46,7 @@ public class HrContractSignatureServiceImpl implements IHrContractSignatureServi
 
     private final HrContractSignatureMapper contractSignatureMapper;
     private final HrEmployeeContractMapper employeeContractMapper;
+    private final HrEmployeeMapper employeeMapper;
     private final HrEssSupport essSupport;
     private final WorkflowServiceClient workflowServiceClient;
     private final OutboxPublisher outboxPublisher;
@@ -58,14 +60,17 @@ public class HrContractSignatureServiceImpl implements IHrContractSignatureServi
             throw new HrBusinessException("INVALID_PARAMETER", "contractId 不能为空");
         }
         HrEmployeeContract contract = employeeContractMapper.selectById(contractId);
-        if (contract == null || Integer.valueOf(1).equals(contract.getDeleted())) {
+        Long tenantId = currentTenantId();
+        if (contract == null || Integer.valueOf(1).equals(contract.getDeleted())
+                || !Objects.equals(contract.getTenantId(), tenantId)) {
             throw new HrBusinessException("CONTRACT_NOT_FOUND", "合同不存在：" + contractId);
         }
         essSupport.assertOwner(contract.getEmployeeId());
         assertRequestable(contract);
-        Long tenantId = currentTenantId();
         Long employeeId = contract.getEmployeeId();
+        resolveSignerUserId(tenantId, employeeId);
 
+        LocalDateTime now = LocalDateTime.now();
         HrContractSignature signature = new HrContractSignature();
         signature.setTenantId(tenantId);
         signature.setContractId(contractId);
@@ -74,7 +79,7 @@ public class HrContractSignatureServiceImpl implements IHrContractSignatureServi
         signature.setSignMethod(StringUtils.hasText(payload == null ? null : payload.getSignMethod())
                 ? payload.getSignMethod() : "E_SIGN");
         signature.setSignStatus("PENDING");
-        signature.setExpireTime(LocalDateTime.now().plusDays(runtimeSysConfigService.getInt(
+        signature.setExpireTime(now.plusDays(runtimeSysConfigService.getInt(
                 SysConfigKeys.HR_CONTRACT_DEFAULT_EXPIRE_DAYS,
                 7)));
         signature.setRemark(payload == null ? null : payload.getRemark());
@@ -83,16 +88,11 @@ public class HrContractSignatureServiceImpl implements IHrContractSignatureServi
         signature.setUpdateBy(currentUserName());
         contractSignatureMapper.insert(signature);
 
-        UpdateWrapper<HrEmployeeContract> contractWrapper = new UpdateWrapper<>();
-        contractWrapper.eq("id", contractId)
-                .eq("tenant_id", tenantId)
-                .set("sign_status", "PENDING")
-                .set("update_time", LocalDateTime.now());
-        employeeContractMapper.update(null, contractWrapper);
+        employeeContractMapper.updateSignStatus(tenantId, contractId, "PENDING", null, now);
         HrContractSignatureSubmittedEvent event = new HrContractSignatureSubmittedEvent();
         event.setSignatureId(signature.getId());
         event.setContractId(contractId);
-        event.setSubmittedAt(LocalDateTime.now());
+        event.setSubmittedAt(now);
         publishContractSignatureSubmittedEvent(signature, event);
         log.info("合同签署申请已发起，contractId: {}, signatureId: {}", contractId, signature.getId());
         return signature.getId();
@@ -125,20 +125,10 @@ public class HrContractSignatureServiceImpl implements IHrContractSignatureServi
 
     @Transactional(rollbackFor = Exception.class)
     protected void markCancelled(HrContractSignature signature) {
-        UpdateWrapper<HrContractSignature> wrapper = new UpdateWrapper<>();
-        wrapper.eq("id", signature.getId())
-                .eq("tenant_id", currentTenantId())
-                .set("sign_status", "CANCELLED")
-                .set("update_time", LocalDateTime.now())
-                .set("update_by", currentUserName());
-        contractSignatureMapper.update(null, wrapper);
-
-        UpdateWrapper<HrEmployeeContract> contractWrapper = new UpdateWrapper<>();
-        contractWrapper.eq("id", signature.getContractId())
-                .eq("tenant_id", currentTenantId())
-                .set("sign_status", "UNSIGNED")
-                .set("update_time", LocalDateTime.now());
-        employeeContractMapper.update(null, contractWrapper);
+        LocalDateTime now = LocalDateTime.now();
+        Long tenantId = currentTenantId();
+        contractSignatureMapper.markCancelled(tenantId, signature.getId(), currentUserName(), now);
+        employeeContractMapper.updateSignStatus(tenantId, signature.getContractId(), "UNSIGNED", null, now);
     }
 
     @Override
@@ -146,21 +136,9 @@ public class HrContractSignatureServiceImpl implements IHrContractSignatureServi
     public void onSigned(Long id) {
         HrContractSignature signature = loadSignature(id);
         LocalDateTime now = LocalDateTime.now();
-        UpdateWrapper<HrContractSignature> wrapper = new UpdateWrapper<>();
-        wrapper.eq("id", id)
-                .eq("tenant_id", currentTenantId())
-                .set("sign_status", "SIGNED")
-                .set("sign_time", now)
-                .set("update_time", now);
-        contractSignatureMapper.update(null, wrapper);
-
-        UpdateWrapper<HrEmployeeContract> contractWrapper = new UpdateWrapper<>();
-        contractWrapper.eq("id", signature.getContractId())
-                .eq("tenant_id", currentTenantId())
-                .set("sign_status", "SIGNED")
-                .set("signed_at", now)
-                .set("update_time", now);
-        employeeContractMapper.update(null, contractWrapper);
+        Long tenantId = currentTenantId();
+        contractSignatureMapper.markSigned(tenantId, id, now, now);
+        employeeContractMapper.updateSignStatus(tenantId, signature.getContractId(), "SIGNED", now, now);
         log.info("合同签署完成回写，signatureId: {}, contractId: {}", id, signature.getContractId());
     }
 
@@ -169,16 +147,13 @@ public class HrContractSignatureServiceImpl implements IHrContractSignatureServi
     public void syncContractSignStatus(Long id, String signStatus) {
         HrContractSignature signature = loadSignature(id);
         String normalizedStatus = normalizeStatus(signStatus);
-        UpdateWrapper<HrEmployeeContract> contractWrapper = new UpdateWrapper<>();
-        contractWrapper.eq("id", signature.getContractId())
-                .eq("tenant_id", currentTenantId())
-                .set("sign_status", normalizedStatus)
-                .set("update_time", LocalDateTime.now());
-        employeeContractMapper.update(null, contractWrapper);
+        employeeContractMapper.updateSignStatus(
+                currentTenantId(), signature.getContractId(), normalizedStatus, null, LocalDateTime.now());
     }
 
     public void startContractSignatureWorkflow(HrContractSignature signature) {
         HrEmployeeContract contract = employeeContractMapper.selectById(signature.getContractId());
+        Long signerUserId = resolveSignerUserId(signature.getTenantId(), signature.getSignerId());
         ProcessStartDTO dto = new ProcessStartDTO();
         dto.setTenantId(signature.getTenantId());
         dto.setProcessDefinitionKey(runtimeSysConfigService.getString(
@@ -188,7 +163,7 @@ public class HrContractSignatureServiceImpl implements IHrContractSignatureServi
         dto.setBusinessId(signature.getId());
         dto.setBusinessNo(String.valueOf(signature.getContractId()));
         dto.setProcessTitle("员工电子合同签署-合同 " + signature.getContractId());
-        dto.setStartUserId(signature.getSignerId());
+        dto.setStartUserId(signerUserId);
         Map<String, Object> vars = new LinkedHashMap<>();
         vars.put("contractId", signature.getContractId());
         vars.put("contractType", contract == null ? null : contract.getContractType());
@@ -201,15 +176,23 @@ public class HrContractSignatureServiceImpl implements IHrContractSignatureServi
             String msg = response == null ? "Workflow 服务无响应" : response.getMsg();
             throw new HrBusinessException("WORKFLOW_START_FAILED", "合同签署流程启动失败：" + msg);
         }
-        UpdateWrapper<HrContractSignature> wrapper = new UpdateWrapper<>();
-        wrapper.eq("id", signature.getId())
-                .eq("tenant_id", signature.getTenantId())
-                .and(item -> item.isNull("process_instance_id").or().eq("process_instance_id", ""))
-                .set("process_instance_id", response.getData())
-                .set("update_time", LocalDateTime.now());
-        contractSignatureMapper.update(null, wrapper);
+        contractSignatureMapper.bindProcessInstanceIfEmpty(
+                signature.getTenantId(), signature.getId(), response.getData(), LocalDateTime.now());
         log.info("合同签署申请已发起，contractId: {}, signatureId: {}, processInstanceId: {}",
                 signature.getContractId(), signature.getId(), response.getData());
+    }
+
+    private Long resolveSignerUserId(Long tenantId, Long employeeId) {
+        HrEmployee employee = employeeId == null ? null : employeeMapper.selectById(employeeId);
+        if (employee == null || Integer.valueOf(1).equals(employee.getDeleted())
+                || !Objects.equals(employee.getTenantId(), tenantId)) {
+            throw new HrBusinessException("EMPLOYEE_NOT_FOUND", "签署员工档案不存在");
+        }
+        Long signerUserId = employee.getUserId();
+        if (signerUserId == null || signerUserId <= 0) {
+            throw new HrBusinessException("EMPLOYEE_ACCOUNT_NOT_BOUND", "签署员工未绑定登录账号，无法发起电子合同签署流程");
+        }
+        return signerUserId;
     }
 
     private HrContractSignature loadSignature(Long id) {
@@ -217,7 +200,8 @@ public class HrContractSignatureServiceImpl implements IHrContractSignatureServi
             throw new HrBusinessException("INVALID_PARAMETER", "签署记录 ID 不能为空");
         }
         HrContractSignature signature = contractSignatureMapper.selectById(id);
-        if (signature == null || Integer.valueOf(1).equals(signature.getDeleted())) {
+        if (signature == null || Integer.valueOf(1).equals(signature.getDeleted())
+                || !Objects.equals(signature.getTenantId(), currentTenantId())) {
             throw new HrBusinessException("CONTRACT_SIGNATURE_NOT_FOUND", "签署记录不存在：" + id);
         }
         return signature;
@@ -254,7 +238,8 @@ public class HrContractSignatureServiceImpl implements IHrContractSignatureServi
         return StringUtils.hasText(UserContext.getUserName()) ? UserContext.getUserName() : "system";
     }
 
-    private void publishContractSignatureSubmittedEvent(HrContractSignature signature, HrContractSignatureSubmittedEvent event) {
+    private void publishContractSignatureSubmittedEvent(HrContractSignature signature,
+                                                        HrContractSignatureSubmittedEvent event) {
         try {
             BusinessEventEnvelope envelope = BusinessEventEnvelope.builder()
                     .eventType("HR_CONTRACT_SIGNATURE_SUBMITTED")

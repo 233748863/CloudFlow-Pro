@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrDisputeEvidenceMapper">
+
+    <select id="selectByDispute" resultType="com.cloudflow.hr.domain.entity.HrDisputeEvidence">
+        SELECT id, tenant_id, dispute_id, evidence_type, file_id, file_name,
+               uploaded_by, uploaded_at, remark, create_time, update_time, create_by, update_by, deleted
+        FROM hr_dispute_evidence
+        WHERE tenant_id = #{tenantId}
+          AND dispute_id = #{disputeId}
+          AND deleted = 0
+        ORDER BY create_time DESC, id DESC
+    </select>
+
+    <select id="selectByDisputeAndFile" resultType="com.cloudflow.hr.domain.entity.HrDisputeEvidence">
+        SELECT id, tenant_id, dispute_id, evidence_type, file_id, file_name,
+               uploaded_by, uploaded_at, remark, create_time, update_time, create_by, update_by, deleted
+        FROM hr_dispute_evidence
+        WHERE tenant_id = #{tenantId}
+          AND dispute_id = #{disputeId}
+          AND file_id = #{fileId}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+</mapper>

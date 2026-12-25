@@ -1,8 +1,42 @@
 package com.cloudflow.hr.domain.entity;
 
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
-import com.cloudflow.hr.domain.dto.HrCompComponentPayload;
+import com.baomidou.mybatisplus.annotation.Version;
+import java.io.Serializable;
+import java.time.LocalDateTime;
+import lombok.Data;
 
+@Data
 @TableName("hr_comp_component")
-public class HrCompComponent extends HrCompComponentPayload {
+public class HrCompComponent implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    @TableId(type = IdType.AUTO)
+    private Long id;
+
+    private Long tenantId;
+
+    private String componentCode;
+
+    private String componentName;
+
+    private String componentType;
+
+    private String category;
+
+    private Integer taxable;
+
+    private Integer sortOrder;
+
+    private Integer status;
+
+    private LocalDateTime createTime;
+
+    @Version
+    private Integer version;
+
+    private LocalDateTime updateTime;
 }

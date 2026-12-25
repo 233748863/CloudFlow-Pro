@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrGrievanceRecordMapper">
+
+    <select id="selectByGrievance" resultType="com.cloudflow.hr.domain.entity.HrGrievanceRecord">
+        SELECT record_id, tenant_id, grievance_id, record_type, operator_id, operator_name,
+               operator_role, content, attachment_url, visible_to_employee_flag, create_by, create_time
+        FROM hr_grievance_record
+        WHERE tenant_id = #{tenantId}
+          AND grievance_id = #{grievanceId}
+        <if test="mine">
+          AND visible_to_employee_flag = 1
+        </if>
+        ORDER BY record_id ASC
+    </select>
+
+    <select id="countReminderRecord" resultType="long">
+        SELECT COUNT(1)
+        FROM hr_grievance_record
+        WHERE tenant_id = #{tenantId}
+          AND grievance_id = #{grievanceId}
+          AND record_type = 'COMMENT'
+          AND content = #{content}
+    </select>
+
+</mapper>

@@ -7,6 +7,7 @@ import com.cloudflow.hr.domain.entity.HrPayrollCorrection;
 import com.cloudflow.hr.domain.entity.HrPayrollPeriod;
 import com.cloudflow.hr.domain.entity.HrSalarySlip;
 import com.cloudflow.hr.domain.entity.HrOvertimeRequest;
+import com.cloudflow.hr.domain.vo.compensation.HrPayrollCorrectionVO;
 import com.cloudflow.common.workflow.callback.domain.ApprovalResultDTO;
 import com.cloudflow.common.log.annotation.SysLog;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -259,5 +260,27 @@ public class HrPayrollCorrectionService {
         if (original == null || !Objects.equals(original.getTenantId(), tenantId())) throw new HrBusinessException("SLIP_NOT_FOUND", "原工资单不存在");
         support.assertEmployeeScope(original.getEmployeeId());
         return row;
+    }
+
+    public List<HrPayrollCorrectionVO> listVOs() {
+        return list().stream().map(this::toCorrectionVO).toList();
+    }
+
+    private HrPayrollCorrectionVO toCorrectionVO(HrPayrollCorrection entity) {
+        HrPayrollCorrectionVO vo = new HrPayrollCorrectionVO();
+        vo.setCorrectionId(entity.getCorrectionId());
+        vo.setOriginalSlipId(entity.getOriginalSlipId());
+        vo.setCorrectionSlipId(entity.getCorrectionSlipId());
+        vo.setCorrectedBy(entity.getCorrectedBy());
+        vo.setCorrectionTime(entity.getCorrectionTime());
+        vo.setReason(entity.getReason());
+        vo.setDiffAmount(entity.getDiffAmount());
+        vo.setStatus(entity.getStatus());
+        vo.setInstanceId(entity.getInstanceId());
+        vo.setCreateBy(entity.getCreateBy());
+        vo.setCreateTime(entity.getCreateTime());
+        vo.setUpdateBy(entity.getUpdateBy());
+        vo.setUpdateTime(entity.getUpdateTime());
+        return vo;
     }
 }

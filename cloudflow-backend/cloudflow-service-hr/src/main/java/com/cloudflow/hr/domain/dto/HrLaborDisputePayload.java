@@ -1,10 +1,5 @@
 package com.cloudflow.hr.domain.dto;
 
-import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableField;
-import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableName;
-import com.baomidou.mybatisplus.annotation.Version;
 import com.cloudflow.common.encrypt.annotation.EncryptField;
 import lombok.Data;
 
@@ -13,10 +8,8 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Data
-@TableName("hr_labor_dispute")
 public class HrLaborDisputePayload {
 
-    @TableId(type = IdType.AUTO)
     private Long id;
 
     private Long tenantId;
@@ -34,13 +27,11 @@ public class HrLaborDisputePayload {
     private String processInstanceId;
     private LocalDate openedAt;
     private LocalDate closedAt;
-    @TableField("close_reason")
     private String remark;
     private LocalDateTime createTime;
     private LocalDateTime updateTime;
     private String createBy;
     private String updateBy;
     private Integer deleted;
-    @Version
     private Integer version;
 }

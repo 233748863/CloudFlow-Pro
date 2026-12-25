@@ -1,9 +1,27 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.hr.mapper.HrTaxSlabDetailMapper">
+
+    <sql id="Base_Column_List">
+        slab_detail_id, tenant_id, slab_id, level_no, from_amount, to_amount,
+        tax_rate, quick_deduction, deleted, version, create_by, create_time,
+        update_by, update_time
+    </sql>
+
     <!-- Current configuration is replaced atomically; historical wages retain their own tax snapshots. -->
     <delete id="deleteForReplacement">
         DELETE FROM hr_tax_slab_detail
         WHERE tenant_id = #{tenantId} AND slab_id = #{slabId}
     </delete>
+
+    <select id="selectDetailList" resultType="com.cloudflow.hr.domain.entity.HrTaxSlabDetail">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_tax_slab_detail
+        WHERE tenant_id = #{tenantId} AND deleted = 0
+        <if test="slabId != null">
+            AND slab_id = #{slabId}
+        </if>
+        ORDER BY slab_id ASC, level_no ASC
+    </select>
+
 </mapper>

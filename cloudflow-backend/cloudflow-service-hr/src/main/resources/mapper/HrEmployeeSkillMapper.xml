@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrEmployeeSkillMapper">
+
+    <sql id="Base_Column_List">
+        employee_skill_id, tenant_id, employee_id, skill_id, current_level, assessed_by,
+        assess_time, evidence_type, evidence_biz_id, evidence_key, evidence_snapshot, assessment_status,
+        current_flag, current_skill_id, expire_date, remark, version, create_by,
+        create_time, update_by, update_time
+    </sql>
+
+    <select id="selectScopedById" resultType="com.cloudflow.hr.domain.entity.HrEmployeeSkill">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_employee_skill
+        WHERE tenant_id = #{tenantId} AND employee_skill_id = #{id}
+    </select>
+
+    <select id="selectCurrentByEmployeesAndSkills" resultType="com.cloudflow.hr.domain.entity.HrEmployeeSkill">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_employee_skill
+        WHERE tenant_id = #{tenantId}
+          AND employee_id IN
+          <foreach collection="employeeIds" item="empId" open="(" separator="," close=")">#{empId}</foreach>
+          AND skill_id IN
+          <foreach collection="skillIds" item="sId" open="(" separator="," close=")">#{sId}</foreach>
+          AND current_flag = 1
+    </select>
+
+    <select id="selectCurrentByEmployeeAndSkill" resultType="com.cloudflow.hr.domain.entity.HrEmployeeSkill">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_employee_skill
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND skill_id = #{skillId}
+          AND current_flag = 1
+        LIMIT 1
+    </select>
+
+    <select id="selectByEvidenceSource" resultType="com.cloudflow.hr.domain.entity.HrEmployeeSkill">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_employee_skill
+        WHERE tenant_id = #{tenantId}
+          AND evidence_type = #{evidenceType}
+          AND evidence_biz_id = #{evidenceBizId}
+        ORDER BY employee_skill_id ASC
+    </select>
+
+</mapper>

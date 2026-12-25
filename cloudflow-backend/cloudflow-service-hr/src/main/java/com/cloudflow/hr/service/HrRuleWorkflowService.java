@@ -45,7 +45,8 @@ public class HrRuleWorkflowService {
     private final ObjectMapper objectMapper;
     private final RuntimeSysConfigService settings;
     private final WorkflowServiceClient client;
-    private final HrTypedCrudService crudService;
+    private final com.cloudflow.hr.mapper.HrWorkflowBindingMapper workflowBindingMapper;
+    private final com.cloudflow.hr.mapper.HrTimeRequestMapper timeRequestMapper;
     private final HrRuleSupport support;
     private final HrHSupport helper;
     private final HrHMapper hMapper;
@@ -169,7 +170,11 @@ public class HrRuleWorkflowService {
                     if (offerMapper.updateById(offer) != 1) throw HrHException.conflict("VERSION_CONFLICT", "录用审批绑定时记录变化");
                 }
                 else if (hCorrection(request.getBusinessType(), request.getBusinessId())) bindCorrection(request.getBusinessId(), instanceId);
-                else crudService.updateProperties(target.entity(), request.getBusinessId(), Map.of(target.instanceField(), instanceId));
+                else if ("HR_TIME_REQUEST".equals(request.getBusinessType())) {
+                    workflowBindingMapper.bindTimeRequestInstance(tenantId(), request.getBusinessId(), null, instanceId, LocalDateTime.now());
+                } else if ("HR_PAYROLL_CORRECTION".equals(request.getBusinessType())) {
+                    workflowBindingMapper.bindPayrollCorrectionInstance(tenantId(), request.getBusinessId(), null, instanceId, LocalDateTime.now());
+                }
                 support.audit(request.getBusinessType(), request.getBusinessId(), "WORKFLOW_STARTED", Map.of("instanceId", instanceId));
                 return "CANCELLED".equals(latest.get("status"));
             });
@@ -252,7 +257,33 @@ public class HrRuleWorkflowService {
             if (correction == null || !Objects.equals(correction.getTenantId(), tenantId()) || flag(correction.getDeleted())) throw HrHException.conflict("CORRECTION_NOT_FOUND", "关联补正不存在");
             Map<String, Object> result = new LinkedHashMap<>(); result.put("status", correction.getStatus()); result.put("instanceId", correction.getInstanceId()); return result;
         }
-        if (!hType(type)) return crudService.get(target(type).entity(), id);
+        if (!hType(type)) {
+            if ("HR_TIME_REQUEST".equals(type)) {
+                HrTimeRequest tr = timeRequestMapper.selectById(id);
+                if (tr == null || !Objects.equals(tr.getTenantId(), tenantId()) || flag(tr.getDeleted())) return Map.of();
+                Map<String, Object> result = new LinkedHashMap<>();
+                result.put("status", tr.getStatus());
+                result.put("processInstanceId", tr.getProcessInstanceId());
+                return result;
+            }
+            if ("HR_PAYROLL_CORRECTION".equals(type)) {
+                HrPayrollCorrection correction = correctionMapper.selectById(id);
+                if (correction == null || !Objects.equals(correction.getTenantId(), tenantId()) || flag(correction.getDeleted())) return Map.of();
+                Map<String, Object> result = new LinkedHashMap<>();
+                result.put("status", correction.getStatus());
+                result.put("instanceId", correction.getInstanceId());
+                return result;
+            }
+            if ("OFFER".equals(type)) {
+                com.cloudflow.hr.domain.entity.HrOffer offer = offerMapper.selectById(id);
+                if (offer == null || !Objects.equals(offer.getTenantId(), tenantId()) || flag(offer.getDeleted())) return Map.of();
+                Map<String, Object> result = new LinkedHashMap<>();
+                result.put("status", offer.getStatus());
+                result.put("processInstanceId", offer.getProcessInstanceId());
+                return result;
+            }
+            return Map.of();
+        }
         HBinding binding = hBinding(type, id, false);
         Map<String, Object> result = new LinkedHashMap<>(); result.put("status", binding.status()); result.put("instanceId", binding.instanceId()); return result;
     }

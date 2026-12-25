@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrPerformanceResultMapper">
+
+    <sql id="Base_Column_List">
+        id, tenant_id, objective_id, assignment_id, employee_id, score,
+        grade, summary, status, version, create_time, update_time
+    </sql>
+
+    <select id="selectScopedById" resultType="com.cloudflow.hr.domain.entity.HrPerformanceResult">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_performance_result
+        WHERE tenant_id = #{tenantId} AND id = #{id}
+    </select>
+
+    <select id="selectByGoalAndEmployee" resultType="com.cloudflow.hr.domain.entity.HrPerformanceResult">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_performance_result
+        WHERE tenant_id = #{tenantId}
+          AND objective_id = #{objectiveId}
+          AND assignment_id = #{assignmentId}
+          AND employee_id = #{employeeId}
+    </select>
+
+    <select id="selectLatestByObjectiveAndEmployee" resultType="com.cloudflow.hr.domain.entity.HrPerformanceResult">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_performance_result
+        WHERE tenant_id = #{tenantId}
+          AND objective_id = #{objectiveId}
+          AND employee_id = #{employeeId}
+        ORDER BY id DESC
+        LIMIT 1
+    </select>
+
+</mapper>

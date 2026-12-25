@@ -6,4 +6,13 @@
         WHERE tenant_id = #{tenantId} AND item_id = #{identifier}
         FOR UPDATE
     </select>
+    <select id="selectPostedBySource" resultType="com.cloudflow.hr.domain.entity.HrFinalSettlementItem">
+        SELECT *
+        FROM hr_final_settlement_item
+        WHERE tenant_id = #{tenantId}
+          AND source_biz_type = #{sourceBizType}
+          AND source_biz_id = #{sourceBizId}
+          AND source_posted_flag = 1
+        ORDER BY item_id ASC
+    </select>
 </mapper>

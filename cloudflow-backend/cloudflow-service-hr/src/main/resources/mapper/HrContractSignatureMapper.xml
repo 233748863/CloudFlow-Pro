@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrContractSignatureMapper">
+
+    <sql id="Base_Column_List">
+        id, tenant_id, contract_id, signer_type, signer_id, sign_method,
+        sign_status, sign_time, ip_address, signature_file_id, process_instance_id,
+        expire_time, remark, create_time, update_time, create_by, update_by, deleted
+    </sql>
+
+    <select id="selectBySigner" resultType="com.cloudflow.hr.domain.entity.HrContractSignature">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_contract_signature
+        WHERE tenant_id = #{tenantId}
+          AND signer_id = #{signerId}
+          AND deleted = 0
+        ORDER BY update_time DESC, id DESC
+    </select>
+
+    <select id="selectByContractIds" resultType="com.cloudflow.hr.domain.entity.HrContractSignature">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_contract_signature
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND contract_id IN
+          <foreach collection="contractIds" item="contractId" open="(" separator="," close=")">
+              #{contractId}
+          </foreach>
+        ORDER BY update_time DESC, id DESC
+    </select>
+
+    <update id="markCancelled">
+        UPDATE hr_contract_signature
+        SET sign_status = 'CANCELLED',
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND id = #{id}
+          AND deleted = 0
+    </update>
+
+    <update id="markSigned">
+        UPDATE hr_contract_signature
+        SET sign_status = 'SIGNED',
+            sign_time = #{signTime},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND id = #{id}
+          AND deleted = 0
+    </update>
+
+    <update id="bindProcessInstanceIfEmpty">
+        UPDATE hr_contract_signature
+        SET process_instance_id = #{processInstanceId},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND id = #{id}
+          AND (process_instance_id IS NULL OR process_instance_id = '')
+    </update>
+
+</mapper>

@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import org.apache.ibatis.annotations.Param;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 public interface HrPerformanceObjectiveMapper extends BaseMapper<HrPerformanceObjective> {
 
@@ -13,4 +14,7 @@ public interface HrPerformanceObjectiveMapper extends BaseMapper<HrPerformanceOb
                            @Param("id") Long id,
                            @Param("metricConfig") JsonNode metricConfig,
                            @Param("updateTime") LocalDateTime updateTime);
+
+    List<HrPerformanceObjective> selectByCycleOrderAsc(@Param("tenantId") Long tenantId,
+                                                       @Param("cycleId") Long cycleId);
 }

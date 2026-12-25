@@ -237,12 +237,11 @@ public class HrSettlementReversalSourceService {
         trainingSource.verifyCollectionsLocked(recovery);
         BigDecimal restored = HrAdvanceAmounts.nonnegative(money(facts.path("collectedAmount")));
         if (!apply) return;
-        if (training.update(null, new LambdaUpdateWrapper<HrTrainingRecovery>().eq(HrTrainingRecovery::getTenantId, tenantId())
-                .eq(HrTrainingRecovery::getRecoveryId, recovery.getRecoveryId()).eq(HrTrainingRecovery::getEmployeeId, recovery.getEmployeeId())
-                .eq(HrTrainingRecovery::getSettlementId, source.original().getSettlementId()).eq(HrTrainingRecovery::getStatus, "CLEARED")
-                .eq(HrTrainingRecovery::getVersion, recovery.getVersion()).set(HrTrainingRecovery::getCollectedAmount, restored)
-                .set(HrTrainingRecovery::getStatus, "CONFIRMED").set(HrTrainingRecovery::getSettlementId, null)
-                .set(HrTrainingRecovery::getUpdateBy, HrRuleSupport.userName()).set(HrTrainingRecovery::getUpdateTime, HrHSupport.now()).setSql("version = version + 1")) != 1) throw changed();
+        if (training.revertClearedForSettlement(tenantId(), recovery.getRecoveryId(), recovery.getEmployeeId(),
+                source.original().getSettlementId(), recovery.getVersion(), restored,
+                HrRuleSupport.userName(), HrHSupport.now()) != 1) {
+            throw changed();
+        }
         support.audit("HR_SETTLEMENT", reverse.getSettlementId(), "TRAINING_RETURNED", Map.of("originalSettlementId", source.original().getSettlementId(),
                 "recoveryId", recovery.getRecoveryId(), "amount", item.getAmount().toPlainString(), "collected", restored.toPlainString()));
     }

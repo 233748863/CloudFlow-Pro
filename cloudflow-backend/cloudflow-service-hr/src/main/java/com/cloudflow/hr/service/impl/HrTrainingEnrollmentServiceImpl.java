@@ -1,6 +1,5 @@
 package com.cloudflow.hr.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
@@ -82,12 +81,7 @@ public class HrTrainingEnrollmentServiceImpl implements IHrTrainingEnrollmentSer
             throw new HrBusinessException("SESSION_FULL",
                     "培训班次已报满，capacity=" + capacity);
         }
-        QueryWrapper<HrTrainingEnrollment> dup = new QueryWrapper<>();
-        dup.eq("tenant_id", tenantId)
-                .eq("session_id", sessionId)
-                .eq("employee_id", employeeId)
-                .eq("deleted", 0);
-        if (enrollmentMapper.selectCount(dup) > 0) {
+        if (enrollmentMapper.countActiveBySessionAndEmployee(tenantId, sessionId, employeeId) > 0) {
             throw new HrBusinessException("DUPLICATE_ENROLLMENT", "已报名该班次，请勿重复提交");
         }
 

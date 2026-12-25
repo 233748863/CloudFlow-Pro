@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrTaxDeductionMapper">
+
+    <resultMap id="BaseResultMap" type="com.cloudflow.hr.domain.entity.HrTaxDeduction">
+        <id column="id" property="id"/>
+        <result column="tenant_id" property="tenantId"/>
+        <result column="employee_id" property="employeeId"/>
+        <result column="deduction_type" property="deductionType"/>
+        <result column="amount" property="amountText"/>
+        <result column="start_date" property="startDate"/>
+        <result column="end_date" property="endDate"/>
+        <result column="status" property="status"/>
+        <result column="declare_status" property="declareStatus"/>
+        <result column="proof_file_url" property="proofFileUrl"/>
+        <result column="verify_by" property="verifyBy"/>
+        <result column="verify_time" property="verifyTime"/>
+        <result column="reject_reason" property="rejectReason"/>
+        <result column="remark" property="remark"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="create_by" property="createBy"/>
+        <result column="update_by" property="updateBy"/>
+        <result column="deleted" property="deleted"/>
+        <result column="version" property="version"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, tenant_id, employee_id, deduction_type, amount, start_date,
+        end_date, status, declare_status, proof_file_url, verify_by, verify_time,
+        reject_reason, remark, create_time, update_time, create_by, update_by,
+        deleted, version
+    </sql>
+
+    <select id="selectTaxDeductionList" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_tax_deduction
+        WHERE tenant_id = #{tenantId} AND deleted = 0
+        <if test="employeeId != null">
+            AND employee_id = #{employeeId}
+        </if>
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+        ORDER BY update_time DESC, id DESC
+    </select>
+
+    <select id="selectActiveApplicable" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_tax_deduction
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND deleted = 0
+          AND status = 'ACTIVE'
+          AND start_date &lt;= #{monthEnd}
+          AND (end_date IS NULL OR end_date &gt;= #{monthStart})
+          AND declare_status IN
+          <foreach collection="declareStatuses" item="ds" open="(" separator="," close=")">#{ds}</foreach>
+    </select>
+
+</mapper>

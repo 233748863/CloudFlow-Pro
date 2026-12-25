@@ -2,6 +2,7 @@ package com.cloudflow.hr.controller;
 
 import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.security.annotation.Inner;
+import com.cloudflow.hr.domain.vo.HrApprovalJobLevelVO;
 import com.cloudflow.hr.domain.vo.HrDeptSummaryVO;
 import com.cloudflow.hr.domain.vo.HrEmployeeSummaryVO;
 import com.cloudflow.hr.service.IHrIntegrationQueryService;
@@ -15,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * HR 供 CRM / OA 等微服务内部查询员工和部门的接口。
+ * HR 供 CRM / OA / Workflow 等微服务内部查询员工和部门的接口。
  * 仅允许经过网关的内部调用（X-Inner-Call + 来源服务白名单）。
  */
 @RestController
@@ -30,7 +31,7 @@ public class HrInnerController {
 
     @Inner(allowedServices = {"cloudflow-service-workflow"})
     @GetMapping("/employees/approval-job-levels")
-    public R<List<java.util.Map<String, Object>>> listApprovalJobLevels(@RequestParam("userIds") List<Long> userIds) {
+    public R<List<HrApprovalJobLevelVO>> listApprovalJobLevels(@RequestParam("userIds") List<Long> userIds) {
         return R.ok(hrIntegrationQueryService.listApprovalJobLevels(userIds));
     }
 

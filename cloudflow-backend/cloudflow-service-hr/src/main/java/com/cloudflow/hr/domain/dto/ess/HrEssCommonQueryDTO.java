@@ -37,6 +37,9 @@ public class HrEssCommonQueryDTO extends PageQuery {
     @Schema(description = "家属关系")
     private String relation;
 
+    @Schema(description = "证明类型")
+    private String certificateType;
+
     @Schema(description = "关键字 模糊匹配")
     private String keyword;
 }

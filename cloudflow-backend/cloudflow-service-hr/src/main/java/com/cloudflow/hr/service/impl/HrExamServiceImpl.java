@@ -1,28 +1,27 @@
 package com.cloudflow.hr.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
-import com.cloudflow.common.core.context.UserContext;
-import com.cloudflow.common.tenant.TenantContext;
+import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.hr.domain.dto.HrExamPaperPayload;
 import com.cloudflow.hr.domain.dto.training.HrExamAnswerDTO;
 import com.cloudflow.hr.domain.entity.HrExamAttempt;
 import com.cloudflow.hr.domain.entity.HrExamPaper;
 import com.cloudflow.hr.domain.entity.HrExamQuestionBank;
 import com.cloudflow.hr.domain.vo.training.HrExamAttemptSubmitVO;
-import com.cloudflow.hr.exception.HrBusinessException;
 import com.cloudflow.hr.event.HrSkillEvidenceChangedEvent;
+import com.cloudflow.hr.exception.HrBusinessException;
 import com.cloudflow.hr.mapper.HrExamAttemptMapper;
 import com.cloudflow.hr.mapper.HrExamPaperMapper;
 import com.cloudflow.hr.mapper.HrExamQuestionBankMapper;
+import com.cloudflow.hr.service.HrDomainGuardService;
 import com.cloudflow.hr.service.HrEssSupport;
+import com.cloudflow.hr.service.HrHException;
 import com.cloudflow.hr.service.IHrExamService;
-import com.cloudflow.hr.service.HrTypedCrudService;
-import com.cloudflow.common.audit.annotation.Audit;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
+import org.springframework.beans.BeanUtils;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
@@ -47,10 +46,11 @@ public class HrExamServiceImpl implements IHrExamService {
     private final HrExamQuestionBankMapper questionBankMapper;
     private final HrExamAttemptMapper attemptMapper;
     private final HrEssSupport essSupport;
-    private final HrTypedCrudService crudService;
+    private final HrDomainGuardService guardService;
     private final ApplicationEventPublisher applicationEvents;
 
     @Override
+    @Audit(name = "保存HR考试试卷", providedSnapshots = true)
     @Transactional(rollbackFor = Exception.class)
     public Long savePaper(HrExamPaperPayload payload) {
         if (payload == null || !StringUtils.hasText(payload.getPaperName())) {
@@ -66,11 +66,37 @@ public class HrExamServiceImpl implements IHrExamService {
         if (!StringUtils.hasText(payload.getStatus())) {
             payload.setStatus("PUBLISHED");
         }
+        long tenantId = guardService.currentTenantId();
+        String operator = guardService.currentUserName();
+        LocalDateTime now = LocalDateTime.now();
         if (payload.getId() == null) {
-            return crudService.create(HrExamPaper.class, payload);
+            HrExamPaper entity = new HrExamPaper();
+            applyPaperPayload(entity, payload);
+            entity.setTenantId(tenantId);
+            entity.setDeleted(0);
+            entity.setCreateBy(operator);
+            entity.setUpdateBy(operator);
+            entity.setCreateTime(now);
+            entity.setUpdateTime(now);
+            paperMapper.insert(entity);
+            guardService.writeAuditLog("hr_exam_paper", entity.getId(), "CREATE", null, entity);
+            return entity.getId();
         }
-        crudService.update(HrExamPaper.class, payload.getId(), payload);
-        return payload.getId();
+        HrExamPaper existing = paperMapper.selectById(payload.getId());
+        if (existing == null || Integer.valueOf(1).equals(existing.getDeleted())
+                || !Objects.equals(existing.getTenantId(), tenantId)) {
+            throw new HrBusinessException("PAPER_NOT_FOUND", "试卷不存在：" + payload.getId());
+        }
+        HrExamPaper snapshot = new HrExamPaper();
+        BeanUtils.copyProperties(existing, snapshot);
+        applyPaperPayload(existing, payload);
+        existing.setUpdateBy(operator);
+        existing.setUpdateTime(now);
+        if (paperMapper.updateById(existing) != 1) {
+            throw HrHException.conflict("UPDATE_CONFLICT", "考试试卷已变更，请刷新后重试");
+        }
+        guardService.writeAuditLog("hr_exam_paper", existing.getId(), "UPDATE", snapshot, existing);
+        return existing.getId();
     }
 
     @Override
@@ -80,11 +106,13 @@ public class HrExamServiceImpl implements IHrExamService {
             throw new HrBusinessException("INVALID_PARAMETER", "paperId 不能为空");
         }
         HrExamPaper paper = paperMapper.selectById(paperId);
-        if (paper == null || !"PUBLISHED".equalsIgnoreCase(paper.getStatus())) {
+        if (paper == null || Integer.valueOf(1).equals(paper.getDeleted())
+                || !Objects.equals(paper.getTenantId(), guardService.currentTenantId())
+                || !"PUBLISHED".equalsIgnoreCase(paper.getStatus())) {
             throw new HrBusinessException("PAPER_NOT_AVAILABLE", "试卷不可用：" + paperId);
         }
         Long employeeId = essSupport.currentEmployeeId();
-        Long tenantId = currentTenantId();
+        long tenantId = guardService.currentTenantId();
 
         HrExamAttempt attempt = new HrExamAttempt();
         attempt.setTenantId(tenantId);
@@ -121,7 +149,7 @@ public class HrExamServiceImpl implements IHrExamService {
 
         UpdateWrapper<HrExamAttempt> wrapper = new UpdateWrapper<>();
         wrapper.eq("id", attemptId)
-                .eq("tenant_id", currentTenantId())
+                .eq("tenant_id", guardService.currentTenantId())
                 .set("submit_time", LocalDateTime.now())
                 .set("score", result.totalScore())
                 .set("pass_flag", passFlag)
@@ -129,7 +157,7 @@ public class HrExamServiceImpl implements IHrExamService {
                 .set("update_time", LocalDateTime.now());
         attempt.setAnswers(result.gradedAnswers());
         attemptMapper.update(attempt, wrapper);
-        applicationEvents.publishEvent(new HrSkillEvidenceChangedEvent(currentTenantId(), "EXAM", attemptId));
+        applicationEvents.publishEvent(new HrSkillEvidenceChangedEvent(guardService.currentTenantId(), "EXAM", attemptId));
 
         return new HrExamAttemptSubmitVO(attemptId, finalStatus, result.totalScore(), passFlag, result.hasSubjective());
     }
@@ -143,26 +171,35 @@ public class HrExamServiceImpl implements IHrExamService {
         }
         UpdateWrapper<HrExamAttempt> wrapper = new UpdateWrapper<>();
         wrapper.eq("id", attemptId)
-                .eq("tenant_id", currentTenantId())
+                .eq("tenant_id", guardService.currentTenantId())
                 .set("score", score)
                 .set("pass_flag", passFlag)
                 .set("status", "GRADED")
                 .set("update_time", LocalDateTime.now());
         attemptMapper.update(null, wrapper);
-        applicationEvents.publishEvent(new HrSkillEvidenceChangedEvent(currentTenantId(), "EXAM", attemptId));
+        applicationEvents.publishEvent(new HrSkillEvidenceChangedEvent(guardService.currentTenantId(), "EXAM", attemptId));
         log.info("考试批改完成，attemptId: {}, score: {}, passFlag: {}", attemptId, score, passFlag);
+    }
+
+    private void applyPaperPayload(HrExamPaper entity, HrExamPaperPayload payload) {
+        if (payload.getCourseId() != null) entity.setCourseId(payload.getCourseId());
+        if (payload.getPaperName() != null) entity.setPaperName(payload.getPaperName());
+        if (payload.getTotalScore() != null) entity.setTotalScore(payload.getTotalScore());
+        if (payload.getPassScore() != null) entity.setPassScore(payload.getPassScore());
+        if (payload.getDurationMinutes() != null) entity.setDurationMinutes(payload.getDurationMinutes());
+        if (payload.getQuestionCount() != null) entity.setQuestionCount(payload.getQuestionCount());
+        if (payload.getQuestionIds() != null) entity.setQuestionIds(payload.getQuestionIds());
+        if (payload.getGenerateMode() != null) entity.setGenerateMode(payload.getGenerateMode());
+        if (payload.getConfig() != null) entity.setConfig(payload.getConfig());
+        if (payload.getStatus() != null) entity.setStatus(payload.getStatus());
     }
 
     private List<Long> pickRandomQuestionIds(HrExamPaperPayload payload) {
         Map<String, Object> config = payload.getConfig() == null ? Map.of() : payload.getConfig();
         Integer requestedCount = toInteger(config.get("count"));
         Long categoryId = toLong(config.get("categoryId"));
-        QueryWrapper<HrExamQuestionBank> wrapper = new QueryWrapper<>();
-        wrapper.eq("tenant_id", currentTenantId()).eq("deleted", 0).eq("status", "ACTIVE");
-        if (categoryId != null) {
-            wrapper.eq("category_id", categoryId);
-        }
-        List<HrExamQuestionBank> all = questionBankMapper.selectList(wrapper);
+        List<HrExamQuestionBank> all = new ArrayList<>(
+                questionBankMapper.selectActiveByCategory(guardService.currentTenantId(), categoryId));
         Collections.shuffle(all);
         int limit = requestedCount == null ? Math.min(all.size(), 20) : Math.min(requestedCount, all.size());
         List<Long> ids = new ArrayList<>(limit);
@@ -235,10 +272,8 @@ public class HrExamServiceImpl implements IHrExamService {
         if (ids.isEmpty()) {
             return Map.of();
         }
-        QueryWrapper<HrExamQuestionBank> wrapper = new QueryWrapper<>();
-        wrapper.in("id", ids);
         Map<Long, HrExamQuestionBank> result = new HashMap<>(ids.size() * 2);
-        for (HrExamQuestionBank q : questionBankMapper.selectList(wrapper)) {
+        for (HrExamQuestionBank q : questionBankMapper.selectBatchIds(ids)) {
             result.put(q.getId(), q);
         }
         return result;
@@ -249,7 +284,7 @@ public class HrExamServiceImpl implements IHrExamService {
             throw new HrBusinessException("INVALID_PARAMETER", "attemptId 不能为空");
         }
         HrExamAttempt attempt = attemptMapper.selectById(id);
-        if (attempt == null) {
+        if (attempt == null || !Objects.equals(attempt.getTenantId(), guardService.currentTenantId())) {
             throw new HrBusinessException("ATTEMPT_NOT_FOUND", "考试作答记录不存在：" + id);
         }
         return attempt;
@@ -281,15 +316,6 @@ public class HrExamServiceImpl implements IHrExamService {
         } catch (NumberFormatException ex) {
             return null;
         }
-    }
-
-    private Long currentTenantId() {
-        Long tid = TenantContext.getTenantId();
-        if (tid != null) {
-            return tid;
-        }
-        tid = UserContext.getTenantId();
-        return tid == null ? 100000L : tid;
     }
 
     private record GradeResult(BigDecimal totalScore, boolean hasSubjective, List<Map<String, Object>> gradedAnswers) {

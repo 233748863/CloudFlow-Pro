@@ -73,9 +73,7 @@ public class HrAdvancePayrollService {
         YearMonth payrollMonth = month(slip.getPeriodMonth());
         List<Plan> plans = new ArrayList<>();
         BigDecimal budget = originalNet.max(BigDecimal.ZERO);
-        List<HrEmployeeAdvance> loans = advances.selectList(new LambdaQueryWrapper<HrEmployeeAdvance>()
-                .eq(HrEmployeeAdvance::getTenantId, tenantId()).eq(HrEmployeeAdvance::getEmployeeId, slip.getEmployeeId())
-                .eq(HrEmployeeAdvance::getRepayMode, "SALARY_DEDUCT").in(HrEmployeeAdvance::getStatus, "PAID", "REPAYING"));
+        List<HrEmployeeAdvance> loans = advances.selectSalaryDeductLoans(tenantId(), slip.getEmployeeId());
         for (HrEmployeeAdvance loan : loans) {
             HrAdvanceAmounts.Balance balance = ledger.verifiedBalance(loan);
             YearMonth starts = month(loan.getRepayStartMonth());
@@ -194,12 +192,10 @@ public class HrAdvancePayrollService {
         commissions.reverseSettlementSalaryLocked(slip, originalSettlementId, reversalId, apply);
         if (!apply) { assertEntries(slip, true); return; }
         assertEntries(slip, false);
-        if (salaries.update(null, new LambdaUpdateWrapper<HrSalarySlip>().eq(HrSalarySlip::getTenantId, tenantId())
-                .eq(HrSalarySlip::getId, slip.getId()).eq(HrSalarySlip::getEmployeeId, slip.getEmployeeId())
-                .eq(HrSalarySlip::getVersion, slip.getVersion()).eq(HrSalarySlip::getStatus, "PAID")
-                .eq(HrSalarySlip::getReservedSettlementId, originalSettlementId).set(HrSalarySlip::getStatus, originalState)
-                .set(HrSalarySlip::getReservedSettlementId, null).set(HrSalarySlip::getUpdateBy, userName())
-                .set(HrSalarySlip::getUpdateTime, HrHSupport.now()).setSql("version = version + 1")) != 1) throw conflict("SETTLEMENT_SALARY_RESTORE_CONFLICT", "原工资已变化，未恢复工资或解除结算占位");
+        if (salaries.restoreSettlementSalary(tenantId(), slip.getId(), slip.getEmployeeId(),
+                slip.getVersion(), originalSettlementId, originalState, userName(), HrHSupport.now()) != 1) {
+            throw conflict("SETTLEMENT_SALARY_RESTORE_CONFLICT", "原工资已变化，未恢复工资或解除结算占位");
+        }
         support.audit("SALARY_SLIP", slip.getId(), "SETTLEMENT_PAYROLL_RESTORED", Map.of("originalSettlementId", originalSettlementId,
                 "reversalSettlementId", reversalId, "originalState", originalState, "deductionCount", expected.size()));
     }

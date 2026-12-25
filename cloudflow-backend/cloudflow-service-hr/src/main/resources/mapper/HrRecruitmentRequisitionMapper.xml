@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrRecruitmentRequisitionMapper">
+
+    <resultMap id="RequisitionResultMap" type="com.cloudflow.hr.domain.entity.HrRecruitmentRequisition" autoMapping="true">
+        <id property="id" column="id"/>
+        <result property="salaryMinText" column="salary_min"/>
+        <result property="salaryMaxText" column="salary_max"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, tenant_id, requisition_no, title, dept_id, position_id,
+        headcount, hired_count, salary_min, salary_max, expected_arrival_date, reason,
+        requirements, status, process_instance_id, create_time, update_time, create_by,
+        update_by, deleted, version
+    </sql>
+
+    <select id="selectPageByCondition" resultMap="RequisitionResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_recruitment_requisition
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="query != null">
+            <if test="query.status != null and query.status != ''">
+                AND status = #{query.status}
+            </if>
+            <if test="query.deptId != null">
+                AND dept_id = #{query.deptId}
+            </if>
+            <if test="query.positionId != null">
+                AND position_id = #{query.positionId}
+            </if>
+            <if test="query.keyword != null and query.keyword != ''">
+                AND (title LIKE CONCAT('%', #{query.keyword}, '%')
+                     OR requisition_no LIKE CONCAT('%', #{query.keyword}, '%'))
+            </if>
+        </if>
+        ORDER BY id DESC
+    </select>
+
+    <select id="selectScopedById" resultMap="RequisitionResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_recruitment_requisition
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+    </select>
+
+    <update id="incrementHiredCount">
+        UPDATE hr_recruitment_requisition
+        SET hired_count = IFNULL(hired_count, 0) + 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND id = #{id}
+          AND deleted = 0
+    </update>
+
+</mapper>

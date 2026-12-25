@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrPayrollBatchEmployeeMapper">
+
+    <sql id="Base_Column_List">
+        batch_employee_id, tenant_id, batch_id, employee_id, employee_name, salary_slip_id,
+        calc_status, error_message, gross_total, net_total, create_by, create_time,
+        update_by, update_time
+    </sql>
+
+    <select id="selectScopedById" resultType="com.cloudflow.hr.domain.entity.HrPayrollBatchEmployee">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_payroll_batch_employee
+        WHERE tenant_id = #{tenantId} AND batch_employee_id = #{id}
+    </select>
+
+</mapper>

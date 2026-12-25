@@ -66,9 +66,7 @@ public class HrAppraisalInvitations {
     }
 
     private HrPerfEvaluator owned(Long invitationId, Long employeeId) {
-        HrPerfEvaluator invitation = invitations.selectOne(new LambdaQueryWrapper<HrPerfEvaluator>()
-                .eq(HrPerfEvaluator::getId, invitationId).eq(HrPerfEvaluator::getTenantId, tenantId())
-                .eq(HrPerfEvaluator::getEvaluatorId, employeeId).eq(HrPerfEvaluator::getDeleted, 0));
+        HrPerfEvaluator invitation = invitations.selectOwnedInvitation(tenantId(), invitationId, employeeId);
         if (invitation == null) throw forbidden();
         if ("CUSTOMER".equals(invitation.getEvaluatorSource())) throw invalid(HrAppraisalRules.CUSTOMER_DISABLED);
         return invitation;

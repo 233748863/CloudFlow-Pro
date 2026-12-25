@@ -47,9 +47,7 @@ public class HrSettlementAdvanceSource {
             issues.add(new Issue("SALARY", issue.salarySlipId(), issue.code(), issue.message()));
         }
         Map<Long, Map<Long, Deduction>> deductions = payrollDeductions(wages, issues);
-        List<HrEmployeeAdvance> rows = advances.selectList(new LambdaQueryWrapper<HrEmployeeAdvance>()
-                .eq(HrEmployeeAdvance::getTenantId, HrRuleSupport.tenantId()).eq(HrEmployeeAdvance::getEmployeeId, employeeId)
-                .orderByAsc(HrEmployeeAdvance::getPaidTime).orderByAsc(HrEmployeeAdvance::getAdvanceId));
+        List<HrEmployeeAdvance> rows = advances.selectByEmployeeOrderPaidTimeAsc(HrRuleSupport.tenantId(), employeeId);
         Set<Long> inspected = new HashSet<>();
         for (HrEmployeeAdvance advance : rows) {
             Map<Long, Deduction> expected = deductions.getOrDefault(advance.getAdvanceId(), Map.of());

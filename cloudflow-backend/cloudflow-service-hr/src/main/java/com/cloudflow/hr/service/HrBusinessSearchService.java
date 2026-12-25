@@ -17,7 +17,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class HrBusinessSearchService {
     private final HrBusinessSearchMapper mapper;
-    private final HrTypedCrudService employees;
+    private final HrDomainGuardService guardService;
 
     public List<BusinessSearchGroup> search(BusinessSearchQuery query) {
         BusinessSearchAccess.requireContext();
@@ -25,7 +25,7 @@ public class HrBusinessSearchService {
         if (!BusinessSearchAccess.allowed(type)) return List.of(BusinessSearchGroup.forbidden(type));
         Page<BusinessSearchRow> page = new Page<BusinessSearchRow>(1, query.limitPerType() + 1, false)
                 .addOrder(OrderItem.desc("id"));
-        List<BusinessSearchRow> rows = mapper.employees(page, UserContext.getTenantId(), query.pattern(), employees.employeeReadScope()).getRecords();
+        List<BusinessSearchRow> rows = mapper.employees(page, UserContext.getTenantId(), query.pattern(), guardService.employeeReadScope()).getRecords();
         return List.of(BusinessSearchGroup.available(type, rows, query.limitPerType()));
     }
 }

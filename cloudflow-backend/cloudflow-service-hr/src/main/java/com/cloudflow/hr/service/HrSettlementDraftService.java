@@ -92,12 +92,9 @@ public class HrSettlementDraftService {
     public PageResult<HrSettlementView.PolicyOption> policies(Long id, HrSettlementRequests.Query query) {
         HrFinalSettlement record = visible(id, "hr:settlement:edit"); access.operator(record.getEmployeeId(), "hr:settlement:edit"); access.validate(query);
         if (query.getPageNum() == null || query.getPageSize() == null) throw invalid("分页参数不能为空");
-        LambdaQueryWrapper<HrSeveranceRule> filter = new LambdaQueryWrapper<HrSeveranceRule>()
-                .eq(HrSeveranceRule::getTenantId, tenantId()).eq(HrSeveranceRule::getDeleted, 0).eq(HrSeveranceRule::getStatus, "CONFIRMED")
-                .le(HrSeveranceRule::getEffectiveFrom, record.getRelievingDate())
-                .and(dates -> dates.isNull(HrSeveranceRule::getEffectiveTo).or().ge(HrSeveranceRule::getEffectiveTo, record.getRelievingDate()));
-        if (query.getKeyword() != null && !query.getKeyword().isBlank()) filter.and(names -> names.like(HrSeveranceRule::getRuleName, query.getKeyword().trim()).or().like(HrSeveranceRule::getRuleCode, query.getKeyword().trim()));
-        Page<HrSeveranceRule> page = rules.selectPage(new Page<>(query.getPageNum(), query.getPageSize()), filter.orderByDesc(HrSeveranceRule::getRuleId));
+        String keyword = query.getKeyword() != null && !query.getKeyword().isBlank() ? query.getKeyword().trim() : null;
+        Page<HrSeveranceRule> page = rules.selectConfirmedEffectivePage(
+                new Page<>(query.getPageNum(), query.getPageSize()), tenantId(), record.getRelievingDate(), keyword);
         return new PageResult<>(page.getRecords().stream().map(rule -> new HrSettlementView.PolicyOption(rule.getRuleId(), rule.getRuleName() + " · " + rule.getRuleCode())).toList(), page.getTotal(), page.getCurrent(), page.getSize());
     }
 
@@ -106,12 +103,9 @@ public class HrSettlementDraftService {
         if (query.getPageNum() == null || query.getPageSize() == null) throw invalid("分页参数不能为空");
         List<Long> employeeIds = access.scopedEmployees(query, false).stream().filter(id -> !access.owner(id)).toList();
         if (employeeIds.isEmpty()) return new PageResult<>(List.of(), 0L, query.getPageNum(), query.getPageSize());
-        LambdaQueryWrapper<HrLifecycleApplication> filter = new LambdaQueryWrapper<HrLifecycleApplication>()
-                .eq(HrLifecycleApplication::getTenantId, tenantId()).eq(HrLifecycleApplication::getDeleted, 0)
-                .eq(HrLifecycleApplication::getType, "RESIGNATION").in(HrLifecycleApplication::getStatus, APPROVED_EXIT)
-                .in(HrLifecycleApplication::getEmployeeId, employeeIds);
-        if (query.getKeyword() != null && !query.getKeyword().isBlank()) filter.like(HrLifecycleApplication::getApplicationNo, query.getKeyword().trim());
-        Page<HrLifecycleApplication> page = applications.selectPage(new Page<>(query.getPageNum(), query.getPageSize()), filter.orderByDesc(HrLifecycleApplication::getId));
+        String keyword = query.getKeyword() != null && !query.getKeyword().isBlank() ? query.getKeyword().trim() : null;
+        Page<HrLifecycleApplication> page = applications.selectResignationPage(
+                new Page<>(query.getPageNum(), query.getPageSize()), tenantId(), employeeIds, APPROVED_EXIT, keyword, null);
         return new PageResult<>(page.getRecords().stream().map(row -> new HrSettlementView.Option(row.getId(),
                 row.getApplicationNo() + " · " + access.employee(row.getEmployeeId()).getName(), row.getEmployeeId(), row.getEffectiveDate())).toList(), page.getTotal(), page.getCurrent(), page.getSize());
     }

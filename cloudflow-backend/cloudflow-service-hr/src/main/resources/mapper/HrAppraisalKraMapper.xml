@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrAppraisalKraMapper">
+
+    <sql id="Base_Column_List">
+        kra_id, tenant_id, cycle_id, kra_name, weight, sort_no,
+        description, version, create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectScopedById" resultType="com.cloudflow.hr.domain.entity.HrAppraisalKra">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_appraisal_kra
+        WHERE tenant_id = #{tenantId} AND kra_id = #{id}
+    </select>
+
+</mapper>

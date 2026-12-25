@@ -1,6 +1,7 @@
 package com.cloudflow.hr.controller;
 
 import cn.dev33.satoken.stp.StpUtil;
+import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.core.file.FilePreviewBinding;
 import com.cloudflow.common.core.file.FilePreviewReferences;
@@ -10,41 +11,44 @@ import com.cloudflow.common.idempotent.annotation.RepeatSubmit;
 import com.cloudflow.common.log.annotation.SysLog;
 import com.cloudflow.common.security.annotation.Inner;
 import com.cloudflow.common.security.file.FilePreviewAccess;
+import com.cloudflow.hr.domain.entity.HrTimeRequest;
+import com.cloudflow.hr.mapper.HrTimeRequestMapper;
+import com.cloudflow.hr.service.HrAdvanceService;
 import com.cloudflow.hr.service.HrAttendancePhotoService;
+import com.cloudflow.hr.service.HrDisputeEvidenceService;
+import com.cloudflow.hr.service.HrDocumentDownloadService;
 import com.cloudflow.hr.service.HrEssSupport;
+import com.cloudflow.hr.service.HrExitInterviewService;
 import com.cloudflow.hr.service.HrFileStorage;
 import com.cloudflow.hr.service.HrGrievanceService;
-import com.cloudflow.hr.service.HrDisputeEvidenceService;
 import com.cloudflow.hr.service.HrLeaveBusinessService;
-import com.cloudflow.hr.service.HrTypedCrudService;
-import com.cloudflow.hr.service.HrAdvanceService;
-import com.cloudflow.hr.service.HrSettlementFundsService;
-import com.cloudflow.hr.service.HrExitInterviewService;
-import com.cloudflow.hr.service.HrTrainingRecoveryService;
-import com.cloudflow.hr.service.HrSeveranceRuleService;
 import com.cloudflow.hr.service.HrReferralService;
-import com.cloudflow.hr.service.HrDocumentDownloadService;
+import com.cloudflow.hr.service.HrSettlementFundsService;
+import com.cloudflow.hr.service.HrSeveranceRuleService;
+import com.cloudflow.hr.service.HrTrainingRecoveryService;
 import com.cloudflow.hr.service.IHrCertificateService;
-import com.cloudflow.hr.domain.entity.HrTimeRequest;
-import java.util.List;
-import java.util.Objects;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+import java.util.Objects;
+
 @RestController
 @RequestMapping("/inner/hr/file-download")
 @RequiredArgsConstructor
 public class HrFileDownloadController {
+
     private final HrAttendancePhotoService photos;
     private final HrEssSupport employees;
     private final HrGrievanceService grievances;
     private final HrLeaveBusinessService leaves;
     private final HrFileStorage storage;
-    private final HrTypedCrudService records;
+    private final HrTimeRequestMapper timeRequestMapper;
     private final HrAdvanceService advances;
     private final HrSettlementFundsService settlements;
     private final HrExitInterviewService interviews;
@@ -84,10 +88,12 @@ public class HrFileDownloadController {
             case "HR_EXIT_INTERVIEW" -> interviews.download(request.businessId(), request.fileId());
             case "HR_TRAINING_AGREEMENT" -> training.download(request.businessId(), request.fileId());
             case "HR_SEVERANCE_POLICY" -> severance.download(request.businessId(), request.fileId());
-            case "HR_REFERRAL_RESUME_MINE", "HR_REFERRAL_RESUME_MANAGE" -> referrals.download(request.businessId(), "HR_REFERRAL_RESUME_MINE".equals(request.bizType()), request.fileId());
-            case "HR_TAX_PROOF_MINE", "HR_TAX_PROOF_MANAGE" -> documents.taxContent(request.businessId(), request.fileId(), "HR_TAX_PROOF_MINE".equals(request.bizType()));
+            case "HR_REFERRAL_RESUME_MINE", "HR_REFERRAL_RESUME_MANAGE" ->
+                    referrals.download(request.businessId(), "HR_REFERRAL_RESUME_MINE".equals(request.bizType()), request.fileId());
+            case "HR_TAX_PROOF_MINE", "HR_TAX_PROOF_MANAGE" ->
+                    documents.taxContent(request.businessId(), request.fileId(), "HR_TAX_PROOF_MINE".equals(request.bizType()));
             case "HR_TRAINING_CERTIFICATE" -> documents.trainingContent(request.businessId(), request.fileId());
-            case "HR_EMPLOYEE_CERTIFICATE" -> ResponseEntity.ok().contentType(org.springframework.http.MediaType.APPLICATION_PDF)
+            case "HR_EMPLOYEE_CERTIFICATE" -> ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF)
                     .body(certificates.downloadPdf(request.businessId(), request.fileId()).getBytes());
             default -> throw FilePreviewReferences.denied();
         };
@@ -96,13 +102,17 @@ public class HrFileDownloadController {
     private String require(FilePreviewRequest request) {
         FilePreviewAccess.requireSession();
         request.validated();
-        if (!HrFileDownloadTypes.ALL.contains(request.bizType()) || request.fileId() == null) throw FilePreviewReferences.denied();
+        if (!HrFileDownloadTypes.ALL.contains(request.bizType()) || request.fileId() == null) {
+            throw FilePreviewReferences.denied();
+        }
         String purpose = request.bizType();
         switch (request.bizType()) {
             case "HR_ATTENDANCE_PHOTO" -> {
                 StpUtil.checkPermission("hr:attendance:mine");
                 employees.currentEmployeeId();
-                if (request.businessId() != request.fileId().longValue()) throw FilePreviewReferences.denied();
+                if (request.businessId() != request.fileId().longValue()) {
+                    throw FilePreviewReferences.denied();
+                }
                 photos.assertOwned(request.fileId());
             }
             case "HR_GRIEVANCE_MINE" -> {
@@ -125,12 +135,19 @@ public class HrFileDownloadController {
                 boolean mine = "HR_LEAVE_PROOF_MINE".equals(request.bizType());
                 StpUtil.checkPermission(mine ? "hr:leave:mine" : "hr:attendance:list");
                 if (mine) {
-                    Object employeeId = records.get(HrTimeRequest.class, request.businessId()).get("employeeId");
-                    if (!(employeeId instanceof Number number)) throw FilePreviewReferences.denied();
-                    employees.assertOwner(number.longValue());
+                    HrTimeRequest timeRequest = timeRequestMapper.selectById(request.businessId());
+                    if (timeRequest == null
+                            || !Objects.equals(UserContext.getTenantId(), timeRequest.getTenantId())
+                            || !Integer.valueOf(0).equals(timeRequest.getDeleted())
+                            || timeRequest.getEmployeeId() == null) {
+                        throw FilePreviewReferences.denied();
+                    }
+                    employees.assertOwner(timeRequest.getEmployeeId());
                 }
                 if (leaves.attachments(request.businessId()).stream().noneMatch(
-                        file -> Objects.equals(file.get("fileId"), request.fileId()))) throw FilePreviewReferences.denied();
+                        file -> Objects.equals(file.get("fileId"), request.fileId()))) {
+                    throw FilePreviewReferences.denied();
+                }
                 purpose = "HR_LEAVE_PROOF";
             }
             case "HR_ADVANCE_PROOF" -> advances.authorizeProofDownload(request.businessId(), request.fileId());
@@ -139,11 +156,13 @@ public class HrFileDownloadController {
             case "HR_TRAINING_AGREEMENT" -> training.authorizeDownload(request.businessId(), request.fileId());
             case "HR_SEVERANCE_POLICY" -> severance.authorizeDownload(request.businessId(), request.fileId());
             case "HR_REFERRAL_RESUME_MINE", "HR_REFERRAL_RESUME_MANAGE" -> {
-                referrals.authorizeDownload(request.businessId(), request.fileId(), "HR_REFERRAL_RESUME_MINE".equals(request.bizType()));
+                referrals.authorizeDownload(request.businessId(), request.fileId(),
+                        "HR_REFERRAL_RESUME_MINE".equals(request.bizType()));
                 purpose = "HR_REFERRAL_RESUME";
             }
             case "HR_TAX_PROOF_MINE", "HR_TAX_PROOF_MANAGE" -> {
-                documents.authorizeTax(request.businessId(), request.fileId(), "HR_TAX_PROOF_MINE".equals(request.bizType()));
+                documents.authorizeTax(request.businessId(), request.fileId(),
+                        "HR_TAX_PROOF_MINE".equals(request.bizType()));
                 purpose = "HR_TAX_PROOF";
             }
             case "HR_TRAINING_CERTIFICATE" -> {

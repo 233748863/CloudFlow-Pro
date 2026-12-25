@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrLifecycleTaskMapper">
+
+    <sql id="Base_Column_List">
+        id, tenant_id, application_id, task_name, task_type, owner_id,
+        due_date, status, version, remark, completed_time, create_time,
+        update_time
+    </sql>
+
+    <select id="selectScopedById" resultType="com.cloudflow.hr.domain.entity.HrLifecycleTask">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_lifecycle_task
+        WHERE tenant_id = #{tenantId} AND id = #{id}
+    </select>
+
+    <select id="selectByApplicationId" resultType="com.cloudflow.hr.domain.entity.HrLifecycleTask">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_lifecycle_task
+        WHERE tenant_id = #{tenantId}
+          AND application_id = #{applicationId}
+        ORDER BY id ASC
+    </select>
+
+</mapper>

@@ -1,10 +1,5 @@
 package com.cloudflow.hr.domain.dto;
 
-import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableField;
-import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableName;
-import com.baomidou.mybatisplus.annotation.Version;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import lombok.AccessLevel;
@@ -17,10 +12,8 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 
 @Data
-@TableName("hr_shift")
 public class HrShiftPayload {
 
-    @TableId(type = IdType.AUTO)
     private Long id;
 
     private Long tenantId;
@@ -40,7 +33,6 @@ public class HrShiftPayload {
     private String checkinDetermineMode;
     private Long holidayCalendarId;
     @JsonIgnore
-    @TableField(exist = false)
     @Setter(AccessLevel.NONE)
     private boolean holidayCalendarIdSpecified;
     private Integer autoAttendanceFlag;
@@ -50,7 +42,6 @@ public class HrShiftPayload {
     private String color;
     private Integer status;
     private LocalDateTime createTime;
-    @Version
     private Integer version;
     private LocalDateTime updateTime;
 

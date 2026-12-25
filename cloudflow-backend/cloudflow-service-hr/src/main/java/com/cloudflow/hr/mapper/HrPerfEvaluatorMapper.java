@@ -38,4 +38,14 @@ public interface HrPerfEvaluatorMapper extends BaseMapper<HrPerfEvaluator> {
     List<Map<String, Object>> selectAggregationRows(@Param("tenantId") Long tenantId,
                                                     @Param("objectiveId") Long objectiveId,
                                                     @Param("evaluateeId") Long evaluateeId);
+
+    HrPerfEvaluator selectOwnedInvitation(@Param("tenantId") Long tenantId,
+                                          @Param("id") Long id,
+                                          @Param("evaluatorId") Long evaluatorId);
+
+    HrPerfEvaluator selectByUniqueEvaluator(@Param("tenantId") Long tenantId,
+                                            @Param("objectiveId") Long objectiveId,
+                                            @Param("evaluateeId") Long evaluateeId,
+                                            @Param("evaluatorId") Long evaluatorId,
+                                            @Param("evaluatorSource") String evaluatorSource);
 }

@@ -8,6 +8,7 @@ import com.cloudflow.common.idempotent.annotation.RepeatSubmit;
 import com.cloudflow.common.log.annotation.SysLog;
 import com.cloudflow.hr.domain.dto.HrAppraisalRequests;
 import com.cloudflow.hr.domain.dto.HrHRequests;
+import com.cloudflow.hr.domain.dto.performance.HrAppraisalAppealDTO;
 import com.cloudflow.hr.domain.vo.performance.HrAppraisalViews;
 import com.cloudflow.hr.service.HrAppraisalService;
 import com.cloudflow.hr.service.HrAppraisalInvitations;
@@ -152,4 +153,14 @@ public class HrAppraisalController {
     @RepeatSubmit
     @SysLog("维护周期校准会议")
     public R<Long> saveSession(@PathVariable Long id, @Valid @RequestBody HrAppraisalRequests.Session input) { return R.ok(service.saveSession(id, input)); }
+
+    @PostMapping("/{cycleId}/results/{resultId}/appeal")
+    @SaCheckPermission("hr:appraisal:own")
+    @RepeatSubmit
+    @SysLog("发起绩效结果申诉")
+    public R<Long> appealResult(@PathVariable Long cycleId,
+                                @PathVariable Long resultId,
+                                @Valid @RequestBody HrAppraisalAppealDTO input) {
+        return R.ok(service.appealResult(cycleId, resultId, input));
+    }
 }

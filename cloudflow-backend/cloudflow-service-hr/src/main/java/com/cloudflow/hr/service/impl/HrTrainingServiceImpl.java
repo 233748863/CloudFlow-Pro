@@ -1,15 +1,13 @@
 package com.cloudflow.hr.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
-import com.cloudflow.common.core.context.UserContext;
-import com.cloudflow.common.tenant.TenantContext;
+import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.hr.domain.dto.HrTrainingSessionPayload;
 import com.cloudflow.hr.domain.entity.HrTrainingSession;
 import com.cloudflow.hr.exception.HrBusinessException;
 import com.cloudflow.hr.mapper.HrTrainingSessionMapper;
+import com.cloudflow.hr.service.HrDomainGuardService;
 import com.cloudflow.hr.service.IHrTrainingService;
-import com.cloudflow.hr.service.HrTypedCrudService;
-import com.cloudflow.common.audit.annotation.Audit;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -19,6 +17,7 @@ import org.springframework.util.StringUtils;
 import java.time.LocalDateTime;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -33,9 +32,10 @@ public class HrTrainingServiceImpl implements IHrTrainingService {
             "PLANNED", "REGISTERING", "ONGOING", "COMPLETED", "CANCELLED");
 
     private final HrTrainingSessionMapper trainingSessionMapper;
-    private final HrTypedCrudService crudService;
+    private final HrDomainGuardService guardService;
 
     @Override
+    @Audit(name = "新建HR培训班次", providedSnapshots = true)
     @Transactional(rollbackFor = Exception.class)
     public Long createSession(HrTrainingSessionPayload payload) {
         if (payload == null) {
@@ -53,20 +53,35 @@ public class HrTrainingServiceImpl implements IHrTrainingService {
         if (!payload.getStartTime().isBefore(payload.getEndTime())) {
             throw new HrBusinessException("INVALID_PARAMETER", "班次起始时间必须早于结束时间");
         }
-        if (!StringUtils.hasText(payload.getStatus())) {
-            payload.setStatus("PLANNED");
-        }
-        if (payload.getEnrolledCount() == null) {
-            payload.setEnrolledCount(0);
-        }
-        return crudService.create(HrTrainingSession.class, payload);
+        HrTrainingSession entity = new HrTrainingSession();
+        entity.setTenantId(guardService.currentTenantId());
+        entity.setPlanId(payload.getPlanId());
+        entity.setCourseId(payload.getCourseId());
+        entity.setSessionNo(payload.getSessionNo());
+        entity.setLocation(payload.getLocation());
+        entity.setStartTime(payload.getStartTime());
+        entity.setEndTime(payload.getEndTime());
+        entity.setCapacity(payload.getCapacity());
+        entity.setEnrolledCount(payload.getEnrolledCount() == null ? 0 : payload.getEnrolledCount());
+        entity.setInstructorId(payload.getInstructorId());
+        entity.setStatus(StringUtils.hasText(payload.getStatus()) ? payload.getStatus() : "PLANNED");
+        entity.setRemark(payload.getRemark());
+        entity.setDeleted(0);
+        entity.setCreateBy(guardService.currentUserName());
+        entity.setUpdateBy(guardService.currentUserName());
+        entity.setCreateTime(LocalDateTime.now());
+        entity.setUpdateTime(LocalDateTime.now());
+        trainingSessionMapper.insert(entity);
+        guardService.writeAuditLog("hr_training_session", entity.getId(), "CREATE", null, entity);
+        return entity.getId();
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public String changeSessionStatus(Long sessionId, String action) {
         HrTrainingSession session = trainingSessionMapper.selectById(sessionId);
-        if (session == null) {
+        if (session == null || Integer.valueOf(1).equals(session.getDeleted())
+                || !Objects.equals(session.getTenantId(), guardService.currentTenantId())) {
             throw new HrBusinessException("SESSION_NOT_FOUND", "培训班次不存在：" + sessionId);
         }
         String current = String.valueOf(session.getStatus()).toUpperCase(Locale.ROOT);
@@ -77,10 +92,10 @@ public class HrTrainingServiceImpl implements IHrTrainingService {
         }
         UpdateWrapper<HrTrainingSession> wrapper = new UpdateWrapper<>();
         wrapper.eq("id", sessionId)
-                .eq("tenant_id", currentTenantId())
+                .eq("tenant_id", guardService.currentTenantId())
                 .set("status", target)
                 .set("update_time", LocalDateTime.now())
-                .set("update_by", currentUserName());
+                .set("update_by", guardService.currentUserName());
         trainingSessionMapper.update(null, wrapper);
         log.info("培训班次状态变更，sessionId: {}, {} → {}", sessionId, current, target);
         return target;
@@ -98,21 +113,7 @@ public class HrTrainingServiceImpl implements IHrTrainingService {
         };
     }
 
-    private Long currentTenantId() {
-        Long tid = TenantContext.getTenantId();
-        if (tid != null) {
-            return tid;
-        }
-        tid = UserContext.getTenantId();
-        return tid == null ? 100000L : tid;
-    }
-
-    private String currentUserName() {
-        return StringUtils.hasText(UserContext.getUserName()) ? UserContext.getUserName() : "system";
-    }
-
     Map<String, Object> diagnosticContext() {
-        // 保留扩展点：后续如需打 trace 信息可在此挂载
         return Map.of();
     }
 }

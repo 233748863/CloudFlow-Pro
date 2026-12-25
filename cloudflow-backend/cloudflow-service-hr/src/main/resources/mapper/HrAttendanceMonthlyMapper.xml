@@ -6,4 +6,13 @@
         WHERE tenant_id = #{tenantId} AND employee_id = #{employeeId}
           AND year = #{year} AND month = #{month}
     </select>
+    <select id="countConfirmedEmployeeMonth" resultType="long">
+        SELECT COUNT(*)
+        FROM hr_attendance_monthly
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND year = #{year}
+          AND month = #{month}
+          AND status = 'CONFIRMED'
+    </select>
 </mapper>

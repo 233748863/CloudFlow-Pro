@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * HR 工资条 VO（剔除 deleted/tenantId；金额由 HrTypedCrudService.maskRow 按权限自动脱敏）。
+ * HR 工资条 VO（员工自助视角，严格剔除内部租户及删除标记字段）。
  */
 @Data
 @Schema(name = "HrSalarySlipVO", description = "HR 工资条 VO")
@@ -25,11 +25,11 @@ public class HrSalarySlipVO {
     private BigDecimal cumulativeTaxPaid;
     private BigDecimal currentTax;
     @Schema(description = "工资月份 yyyy-MM") private String periodMonth;
-    @Schema(description = "应发合计（按权限脱敏）") private Object grossTotal;
-    @Schema(description = "扣除合计（按权限脱敏）") private Object deductionTotal;
-    @Schema(description = "实发合计（按权限脱敏）") private Object netTotal;
-    @Schema(description = "个税（按权限脱敏）") private Object taxAmount;
-    @Schema(description = "社保公积金（按权限脱敏）") private Object benefitAmount;
+    @Schema(description = "应发合计") private BigDecimal grossTotal;
+    @Schema(description = "扣除合计") private BigDecimal deductionTotal;
+    @Schema(description = "实发合计") private BigDecimal netTotal;
+    @Schema(description = "个税") private BigDecimal taxAmount;
+    @Schema(description = "社保公积金") private BigDecimal benefitAmount;
     @Schema(description = "构成明细行") private List<Map<String, Object>> components;
     @Schema(description = "发放日期") private LocalDate payDate;
     @Schema(description = "状态") private String status;

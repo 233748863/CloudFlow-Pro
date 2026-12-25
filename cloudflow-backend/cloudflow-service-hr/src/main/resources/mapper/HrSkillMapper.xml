@@ -1,6 +1,33 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.hr.mapper.HrSkillMapper">
+  <resultMap id="HrSkillMap" type="com.cloudflow.hr.domain.entity.HrSkill">
+    <id column="skill_id" property="skillId"/>
+    <result column="tenant_id" property="tenantId"/>
+    <result column="skill_code" property="skillCode"/>
+    <result column="skill_name" property="skillName"/>
+    <result column="skill_category" property="skillCategory"/>
+    <result column="description" property="description"/>
+    <result column="level_definition" property="levelDefinition"
+            typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+    <result column="status" property="status"/>
+    <result column="deleted" property="deleted"/>
+    <result column="version" property="version"/>
+    <result column="create_by" property="createBy"/>
+    <result column="create_time" property="createTime"/>
+    <result column="update_by" property="updateBy"/>
+    <result column="update_time" property="updateTime"/>
+  </resultMap>
+  <select id="selectDefinitionsPage" resultMap="HrSkillMap">
+    SELECT skill_id, tenant_id, skill_code, skill_name, skill_category, description,
+           level_definition, status, deleted, version, create_by, create_time, update_by, update_time
+    FROM hr_skill
+    WHERE tenant_id = #{tenantId} AND deleted = 0
+    <if test="skillId != null">AND skill_id = #{skillId}</if>
+    <if test="status != null and status != ''">AND status = #{status}</if>
+    <if test="keyword != null and keyword != ''">AND skill_name LIKE CONCAT('%', #{keyword}, '%')</if>
+    ORDER BY skill_id ASC
+  </select>
   <select id="lockEmployee" resultType="com.cloudflow.hr.domain.entity.HrEmployee">
     SELECT id, tenant_id, name, employee_no, dept_id, position_id, user_id, employee_status, hire_date, resign_date, deleted
     FROM hr_employee WHERE tenant_id = #{tenantId} AND id = #{employeeId} AND deleted = 0 FOR UPDATE

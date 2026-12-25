@@ -3,7 +3,7 @@ package com.cloudflow.hr.service;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.tenant.TenantContext;
 import com.cloudflow.hr.domain.entity.HrPosition;
-import com.cloudflow.hr.mapper.HrLookupMapper;
+import com.cloudflow.hr.mapper.HrPositionMapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -57,8 +57,8 @@ public class HrViewSupport {
             "ONSITE", "现场面试"
     );
 
-    private final HrTypedCrudService crudService;
-    private final HrLookupMapper lookupMapper;
+    private final HrPositionMapper positionMapper;
+    private final HrOrgDirectoryService orgDirectoryService;
     private final ObjectMapper objectMapper;
 
     @SuppressWarnings("unchecked")
@@ -74,9 +74,13 @@ public class HrViewSupport {
         return result;
     }
 
+    public String statusDesc(Object status) {
+        return STATUS_LABELS.getOrDefault(String.valueOf(status), String.valueOf(status == null ? "" : status));
+    }
+
     public void putStatusDesc(Map<String, Object> result) {
         Object status = result.get("status");
-        result.put("statusDesc", STATUS_LABELS.getOrDefault(String.valueOf(status), String.valueOf(status == null ? "" : status)));
+        result.put("statusDesc", statusDesc(status));
     }
 
     public String sourceDesc(Object source) {
@@ -96,7 +100,7 @@ public class HrViewSupport {
         if (deptId == null || result.get("deptName") != null) {
             return;
         }
-        result.put("deptName", lookupMapper.findDeptName(currentTenantId(), deptId));
+        result.put("deptName", orgDirectoryService.findDeptName(currentTenantId(), deptId));
     }
 
     public void putPostName(Map<String, Object> result) {
@@ -104,7 +108,7 @@ public class HrViewSupport {
         if (postId == null || result.get("postName") != null) {
             return;
         }
-        result.put("postName", lookupMapper.findPostName(currentTenantId(), postId));
+        result.put("postName", orgDirectoryService.findPostName(currentTenantId(), postId));
     }
 
     public void putPositionSnapshot(Map<String, Object> result) {
@@ -112,17 +116,25 @@ public class HrViewSupport {
         if (positionId == null) {
             return;
         }
-        Map<String, Object> position = crudService.get(HrPosition.class, positionId);
-        if (position.isEmpty()) {
+        HrPosition position = positionMapper.selectById(positionId);
+        if (position == null || !java.util.Objects.equals(position.getTenantId(), currentTenantId())) {
             return;
         }
-        result.putIfAbsent("positionName", position.get("positionName"));
-        result.putIfAbsent("positionCode", position.get("positionCode"));
-        result.putIfAbsent("postId", position.get("postId"));
+        result.putIfAbsent("positionName", position.getPositionName());
+        result.putIfAbsent("positionCode", position.getPositionCode());
+        if (position.getPostId() != null) {
+            result.putIfAbsent("postId", position.getPostId());
+        }
     }
 
     public Map<String, Object> parseJsonObject(Object value) {
         if (value == null) {
+            return Map.of();
+        }
+        if (value instanceof com.fasterxml.jackson.databind.JsonNode node) {
+            if (node.isObject()) {
+                return objectMapper.convertValue(node, MAP_TYPE);
+            }
             return Map.of();
         }
         if (value instanceof Map<?, ?> map) {

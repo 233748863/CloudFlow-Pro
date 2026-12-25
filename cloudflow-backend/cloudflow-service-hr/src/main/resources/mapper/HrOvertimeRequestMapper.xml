@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrOvertimeRequestMapper">
+
+    <sql id="Base_Column_List">
+        request_id, tenant_id, request_no, employee_id, dept_id, work_date,
+        attendance_date, shift_id, rule_id, calendar_id, date_type, triple_pay_flag,
+        start_time, end_time, requested_minutes, actual_minutes, actual_hours, approved_minutes,
+        approved_hours, overtime_type_id, settle_mode, rate_multiplier, compensatory_ratio, salary_component_id,
+        leave_type_id, leave_period_id, compensatory_quantity, payroll_period_id, currency, hourly_rate_cipher,
+        settlement_amount_cipher, reason, status, instance_id, reviewed_by, reviewed_time,
+        review_note, priced_by, priced_time, price_note, calculation_snapshot, policy_snapshot,
+        settlement_status, settled_flag, settle_time, comp_change_id, leave_ledger_id, payroll_correction_id,
+        settlement_resolution, last_error_code, last_error_message, idempotency_key, request_digest, deleted,
+        version, create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectScopedById" resultType="com.cloudflow.hr.domain.entity.HrOvertimeRequest">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_overtime_request
+        WHERE tenant_id = #{tenantId} AND request_id = #{id} AND deleted = 0
+    </select>
+
+    <select id="selectScopedPage" resultType="com.cloudflow.hr.domain.entity.HrOvertimeRequest">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_overtime_request
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND employee_id IN
+          <foreach collection="employeeIds" item="empId" open="(" separator="," close=")">#{empId}</foreach>
+        <if test="query != null">
+            <if test="query.workDateFrom != null">
+                AND work_date &gt;= #{query.workDateFrom}
+            </if>
+            <if test="query.workDateTo != null">
+                AND work_date &lt;= #{query.workDateTo}
+            </if>
+            <if test="query.status != null">
+                AND status = #{query.status}
+            </if>
+            <if test="query.settlementStatus != null">
+                AND settlement_status = #{query.settlementStatus}
+            </if>
+            <if test="query.settleMode != null">
+                AND settle_mode = #{query.settleMode}
+            </if>
+        </if>
+        ORDER BY
+        <choose>
+            <when test="query != null and query.sortBy == 'workDate' and query.sortOrder == 'asc'">work_date ASC</when>
+            <when test="query != null and query.sortBy == 'workDate'">work_date DESC</when>
+            <when test="query != null and query.sortBy == 'requestNo' and query.sortOrder == 'asc'">request_no ASC</when>
+            <when test="query != null and query.sortBy == 'requestNo'">request_no DESC</when>
+            <when test="query != null and query.sortOrder == 'asc'">create_time ASC</when>
+            <otherwise>create_time DESC</otherwise>
+        </choose>, request_id ASC
+    </select>
+
+</mapper>

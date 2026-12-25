@@ -167,9 +167,7 @@ public class HrAppraisalTargets {
     }
 
     public List<HrAppraisalViews.Goal> goals(Long cycleId) {
-        Map<Long, HrPerformanceObjective> indexed = objectives.selectList(new LambdaQueryWrapper<HrPerformanceObjective>()
-                        .eq(HrPerformanceObjective::getTenantId, tenantId()).eq(HrPerformanceObjective::getCycleId, cycleId)
-                        .eq(HrPerformanceObjective::getDeleted, 0).orderByAsc(HrPerformanceObjective::getId)).stream()
+        Map<Long, HrPerformanceObjective> indexed = objectives.selectByCycleOrderAsc(tenantId(), cycleId).stream()
                 .collect(Collectors.toMap(HrPerformanceObjective::getId, objective -> objective));
         List<HrAppraisalViews.Goal> goals = new ArrayList<>();
         for (HrPerformanceAssignment assignment : assignments.selectList(new LambdaQueryWrapper<HrPerformanceAssignment>()
@@ -269,9 +267,7 @@ public class HrAppraisalTargets {
     }
 
     private List<HrPerformanceResult> scoreRows(HrAppraisalViews.Goal goal) {
-        return scores.selectList(new LambdaQueryWrapper<HrPerformanceResult>().eq(HrPerformanceResult::getTenantId, tenantId())
-                .eq(HrPerformanceResult::getObjectiveId, goal.objectiveId()).eq(HrPerformanceResult::getAssignmentId, goal.assignmentId())
-                .eq(HrPerformanceResult::getEmployeeId, goal.assigneeId()));
+        return scores.selectByGoalAndEmployee(tenantId(), goal.objectiveId(), goal.assignmentId(), goal.assigneeId());
     }
 
     private HrPerformanceObjective requiredObjective(Long cycleId, Long objectiveId) {

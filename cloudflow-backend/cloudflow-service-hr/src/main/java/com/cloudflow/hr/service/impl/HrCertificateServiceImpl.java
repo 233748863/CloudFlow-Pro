@@ -1,9 +1,9 @@
 package com.cloudflow.hr.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.R;
+import com.cloudflow.common.core.printing.PrintData;
 import com.cloudflow.common.event.core.BusinessEventEnvelope;
 import com.cloudflow.common.event.outbox.OutboxPublisher;
 import com.cloudflow.common.redis.config.RuntimeSysConfigService;
@@ -14,11 +14,15 @@ import com.cloudflow.hr.client.dto.ProcessStartDTO;
 import com.cloudflow.hr.domain.dto.HrCertificateRequestPayload;
 import com.cloudflow.hr.domain.entity.HrCertificateRequest;
 import com.cloudflow.hr.domain.entity.HrEmployee;
-import com.cloudflow.hr.event.HrCertificateRequestSubmittedEvent;
+import com.cloudflow.hr.domain.entity.HrEmployeeComp;
+import com.cloudflow.hr.domain.entity.HrSalarySlip;
 import com.cloudflow.hr.domain.vo.HrEmployeeSummaryVO;
+import com.cloudflow.hr.event.HrCertificateRequestSubmittedEvent;
 import com.cloudflow.hr.exception.HrBusinessException;
 import com.cloudflow.hr.mapper.HrCertificateRequestMapper;
+import com.cloudflow.hr.mapper.HrEmployeeCompMapper;
 import com.cloudflow.hr.mapper.HrEmployeeMapper;
+import com.cloudflow.hr.mapper.HrSalarySlipMapper;
 import com.cloudflow.hr.service.HrEssSupport;
 import com.cloudflow.hr.service.HrFileStorage;
 import com.cloudflow.hr.service.HrPdfRenderer;
@@ -32,11 +36,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -50,9 +57,12 @@ public class HrCertificateServiceImpl implements IHrCertificateService {
     private static final DateTimeFormatter REQUEST_NO_DAY = DateTimeFormatter.ofPattern("yyyyMMdd");
     private static final DateTimeFormatter ISSUE_DATE = DateTimeFormatter.ofPattern("yyyy 年 MM 月 dd 日");
     private static final Set<String> CANCELABLE_STATUS = new LinkedHashSet<>(Set.of("PENDING", "APPROVING", "DRAFT"));
+    private static final BigDecimal MONTHS_PER_YEAR = BigDecimal.valueOf(12);
 
     private final HrCertificateRequestMapper certificateRequestMapper;
     private final HrEmployeeMapper employeeMapper;
+    private final HrSalarySlipMapper salarySlipMapper;
+    private final HrEmployeeCompMapper employeeCompMapper;
     private final HrEssSupport essSupport;
     private final IHrIntegrationQueryService integrationQueryService;
     private final HrPdfRenderer pdfRenderer;
@@ -127,15 +137,8 @@ public class HrCertificateServiceImpl implements IHrCertificateService {
         String fileName = "certificate-" + request.getRequestNo() + ".pdf";
         Long fileId = fileStorage.save(pdfBytes, fileName, "application/pdf");
 
-        UpdateWrapper<HrCertificateRequest> wrapper = new UpdateWrapper<>();
-        wrapper.eq("id", id)
-                .eq("tenant_id", currentTenantId())
-                .set("pdf_file_id", fileId)
-                .set("status", "ISSUED")
-                .set("issued_at", LocalDateTime.now())
-                .set("update_time", LocalDateTime.now())
-                .set("update_by", currentUserName());
-        certificateRequestMapper.update(null, wrapper);
+        LocalDateTime now = LocalDateTime.now();
+        certificateRequestMapper.markIssued(currentTenantId(), id, fileId, now, currentUserName(), now);
         log.info("证明 PDF 已生成，requestNo: {}, fileId: {}", request.getRequestNo(), fileId);
     }
 
@@ -206,13 +209,8 @@ public class HrCertificateServiceImpl implements IHrCertificateService {
             String msg = response == null ? "Workflow 服务无响应" : response.getMsg();
             throw new HrBusinessException("WORKFLOW_START_FAILED", "证明开具流程启动失败：" + msg);
         }
-        UpdateWrapper<HrCertificateRequest> wrapper = new UpdateWrapper<>();
-        wrapper.eq("id", request.getId())
-                .eq("tenant_id", request.getTenantId())
-                .and(item -> item.isNull("process_instance_id").or().eq("process_instance_id", ""))
-                .set("process_instance_id", response.getData())
-                .set("update_time", LocalDateTime.now());
-        certificateRequestMapper.update(null, wrapper);
+        certificateRequestMapper.bindProcessInstanceIfEmpty(
+                request.getTenantId(), request.getId(), response.getData(), LocalDateTime.now());
         log.info("证明开具申请已提交，requestNo: {}, employeeId: {}, processInstanceId: {}",
                 request.getRequestNo(), request.getEmployeeId(), response.getData());
     }
@@ -231,13 +229,7 @@ public class HrCertificateServiceImpl implements IHrCertificateService {
 
     @Transactional(rollbackFor = Exception.class)
     protected void markCancelled(Long id) {
-        UpdateWrapper<HrCertificateRequest> wrapper = new UpdateWrapper<>();
-        wrapper.eq("id", id)
-                .eq("tenant_id", currentTenantId())
-                .set("status", "CANCELLED")
-                .set("update_time", LocalDateTime.now())
-                .set("update_by", currentUserName());
-        certificateRequestMapper.update(null, wrapper);
+        certificateRequestMapper.markCancelled(currentTenantId(), id, currentUserName(), LocalDateTime.now());
     }
 
     private HrCertificateRequest loadRequest(Long id) {
@@ -245,7 +237,8 @@ public class HrCertificateServiceImpl implements IHrCertificateService {
             throw new HrBusinessException("INVALID_PARAMETER", "证明申请 ID 不能为空");
         }
         HrCertificateRequest request = certificateRequestMapper.selectById(id);
-        if (request == null || !Objects.equals(currentTenantId(), request.getTenantId()) || !Integer.valueOf(0).equals(request.getDeleted())) {
+        if (request == null || !Objects.equals(currentTenantId(), request.getTenantId())
+                || !Integer.valueOf(0).equals(request.getDeleted())) {
             throw new HrBusinessException("CERTIFICATE_NOT_FOUND", "证明申请不存在：" + id);
         }
         return request;
@@ -255,7 +248,16 @@ public class HrCertificateServiceImpl implements IHrCertificateService {
         Map<String, Object> vars = new LinkedHashMap<>();
         vars.put("requestNo", request.getRequestNo());
         vars.put("title", titleOf(request.getCertificateType()));
-        vars.put("body", bodyOf(request));
+
+        IncomeStats incomeStats = "INCOME".equalsIgnoreCase(request.getCertificateType())
+                ? resolveIncomeStats(request.getTenantId(), request.getEmployeeId())
+                : null;
+        if (incomeStats != null) {
+            vars.put("avgMonthlyGross", incomeStats.avgMonthlyGross().toPlainString());
+            vars.put("annualGross", incomeStats.annualGross().toPlainString());
+            vars.put("slipMonthCount", incomeStats.slipMonthCount());
+        }
+        vars.put("body", bodyOf(request, incomeStats));
         vars.put("companyName", runtimeSysConfigService.getString(
                 SysConfigKeys.HR_CERTIFICATE_COMPANY_NAME,
                 "CloudFlow 科技有限公司"));
@@ -270,8 +272,32 @@ public class HrCertificateServiceImpl implements IHrCertificateService {
         return vars;
     }
 
+    private IncomeStats resolveIncomeStats(Long tenantId, Long employeeId) {
+        List<HrSalarySlip> slips = salarySlipMapper.selectRecentPaidSlips(tenantId, employeeId, 12);
+        if (!slips.isEmpty()) {
+            BigDecimal totalGross = BigDecimal.ZERO;
+            for (HrSalarySlip slip : slips) {
+                if (slip.getGrossTotal() != null) {
+                    totalGross = totalGross.add(slip.getGrossTotal());
+                }
+            }
+            BigDecimal avgMonthly = totalGross.divide(BigDecimal.valueOf(slips.size()), 2, RoundingMode.HALF_UP);
+            BigDecimal annual = avgMonthly.multiply(MONTHS_PER_YEAR).setScale(2, RoundingMode.HALF_UP);
+            return new IncomeStats(avgMonthly, annual, slips.size(), true);
+        }
+        List<HrEmployeeComp> activeComps = employeeCompMapper
+                .selectEmployeeCompList(tenantId, employeeId, null, null, "ACTIVE");
+        if (!activeComps.isEmpty() && activeComps.get(0).getTotalSalary() != null) {
+            BigDecimal monthly = activeComps.get(0).getTotalSalary().setScale(2, RoundingMode.HALF_UP);
+            BigDecimal annual = monthly.multiply(MONTHS_PER_YEAR).setScale(2, RoundingMode.HALF_UP);
+            return new IncomeStats(monthly, annual, 0, false);
+        }
+        return new IncomeStats(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP),
+                BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP), 0, false);
+    }
+
     /** 本人已开具证明；流程字段由统一打印管线继续过滤。 */
-    public com.cloudflow.common.core.printing.PrintData printData(Long id) {
+    public PrintData printData(Long id) {
         if (UserContext.getTenantId() == null || UserContext.getUserId() == null) {
             throw new HrBusinessException("NO_PERMISSION", "缺少当前用户或租户");
         }
@@ -280,13 +306,20 @@ public class HrCertificateServiceImpl implements IHrCertificateService {
             throw new HrBusinessException("NO_PERMISSION", "证明不存在或无权访问");
         }
         essSupport.assertOwner(request.getEmployeeId());
-        if (!"ISSUED".equals(request.getStatus())) throw new HrBusinessException("CERTIFICATE_NOT_ISSUED", "证明尚未开具");
+        if (!"ISSUED".equals(request.getStatus())) {
+            throw new HrBusinessException("CERTIFICATE_NOT_ISSUED", "证明尚未开具");
+        }
         Map<String, Object> values = buildCertificateVariables(request);
-        values.put("id", id); values.put("employeeId", request.getEmployeeId());
-        values.put("certificateType", request.getCertificateType()); values.put("recipientOrg", request.getRecipientOrg());
-        values.put("purpose", request.getPurpose()); values.put("copies", request.getCopies());
-        if (request.getIssuedAt() != null) values.put("issueDate", request.getIssuedAt().toLocalDate().format(ISSUE_DATE));
-        return new com.cloudflow.common.core.printing.PrintData(request.getTenantId(), "CERTIFICATE", id.toString(),
+        values.put("id", id);
+        values.put("employeeId", request.getEmployeeId());
+        values.put("certificateType", request.getCertificateType());
+        values.put("recipientOrg", request.getRecipientOrg());
+        values.put("purpose", request.getPurpose());
+        values.put("copies", request.getCopies());
+        if (request.getIssuedAt() != null) {
+            values.put("issueDate", request.getIssuedAt().toLocalDate().format(ISSUE_DATE));
+        }
+        return new PrintData(request.getTenantId(), "CERTIFICATE", id.toString(),
                 request.getProcessInstanceId(), "HR_CERTIFICATE_REQUEST:" + id, values);
     }
 
@@ -299,16 +332,31 @@ public class HrCertificateServiceImpl implements IHrCertificateService {
         };
     }
 
-    private String bodyOf(HrCertificateRequest request) {
+    private String bodyOf(HrCertificateRequest request, IncomeStats incomeStats) {
         String purpose = StringUtils.hasText(request.getPurpose()) ? request.getPurpose() : "员工日常事务";
         String recipient = StringUtils.hasText(request.getRecipientOrg()) ? request.getRecipientOrg() : "贵单位";
         return switch (String.valueOf(request.getCertificateType()).toUpperCase()) {
-            case "INCOME" -> "本证明用于 " + purpose + "，呈递 " + recipient + "。本公司将依法承担相应责任。";
+            case "INCOME" -> buildIncomeBody(purpose, recipient, incomeStats);
             case "SOCIAL_INSURANCE" -> "本公司已依法为该员工足额缴纳社会保险及住房公积金，本证明用于 "
                     + purpose + "，呈递 " + recipient + "。";
             case "EMPLOYMENT" -> "该员工在职期间表现良好，本证明用于 " + purpose + "，呈递 " + recipient + "。";
             default -> "本证明用于 " + purpose + "，呈递 " + recipient + "。";
         };
+    }
+
+    private String buildIncomeBody(String purpose, String recipient, IncomeStats stats) {
+        if (stats == null || stats.avgMonthlyGross().signum() <= 0) {
+            return "该员工目前暂无有效薪酬发放记录。本证明用于 " + purpose + "，呈递 " + recipient + "。本公司对上述内容真实性负责。";
+        }
+        if (stats.fromSlips()) {
+            return "该员工近 " + stats.slipMonthCount() + " 个月税前月均收入为人民币 "
+                    + stats.avgMonthlyGross().toPlainString() + " 元，折合年薪人民币 "
+                    + stats.annualGross().toPlainString() + " 元。本证明用于 "
+                    + purpose + "，呈递 " + recipient + "。本公司将依法承担相应责任。";
+        }
+        return "该员工当前核定税前月薪标准为人民币 " + stats.avgMonthlyGross().toPlainString()
+                + " 元，折合年薪人民币 " + stats.annualGross().toPlainString()
+                + " 元。本证明用于 " + purpose + "，呈递 " + recipient + "。本公司将依法承担相应责任。";
     }
 
     private String generateRequestNo() {
@@ -346,5 +394,8 @@ public class HrCertificateServiceImpl implements IHrCertificateService {
         } catch (Exception e) {
             throw new HrBusinessException("WORKFLOW_EVENT_PUBLISH_FAILED", "证明开具流程事件发布失败");
         }
+    }
+
+    private record IncomeStats(BigDecimal avgMonthlyGross, BigDecimal annualGross, int slipMonthCount, boolean fromSlips) {
     }
 }

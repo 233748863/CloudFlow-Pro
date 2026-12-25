@@ -251,9 +251,7 @@ public class HrCompensationSimulationServiceImpl implements IHrCompensationSimul
         for (JsonNode id : configured) {
             if (!id.isIntegralNumber() || !id.canConvertToLong() || id.longValue() <= 0 || !ids.add(id.longValue())) throw invalid("薪资结构项目编号无效或重复");
         }
-        List<HrCompComponent> components = compComponentMapper.selectList(new LambdaQueryWrapper<HrCompComponent>()
-                .eq(HrCompComponent::getTenantId, tenantId()).eq(HrCompComponent::getStatus, 1).in(HrCompComponent::getId, ids)
-                .orderByAsc(HrCompComponent::getSortOrder).orderByAsc(HrCompComponent::getId));
+        List<HrCompComponent> components = compComponentMapper.selectActiveByIdsOrderAsc(tenantId(), ids);
         if (components.size() != ids.size()) throw invalid("薪资结构含停用、缺失或其他租户的项目");
         Set<String> codes = new HashSet<>();
         for (HrCompComponent component : components) {

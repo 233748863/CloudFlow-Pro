@@ -7,4 +7,7 @@ import org.apache.ibatis.annotations.Param;
 public interface HrAttendanceMonthlyMapper extends BaseMapper<HrAttendanceMonthly> {
     HrAttendanceMonthly selectEmployeeMonth(@Param("tenantId") Long tenantId, @Param("employeeId") Long employeeId,
                                            @Param("year") int year, @Param("month") int month);
+
+    long countConfirmedEmployeeMonth(@Param("tenantId") Long tenantId, @Param("employeeId") Long employeeId,
+                                     @Param("year") int year, @Param("month") int month);
 }

@@ -1,8 +1,49 @@
 package com.cloudflow.hr.domain.entity;
 
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
-import com.cloudflow.hr.domain.dto.HrWorkInjuryRehabilitationPayload;
+import com.baomidou.mybatisplus.annotation.Version;
+import java.io.Serializable;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import lombok.Data;
 
+@Data
 @TableName("hr_work_injury_rehabilitation")
-public class HrWorkInjuryRehabilitation extends HrWorkInjuryRehabilitationPayload {
+public class HrWorkInjuryRehabilitation implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    @TableId(type = IdType.AUTO)
+    private Long id;
+
+    private Long tenantId;
+
+    private Long injuryId;
+
+    private LocalDate returnDate;
+
+    private String positionAdjustment;
+
+    private Long newPositionId;
+
+    private String abilityAssessment;
+
+    private LocalDate followUpAt;
+
+    private String status;
+
+    private LocalDateTime createTime;
+
+    private LocalDateTime updateTime;
+
+    private String createBy;
+
+    private String updateBy;
+
+    private Integer deleted;
+
+    @Version
+    private Integer version;
 }

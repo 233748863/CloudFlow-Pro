@@ -60,7 +60,7 @@ public class HrReferralProgressService {
             HrEmployeeReferral row = referrals.lockByCandidate(tenantId(), candidate.getId());
             if (row == null) return false;
             if (!Objects.equals(offer.getTenantId(), tenantId()) || !Objects.equals(employee.getTenantId(), tenantId())
-                    || !"APPROVED".equals(offer.getStatus()) || offer.getProcessInstanceId() == null || offer.getProcessInstanceId().isBlank()
+                    || !List.of("APPROVED", "SENT", "ACCEPTED").contains(Objects.toString(offer.getStatus(), "")) || offer.getProcessInstanceId() == null || offer.getProcessInstanceId().isBlank()
                     || employee.getHireDate() == null || employee.getUserId() == null || !Integer.valueOf(0).equals(employee.getDeleted())) {
                 throw conflict("HIRING_EVIDENCE_REQUIRED", "录用审批及员工入职依据不完整");
             }

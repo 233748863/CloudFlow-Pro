@@ -34,7 +34,7 @@ public class HrOvertimeService {
     public static final String BUSINESS_TYPE = "HR_OVERTIME";
     private final HrOvertimeRequestMapper requests;
     private final HrHMapper mapper;
-    private final HrLookupMapper lookups;
+    private final HrOrgDirectoryService orgDirectoryService;
     private final HrLeavePeriodMapper leavePeriods;
     private final HrHSupport helper;
     private final HrRuleSupport support;
@@ -50,19 +50,8 @@ public class HrOvertimeService {
         HrHSupport.dateRange(query.getWorkDateFrom(), query.getWorkDateTo());
         List<Long> employees = helper.scopedEmployees(query, mine);
         if (employees.isEmpty()) return new PageResult<>(List.of(), 0, query.getPageNum(), query.getPageSize());
-        LambdaQueryWrapper<HrOvertimeRequest> wrapper = new LambdaQueryWrapper<HrOvertimeRequest>().eq(HrOvertimeRequest::getTenantId, tenantId())
-                .eq(HrOvertimeRequest::getDeleted, 0).in(HrOvertimeRequest::getEmployeeId, employees)
-                .ge(query.getWorkDateFrom() != null, HrOvertimeRequest::getWorkDate, query.getWorkDateFrom())
-                .le(query.getWorkDateTo() != null, HrOvertimeRequest::getWorkDate, query.getWorkDateTo())
-                .eq(query.getStatus() != null, HrOvertimeRequest::getStatus, query.getStatus())
-                .eq(query.getSettlementStatus() != null, HrOvertimeRequest::getSettlementStatus, query.getSettlementStatus())
-                .eq(query.getSettleMode() != null, HrOvertimeRequest::getSettleMode, query.getSettleMode());
-        boolean ascending = "asc".equals(query.getSortOrder());
-        if ("workDate".equals(query.getSortBy())) wrapper.orderBy(true, ascending, HrOvertimeRequest::getWorkDate);
-        else if ("requestNo".equals(query.getSortBy())) wrapper.orderBy(true, ascending, HrOvertimeRequest::getRequestNo);
-        else wrapper.orderBy(true, ascending, HrOvertimeRequest::getCreateTime);
-        wrapper.orderByAsc(HrOvertimeRequest::getRequestId);
-        Page<HrOvertimeRequest> page = requests.selectPage(new Page<>(query.getPageNum(), query.getPageSize()), wrapper);
+        Page<HrOvertimeRequest> page = requests.selectScopedPage(
+                new Page<>(query.getPageNum(), query.getPageSize()), tenantId(), employees, query);
         return new PageResult<>(page.getRecords().stream().map(this::listView).toList(), page.getTotal(), page.getCurrent(), page.getSize());
     }
 
@@ -79,7 +68,7 @@ public class HrOvertimeService {
         PageResult<OvertimeListVO> page;
         do {
             page = list(query, mine);
-            for (OvertimeListVO row : page.getRows()) {
+            for (OvertimeListVO row : page.getItems()) {
                 OvertimeExportVO view = helper.view(row, new OvertimeExportVO()); view.setRequestId(row.getRequestId().toString()); view.setWorkDate(row.getWorkDate().toString()); result.add(view);
             }
             query.setPageNum(query.getPageNum() + 1);
@@ -307,8 +296,7 @@ public class HrOvertimeService {
     }
 
     private HrLeavePeriod leavePeriod(LocalDate date) {
-        List<HrLeavePeriod> periods = leavePeriods.selectList(new LambdaQueryWrapper<HrLeavePeriod>().eq(HrLeavePeriod::getTenantId, tenantId())
-                .eq(HrLeavePeriod::getDeleted, 0).eq(HrLeavePeriod::getStatus, "OPEN").le(HrLeavePeriod::getStartDate, date).ge(HrLeavePeriod::getEndDate, date));
+        List<HrLeavePeriod> periods = leavePeriods.selectOpenForDate(tenantId(), date);
         if (periods.size() != 1) throw conflict("LEAVE_PERIOD_MISSING", "须有唯一覆盖加班日期的开放假期周期");
         return periods.get(0);
     }
@@ -384,7 +372,7 @@ public class HrOvertimeService {
         OvertimeListVO view = helper.view(row, new OvertimeListVO()); names(row, view); return view;
     }
     private void names(HrOvertimeRequest row, OvertimeListVO view) {
-        view.setEmployeeName(helper.employee(row.getEmployeeId()).getName()); view.setDeptName(lookups.findDeptName(tenantId(), row.getDeptId()));
+        view.setEmployeeName(helper.employee(row.getEmployeeId()).getName()); view.setDeptName(orgDirectoryService.findDeptName(tenantId(), row.getDeptId()));
         view.setOvertimeTypeName(types.get(row.getOvertimeTypeId()).getTypeName()); view.setAllowedActions(actions(row));
     }
     private OvertimeDetailVO detailView(HrOvertimeRequest row) {

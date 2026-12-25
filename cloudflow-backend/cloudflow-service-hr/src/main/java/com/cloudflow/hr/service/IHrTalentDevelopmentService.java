@@ -9,14 +9,14 @@ import java.math.BigDecimal;
 
 /**
  * HR 培养行动业务接口。
- *
- * <p>培养行动可关联培训班次（{@code training_session_id}）；完成时回填评估分。
  */
 public interface IHrTalentDevelopmentService {
 
     Long createAction(HrTalentDevelopmentActionDTO dto);
 
     void updateAction(Long actionId, HrTalentDevelopmentActionDTO dto);
+
+    void deleteAction(Long actionId);
 
     PageResult<HrTalentDevelopmentActionVO> pageActions(HrTalentDevelopmentActionQueryDTO query);
 

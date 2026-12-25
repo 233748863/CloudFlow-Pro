@@ -7,9 +7,8 @@ import com.cloudflow.common.excel.importing.ImportError;
 import com.cloudflow.common.excel.importing.ImportHandler;
 import com.cloudflow.common.excel.importing.ImportKeys;
 import com.cloudflow.hr.domain.dto.HrEmployeePayload;
-import com.cloudflow.hr.domain.entity.HrEmployee;
+import com.cloudflow.hr.service.HrEmployeeService;
 import com.cloudflow.hr.mapper.HrImportMapper;
-import com.cloudflow.hr.service.HrTypedCrudService;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,7 +22,7 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class EmployeeImport implements ImportDefinition<HrEmployeePayload>, ImportHandler<HrEmployeePayload> {
     private final HrImportMapper imports;
-    private final HrTypedCrudService service;
+    private final HrEmployeeService employeeService;
 
     @Override public String bizType() { return "EMPLOYEE"; }
     @Override public String bizName() { return "员工"; }
@@ -90,6 +89,6 @@ public class EmployeeImport implements ImportDefinition<HrEmployeePayload>, Impo
 
     @Override
     public void importRow(HrEmployeePayload row, int rowNo, ImportContext context) {
-        service.create(HrEmployee.class, row);
+        employeeService.createEmployeeInternal(row, true);
     }
 }

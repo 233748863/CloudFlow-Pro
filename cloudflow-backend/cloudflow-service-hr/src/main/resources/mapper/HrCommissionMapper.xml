@@ -26,4 +26,12 @@
             AND source.event_type = 'CRM_COMMISSION_REQUEST' AND allocation.employee_id = #{employeeId}
         ORDER BY source.id
     </select>
+    <select id="selectRequestsByAllocation" resultType="com.cloudflow.common.event.outbox.OutboxEvent">
+        SELECT *
+        FROM outbox_event
+        WHERE tenant_id = #{tenantId}
+          AND aggregate_type = #{aggregateType}
+          AND aggregate_id = #{aggregateId}
+          AND event_type = #{eventType}
+    </select>
 </mapper>

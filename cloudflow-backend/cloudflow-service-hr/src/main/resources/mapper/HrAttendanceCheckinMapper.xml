@@ -6,4 +6,27 @@
         WHERE tenant_id = #{tenantId} AND employee_id = #{employeeId}
           AND attendance_date BETWEEN #{from} AND #{to}
     </select>
+
+    <select id="selectDuplicateCheckin" resultType="com.cloudflow.hr.domain.entity.HrAttendanceCheckin">
+        SELECT * FROM hr_attendance_checkin
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND check_time = #{checkTime}
+          AND log_type = #{logType}
+          AND check_method = #{checkMethod}
+    </select>
+
+    <select id="selectByEmployeeDateRangeOrderAsc" resultType="com.cloudflow.hr.domain.entity.HrAttendanceCheckin">
+        SELECT * FROM hr_attendance_checkin
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND attendance_date BETWEEN #{from} AND #{to}
+        ORDER BY check_time ASC
+    </select>
+
+    <select id="countByShiftId" resultType="long">
+        SELECT COUNT(1) FROM hr_attendance_checkin
+        WHERE tenant_id = #{tenantId}
+          AND shift_id = #{shiftId}
+    </select>
 </mapper>

@@ -32,7 +32,7 @@ public class HrShiftRequestService {
     private final HrScheduleAssignmentMapper assignments;
     private final HrAttendanceRuleMapper rules;
     private final HrEmployeeMapper employees;
-    private final HrLookupMapper lookups;
+    private final HrOrgDirectoryService orgDirectoryService;
     private final HrHMapper mapper;
     private final HrHSupport helper;
     private final HrRuleSupport support;
@@ -43,31 +43,21 @@ public class HrShiftRequestService {
 
     public PageResult<ShiftRequestVO> list(ShiftRequestQuery query, boolean mine) {
         helper.permission(mine ? "hr:shift-request:mine" : "hr:shift-request:list");
+        helper.validate(query);
+        HrHSupport.dateRange(query.getDateFrom(), query.getDateTo());
         List<Long> employeeIds = helper.scopedEmployees(query, mine);
         if (employeeIds.isEmpty()) return new PageResult<>(List.of(), 0L, query.getPageNum().longValue(), query.getPageSize().longValue());
-        Page<HrShiftRequest> page = requests.selectPage(new Page<>(query.getPageNum(), query.getPageSize()), query(query).in(HrShiftRequest::getEmployeeId, employeeIds));
+        Page<HrShiftRequest> page = requests.selectScopedPage(new Page<>(query.getPageNum(), query.getPageSize()), tenantId(), employeeIds, query);
         return new PageResult<>(page.getRecords().stream().map(this::listView).toList(), page.getTotal(), page.getCurrent(), page.getSize());
     }
 
     public PageResult<ShiftInvitationVO> invitations(ShiftRequestQuery query) {
-        helper.permission("hr:shift-request:respond"); Long employeeId = helper.mine().getId();
-        Page<HrShiftRequest> page = requests.selectPage(new Page<>(query.getPageNum(), query.getPageSize()), query(query)
-                .eq(HrShiftRequest::getSwapEmployeeId, employeeId).ne(HrShiftRequest::getStatus, "DRAFT"));
+        helper.permission("hr:shift-request:respond");
+        helper.validate(query);
+        HrHSupport.dateRange(query.getDateFrom(), query.getDateTo());
+        Long employeeId = helper.mine().getId();
+        Page<HrShiftRequest> page = requests.selectInvitationsPage(new Page<>(query.getPageNum(), query.getPageSize()), tenantId(), employeeId, query);
         return new PageResult<>(page.getRecords().stream().map(this::invitationView).toList(), page.getTotal(), page.getCurrent(), page.getSize());
-    }
-
-    private LambdaQueryWrapper<HrShiftRequest> query(ShiftRequestQuery query) {
-        helper.validate(query); HrHSupport.dateRange(query.getDateFrom(), query.getDateTo());
-        LambdaQueryWrapper<HrShiftRequest> wrapper = new LambdaQueryWrapper<HrShiftRequest>().eq(HrShiftRequest::getTenantId, tenantId())
-                .eq(HrShiftRequest::getDeleted, 0).ge(query.getDateFrom() != null, HrShiftRequest::getFromDate, query.getDateFrom())
-                .le(query.getDateTo() != null, HrShiftRequest::getFromDate, query.getDateTo())
-                .eq(query.getStatus() != null, HrShiftRequest::getStatus, query.getStatus())
-                .eq(query.getApplicationStatus() != null, HrShiftRequest::getApplicationStatus, query.getApplicationStatus());
-        boolean ascending = "asc".equals(query.getSortOrder());
-        if ("workDate".equals(query.getSortBy())) wrapper.orderBy(true, ascending, HrShiftRequest::getFromDate);
-        else if ("requestNo".equals(query.getSortBy())) wrapper.orderBy(true, ascending, HrShiftRequest::getRequestNo);
-        else wrapper.orderBy(true, ascending, HrShiftRequest::getCreateTime);
-        return wrapper.orderByAsc(HrShiftRequest::getRequestId);
     }
 
     public ShiftRequestDetailVO detail(Long id) {
@@ -98,8 +88,7 @@ public class HrShiftRequestService {
             } catch (HrHException | HrBusinessException blocked) { }
         }
         List<EligiblePeerVO> peers = new ArrayList<>();
-        for (HrEmployee candidate : employees.selectList(new LambdaQueryWrapper<HrEmployee>().eq(HrEmployee::getTenantId, tenantId())
-                .eq(HrEmployee::getDeleted, 0).eq(HrEmployee::getDeptId, employee.getDeptId()).ne(HrEmployee::getId, employee.getId()))) {
+        for (HrEmployee candidate : employees.selectDeptPeers(tenantId(), employee.getDeptId(), employee.getId())) {
             try {
                 helper.activeEmployee(candidate.getId(), date); helper.linkedUser(candidate);
                 HrHSupport.Slot slot = helper.slot(candidate.getId(), date); workSlot(slot);
@@ -429,7 +418,7 @@ public class HrShiftRequestService {
 
     private ShiftRequestVO listView(HrShiftRequest row) { ShiftRequestVO view = helper.view(row, new ShiftRequestVO()); names(row, view); return view; }
     private void names(HrShiftRequest row, ShiftRequestVO view) {
-        view.setEmployeeName(helper.employee(row.getEmployeeId()).getName()); view.setDeptName(lookups.findDeptName(tenantId(), row.getDeptId()));
+        view.setEmployeeName(helper.employee(row.getEmployeeId()).getName()); view.setDeptName(orgDirectoryService.findDeptName(tenantId(), row.getDeptId()));
         view.setFromShiftName(helper.shiftName(row.getFromShiftId())); view.setToShiftName(helper.shiftName(row.getToShiftId()));
         if (row.getSwapEmployeeId() != null) view.setSwapEmployeeName(helper.employee(row.getSwapEmployeeId()).getName()); view.setAllowedActions(actions(row));
     }

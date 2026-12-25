@@ -18,6 +18,16 @@ public record HrEmployeeReadScope(boolean all, Long userId, List<Long> departmen
         return new HrEmployeeReadScope(true, null, List.of(), null);
     }
 
+    public String scopeMode() {
+        if (all) {
+            return "ALL";
+        }
+        if (!departmentIds.isEmpty()) {
+            return "DEPT";
+        }
+        return "SELF";
+    }
+
     public <Entity> void restrict(QueryWrapper<Entity> wrapper) {
         if (all) return;
         if (userId != null) wrapper.eq("user_id", userId);

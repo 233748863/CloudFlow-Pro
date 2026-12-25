@@ -1,9 +1,12 @@
 package com.cloudflow.hr.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.audit.annotation.Audit;
-import com.cloudflow.common.core.context.UserContext;
+import com.cloudflow.common.core.domain.PageResult;
+import com.cloudflow.common.redis.config.RuntimeSysConfigService;
 import com.cloudflow.hr.domain.dto.HrAttendanceAppealPayload;
+import com.cloudflow.hr.domain.dto.attendance.HrAttendanceCommonQueryDTO;
 import com.cloudflow.hr.domain.entity.HrAttendanceAppeal;
 import com.cloudflow.hr.domain.entity.HrAttendanceRecord;
 import com.cloudflow.hr.domain.entity.HrEmployee;
@@ -11,9 +14,10 @@ import com.cloudflow.hr.domain.vo.attendance.HrAttendanceAppealVO;
 import com.cloudflow.hr.exception.HrBusinessException;
 import com.cloudflow.hr.mapper.HrAttendanceAppealMapper;
 import com.cloudflow.hr.mapper.HrAttendanceRecordMapper;
-import com.cloudflow.hr.service.HrAttendanceBusinessService;
 import com.cloudflow.hr.service.HrEssSupport;
+import com.cloudflow.hr.service.HrOrgDirectoryService;
 import com.cloudflow.hr.service.HrRuleSupport;
+import com.cloudflow.hr.service.HrWorkflowBridgeService;
 import com.cloudflow.hr.service.IHrAttendanceAppealService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -21,33 +25,49 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
-import static com.cloudflow.hr.service.HrRuleSupport.*;
+import static com.cloudflow.hr.service.HrRuleSupport.flag;
+import static com.cloudflow.hr.service.HrRuleSupport.tenantId;
+import static com.cloudflow.hr.service.HrRuleSupport.userName;
 
 @Service
 @RequiredArgsConstructor
 public class HrAttendanceAppealServiceImpl implements IHrAttendanceAppealService {
+
     private final HrAttendanceAppealMapper appealMapper;
     private final HrAttendanceRecordMapper attendanceRecordMapper;
-    private final HrAttendanceBusinessService attendanceService;
+    private final HrOrgDirectoryService orgDirectoryService;
+    private final HrWorkflowBridgeService workflowBridgeService;
+    private final RuntimeSysConfigService runtimeSysConfigService;
     private final HrRuleSupport support;
     private final HrEssSupport essSupport;
     private final ObjectMapper objectMapper;
 
     @Override
+    public PageResult<HrAttendanceAppealVO> pageAppeals(HrAttendanceCommonQueryDTO query) {
+        long pageNum = query != null && query.getPageNum() != null ? query.getPageNum() : 1L;
+        long pageSize = query != null && query.getPageSize() != null ? query.getPageSize() : 20L;
+        Page<HrAttendanceAppeal> page = appealMapper.selectPageByCondition(
+                new Page<>(pageNum, pageSize), tenantId(), query);
+        List<HrAttendanceAppealVO> items = new ArrayList<>(page.getRecords().size());
+        for (HrAttendanceAppeal appeal : page.getRecords()) {
+            items.add(objectMapper.convertValue(appeal, HrAttendanceAppealVO.class));
+        }
+        return PageResult.of(items, page.getTotal(), page.getCurrent(), page.getSize());
+    }
+
+    @Override
     public List<HrAttendanceAppealVO> ownAppeals() {
         Long employeeId = essSupport.currentEmployeeId();
-        return appealMapper.selectList(new LambdaQueryWrapper<HrAttendanceAppeal>()
-                .eq(HrAttendanceAppeal::getTenantId, tenantId())
-                .eq(HrAttendanceAppeal::getEmployeeId, employeeId)
-                .eq(HrAttendanceAppeal::getDeleted, 0)
-                .orderByDesc(HrAttendanceAppeal::getId)).stream()
-                .map(appeal -> objectMapper.convertValue(appeal, HrAttendanceAppealVO.class)).toList();
+        return appealMapper.selectByEmployeeOrderDesc(tenantId(), employeeId).stream()
+                .map(appeal -> objectMapper.convertValue(appeal, HrAttendanceAppealVO.class))
+                .toList();
     }
 
     @Override
@@ -64,10 +84,8 @@ public class HrAttendanceAppealServiceImpl implements IHrAttendanceAppealService
                     || !Objects.equals(record.getAttendanceDate(), payload.getAttendanceDate())) {
                 throw new HrBusinessException("INVALID_APPEAL_RECORD", "申诉员工、日期与日考勤结论不匹配");
             }
-            if (appealMapper.selectCount(new LambdaQueryWrapper<HrAttendanceAppeal>()
-                    .eq(HrAttendanceAppeal::getTenantId, tenantId()).eq(HrAttendanceAppeal::getDeleted, 0)
-                    .eq(HrAttendanceAppeal::getAttendanceRecordId, record.getId()).eq(HrAttendanceAppeal::getStatus, "PENDING")) > 0) {
-                throw new HrBusinessException("APPEAL_PENDING", "该日考勤已有待处理申诉");
+            if (appealMapper.countPendingByRecordId(tenantId(), record.getId()) > 0) {
+                throw new HrBusinessException("APPEAL_PENDING", "该日考勤已有待处理或审批中申诉");
             }
             if (payload.getExpectedCheckIn() != null && payload.getExpectedCheckOut() != null
                     && !payload.getExpectedCheckOut().isAfter(payload.getExpectedCheckIn())) {
@@ -80,6 +98,9 @@ public class HrAttendanceAppealServiceImpl implements IHrAttendanceAppealService
             appeal.setEmployeeId(employee.getId());
             appeal.setEmployeeName(employee.getName());
             appeal.setDeptId(employee.getDeptId());
+            if (employee.getDeptId() != null) {
+                appeal.setDeptName(orgDirectoryService.findDeptName(tenantId(), employee.getDeptId()));
+            }
             appeal.setAttendanceRecordId(record.getId());
             appeal.setAttendanceDate(record.getAttendanceDate());
             appeal.setExceptionType(payload.getExceptionType());
@@ -87,11 +108,38 @@ public class HrAttendanceAppealServiceImpl implements IHrAttendanceAppealService
             appeal.setEvidenceUrls(payload.getEvidenceUrls());
             appeal.setExpectedCheckIn(payload.getExpectedCheckIn());
             appeal.setExpectedCheckOut(payload.getExpectedCheckOut());
-            appeal.setStatus("PENDING");
-            appeal.setDeleted(0); appeal.setVersion(0);
-            appeal.setCreateBy(userName()); appeal.setUpdateBy(userName());
-            appeal.setCreateTime(LocalDateTime.now()); appeal.setUpdateTime(LocalDateTime.now());
+            appeal.setStatus("APPROVING");
+            appeal.setDeleted(0);
+            appeal.setVersion(0);
+            appeal.setCreateBy(userName());
+            appeal.setUpdateBy(userName());
+            LocalDateTime now = LocalDateTime.now();
+            appeal.setCreateTime(now);
+            appeal.setUpdateTime(now);
             appealMapper.insert(appeal);
+
+            String processKey = runtimeSysConfigService.getString(
+                    "sys.hr.attendance.appealProcessKey", "hr_attendance_appeal");
+            Map<String, Object> variables = new LinkedHashMap<>();
+            variables.put("appealId", appeal.getId());
+            variables.put("appealNo", appeal.getAppealNo());
+            variables.put("employeeId", employee.getId());
+            variables.put("employeeName", employee.getName());
+            variables.put("deptId", employee.getDeptId());
+            variables.put("attendanceDate", record.getAttendanceDate().toString());
+            variables.put("exceptionType", appeal.getExceptionType());
+            variables.put("reason", appeal.getReason());
+            String reservationToken = workflowBridgeService.submitApproval(
+                    "HR_ATTENDANCE_APPEAL",
+                    appeal.getId(),
+                    appeal.getAppealNo(),
+                    processKey,
+                    "考勤异常申诉-" + employee.getName() + "(" + record.getAttendanceDate() + ")",
+                    null,
+                    variables);
+            appeal.setInstanceId(reservationToken);
+            appealMapper.updateById(appeal);
+
             support.audit("ATTENDANCE_APPEAL", appeal.getId(), "SUBMIT", Map.of("recordId", record.getId()));
             return appeal.getId();
         });
@@ -99,46 +147,12 @@ public class HrAttendanceAppealServiceImpl implements IHrAttendanceAppealService
 
     @Override
     public void managerReview(Long id, boolean pass, String remark) {
-        support.locked("attendance-appeal:" + id, () -> {
-            HrAttendanceAppeal appeal = get(id);
-            if (!"PENDING".equals(appeal.getStatus()) || appeal.getManagerId() != null) {
-                throw new HrBusinessException("INVALID_APPEAL_STATE", "仅未审核的待处理申诉可主管审核");
-            }
-            appeal.setManagerId(UserContext.getUserId());
-            appeal.setManagerRemark(remark);
-            appeal.setStatus(pass ? "PENDING" : "REJECTED");
-            update(appeal);
-            support.audit("ATTENDANCE_APPEAL", id, "MANAGER_REVIEW", Map.of("pass", pass));
-            return null;
-        });
+        throw new HrBusinessException("WORKFLOW_REQUIRED", "考勤申诉审批须经由工作流待办处理，禁止直接变更状态");
     }
 
     @Override
     public void hrReview(Long id, String finalDecision, String remark) {
-        String decision = finalDecision == null ? "" : finalDecision.trim().toUpperCase(Locale.ROOT);
-        if (!List.of("REWRITE", "REJECT", "IGNORE").contains(decision)) {
-            throw new HrBusinessException("INVALID_APPEAL_DECISION", "最终决定须为REWRITE/REJECT/IGNORE");
-        }
-        support.locked("attendance-appeal:" + id, () -> {
-            HrAttendanceAppeal appeal = get(id);
-            if (decision.equals(appeal.getFinalDecision()) && List.of("APPROVED", "REJECTED").contains(appeal.getStatus())) return null;
-            if (!"PENDING".equals(appeal.getStatus()) || appeal.getManagerId() == null) {
-                throw new HrBusinessException("INVALID_APPEAL_STATE", "仅主管通过的待处理申诉可由HR复核");
-            }
-            if ("REWRITE".equals(decision)) {
-                attendanceService.applyAppeal(appeal);
-                appeal.setApprovedCheckIn(appeal.getExpectedCheckIn());
-                appeal.setApprovedCheckOut(appeal.getExpectedCheckOut());
-            }
-            appeal.setHrReviewerId(UserContext.getUserId());
-            appeal.setHrRemark(remark);
-            appeal.setFinalDecision(decision);
-            appeal.setDecidedTime(LocalDateTime.now());
-            appeal.setStatus("REJECT".equals(decision) ? "REJECTED" : "APPROVED");
-            update(appeal);
-            support.audit("ATTENDANCE_APPEAL", id, "HR_REVIEW", Map.of("decision", decision));
-            return null;
-        });
+        throw new HrBusinessException("WORKFLOW_REQUIRED", "考勤申诉审批须经由工作流待办处理，禁止直接变更状态");
     }
 
     @Override
@@ -147,10 +161,18 @@ public class HrAttendanceAppealServiceImpl implements IHrAttendanceAppealService
         support.locked("attendance-appeal:" + id, () -> {
             HrAttendanceAppeal appeal = get(id);
             essSupport.assertOwner(appeal.getEmployeeId());
-            if ("CANCELLED".equals(appeal.getStatus())) return null;
-            if (!List.of("DRAFT", "PENDING").contains(appeal.getStatus())) throw new HrBusinessException("INVALID_APPEAL_STATE", "当前状态不可撤回");
+            if ("CANCELLED".equals(appeal.getStatus())) {
+                return null;
+            }
+            if (!List.of("DRAFT", "PENDING", "APPROVING").contains(appeal.getStatus())) {
+                throw new HrBusinessException("INVALID_APPEAL_STATE", "当前状态不可撤回");
+            }
+            String instanceId = appeal.getInstanceId();
             appeal.setStatus("CANCELLED");
             update(appeal);
+            if (StringUtils.hasText(instanceId)) {
+                workflowBridgeService.cancelApproval("HR_ATTENDANCE_APPEAL", id, instanceId, "申请人撤回考勤申诉");
+            }
             support.audit("ATTENDANCE_APPEAL", id, "CANCEL", Map.of());
             return null;
         });
@@ -162,8 +184,8 @@ public class HrAttendanceAppealServiceImpl implements IHrAttendanceAppealService
     }
 
     private HrAttendanceAppeal get(Long id) {
-        HrAttendanceAppeal appeal = id == null ? null : appealMapper.selectById(id);
-        if (appeal == null || flag(appeal.getDeleted()) || !Objects.equals(tenantId(), appeal.getTenantId())) {
+        HrAttendanceAppeal appeal = id == null ? null : appealMapper.selectScopedById(tenantId(), id);
+        if (appeal == null) {
             throw new HrBusinessException("APPEAL_NOT_FOUND", "考勤申诉不存在");
         }
         support.assertEmployeeScope(appeal.getEmployeeId());
@@ -171,7 +193,10 @@ public class HrAttendanceAppealServiceImpl implements IHrAttendanceAppealService
     }
 
     private void update(HrAttendanceAppeal appeal) {
-        appeal.setUpdateBy(userName()); appeal.setUpdateTime(LocalDateTime.now());
-        if (appealMapper.updateById(appeal) != 1) throw new HrBusinessException("APPEAL_CONFLICT", "申诉状态已变更，请刷新");
+        appeal.setUpdateBy(userName());
+        appeal.setUpdateTime(LocalDateTime.now());
+        if (appealMapper.updateById(appeal) != 1) {
+            throw new HrBusinessException("APPEAL_CONFLICT", "申诉状态已变更，请刷新");
+        }
     }
 }

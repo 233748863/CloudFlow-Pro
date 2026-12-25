@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrShiftMapper">
+
+    <sql id="Base_Column_List">
+        id, tenant_id, shift_code, shift_name, start_time, end_time,
+        break_minutes, work_minutes, checkin_window_before_minutes, checkout_window_after_minutes, late_grace_minutes, early_exit_grace_minutes,
+        half_day_hours_threshold, absent_hours_threshold, working_hours_calc_mode, checkin_determine_mode, holiday_calendar_id, auto_attendance_flag,
+        process_attendance_after, mark_on_holiday_flag, overtime_threshold_minutes, color, status, version,
+        create_time, update_time
+    </sql>
+
+    <select id="selectScopedById" resultType="com.cloudflow.hr.domain.entity.HrShift">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_shift
+        WHERE tenant_id = #{tenantId} AND id = #{id}
+    </select>
+
+</mapper>

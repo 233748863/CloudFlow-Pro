@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrHeadcountMapper">
+
+    <sql id="Base_Column_List">
+        id, tenant_id, target_type, target_id, target_name, approved_count,
+        actual_count, vacancy_count, effective_date, expiry_date, create_time, update_time
+    </sql>
+
+    <select id="selectScopedById" resultType="com.cloudflow.hr.domain.entity.HrHeadcount">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_headcount
+        WHERE tenant_id = #{tenantId} AND id = #{id}
+    </select>
+
+    <select id="selectFiltered" resultType="com.cloudflow.hr.domain.entity.HrHeadcount">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_headcount
+        WHERE tenant_id = #{tenantId}
+        <if test="keyword != null and keyword != ''">
+            AND target_name LIKE CONCAT('%', #{keyword}, '%')
+        </if>
+        <if test="targetType != null and targetType != ''">
+            AND target_type = #{targetType}
+        </if>
+        <if test="targetId != null">
+            AND target_id = #{targetId}
+        </if>
+        ORDER BY id DESC
+    </select>
+
+    <update id="adjustActualCount">
+        UPDATE hr_headcount
+        SET actual_count = GREATEST(0, COALESCE(actual_count, 0) + #{delta}),
+            vacancy_count = COALESCE(approved_count, 0) - GREATEST(0, COALESCE(actual_count, 0) + #{delta}),
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND target_type = #{targetType}
+          AND target_id = #{targetId}
+          AND (expiry_date IS NULL OR expiry_date &gt;= CURRENT_DATE)
+    </update>
+
+</mapper>

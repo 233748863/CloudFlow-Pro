@@ -1,14 +1,113 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.hr.mapper.HrLifecycleApplicationMapper">
+
+    <sql id="Base_Column_List">
+        id, tenant_id, application_no, type, employee_id, candidate_id, name,
+        dept_id, post_id, position_id, effective_date, status, process_instance_id,
+        remark, create_by, update_by, deleted, version, create_time, update_time
+    </sql>
+
     <select id="lockForUpdate" resultType="com.cloudflow.hr.domain.entity.HrLifecycleApplication">
-        SELECT * FROM hr_lifecycle_application
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_lifecycle_application
         WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
         FOR UPDATE
     </select>
+
     <select id="lockEmployee" resultType="com.cloudflow.hr.domain.entity.HrEmployee">
-        SELECT * FROM hr_employee
+        SELECT id, tenant_id, employee_no, name, user_id, dept_id, post_id, position_id,
+               hire_date, regular_date, resign_date, employee_status, deleted, version
+        FROM hr_employee
         WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
         FOR UPDATE
     </select>
+
+    <select id="selectListByCondition" resultType="com.cloudflow.hr.domain.entity.HrLifecycleApplication">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_lifecycle_application
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="query != null">
+            <if test="query.applicationType != null and query.applicationType != ''">
+                AND type = #{query.applicationType}
+            </if>
+            <if test="query.employeeId != null">
+                AND employee_id = #{query.employeeId}
+            </if>
+            <if test="query.deptId != null">
+                AND dept_id = #{query.deptId}
+            </if>
+            <if test="query.status != null and query.status != ''">
+                AND status = #{query.status}
+            </if>
+            <if test="query.startDate != null">
+                AND effective_date &gt;= #{query.startDate}
+            </if>
+            <if test="query.endDate != null">
+                AND effective_date &lt;= #{query.endDate}
+            </if>
+            <if test="query.keyword != null and query.keyword != ''">
+                AND (application_no LIKE CONCAT('%', #{query.keyword}, '%')
+                     OR name LIKE CONCAT('%', #{query.keyword}, '%'))
+            </if>
+        </if>
+        ORDER BY id DESC
+    </select>
+
+    <select id="selectScopedById" resultType="com.cloudflow.hr.domain.entity.HrLifecycleApplication">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_lifecycle_application
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectFirstIdByCandidateAndType" resultType="java.lang.Long">
+        SELECT id
+        FROM hr_lifecycle_application
+        WHERE tenant_id = #{tenantId}
+          AND candidate_id = #{candidateId}
+          AND type = #{type}
+          AND deleted = 0
+        ORDER BY id DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectActiveOnboardingIds" resultType="java.lang.Long">
+        SELECT id
+        FROM hr_lifecycle_application
+        WHERE tenant_id = #{tenantId}
+          AND type = 'ONBOARDING'
+          AND status IN ('DRAFT', 'APPROVING', 'APPROVED')
+          AND deleted = 0
+        <if test="excludeId != null">
+            AND id &lt;&gt; #{excludeId}
+        </if>
+        ORDER BY id ASC
+    </select>
+
+    <select id="selectResignationPage" resultType="com.cloudflow.hr.domain.entity.HrLifecycleApplication">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_lifecycle_application
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND type = 'RESIGNATION'
+          AND employee_id IN
+          <foreach collection="employeeIds" item="empId" open="(" separator="," close=")">#{empId}</foreach>
+        <if test="statuses != null and !statuses.isEmpty()">
+          AND status IN
+          <foreach collection="statuses" item="st" open="(" separator="," close=")">#{st}</foreach>
+        </if>
+        <if test="keyword != null and keyword != ''">
+          AND (
+              application_no LIKE CONCAT('%', #{keyword}, '%')
+              <if test="namedEmployeeIds != null and !namedEmployeeIds.isEmpty()">
+                  OR employee_id IN
+                  <foreach collection="namedEmployeeIds" item="nId" open="(" separator="," close=")">#{nId}</foreach>
+              </if>
+          )
+        </if>
+        ORDER BY id DESC
+    </select>
+
 </mapper>

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrMallOrderMapper">
+
+    <sql id="Base_Column_List">
+        id, tenant_id, order_no, employee_id, total_points, receiver_name,
+        receiver_phone, receiver_address, express_company, express_no, status, process_instance_id,
+        cancel_reason, remark, shipped_at, completed_at, create_time, update_time,
+        create_by, update_by, deleted, version
+    </sql>
+
+    <select id="selectOrderPage" resultType="com.cloudflow.hr.domain.entity.HrMallOrder">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_mall_order
+        WHERE tenant_id = #{tenantId} AND deleted = 0
+        <if test="orderNo != null and orderNo != ''">
+            AND order_no LIKE CONCAT('%', #{orderNo}, '%')
+        </if>
+        <if test="employeeId != null">
+            AND employee_id = #{employeeId}
+        </if>
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+        ORDER BY update_time DESC, id DESC
+    </select>
+
+</mapper>

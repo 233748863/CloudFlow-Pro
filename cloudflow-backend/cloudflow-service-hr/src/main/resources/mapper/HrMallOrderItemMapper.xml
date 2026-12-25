@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrMallOrderItemMapper">
+
+    <sql id="Base_Column_List">
+        id, tenant_id, order_id, item_id, item_no, item_name,
+        cover_image, point_price, quantity, subtotal, create_time, update_time,
+        create_by, update_by, deleted
+    </sql>
+
+    <select id="selectScopedById" resultType="com.cloudflow.hr.domain.entity.HrMallOrderItem">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_mall_order_item
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+    </select>
+
+</mapper>

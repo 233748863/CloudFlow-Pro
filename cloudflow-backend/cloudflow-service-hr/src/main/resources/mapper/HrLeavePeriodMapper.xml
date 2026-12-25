@@ -1,9 +1,62 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.hr.mapper.HrLeavePeriodMapper">
+
     <select id="selectLocked" resultType="com.cloudflow.hr.domain.entity.HrLeavePeriod">
         SELECT * FROM hr_leave_period
         WHERE period_id = #{periodId} AND tenant_id = #{tenantId} AND deleted = 0
         FOR UPDATE
     </select>
+
+    <select id="selectOpenForDate" resultType="com.cloudflow.hr.domain.entity.HrLeavePeriod">
+        SELECT *
+        FROM hr_leave_period
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND status = 'OPEN'
+          AND start_date &lt;= #{targetDate}
+          AND end_date &gt;= #{targetDate}
+        ORDER BY default_flag DESC, period_id DESC
+    </select>
+
+    <select id="selectUnclosedEndingBefore" resultType="com.cloudflow.hr.domain.entity.HrLeavePeriod">
+        SELECT *
+        FROM hr_leave_period
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND status &lt;&gt; 'CLOSED'
+          AND end_date &lt; #{beforeDate}
+    </select>
+
+    <select id="countOverlappingExcluding" resultType="long">
+        SELECT COUNT(*)
+        FROM hr_leave_period
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="excludePeriodId != null">
+          AND period_id &lt;&gt; #{excludePeriodId}
+        </if>
+          AND start_date &lt;= #{endDate}
+          AND end_date &gt;= #{startDate}
+    </select>
+
+    <select id="selectOpenEndingBefore" resultType="com.cloudflow.hr.domain.entity.HrLeavePeriod">
+        SELECT *
+        FROM hr_leave_period
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND status = 'OPEN'
+          AND end_date &lt; #{beforeDate}
+        ORDER BY start_date ASC
+    </select>
+
+    <select id="selectOpenStartingOn" resultType="com.cloudflow.hr.domain.entity.HrLeavePeriod">
+        SELECT *
+        FROM hr_leave_period
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND status = 'OPEN'
+          AND start_date = #{startDate}
+    </select>
+
 </mapper>

@@ -1,6 +1,6 @@
 package com.cloudflow.hr.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.event.core.BusinessEventEnvelope;
@@ -9,18 +9,28 @@ import com.cloudflow.common.event.workflow.WorkflowFallbackRetryContext;
 import com.cloudflow.common.redis.config.RuntimeSysConfigService;
 import com.cloudflow.common.redis.config.SysConfigKeys;
 import com.cloudflow.common.tenant.TenantContext;
+import com.cloudflow.hr.client.AuthServiceClient;
 import com.cloudflow.hr.client.WorkflowServiceClient;
 import com.cloudflow.hr.client.dto.ProcessStartDTO;
+import com.cloudflow.hr.client.dto.UserCreateDTO;
 import com.cloudflow.hr.domain.dto.HrEmployeePayload;
 import com.cloudflow.hr.domain.dto.HrLifecycleApplicationPayload;
+import com.cloudflow.hr.domain.entity.HrCandidate;
 import com.cloudflow.hr.domain.entity.HrEmployee;
 import com.cloudflow.hr.domain.entity.HrLifecycleApplication;
 import com.cloudflow.hr.domain.entity.HrLifecycleDetail;
+import com.cloudflow.hr.domain.entity.HrOffer;
+import com.cloudflow.hr.domain.entity.HrPosition;
 import com.cloudflow.hr.domain.vo.employee.HrEmployeeOnboardingResultVO;
 import com.cloudflow.hr.exception.HrBusinessException;
+import com.cloudflow.hr.mapper.HrCandidateMapper;
 import com.cloudflow.hr.mapper.HrEmployeeMapper;
 import com.cloudflow.hr.mapper.HrLifecycleApplicationMapper;
 import com.cloudflow.hr.mapper.HrLifecycleDetailMapper;
+import com.cloudflow.hr.mapper.HrOfferMapper;
+import com.cloudflow.hr.mapper.HrPositionMapper;
+import com.cloudflow.hr.mapper.HrRecruitmentRequisitionMapper;
+import com.cloudflow.hr.mapper.HrWorkflowBindingMapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -35,6 +45,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -54,16 +65,22 @@ public class HrEmployeeOnboardingService {
     private static final String DEFAULT_PROCESS_KEY = "onboarding_approval";
     private static final String EMPLOYEE_CREATION_SOURCE_FIELD = "employeeCreationSource";
     private static final String EMPLOYEE_CREATION_SOURCE_VALUE = "EMPLOYEE_DIALOG_WORKFLOW";
-    private static final Set<String> ACTIVE_APPLICATION_STATUSES = Set.of("DRAFT", "APPROVING", "APPROVED");
 
     private final HrLifecycleService lifecycleService;
+    private final HrEmployeeService employeeService;
     private final HrViewSupport viewSupport;
-    private final HrTypedCrudService crudService;
     private final WorkflowServiceClient workflowServiceClient;
+    private final AuthServiceClient authServiceClient;
     private final RuntimeSysConfigService runtimeSysConfigService;
     private final HrEmployeeMapper employeeMapper;
     private final HrLifecycleApplicationMapper lifecycleApplicationMapper;
     private final HrLifecycleDetailMapper lifecycleDetailMapper;
+    private final HrCandidateMapper candidateMapper;
+    private final HrOfferMapper offerMapper;
+    private final HrPositionMapper positionMapper;
+    private final HrRecruitmentRequisitionMapper requisitionMapper;
+    private final HrReferralProgressService referralProgress;
+    private final HrWorkflowBindingMapper workflowBindingMapper;
     private final ObjectMapper objectMapper;
     private final PlatformTransactionManager transactionManager;
     private final OutboxPublisher outboxPublisher;
@@ -105,7 +122,9 @@ public class HrEmployeeOnboardingService {
         application.setEffectiveDate(payload.getHireDate());
         application.setStatus("APPROVING");
 
-        Map<String, Object> employeeDetail = new LinkedHashMap<>(crudService.toInternalMap(payload));
+        @SuppressWarnings("unchecked")
+        Map<String, Object> employeeDetail = new LinkedHashMap<>(objectMapper.convertValue(payload, Map.class));
+        employeeDetail.values().removeIf(Objects::isNull);
         employeeDetail.put(EMPLOYEE_CREATION_SOURCE_FIELD, EMPLOYEE_CREATION_SOURCE_VALUE);
         viewSupport.putDeptName(employeeDetail);
         viewSupport.putPostName(employeeDetail);
@@ -127,9 +146,13 @@ public class HrEmployeeOnboardingService {
         return request;
     }
 
+    /**
+     * 唯一入职落地管道：审批通过后幂等开通 sys_user、写入 hr_employee、扣减 hr_headcount，并回写招聘候选人/需求状态。
+     */
     @Transactional(rollbackFor = Exception.class)
     public Long createEmployeeFromApprovedApplication(Long applicationId) {
-        HrLifecycleApplication application = lifecycleApplicationMapper.selectById(applicationId);
+        long tenantId = currentTenantId();
+        HrLifecycleApplication application = lifecycleApplicationMapper.lockForUpdate(tenantId, applicationId);
         if (application == null || !"ONBOARDING".equalsIgnoreCase(application.getType())) {
             throw new HrBusinessException("ONBOARDING_NOT_FOUND", "入职申请不存在：" + applicationId);
         }
@@ -137,14 +160,22 @@ public class HrEmployeeOnboardingService {
             return application.getEmployeeId();
         }
 
-        HrEmployeePayload payload = readEmployeePayload(applicationId);
+        HrEmployeePayload payload = buildEmployeePayload(tenantId, application);
         normalizeAndValidate(payload);
         assertEmployeeNoAvailable(payload.getEmployeeNo(), applicationId);
 
+        if (payload.getUserId() == null) {
+            Long provisionedUserId = provisionAuthUser(tenantId, payload);
+            payload.setUserId(provisionedUserId);
+        }
+
         try {
-            Long employeeId = crudService.create(HrEmployee.class, payload);
-            crudService.updateProperties(HrLifecycleApplication.class, applicationId,
-                    Map.of("employeeId", employeeId));
+            Long employeeId = employeeService.createEmployeeInternal(payload, true);
+            application.setEmployeeId(employeeId);
+            application.setUpdateTime(LocalDateTime.now());
+            lifecycleApplicationMapper.updateById(application);
+
+            syncRecruitmentAfterOnboarding(tenantId, application, employeeId);
             return employeeId;
         } catch (DuplicateKeyException ex) {
             throw HrBusinessException.duplicateEmployeeNo(payload.getEmployeeNo());
@@ -157,6 +188,115 @@ public class HrEmployeeOnboardingService {
                 && detail.getDetailJson() != null
                 && EMPLOYEE_CREATION_SOURCE_VALUE.equals(
                         detail.getDetailJson().path(EMPLOYEE_CREATION_SOURCE_FIELD).asText());
+    }
+
+    private Long provisionAuthUser(long tenantId, HrEmployeePayload payload) {
+        UserCreateDTO dto = new UserCreateDTO();
+        dto.setTenantId(tenantId);
+        dto.setDeptId(payload.getDeptId());
+        String baseUserName = payload.getEmployeeNo().toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_.-]", "");
+        dto.setUserName(StringUtils.hasText(baseUserName) ? baseUserName : "emp" + System.currentTimeMillis());
+        dto.setNickName(payload.getName());
+        dto.setEmail(payload.getEmail());
+        dto.setPhonenumber(payload.getPhone());
+        dto.setSex(toUserSex(payload.getGender()));
+        dto.setStatus("0");
+        dto.setRemark("HR入职管道自动开通");
+        Long postId = payload.getPostId();
+        if (postId == null && payload.getPositionId() != null) {
+            HrPosition pos = positionMapper.selectById(payload.getPositionId());
+            if (pos != null) {
+                postId = pos.getPostId();
+            }
+        }
+        if (postId != null) {
+            dto.setPostIds(List.of(postId));
+        }
+        R<Long> result = authServiceClient.provisionUserFromHr(dto);
+        if (result == null || !result.isSuccess() || result.getData() == null) {
+            String message = result == null ? "认证服务无响应" : result.getMsg();
+            throw new HrBusinessException("AUTH_USER_PROVISION_FAILED", "入职自动开通登录账号失败：" + message);
+        }
+        return result.getData();
+    }
+
+    private void syncRecruitmentAfterOnboarding(long tenantId, HrLifecycleApplication application, Long employeeId) {
+        if (application.getCandidateId() == null) {
+            return;
+        }
+        HrCandidate candidate = candidateMapper.selectById(application.getCandidateId());
+        if (candidate == null || !Objects.equals(candidate.getTenantId(), tenantId)) {
+            return;
+        }
+        HrEmployee employee = employeeMapper.selectById(employeeId);
+        HrLifecycleDetail detail = findOnboardingDetail(application.getId());
+        Long offerId = detail != null && detail.getDetailJson() != null && detail.getDetailJson().hasNonNull("offerId")
+                ? detail.getDetailJson().get("offerId").asLong() : null;
+        HrOffer offer = offerId != null ? offerMapper.selectById(offerId) : null;
+        if (offer != null && employee != null && referralProgress.offerEmployment(offer, employee)) {
+            return;
+        }
+        boolean wasHired = "HIRED".equalsIgnoreCase(candidate.getStatus());
+        candidate.setStatus("HIRED");
+        candidate.setUpdateTime(LocalDateTime.now());
+        candidateMapper.updateById(candidate);
+        if (!wasHired && candidate.getRequisitionId() != null) {
+            requisitionMapper.incrementHiredCount(tenantId, candidate.getRequisitionId(), "ONBOARDING", LocalDateTime.now());
+        }
+    }
+
+    private HrEmployeePayload buildEmployeePayload(long tenantId, HrLifecycleApplication application) {
+        HrLifecycleDetail detail = findOnboardingDetail(application.getId());
+        HrEmployeePayload payload;
+        if (detail != null && detail.getDetailJson() != null) {
+            ObjectNode employeeJson = detail.getDetailJson().deepCopy();
+            employeeJson.remove(EMPLOYEE_CREATION_SOURCE_FIELD);
+            employeeJson.remove("applicationId");
+            employeeJson.remove("offerId");
+            employeeJson.remove("salary");
+            payload = objectMapper.convertValue(employeeJson, HrEmployeePayload.class);
+        } else {
+            payload = new HrEmployeePayload();
+        }
+        if (!StringUtils.hasText(payload.getName())) {
+            payload.setName(application.getName());
+        }
+        if (payload.getDeptId() == null) {
+            payload.setDeptId(application.getDeptId());
+        }
+        if (payload.getPostId() == null) {
+            payload.setPostId(application.getPostId());
+        }
+        if (payload.getPositionId() == null) {
+            payload.setPositionId(application.getPositionId());
+        }
+        if (payload.getHireDate() == null) {
+            payload.setHireDate(application.getEffectiveDate() != null ? application.getEffectiveDate() : LocalDate.now());
+        }
+        if (!StringUtils.hasText(payload.getEmployeeNo())) {
+            payload.setEmployeeNo(viewSupport.nextNo("EMP"));
+        }
+        if (!StringUtils.hasText(payload.getEmployeeType())) {
+            payload.setEmployeeType("FULL_TIME");
+        }
+        if (!StringUtils.hasText(payload.getEmployeeStatus())) {
+            payload.setEmployeeStatus("PROBATION");
+        }
+        if (application.getCandidateId() != null && (!StringUtils.hasText(payload.getPhone()) || !StringUtils.hasText(payload.getEmail()))) {
+            HrCandidate candidate = candidateMapper.selectById(application.getCandidateId());
+            if (candidate != null && Objects.equals(candidate.getTenantId(), tenantId)) {
+                if (!StringUtils.hasText(payload.getPhone())) {
+                    payload.setPhone(candidate.getPhone());
+                }
+                if (!StringUtils.hasText(payload.getEmail())) {
+                    payload.setEmail(candidate.getEmail());
+                }
+                if (!StringUtils.hasText(payload.getGender())) {
+                    payload.setGender(candidate.getGender());
+                }
+            }
+        }
+        return payload;
     }
 
     private ProcessStartDTO createWorkflowRequest(Long applicationId,
@@ -222,8 +362,7 @@ public class HrEmployeeOnboardingService {
                 }
                 return;
             }
-            crudService.updateProperties(HrLifecycleApplication.class, request.getBusinessId(),
-                    Map.of("processInstanceId", processInstanceId));
+            workflowBindingMapper.bindLifecycleInstance(request.getTenantId(), request.getBusinessId(), null, processInstanceId, LocalDateTime.now());
         });
         return processInstanceId;
     }
@@ -260,43 +399,25 @@ public class HrEmployeeOnboardingService {
         return transaction;
     }
 
-    private HrEmployeePayload readEmployeePayload(Long applicationId) {
-        HrLifecycleDetail detail = findOnboardingDetail(applicationId);
-        if (detail == null || detail.getDetailJson() == null) {
-            throw new HrBusinessException("ONBOARDING_DETAIL_MISSING", "入职申请缺少员工资料：" + applicationId);
-        }
-        ObjectNode employeeJson = detail.getDetailJson().deepCopy();
-        employeeJson.remove(EMPLOYEE_CREATION_SOURCE_FIELD);
-        employeeJson.remove("applicationId");
-        return objectMapper.convertValue(employeeJson, HrEmployeePayload.class);
-    }
-
     private HrLifecycleDetail findOnboardingDetail(Long applicationId) {
         return lifecycleDetailMapper.selectOnboardingDetail(currentTenantId(), applicationId);
     }
 
     private void assertEmployeeNoAvailable(String employeeNo, Long currentApplicationId) {
         Long tenantId = currentTenantId();
-        long employeeCount = employeeMapper.selectCount(new QueryWrapper<HrEmployee>()
-                .eq("tenant_id", tenantId)
-                .eq("employee_no", employeeNo)
-                .eq("deleted", 0));
+        long employeeCount = employeeMapper.selectCount(new LambdaQueryWrapper<HrEmployee>()
+                .eq(HrEmployee::getTenantId, tenantId)
+                .eq(HrEmployee::getEmployeeNo, employeeNo)
+                .eq(HrEmployee::getDeleted, 0));
         if (employeeCount > 0) {
             throw HrBusinessException.duplicateEmployeeNo(employeeNo);
         }
 
-        List<HrLifecycleApplication> applications = lifecycleApplicationMapper.selectList(
-                new QueryWrapper<HrLifecycleApplication>()
-                        .eq("tenant_id", tenantId)
-                        .eq("type", "ONBOARDING")
-                        .in("status", ACTIVE_APPLICATION_STATUSES)
-                        .eq("deleted", 0));
-        List<Long> applicationIds = applications.stream().map(HrLifecycleApplication::getId)
-                .filter(id -> !Objects.equals(currentApplicationId, id)).toList();
-        if (applicationIds.isEmpty()) return;
-        List<HrLifecycleDetail> details = lifecycleDetailMapper.selectList(new QueryWrapper<HrLifecycleDetail>()
-                .eq("tenant_id", tenantId).in("application_id", applicationIds)
-                .eq("detail_type", "ONBOARDING").orderByAsc("id"));
+        List<Long> applicationIds = lifecycleApplicationMapper.selectActiveOnboardingIds(tenantId, currentApplicationId);
+        if (applicationIds == null || applicationIds.isEmpty()) {
+            return;
+        }
+        List<HrLifecycleDetail> details = lifecycleDetailMapper.selectOnboardingDetailsByAppIds(tenantId, applicationIds);
         Set<Long> checkedApplications = new HashSet<>();
         for (HrLifecycleDetail detail : details) {
             if (!checkedApplications.add(detail.getApplicationId()) || detail.getDetailJson() == null) {
@@ -334,6 +455,20 @@ public class HrEmployeeOnboardingService {
         if (hireDate != null && payload.getResignDate() != null && payload.getResignDate().isBefore(hireDate)) {
             throw new HrBusinessException("INVALID_PARAMETER", "离职日期不能早于入职日期");
         }
+    }
+
+    private String toUserSex(String gender) {
+        if (!StringUtils.hasText(gender)) {
+            return "2";
+        }
+        String upper = gender.trim().toUpperCase(java.util.Locale.ROOT);
+        if ("M".equals(upper) || "MALE".equals(upper) || "男".equals(gender) || "0".equals(upper)) {
+            return "0";
+        }
+        if ("F".equals(upper) || "FEMALE".equals(upper) || "女".equals(gender) || "1".equals(upper)) {
+            return "1";
+        }
+        return "2";
     }
 
     private String trim(String value) {

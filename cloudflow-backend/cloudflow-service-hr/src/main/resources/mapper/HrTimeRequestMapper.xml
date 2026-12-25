@@ -2,9 +2,75 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.hr.mapper.HrTimeRequestMapper">
     <select id="selectApprovedOverlapping" resultType="com.cloudflow.hr.domain.entity.HrTimeRequest">
-        SELECT * FROM hr_time_request
+        SELECT id, tenant_id, request_no, request_type, employee_id, leave_type_id,
+               start_time, end_time, duration, unit, reason, status, process_instance_id,
+               create_by, update_by, deleted, version, create_time, update_time
+        FROM hr_time_request
         WHERE tenant_id = #{tenantId} AND employee_id = #{employeeId}
           AND deleted = 0 AND status = 'APPROVED'
           AND start_time &lt; #{to} AND end_time &gt; #{from}
+    </select>
+    <select id="selectByRequestNo" resultType="com.cloudflow.hr.domain.entity.HrTimeRequest">
+        SELECT id, tenant_id, request_no, request_type, employee_id, leave_type_id,
+               start_time, end_time, duration, unit, reason, status, process_instance_id,
+               create_by, update_by, deleted, version, create_time, update_time
+        FROM hr_time_request
+        WHERE tenant_id = #{tenantId} AND request_no = #{requestNo}
+          AND request_type = #{requestType} AND deleted = 0
+        ORDER BY id DESC LIMIT 1
+    </select>
+    <select id="countPendingOverlappingLeave" resultType="long">
+        SELECT COUNT(*)
+        FROM hr_time_request
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND deleted = 0
+          AND request_type = 'LEAVE'
+          AND status IN ('PENDING', 'SUBMITTED', 'APPROVING', 'APPLYING')
+          AND start_time &lt; #{to}
+          AND end_time &gt; #{from}
+    </select>
+    <select id="selectApprovedOverlappingLeave" resultType="com.cloudflow.hr.domain.entity.HrTimeRequest">
+        SELECT id, tenant_id, request_no, request_type, employee_id, leave_type_id,
+               start_time, end_time, duration, unit, reason, status, process_instance_id,
+               create_by, update_by, deleted, version, create_time, update_time
+        FROM hr_time_request
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND deleted = 0
+          AND status = 'APPROVED'
+          AND request_type = 'LEAVE'
+          AND start_time &lt; #{to}
+          AND end_time &gt; #{from}
+    </select>
+    <select id="countByLeaveType" resultType="long">
+        SELECT COUNT(*)
+        FROM hr_time_request
+        WHERE tenant_id = #{tenantId}
+          AND leave_type_id = #{leaveTypeId}
+    </select>
+    <select id="selectOwnLeaveRequests" resultType="com.cloudflow.hr.domain.entity.HrTimeRequest">
+        SELECT id, tenant_id, request_no, request_type, employee_id, leave_type_id,
+               start_time, end_time, duration, unit, reason, status, process_instance_id,
+               create_by, update_by, deleted, version, create_time, update_time
+        FROM hr_time_request
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND request_type = 'LEAVE'
+          AND deleted = 0
+        ORDER BY update_time DESC, id DESC
+    </select>
+    <select id="selectActiveByLeaveTypeInRange" resultType="com.cloudflow.hr.domain.entity.HrTimeRequest">
+        SELECT id, tenant_id, request_no, request_type, employee_id, leave_type_id,
+               start_time, end_time, duration, unit, reason, status, process_instance_id,
+               create_by, update_by, deleted, version, create_time, update_time
+        FROM hr_time_request
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND leave_type_id = #{leaveTypeId}
+          AND deleted = 0
+          AND status IN ('PENDING', 'SUBMITTED', 'APPROVING', 'APPLYING', 'APPROVED')
+          AND start_time &lt; #{to}
+          AND end_time &gt; #{from}
     </select>
 </mapper>

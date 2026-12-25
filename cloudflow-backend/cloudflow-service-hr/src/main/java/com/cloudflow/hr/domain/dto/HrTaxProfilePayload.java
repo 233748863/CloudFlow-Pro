@@ -1,10 +1,5 @@
 package com.cloudflow.hr.domain.dto;
 
-import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableField;
-import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableName;
-import com.baomidou.mybatisplus.annotation.Version;
 import com.cloudflow.common.encrypt.annotation.EncryptField;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Data;
@@ -14,10 +9,8 @@ import java.time.LocalDateTime;
 import java.util.Map;
 
 @Data
-@TableName("hr_tax_profile")
 public class HrTaxProfilePayload {
 
-    @TableId(type = IdType.AUTO)
     private Long id;
 
     private Long tenantId;
@@ -27,23 +20,18 @@ public class HrTaxProfilePayload {
 
     @JsonIgnore
     @EncryptField
-    @TableField("threshold")
     private String thresholdText;
 
-    @TableField(exist = false)
     private BigDecimal threshold;
 
-    @TableField(exist = false)
     private Map<String, Object> taxConfig;
 
     @JsonIgnore
     @EncryptField(jsonStorage = true)
-    @TableField("tax_config")
     private String taxConfigText;
 
     private String status;
     private LocalDateTime createTime;
-    @Version
     private Integer version;
     private LocalDateTime updateTime;
 

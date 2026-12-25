@@ -1,55 +1,78 @@
 package com.cloudflow.hr.service.impl;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.cloudflow.common.audit.annotation.Audit;
+import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
-import com.cloudflow.common.core.context.UserContext;
+import com.cloudflow.common.sensitive.utils.SensitiveUtils;
+import com.cloudflow.common.tenant.TenantContext;
+import com.cloudflow.hr.config.HrSalaryJsonTypeHandler;
+import com.cloudflow.hr.domain.dto.HrBankCardPayload;
+import com.cloudflow.hr.domain.dto.HrFamilyMemberPayload;
+import com.cloudflow.hr.domain.dto.ess.HrEssCommonQueryDTO;
 import com.cloudflow.hr.domain.entity.HrBankCard;
 import com.cloudflow.hr.domain.entity.HrBenefitPayment;
 import com.cloudflow.hr.domain.entity.HrBenefitScheme;
 import com.cloudflow.hr.domain.entity.HrCertificateRequest;
+import com.cloudflow.hr.domain.entity.HrCompComponent;
 import com.cloudflow.hr.domain.entity.HrContractSignature;
 import com.cloudflow.hr.domain.entity.HrEmployee;
 import com.cloudflow.hr.domain.entity.HrEmployeeBenefit;
 import com.cloudflow.hr.domain.entity.HrEmployeeComp;
-import com.cloudflow.hr.domain.entity.HrCompComponent;
 import com.cloudflow.hr.domain.entity.HrEmployeeContract;
-import com.cloudflow.hr.domain.entity.HrLeaveQuota;
+import com.cloudflow.hr.domain.entity.HrFamilyMember;
 import com.cloudflow.hr.domain.entity.HrLeavePeriod;
+import com.cloudflow.hr.domain.entity.HrLeaveQuota;
 import com.cloudflow.hr.domain.entity.HrLeaveType;
-import com.cloudflow.hr.domain.entity.HrSalarySlip;
 import com.cloudflow.hr.domain.entity.HrMessageRecord;
+import com.cloudflow.hr.domain.entity.HrPayrollPeriod;
+import com.cloudflow.hr.domain.entity.HrPointAccount;
+import com.cloudflow.hr.domain.entity.HrSalarySlip;
 import com.cloudflow.hr.domain.vo.HrEmployeeSummaryVO;
+import com.cloudflow.hr.domain.vo.ess.HrBankCardVO;
+import com.cloudflow.hr.domain.vo.ess.HrBenefitPaymentVO;
+import com.cloudflow.hr.domain.vo.ess.HrCertificateRequestVO;
+import com.cloudflow.hr.domain.vo.ess.HrContractSignatureVO;
+import com.cloudflow.hr.domain.vo.ess.HrEmployeeContractVO;
+import com.cloudflow.hr.domain.vo.ess.HrEssEmployeeBlockVO;
+import com.cloudflow.hr.domain.vo.ess.HrEssLeaveBalanceVO;
+import com.cloudflow.hr.domain.vo.ess.HrEssOverviewVO;
+import com.cloudflow.hr.domain.vo.ess.HrEssPendingContractVO;
+import com.cloudflow.hr.domain.vo.ess.HrEssPortalSummaryVO;
+import com.cloudflow.hr.domain.vo.ess.HrEssUnreadMessageVO;
+import com.cloudflow.hr.domain.vo.ess.HrFamilyMemberVO;
+import com.cloudflow.hr.domain.vo.ess.HrSalarySlipVO;
 import com.cloudflow.hr.exception.HrBusinessException;
 import com.cloudflow.hr.mapper.HrBankCardMapper;
 import com.cloudflow.hr.mapper.HrBenefitPaymentMapper;
 import com.cloudflow.hr.mapper.HrBenefitSchemeMapper;
 import com.cloudflow.hr.mapper.HrCertificateRequestMapper;
+import com.cloudflow.hr.mapper.HrCompComponentMapper;
 import com.cloudflow.hr.mapper.HrContractSignatureMapper;
 import com.cloudflow.hr.mapper.HrEmployeeBenefitMapper;
 import com.cloudflow.hr.mapper.HrEmployeeCompMapper;
-import com.cloudflow.hr.mapper.HrCompComponentMapper;
 import com.cloudflow.hr.mapper.HrEmployeeContractMapper;
 import com.cloudflow.hr.mapper.HrEmployeeMapper;
-import com.cloudflow.hr.mapper.HrLeaveQuotaMapper;
+import com.cloudflow.hr.mapper.HrFamilyMemberMapper;
+import com.cloudflow.hr.mapper.HrGrievanceMapper;
 import com.cloudflow.hr.mapper.HrLeavePeriodMapper;
+import com.cloudflow.hr.mapper.HrLeaveQuotaMapper;
 import com.cloudflow.hr.mapper.HrLeaveTypeMapper;
-import com.cloudflow.hr.mapper.HrSalarySlipMapper;
 import com.cloudflow.hr.mapper.HrMessageRecordMapper;
-import com.cloudflow.hr.service.IHrEssService;
+import com.cloudflow.hr.mapper.HrPayrollPeriodMapper;
+import com.cloudflow.hr.mapper.HrPointAccountMapper;
+import com.cloudflow.hr.mapper.HrSalarySlipMapper;
+import com.cloudflow.hr.service.HrAdvancePayrollService;
+import com.cloudflow.hr.service.HrDomainGuardService;
 import com.cloudflow.hr.service.HrEssSupport;
-import com.cloudflow.hr.service.IHrIntegrationQueryService;
-import com.cloudflow.hr.service.HrTypedCrudService;
-import com.cloudflow.hr.service.HrRuleSupport;
 import com.cloudflow.hr.service.HrPayrollCalculationService;
 import com.cloudflow.hr.service.HrPayrollComponentSnapshot;
 import com.cloudflow.hr.service.HrPayrollConfigurationService;
-import com.cloudflow.hr.domain.entity.HrPayrollPeriod;
-import com.cloudflow.hr.mapper.HrPayrollPeriodMapper;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.cloudflow.common.audit.annotation.Audit;
+import com.cloudflow.hr.service.HrRuleSupport;
+import com.cloudflow.hr.service.IHrEssService;
+import com.cloudflow.hr.service.IHrIntegrationQueryService;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -72,7 +95,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.TreeMap;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -82,9 +108,10 @@ public class HrEssServiceImpl implements IHrEssService {
     private static final BigDecimal DEFAULT_PERSONAL_RATE = new BigDecimal("0.105");
     private static final BigDecimal DEFAULT_COMPANY_RATE = new BigDecimal("0.245");
     private static final Pattern PERIOD_MONTH_PATTERN = Pattern.compile("^\\d{4}-(0[1-9]|1[0-2])$");
+    private static final Set<String> PUBLISHED_SLIP_STATUSES = Set.of("SUBMITTED", "PAID", "CONFIRMED");
 
     private final HrEssSupport essSupport;
-    private final HrTypedCrudService crudService;
+    private final HrDomainGuardService guardService;
     private final IHrIntegrationQueryService integrationQueryService;
     private final HrSalarySlipMapper salarySlipMapper;
     private final HrEmployeeMapper employeeMapper;
@@ -94,6 +121,7 @@ public class HrEssServiceImpl implements IHrEssService {
     private final HrBenefitSchemeMapper benefitSchemeMapper;
     private final HrBenefitPaymentMapper benefitPaymentMapper;
     private final HrBankCardMapper bankCardMapper;
+    private final HrFamilyMemberMapper familyMemberMapper;
     private final HrLeaveQuotaMapper leaveQuotaMapper;
     private final HrLeavePeriodMapper leavePeriodMapper;
     private final HrLeaveTypeMapper leaveTypeMapper;
@@ -101,40 +129,48 @@ public class HrEssServiceImpl implements IHrEssService {
     private final HrContractSignatureMapper contractSignatureMapper;
     private final HrCertificateRequestMapper certificateRequestMapper;
     private final HrMessageRecordMapper messageRecordMapper;
+    private final HrPointAccountMapper pointAccountMapper;
+    private final HrGrievanceMapper grievanceMapper;
     private final ObjectMapper objectMapper;
     private final HrRuleSupport ruleSupport;
     private final HrPayrollCalculationService payrollCalculation;
     private final HrPayrollConfigurationService payrollConfiguration;
     private final HrPayrollPeriodMapper payrollPeriodMapper;
-    private final com.cloudflow.hr.service.HrAdvancePayrollService advancePayroll;
+    private final HrAdvancePayrollService advancePayroll;
 
     @Override
     public int generateSalarySlips(String periodMonth, Long employeeId) {
         validatePeriodMonth(periodMonth);
         Long tenantId = currentTenantId();
 
-        QueryWrapper<HrEmployeeComp> compWrapper = new QueryWrapper<>();
-        compWrapper.eq("tenant_id", tenantId).eq("deleted", 0).eq("status", "ACTIVE");
         if (employeeId != null) {
-            compWrapper.eq("employee_id", employeeId);
+            ruleSupport.assertEmployeeScope(employeeId);
         }
-        if (employeeId != null) ruleSupport.assertEmployeeScope(employeeId);
-        java.util.Set<Long> allowedEmployees = ruleSupport.employees(employeeId == null ? null : List.of(employeeId), null)
-                .stream().map(com.cloudflow.hr.domain.entity.HrEmployee::getId).collect(java.util.stream.Collectors.toSet());
-        List<HrEmployeeComp> comps = employeeCompMapper.selectList(compWrapper).stream()
-                .filter(comp -> allowedEmployees.contains(comp.getEmployeeId())).toList();
+        Set<Long> allowedEmployees = ruleSupport.employees(employeeId == null ? null : List.of(employeeId), null)
+                .stream()
+                .map(HrEmployee::getId)
+                .collect(Collectors.toSet());
+        List<HrEmployeeComp> comps = employeeCompMapper
+                .selectEmployeeCompList(tenantId, employeeId, null, null, "ACTIVE")
+                .stream()
+                .filter(comp -> allowedEmployees.contains(comp.getEmployeeId()))
+                .toList();
         if (comps.isEmpty()) {
             return 0;
         }
 
         YearMonth month = YearMonth.parse(periodMonth);
-        List<HrPayrollPeriod> periods = payrollPeriodMapper.selectList(new LambdaQueryWrapper<HrPayrollPeriod>()
-                .eq(HrPayrollPeriod::getTenantId, tenantId).eq(HrPayrollPeriod::getDeleted, 0)
-                .le(HrPayrollPeriod::getStartDate, month.atEndOfMonth()).ge(HrPayrollPeriod::getEndDate, month.atDay(1)));
+        List<HrPayrollPeriod> periods = payrollPeriodMapper.selectOverlapping(
+                tenantId, month.atDay(1), month.atEndOfMonth());
         HrPayrollPeriod period = new HrPayrollPeriod();
-        period.setStartDate(month.atDay(1)); period.setEndDate(month.atEndOfMonth()); period.setStatus("OPEN"); period.setFrequency("MONTHLY");
+        period.setStartDate(month.atDay(1));
+        period.setEndDate(month.atEndOfMonth());
+        period.setStatus("OPEN");
+        period.setFrequency("MONTHLY");
         if (!periods.isEmpty()) {
-            if (periods.size() != 1 || !periods.get(0).getStartDate().equals(period.getStartDate()) || !periods.get(0).getEndDate().equals(period.getEndDate())) {
+            if (periods.size() != 1
+                    || !periods.get(0).getStartDate().equals(period.getStartDate())
+                    || !periods.get(0).getEndDate().equals(period.getEndDate())) {
                 throw new HrBusinessException("PAYROLL_PERIOD_MANAGED", "该月已划分薪资周期，请通过对应批次计算");
             }
             period = periods.get(0);
@@ -144,17 +180,26 @@ public class HrEssServiceImpl implements IHrEssService {
         for (Long selectedEmployee : comps.stream().map(HrEmployeeComp::getEmployeeId).distinct().toList()) {
             ruleSupport.assertEmployeeScope(selectedEmployee);
             created += payrollCalculation.withGenerationLocks(selectedEmployee, selectedPeriod, () -> {
-                payrollConfiguration.assertOpen(selectedPeriod.getPeriodId() == null ? selectedPeriod : payrollConfiguration.period(selectedPeriod.getPeriodId()));
-                if (existsSlip(tenantId, selectedEmployee, periodMonth)) return 0;
+                HrPayrollPeriod activePeriod = selectedPeriod.getPeriodId() == null
+                        ? selectedPeriod
+                        : payrollConfiguration.period(selectedPeriod.getPeriodId());
+                payrollConfiguration.assertOpen(activePeriod);
+                if (salarySlipMapper.countByEmployeeAndMonth(tenantId, selectedEmployee, periodMonth) > 0) {
+                    return 0;
+                }
                 String error = payrollCalculation.preCheck(selectedEmployee, selectedPeriod, false);
-                if (error != null) throw new HrBusinessException("PAYROLL_PRECHECK_FAILED", error);
+                if (error != null) {
+                    throw new HrBusinessException("PAYROLL_PRECHECK_FAILED", error);
+                }
                 payrollCalculation.assertNoOverlappingSlip(selectedEmployee, selectedPeriod, null);
                 HrSalarySlip slip = previewSalarySlip(selectedEmployee, selectedPeriod, false);
                 salarySlipMapper.insert(slip);
                 slip = advancePayroll.reserveCalculated(slip.getId());
                 slip.setStatus("SUBMITTED");
                 sealSalarySlip(slip);
-                if (salarySlipMapper.updateById(slip) != 1) throw new HrBusinessException("SALARY_SLIP_CHANGED", "工资单已变化，请重新读取");
+                if (salarySlipMapper.updateById(slip) != 1) {
+                    throw new HrBusinessException("SALARY_SLIP_CHANGED", "工资单已变化，请重新读取");
+                }
                 ruleSupport.audit("SALARY_SLIP", slip.getId(), "GENERATE", Map.of("periodMonth", periodMonth));
                 return 1;
             });
@@ -169,18 +214,22 @@ public class HrEssServiceImpl implements IHrEssService {
         return payrollCalculation.withGenerationLocks(employeeId, period, () -> {
             payrollConfiguration.assertOpen(payrollConfiguration.period(period.getPeriodId()));
             payrollCalculation.assertNoOverlappingSlip(employeeId, period, batchId);
-            List<HrSalarySlip> existing = salarySlipMapper.selectList(new LambdaQueryWrapper<HrSalarySlip>()
-                    .eq(HrSalarySlip::getTenantId, currentTenantId()).eq(HrSalarySlip::getEmployeeId, employeeId)
-                    .eq(HrSalarySlip::getBatchId, batchId).eq(HrSalarySlip::getDeleted, 0));
+            List<HrSalarySlip> existing = salarySlipMapper.selectActiveByBatchAndEmployee(
+                    currentTenantId(), employeeId, batchId);
             if (!existing.isEmpty()) {
                 HrSalarySlip old = existing.get(0);
-                if (!"DRAFT".equals(old.getStatus()) || Boolean.TRUE.equals(old.getEmployeeConfirmed())) throw new HrBusinessException("SALARY_SLIP_FINAL", "已确定工资单只能补正");
+                if (!"DRAFT".equals(old.getStatus()) || Boolean.TRUE.equals(old.getEmployeeConfirmed())) {
+                    throw new HrBusinessException("SALARY_SLIP_FINAL", "已确定工资单只能补正");
+                }
             }
             HrSalarySlip slip = previewSalarySlip(employeeId, period, deductUnverified);
-            slip.setBatchId(batchId); slip.setDigestSha256(null);
-            if (existing.isEmpty()) salarySlipMapper.insert(slip);
-            else {
-                slip.setId(existing.get(0).getId()); slip.setVersion(existing.get(0).getVersion());
+            slip.setBatchId(batchId);
+            slip.setDigestSha256(null);
+            if (existing.isEmpty()) {
+                salarySlipMapper.insert(slip);
+            } else {
+                slip.setId(existing.get(0).getId());
+                slip.setVersion(existing.get(0).getVersion());
                 salarySlipMapper.updateById(slip);
             }
             return advancePayroll.reserveCalculated(slip.getId()).getId();
@@ -194,15 +243,22 @@ public class HrEssServiceImpl implements IHrEssService {
         HrSalarySlip slip = composeSlip(currentTenantId(), comp, period);
         payrollCalculation.apply(slip, period, deductUnverified);
         slip.setPayDate(period.getPayDate() == null ? period.getEndDate() : period.getPayDate());
-        slip.setCreateTime(LocalDateTime.now()); slip.setUpdateTime(LocalDateTime.now()); slip.setVersion(0);
+        LocalDateTime now = LocalDateTime.now();
+        slip.setCreateTime(now);
+        slip.setUpdateTime(now);
+        slip.setVersion(0);
         return slip;
     }
 
     @Override
-    public void sealSalarySlip(HrSalarySlip slip) { slip.setDigestSha256(computeDigest(slip)); }
+    public void sealSalarySlip(HrSalarySlip slip) {
+        slip.setDigestSha256(computeDigest(slip));
+    }
 
     @Override
-    public void verifySalarySlip(HrSalarySlip slip) { assertDigestValid(slip); }
+    public void verifySalarySlip(HrSalarySlip slip) {
+        assertDigestValid(slip);
+    }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -211,40 +267,44 @@ public class HrEssServiceImpl implements IHrEssService {
             throw new HrBusinessException("INVALID_PARAMETER", "工资条 ID 不能为空");
         }
         HrSalarySlip slip = salarySlipMapper.selectById(slipId);
-        if (slip == null || !Objects.equals(slip.getTenantId(), currentTenantId())) {
+        if (slip == null || !Objects.equals(slip.getTenantId(), currentTenantId())
+                || !Integer.valueOf(0).equals(slip.getDeleted())) {
             throw new HrBusinessException("SLIP_NOT_FOUND", "工资条不存在：" + slipId);
         }
         essSupport.assertOwner(slip.getEmployeeId());
-        if (!List.of("SUBMITTED", "PAID", "CONFIRMED").contains(slip.getStatus())) throw new HrBusinessException("SALARY_SLIP_NOT_PUBLISHED", "工资单尚未确定，暂不能确认");
+        if (!PUBLISHED_SLIP_STATUSES.contains(String.valueOf(slip.getStatus()))) {
+            throw new HrBusinessException("SALARY_SLIP_NOT_PUBLISHED", "工资单尚未确定，暂不能确认");
+        }
         assertDigestValid(slip);
-        UpdateWrapper<HrSalarySlip> wrapper = new UpdateWrapper<>();
-        wrapper.eq("id", slipId)
-                .eq("tenant_id", currentTenantId())
-                .set("employee_confirmed", true)
-                .set("confirmed_time", LocalDateTime.now())
-                .set("update_time", LocalDateTime.now());
-        salarySlipMapper.update(null, wrapper);
+        LocalDateTime now = LocalDateTime.now();
+        salarySlipMapper.confirmSlip(currentTenantId(), slipId, now, now);
         ruleSupport.audit("SALARY_SLIP", slipId, "EMPLOYEE_CONFIRM", Map.of());
     }
 
     @Override
     public PageResult<HrSalarySlip> pageMySalarySlips(PageQuery pageQuery, String periodMonth, String status) {
-        QueryWrapper<HrSalarySlip> wrapper = new QueryWrapper<>();
-        wrapper.eq("tenant_id", currentTenantId())
-                .eq("employee_id", essSupport.currentEmployeeId())
-                .eq("deleted", 0)
-                .in("status", List.of("SUBMITTED", "PAID", "CONFIRMED"))
-                .orderByDesc("period_month");
-        if (StringUtils.hasText(periodMonth)) {
-            wrapper.eq("period_month", periodMonth);
-        }
-        if (StringUtils.hasText(status)) {
-            wrapper.eq("status", status);
-        }
-        Page<HrSalarySlip> page = salarySlipMapper.selectPage(pageQuery.build(), wrapper);
+        Long employeeId = essSupport.currentEmployeeId();
+        Page<HrSalarySlip> page = salarySlipMapper.selectMySlipPage(
+                pageQuery.build(),
+                currentTenantId(),
+                employeeId,
+                StringUtils.hasText(periodMonth) ? periodMonth.trim() : null,
+                StringUtils.hasText(status) ? status.trim() : null);
         page.getRecords().forEach(this::assertDigestValid);
-        ruleSupport.audit("SALARY_SLIP", null, "READ_MINE", Map.of("employeeId", essSupport.currentEmployeeId()));
+        ruleSupport.audit("SALARY_SLIP", null, "READ_MINE", Map.of("employeeId", employeeId));
         return PageResult.build(page);
+    }
+
+    @Override
+    public PageResult<HrSalarySlipVO> pageMySalarySlipVOs(HrEssCommonQueryDTO query) {
+        HrEssCommonQueryDTO effective = query == null ? new HrEssCommonQueryDTO() : query;
+        PageResult<HrSalarySlip> raw = pageMySalarySlips(effective, effective.getPeriodMonth(), effective.getStatus());
+        PageResult<HrSalarySlipVO> result = new PageResult<>();
+        result.setItems(raw.getItems().stream().map(this::toSalarySlipVO).toList());
+        result.setTotal(raw.getTotal());
+        result.setPageNum(raw.getPageNum());
+        result.setPageSize(raw.getPageSize());
+        return result;
     }
 
     @Override
@@ -253,8 +313,9 @@ public class HrEssServiceImpl implements IHrEssService {
             throw new HrBusinessException("INVALID_PARAMETER", "工资条 ID 不能为空");
         }
         HrSalarySlip slip = salarySlipMapper.selectById(slipId);
-        if (slip == null || !Objects.equals(slip.getDeleted(), 0) || !Objects.equals(slip.getTenantId(), currentTenantId())
-                || !List.of("SUBMITTED", "PAID", "CONFIRMED").contains(slip.getStatus())) {
+        if (slip == null || !Objects.equals(slip.getDeleted(), 0)
+                || !Objects.equals(slip.getTenantId(), currentTenantId())
+                || !PUBLISHED_SLIP_STATUSES.contains(String.valueOf(slip.getStatus()))) {
             throw new HrBusinessException("SLIP_NOT_FOUND", "工资条不存在：" + slipId);
         }
         essSupport.assertOwner(slip.getEmployeeId());
@@ -264,25 +325,36 @@ public class HrEssServiceImpl implements IHrEssService {
     }
 
     @Override
+    public HrSalarySlipVO getMySalarySlipVO(Long slipId) {
+        return toSalarySlipVO(getMySalarySlip(slipId));
+    }
+
+    @Override
+    public List<HrSalarySlip> listMySlips(int limit) {
+        Long employeeId = essSupport.currentEmployeeId();
+        int safeLimit = Math.max(1, Math.min(limit, 36));
+        List<HrSalarySlip> rows = salarySlipMapper.selectMyPublishedSlips(currentTenantId(), employeeId, safeLimit);
+        rows.forEach(this::assertDigestValid);
+        ruleSupport.audit("SALARY_SLIP", null, "EMPLOYEE_READ_LIST",
+                Map.of("employeeId", employeeId, "count", rows.size()));
+        return rows;
+    }
+
+    @Override
     @Transactional(rollbackFor = Exception.class)
     public int generateBenefitPayments(String periodMonth, Long employeeId) {
         validatePeriodMonth(periodMonth);
         Long tenantId = currentTenantId();
-
-        QueryWrapper<HrEmployeeBenefit> bwrap = new QueryWrapper<>();
-        bwrap.eq("tenant_id", tenantId).eq("deleted", 0).eq("status", "ACTIVE");
-        if (employeeId != null) {
-            bwrap.eq("employee_id", employeeId);
-        }
-        List<HrEmployeeBenefit> enrollments = employeeBenefitMapper.selectList(bwrap);
+        List<HrEmployeeBenefit> enrollments = employeeBenefitMapper
+                .selectEmployeeBenefitList(tenantId, employeeId, "ACTIVE");
         if (enrollments.isEmpty()) {
             return 0;
         }
-
         Map<Long, HrBenefitScheme> schemes = loadSchemes(tenantId);
         int created = 0;
         for (HrEmployeeBenefit enrollment : enrollments) {
-            if (existsBenefit(tenantId, enrollment.getEmployeeId(), enrollment.getSchemeId(), periodMonth)) {
+            if (benefitPaymentMapper.countByEmployeeSchemeMonth(
+                    tenantId, enrollment.getEmployeeId(), enrollment.getSchemeId(), periodMonth) > 0) {
                 continue;
             }
             HrBenefitScheme scheme = schemes.get(enrollment.getSchemeId());
@@ -296,263 +368,421 @@ public class HrEssServiceImpl implements IHrEssService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
-    public Long createBankCard(Map<String, Object> payload) {
-        Long employeeId = extractLong(payload, "employeeId");
-        essSupport.assertOwner(employeeId);
-        boolean primary = Boolean.TRUE.equals(payload.get("isPrimary"));
-        Long id = crudService.create(HrBankCard.class, payload);
-        if (primary) {
-            resetOtherPrimary(employeeId, id);
+    public List<HrBenefitPaymentVO> listBenefitPayments(HrEssCommonQueryDTO query) {
+        Long tenantId = currentTenantId();
+        Long targetEmployeeId = query != null && query.getEmployeeId() != null && guardService.isPrivilegedUser()
+                ? query.getEmployeeId()
+                : essSupport.currentEmployeeId();
+        if (targetEmployeeId != null && !guardService.isPrivilegedUser()) {
+            essSupport.assertOwner(targetEmployeeId);
         }
-        return id;
+        String periodMonth = query != null && StringUtils.hasText(query.getPeriodMonth())
+                ? query.getPeriodMonth().trim() : null;
+        String status = query != null && StringUtils.hasText(query.getStatus())
+                ? query.getStatus().trim() : null;
+        return benefitPaymentMapper.selectListByCondition(tenantId, targetEmployeeId, periodMonth, status)
+                .stream()
+                .map(this::toBenefitPaymentVO)
+                .toList();
+    }
+
+    @Override
+    public List<HrBankCardVO> listMyBankCards() {
+        Long employeeId = essSupport.currentEmployeeId();
+        return bankCardMapper.selectByEmployee(currentTenantId(), employeeId).stream()
+                .map(this::toBankCardVO)
+                .toList();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Long createBankCard(HrBankCardPayload payload) {
+        if (payload == null) {
+            throw new HrBusinessException("INVALID_PARAMETER", "银行卡信息不能为空");
+        }
+        if (!StringUtils.hasText(payload.getBankName()) || !StringUtils.hasText(payload.getAccountNo())) {
+            throw new HrBusinessException("INVALID_PARAMETER", "开户银行与银行卡号不能为空");
+        }
+        Long employeeId = essSupport.currentEmployeeId();
+        Long tenantId = currentTenantId();
+        LocalDateTime now = LocalDateTime.now();
+
+        HrBankCard entity = new HrBankCard();
+        entity.setTenantId(tenantId);
+        entity.setEmployeeId(employeeId);
+        entity.setBankName(payload.getBankName().trim());
+        entity.setBankBranch(payload.getBankBranch());
+        entity.setAccountNo(payload.getAccountNo().trim());
+        entity.setAccountHolder(StringUtils.hasText(payload.getAccountHolder())
+                ? payload.getAccountHolder().trim() : currentUserName());
+        boolean primary = Boolean.TRUE.equals(payload.getIsPrimary());
+        entity.setIsPrimary(primary);
+        entity.setStatus(StringUtils.hasText(payload.getStatus()) ? payload.getStatus().trim() : "ACTIVE");
+        entity.setDeleted(0);
+        entity.setVersion(0);
+        entity.setCreateBy(currentUserName());
+        entity.setUpdateBy(currentUserName());
+        entity.setCreateTime(now);
+        entity.setUpdateTime(now);
+        bankCardMapper.insert(entity);
+        if (primary) {
+            bankCardMapper.resetOtherPrimary(tenantId, employeeId, entity.getId(), now);
+        }
+        guardService.writeAuditLog("hr_bank_card", entity.getId(), "CREATE", null, entity);
+        return entity.getId();
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     @Audit(name = "更新银行卡", highRisk = true)
-    public void updateBankCard(Long id, Map<String, Object> payload) {
-        HrBankCard card = bankCardMapper.selectById(id);
-        if (card == null) {
-            throw new HrBusinessException("BANK_CARD_NOT_FOUND", "银行卡不存在：" + id);
+    public void updateBankCard(Long id, HrBankCardPayload payload) {
+        if (payload == null) {
+            throw new HrBusinessException("INVALID_PARAMETER", "银行卡信息不能为空");
         }
-        essSupport.assertOwner(card.getEmployeeId());
-        crudService.updateProperties(HrBankCard.class, id, payload);
-        if (Boolean.TRUE.equals(payload.get("isPrimary"))) {
-            resetOtherPrimary(card.getEmployeeId(), id);
+        HrBankCard existing = loadBankCard(id);
+        essSupport.assertOwner(existing.getEmployeeId());
+        HrBankCard before = copyBankCard(existing);
+        LocalDateTime now = LocalDateTime.now();
+
+        if (StringUtils.hasText(payload.getBankName())) {
+            existing.setBankName(payload.getBankName().trim());
         }
+        if (payload.getBankBranch() != null) {
+            existing.setBankBranch(payload.getBankBranch());
+        }
+        if (StringUtils.hasText(payload.getAccountNo())) {
+            existing.setAccountNo(payload.getAccountNo().trim());
+        }
+        if (StringUtils.hasText(payload.getAccountHolder())) {
+            existing.setAccountHolder(payload.getAccountHolder().trim());
+        }
+        if (payload.getIsPrimary() != null) {
+            existing.setIsPrimary(payload.getIsPrimary());
+        }
+        if (StringUtils.hasText(payload.getStatus())) {
+            existing.setStatus(payload.getStatus().trim());
+        }
+        existing.setUpdateBy(currentUserName());
+        existing.setUpdateTime(now);
+        bankCardMapper.updateById(existing);
+        if (Boolean.TRUE.equals(payload.getIsPrimary())) {
+            bankCardMapper.resetOtherPrimary(currentTenantId(), existing.getEmployeeId(), id, now);
+        }
+        guardService.writeAuditLog("hr_bank_card", id, "UPDATE", before, existing);
     }
 
     @Override
-    public List<HrSalarySlip> listMySlips(int limit) {
+    @Audit(name = "删除银行卡", highRisk = true)
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteBankCard(Long id) {
+        HrBankCard existing = loadBankCard(id);
+        essSupport.assertOwner(existing.getEmployeeId());
+        bankCardMapper.softDeleteById(currentTenantId(), id, currentUserName(), LocalDateTime.now());
+        guardService.writeAuditLog("hr_bank_card", id, "DELETE", existing, null);
+    }
+
+    @Override
+    public List<HrFamilyMemberVO> listMyFamilyMembers() {
         Long employeeId = essSupport.currentEmployeeId();
-        QueryWrapper<HrSalarySlip> wrapper = new QueryWrapper<>();
-        wrapper.eq("tenant_id", currentTenantId())
-                .eq("employee_id", employeeId)
-                .eq("deleted", 0)
-                .in("status", List.of("SUBMITTED", "PAID", "CONFIRMED"))
-                .orderByDesc("period_month");
-        List<HrSalarySlip> rows = salarySlipMapper
-                .selectPage(new Page<>(1, Math.max(1, Math.min(limit, 36)), false), wrapper)
-                .getRecords();
-        rows.forEach(this::assertDigestValid);
-        ruleSupport.audit("SALARY_SLIP", null, "EMPLOYEE_READ_LIST", Map.of("employeeId", employeeId, "count", rows.size()));
-        return rows;
+        return familyMemberMapper.selectByEmployee(currentTenantId(), employeeId).stream()
+                .map(this::toFamilyMemberVO)
+                .toList();
     }
 
     @Override
-    public Map<String, Object> portalSummary() {
+    @Transactional(rollbackFor = Exception.class)
+    public Long createFamilyMember(HrFamilyMemberPayload payload) {
+        if (payload == null) {
+            throw new HrBusinessException("INVALID_PARAMETER", "家庭成员信息不能为空");
+        }
+        if (!StringUtils.hasText(payload.getMemberName()) || !StringUtils.hasText(payload.getRelationship())) {
+            throw new HrBusinessException("INVALID_PARAMETER", "成员姓名与关系不能为空");
+        }
+        Long employeeId = essSupport.currentEmployeeId();
+        LocalDateTime now = LocalDateTime.now();
+
+        HrFamilyMember entity = new HrFamilyMember();
+        entity.setTenantId(currentTenantId());
+        entity.setEmployeeId(employeeId);
+        entity.setMemberName(payload.getMemberName().trim());
+        entity.setRelationship(payload.getRelationship().trim());
+        entity.setIdCardNo(payload.getIdCardNo());
+        entity.setBirthDate(payload.getBirthDate());
+        entity.setOccupation(payload.getOccupation());
+        entity.setPhone(payload.getPhone());
+        entity.setIsDependent(Boolean.TRUE.equals(payload.getIsDependent()));
+        entity.setRemark(payload.getRemark());
+        entity.setDeleted(0);
+        entity.setCreateBy(currentUserName());
+        entity.setUpdateBy(currentUserName());
+        entity.setCreateTime(now);
+        entity.setUpdateTime(now);
+        familyMemberMapper.insert(entity);
+        guardService.writeAuditLog("hr_family_member", entity.getId(), "CREATE", null, entity);
+        return entity.getId();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void updateFamilyMember(Long id, HrFamilyMemberPayload payload) {
+        if (payload == null) {
+            throw new HrBusinessException("INVALID_PARAMETER", "家庭成员信息不能为空");
+        }
+        HrFamilyMember existing = loadFamilyMember(id);
+        essSupport.assertOwner(existing.getEmployeeId());
+        HrFamilyMember before = copyFamilyMember(existing);
+
+        if (StringUtils.hasText(payload.getMemberName())) {
+            existing.setMemberName(payload.getMemberName().trim());
+        }
+        if (StringUtils.hasText(payload.getRelationship())) {
+            existing.setRelationship(payload.getRelationship().trim());
+        }
+        if (payload.getIdCardNo() != null) {
+            existing.setIdCardNo(payload.getIdCardNo());
+        }
+        if (payload.getBirthDate() != null) {
+            existing.setBirthDate(payload.getBirthDate());
+        }
+        if (payload.getOccupation() != null) {
+            existing.setOccupation(payload.getOccupation());
+        }
+        if (payload.getPhone() != null) {
+            existing.setPhone(payload.getPhone());
+        }
+        if (payload.getIsDependent() != null) {
+            existing.setIsDependent(payload.getIsDependent());
+        }
+        if (payload.getRemark() != null) {
+            existing.setRemark(payload.getRemark());
+        }
+        existing.setUpdateBy(currentUserName());
+        existing.setUpdateTime(LocalDateTime.now());
+        familyMemberMapper.updateById(existing);
+        guardService.writeAuditLog("hr_family_member", id, "UPDATE", before, existing);
+    }
+
+    @Override
+    @Audit(name = "删除家庭成员", highRisk = true)
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteFamilyMember(Long id) {
+        HrFamilyMember existing = loadFamilyMember(id);
+        essSupport.assertOwner(existing.getEmployeeId());
+        familyMemberMapper.softDeleteById(currentTenantId(), id, currentUserName(), LocalDateTime.now());
+        guardService.writeAuditLog("hr_family_member", id, "DELETE", existing, null);
+    }
+
+    @Override
+    public PageResult<HrCertificateRequestVO> pageMyCertificates(HrEssCommonQueryDTO query) {
+        HrEssCommonQueryDTO effective = query == null ? new HrEssCommonQueryDTO() : query;
+        Long employeeId = essSupport.currentEmployeeId();
+        Page<HrCertificateRequest> page = certificateRequestMapper.selectMyPage(
+                effective.build(),
+                currentTenantId(),
+                employeeId,
+                StringUtils.hasText(effective.getStatus()) ? effective.getStatus().trim() : null,
+                StringUtils.hasText(effective.getCertificateType()) ? effective.getCertificateType().trim() : null);
+        PageResult<HrCertificateRequestVO> result = new PageResult<>();
+        result.setItems(page.getRecords().stream().map(this::toCertificateVO).toList());
+        result.setTotal(page.getTotal());
+        result.setPageNum((int) page.getCurrent());
+        result.setPageSize((int) page.getSize());
+        return result;
+    }
+
+    @Override
+    public HrCertificateRequestVO getMyCertificate(Long id) {
+        if (id == null) {
+            throw new HrBusinessException("INVALID_PARAMETER", "证明申请 ID 不能为空");
+        }
+        HrCertificateRequest request = certificateRequestMapper.selectById(id);
+        if (request == null || !Objects.equals(request.getTenantId(), currentTenantId())
+                || !Integer.valueOf(0).equals(request.getDeleted())) {
+            throw new HrBusinessException("CERTIFICATE_NOT_FOUND", "证明申请不存在");
+        }
+        essSupport.assertOwner(request.getEmployeeId());
+        return toCertificateVO(request);
+    }
+
+    @Override
+    public List<HrEmployeeContractVO> listMyContracts() {
+        Long employeeId = essSupport.currentEmployeeId();
+        return employeeContractMapper.selectByEmployee(currentTenantId(), employeeId).stream()
+                .map(this::toContractVO)
+                .toList();
+    }
+
+    @Override
+    public List<HrContractSignatureVO> listMyContractSignatures() {
+        Long employeeId = essSupport.currentEmployeeId();
+        return contractSignatureMapper.selectBySigner(currentTenantId(), employeeId).stream()
+                .map(this::toSignatureVO)
+                .toList();
+    }
+
+    @Override
+    public HrEssPortalSummaryVO portalSummary() {
         Long employeeId = essSupport.currentEmployeeId();
         Long tenantId = currentTenantId();
+        UnreadMessageBundle unread = loadUnreadMessages(tenantId, employeeId);
 
-        Map<String, Object> summary = new LinkedHashMap<>();
-        summary.put("employee", buildEmployeeBlock(employeeId));
-        summary.put("leaveBalances", buildLeaveBalances(tenantId, employeeId));
-        summary.put("latestSlip", buildLatestSlip(tenantId, employeeId));
-        summary.put("pendingContracts", buildPendingContracts(tenantId, employeeId));
-        summary.put("recentCertificates", buildRecentCertificates(tenantId, employeeId));
-        Map<String, Object> messages = buildUnreadMessages(tenantId, employeeId);
-        summary.put("unreadMessages", messages.get("items"));
-        summary.put("unreadCount", messages.get("count"));
+        HrEssPortalSummaryVO summary = new HrEssPortalSummaryVO();
+        summary.setEmployee(buildEmployeeBlock(employeeId));
+        summary.setLeaveBalances(buildLeaveBalances(tenantId, employeeId));
+        summary.setLatestSlip(buildLatestSlipVO(tenantId, employeeId));
+        summary.setPendingContracts(buildPendingContracts(tenantId, employeeId));
+        summary.setRecentCertificates(certificateRequestMapper.selectRecentByEmployee(tenantId, employeeId, 5)
+                .stream().map(this::toCertificateVO).toList());
+        summary.setUnreadMessages(unread.items());
+        summary.setUnreadCount(unread.total());
         return summary;
     }
 
-    private Map<String, Object> buildEmployeeBlock(Long employeeId) {
-        Map<String, Object> block = new LinkedHashMap<>();
-        block.put("employeeId", employeeId);
+    @Override
+    public HrEssOverviewVO overview() {
+        Long employeeId = essSupport.currentEmployeeId();
+        Long tenantId = currentTenantId();
+        UnreadMessageBundle unread = loadUnreadMessages(tenantId, employeeId);
+        List<HrSalarySlip> recentSlips = salarySlipMapper.selectMyPublishedSlips(tenantId, employeeId, 6);
+        recentSlips.forEach(this::assertDigestValid);
+        if (!recentSlips.isEmpty()) {
+            ruleSupport.audit("SALARY_SLIP", recentSlips.get(0).getId(), "EMPLOYEE_READ_PORTAL", Map.of());
+        }
+        List<HrSalarySlipVO> recentSlipVOs = recentSlips.stream().map(this::toSalarySlipVO).toList();
+        HrPointAccount pointAccount = pointAccountMapper.selectByEmployee(tenantId, employeeId);
+        int pointBalance = pointAccount != null && pointAccount.getAvailablePoints() != null
+                ? pointAccount.getAvailablePoints() : 0;
+        int activeGrievanceCount = (int) grievanceMapper.countActiveByEmployee(tenantId, employeeId);
+        int bankCardCount = bankCardMapper.selectByEmployee(tenantId, employeeId).size();
+        int familyMemberCount = familyMemberMapper.selectByEmployee(tenantId, employeeId).size();
+
+        HrEssOverviewVO vo = new HrEssOverviewVO();
+        vo.setEmployee(buildEmployeeBlock(employeeId));
+        vo.setLeaveBalances(buildLeaveBalances(tenantId, employeeId));
+        vo.setLatestSlip(recentSlipVOs.isEmpty() ? null : recentSlipVOs.get(0));
+        vo.setRecentSlips(recentSlipVOs);
+        vo.setPendingContracts(buildPendingContracts(tenantId, employeeId));
+        vo.setRecentCertificates(certificateRequestMapper.selectRecentByEmployee(tenantId, employeeId, 5)
+                .stream().map(this::toCertificateVO).toList());
+        vo.setUnreadMessages(unread.items());
+        vo.setUnreadCount(unread.total());
+        vo.setPointBalance(pointBalance);
+        vo.setActiveGrievanceCount(activeGrievanceCount);
+        vo.setBankCardCount(bankCardCount);
+        vo.setFamilyMemberCount(familyMemberCount);
+        return vo;
+    }
+
+    private HrEssEmployeeBlockVO buildEmployeeBlock(Long employeeId) {
+        HrEssEmployeeBlockVO block = new HrEssEmployeeBlockVO();
+        block.setEmployeeId(employeeId);
         HrEmployee employee = employeeMapper.selectById(employeeId);
         if (employee != null) {
-            block.put("employeeNo", employee.getEmployeeNo());
-            block.put("name", employee.getName());
-            block.put("employeeStatus", employee.getEmployeeStatus());
-            block.put("hireDate", employee.getHireDate());
+            block.setEmployeeNo(employee.getEmployeeNo());
+            block.setName(employee.getName());
+            block.setEmployeeStatus(employee.getEmployeeStatus());
+            block.setHireDate(employee.getHireDate());
         }
-        integrationQueryService.findEmployee(employeeId).ifPresent(vo -> {
-            block.put("deptId", vo.getDeptId());
-            block.put("deptName", vo.getDeptName());
-            block.put("positionId", vo.getPositionId());
-            block.put("positionName", vo.getPositionName());
+        integrationQueryService.findEmployee(employeeId).ifPresent((HrEmployeeSummaryVO vo) -> {
+            block.setDeptId(vo.getDeptId());
+            block.setDeptName(vo.getDeptName());
+            block.setPositionId(vo.getPositionId());
+            block.setPositionName(vo.getPositionName());
         });
         return block;
     }
 
-    private List<Map<String, Object>> buildLeaveBalances(Long tenantId, Long employeeId) {
+    private List<HrEssLeaveBalanceVO> buildLeaveBalances(Long tenantId, Long employeeId) {
         LocalDate today = LocalDate.now();
-        List<HrLeavePeriod> periods = leavePeriodMapper.selectList(new QueryWrapper<HrLeavePeriod>()
-                .eq("tenant_id", tenantId)
-                .eq("deleted", 0)
-                .eq("status", "OPEN")
-                .le("start_date", today)
-                .ge("end_date", today)
-                .orderByDesc("default_flag"));
+        List<HrLeavePeriod> periods = leavePeriodMapper.selectOpenForDate(tenantId, today);
         if (periods.isEmpty()) {
             return List.of();
         }
-        if (periods.size() != 1) throw new HrBusinessException("LEAVE_PERIOD_CONFLICT", "当前日期存在重叠的开放假期周期，请先核对周期配置");
+        if (periods.size() != 1) {
+            throw new HrBusinessException("LEAVE_PERIOD_CONFLICT", "当前日期存在重叠的开放假期周期，请先核对周期配置");
+        }
         HrLeavePeriod period = periods.get(0);
-        QueryWrapper<HrLeaveQuota> quotaWrapper = new QueryWrapper<>();
-        quotaWrapper.eq("tenant_id", tenantId)
-                .eq("employee_id", employeeId)
-                .eq("period_id", period.getPeriodId())
-                .eq("deleted", 0);
-        List<HrLeaveQuota> quotas = leaveQuotaMapper.selectList(quotaWrapper);
+        List<HrLeaveQuota> quotas = leaveQuotaMapper.selectByEmployeeAndPeriod(tenantId, employeeId, period.getPeriodId());
         if (quotas.isEmpty()) {
             return List.of();
         }
-        QueryWrapper<HrLeaveType> typeWrapper = new QueryWrapper<>();
-        typeWrapper.eq("tenant_id", tenantId);
         Map<Long, HrLeaveType> typeMap = new HashMap<>();
-        for (HrLeaveType type : leaveTypeMapper.selectList(typeWrapper)) {
+        for (HrLeaveType type : leaveTypeMapper.selectByTenant(tenantId)) {
             typeMap.put(type.getId(), type);
         }
-        List<Map<String, Object>> result = new ArrayList<>();
+        List<HrEssLeaveBalanceVO> result = new ArrayList<>();
         for (HrLeaveQuota quota : quotas) {
-            Map<String, Object> row = new LinkedHashMap<>();
-            row.put("leaveTypeId", quota.getLeaveTypeId());
-            row.put("periodId", quota.getPeriodId());
             HrLeaveType type = typeMap.get(quota.getLeaveTypeId());
-            row.put("leaveCode", type == null ? null : type.getLeaveCode());
-            row.put("leaveName", type == null ? null : type.getLeaveName());
-            row.put("unit", type == null ? "DAY" : type.getUnit());
-            row.put("totalQuota", quota.getTotalQuota());
-            row.put("usedQuota", quota.getUsedQuota());
-            row.put("frozenQuota", quota.getFrozenQuota());
-            row.put("availableQuota", quota.getAvailableQuota());
-            row.put("expiryDate", quota.getExpiryDate());
+            HrEssLeaveBalanceVO row = new HrEssLeaveBalanceVO();
+            row.setLeaveTypeId(quota.getLeaveTypeId());
+            row.setPeriodId(quota.getPeriodId());
+            row.setLeaveCode(type == null ? null : type.getLeaveCode());
+            row.setLeaveName(type == null ? null : type.getLeaveName());
+            row.setUnit(type == null ? "DAY" : type.getUnit());
+            row.setTotalQuota(quota.getTotalQuota());
+            row.setUsedQuota(quota.getUsedQuota());
+            row.setFrozenQuota(quota.getFrozenQuota());
+            row.setAvailableQuota(quota.getAvailableQuota());
+            row.setExpiryDate(quota.getExpiryDate());
             result.add(row);
         }
         return result;
     }
 
-    private HrSalarySlip buildLatestSlip(Long tenantId, Long employeeId) {
-        QueryWrapper<HrSalarySlip> wrapper = new QueryWrapper<>();
-        wrapper.eq("tenant_id", tenantId)
-                .eq("employee_id", employeeId)
-                .eq("deleted", 0)
-                .in("status", List.of("SUBMITTED", "PAID", "CONFIRMED"))
-                .orderByDesc("period_month");
-        List<HrSalarySlip> rows = salarySlipMapper.selectPage(new Page<>(1, 1, false), wrapper).getRecords();
+    private HrSalarySlipVO buildLatestSlipVO(Long tenantId, Long employeeId) {
+        List<HrSalarySlip> rows = salarySlipMapper.selectMyPublishedSlips(tenantId, employeeId, 1);
         if (rows.isEmpty()) {
             return null;
         }
         HrSalarySlip slip = rows.get(0);
         assertDigestValid(slip);
         ruleSupport.audit("SALARY_SLIP", slip.getId(), "EMPLOYEE_READ_PORTAL", Map.of());
-        return slip;
+        return toSalarySlipVO(slip);
     }
 
-    private List<Map<String, Object>> buildPendingContracts(Long tenantId, Long employeeId) {
-        QueryWrapper<HrEmployeeContract> wrapper = new QueryWrapper<>();
-        wrapper.eq("tenant_id", tenantId)
-                .eq("employee_id", employeeId)
-                .eq("deleted", 0)
-                .notIn("status", "EXPIRED", "TERMINATED")
-                .ne("sign_status", "SIGNED")
-                .orderByDesc("update_time");
-        List<HrEmployeeContract> contracts = employeeContractMapper.selectList(wrapper);
+    private List<HrEssPendingContractVO> buildPendingContracts(Long tenantId, Long employeeId) {
+        List<HrEmployeeContract> contracts = employeeContractMapper.selectPendingByEmployee(tenantId, employeeId);
         if (contracts.isEmpty()) {
             return List.of();
         }
         List<Long> contractIds = contracts.stream().map(HrEmployeeContract::getId).toList();
-        QueryWrapper<HrContractSignature> sigWrapper = new QueryWrapper<>();
-        sigWrapper.eq("tenant_id", tenantId)
-                .in("contract_id", contractIds)
-                .eq("deleted", 0)
-                .orderByDesc("update_time");
         Map<Long, HrContractSignature> sigMap = new HashMap<>();
-        for (HrContractSignature signature : contractSignatureMapper.selectList(sigWrapper)) {
+        for (HrContractSignature signature : contractSignatureMapper.selectByContractIds(tenantId, contractIds)) {
             sigMap.putIfAbsent(signature.getContractId(), signature);
         }
-        List<Map<String, Object>> result = new ArrayList<>();
+        List<HrEssPendingContractVO> result = new ArrayList<>();
         for (HrEmployeeContract contract : contracts) {
-            Map<String, Object> row = new LinkedHashMap<>();
-            row.put("contractId", contract.getId());
-            row.put("contractNo", contract.getContractNo());
-            row.put("contractType", contract.getContractType());
-            row.put("startDate", contract.getStartDate());
-            row.put("endDate", contract.getEndDate());
-            row.put("signStatus", contract.getSignStatus());
-            row.put("status", contract.getStatus());
-            row.put("createTime", contract.getCreateTime());
-            row.put("updateTime", contract.getUpdateTime());
+            HrEssPendingContractVO row = new HrEssPendingContractVO();
+            row.setContractId(contract.getId());
+            row.setContractNo(contract.getContractNo());
+            row.setContractType(contract.getContractType());
+            row.setStartDate(contract.getStartDate());
+            row.setEndDate(contract.getEndDate());
+            row.setSignStatus(contract.getSignStatus());
+            row.setStatus(contract.getStatus());
+            row.setCreateTime(contract.getCreateTime());
+            row.setUpdateTime(contract.getUpdateTime());
             HrContractSignature signature = sigMap.get(contract.getId());
             if (signature != null) {
-                row.put("signatureId", signature.getId());
-                row.put("signMethod", signature.getSignMethod());
-                row.put("signProcessInstanceId", signature.getProcessInstanceId());
-                row.put("expireTime", signature.getExpireTime());
+                row.setSignatureId(signature.getId());
+                row.setSignMethod(signature.getSignMethod());
+                row.setSignProcessInstanceId(signature.getProcessInstanceId());
+                row.setExpireTime(signature.getExpireTime());
             }
             result.add(row);
         }
         return result;
     }
 
-    private List<HrCertificateRequest> buildRecentCertificates(Long tenantId, Long employeeId) {
-        QueryWrapper<HrCertificateRequest> wrapper = new QueryWrapper<>();
-        wrapper.eq("tenant_id", tenantId)
-                .eq("employee_id", employeeId)
-                .eq("deleted", 0)
-                .orderByDesc("update_time");
-        return certificateRequestMapper.selectPage(new Page<>(1, 5, false), wrapper).getRecords();
-    }
-
-    private Map<String, Object> buildUnreadMessages(Long tenantId, Long employeeId) {
+    private UnreadMessageBundle loadUnreadMessages(Long tenantId, Long employeeId) {
         HrEmployee employee = employeeMapper.selectById(employeeId);
         if (employee == null || employee.getUserId() == null) {
-            return Map.of("items", List.of(), "count", 0L);
+            return new UnreadMessageBundle(List.of(), 0L);
         }
-        QueryWrapper<HrMessageRecord> wrapper = new QueryWrapper<>();
-        wrapper.eq("tenant_id", tenantId)
-                .eq("receiver_id", employee.getUserId())
-                .eq("read_flag", 0)
-                .eq("channel_type", "INTERNAL")
-                .eq("send_status", "SUCCESS")
-                .orderByDesc("create_time");
-        List<HrMessageRecord> messages = messageRecordMapper.selectPage(new Page<>(1, 10, false), wrapper).getRecords();
-        QueryWrapper<HrMessageRecord> countWrapper = new QueryWrapper<>();
-        countWrapper.eq("tenant_id", tenantId)
-                .eq("receiver_id", employee.getUserId())
-                .eq("read_flag", 0)
-                .eq("channel_type", "INTERNAL")
-                .eq("send_status", "SUCCESS");
-        long total = messageRecordMapper.selectCount(countWrapper);
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("items", messages.stream().map(this::messageView).toList());
-        result.put("count", total);
-        return result;
-    }
-
-    private Map<String, Object> messageView(HrMessageRecord message) {
-        Map<String, Object> view = new LinkedHashMap<>();
-        view.put("recordId", message.getRecordId());
-        view.put("title", message.getTitle());
-        view.put("content", message.getContent());
-        view.put("messageCategory", message.getMessageCategory());
-        view.put("bizType", message.getBizType());
-        view.put("bizId", message.getBizId());
-        view.put("linkUrl", message.getLinkUrl());
-        view.put("readFlag", message.getReadFlag());
-        view.put("createTime", message.getCreateTime());
-        return view;
-    }
-
-    private boolean existsSlip(Long tenantId, Long employeeId, String periodMonth) {
-        QueryWrapper<HrSalarySlip> wrapper = new QueryWrapper<>();
-        wrapper.eq("tenant_id", tenantId)
-                .eq("employee_id", employeeId)
-                .eq("period_month", periodMonth)
-                .eq("deleted", 0);
-        return salarySlipMapper.selectCount(wrapper) > 0;
-    }
-
-    private boolean existsBenefit(Long tenantId, Long employeeId, Long schemeId, String periodMonth) {
-        QueryWrapper<HrBenefitPayment> wrapper = new QueryWrapper<>();
-        wrapper.eq("tenant_id", tenantId)
-                .eq("employee_id", employeeId)
-                .eq("scheme_id", schemeId)
-                .eq("period_month", periodMonth)
-                .eq("deleted", 0);
-        return benefitPaymentMapper.selectCount(wrapper) > 0;
+        List<HrMessageRecord> messages = messageRecordMapper.selectUnreadInternal(tenantId, employee.getUserId(), 10);
+        long total = messageRecordMapper.countUnreadInternal(tenantId, employee.getUserId());
+        List<HrEssUnreadMessageVO> items = messages.stream().map(this::toUnreadMessageVO).toList();
+        return new UnreadMessageBundle(items, total);
     }
 
     private HrSalarySlip composeSlip(Long tenantId, HrEmployeeComp comp, HrPayrollPeriod period) {
@@ -576,9 +806,16 @@ public class HrEssServiceImpl implements IHrEssService {
         slip.setBenefitAmount(personalBenefit.setScale(2, RoundingMode.HALF_UP));
         List<Map<String, Object>> components = buildSlipComponents(comp, comp.getTotalSalary(), tax, personalBenefit);
         components.add(base.snapshot());
-        components.add(Map.of("name", "周期及入职分摊差额", "type", "EARNING", "amount", gross.subtract(comp.getTotalSalary()),
+        components.add(Map.of(
+                "name", "周期及入职分摊差额",
+                "type", "EARNING",
+                "amount", gross.subtract(comp.getTotalSalary()),
                 "sourceType", "PAYROLL_PRORATION_ADJUSTMENT"));
-        components.add(Map.of("name", "社保扣除月份快照", "type", "BENEFIT_SNAPSHOT", "amount", BigDecimal.ZERO, "months", benefits));
+        components.add(Map.of(
+                "name", "社保扣除月份快照",
+                "type", "BENEFIT_SNAPSHOT",
+                "amount", BigDecimal.ZERO,
+                "months", benefits));
         slip.setComponents(components);
         slip.setPayDate(LocalDate.now());
         slip.setStatus("DRAFT");
@@ -596,15 +833,12 @@ public class HrEssServiceImpl implements IHrEssService {
         String actual = computeDigest(slip);
         if (!StringUtils.hasText(slip.getDigestSha256())) {
             if (structuredTax(slip)) {
-                if ("DRAFT".equals(slip.getStatus()) || "PENDING".equals(slip.getStatus())) return;
+                if ("DRAFT".equals(slip.getStatus()) || "PENDING".equals(slip.getStatus())) {
+                    return;
+                }
                 throw new HrBusinessException("SLIP_DIGEST_MISSING", "已确定工资单缺少防篡改摘要");
             }
-            UpdateWrapper<HrSalarySlip> wrapper = new UpdateWrapper<>();
-            wrapper.eq("id", slip.getId())
-                    .eq("tenant_id", slip.getTenantId())
-                    .set("digest_sha256", actual)
-                    .set("update_time", LocalDateTime.now());
-            salarySlipMapper.update(null, wrapper);
+            salarySlipMapper.updateDigest(slip.getTenantId(), slip.getId(), actual, LocalDateTime.now());
             slip.setDigestSha256(actual);
             return;
         }
@@ -625,7 +859,7 @@ public class HrEssServiceImpl implements IHrEssService {
             payload.put("netTotal", slip.getNetTotal());
             payload.put("taxAmount", slip.getTaxAmount());
             payload.put("benefitAmount", slip.getBenefitAmount());
-            payload.put("components", com.cloudflow.hr.config.HrSalaryJsonTypeHandler.storageValue(slip.getComponents()));
+            payload.put("components", HrSalaryJsonTypeHandler.storageValue(slip.getComponents()));
             payload.put("payDate", slip.getPayDate());
             if (structuredTax(slip)) {
                 payload.put("batchId", slip.getBatchId());
@@ -642,18 +876,19 @@ public class HrEssServiceImpl implements IHrEssService {
                 builder.append(String.format("%02x", value));
             }
             return builder.toString();
-        } catch (NoSuchAlgorithmException | com.fasterxml.jackson.core.JsonProcessingException e) {
+        } catch (NoSuchAlgorithmException | JsonProcessingException e) {
             throw new HrBusinessException("SLIP_DIGEST_ERROR", "工资条摘要生成失败");
         }
     }
 
     private boolean structuredTax(HrSalarySlip slip) {
-        return slip.getComponents() != null && slip.getComponents().stream().anyMatch(row -> "TAX_SNAPSHOT".equals(row.get("type")));
+        return slip.getComponents() != null
+                && slip.getComponents().stream().anyMatch(row -> "TAX_SNAPSHOT".equals(row.get("type")));
     }
 
     private Object canonicalize(JsonNode node) {
         if (node.isObject()) {
-            Map<String, Object> values = new java.util.TreeMap<>();
+            Map<String, Object> values = new TreeMap<>();
             node.fields().forEachRemaining(entry -> values.put(entry.getKey(), canonicalize(entry.getValue())));
             return values;
         }
@@ -662,36 +897,53 @@ public class HrEssServiceImpl implements IHrEssService {
             node.forEach(value -> values.add(canonicalize(value)));
             return values;
         }
-        if (node.isNumber()) return node.decimalValue().stripTrailingZeros().toPlainString();
-        if (node.isNull()) return null;
-        if (node.isBoolean()) return node.booleanValue();
+        if (node.isNumber()) {
+            return node.decimalValue().stripTrailingZeros().toPlainString();
+        }
+        if (node.isNull()) {
+            return null;
+        }
+        if (node.isBoolean()) {
+            return node.booleanValue();
+        }
         return node.textValue();
     }
 
     private Map<String, BigDecimal> personalBenefits(Long tenantId, HrEmployeeComp comp, HrPayrollPeriod period) {
         String timing = payrollCalculation.basis(comp).path("benefitTiming").asText("FIRST_PAYROLL");
-        if (!List.of("FIRST_PAYROLL", "LAST_PAYROLL").contains(timing)) throw new HrBusinessException("PAYROLL_BASIS_INVALID", "社保扣除时点无效");
-        QueryWrapper<HrBenefitPayment> wrapper = new QueryWrapper<>();
-        wrapper.eq("tenant_id", tenantId)
-                .eq("employee_id", comp.getEmployeeId())
-                .between("period_month", YearMonth.from(period.getStartDate()).toString(), YearMonth.from(period.getEndDate()).toString())
-                .eq("deleted", 0);
-        List<HrBenefitPayment> payments = benefitPaymentMapper.selectList(wrapper);
+        if (!List.of("FIRST_PAYROLL", "LAST_PAYROLL").contains(timing)) {
+            throw new HrBusinessException("PAYROLL_BASIS_INVALID", "社保扣除时点无效");
+        }
+        String startMonth = YearMonth.from(period.getStartDate()).toString();
+        String endMonth = YearMonth.from(period.getEndDate()).toString();
+        List<HrBenefitPayment> payments = benefitPaymentMapper
+                .selectByEmployeeAndPeriodRange(tenantId, comp.getEmployeeId(), startMonth, endMonth);
         Map<String, BigDecimal> result = new LinkedHashMap<>();
         for (HrBenefitPayment payment : payments) {
-            if ("LAST_PAYROLL".equals(timing) && YearMonth.parse(payment.getPeriodMonth()).atEndOfMonth().isAfter(period.getEndDate())) continue;
+            if ("LAST_PAYROLL".equals(timing)
+                    && YearMonth.parse(payment.getPeriodMonth()).atEndOfMonth().isAfter(period.getEndDate())) {
+                continue;
+            }
             result.merge(payment.getPeriodMonth(), HrRuleSupport.amount(payment.getPersonalAmount()), BigDecimal::add);
         }
         Map<String, BigDecimal> used = new HashMap<>();
         for (HrSalarySlip prior : payrollCalculation.employeeSlips(comp.getEmployeeId())) {
-            if (!List.of("SUBMITTED", "PAID", "CONFIRMED").contains(String.valueOf(prior.getStatus()))) continue;
+            if (!PUBLISHED_SLIP_STATUSES.contains(String.valueOf(prior.getStatus()))) {
+                continue;
+            }
             Map<String, Object> snapshot = prior.getComponents() == null ? Map.of() : prior.getComponents().stream()
-                    .filter(row -> "BENEFIT_SNAPSHOT".equals(row.get("type"))).findFirst().orElse(Map.of());
+                    .filter(row -> "BENEFIT_SNAPSHOT".equals(row.get("type")))
+                    .findFirst()
+                    .orElse(Map.of());
             if (snapshot.get("months") instanceof Map<?, ?> months) {
-                months.forEach((month, value) -> used.merge(month.toString(), HrPayrollCalculationService.decimal(value), BigDecimal::add));
-            } else used.merge(prior.getPeriodMonth(), HrRuleSupport.amount(prior.getBenefitAmount()), BigDecimal::add);
+                months.forEach((month, value) -> used.merge(
+                        month.toString(), HrPayrollCalculationService.decimal(value), BigDecimal::add));
+            } else {
+                used.merge(prior.getPeriodMonth(), HrRuleSupport.amount(prior.getBenefitAmount()), BigDecimal::add);
+            }
         }
-        result.replaceAll((month, value) -> HrRuleSupport.amount(value.subtract(used.getOrDefault(month, BigDecimal.ZERO)).max(BigDecimal.ZERO)));
+        result.replaceAll((month, value) -> HrRuleSupport.amount(
+                value.subtract(used.getOrDefault(month, BigDecimal.ZERO)).max(BigDecimal.ZERO)));
         return result;
     }
 
@@ -703,12 +955,8 @@ public class HrEssServiceImpl implements IHrEssService {
         List<HrCompComponent> candidates = List.of();
         if (componentValues != null && !componentValues.isEmpty()) {
             List<Long> componentIds = HrPayrollComponentSnapshot.numericKeys(componentValues);
-            candidates = compComponentMapper.selectList(new LambdaQueryWrapper<HrCompComponent>()
-                    .eq(HrCompComponent::getTenantId, comp.getTenantId())
-                    .and(selection -> {
-                        selection.in(HrCompComponent::getComponentCode, componentValues.keySet());
-                        if (!componentIds.isEmpty()) selection.or().in(HrCompComponent::getId, componentIds);
-                    }));
+            candidates = compComponentMapper.selectByCodesOrIds(
+                    comp.getTenantId(), componentValues.keySet(), componentIds);
         }
         List<Map<String, Object>> rows = HrPayrollComponentSnapshot.earnings(comp, gross, candidates);
         Map<String, Object> taxRow = new LinkedHashMap<>();
@@ -726,10 +974,8 @@ public class HrEssServiceImpl implements IHrEssService {
     }
 
     private Map<Long, HrBenefitScheme> loadSchemes(Long tenantId) {
-        QueryWrapper<HrBenefitScheme> wrapper = new QueryWrapper<>();
-        wrapper.eq("tenant_id", tenantId).eq("status", 1);
         Map<Long, HrBenefitScheme> result = new HashMap<>();
-        for (HrBenefitScheme scheme : benefitSchemeMapper.selectList(wrapper)) {
+        for (HrBenefitScheme scheme : benefitSchemeMapper.selectSchemeList(tenantId, null, 1)) {
             result.put(scheme.getId(), scheme);
         }
         return result;
@@ -792,15 +1038,227 @@ public class HrEssServiceImpl implements IHrEssService {
         }
     }
 
-    private void resetOtherPrimary(Long employeeId, Long keepId) {
-        UpdateWrapper<HrBankCard> wrapper = new UpdateWrapper<>();
-        wrapper.eq("tenant_id", currentTenantId())
-                .eq("employee_id", employeeId)
-                .ne("id", keepId)
-                .eq("deleted", 0)
-                .set("is_primary", false)
-                .set("update_time", LocalDateTime.now());
-        bankCardMapper.update(null, wrapper);
+    private HrBankCard loadBankCard(Long id) {
+        if (id == null) {
+            throw new HrBusinessException("INVALID_PARAMETER", "银行卡 ID 不能为空");
+        }
+        HrBankCard card = bankCardMapper.selectById(id);
+        if (card == null || !Objects.equals(card.getTenantId(), currentTenantId())
+                || !Integer.valueOf(0).equals(card.getDeleted())) {
+            throw new HrBusinessException("BANK_CARD_NOT_FOUND", "银行卡不存在：" + id);
+        }
+        return card;
+    }
+
+    private HrFamilyMember loadFamilyMember(Long id) {
+        if (id == null) {
+            throw new HrBusinessException("INVALID_PARAMETER", "家庭成员 ID 不能为空");
+        }
+        HrFamilyMember member = familyMemberMapper.selectById(id);
+        if (member == null || !Objects.equals(member.getTenantId(), currentTenantId())
+                || !Integer.valueOf(0).equals(member.getDeleted())) {
+            throw new HrBusinessException("FAMILY_NOT_FOUND", "家庭成员记录不存在：" + id);
+        }
+        return member;
+    }
+
+    private HrBankCard copyBankCard(HrBankCard src) {
+        HrBankCard copy = new HrBankCard();
+        copy.setId(src.getId());
+        copy.setTenantId(src.getTenantId());
+        copy.setEmployeeId(src.getEmployeeId());
+        copy.setBankName(src.getBankName());
+        copy.setBankBranch(src.getBankBranch());
+        copy.setAccountNo(src.getAccountNo());
+        copy.setAccountHolder(src.getAccountHolder());
+        copy.setIsPrimary(src.getIsPrimary());
+        copy.setStatus(src.getStatus());
+        return copy;
+    }
+
+    private HrFamilyMember copyFamilyMember(HrFamilyMember src) {
+        HrFamilyMember copy = new HrFamilyMember();
+        copy.setId(src.getId());
+        copy.setTenantId(src.getTenantId());
+        copy.setEmployeeId(src.getEmployeeId());
+        copy.setMemberName(src.getMemberName());
+        copy.setRelationship(src.getRelationship());
+        copy.setIdCardNo(src.getIdCardNo());
+        copy.setBirthDate(src.getBirthDate());
+        copy.setOccupation(src.getOccupation());
+        copy.setPhone(src.getPhone());
+        copy.setIsDependent(src.getIsDependent());
+        copy.setRemark(src.getRemark());
+        return copy;
+    }
+
+    private HrSalarySlipVO toSalarySlipVO(HrSalarySlip entity) {
+        HrSalarySlipVO vo = new HrSalarySlipVO();
+        vo.setId(entity.getId());
+        vo.setEmployeeId(entity.getEmployeeId());
+        vo.setBatchId(entity.getBatchId());
+        vo.setCumulativeTaxableIncome(entity.getCumulativeTaxableIncome());
+        vo.setCumulativeDeduction(entity.getCumulativeDeduction());
+        vo.setCumulativeTaxPayable(entity.getCumulativeTaxPayable());
+        vo.setCumulativeTaxPaid(entity.getCumulativeTaxPaid());
+        vo.setCurrentTax(entity.getCurrentTax());
+        vo.setPeriodMonth(entity.getPeriodMonth());
+        vo.setGrossTotal(entity.getGrossTotal());
+        vo.setDeductionTotal(entity.getDeductionTotal());
+        vo.setNetTotal(entity.getNetTotal());
+        vo.setTaxAmount(entity.getTaxAmount());
+        vo.setBenefitAmount(entity.getBenefitAmount());
+        vo.setComponents(entity.getComponents());
+        vo.setPayDate(entity.getPayDate());
+        vo.setStatus(entity.getStatus());
+        vo.setEmployeeConfirmed(entity.getEmployeeConfirmed());
+        vo.setConfirmedTime(entity.getConfirmedTime());
+        vo.setCreateTime(entity.getCreateTime());
+        vo.setUpdateTime(entity.getUpdateTime());
+        vo.setCreateBy(entity.getCreateBy());
+        vo.setUpdateBy(entity.getUpdateBy());
+        return vo;
+    }
+
+    private HrBankCardVO toBankCardVO(HrBankCard entity) {
+        HrBankCardVO vo = new HrBankCardVO();
+        vo.setId(entity.getId());
+        vo.setEmployeeId(entity.getEmployeeId());
+        vo.setBankName(entity.getBankName());
+        vo.setBankBranch(entity.getBankBranch());
+        String accountNo = entity.getAccountNo();
+        vo.setAccountNo(guardService.isPrivilegedUser() || !StringUtils.hasText(accountNo)
+                ? accountNo
+                : SensitiveUtils.maskByFieldName("account_no", accountNo));
+        vo.setAccountHolder(entity.getAccountHolder());
+        vo.setIsPrimary(entity.getIsPrimary());
+        vo.setStatus(entity.getStatus());
+        vo.setCreateTime(entity.getCreateTime());
+        vo.setUpdateTime(entity.getUpdateTime());
+        vo.setCreateBy(entity.getCreateBy());
+        vo.setUpdateBy(entity.getUpdateBy());
+        return vo;
+    }
+
+    private HrFamilyMemberVO toFamilyMemberVO(HrFamilyMember entity) {
+        HrFamilyMemberVO vo = new HrFamilyMemberVO();
+        vo.setId(entity.getId());
+        vo.setEmployeeId(entity.getEmployeeId());
+        vo.setMemberName(entity.getMemberName());
+        vo.setRelationship(entity.getRelationship());
+        boolean privileged = guardService.isPrivilegedUser();
+        String idCardNo = entity.getIdCardNo();
+        vo.setIdCardNo(privileged || !StringUtils.hasText(idCardNo)
+                ? idCardNo
+                : SensitiveUtils.maskByFieldName("id_card_no", idCardNo));
+        vo.setBirthDate(entity.getBirthDate());
+        vo.setOccupation(entity.getOccupation());
+        String phone = entity.getPhone();
+        vo.setPhone(privileged || !StringUtils.hasText(phone)
+                ? phone
+                : SensitiveUtils.maskByFieldName("phone", phone));
+        vo.setIsDependent(entity.getIsDependent());
+        vo.setRemark(entity.getRemark());
+        vo.setCreateTime(entity.getCreateTime());
+        vo.setUpdateTime(entity.getUpdateTime());
+        vo.setCreateBy(entity.getCreateBy());
+        vo.setUpdateBy(entity.getUpdateBy());
+        return vo;
+    }
+
+    private HrBenefitPaymentVO toBenefitPaymentVO(HrBenefitPayment entity) {
+        HrBenefitPaymentVO vo = new HrBenefitPaymentVO();
+        vo.setId(entity.getId());
+        vo.setEmployeeId(entity.getEmployeeId());
+        vo.setSchemeId(entity.getSchemeId());
+        vo.setPeriodMonth(entity.getPeriodMonth());
+        vo.setBaseAmount(entity.getBaseAmount());
+        vo.setCompanyAmount(entity.getCompanyAmount());
+        vo.setPersonalAmount(entity.getPersonalAmount());
+        vo.setItems(entity.getItems());
+        vo.setStatus(entity.getStatus());
+        vo.setPayDate(entity.getPayDate());
+        vo.setCreateTime(entity.getCreateTime());
+        vo.setUpdateTime(entity.getUpdateTime());
+        vo.setCreateBy(entity.getCreateBy());
+        vo.setUpdateBy(entity.getUpdateBy());
+        return vo;
+    }
+
+    private HrCertificateRequestVO toCertificateVO(HrCertificateRequest entity) {
+        HrCertificateRequestVO vo = new HrCertificateRequestVO();
+        vo.setId(entity.getId());
+        vo.setRequestNo(entity.getRequestNo());
+        vo.setEmployeeId(entity.getEmployeeId());
+        vo.setCertificateType(entity.getCertificateType());
+        vo.setPurpose(entity.getPurpose());
+        vo.setLanguage(entity.getLanguage());
+        vo.setRecipientOrg(entity.getRecipientOrg());
+        vo.setCopies(entity.getCopies());
+        vo.setStatus(entity.getStatus());
+        vo.setProcessInstanceId(entity.getProcessInstanceId());
+        vo.setIssuedAt(entity.getIssuedAt());
+        vo.setPdfFileId(entity.getPdfFileId());
+        vo.setRemark(entity.getRemark());
+        vo.setCreateTime(entity.getCreateTime());
+        vo.setUpdateTime(entity.getUpdateTime());
+        vo.setCreateBy(entity.getCreateBy());
+        vo.setUpdateBy(entity.getUpdateBy());
+        return vo;
+    }
+
+    private HrEmployeeContractVO toContractVO(HrEmployeeContract entity) {
+        HrEmployeeContractVO vo = new HrEmployeeContractVO();
+        vo.setId(entity.getId());
+        vo.setEmployeeId(entity.getEmployeeId());
+        vo.setContractType(entity.getContractType());
+        vo.setContractNo(entity.getContractNo());
+        vo.setSignDate(entity.getSignDate());
+        vo.setStartDate(entity.getStartDate());
+        vo.setEndDate(entity.getEndDate());
+        vo.setStatus(entity.getStatus());
+        vo.setSignStatus(entity.getSignStatus());
+        vo.setSignedAt(entity.getSignedAt());
+        vo.setAttachmentUrls(entity.getAttachmentUrls());
+        vo.setCreateBy(entity.getCreateBy());
+        vo.setUpdateBy(entity.getUpdateBy());
+        vo.setCreateTime(entity.getCreateTime());
+        vo.setUpdateTime(entity.getUpdateTime());
+        return vo;
+    }
+
+    private HrContractSignatureVO toSignatureVO(HrContractSignature entity) {
+        HrContractSignatureVO vo = new HrContractSignatureVO();
+        vo.setId(entity.getId());
+        vo.setContractId(entity.getContractId());
+        vo.setSignerType(entity.getSignerType());
+        vo.setSignerId(entity.getSignerId());
+        vo.setSignMethod(entity.getSignMethod());
+        vo.setSignStatus(entity.getSignStatus());
+        vo.setSignTime(entity.getSignTime());
+        vo.setSignatureFileId(entity.getSignatureFileId());
+        vo.setProcessInstanceId(entity.getProcessInstanceId());
+        vo.setExpireTime(entity.getExpireTime());
+        vo.setRemark(entity.getRemark());
+        vo.setCreateTime(entity.getCreateTime());
+        vo.setUpdateTime(entity.getUpdateTime());
+        vo.setCreateBy(entity.getCreateBy());
+        vo.setUpdateBy(entity.getUpdateBy());
+        return vo;
+    }
+
+    private HrEssUnreadMessageVO toUnreadMessageVO(HrMessageRecord message) {
+        HrEssUnreadMessageVO vo = new HrEssUnreadMessageVO();
+        vo.setRecordId(message.getRecordId());
+        vo.setTitle(message.getTitle());
+        vo.setContent(message.getContent());
+        vo.setMessageCategory(message.getMessageCategory());
+        vo.setBizType(message.getBizType());
+        vo.setBizId(message.getBizId());
+        vo.setLinkUrl(message.getLinkUrl());
+        vo.setReadFlag(message.getReadFlag());
+        vo.setCreateTime(message.getCreateTime());
+        return vo;
     }
 
     private void validatePeriodMonth(String periodMonth) {
@@ -810,23 +1268,8 @@ public class HrEssServiceImpl implements IHrEssService {
         }
     }
 
-    private Long extractLong(Map<String, Object> payload, String key) {
-        Object value = payload == null ? null : payload.get(key);
-        if (value == null) {
-            return null;
-        }
-        if (value instanceof Number num) {
-            return num.longValue();
-        }
-        try {
-            return Long.parseLong(String.valueOf(value));
-        } catch (NumberFormatException ex) {
-            return null;
-        }
-    }
-
     private Long currentTenantId() {
-        Long tenantId = com.cloudflow.common.tenant.TenantContext.getTenantId();
+        Long tenantId = TenantContext.getTenantId();
         if (tenantId != null) {
             return tenantId;
         }
@@ -836,5 +1279,8 @@ public class HrEssServiceImpl implements IHrEssService {
 
     private String currentUserName() {
         return StringUtils.hasText(UserContext.getUserName()) ? UserContext.getUserName() : "system";
+    }
+
+    private record UnreadMessageBundle(List<HrEssUnreadMessageVO> items, long total) {
     }
 }

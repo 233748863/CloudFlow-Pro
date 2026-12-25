@@ -37,10 +37,7 @@ public class HrSettlementPayrollSource {
         access.permission("hr:settlement:calculate"); access.scope(employeeId);
         if (relievingDate == null || relievingDate.getYear() < 1000 || relievingDate.getYear() > 9999) throw HrHException.invalid("离职生效日期无效");
         List<Wage> unpaid = new ArrayList<>(); List<Issue> issues = new ArrayList<>();
-        List<HrSalarySlip> rows = salaries.selectList(new LambdaQueryWrapper<HrSalarySlip>()
-                .eq(HrSalarySlip::getTenantId, HrRuleSupport.tenantId()).eq(HrSalarySlip::getEmployeeId, employeeId)
-                .eq(HrSalarySlip::getDeleted, 0).ne(HrSalarySlip::getStatus, "CANCELLED")
-                .orderByAsc(HrSalarySlip::getPeriodMonth).orderByAsc(HrSalarySlip::getId));
+        List<HrSalarySlip> rows = salaries.selectNonCancelledOrderPeriodAsc(HrRuleSupport.tenantId(), employeeId);
         for (HrSalarySlip row : rows) {
             if ("PAID".equals(row.getStatus())) continue;
             if (!List.of("SUBMITTED", "CONFIRMED").contains(String.valueOf(row.getStatus()))) {

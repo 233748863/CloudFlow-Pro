@@ -212,9 +212,7 @@ public class HrCommissionService {
             if (!"PAID".equals(progress.state()) || !slip.getId().equals(progress.salarySlipId()) || !settlementId.equals(progress.settlementId()))
                 throw invalid("提成缺少本次结算的原发薪事实");
             if (entry.fact().originalAllocationId() == null) {
-                for (HrCompChange refund : changes.selectList(new LambdaQueryWrapper<HrCompChange>().eq(HrCompChange::getTenantId, tenant())
-                        .eq(HrCompChange::getEmployeeId, slip.getEmployeeId()).eq(HrCompChange::getSourceBizType, CommissionEvents.SOURCE)
-                        .eq(HrCompChange::getDeleted, 0))) {
+                for (HrCompChange refund : changes.selectByEmployeeAndSourceBizType(tenant(), slip.getEmployeeId(), CommissionEvents.SOURCE)) {
                     Fact refundSource = source(identifier(refund.getSourceBizId()));
                     if (!entry.fact().allocationId().equals(refundSource.originalAllocationId())) continue;
                     Progress recovered = latest(refund);
@@ -332,8 +330,7 @@ public class HrCommissionService {
     }
 
     private void requireUncalculated(Long employeeId, HrPayrollPeriod period) {
-        for (HrSalarySlip salary : salaries.selectList(new LambdaQueryWrapper<HrSalarySlip>().eq(HrSalarySlip::getTenantId, tenant())
-                .eq(HrSalarySlip::getEmployeeId, employeeId).eq(HrSalarySlip::getDeleted, 0).ne(HrSalarySlip::getStatus, "CANCELLED"))) {
+        for (HrSalarySlip salary : salaries.selectNonCancelledByEmployee(tenant(), employeeId)) {
             if (salary.getComponents() == null) continue;
             for (Map<String, Object> component : salary.getComponents()) {
                 if ("TAX_SNAPSHOT".equals(component.get("type")) && period.getPeriodId().equals(optionalIdentifier(component.get("payrollPeriodId"))))
@@ -375,9 +372,7 @@ public class HrCommissionService {
             if (change.getPayrollPeriodId() != null) return periodId.equals(change.getPayrollPeriodId()) && "POSTED".equals(progress.state());
         }
         if (selected.contains(fact.allocationId())) return true;
-        for (OutboxEvent stored : events.selectList(new LambdaQueryWrapper<OutboxEvent>().eq(OutboxEvent::getTenantId, tenant())
-                .eq(OutboxEvent::getAggregateType, CommissionEvents.CRM).eq(OutboxEvent::getAggregateId, fact.allocationId())
-                .eq(OutboxEvent::getEventType, CommissionEvents.REQUEST))) {
+        for (OutboxEvent stored : sources.selectRequestsByAllocation(tenant(), CommissionEvents.CRM, fact.allocationId(), CommissionEvents.REQUEST)) {
             Request request = CommissionEvents.request(stored, tenant(), json);
             if ("POST".equals(request.operation()) && periodId.equals(request.payrollPeriodId())
                     && request.factDigest().equals(CommissionEvents.fingerprint(fact))) return true;

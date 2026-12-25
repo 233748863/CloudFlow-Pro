@@ -1,45 +1,46 @@
 package com.cloudflow.hr.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.common.core.domain.R;
-import com.cloudflow.common.core.web.MapConverters;
 import com.cloudflow.common.event.core.BusinessEventEnvelope;
 import com.cloudflow.common.event.outbox.OutboxPublisher;
 import com.cloudflow.common.redis.config.RuntimeSysConfigService;
 import com.cloudflow.common.redis.config.SysConfigKeys;
-import com.cloudflow.common.tenant.TenantContext;
 import com.cloudflow.hr.client.WorkflowServiceClient;
 import com.cloudflow.hr.client.dto.ProcessStartDTO;
 import com.cloudflow.hr.domain.dto.talent.HrTalentCalibrationSessionDTO;
 import com.cloudflow.hr.domain.dto.talent.HrTalentParticipantDTO;
 import com.cloudflow.hr.domain.dto.talent.HrTalentReviewDTO;
 import com.cloudflow.hr.domain.dto.talent.HrTalentReviewQueryDTO;
-import com.cloudflow.hr.domain.entity.HrPerformanceObjective;
-import com.cloudflow.hr.domain.entity.HrPerformanceResult;
+import com.cloudflow.hr.domain.entity.HrAppraisalCycle;
+import com.cloudflow.hr.domain.entity.HrAppraisalResult;
 import com.cloudflow.hr.domain.entity.HrTalentCalibrationSession;
 import com.cloudflow.hr.domain.entity.HrTalentReview;
 import com.cloudflow.hr.domain.entity.HrTalentReviewParticipant;
-import com.cloudflow.hr.event.HrTalentReviewSubmittedEvent;
 import com.cloudflow.hr.domain.vo.talent.HrTalentCalibrationSessionVO;
 import com.cloudflow.hr.domain.vo.talent.HrTalentParticipantVO;
 import com.cloudflow.hr.domain.vo.talent.HrTalentReviewListVO;
 import com.cloudflow.hr.domain.vo.talent.HrTalentReviewVO;
+import com.cloudflow.hr.event.HrTalentReviewSubmittedEvent;
 import com.cloudflow.hr.exception.HrBusinessException;
-import com.cloudflow.hr.mapper.HrPerformanceObjectiveMapper;
-import com.cloudflow.hr.mapper.HrPerformanceResultMapper;
+import com.cloudflow.hr.mapper.HrAppraisalCycleMapper;
+import com.cloudflow.hr.mapper.HrAppraisalResultMapper;
 import com.cloudflow.hr.mapper.HrTalentCalibrationSessionMapper;
 import com.cloudflow.hr.mapper.HrTalentReviewMapper;
 import com.cloudflow.hr.mapper.HrTalentReviewParticipantMapper;
-import com.cloudflow.hr.service.HrTypedCrudService;
+import com.cloudflow.hr.service.HrDomainGuardService;
+import com.cloudflow.hr.service.HrHException;
+import com.cloudflow.hr.service.HrHSupport;
 import com.cloudflow.hr.service.IHrTalentReviewService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -50,6 +51,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.TreeMap;
 
 @Slf4j
@@ -57,90 +60,112 @@ import java.util.TreeMap;
 @RequiredArgsConstructor
 public class HrTalentReviewServiceImpl implements IHrTalentReviewService {
 
-
     private final HrTalentReviewMapper reviewMapper;
     private final HrTalentReviewParticipantMapper participantMapper;
     private final HrTalentCalibrationSessionMapper calibrationSessionMapper;
-    private final HrPerformanceObjectiveMapper performanceObjectiveMapper;
-    private final HrPerformanceResultMapper performanceResultMapper;
-    private final HrTypedCrudService crudService;
+    private final HrAppraisalCycleMapper appraisalCycleMapper;
+    private final HrAppraisalResultMapper appraisalResultMapper;
+    private final HrDomainGuardService guardService;
+    private final HrHSupport hrSupport;
     private final ObjectMapper objectMapper;
     private final WorkflowServiceClient workflowServiceClient;
     private final OutboxPublisher outboxPublisher;
     private final RuntimeSysConfigService runtimeSysConfigService;
 
     @Override
+    @Audit(name = "新增人才盘点活动", providedSnapshots = true)
     @Transactional(rollbackFor = Exception.class)
     public Long createReview(HrTalentReviewDTO dto) {
-        HrTalentReview review = objectMapper.convertValue(dto, HrTalentReview.class);
-        review.setTenantId(currentTenantId());
+        HrTalentReview review = new HrTalentReview();
+        applyReviewDto(review, dto);
+        review.setTenantId(guardService.currentTenantId());
         review.setStatus(StringUtils.hasText(review.getStatus()) ? review.getStatus() : "DRAFT");
         review.setDeleted(0);
-        review.setCreateBy(currentUserName());
-        review.setUpdateBy(currentUserName());
+        review.setCreateBy(guardService.currentUserName());
+        review.setUpdateBy(guardService.currentUserName());
+        review.setCreateTime(LocalDateTime.now());
+        review.setUpdateTime(LocalDateTime.now());
         if (!StringUtils.hasText(review.getReviewNo())) {
             review.setReviewNo("TR-" + System.currentTimeMillis());
         }
         reviewMapper.insert(review);
+        guardService.writeAuditLog("hr_talent_review", review.getId(), "CREATE", null, review);
         return review.getId();
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    @Audit(name = "更新人才评审")
+    @Audit(name = "更新人才评审", providedSnapshots = true)
     public void updateReview(Long reviewId, HrTalentReviewDTO dto) {
-        crudService.updateProperties(HrTalentReview.class, reviewId, MapConverters.toMap(dto, objectMapper));
+        HrTalentReview existing = requireReview(reviewId);
+        HrTalentReview snapshot = new HrTalentReview();
+        BeanUtils.copyProperties(existing, snapshot);
+        applyReviewDto(existing, dto);
+        existing.setUpdateBy(guardService.currentUserName());
+        existing.setUpdateTime(LocalDateTime.now());
+        if (reviewMapper.updateById(existing) != 1) {
+            throw HrHException.conflict("UPDATE_CONFLICT", "人才盘点活动已变更，请刷新后重试");
+        }
+        guardService.writeAuditLog("hr_talent_review", reviewId, "UPDATE", snapshot, existing);
     }
 
     @Override
     public PageResult<HrTalentReviewListVO> page(HrTalentReviewQueryDTO query) {
-        Map<String, Object> raw = crudService.page(HrTalentReview.class, MapConverters.toServiceQuery(query, objectMapper));
-        return MapConverters.toPageResult(raw, HrTalentReviewListVO.class, objectMapper);
+        int pageNum = (query == null || query.getPageNum() == null || query.getPageNum() < 1) ? 1 : query.getPageNum();
+        int pageSize = (query == null || query.getPageSize() == null || query.getPageSize() < 1)
+                ? 20 : Math.min(query.getPageSize(), 200);
+        IPage<HrTalentReview> page = reviewMapper.selectReviewPage(
+                new Page<>(pageNum, pageSize),
+                guardService.currentTenantId(),
+                trimOrNull(query == null ? null : query.getKeyword()),
+                trimOrNull(query == null ? null : query.getStatus()),
+                query == null ? null : query.getReviewYear(),
+                trimOrNull(query == null ? null : query.getCycleType()),
+                trimOrNull(query == null ? null : query.getScopeType()),
+                query == null ? null : query.getOwnerId());
+        List<HrTalentReviewListVO> items = page.getRecords().stream().map(this::toListVO).toList();
+        return PageResult.of(items, page.getTotal(), pageNum, pageSize);
     }
 
     @Override
     public HrTalentReviewVO getReview(Long reviewId) {
-        Map<String, Object> row = crudService.get(HrTalentReview.class, reviewId);
-        if (row.isEmpty()) {
+        HrTalentReview review = findReview(reviewId);
+        if (review == null) {
             return null;
         }
-        return objectMapper.convertValue(row, HrTalentReviewVO.class);
+        HrTalentReviewVO vo = new HrTalentReviewVO();
+        BeanUtils.copyProperties(review, vo);
+        return vo;
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public int snapshotPerformance(Long reviewId, Long objectiveId) {
-        HrTalentReview review = reviewMapper.selectById(reviewId);
-        if (review == null) {
-            throw new HrBusinessException("REVIEW_NOT_FOUND", "盘点活动不存在：" + reviewId);
-        }
+    public int snapshotPerformance(Long reviewId, Long cycleId) {
+        HrTalentReview review = requireReview(reviewId);
         if (!"DRAFT".equals(review.getStatus()) && !"IN_PROGRESS".equals(review.getStatus())) {
             throw new HrBusinessException("REVIEW_STATUS_INVALID",
                     "盘点状态 " + review.getStatus() + " 不允许重新拉取业绩快照");
         }
-        Integer objectivePublished = Math.toIntExact(performanceObjectiveMapper.selectCount(
-                new LambdaQueryWrapper<HrPerformanceObjective>()
-                        .eq(HrPerformanceObjective::getId, objectiveId)
-                        .eq(HrPerformanceObjective::getTenantId, currentTenantId())
-                        .eq(HrPerformanceObjective::getStatus, "PUBLISHED")
-                        .eq(HrPerformanceObjective::getDeleted, 0)));
-        if (objectivePublished == null || objectivePublished == 0) {
-            throw new HrBusinessException("OBJECTIVE_NOT_PUBLISHED",
-                    "目标计划未发布（status != PUBLISHED），无法拉取业绩快照");
+        long tenantId = guardService.currentTenantId();
+        HrAppraisalCycle cycle = appraisalCycleMapper.selectById(cycleId);
+        if (cycle == null || Integer.valueOf(1).equals(cycle.getDeleted())
+                || !Objects.equals(cycle.getTenantId(), tenantId)
+                || !Set.of("COMPLETED", "PUBLISHED").contains(cycle.getStatus())) {
+            throw new HrBusinessException("APPRAISAL_CYCLE_NOT_COMPLETED",
+                    "统一绩效周期未完成发布，无法拉取业绩快照：" + cycleId);
         }
-        List<HrPerformanceResult> results = performanceResultMapper.selectList(
-                new LambdaQueryWrapper<HrPerformanceResult>()
-                        .eq(HrPerformanceResult::getObjectiveId, objectiveId)
-                        .eq(HrPerformanceResult::getTenantId, currentTenantId()));
+        List<HrAppraisalResult> results = appraisalResultMapper.selectByCycle(tenantId, cycleId);
         int inserted = 0;
-        Long tenantId = currentTenantId();
-        for (HrPerformanceResult row : results) {
+        String operator = guardService.currentUserName();
+        LocalDateTime now = LocalDateTime.now();
+        for (HrAppraisalResult row : results) {
             Long empId = row.getEmployeeId();
-            BigDecimal score = row.getScore();
+            if (empId == null) {
+                continue;
+            }
+            BigDecimal score = row.getFinalScore() != null ? row.getFinalScore() : row.getCalculatedScore();
             String band = performanceBand(score);
-            QueryWrapper<HrTalentReviewParticipant> dup = new QueryWrapper<>();
-            dup.eq("tenant_id", tenantId).eq("review_id", reviewId).eq("employee_id", empId).eq("deleted", 0);
-            if (participantMapper.selectCount(dup) > 0) {
+            if (participantMapper.countByReviewAndEmployee(tenantId, reviewId, empId) > 0) {
                 continue;
             }
             HrTalentReviewParticipant p = new HrTalentReviewParticipant();
@@ -152,37 +177,40 @@ public class HrTalentReviewServiceImpl implements IHrTalentReviewService {
             p.setPotentialBand("MEDIUM");
             p.setGridCell(computeGridCell(band, "MEDIUM"));
             p.setDeleted(0);
-            p.setCreateBy(currentUserName());
-            p.setUpdateBy(currentUserName());
+            p.setCreateBy(operator);
+            p.setUpdateBy(operator);
+            p.setCreateTime(now);
+            p.setUpdateTime(now);
             participantMapper.insert(p);
             inserted++;
         }
         UpdateWrapper<HrTalentReview> uw = new UpdateWrapper<>();
         uw.eq("id", reviewId).eq("tenant_id", tenantId)
-                .set("performance_source_objective_id", objectiveId)
+                .set("performance_source_objective_id", cycleId)
                 .set("status", "IN_PROGRESS")
-                .set("update_time", LocalDateTime.now());
+                .set("update_time", now);
         reviewMapper.update(null, uw);
-        log.info("拉取业绩快照完成，reviewId={}, objectiveId={}, inserted={}", reviewId, objectiveId, inserted);
+        log.info("拉取统一绩效快照完成，reviewId={}, cycleId={}, inserted={}", reviewId, cycleId, inserted);
         return inserted;
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void upsertParticipant(Long reviewId, Long employeeId, HrTalentParticipantDTO dto) {
-        QueryWrapper<HrTalentReviewParticipant> qw = new QueryWrapper<>();
-        qw.eq("tenant_id", currentTenantId()).eq("review_id", reviewId).eq("employee_id", employeeId).eq("deleted", 0);
-        HrTalentReviewParticipant existing = participantMapper.selectOne(qw);
+        long tenantId = guardService.currentTenantId();
+        HrTalentReviewParticipant existing = participantMapper.selectByReviewAndEmployee(tenantId, reviewId, employeeId);
         if (existing == null) {
             existing = new HrTalentReviewParticipant();
-            existing.setTenantId(currentTenantId());
+            existing.setTenantId(tenantId);
             existing.setReviewId(reviewId);
             existing.setEmployeeId(employeeId);
             existing.setDeleted(0);
-            existing.setCreateBy(currentUserName());
+            existing.setCreateBy(guardService.currentUserName());
             applyParticipantPayload(existing, dto);
             existing.setGridCell(computeGridCell(existing.getPerformanceBand(), existing.getPotentialBand()));
-            existing.setUpdateBy(currentUserName());
+            existing.setUpdateBy(guardService.currentUserName());
+            existing.setCreateTime(LocalDateTime.now());
+            existing.setUpdateTime(LocalDateTime.now());
             participantMapper.insert(existing);
             return;
         }
@@ -190,7 +218,8 @@ public class HrTalentReviewServiceImpl implements IHrTalentReviewService {
         existing.setGridCell(computeGridCell(existing.getPerformanceBand(), existing.getPotentialBand()));
         existing.setDecidedBy(UserContext.getUserId());
         existing.setDecidedAt(LocalDateTime.now());
-        existing.setUpdateBy(currentUserName());
+        existing.setUpdateBy(guardService.currentUserName());
+        existing.setUpdateTime(LocalDateTime.now());
         participantMapper.updateById(existing);
     }
 
@@ -200,38 +229,32 @@ public class HrTalentReviewServiceImpl implements IHrTalentReviewService {
         if (gridCell == null || gridCell < 1 || gridCell > 9) {
             throw new HrBusinessException("INVALID_GRID_CELL", "gridCell 必须在 1-9 之间");
         }
-        UpdateWrapper<HrTalentReviewParticipant> uw = new UpdateWrapper<>();
-        uw.eq("review_id", reviewId)
-                .eq("employee_id", employeeId)
-                .eq("tenant_id", currentTenantId())
-                .eq("deleted", 0)
-                .set("grid_cell", gridCell)
-                .set("performance_band", performanceBandFromCell(gridCell))
-                .set("potential_band", potentialBandFromCell(gridCell))
-                .set("decided_by", UserContext.getUserId())
-                .set("decided_at", LocalDateTime.now())
-                .set("update_by", currentUserName())
-                .set("update_time", LocalDateTime.now());
-        int rows = participantMapper.update(null, uw);
-        if (rows == 0) {
+        HrTalentReviewParticipant existing = participantMapper.selectByReviewAndEmployee(
+                guardService.currentTenantId(), reviewId, employeeId);
+        if (existing == null) {
             throw new HrBusinessException("PARTICIPANT_NOT_FOUND",
                     "盘点参与人不存在：reviewId=" + reviewId + ", employeeId=" + employeeId);
         }
+        existing.setGridCell(gridCell);
+        existing.setPerformanceBand(performanceBandFromCell(gridCell));
+        existing.setPotentialBand(potentialBandFromCell(gridCell));
+        existing.setDecidedBy(UserContext.getUserId());
+        existing.setDecidedAt(LocalDateTime.now());
+        existing.setUpdateBy(guardService.currentUserName());
+        existing.setUpdateTime(LocalDateTime.now());
+        participantMapper.updateById(existing);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public String publish(Long reviewId) {
-        HrTalentReview review = reviewMapper.selectById(reviewId);
-        if (review == null) {
-            throw new HrBusinessException("REVIEW_NOT_FOUND", "盘点活动不存在：" + reviewId);
-        }
+        HrTalentReview review = requireReview(reviewId);
         if (!"IN_PROGRESS".equals(review.getStatus()) && !"CALIBRATING".equals(review.getStatus())) {
             throw new HrBusinessException("REVIEW_STATUS_INVALID",
                     "盘点状态 " + review.getStatus() + " 不允许发起发布审批");
         }
         UpdateWrapper<HrTalentReview> uw = new UpdateWrapper<>();
-        uw.eq("id", reviewId).eq("tenant_id", currentTenantId())
+        uw.eq("id", reviewId).eq("tenant_id", guardService.currentTenantId())
                 .set("status", "CALIBRATING")
                 .set("update_time", LocalDateTime.now());
         reviewMapper.update(null, uw);
@@ -246,9 +269,8 @@ public class HrTalentReviewServiceImpl implements IHrTalentReviewService {
 
     @Override
     public Map<Integer, List<HrTalentParticipantVO>> loadNineBox(Long reviewId) {
-        QueryWrapper<HrTalentReviewParticipant> qw = new QueryWrapper<>();
-        qw.eq("review_id", reviewId).eq("tenant_id", currentTenantId()).eq("deleted", 0);
-        List<HrTalentReviewParticipant> participants = participantMapper.selectList(qw);
+        List<HrTalentReviewParticipant> participants = participantMapper.selectByReview(
+                guardService.currentTenantId(), reviewId);
         Map<Integer, List<HrTalentParticipantVO>> result = new TreeMap<>();
         for (int i = 1; i <= 9; i++) {
             result.put(i, new ArrayList<>());
@@ -258,45 +280,72 @@ public class HrTalentReviewServiceImpl implements IHrTalentReviewService {
             if (cell == null || cell < 1 || cell > 9) {
                 continue;
             }
-            result.get(cell).add(objectMapper.convertValue(p, HrTalentParticipantVO.class));
+            HrTalentParticipantVO vo = new HrTalentParticipantVO();
+            BeanUtils.copyProperties(p, vo);
+            result.get(cell).add(vo);
         }
         return result;
     }
 
     @Override
+    @Audit(name = "创建校准会议", providedSnapshots = true)
     @Transactional(rollbackFor = Exception.class)
     public Long createCalibrationSession(Long reviewId, HrTalentCalibrationSessionDTO dto) {
-        HrTalentCalibrationSession session = objectMapper.convertValue(dto, HrTalentCalibrationSession.class);
-        session.setTenantId(currentTenantId());
+        HrTalentCalibrationSession session = new HrTalentCalibrationSession();
+        applyCalibrationSessionDto(session, dto);
+        session.setTenantId(guardService.currentTenantId());
         session.setReviewId(reviewId);
         session.setStatus(StringUtils.hasText(session.getStatus()) ? session.getStatus() : "PLANNED");
         session.setDeleted(0);
-        session.setCreateBy(currentUserName());
-        session.setUpdateBy(currentUserName());
+        session.setCreateBy(guardService.currentUserName());
+        session.setUpdateBy(guardService.currentUserName());
+        session.setCreateTime(LocalDateTime.now());
+        session.setUpdateTime(LocalDateTime.now());
         if (!StringUtils.hasText(session.getSessionNo())) {
             session.setSessionNo("CAL-" + reviewId + "-" + System.currentTimeMillis());
         }
         calibrationSessionMapper.insert(session);
+        guardService.writeAuditLog("hr_talent_calibration_session", session.getId(), "CREATE", null, session);
         return session.getId();
     }
 
     @Override
     public PageResult<HrTalentCalibrationSessionVO> listCalibrationSessions(Long reviewId) {
-        Map<String, Object> q = new LinkedHashMap<>();
-        q.put("reviewId", reviewId);
-        Map<String, Object> raw = crudService.page(HrTalentCalibrationSession.class, q);
-        return MapConverters.toPageResult(raw, HrTalentCalibrationSessionVO.class, objectMapper);
+        IPage<HrTalentCalibrationSession> page = calibrationSessionMapper.selectByReviewPage(
+                new Page<>(1, 200), guardService.currentTenantId(), reviewId);
+        List<HrTalentCalibrationSessionVO> items = page.getRecords().stream()
+                .map(this::toCalibrationSessionVO)
+                .toList();
+        return PageResult.of(items, page.getTotal(), 1, 200);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    @Audit(name = "更新校准会议")
+    @Audit(name = "更新校准会议", providedSnapshots = true)
     public void updateCalibrationSession(Long sessionId, HrTalentCalibrationSessionDTO dto) {
-        crudService.updateProperties(HrTalentCalibrationSession.class, sessionId,
-                MapConverters.toMap(dto, objectMapper));
+        HrTalentCalibrationSession existing = calibrationSessionMapper.selectById(sessionId);
+        if (existing == null || Integer.valueOf(1).equals(existing.getDeleted())
+                || !Objects.equals(existing.getTenantId(), guardService.currentTenantId())) {
+            throw new HrBusinessException("SESSION_NOT_FOUND", "校准会议不存在：" + sessionId);
+        }
+        HrTalentCalibrationSession snapshot = new HrTalentCalibrationSession();
+        BeanUtils.copyProperties(existing, snapshot);
+        applyCalibrationSessionDto(existing, dto);
+        existing.setUpdateBy(guardService.currentUserName());
+        existing.setUpdateTime(LocalDateTime.now());
+        if (calibrationSessionMapper.updateById(existing) != 1) {
+            throw HrHException.conflict("UPDATE_CONFLICT", "校准会议已变更，请刷新后重试");
+        }
+        guardService.writeAuditLog("hr_talent_calibration_session", sessionId, "UPDATE", snapshot, existing);
     }
 
     public void startTalentReviewWorkflow(HrTalentReview review) {
+        Long startUserId = review.getOwnerId() != null
+                ? hrSupport.linkedUser(hrSupport.employee(review.getOwnerId()))
+                : UserContext.getUserId();
+        if (startUserId == null || startUserId <= 0) {
+            throw new HrBusinessException("EMPLOYEE_ACCOUNT_NOT_BOUND", "盘点责任人未绑定系统账号，无法发起审批");
+        }
         ProcessStartDTO dto = new ProcessStartDTO();
         dto.setTenantId(review.getTenantId());
         dto.setProcessDefinitionKey(runtimeSysConfigService.getString(
@@ -306,7 +355,7 @@ public class HrTalentReviewServiceImpl implements IHrTalentReviewService {
         dto.setBusinessId(review.getId());
         dto.setBusinessNo(review.getReviewNo());
         dto.setProcessTitle("人才盘点发布-" + review.getReviewName());
-        dto.setStartUserId(review.getOwnerId());
+        dto.setStartUserId(startUserId);
         Map<String, Object> vars = new LinkedHashMap<>();
         vars.put("reviewId", review.getId());
         vars.put("reviewName", review.getReviewName());
@@ -324,6 +373,64 @@ public class HrTalentReviewServiceImpl implements IHrTalentReviewService {
                 .set("update_time", LocalDateTime.now());
         reviewMapper.update(null, uw);
         log.info("人才盘点发布已提交，reviewId={}, processInstanceId={}", review.getId(), response.getData());
+    }
+
+    private HrTalentReview findReview(Long id) {
+        if (id == null) {
+            return null;
+        }
+        HrTalentReview review = reviewMapper.selectById(id);
+        if (review == null || Integer.valueOf(1).equals(review.getDeleted())
+                || !Objects.equals(review.getTenantId(), guardService.currentTenantId())) {
+            return null;
+        }
+        return review;
+    }
+
+    private HrTalentReview requireReview(Long id) {
+        HrTalentReview review = findReview(id);
+        if (review == null) {
+            throw new HrBusinessException("REVIEW_NOT_FOUND", "盘点活动不存在：" + id);
+        }
+        return review;
+    }
+
+    private void applyReviewDto(HrTalentReview target, HrTalentReviewDTO dto) {
+        if (dto.getReviewNo() != null) target.setReviewNo(dto.getReviewNo());
+        if (dto.getReviewName() != null) target.setReviewName(dto.getReviewName());
+        if (dto.getReviewYear() != null) target.setReviewYear(dto.getReviewYear());
+        if (dto.getCycleType() != null) target.setCycleType(dto.getCycleType());
+        if (dto.getScopeType() != null) target.setScopeType(dto.getScopeType());
+        if (dto.getScopeValue() != null) target.setScopeValue(dto.getScopeValue());
+        if (dto.getOwnerId() != null) target.setOwnerId(dto.getOwnerId());
+        if (dto.getDeadline() != null) target.setDeadline(dto.getDeadline());
+        if (dto.getPublishTime() != null) target.setPublishTime(dto.getPublishTime());
+        if (dto.getStatus() != null) target.setStatus(dto.getStatus());
+        if (dto.getDescription() != null) target.setDescription(dto.getDescription());
+    }
+
+    private void applyCalibrationSessionDto(HrTalentCalibrationSession target, HrTalentCalibrationSessionDTO dto) {
+        if (dto.getSessionNo() != null) target.setSessionNo(dto.getSessionNo());
+        if (dto.getSessionName() != null) target.setSessionName(dto.getSessionName());
+        if (dto.getScheduledAt() != null) target.setScheduledAt(dto.getScheduledAt());
+        if (dto.getLocation() != null) target.setLocation(dto.getLocation());
+        if (dto.getFacilitatorId() != null) target.setFacilitatorId(dto.getFacilitatorId());
+        if (dto.getParticipants() != null) target.setParticipants(dto.getParticipants());
+        if (dto.getAgenda() != null) target.setAgenda(dto.getAgenda());
+        if (dto.getMinutes() != null) target.setMinutes(dto.getMinutes());
+        if (dto.getStatus() != null) target.setStatus(dto.getStatus());
+    }
+
+    private HrTalentReviewListVO toListVO(HrTalentReview entity) {
+        HrTalentReviewListVO vo = new HrTalentReviewListVO();
+        BeanUtils.copyProperties(entity, vo);
+        return vo;
+    }
+
+    private HrTalentCalibrationSessionVO toCalibrationSessionVO(HrTalentCalibrationSession entity) {
+        HrTalentCalibrationSessionVO vo = new HrTalentCalibrationSessionVO();
+        BeanUtils.copyProperties(entity, vo);
+        return vo;
     }
 
     private void applyParticipantPayload(HrTalentReviewParticipant target, HrTalentParticipantDTO dto) {
@@ -417,12 +524,8 @@ public class HrTalentReviewServiceImpl implements IHrTalentReviewService {
         return col == 1 ? "HIGH" : col == 2 ? "MEDIUM" : "LOW";
     }
 
-    private long currentTenantId() {
-        return com.cloudflow.hr.service.HrRuleSupport.tenantId();
-    }
-
-    private String currentUserName() {
-        return StringUtils.hasText(UserContext.getUserName()) ? UserContext.getUserName() : "system";
+    private String trimOrNull(String value) {
+        return StringUtils.hasText(value) ? value.trim() : null;
     }
 
     private void publishTalentReviewSubmittedEvent(HrTalentReview review, HrTalentReviewSubmittedEvent event) {

@@ -1,34 +1,39 @@
 package com.cloudflow.hr.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.common.core.domain.R;
-import com.cloudflow.common.core.web.MapConverters;
 import com.cloudflow.common.event.core.BusinessEventEnvelope;
 import com.cloudflow.common.event.outbox.OutboxPublisher;
 import com.cloudflow.common.redis.config.RuntimeSysConfigService;
 import com.cloudflow.common.redis.config.SysConfigKeys;
-import com.cloudflow.common.tenant.TenantContext;
+import com.cloudflow.common.sensitive.utils.SensitiveUtils;
 import com.cloudflow.hr.client.WorkflowServiceClient;
 import com.cloudflow.hr.client.dto.ProcessStartDTO;
 import com.cloudflow.hr.domain.dto.dispute.HrLaborDisputeDTO;
 import com.cloudflow.hr.domain.dto.dispute.HrLaborDisputeQueryDTO;
 import com.cloudflow.hr.domain.entity.HrDisputeEvidence;
 import com.cloudflow.hr.domain.entity.HrLaborDispute;
-import com.cloudflow.hr.event.HrLaborDisputeSubmittedEvent;
 import com.cloudflow.hr.domain.vo.dispute.HrDisputeEvidenceVO;
 import com.cloudflow.hr.domain.vo.dispute.HrLaborDisputeVO;
+import com.cloudflow.hr.event.HrLaborDisputeSubmittedEvent;
 import com.cloudflow.hr.exception.HrBusinessException;
 import com.cloudflow.hr.mapper.HrDisputeEvidenceMapper;
 import com.cloudflow.hr.mapper.HrLaborDisputeMapper;
+import com.cloudflow.hr.service.HrDomainGuardService;
+import com.cloudflow.hr.service.HrEmployeeReadScope;
+import com.cloudflow.hr.service.HrGrievanceAccessService;
+import com.cloudflow.hr.service.HrHException;
+import com.cloudflow.hr.service.HrHSupport;
 import com.cloudflow.hr.service.IHrLaborDisputeService;
-import com.cloudflow.hr.service.HrTypedCrudService;
-import com.cloudflow.common.audit.annotation.Audit;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -36,7 +41,6 @@ import org.springframework.util.StringUtils;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 
@@ -45,22 +49,23 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class HrLaborDisputeServiceImpl implements IHrLaborDisputeService {
 
-    private static final long DEFAULT_TENANT_ID = 100000L;
-
     private final HrLaborDisputeMapper disputeMapper;
     private final HrDisputeEvidenceMapper evidenceMapper;
-    private final HrTypedCrudService crudService;
+    private final HrDomainGuardService guardService;
+    private final HrHSupport hrSupport;
     private final WorkflowServiceClient workflowServiceClient;
     private final ObjectMapper objectMapper;
     private final OutboxPublisher outboxPublisher;
     private final RuntimeSysConfigService runtimeSysConfigService;
-    private final com.cloudflow.hr.service.HrGrievanceAccessService grievanceAccess;
+    private final HrGrievanceAccessService grievanceAccess;
 
     @Override
+    @Audit(name = "登记劳动争议", providedSnapshots = true, highRisk = true)
     @Transactional(rollbackFor = Exception.class)
     public Long registerDispute(HrLaborDisputeDTO dto) {
-        HrLaborDispute dispute = objectMapper.convertValue(dto, HrLaborDispute.class);
-        dispute.setTenantId(currentTenantId());
+        HrLaborDispute dispute = new HrLaborDispute();
+        applyDto(dispute, dto);
+        dispute.setTenantId(guardService.currentTenantId());
         if (!StringUtils.hasText(dispute.getDisputeNo())) {
             dispute.setDisputeNo("LD-" + System.currentTimeMillis());
         }
@@ -71,59 +76,78 @@ public class HrLaborDisputeServiceImpl implements IHrLaborDisputeService {
             dispute.setOpenedAt(LocalDate.now());
         }
         dispute.setDeleted(0);
-        dispute.setCreateBy(currentUserName());
-        dispute.setUpdateBy(currentUserName());
+        dispute.setCreateBy(guardService.currentUserName());
+        dispute.setUpdateBy(guardService.currentUserName());
+        dispute.setCreateTime(LocalDateTime.now());
+        dispute.setUpdateTime(LocalDateTime.now());
         disputeMapper.insert(dispute);
+        guardService.writeAuditLog("hr_labor_dispute", dispute.getId(), "CREATE", null, dispute);
         return dispute.getId();
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    @Audit(name = "更新劳动争议", diff = true, highRisk = true)
+    @Audit(name = "更新劳动争议", providedSnapshots = true, highRisk = true)
     public void updateDispute(Long disputeId, HrLaborDisputeDTO dto) {
         grievanceAccess.assertDisputeAccess(disputeId);
-        crudService.updateProperties(HrLaborDispute.class, disputeId,
-                MapConverters.toMap(dto, objectMapper));
+        HrLaborDispute existing = requireScopedDispute(disputeId);
+        HrLaborDispute snapshot = new HrLaborDispute();
+        BeanUtils.copyProperties(existing, snapshot);
+        applyDto(existing, dto);
+        existing.setUpdateBy(guardService.currentUserName());
+        existing.setUpdateTime(LocalDateTime.now());
+        if (disputeMapper.updateById(existing) != 1) {
+            throw HrHException.conflict("UPDATE_CONFLICT", "劳动争议已变更，请刷新后重试");
+        }
+        guardService.writeAuditLog("hr_labor_dispute", disputeId, "UPDATE", snapshot, existing);
     }
 
     @Override
     public PageResult<HrLaborDisputeVO> page(HrLaborDisputeQueryDTO query) {
-        Map<String, Object> raw = crudService.page(HrLaborDispute.class,
-                MapConverters.toServiceQuery(query, objectMapper));
-        Object rows = raw.get("rows");
-        if (rows instanceof List<?> entries) {
-            for (Object entry : entries) {
-                if (entry instanceof Map<?, ?> row && row.get("id") instanceof Number id) grievanceAccess.assertDisputeAccess(id.longValue());
-            }
-        }
-        return MapConverters.toPageResult(raw, HrLaborDisputeVO.class, objectMapper);
+        int pageNum = (query == null || query.getPageNum() == null || query.getPageNum() < 1) ? 1 : query.getPageNum();
+        int pageSize = (query == null || query.getPageSize() == null || query.getPageSize() < 1)
+                ? 20 : Math.min(query.getPageSize(), 200);
+        HrEmployeeReadScope readScope = guardService.employeeReadScope();
+        HrGrievanceAccessService.DisputeReadScope disputeScope = grievanceAccess.disputeReadScope();
+        IPage<HrLaborDispute> page = disputeMapper.selectDisputePage(
+                new Page<>(pageNum, pageSize),
+                guardService.currentTenantId(),
+                trimOrNull(query == null ? null : query.getDisputeNo()),
+                query == null ? null : query.getApplicantEmployeeId(),
+                trimOrNull(query == null ? null : query.getDisputeType()),
+                trimOrNull(query == null ? null : query.getStatus()),
+                query == null ? null : query.getOpenedFrom(),
+                query == null ? null : query.getOpenedTo(),
+                trimOrNull(query == null ? null : query.getKeyword()),
+                readScope.scopeMode(),
+                readScope.userId(),
+                readScope.creator(),
+                readScope.departmentIds(),
+                disputeScope.allowed(),
+                disputeScope.excluded());
+        List<HrLaborDisputeVO> items = page.getRecords().stream().map(this::toVO).toList();
+        return PageResult.of(items, page.getTotal(), pageNum, pageSize);
     }
 
     @Override
     public HrLaborDisputeVO get(Long disputeId) {
         grievanceAccess.assertDisputeAccess(disputeId);
-        Map<String, Object> row = crudService.get(HrLaborDispute.class, disputeId);
-        if (row.isEmpty()) {
-            return null;
-        }
-        return objectMapper.convertValue(row, HrLaborDisputeVO.class);
+        HrLaborDispute dispute = findScopedDispute(disputeId);
+        return dispute == null ? null : toVO(dispute);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public String submitWorkflow(Long disputeId) {
         grievanceAccess.assertDisputeAccess(disputeId);
-        HrLaborDispute dispute = disputeMapper.selectById(disputeId);
-        if (dispute == null) {
-            throw new HrBusinessException("LABOR_DISPUTE_NOT_FOUND", "争议不存在：" + disputeId);
-        }
+        HrLaborDispute dispute = requireScopedDispute(disputeId);
         if (!"REGISTERED".equals(dispute.getStatus()) && !"MEDIATED".equals(dispute.getStatus())) {
             throw new HrBusinessException("LABOR_DISPUTE_STATUS_INVALID",
                     "状态 " + dispute.getStatus() + " 不允许发起审批");
         }
         String nextStatus = "REGISTERED".equals(dispute.getStatus()) ? "MEDIATING" : "ARBITRATING";
         UpdateWrapper<HrLaborDispute> uw = new UpdateWrapper<>();
-        uw.eq("id", disputeId).eq("tenant_id", currentTenantId())
+        uw.eq("id", disputeId).eq("tenant_id", guardService.currentTenantId())
                 .set("status", nextStatus)
                 .set("update_time", LocalDateTime.now());
         disputeMapper.update(null, uw);
@@ -139,49 +163,33 @@ public class HrLaborDisputeServiceImpl implements IHrLaborDisputeService {
     @Transactional(rollbackFor = Exception.class)
     public void close(Long disputeId, String reason) {
         grievanceAccess.assertDisputeAccess(disputeId);
-        HrLaborDispute dispute = disputeMapper.selectById(disputeId);
-        if (dispute == null) {
-            throw new HrBusinessException("LABOR_DISPUTE_NOT_FOUND", "争议不存在：" + disputeId);
-        }
+        requireScopedDispute(disputeId);
         UpdateWrapper<HrLaborDispute> uw = new UpdateWrapper<>();
-        uw.eq("id", disputeId).eq("tenant_id", currentTenantId())
+        uw.eq("id", disputeId).eq("tenant_id", guardService.currentTenantId())
                 .set("status", "CLOSED")
                 .set("closed_at", LocalDate.now())
                 .set("close_reason", reason)
                 .set("update_time", LocalDateTime.now())
-                .set("update_by", currentUserName());
+                .set("update_by", guardService.currentUserName());
         disputeMapper.update(null, uw);
     }
 
     @Override
     public PageResult<HrDisputeEvidenceVO> listEvidence(Long disputeId) {
-        if (crudService.get(HrLaborDispute.class, disputeId).isEmpty()) {
-            throw new HrBusinessException("FORBIDDEN", "争议不存在或无权访问");
-        }
-        QueryWrapper<HrDisputeEvidence> qw = new QueryWrapper<>();
-        qw.eq("tenant_id", currentTenantId()).eq("dispute_id", disputeId).eq("deleted", 0)
-                .orderByDesc("create_time");
-        List<HrDisputeEvidence> rows = evidenceMapper.selectList(qw);
-        Map<String, Object> raw = new LinkedHashMap<>();
-        raw.put("rows", rows == null ? new LinkedList<>() : rows);
-        raw.put("total", rows == null ? 0 : rows.size());
-        return MapConverters.toPageResult(raw, HrDisputeEvidenceVO.class, objectMapper);
-    }
-
-    private long currentTenantId() {
-        Long tenantId = TenantContext.getTenantId();
-        if (tenantId != null) {
-            return tenantId;
-        }
-        tenantId = UserContext.getTenantId();
-        return tenantId == null ? DEFAULT_TENANT_ID : tenantId;
-    }
-
-    private String currentUserName() {
-        return StringUtils.hasText(UserContext.getUserName()) ? UserContext.getUserName() : "system";
+        grievanceAccess.assertDisputeAccess(disputeId);
+        requireScopedDispute(disputeId);
+        List<HrDisputeEvidence> rows = evidenceMapper.selectByDispute(guardService.currentTenantId(), disputeId);
+        List<HrDisputeEvidenceVO> items = rows.stream().map(this::toEvidenceVO).toList();
+        return PageResult.of(items, items.size(), 1, Math.max(items.size(), 20));
     }
 
     public void startLaborDisputeWorkflow(HrLaborDispute dispute) {
+        Long startUserId = dispute.getApplicantEmployeeId() != null
+                ? hrSupport.linkedUser(hrSupport.employee(dispute.getApplicantEmployeeId()))
+                : UserContext.getUserId();
+        if (startUserId == null || startUserId <= 0) {
+            throw new HrBusinessException("EMPLOYEE_ACCOUNT_NOT_BOUND", "劳动争议申请人未绑定系统账号，无法发起审批");
+        }
         ProcessStartDTO dto = new ProcessStartDTO();
         dto.setTenantId(dispute.getTenantId());
         dto.setProcessDefinitionKey(runtimeSysConfigService.getString(
@@ -191,7 +199,7 @@ public class HrLaborDisputeServiceImpl implements IHrLaborDisputeService {
         dto.setBusinessId(dispute.getId());
         dto.setBusinessNo(dispute.getDisputeNo());
         dto.setProcessTitle("劳动争议-" + dispute.getDisputeNo());
-        dto.setStartUserId(dispute.getApplicantEmployeeId());
+        dto.setStartUserId(startUserId);
         Map<String, Object> vars = new LinkedHashMap<>();
         vars.put("disputeId", dispute.getId());
         vars.put("disputeType", dispute.getDisputeType());
@@ -208,6 +216,62 @@ public class HrLaborDisputeServiceImpl implements IHrLaborDisputeService {
                 .set("process_instance_id", response.getData())
                 .set("update_time", LocalDateTime.now());
         disputeMapper.update(null, uw);
+    }
+
+    private HrLaborDispute findScopedDispute(Long disputeId) {
+        if (disputeId == null) {
+            return null;
+        }
+        HrEmployeeReadScope readScope = guardService.employeeReadScope();
+        HrGrievanceAccessService.DisputeReadScope disputeScope = grievanceAccess.disputeReadScope();
+        return disputeMapper.selectScopedById(
+                guardService.currentTenantId(),
+                disputeId,
+                readScope.scopeMode(),
+                readScope.userId(),
+                readScope.creator(),
+                readScope.departmentIds(),
+                disputeScope.allowed(),
+                disputeScope.excluded());
+    }
+
+    private HrLaborDispute requireScopedDispute(Long disputeId) {
+        HrLaborDispute dispute = findScopedDispute(disputeId);
+        if (dispute == null) {
+            throw new HrBusinessException("FORBIDDEN", "争议不存在或无权访问：" + disputeId);
+        }
+        return dispute;
+    }
+
+    private void applyDto(HrLaborDispute target, HrLaborDisputeDTO dto) {
+        if (dto.getDisputeNo() != null) target.setDisputeNo(dto.getDisputeNo());
+        if (dto.getApplicantEmployeeId() != null) target.setApplicantEmployeeId(dto.getApplicantEmployeeId());
+        if (dto.getApplicantExternalName() != null) target.setApplicantExternalName(dto.getApplicantExternalName());
+        if (dto.getApplicantExternalPhone() != null) target.setApplicantExternalPhone(dto.getApplicantExternalPhone());
+        if (dto.getDisputeType() != null) target.setDisputeType(dto.getDisputeType());
+        if (dto.getClaimAmount() != null) target.setClaimAmount(dto.getClaimAmount());
+        if (dto.getClaimDescription() != null) target.setClaimDescription(dto.getClaimDescription());
+        if (dto.getOpenedAt() != null) target.setOpenedAt(dto.getOpenedAt());
+        if (dto.getRemark() != null) target.setRemark(dto.getRemark());
+    }
+
+    private HrLaborDisputeVO toVO(HrLaborDispute entity) {
+        HrLaborDisputeVO vo = new HrLaborDisputeVO();
+        BeanUtils.copyProperties(entity, vo);
+        if (!guardService.isPrivilegedUser() && StringUtils.hasText(vo.getApplicantExternalPhone())) {
+            vo.setApplicantExternalPhone(SensitiveUtils.maskByFieldName("phone", vo.getApplicantExternalPhone()));
+        }
+        return vo;
+    }
+
+    private HrDisputeEvidenceVO toEvidenceVO(HrDisputeEvidence entity) {
+        HrDisputeEvidenceVO vo = new HrDisputeEvidenceVO();
+        BeanUtils.copyProperties(entity, vo);
+        return vo;
+    }
+
+    private String trimOrNull(String value) {
+        return StringUtils.hasText(value) ? value.trim() : null;
     }
 
     private void publishLaborDisputeSubmittedEvent(HrLaborDispute dispute, HrLaborDisputeSubmittedEvent event) {

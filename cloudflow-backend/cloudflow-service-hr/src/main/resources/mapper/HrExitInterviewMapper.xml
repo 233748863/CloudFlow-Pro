@@ -1,6 +1,43 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.hr.mapper.HrExitInterviewMapper">
+    <resultMap id="ExitInterviewMap" type="com.cloudflow.hr.domain.entity.HrExitInterview">
+        <id column="interview_id" property="interviewId"/>
+        <result column="tenant_id" property="tenantId"/>
+        <result column="employee_id" property="employeeId"/>
+        <result column="lifecycle_application_id" property="lifecycleApplicationId"/>
+        <result column="settlement_id" property="settlementId"/>
+        <result column="interviewer_id" property="interviewerId"/>
+        <result column="interview_time" property="interviewTime"/>
+        <result column="location" property="location"/>
+        <result column="leaving_reason" property="leavingReason"/>
+        <result column="employee_feedback" property="employeeFeedback"/>
+        <result column="manager_comment" property="managerComment"/>
+        <result column="improvement_items" property="improvementItems"
+                typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+        <result column="attachment_file_ids" property="attachmentFileIds"
+                typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+        <result column="status" property="status"/>
+        <result column="version" property="version"/>
+        <result column="create_by" property="createBy"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_by" property="updateBy"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+    <select id="selectScopedPage" resultMap="ExitInterviewMap">
+        SELECT *
+        FROM hr_exit_interview
+        WHERE tenant_id = #{tenantId}
+          AND employee_id IN
+          <foreach collection="employeeIds" item="empId" open="(" separator="," close=")">#{empId}</foreach>
+        <if test="lifecycleApplicationId != null">
+          AND lifecycle_application_id = #{lifecycleApplicationId}
+        </if>
+        <if test="status != null">
+          AND status = #{status}
+        </if>
+        ORDER BY interview_time DESC, interview_id DESC
+    </select>
     <select id="lock" resultType="java.lang.Long" flushCache="true" useCache="false">
         SELECT interview_id FROM hr_exit_interview
         WHERE tenant_id = #{tenantId} AND interview_id = #{identifier}
@@ -47,5 +84,13 @@
         WHERE tenant_id = #{tenantId} AND file_type = 'HR_EXIT_INTERVIEW' AND biz_type = 'HR_EXIT_INTERVIEW'
           AND biz_id = #{interviewId} AND deleted = 0 AND url = ''
         ORDER BY file_id
+    </select>
+    <select id="selectLatestIdByApplicationId" resultType="java.lang.Long">
+        SELECT interview_id
+        FROM hr_exit_interview
+        WHERE tenant_id = #{tenantId}
+          AND lifecycle_application_id = #{lifecycleApplicationId}
+        ORDER BY interview_id DESC
+        LIMIT 1
     </select>
 </mapper>

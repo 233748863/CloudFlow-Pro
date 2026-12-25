@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrTaxSlabMapper">
+
+    <sql id="Base_Column_List">
+        slab_id, tenant_id, slab_name, region, effective_from, effective_to,
+        threshold_amount, status, remark, deleted, version, create_by,
+        create_time, update_by, update_time
+    </sql>
+
+    <select id="selectSlabList" resultType="com.cloudflow.hr.domain.entity.HrTaxSlab">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_tax_slab
+        WHERE tenant_id = #{tenantId} AND deleted = 0
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+        <if test="region != null and region != ''">
+            AND region = #{region}
+        </if>
+        ORDER BY update_time DESC, slab_id DESC
+    </select>
+
+</mapper>

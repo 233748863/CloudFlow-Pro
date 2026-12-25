@@ -10,7 +10,7 @@ import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-final class HrFieldCodec {
+public final class HrFieldCodec {
 
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper()
             .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
@@ -19,7 +19,7 @@ final class HrFieldCodec {
     private HrFieldCodec() {
     }
 
-    static BigDecimal parseDecimal(String value) {
+    public static BigDecimal parseDecimal(String value) {
         if (!StringUtils.hasText(value)) {
             return null;
         }
@@ -30,11 +30,11 @@ final class HrFieldCodec {
         }
     }
 
-    static String formatDecimal(BigDecimal value) {
+    public static String formatDecimal(BigDecimal value) {
         return value == null ? null : value.toPlainString();
     }
 
-    static Map<String, Object> parseJsonMap(String value) {
+    public static Map<String, Object> parseJsonMap(String value) {
         if (!StringUtils.hasText(value)) {
             return null;
         }
@@ -45,7 +45,7 @@ final class HrFieldCodec {
         }
     }
 
-    static String formatJson(Map<String, Object> value) {
+    public static String formatJson(Map<String, Object> value) {
         if (value == null) {
             return null;
         }

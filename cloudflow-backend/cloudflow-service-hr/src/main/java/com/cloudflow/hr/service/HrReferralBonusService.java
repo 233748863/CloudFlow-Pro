@@ -201,11 +201,10 @@ public class HrReferralBonusService {
             verifyPayment(row, changeId, slip, paid);
             if (paymentIdentity(paid).equals(returned.get("originalPaymentEventId"))) throw bonusReturnChanged();
             if (!apply) continue;
-            if (referrals.update(null, new LambdaUpdateWrapper<HrEmployeeReferral>().eq(HrEmployeeReferral::getTenantId, tenantId())
-                    .eq(HrEmployeeReferral::getReferralId, row.getReferralId()).eq(HrEmployeeReferral::getVersion, row.getVersion())
-                    .eq(HrEmployeeReferral::getBonusStatus, "PAID").set(HrEmployeeReferral::getBonusStatus, "APPROVED")
-                    .set(HrEmployeeReferral::getBonusPayDate, null).set(HrEmployeeReferral::getUpdateBy, HrRuleSupport.userName())
-                    .set(HrEmployeeReferral::getUpdateTime, HrHSupport.now()).setSql("version = version + 1")) != 1) throw bonusReturnChanged();
+            if (referrals.revertPaidBonusForSettlement(tenantId(), row.getReferralId(),
+                    row.getVersion(), HrRuleSupport.userName(), HrHSupport.now()) != 1) {
+                throw bonusReturnChanged();
+            }
             support.audit(TYPE, row.getReferralId(), "BONUS_SETTLEMENT_RETURNED", Map.of("originalSettlementId", originalSettlementId,
                     "reversalSettlementId", reversalId, "salarySlipId", slip.getId(), "compChangeId", changeId,
                     "originalPaymentEventId", paymentIdentity(paid), "originalPayment", paid, "amount", row.getBonusAmount().toPlainString()));

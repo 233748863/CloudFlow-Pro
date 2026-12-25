@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrPerformanceInterviewMapper">
+
+    <resultMap id="BaseResultMap" type="com.cloudflow.hr.domain.entity.HrPerformanceInterview">
+        <id column="id" property="id"/>
+        <result column="tenant_id" property="tenantId"/>
+        <result column="objective_id" property="objectiveId"/>
+        <result column="result_id" property="resultId"/>
+        <result column="evaluatee_id" property="evaluateeId"/>
+        <result column="evaluatee_name" property="evaluateeName"/>
+        <result column="interviewer_id" property="interviewerId"/>
+        <result column="interviewer_name" property="interviewerName"/>
+        <result column="hr_observer_id" property="hrObserverId"/>
+        <result column="hr_observer_name" property="hrObserverName"/>
+        <result column="interview_time" property="interviewTime"/>
+        <result column="location" property="location"/>
+        <result column="duration_minutes" property="durationMinutes"/>
+        <result column="consensus" property="consensus"/>
+        <result column="improvement_items" property="improvementItems"
+                typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+        <result column="employee_feedback" property="employeeFeedback"/>
+        <result column="manager_comment" property="managerComment"/>
+        <result column="attachment_urls" property="attachmentUrls"
+                typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+        <result column="status" property="status"/>
+        <result column="create_by" property="createBy"/>
+        <result column="update_by" property="updateBy"/>
+        <result column="deleted" property="deleted"/>
+        <result column="version" property="version"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, tenant_id, objective_id, result_id, evaluatee_id, evaluatee_name,
+        interviewer_id, interviewer_name, hr_observer_id, hr_observer_name, interview_time, location,
+        duration_minutes, consensus, improvement_items, employee_feedback, manager_comment, attachment_urls,
+        status, create_by, update_by, deleted, version, create_time, update_time
+    </sql>
+
+    <select id="selectInterviewList" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_performance_interview
+        WHERE tenant_id = #{tenantId} AND deleted = 0
+        <if test="objectiveId != null">
+            AND objective_id = #{objectiveId}
+        </if>
+        <if test="employeeId != null">
+            AND evaluatee_id = #{employeeId}
+        </if>
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+        ORDER BY update_time DESC, id DESC
+    </select>
+
+</mapper>

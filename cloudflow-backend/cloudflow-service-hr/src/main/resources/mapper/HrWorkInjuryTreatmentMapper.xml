@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrWorkInjuryTreatmentMapper">
+
+    <resultMap id="TreatmentResultMap" type="com.cloudflow.hr.domain.entity.HrWorkInjuryTreatment">
+        <id column="id" property="id"/>
+        <result column="tenant_id" property="tenantId"/>
+        <result column="injury_id" property="injuryId"/>
+        <result column="hospital_name" property="hospitalName"/>
+        <result column="admit_date" property="admitDate"/>
+        <result column="discharge_date" property="dischargeDate"/>
+        <result column="total_cost" property="totalCost"/>
+        <result column="insurance_covered" property="insuranceCovered"/>
+        <result column="self_paid" property="selfPaid"/>
+        <result column="diagnosis" property="diagnosis"/>
+        <result column="treatment_summary" property="treatmentSummary"/>
+        <result column="receipts" property="receipts"
+                typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="create_by" property="createBy"/>
+        <result column="update_by" property="updateBy"/>
+        <result column="deleted" property="deleted"/>
+    </resultMap>
+
+    <select id="selectByInjury" resultMap="TreatmentResultMap">
+        SELECT id, tenant_id, injury_id, hospital_name, admit_date, discharge_date,
+               total_cost, insurance_covered, self_paid, diagnosis, treatment_summary, receipts,
+               create_time, update_time, create_by, update_by, deleted
+        FROM hr_work_injury_treatment
+        WHERE tenant_id = #{tenantId}
+          AND injury_id = #{injuryId}
+          AND deleted = 0
+        ORDER BY create_time DESC, id DESC
+    </select>
+
+    <select id="selectActiveById" resultMap="TreatmentResultMap">
+        SELECT id, tenant_id, injury_id, hospital_name, admit_date, discharge_date,
+               total_cost, insurance_covered, self_paid, diagnosis, treatment_summary, receipts,
+               create_time, update_time, create_by, update_by, deleted
+        FROM hr_work_injury_treatment
+        WHERE tenant_id = #{tenantId}
+          AND id = #{id}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+</mapper>

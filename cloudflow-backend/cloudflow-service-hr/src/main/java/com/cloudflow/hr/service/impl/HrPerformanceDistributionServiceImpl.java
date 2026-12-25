@@ -42,14 +42,12 @@ public class HrPerformanceDistributionServiceImpl implements IHrPerformanceDistr
 
     private final HrPerfDistributionRuleMapper distributionRuleMapper;
     private final ObjectMapper objectMapper;
-    private final com.cloudflow.hr.service.HrAppraisalGuard appraisalGuard;
 
     @Override
     public List<HrPerfDistributionRuleVO> listRules(Long objectiveId) {
-        appraisalGuard.legacyObjective(objectiveId);
         LambdaQueryWrapper<HrPerfDistributionRule> qw = new LambdaQueryWrapper<HrPerfDistributionRule>()
                 .eq(HrPerfDistributionRule::getTenantId, tenantId())
-                .eq(HrPerfDistributionRule::getDeleted, 0).isNull(HrPerfDistributionRule::getCycleId);
+                .eq(HrPerfDistributionRule::getDeleted, 0);
         if (objectiveId != null) {
             qw.and(w -> w.isNull(HrPerfDistributionRule::getObjectiveId)
                     .or().eq(HrPerfDistributionRule::getObjectiveId, objectiveId));
@@ -78,7 +76,6 @@ public class HrPerformanceDistributionServiceImpl implements IHrPerformanceDistr
         if (payload.getDistribution() == null || payload.getDistribution().isEmpty()) {
             throw new IllegalArgumentException("distribution 不能为空");
         }
-        appraisalGuard.legacyObjective(payload.getObjectiveId());
         String enforceMode = StringUtils.hasText(payload.getEnforceMode())
                 ? payload.getEnforceMode().toUpperCase(Locale.ROOT) : "BLOCK";
         String status = StringUtils.hasText(payload.getStatus())
@@ -107,7 +104,6 @@ public class HrPerformanceDistributionServiceImpl implements IHrPerformanceDistr
         if (entity == null) {
             throw new IllegalArgumentException("规则不存在：" + payload.getId());
         }
-        appraisalGuard.legacyEntity(entity);
         entity.setObjectiveId(payload.getObjectiveId());
         entity.setRuleName(payload.getRuleName());
         entity.setDistribution(payload.getDistribution());
@@ -131,7 +127,6 @@ public class HrPerformanceDistributionServiceImpl implements IHrPerformanceDistr
         if (entity == null) {
             return;
         }
-        appraisalGuard.legacyEntity(entity);
         entity.setDeleted(1);
         entity.setUpdateBy(defaultOperator());
         distributionRuleMapper.updateById(entity);
@@ -142,7 +137,6 @@ public class HrPerformanceDistributionServiceImpl implements IHrPerformanceDistr
         if (payload == null || payload.getObjectiveId() == null) {
             throw new IllegalArgumentException("objectiveId 不能为空");
         }
-        appraisalGuard.legacyObjective(payload.getObjectiveId());
         List<Map<String, Object>> grades = payload.getGrades() == null ? List.of() : payload.getGrades();
         int total = grades.size();
 
@@ -153,25 +147,10 @@ public class HrPerformanceDistributionServiceImpl implements IHrPerformanceDistr
         }
 
         // 选规则：优先目标专属规则，其次全局规则(objective_id IS NULL)
-        HrPerfDistributionRule rule = distributionRuleMapper.selectPage(new Page<>(1, 1, false),
-                new LambdaQueryWrapper<HrPerfDistributionRule>()
-                        .eq(HrPerfDistributionRule::getTenantId, tenantId())
-                        .eq(HrPerfDistributionRule::getDeleted, 0)
-                        .eq(HrPerfDistributionRule::getStatus, "ACTIVE")
-                        .isNull(HrPerfDistributionRule::getCycleId)
-                        .eq(HrPerfDistributionRule::getObjectiveId, payload.getObjectiveId())
-                        .orderByDesc(HrPerfDistributionRule::getId))
-                .getRecords().stream().findFirst().orElse(null);
+        HrPerfDistributionRule rule = payload.getObjectiveId() == null ? null
+                : distributionRuleMapper.selectLatestActiveStandalone(tenantId(), payload.getObjectiveId());
         if (rule == null) {
-            rule = distributionRuleMapper.selectPage(new Page<>(1, 1, false),
-                    new LambdaQueryWrapper<HrPerfDistributionRule>()
-                            .eq(HrPerfDistributionRule::getTenantId, tenantId())
-                            .eq(HrPerfDistributionRule::getDeleted, 0)
-                            .eq(HrPerfDistributionRule::getStatus, "ACTIVE")
-                            .isNull(HrPerfDistributionRule::getCycleId)
-                            .isNull(HrPerfDistributionRule::getObjectiveId)
-                            .orderByDesc(HrPerfDistributionRule::getId))
-                    .getRecords().stream().findFirst().orElse(null);
+            rule = distributionRuleMapper.selectLatestActiveStandalone(tenantId(), null);
         }
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("total", total);

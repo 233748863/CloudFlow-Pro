@@ -72,10 +72,7 @@ public class HrPayrollCalculationService {
     }
 
     public HrEmployeeComp compensation(Long employeeId, LocalDate date) {
-        List<HrEmployeeComp> rows = compMapper.selectPage(new Page<>(1, 1, false), new LambdaQueryWrapper<HrEmployeeComp>()
-                .eq(HrEmployeeComp::getTenantId, tenantId()).eq(HrEmployeeComp::getEmployeeId, employeeId)
-                .eq(HrEmployeeComp::getDeleted, 0).eq(HrEmployeeComp::getStatus, "ACTIVE")
-                .le(HrEmployeeComp::getEffectiveDate, date).orderByDesc(HrEmployeeComp::getEffectiveDate).orderByDesc(HrEmployeeComp::getId)).getRecords();
+        List<HrEmployeeComp> rows = compMapper.selectEffectiveActiveTopN(tenantId(), employeeId, date, 1);
         if (rows.isEmpty()) throw new HrBusinessException("COMPENSATION_MISSING", "未分配生效薪资结构");
         HrEmployeeComp comp = rows.get(0);
         HrCompStructure structure = comp.getStructureId() == null ? null : structureMapper.selectById(comp.getStructureId());
@@ -191,17 +188,13 @@ public class HrPayrollCalculationService {
                     firstMonth.toString(), firstMonth.plusYears(1).toString())) {
                 throw new HrBusinessException("PAYROLL_CORRECTION_PENDING", "该员工有待审批工资补正，请先完成审批");
             }
-            if (requestMapper.selectCount(new LambdaQueryWrapper<HrTimeRequest>().eq(HrTimeRequest::getTenantId, tenantId())
-                    .eq(HrTimeRequest::getEmployeeId, employeeId).eq(HrTimeRequest::getDeleted, 0).eq(HrTimeRequest::getRequestType, "LEAVE")
-                    .in(HrTimeRequest::getStatus, List.of("PENDING", "SUBMITTED", "APPROVING", "APPLYING"))
-                    .lt(HrTimeRequest::getStartTime, period.getEndDate().plusDays(1).atStartOfDay()).gt(HrTimeRequest::getEndTime, period.getStartDate().atStartOfDay())) > 0) {
+            if (requestMapper.countPendingOverlappingLeave(tenantId(), employeeId,
+                    period.getStartDate().atStartOfDay(), period.getEndDate().plusDays(1).atStartOfDay()) > 0) {
                 throw new HrBusinessException("LEAVE_PENDING", "本期请假审批尚未完成");
             }
-            List<Long> pendingPeriods = leavePeriodMapper.selectList(new LambdaQueryWrapper<HrLeavePeriod>().eq(HrLeavePeriod::getTenantId, tenantId())
-                    .eq(HrLeavePeriod::getDeleted, 0).ne(HrLeavePeriod::getStatus, "CLOSED").lt(HrLeavePeriod::getEndDate, period.getStartDate()))
+            List<Long> pendingPeriods = leavePeriodMapper.selectUnclosedEndingBefore(tenantId(), period.getStartDate())
                     .stream().map(HrLeavePeriod::getPeriodId).toList();
-            if (!pendingPeriods.isEmpty() && quotaMapper.selectCount(new LambdaQueryWrapper<HrLeaveQuota>().eq(HrLeaveQuota::getTenantId, tenantId())
-                    .eq(HrLeaveQuota::getEmployeeId, employeeId).eq(HrLeaveQuota::getDeleted, 0).in(HrLeaveQuota::getPeriodId, pendingPeriods)) > 0) {
+            if (!pendingPeriods.isEmpty() && quotaMapper.countByEmployeeAndPeriods(tenantId(), employeeId, pendingPeriods) > 0) {
                 throw new HrBusinessException("LEAVE_CARRY_FORWARD_PENDING", "上期假期未完成结转");
             }
             if (validateAttendance) assertAttendanceComplete(employee, period);
@@ -213,9 +206,7 @@ public class HrPayrollCalculationService {
 
     public void assertAttendanceComplete(HrEmployee employee, HrPayrollPeriod period) {
         for (YearMonth month = YearMonth.from(period.getStartDate()); !month.isAfter(YearMonth.from(period.getEndDate())); month = month.plusMonths(1)) {
-            if (monthlyMapper.selectCount(new LambdaQueryWrapper<HrAttendanceMonthly>().eq(HrAttendanceMonthly::getTenantId, tenantId())
-                    .eq(HrAttendanceMonthly::getEmployeeId, employee.getId()).eq(HrAttendanceMonthly::getYear, month.getYear())
-                    .eq(HrAttendanceMonthly::getMonth, month.getMonthValue()).eq(HrAttendanceMonthly::getStatus, "CONFIRMED")) != 1) {
+            if (monthlyMapper.countConfirmedEmployeeMonth(tenantId(), employee.getId(), month.getYear(), month.getMonthValue()) != 1) {
                 throw new HrBusinessException("ATTENDANCE_NOT_CLOSED", month + "考勤未封账");
             }
         }
@@ -230,9 +221,7 @@ public class HrPayrollCalculationService {
     }
 
     public List<HrSalarySlip> employeeSlips(Long employeeId) {
-        return slipMapper.selectList(new LambdaQueryWrapper<HrSalarySlip>().eq(HrSalarySlip::getTenantId, tenantId())
-                .eq(HrSalarySlip::getEmployeeId, employeeId).eq(HrSalarySlip::getDeleted, 0)
-                .ne(HrSalarySlip::getStatus, "CANCELLED").orderByAsc(HrSalarySlip::getPeriodMonth).orderByAsc(HrSalarySlip::getId));
+        return slipMapper.selectNonCancelledOrderPeriodAsc(tenantId(), employeeId);
     }
 
     public void assertNoOverlappingSlip(Long employeeId, HrPayrollPeriod period, Long batchId) {
@@ -258,12 +247,8 @@ public class HrPayrollCalculationService {
         List<Map<String, Object>> components = new ArrayList<>(slip.getComponents() == null ? List.of() : slip.getComponents());
         components.removeIf(row -> "个人所得税".equals(row.get("name")) || "TAX_SNAPSHOT".equals(row.get("type")));
         BigDecimal variable = BigDecimal.ZERO;
-        for (HrCompChange change : changeMapper.selectList(new LambdaQueryWrapper<HrCompChange>().eq(HrCompChange::getTenantId, tenantId())
-                .eq(HrCompChange::getEmployeeId, employee.getId()).eq(HrCompChange::getDeleted, 0).eq(HrCompChange::getStatus, "APPROVED")
-                .and(selection -> selection.and(source -> source.in(HrCompChange::getSourceBizType, List.of("HR_OVERTIME", "HR_REFERRAL", "CRM_COMMISSION")).eq(HrCompChange::getPayrollPeriodId, period.getPeriodId()))
-                        .or(ordinary -> ordinary.and(source -> source.isNull(HrCompChange::getSourceBizType).or().notIn(HrCompChange::getSourceBizType, List.of("HR_OVERTIME", "HR_REFERRAL", "CRM_COMMISSION")))
-                                .between(HrCompChange::getEffectiveDate, period.getStartDate(), period.getEndDate())))
-                .in(HrCompChange::getChangeType, List.of("BONUS", "OVERTIME", "REFERRAL_BONUS", "LEAVE_ENCASHMENT")))) {
+        for (HrCompChange change : changeMapper.selectApprovedPayrollVariables(
+                tenantId(), employee.getId(), period.getPeriodId(), period.getStartDate(), period.getEndDate())) {
             BigDecimal value = amount(change.getChangeAmount());
             Map<String, Object> component = new LinkedHashMap<>(); component.put("name", change.getChangeType()); component.put("type", "EARNING"); component.put("amount", value); component.put("changeId", change.getId());
             component.put("sourceType", "COMPENSATION_CHANGE"); component.put("changeVersion", change.getVersion());
@@ -409,19 +394,15 @@ public class HrPayrollCalculationService {
 
     private Map<LocalDate, HrAttendanceRecord> attendance(Long employeeId, HrPayrollPeriod period) {
         Map<LocalDate, HrAttendanceRecord> records = new HashMap<>();
-        attendanceMapper.selectList(new LambdaQueryWrapper<HrAttendanceRecord>().eq(HrAttendanceRecord::getTenantId, tenantId())
-                .eq(HrAttendanceRecord::getEmployeeId, employeeId).eq(HrAttendanceRecord::getDeleted, 0)
-                .between(HrAttendanceRecord::getAttendanceDate, period.getStartDate(), period.getEndDate()))
+        attendanceMapper.selectEmployeeDates(tenantId(), employeeId, period.getStartDate(), period.getEndDate())
                 .forEach(record -> records.put(record.getAttendanceDate(), record));
         return records;
     }
 
     public PayrollDeductions payrollDeductions(Long employeeId, HrPayrollPeriod period) {
         Map<LocalDate, HrAttendanceRecord> records = attendance(employeeId, period);
-        List<HrTimeRequest> leaves = requestMapper.selectList(new LambdaQueryWrapper<HrTimeRequest>()
-                .eq(HrTimeRequest::getTenantId, tenantId()).eq(HrTimeRequest::getEmployeeId, employeeId)
-                .eq(HrTimeRequest::getDeleted, 0).eq(HrTimeRequest::getStatus, "APPROVED").eq(HrTimeRequest::getRequestType, "LEAVE")
-                .lt(HrTimeRequest::getStartTime, period.getEndDate().plusDays(2).atStartOfDay()).gt(HrTimeRequest::getEndTime, period.getStartDate().atStartOfDay()));
+        List<HrTimeRequest> leaves = requestMapper.selectApprovedOverlappingLeave(
+                tenantId(), employeeId, period.getStartDate().atStartOfDay(), period.getEndDate().plusDays(2).atStartOfDay());
         Map<Long, HrLeaveType> types = new HashMap<>();
         Map<Long, Map<String, Object>> leaveSnapshots = new HashMap<>();
         HrEmployee employee = support.employee(employeeId);
@@ -483,12 +464,9 @@ public class HrPayrollCalculationService {
     }
 
     private Map<Long, BigDecimal> specialDeductions(Long employeeId, YearMonth month, boolean deductUnverified, Map<Long, BigDecimal> alreadyUsed) {
-        List<HrTaxDeduction> rows = deductionMapper.selectList(new LambdaQueryWrapper<HrTaxDeduction>()
-                .eq(HrTaxDeduction::getTenantId, tenantId()).eq(HrTaxDeduction::getEmployeeId, employeeId)
-                .eq(HrTaxDeduction::getDeleted, 0).eq(HrTaxDeduction::getStatus, "ACTIVE")
-                .le(HrTaxDeduction::getStartDate, month.atEndOfMonth())
-                .and(query -> query.isNull(HrTaxDeduction::getEndDate).or().ge(HrTaxDeduction::getEndDate, month.atDay(1)))
-                .in(HrTaxDeduction::getDeclareStatus, deductUnverified ? List.of("DECLARED", "PROOF_SUBMITTED", "VERIFIED") : List.of("VERIFIED")));
+        List<HrTaxDeduction> rows = deductionMapper.selectActiveApplicable(
+                tenantId(), employeeId, month.atDay(1), month.atEndOfMonth(),
+                deductUnverified ? List.of("DECLARED", "PROOF_SUBMITTED", "VERIFIED") : List.of("VERIFIED"));
         Map<Long, BigDecimal> result = new LinkedHashMap<>();
         for (HrTaxDeduction row : rows) {
             if (row.getAmount() == null || row.getAmount().signum() < 0) throw new HrBusinessException("INVALID_TAX_DEDUCTION", "专项扣除金额无效");

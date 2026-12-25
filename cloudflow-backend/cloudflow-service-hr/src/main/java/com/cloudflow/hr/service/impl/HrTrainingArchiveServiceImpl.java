@@ -198,19 +198,8 @@ public class HrTrainingArchiveServiceImpl implements IHrTrainingArchiveService {
         Long tenantId = currentTenantId();
         HrEmployee employee = employeeMapper.selectById(employeeId);
 
-        QueryWrapper<HrTrainingEnrollment> enrollQuery = new QueryWrapper<>();
-        enrollQuery.eq("tenant_id", tenantId)
-                .eq("employee_id", employeeId)
-                .eq("deleted", 0)
-                .orderByDesc("update_time");
-        List<HrTrainingEnrollment> enrollments = enrollmentMapper.selectList(enrollQuery);
-
-        QueryWrapper<HrTrainingCertificate> certQuery = new QueryWrapper<>();
-        certQuery.eq("tenant_id", tenantId)
-                .eq("employee_id", employeeId)
-                .eq("deleted", 0)
-                .orderByDesc("issue_date");
-        List<HrTrainingCertificate> certificates = certificateMapper.selectList(certQuery);
+        List<HrTrainingEnrollment> enrollments = enrollmentMapper.selectByEmployee(tenantId, employeeId);
+        List<HrTrainingCertificate> certificates = certificateMapper.selectByEmployee(tenantId, employeeId);
 
         Set<Long> sessionIds = enrollments.stream()
                 .map(HrTrainingEnrollment::getSessionId)

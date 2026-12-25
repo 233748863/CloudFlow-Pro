@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.InnerCrmHrMapper">
+
+    <select id="selectPayrollPeriods" resultType="com.cloudflow.hr.domain.vo.inner.InnerCrmPayrollPeriodVO">
+        SELECT p.period_id AS periodId,
+               p.period_name AS periodCode,
+               p.period_name AS periodName,
+               p.start_date AS startDate,
+               p.end_date AS endDate,
+               p.status AS status
+        FROM hr_payroll_period p
+        WHERE p.tenant_id = #{tenantId}
+          AND p.deleted = 0
+        <if test="status != null and status != ''">
+          AND p.status = #{status}
+        </if>
+        ORDER BY p.start_date DESC, p.period_id DESC
+        LIMIT 200
+    </select>
+
+    <select id="selectCompComponents" resultType="com.cloudflow.hr.domain.vo.inner.InnerCrmCompComponentVO">
+        SELECT c.id AS componentId,
+               c.component_code AS componentCode,
+               c.component_name AS componentName,
+               c.component_type AS componentType,
+               c.taxable AS taxable,
+               c.status AS status
+        FROM hr_comp_component c
+        WHERE c.tenant_id = #{tenantId}
+        <if test="status != null">
+          AND c.status = #{status}
+        </if>
+        <if test="componentType != null and componentType != ''">
+          AND c.component_type = #{componentType}
+        </if>
+        <if test="taxable != null">
+          AND c.taxable = #{taxable}
+        </if>
+        ORDER BY c.sort_order ASC, c.id ASC
+        LIMIT 200
+    </select>
+
+    <select id="selectCompChangesByIds" resultType="com.cloudflow.hr.domain.vo.inner.InnerCrmCompChangeVO">
+        SELECT c.id AS changeId,
+               c.employee_id AS employeeId,
+               c.source_biz_type AS sourceBizType,
+               c.source_biz_id AS sourceBizId,
+               c.payroll_period_id AS payrollPeriodId,
+               p.period_name AS payrollPeriodName,
+               c.salary_component_id AS salaryComponentId,
+               c.change_amount AS changeAmountText,
+               c.status AS status,
+               c.deleted AS deleted,
+               JSON_UNQUOTE(JSON_EXTRACT((
+                   SELECT audit.after_data
+                   FROM hr_audit_log audit
+                   WHERE audit.tenant_id = c.tenant_id
+                     AND audit.business_domain = 'CRM_COMMISSION'
+                     AND audit.business_id = c.id
+                     AND audit.operation_type = 'COMMISSION_PROGRESS'
+                   ORDER BY audit.id DESC
+                   LIMIT 1
+               ), '$.state')) AS payrollState,
+               (
+                   SELECT audit.after_data
+                   FROM hr_audit_log audit
+                   WHERE audit.tenant_id = c.tenant_id
+                     AND audit.business_domain = 'CRM_COMMISSION'
+                     AND audit.business_id = c.id
+                     AND audit.operation_type = 'COMMISSION_PROGRESS'
+                   ORDER BY audit.id DESC
+                   LIMIT 1
+               ) AS auditJson,
+               c.update_time AS updateTime
+        FROM hr_comp_change c
+        LEFT JOIN hr_payroll_period p
+            ON p.tenant_id = c.tenant_id
+           AND p.period_id = c.payroll_period_id
+        WHERE c.tenant_id = #{tenantId}
+          AND c.deleted = 0
+          AND c.id IN
+          <foreach collection="compChangeIds" item="compChangeId" open="(" separator="," close=")">
+              #{compChangeId}
+          </foreach>
+        ORDER BY c.id ASC
+    </select>
+
+    <select id="selectActiveOwners" resultType="com.cloudflow.hr.domain.vo.inner.InnerCrmActiveOwnerVO">
+        SELECT e.user_id AS userId,
+               e.id AS employeeId,
+               e.employee_no AS employeeNo,
+               e.name AS employeeName,
+               e.dept_id AS deptId,
+               d.dept_name AS deptName
+        FROM hr_employee e
+        INNER JOIN sys_user account
+            ON account.user_id = e.user_id
+           AND account.tenant_id = e.tenant_id
+           AND account.deleted = 0
+           AND account.status = '0'
+        LEFT JOIN sys_dept d
+            ON d.dept_id = e.dept_id
+           AND d.tenant_id = e.tenant_id
+           AND d.deleted = 0
+        WHERE e.tenant_id = #{tenantId}
+          AND e.deleted = 0
+          AND e.user_id IS NOT NULL
+          AND e.employee_status NOT IN ('RESIGNED', 'TERMINATED')
+        ORDER BY e.id ASC
+    </select>
+
+</mapper>

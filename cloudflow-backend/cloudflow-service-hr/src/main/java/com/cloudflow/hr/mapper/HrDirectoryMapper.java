@@ -1,5 +1,6 @@
 package com.cloudflow.hr.mapper;
 
+import com.cloudflow.hr.domain.vo.HrApprovalJobLevelVO;
 import com.cloudflow.hr.domain.vo.HrDeptSummaryVO;
 import com.cloudflow.hr.domain.vo.HrEmployeeSummaryVO;
 import org.apache.ibatis.annotations.Mapper;
@@ -11,8 +12,8 @@ import java.util.List;
 @Mapper
 public interface HrDirectoryMapper {
 
-    List<java.util.Map<String, Object>> listApprovalJobLevels(@Param("tenantId") long tenantId,
-                                                            @Param("userIds") Collection<Long> userIds);
+    List<HrApprovalJobLevelVO> listApprovalJobLevels(@Param("tenantId") long tenantId,
+                                                     @Param("userIds") Collection<Long> userIds);
 
     HrEmployeeSummaryVO findEmployee(@Param("tenantId") long tenantId, @Param("employeeId") Long employeeId);
 

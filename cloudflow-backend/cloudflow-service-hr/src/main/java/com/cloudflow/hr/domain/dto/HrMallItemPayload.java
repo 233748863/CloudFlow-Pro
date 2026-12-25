@@ -1,21 +1,13 @@
 package com.cloudflow.hr.domain.dto;
 
-import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableField;
-import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableName;
-import com.baomidou.mybatisplus.annotation.Version;
-import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
 import lombok.Data;
 
 import java.time.LocalDateTime;
 import java.util.List;
 
 @Data
-@TableName(value = "hr_mall_item", autoResultMap = true)
 public class HrMallItemPayload {
 
-    @TableId(type = IdType.AUTO)
     private Long id;
 
     private Long tenantId;
@@ -28,7 +20,6 @@ public class HrMallItemPayload {
     private Integer salesCount;
     private String coverImage;
 
-    @TableField(typeHandler = JacksonTypeHandler.class)
     private List<String> images;
 
     private String detailHtml;
@@ -39,6 +30,5 @@ public class HrMallItemPayload {
     private String createBy;
     private String updateBy;
     private Integer deleted;
-    @Version
     private Integer version;
 }

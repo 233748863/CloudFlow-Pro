@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrAdvanceRepaymentMapper">
+
+    <sql id="Base_Column_List">
+        repayment_id, tenant_id, advance_id, repay_month, repay_amount, salary_slip_id,
+        settlement_id, repay_type, status, source_event_key, reversal_of_id, proof_file_id,
+        repay_date, posted_time, remark, create_by, create_time, update_by,
+        update_time
+    </sql>
+
+    <select id="selectScopedById" resultType="com.cloudflow.hr.domain.entity.HrAdvanceRepayment">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_advance_repayment
+        WHERE tenant_id = #{tenantId} AND repayment_id = #{id}
+    </select>
+
+</mapper>

@@ -102,13 +102,7 @@ public class HrResumeParserServiceImpl implements IHrResumeParserService {
                 .divide(BigDecimal.valueOf(probes), 3, RoundingMode.HALF_UP);
 
         String operator = defaultOperator();
-        HrResumeParsedFields existing = parsedFieldsMapper.selectPage(new Page<>(1, 1, false),
-                new LambdaQueryWrapper<HrResumeParsedFields>()
-                        .eq(HrResumeParsedFields::getTenantId, tenantId())
-                        .eq(HrResumeParsedFields::getCandidateId, candidateId)
-                        .eq(HrResumeParsedFields::getDeleted, 0)
-                        .orderByDesc(HrResumeParsedFields::getId))
-                .getRecords().stream().findFirst().orElse(null);
+        HrResumeParsedFields existing = parsedFieldsMapper.selectLatestByCandidate(tenantId(), candidateId);
         if (existing != null) {
             existing.setResumeUrl(resumeUrl);
             existing.setParsedName(name);
@@ -150,12 +144,7 @@ public class HrResumeParserServiceImpl implements IHrResumeParserService {
     @Override
     public List<HrResumeParsedFieldVO> listParsed(Long candidateId) {
         identities.requireCandidate(candidateId);
-        List<HrResumeParsedFields> rows = parsedFieldsMapper.selectList(
-                new LambdaQueryWrapper<HrResumeParsedFields>()
-                        .eq(HrResumeParsedFields::getTenantId, tenantId())
-                        .eq(HrResumeParsedFields::getCandidateId, candidateId)
-                        .eq(HrResumeParsedFields::getDeleted, 0)
-                        .orderByDesc(HrResumeParsedFields::getId));
+        List<HrResumeParsedFields> rows = parsedFieldsMapper.selectByCandidateOrderDesc(tenantId(), candidateId);
         List<HrResumeParsedFieldVO> result = new ArrayList<>(rows.size());
         for (HrResumeParsedFields row : rows) {
             result.add(objectMapper.convertValue(row, HrResumeParsedFieldVO.class));

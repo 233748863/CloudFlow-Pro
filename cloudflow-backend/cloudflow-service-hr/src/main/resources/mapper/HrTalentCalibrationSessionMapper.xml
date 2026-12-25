@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrTalentCalibrationSessionMapper">
+
+    <resultMap id="CalibrationSessionResultMap" type="com.cloudflow.hr.domain.entity.HrTalentCalibrationSession">
+        <id column="id" property="id"/>
+        <result column="tenant_id" property="tenantId"/>
+        <result column="review_id" property="reviewId"/>
+        <result column="session_no" property="sessionNo"/>
+        <result column="session_name" property="sessionName"/>
+        <result column="scheduled_at" property="scheduledAt"/>
+        <result column="location" property="location"/>
+        <result column="facilitator_id" property="facilitatorId"/>
+        <result column="participants" property="participants"
+                typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+        <result column="agenda" property="agenda"/>
+        <result column="minutes" property="minutes"/>
+        <result column="status" property="status"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="create_by" property="createBy"/>
+        <result column="update_by" property="updateBy"/>
+        <result column="deleted" property="deleted"/>
+        <result column="version" property="version"/>
+        <result column="cycle_id" property="cycleId"/>
+    </resultMap>
+
+    <select id="selectByReviewPage" resultMap="CalibrationSessionResultMap">
+        SELECT id, tenant_id, review_id, session_no, session_name, scheduled_at,
+               location, facilitator_id, participants, agenda, minutes, status,
+               create_time, update_time, create_by, update_by, deleted, version, cycle_id
+        FROM hr_talent_calibration_session
+        WHERE tenant_id = #{tenantId}
+          AND review_id = #{reviewId}
+          AND deleted = 0
+        ORDER BY id DESC
+    </select>
+
+    <select id="selectByCycleIdOrderAsc" resultMap="CalibrationSessionResultMap">
+        SELECT id, tenant_id, review_id, session_no, session_name, scheduled_at,
+               location, facilitator_id, participants, agenda, minutes, status,
+               create_time, update_time, create_by, update_by, deleted, version, cycle_id
+        FROM hr_talent_calibration_session
+        WHERE tenant_id = #{tenantId}
+          AND cycle_id = #{cycleId}
+          AND deleted = 0
+        ORDER BY id ASC
+    </select>
+
+</mapper>

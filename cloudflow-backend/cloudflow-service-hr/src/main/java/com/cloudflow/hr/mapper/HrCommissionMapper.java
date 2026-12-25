@@ -13,4 +13,8 @@ public interface HrCommissionMapper {
     List<Long> refunds(@Param("tenantId") Long tenantId, @Param("allocationId") Long allocationId);
     HrPayrollPeriod lockPeriod(@Param("tenantId") Long tenantId, @Param("periodId") Long periodId);
     List<OutboxEvent> requests(@Param("tenantId") Long tenantId, @Param("employeeId") Long employeeId);
+    List<OutboxEvent> selectRequestsByAllocation(@Param("tenantId") Long tenantId,
+                                                 @Param("aggregateType") String aggregateType,
+                                                 @Param("aggregateId") Long aggregateId,
+                                                 @Param("eventType") String eventType);
 }

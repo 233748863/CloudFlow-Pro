@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrLeavePolicyAssignmentMapper">
+
+    <sql id="Base_Column_List">
+        assignment_id, tenant_id, employee_id, policy_id, leave_period_id, assignment_basis,
+        effective_from, effective_to, carry_forward_flag, allocated_flag, status, deleted,
+        version, create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectScopedById" resultType="com.cloudflow.hr.domain.entity.HrLeavePolicyAssignment">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_leave_policy_assignment
+        WHERE tenant_id = #{tenantId} AND assignment_id = #{id} AND deleted = 0
+    </select>
+
+    <select id="countByEmployeeAndPeriod" resultType="long">
+        SELECT COUNT(*)
+        FROM hr_leave_policy_assignment
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND leave_period_id = #{leavePeriodId}
+          AND deleted = 0
+    </select>
+
+    <select id="selectPendingAllocation" resultType="com.cloudflow.hr.domain.entity.HrLeavePolicyAssignment">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_leave_policy_assignment
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND status = 'ACTIVE'
+          AND allocated_flag = 0
+          AND effective_from &lt;= #{asOfDate}
+        ORDER BY employee_id ASC, assignment_id ASC
+    </select>
+
+    <select id="selectByEmployeeAndPeriod" resultType="com.cloudflow.hr.domain.entity.HrLeavePolicyAssignment">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_leave_policy_assignment
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND leave_period_id = #{leavePeriodId}
+          AND deleted = 0
+    </select>
+
+    <select id="selectActiveCoveringRange" resultType="com.cloudflow.hr.domain.entity.HrLeavePolicyAssignment">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_leave_policy_assignment
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND leave_period_id = #{leavePeriodId}
+          AND deleted = 0
+          AND status = 'ACTIVE'
+          AND effective_from &lt;= #{requestFrom}
+          AND (effective_to IS NULL OR effective_to &gt;= #{requestTo})
+    </select>
+
+</mapper>

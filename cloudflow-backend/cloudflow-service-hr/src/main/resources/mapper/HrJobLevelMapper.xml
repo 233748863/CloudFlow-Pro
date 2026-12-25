@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrJobLevelMapper">
+
+    <sql id="Base_Column_List">
+        id, tenant_id, level_code, level_name, level_series, level_rank,
+        description, status, create_time, version, update_time
+    </sql>
+
+    <select id="selectScopedById" resultType="com.cloudflow.hr.domain.entity.HrJobLevel">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_job_level
+        WHERE tenant_id = #{tenantId} AND id = #{id}
+    </select>
+
+    <select id="selectFiltered" resultType="com.cloudflow.hr.domain.entity.HrJobLevel">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_job_level
+        WHERE tenant_id = #{tenantId}
+        <if test="keyword != null and keyword != ''">
+            AND (level_code LIKE CONCAT('%', #{keyword}, '%') OR level_name LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="levelSeries != null and levelSeries != ''">
+            AND level_series = #{levelSeries}
+        </if>
+        <if test="status != null">
+            AND status = #{status}
+        </if>
+        ORDER BY level_rank ASC, id ASC
+    </select>
+
+</mapper>

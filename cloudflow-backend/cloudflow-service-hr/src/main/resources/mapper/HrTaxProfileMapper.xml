@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrTaxProfileMapper">
+
+    <resultMap id="BaseResultMap" type="com.cloudflow.hr.domain.entity.HrTaxProfile">
+        <id column="id" property="id"/>
+        <result column="tenant_id" property="tenantId"/>
+        <result column="employee_id" property="employeeId"/>
+        <result column="tax_residence_city" property="taxResidenceCity"/>
+        <result column="tax_slab_id" property="taxSlabId"/>
+        <result column="threshold" property="thresholdText"/>
+        <result column="tax_config" property="taxConfigText"/>
+        <result column="status" property="status"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="version" property="version"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, tenant_id, employee_id, tax_residence_city, tax_slab_id, threshold,
+        tax_config, status, create_time, update_time, version
+    </sql>
+
+    <select id="selectTaxProfileList" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_tax_profile
+        WHERE tenant_id = #{tenantId}
+        <if test="employeeId != null">
+            AND employee_id = #{employeeId}
+        </if>
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+        ORDER BY update_time DESC, id DESC
+    </select>
+
+</mapper>

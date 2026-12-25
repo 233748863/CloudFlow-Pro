@@ -60,11 +60,8 @@ public class HrWorkplaceReminderQueryServiceImpl implements IHrWorkplaceReminder
         LocalDate today = LocalDate.now();
         LocalDate threshold = today.plusDays(days);
         try {
-            List<HrEmployeeContract> contracts = contractMapper.selectList(Wrappers.<HrEmployeeContract>lambdaQuery()
-                    .eq(HrEmployeeContract::getEmployeeId, employeeId)
-                    .between(HrEmployeeContract::getEndDate, today, threshold)
-                    .in(HrEmployeeContract::getStatus, ACTIVE_CONTRACT_STATUSES)
-                    .eq(HrEmployeeContract::getDeleted, 0));
+            List<HrEmployeeContract> contracts = contractMapper.selectExpiringActive(
+                    employeeId, today, threshold, ACTIVE_CONTRACT_STATUSES);
             List<HrWorkplaceReminderVO> result = new ArrayList<>(contracts.size());
             for (HrEmployeeContract contract : contracts) {
                 HrWorkplaceReminderVO vo = new HrWorkplaceReminderVO();

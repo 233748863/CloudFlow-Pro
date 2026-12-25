@@ -16,6 +16,8 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 public interface HrSkillMapper extends BaseMapper<HrSkill> {
+    Page<HrSkill> selectDefinitionsPage(Page<HrSkill> page, @Param("tenantId") Long tenantId,
+            @Param("skillId") Long skillId, @Param("status") String status, @Param("keyword") String keyword);
     HrEmployee lockEmployee(@Param("tenantId") Long tenantId, @Param("employeeId") Long employeeId);
     HrPosition lockPosition(@Param("tenantId") Long tenantId, @Param("positionId") Long positionId);
     HrTrainingCourse lockCourse(@Param("tenantId") Long tenantId, @Param("courseId") Long courseId);

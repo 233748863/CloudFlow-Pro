@@ -1,6 +1,5 @@
 package com.cloudflow.hr.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.redis.config.RuntimeSysConfigService;
@@ -22,7 +21,6 @@ import com.cloudflow.hr.service.HrFileStorage;
 import com.cloudflow.hr.service.HrPdfRenderer;
 import com.cloudflow.hr.service.IHrTrainingArchiveService;
 import com.cloudflow.hr.service.IHrTrainingCertificateService;
-import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.audit.annotation.Audit;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -74,14 +72,7 @@ public class HrTrainingCertificateServiceImpl implements IHrTrainingCertificateS
         }
         Long tenantId = currentTenantId();
         if (sessionId != null) {
-            QueryWrapper<HrTrainingCertificate> dup = new QueryWrapper<>();
-            dup.eq("tenant_id", tenantId)
-                    .eq("employee_id", employeeId)
-                    .eq("course_id", courseId)
-                    .eq("session_id", sessionId)
-                    .eq("status", "VALID")
-                    .eq("deleted", 0);
-            if (certificateMapper.selectCount(dup) > 0) {
+            if (certificateMapper.countValidDuplicate(tenantId, employeeId, courseId, sessionId) > 0) {
                 throw new HrBusinessException("CERTIFICATE_DUPLICATE",
                         "该员工已持有本班次有效证书，请勿重复颁发");
             }

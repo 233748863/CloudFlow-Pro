@@ -207,8 +207,7 @@ public class HrOvertimeSettlementService {
 
     public void assertPricingTarget(HrOvertimeRequest row, Long targetId) {
         HrPayrollPeriod target = mapper.payrollPeriodLocked(tenantId(), targetId); assertPayOpen(target);
-        List<HrPayrollPeriod> candidates = payrollPeriods.selectList(new LambdaQueryWrapper<HrPayrollPeriod>().eq(HrPayrollPeriod::getTenantId, tenantId())
-                .eq(HrPayrollPeriod::getDeleted, 0).eq(HrPayrollPeriod::getStatus, "OPEN").gt(HrPayrollPeriod::getStartDate, row.getWorkDate()).orderByAsc(HrPayrollPeriod::getStartDate));
+        List<HrPayrollPeriod> candidates = payrollPeriods.selectOpenStartingAfter(tenantId(), row.getWorkDate());
         List<HrPayrollPeriod> available = candidates.stream().filter(period -> !payroll.hasCoverage(row.getEmployeeId(), period.getStartDate(), period.getEndDate())).toList();
         if (available.isEmpty() || !Objects.equals(available.get(0).getPeriodId(), targetId)
                 || available.size() > 1 && available.get(0).getStartDate().equals(available.get(1).getStartDate())) throw conflict("PAYROLL_TARGET_INVALID", "财务须确认加班日之后首个未生成工资的开放周期");

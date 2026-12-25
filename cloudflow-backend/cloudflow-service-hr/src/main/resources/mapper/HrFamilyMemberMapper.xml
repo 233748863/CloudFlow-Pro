@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrFamilyMemberMapper">
+
+    <select id="selectByEmployee" resultType="com.cloudflow.hr.domain.entity.HrFamilyMember">
+        SELECT id, tenant_id, employee_id, member_name, relationship, id_card_no,
+               birth_date, occupation, phone, is_dependent, remark,
+               create_time, update_time, create_by, update_by, deleted
+        FROM hr_family_member
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND deleted = 0
+        ORDER BY id DESC
+    </select>
+
+    <update id="softDeleteById">
+        UPDATE hr_family_member
+        SET deleted = 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND id = #{id}
+          AND deleted = 0
+    </update>
+
+</mapper>

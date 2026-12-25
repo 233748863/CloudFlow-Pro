@@ -38,4 +38,9 @@ public class UserVO implements Serializable {
      * 部门名称
      */
     private String deptName;
+
+    /**
+     * 用户状态（0正常 1停用）
+     */
+    private Integer status;
 }

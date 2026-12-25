@@ -11,7 +11,7 @@ import java.time.LocalDate;
  * 薪酬域通用查询入参。
  *
  * <p>覆盖薪酬项/结构/薪级/员工薪酬/调薪变更/福利方案/员工福利/税务档案/税务扣除 9 类资源的
- * 共用查询字段。{@link com.cloudflow.hr.service.HrTypedCrudService} 反射映射到对应 entity 字段。
+ * 共用查询字段，由薪酬与福利领域服务按 XML 映射强类型绑定。
  *
  * <p>各资源专属查询字段（如薪级 grade_level、税档 person_type）走 {@code params} 扩展 Map 透传，
  * 后续 B3 收口 Service 签名时再按资源精修独立 QueryDTO。

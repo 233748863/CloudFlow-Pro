@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrPositionSkillMapper">
+
+    <sql id="Base_Column_List">
+        position_skill_id, tenant_id, position_id, skill_id, required_level, weight,
+        mandatory_flag, version, create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectScopedById" resultType="com.cloudflow.hr.domain.entity.HrPositionSkill">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_position_skill
+        WHERE tenant_id = #{tenantId} AND position_skill_id = #{id}
+    </select>
+
+    <select id="selectByPositionIds" resultType="com.cloudflow.hr.domain.entity.HrPositionSkill">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_position_skill
+        WHERE tenant_id = #{tenantId}
+          AND position_id IN
+          <foreach collection="positionIds" item="posId" open="(" separator="," close=")">#{posId}</foreach>
+        ORDER BY mandatory_flag DESC, skill_id ASC
+    </select>
+
+    <select id="selectByPositionId" resultType="com.cloudflow.hr.domain.entity.HrPositionSkill">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_position_skill
+        WHERE tenant_id = #{tenantId}
+          AND position_id = #{positionId}
+        ORDER BY mandatory_flag DESC, skill_id ASC
+    </select>
+
+</mapper>

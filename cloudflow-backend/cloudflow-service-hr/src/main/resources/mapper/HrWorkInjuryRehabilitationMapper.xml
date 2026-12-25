@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrWorkInjuryRehabilitationMapper">
+
+    <select id="selectByInjury" resultType="com.cloudflow.hr.domain.entity.HrWorkInjuryRehabilitation">
+        SELECT id, tenant_id, injury_id, return_date, position_adjustment, new_position_id,
+               ability_assessment, follow_up_at, status,
+               create_time, update_time, create_by, update_by, deleted, version
+        FROM hr_work_injury_rehabilitation
+        WHERE tenant_id = #{tenantId}
+          AND injury_id = #{injuryId}
+          AND deleted = 0
+        ORDER BY create_time DESC, id DESC
+    </select>
+
+    <select id="selectActiveById" resultType="com.cloudflow.hr.domain.entity.HrWorkInjuryRehabilitation">
+        SELECT id, tenant_id, injury_id, return_date, position_adjustment, new_position_id,
+               ability_assessment, follow_up_at, status,
+               create_time, update_time, create_by, update_by, deleted, version
+        FROM hr_work_injury_rehabilitation
+        WHERE tenant_id = #{tenantId}
+          AND id = #{id}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+</mapper>

@@ -9,7 +9,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * HR 员工证件 VO（剔除 deleted/tenantId；documentNo 由 HrTypedCrudService.maskRow 按权限掩码）。
+ * HR 员工证件 VO（剔除 deleted/tenantId；documentNo 由 HrDomainGuardService 按权限掩码）。
  */
 @Data
 @Schema(name = "HrEmployeeDocumentVO", description = "HR 员工证件 VO")

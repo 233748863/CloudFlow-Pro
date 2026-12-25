@@ -2,6 +2,14 @@ package com.cloudflow.hr.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.cloudflow.hr.domain.entity.HrPerformanceSalaryAdjustment;
+import org.apache.ibatis.annotations.Param;
+
+import java.util.List;
 
 public interface HrPerformanceSalaryAdjustmentMapper extends BaseMapper<HrPerformanceSalaryAdjustment> {
+
+    List<HrPerformanceSalaryAdjustment> selectAdjustmentList(@Param("tenantId") Long tenantId,
+                                                             @Param("objectiveId") Long objectiveId,
+                                                             @Param("employeeId") Long employeeId,
+                                                             @Param("status") String status);
 }

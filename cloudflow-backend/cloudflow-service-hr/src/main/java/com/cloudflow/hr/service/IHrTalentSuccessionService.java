@@ -9,14 +9,14 @@ import com.cloudflow.hr.domain.vo.talent.HrTalentSuccessionPlanVO;
 
 /**
  * HR 继任计划业务接口。
- *
- * <p>关键岗位继任计划 + 继任人提名管理，发布走工作流审批，回调里向继任人发 ESS 站内信。
  */
 public interface IHrTalentSuccessionService {
 
     Long createPlan(HrTalentSuccessionPlanDTO dto);
 
     void updatePlan(Long planId, HrTalentSuccessionPlanDTO dto);
+
+    void deletePlan(Long planId);
 
     PageResult<HrTalentSuccessionPlanListVO> pagePlans(HrTalentSuccessionPlanQueryDTO query);
 

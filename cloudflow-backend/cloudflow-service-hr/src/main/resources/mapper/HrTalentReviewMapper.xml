@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrTalentReviewMapper">
+
+    <select id="selectReviewPage" resultType="com.cloudflow.hr.domain.entity.HrTalentReview">
+        SELECT id, tenant_id, review_no, review_name, review_year, cycle_type,
+               scope_type, scope_value, performance_source_objective_id, owner_id,
+               deadline, status, process_instance_id, publish_time, description,
+               create_time, update_time, create_by, update_by, deleted, version
+        FROM hr_talent_review
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="status != null and status != ''">
+          AND status = #{status}
+        </if>
+        <if test="reviewYear != null">
+          AND review_year = #{reviewYear}
+        </if>
+        <if test="cycleType != null and cycleType != ''">
+          AND cycle_type = #{cycleType}
+        </if>
+        <if test="scopeType != null and scopeType != ''">
+          AND scope_type = #{scopeType}
+        </if>
+        <if test="ownerId != null">
+          AND owner_id = #{ownerId}
+        </if>
+        <if test="keyword != null and keyword != ''">
+          AND (review_no LIKE CONCAT('%', #{keyword}, '%')
+               OR review_name LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        ORDER BY id DESC
+    </select>
+
+    <update id="markPublishedAt">
+        UPDATE hr_talent_review
+        SET publish_time = #{publishTime},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND id = #{id}
+          AND deleted = 0
+    </update>
+
+</mapper>

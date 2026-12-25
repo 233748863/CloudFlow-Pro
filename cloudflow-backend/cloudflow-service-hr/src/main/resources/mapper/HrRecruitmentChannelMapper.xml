@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrRecruitmentChannelMapper">
+
+    <sql id="Base_Column_List">
+        id, tenant_id, channel_code, channel_name, channel_type, cost_amount,
+        cost_currency, contract_start, contract_end, contact_name, contact_phone, contact_email,
+        status, remark, create_time, update_time, create_by, update_by,
+        deleted, version
+    </sql>
+
+    <select id="selectListByCondition" resultType="com.cloudflow.hr.domain.entity.HrRecruitmentChannel">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_recruitment_channel
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="query != null">
+            <if test="query.channelType != null and query.channelType != ''">
+                AND channel_type = #{query.channelType}
+            </if>
+            <if test="query.status != null and query.status != ''">
+                AND status = #{query.status}
+            </if>
+            <if test="query.keyword != null and query.keyword != ''">
+                AND (channel_name LIKE CONCAT('%', #{query.keyword}, '%')
+                     OR channel_code LIKE CONCAT('%', #{query.keyword}, '%'))
+            </if>
+        </if>
+        ORDER BY id DESC
+    </select>
+
+    <select id="selectScopedById" resultType="com.cloudflow.hr.domain.entity.HrRecruitmentChannel">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_recruitment_channel
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+    </select>
+
+</mapper>

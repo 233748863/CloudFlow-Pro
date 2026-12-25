@@ -4,7 +4,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.hr.mapper.HrDirectoryMapper">
 
-    <select id="listApprovalJobLevels" resultType="java.util.HashMap">
+    <select id="listApprovalJobLevels" resultType="com.cloudflow.hr.domain.vo.HrApprovalJobLevelVO">
         SELECT e.tenant_id AS tenantId, e.user_id AS userId, e.id AS employeeId, level.id AS jobLevelId
         FROM hr_employee e
         LEFT JOIN hr_position position ON position.id = e.position_id AND position.tenant_id = e.tenant_id AND position.status = 1

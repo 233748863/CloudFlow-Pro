@@ -100,14 +100,8 @@ public class HrPerformance360ServiceImpl implements IHrPerformance360Service {
                 if (weight.signum() < 0 || weight.compareTo(new BigDecimal("100")) > 0 || weight.stripTrailingZeros().scale() > 2) throw com.cloudflow.hr.service.HrHException.invalid("评价来源权重须为0至100且至多两位小数");
             }
 
-            HrPerfEvaluator existing = evaluatorMapper.selectOne(
-                    new LambdaQueryWrapper<HrPerfEvaluator>()
-                            .eq(HrPerfEvaluator::getTenantId, tenantId())
-                            .eq(HrPerfEvaluator::getObjectiveId, payload.getObjectiveId())
-                            .eq(HrPerfEvaluator::getEvaluateeId, payload.getEvaluateeId())
-                            .eq(HrPerfEvaluator::getEvaluatorId, item.getEvaluatorId())
-                            .eq(HrPerfEvaluator::getEvaluatorSource, source)
-                            .eq(HrPerfEvaluator::getDeleted, 0));
+            HrPerfEvaluator existing = evaluatorMapper.selectByUniqueEvaluator(
+                    tenantId(), payload.getObjectiveId(), payload.getEvaluateeId(), item.getEvaluatorId(), source);
             if (existing != null) {
                 existing.setWeight(weight);
                 existing.setStatus("PENDING");
@@ -254,7 +248,6 @@ public class HrPerformance360ServiceImpl implements IHrPerformance360Service {
     @Override
     @Transactional
     public Hr360AggregateVO aggregate(Long objectiveId, Long evaluateeId) {
-        appraisalGuard.legacyObjective(objectiveId);
         List<Map<String, Object>> rows = evaluatorMapper.selectAggregationRows(tenantId(), objectiveId, evaluateeId);
         if (rows.isEmpty()) {
             throw new IllegalStateException("尚无任何评估人提交打分，无法聚合");
@@ -290,13 +283,8 @@ public class HrPerformance360ServiceImpl implements IHrPerformance360Service {
                 : weightedSum;
         String grade = gradeOfScore(aggregated);
 
-        HrPerformanceResult existingResult = performanceResultMapper.selectPage(new Page<>(1, 1, false),
-                new LambdaQueryWrapper<HrPerformanceResult>()
-                        .eq(HrPerformanceResult::getTenantId, tenantId())
-                        .eq(HrPerformanceResult::getObjectiveId, objectiveId)
-                        .eq(HrPerformanceResult::getEmployeeId, evaluateeId)
-                        .orderByDesc(HrPerformanceResult::getId))
-                .getRecords().stream().findFirst().orElse(null);
+        HrPerformanceResult existingResult = performanceResultMapper.selectLatestByObjectiveAndEmployee(
+                tenantId(), objectiveId, evaluateeId);
         Long resultId;
         if (existingResult == null) {
             HrPerformanceResult entity = new HrPerformanceResult();

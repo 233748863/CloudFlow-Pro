@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrInterviewMapper">
+
+    <resultMap id="InterviewResultMap" type="com.cloudflow.hr.domain.entity.HrInterview" autoMapping="true">
+        <id property="id" column="id"/>
+        <result property="interviewerIds" column="interviewer_ids"
+                typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+        <result property="interviewerNames" column="interviewer_names"
+                typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, tenant_id, candidate_id, interview_round, interview_type, interview_time,
+        interview_end_time, interviewer_ids, interviewer_names, location, evaluation, score,
+        result, status, create_time, update_time, create_by, update_by,
+        deleted, version
+    </sql>
+
+    <select id="selectListByCondition" resultMap="InterviewResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_interview
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="query != null">
+            <if test="query.candidateId != null">
+                AND candidate_id = #{query.candidateId}
+            </if>
+            <if test="query.interviewType != null and query.interviewType != ''">
+                AND interview_type = #{query.interviewType}
+            </if>
+            <if test="query.status != null and query.status != ''">
+                AND status = #{query.status}
+            </if>
+        </if>
+        ORDER BY interview_time DESC, id DESC
+    </select>
+
+    <select id="selectScopedById" resultMap="InterviewResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_interview
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+    </select>
+
+</mapper>

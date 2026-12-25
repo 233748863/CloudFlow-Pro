@@ -7,7 +7,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 /**
- * HR 紧急联系人 VO（剔除 deleted/tenantId；phone/address 由 HrTypedCrudService.maskRow 按权限掩码）。
+ * HR 紧急联系人 VO（剔除 deleted/tenantId；phone/address 由 HrDomainGuardService 按权限掩码）。
  */
 @Data
 @Schema(name = "HrEmergencyContactVO", description = "HR 紧急联系人 VO")

@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrAttendanceAppealMapper">
+
+    <resultMap id="AppealResultMap" type="com.cloudflow.hr.domain.entity.HrAttendanceAppeal" autoMapping="true">
+        <id property="id" column="id"/>
+        <result property="evidenceUrls" column="evidence_urls"
+                typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, tenant_id, appeal_no, employee_id, employee_name, dept_id,
+        dept_name, attendance_record_id, attendance_date, exception_type, reason, evidence_urls,
+        expected_check_in, expected_check_out, status, instance_id, manager_id, manager_remark,
+        hr_reviewer_id, hr_remark, approved_check_in, approved_check_out, final_decision, decided_time,
+        create_time, update_time, create_by, update_by, deleted, version
+    </sql>
+
+    <select id="selectPageByCondition" resultMap="AppealResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_attendance_appeal
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="query != null">
+            <if test="query.employeeId != null">
+                AND employee_id = #{query.employeeId}
+            </if>
+            <if test="query.deptId != null">
+                AND dept_id = #{query.deptId}
+            </if>
+            <if test="query.status != null and query.status != ''">
+                AND status = #{query.status}
+            </if>
+            <if test="query.startDate != null">
+                AND attendance_date &gt;= #{query.startDate}
+            </if>
+            <if test="query.endDate != null">
+                AND attendance_date &lt;= #{query.endDate}
+            </if>
+            <if test="query.keyword != null and query.keyword != ''">
+                AND (appeal_no LIKE CONCAT('%', #{query.keyword}, '%')
+                     OR employee_name LIKE CONCAT('%', #{query.keyword}, '%'))
+            </if>
+        </if>
+        ORDER BY id DESC
+    </select>
+
+    <select id="selectScopedById" resultMap="AppealResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_attendance_appeal
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+    </select>
+
+    <select id="selectByEmployeeOrderDesc" resultMap="AppealResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_attendance_appeal
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND deleted = 0
+        ORDER BY id DESC
+    </select>
+
+    <select id="countPendingByRecordId" resultType="long">
+        SELECT COUNT(1)
+        FROM hr_attendance_appeal
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND attendance_record_id = #{attendanceRecordId}
+          AND status IN ('PENDING', 'APPROVING')
+    </select>
+
+</mapper>

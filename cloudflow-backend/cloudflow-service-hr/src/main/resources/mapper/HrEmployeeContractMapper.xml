@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrEmployeeContractMapper">
+
+    <resultMap id="EmployeeContractMap" type="com.cloudflow.hr.domain.entity.HrEmployeeContract">
+        <id column="id" property="id"/>
+        <result column="tenant_id" property="tenantId"/>
+        <result column="employee_id" property="employeeId"/>
+        <result column="contract_type" property="contractType"/>
+        <result column="contract_no" property="contractNo"/>
+        <result column="sign_date" property="signDate"/>
+        <result column="start_date" property="startDate"/>
+        <result column="end_date" property="endDate"/>
+        <result column="status" property="status"/>
+        <result column="sign_status" property="signStatus"/>
+        <result column="signed_at" property="signedAt"/>
+        <result column="attachment_urls" property="attachmentUrls" typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+        <result column="create_by" property="createBy"/>
+        <result column="update_by" property="updateBy"/>
+        <result column="deleted" property="deleted"/>
+        <result column="version" property="version"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, tenant_id, employee_id, contract_type, contract_no, sign_date,
+        start_date, end_date, status, sign_status, signed_at, attachment_urls,
+        create_by, update_by, deleted, version, create_time, update_time
+    </sql>
+
+    <select id="selectByEmployee" resultMap="EmployeeContractMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_employee_contract
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND deleted = 0
+        ORDER BY update_time DESC, id DESC
+    </select>
+
+    <select id="selectPendingByEmployee" resultMap="EmployeeContractMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_employee_contract
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND deleted = 0
+          AND (status IS NULL OR status NOT IN ('EXPIRED', 'TERMINATED'))
+          AND (sign_status IS NULL OR sign_status &lt;&gt; 'SIGNED')
+        ORDER BY update_time DESC, id DESC
+    </select>
+
+    <select id="selectExpiringActive" resultMap="EmployeeContractMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_employee_contract
+        WHERE employee_id = #{employeeId}
+          AND end_date BETWEEN #{startDate} AND #{endDate}
+          AND status IN
+          <foreach collection="statuses" item="st" open="(" separator="," close=")">#{st}</foreach>
+          AND deleted = 0
+    </select>
+
+    <update id="updateSignStatus">
+        UPDATE hr_employee_contract
+        SET sign_status = #{signStatus},
+            <if test="signedAt != null">
+            signed_at = #{signedAt},
+            </if>
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND id = #{id}
+          AND deleted = 0
+    </update>
+
+</mapper>

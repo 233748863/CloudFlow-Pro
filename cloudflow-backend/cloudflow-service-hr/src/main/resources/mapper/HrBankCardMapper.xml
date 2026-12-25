@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrBankCardMapper">
+
+    <select id="selectByEmployee" resultType="com.cloudflow.hr.domain.entity.HrBankCard">
+        SELECT id, tenant_id, employee_id, bank_name, bank_branch, account_no,
+               account_holder, is_primary, status, create_time, update_time,
+               create_by, update_by, deleted, version
+        FROM hr_bank_card
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND deleted = 0
+        ORDER BY is_primary DESC, id DESC
+    </select>
+
+    <update id="resetOtherPrimary">
+        UPDATE hr_bank_card
+        SET is_primary = 0,
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND id &lt;&gt; #{keepId}
+          AND deleted = 0
+    </update>
+
+    <update id="softDeleteById">
+        UPDATE hr_bank_card
+        SET deleted = 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND id = #{id}
+          AND deleted = 0
+    </update>
+
+</mapper>

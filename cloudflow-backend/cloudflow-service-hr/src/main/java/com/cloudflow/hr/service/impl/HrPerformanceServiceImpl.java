@@ -8,6 +8,7 @@ import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.common.core.web.MapConverters;
 import com.cloudflow.common.tenant.TenantContext;
+import com.cloudflow.hr.domain.dto.HrPerformanceInterviewPayload;
 import com.cloudflow.hr.domain.dto.HrPerformanceObjectiveTreePayload;
 import com.cloudflow.hr.domain.dto.HrPerformanceResultUpdatePayload;
 import com.cloudflow.hr.domain.dto.HrPerformanceSalaryAdjustmentRequest;
@@ -17,21 +18,27 @@ import com.cloudflow.hr.domain.entity.HrCompChange;
 import com.cloudflow.hr.domain.entity.HrEmployee;
 import com.cloudflow.hr.domain.entity.HrEmployeeComp;
 import com.cloudflow.hr.domain.entity.HrPerformanceAssignment;
+import com.cloudflow.hr.domain.entity.HrPerformanceInterview;
 import com.cloudflow.hr.domain.entity.HrPerformanceObjective;
 import com.cloudflow.hr.domain.entity.HrPerformanceResult;
 import com.cloudflow.hr.domain.entity.HrPerformanceSalaryAdjustment;
+import com.cloudflow.hr.domain.vo.performance.HrPerformanceInterviewVO;
 import com.cloudflow.hr.domain.vo.performance.HrPerformanceObjectiveTreeVO;
 import com.cloudflow.hr.domain.vo.performance.HrPerformanceObjectiveVO;
 import com.cloudflow.hr.domain.vo.performance.HrPerformanceOverviewVO;
+import com.cloudflow.hr.domain.vo.performance.HrPerformanceSalaryAdjustmentVO;
 import com.cloudflow.hr.mapper.HrAuditLogMapper;
 import com.cloudflow.hr.mapper.HrCompChangeMapper;
 import com.cloudflow.hr.mapper.HrEmployeeCompMapper;
 import com.cloudflow.hr.mapper.HrEmployeeMapper;
 import com.cloudflow.hr.mapper.HrPerformanceAssignmentMapper;
+import com.cloudflow.hr.mapper.HrPerformanceInterviewMapper;
 import com.cloudflow.hr.mapper.HrPerformanceObjectiveMapper;
 import com.cloudflow.hr.mapper.HrPerformanceResultMapper;
 import com.cloudflow.hr.mapper.HrPerformanceSalaryAdjustmentMapper;
 import com.cloudflow.hr.exception.HrBusinessException;
+import com.cloudflow.hr.service.HrDomainGuardService;
+import com.cloudflow.hr.service.HrWorkflowBridgeService;
 import com.cloudflow.hr.service.IHrPerformanceService;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.redis.lock.DistributedLock;
@@ -72,8 +79,10 @@ public class HrPerformanceServiceImpl implements IHrPerformanceService {
     private final HrCompChangeMapper compChangeMapper;
     private final HrEmployeeMapper employeeMapper;
     private final HrPerformanceSalaryAdjustmentMapper performanceSalaryAdjustmentMapper;
+    private final HrPerformanceInterviewMapper interviewMapper;
     private final HrAuditLogMapper auditLogMapper;
-    private final com.cloudflow.hr.service.HrAppraisalGuard appraisalGuard;
+    private final HrDomainGuardService guardService;
+    private final HrWorkflowBridgeService workflowBridgeService;
 
     @Override
     public PageResult<HrPerformanceObjectiveVO> listObjectives(HrPerformanceCommonQueryDTO queryDTO) {
@@ -84,7 +93,6 @@ public class HrPerformanceServiceImpl implements IHrPerformanceService {
         int pageSize = Math.min(500, Math.max(1, toInt(query.get("pageSize"), toInt(query.get("size"), 50))));
 
         LambdaQueryWrapper<HrPerformanceObjective> wrapper = new LambdaQueryWrapper<HrPerformanceObjective>()
-                .isNull(HrPerformanceObjective::getCycleId)
                 .eq(HrPerformanceObjective::getTenantId, tenantId())
                 .eq(HrPerformanceObjective::getDeleted, 0);
         if (StringUtils.hasText(keyword)) {
@@ -128,7 +136,6 @@ public class HrPerformanceServiceImpl implements IHrPerformanceService {
 
     @Override
     public HrPerformanceObjectiveTreeVO getObjectiveTree(Long id) {
-        appraisalGuard.legacyObjective(id);
         Map<String, Object> objective = getObjective(id);
         if (objective.isEmpty()) {
             return new HrPerformanceObjectiveTreeVO();
@@ -213,8 +220,9 @@ public class HrPerformanceServiceImpl implements IHrPerformanceService {
         objective.setOwnerEmployeeId(resolveOwnerEmployeeId(departmentAssignments));
         objective.setMetricConfig(objectMapper.valueToTree(metricConfig));
         objective.setStatus("DRAFT");
-        objective.setCreateBy("admin");
-        objective.setUpdateBy("admin");
+        String operatorName = guardService.currentUserName();
+        objective.setCreateBy(operatorName);
+        objective.setUpdateBy(operatorName);
         objective.setDeleted(0);
         objectiveMapper.insert(objective);
         Long objectiveId = objective.getId();
@@ -296,7 +304,6 @@ public class HrPerformanceServiceImpl implements IHrPerformanceService {
             throw new IllegalArgumentException("绩效分解节点不存在");
         }
         Long objectiveId = toLong(parent.get("objectiveId"));
-        appraisalGuard.legacyObjective(objectiveId);
         List<Map<String, Object>> beforeAssignments = loadAssignmentsByParent(parentId);
         List<Map<String, Object>> children = payload == null || payload.getChildren() == null
                 ? List.of()
@@ -382,7 +389,6 @@ public class HrPerformanceServiceImpl implements IHrPerformanceService {
             throw new IllegalArgumentException("绩效分解节点不存在");
         }
         Map<String, Object> before = new LinkedHashMap<>(assignment);
-        appraisalGuard.legacyObjective(toLong(assignment.get("objectiveId")));
         assignmentMapper.update(null,
                 new LambdaUpdateWrapper<HrPerformanceAssignment>()
                         .eq(HrPerformanceAssignment::getTenantId, tenantId())
@@ -403,31 +409,68 @@ public class HrPerformanceServiceImpl implements IHrPerformanceService {
     }
 
     @Override
-    // M1-5: 防并发冲突
+    @Transactional(rollbackFor = Exception.class)
     @DistributedLock(key = "'performance:objective:' + #objectiveId + ':submit:plan'")
     public void submitPlan(Long objectiveId) {
-        appraisalGuard.legacyObjective(objectiveId);
-        Map<String, Object> before = loadObjective(objectiveId);
+        HrPerformanceObjective entity = requireObjectiveEntity(objectiveId);
+        if (!"DRAFT".equals(entity.getStatus()) && !"REJECTED".equals(entity.getStatus())) {
+            throw new HrBusinessException("INVALID_PERFORMANCE_STATE", "仅草稿或已驳回绩效计划可提交审批");
+        }
+        Map<String, Object> before = toMap(entity);
+        Long startUserId = resolveEmployeeUserId(entity.getOwnerEmployeeId());
+        Map<String, Object> variables = new LinkedHashMap<>();
+        variables.put("objectiveId", entity.getId());
+        variables.put("objectiveNo", entity.getObjectiveNo());
+        variables.put("cycleName", entity.getCycleName());
+        String token = workflowBridgeService.submitApproval(
+                "HR_PERFORMANCE_PLAN",
+                entity.getId(),
+                entity.getObjectiveNo(),
+                "hr_performance_plan",
+                "绩效计划审批-" + entity.getObjectiveName(),
+                startUserId,
+                variables);
         objectiveMapper.update(null,
                 new LambdaUpdateWrapper<HrPerformanceObjective>()
                         .eq(HrPerformanceObjective::getTenantId, tenantId())
                         .eq(HrPerformanceObjective::getId, objectiveId)
                         .set(HrPerformanceObjective::getStatus, "PLAN_APPROVING")
+                        .set(HrPerformanceObjective::getPlanProcessInstanceId, token)
+                        .set(HrPerformanceObjective::getUpdateBy, guardService.currentUserName())
                         .set(HrPerformanceObjective::getUpdateTime, LocalDateTime.now()));
         writeAuditLog("hr_performance_objective", objectiveId, "SUBMIT_PLAN", before, loadObjective(objectiveId));
     }
 
     @Override
-    // M1-5: 防并发冲突
+    @Transactional(rollbackFor = Exception.class)
     @DistributedLock(key = "'performance:objective:' + #objectiveId + ':submit:result'")
     public void submitResult(Long objectiveId) {
-        appraisalGuard.legacyObjective(objectiveId);
-        Map<String, Object> before = loadObjective(objectiveId);
+        HrPerformanceObjective entity = requireObjectiveEntity(objectiveId);
+        if (!"PLAN_APPROVED".equals(entity.getStatus()) && !"IN_PROGRESS".equals(entity.getStatus())
+                && !"RESULT_REJECTED".equals(entity.getStatus())) {
+            throw new HrBusinessException("INVALID_PERFORMANCE_STATE", "仅计划已批准或执行中的绩效目标可提交结果审批");
+        }
+        Map<String, Object> before = toMap(entity);
+        Long startUserId = resolveEmployeeUserId(entity.getOwnerEmployeeId());
+        Map<String, Object> variables = new LinkedHashMap<>();
+        variables.put("objectiveId", entity.getId());
+        variables.put("objectiveNo", entity.getObjectiveNo());
+        variables.put("cycleName", entity.getCycleName());
+        String token = workflowBridgeService.submitApproval(
+                "HR_PERFORMANCE_RESULT",
+                entity.getId(),
+                entity.getObjectiveNo(),
+                "hr_performance_result",
+                "绩效结果审批-" + entity.getObjectiveName(),
+                startUserId,
+                variables);
         objectiveMapper.update(null,
                 new LambdaUpdateWrapper<HrPerformanceObjective>()
                         .eq(HrPerformanceObjective::getTenantId, tenantId())
                         .eq(HrPerformanceObjective::getId, objectiveId)
                         .set(HrPerformanceObjective::getStatus, "RESULT_APPROVING")
+                        .set(HrPerformanceObjective::getResultProcessInstanceId, token)
+                        .set(HrPerformanceObjective::getUpdateBy, guardService.currentUserName())
                         .set(HrPerformanceObjective::getUpdateTime, LocalDateTime.now()));
         writeAuditLog("hr_performance_objective", objectiveId, "SUBMIT_RESULT", before, loadObjective(objectiveId));
     }
@@ -435,7 +478,7 @@ public class HrPerformanceServiceImpl implements IHrPerformanceService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long createSalaryAdjustment(Long objectiveId, HrPerformanceSalaryAdjustmentRequest payload) {
-        appraisalGuard.legacyObjective(objectiveId);
+        guardService.assertSensitiveCompWriteAllowed("hr_performance_salary_adjustment");
         Long employeeId = payload == null ? null : payload.getEmployeeId();
         if (employeeId == null) {
             throw new IllegalArgumentException("employeeId不能为空");
@@ -457,8 +500,9 @@ public class HrPerformanceServiceImpl implements IHrPerformanceService {
         compChange.setEffectiveDate(effectiveDate);
         compChange.setReason(reason);
         compChange.setStatus("DRAFT");
-        compChange.setCreateBy("admin");
-        compChange.setUpdateBy("admin");
+        String operatorName = guardService.currentUserName();
+        compChange.setCreateBy(operatorName);
+        compChange.setUpdateBy(operatorName);
         compChange.setDeleted(0);
         compChangeMapper.insert(compChange);
 
@@ -475,6 +519,152 @@ public class HrPerformanceServiceImpl implements IHrPerformanceService {
         Long adjustmentId = adjustment.getId();
         writeAuditLog("hr_performance_salary_adjustment", adjustmentId, "CREATE", Map.of(), toMap(adjustment));
         return adjustmentId;
+    }
+
+    @Override
+    public List<HrPerformanceSalaryAdjustmentVO> listSalaryAdjustments(HrPerformanceCommonQueryDTO query) {
+        return performanceSalaryAdjustmentMapper.selectAdjustmentList(
+                        tenantId(),
+                        query == null ? null : query.getObjectiveId(),
+                        query == null ? null : query.getEmployeeId(),
+                        query == null ? null : query.getStatus()).stream()
+                .map(row -> objectMapper.convertValue(row, HrPerformanceSalaryAdjustmentVO.class))
+                .map(vo -> guardService.maskIfNotPrivileged(vo, HrPerformanceSalaryAdjustmentVO.class))
+                .toList();
+    }
+
+    @Override
+    public List<HrPerformanceInterviewVO> listInterviews(HrPerformanceCommonQueryDTO query) {
+        return interviewMapper.selectInterviewList(
+                        tenantId(),
+                        query == null ? null : query.getObjectiveId(),
+                        query == null ? null : query.getEmployeeId(),
+                        query == null ? null : query.getStatus()).stream()
+                .map(row -> objectMapper.convertValue(row, HrPerformanceInterviewVO.class))
+                .toList();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Long createInterview(HrPerformanceInterviewPayload payload) {
+        if (payload == null || payload.getEvaluateeId() == null) {
+            throw new HrBusinessException("INVALID_INTERVIEW", "绩效面谈被面谈员工不能为空");
+        }
+        LocalDateTime now = LocalDateTime.now();
+        String operatorName = guardService.currentUserName();
+        HrPerformanceInterview entity = new HrPerformanceInterview();
+        entity.setTenantId(tenantId());
+        entity.setObjectiveId(payload.getObjectiveId());
+        entity.setResultId(payload.getResultId());
+        entity.setEvaluateeId(payload.getEvaluateeId());
+        entity.setEvaluateeName(payload.getEvaluateeName());
+        entity.setInterviewerId(payload.getInterviewerId());
+        entity.setInterviewerName(payload.getInterviewerName());
+        entity.setHrObserverId(payload.getHrObserverId());
+        entity.setHrObserverName(payload.getHrObserverName());
+        entity.setInterviewTime(payload.getInterviewTime());
+        entity.setLocation(payload.getLocation());
+        entity.setDurationMinutes(payload.getDurationMinutes());
+        entity.setConsensus(payload.getConsensus());
+        entity.setImprovementItems(payload.getImprovementItems());
+        entity.setEmployeeFeedback(payload.getEmployeeFeedback());
+        entity.setManagerComment(payload.getManagerComment());
+        entity.setAttachmentUrls(payload.getAttachmentUrls());
+        entity.setStatus(StringUtils.hasText(payload.getStatus()) ? payload.getStatus() : "DRAFT");
+        entity.setDeleted(0);
+        entity.setVersion(0);
+        entity.setCreateBy(operatorName);
+        entity.setUpdateBy(operatorName);
+        entity.setCreateTime(now);
+        entity.setUpdateTime(now);
+        interviewMapper.insert(entity);
+        guardService.writeAuditLog("hr_performance_interview", entity.getId(), "CREATE", null, entity);
+        return entity.getId();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void updateInterview(Long id, HrPerformanceInterviewPayload payload) {
+        HrPerformanceInterview existing = requireInterview(id);
+        if (payload.getInterviewTime() != null) {
+            existing.setInterviewTime(payload.getInterviewTime());
+        }
+        if (payload.getLocation() != null) {
+            existing.setLocation(payload.getLocation());
+        }
+        if (payload.getDurationMinutes() != null) {
+            existing.setDurationMinutes(payload.getDurationMinutes());
+        }
+        if (payload.getConsensus() != null) {
+            existing.setConsensus(payload.getConsensus());
+        }
+        if (payload.getImprovementItems() != null) {
+            existing.setImprovementItems(payload.getImprovementItems());
+        }
+        if (payload.getEmployeeFeedback() != null) {
+            existing.setEmployeeFeedback(payload.getEmployeeFeedback());
+        }
+        if (payload.getManagerComment() != null) {
+            existing.setManagerComment(payload.getManagerComment());
+        }
+        if (payload.getAttachmentUrls() != null) {
+            existing.setAttachmentUrls(payload.getAttachmentUrls());
+        }
+        existing.setUpdateBy(guardService.currentUserName());
+        existing.setUpdateTime(LocalDateTime.now());
+        interviewMapper.updateById(existing);
+        guardService.writeAuditLog("hr_performance_interview", id, "UPDATE", null, existing);
+    }
+
+    @Override
+    @Audit(name = "删除绩效面谈记录", highRisk = true)
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteInterview(Long id) {
+        HrPerformanceInterview existing = requireInterview(id);
+        existing.setDeleted(1);
+        existing.setUpdateBy(guardService.currentUserName());
+        existing.setUpdateTime(LocalDateTime.now());
+        interviewMapper.updateById(existing);
+        guardService.writeAuditLog("hr_performance_interview", id, "DELETE", existing, null);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void confirmInterview(Long id) {
+        HrPerformanceInterview existing = requireInterview(id);
+        existing.setStatus("CONFIRMED");
+        existing.setUpdateBy(guardService.currentUserName());
+        existing.setUpdateTime(LocalDateTime.now());
+        interviewMapper.updateById(existing);
+        guardService.writeAuditLog("hr_performance_interview", id, "CONFIRM", null, existing);
+    }
+
+    private HrPerformanceObjective requireObjectiveEntity(Long id) {
+        HrPerformanceObjective entity = id == null ? null : objectiveMapper.selectById(id);
+        if (entity == null || Integer.valueOf(1).equals(entity.getDeleted())
+                || !tenantId().equals(entity.getTenantId())) {
+            throw new HrBusinessException("OBJECTIVE_NOT_FOUND", "绩效目标不存在：" + id);
+        }
+        return entity;
+    }
+
+    private HrPerformanceInterview requireInterview(Long id) {
+        HrPerformanceInterview entity = id == null ? null : interviewMapper.selectById(id);
+        if (entity == null || Integer.valueOf(1).equals(entity.getDeleted())
+                || !tenantId().equals(entity.getTenantId())) {
+            throw new HrBusinessException("INTERVIEW_NOT_FOUND", "绩效面谈记录不存在：" + id);
+        }
+        return entity;
+    }
+
+    private Long resolveEmployeeUserId(Long employeeId) {
+        if (employeeId != null) {
+            HrEmployee employee = employeeMapper.selectById(employeeId);
+            if (employee != null && employee.getUserId() != null) {
+                return employee.getUserId();
+            }
+        }
+        return UserContext.getUserId();
     }
 
     private Map<String, Object> normalizeObjectiveRow(Map<String, Object> row) {
@@ -721,16 +911,11 @@ public class HrPerformanceServiceImpl implements IHrPerformanceService {
     }
 
     private BigDecimal queryEmployeeSalary(Long employeeId) {
-        List<HrEmployeeComp> rows = employeeCompMapper.selectPage(new Page<>(1, 1, false),
-                new LambdaQueryWrapper<HrEmployeeComp>()
-                        .eq(HrEmployeeComp::getEmployeeId, employeeId)
-                        .eq(HrEmployeeComp::getDeleted, 0)
-                        .orderByDesc(HrEmployeeComp::getEffectiveDate)
-                        .orderByDesc(HrEmployeeComp::getId)).getRecords();
-        if (rows.isEmpty() || rows.get(0).getTotalSalary() == null) {
+        HrEmployeeComp latest = employeeCompMapper.selectLatestByEmployee(employeeId);
+        if (latest == null || latest.getTotalSalary() == null) {
             return BigDecimal.ZERO;
         }
-        return rows.get(0).getTotalSalary();
+        return latest.getTotalSalary();
     }
 
     private void writeAuditLog(String tableName,

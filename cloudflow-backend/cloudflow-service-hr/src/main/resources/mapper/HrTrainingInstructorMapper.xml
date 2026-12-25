@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrTrainingInstructorMapper">
+
+    <select id="selectInstructorPage" resultType="com.cloudflow.hr.domain.entity.HrTrainingInstructor">
+        SELECT id, tenant_id, instructor_name, instructor_type, employee_id, expertise,
+               bio, contact, hourly_rate, status,
+               create_time, update_time, create_by, update_by, deleted, version
+        FROM hr_training_instructor
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="status != null and status != ''">
+          AND status = #{status}
+        </if>
+        <if test="employeeId != null">
+          AND employee_id = #{employeeId}
+        </if>
+        <if test="keyword != null and keyword != ''">
+          AND (instructor_name LIKE CONCAT('%', #{keyword}, '%')
+               OR expertise LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        ORDER BY id DESC
+    </select>
+
+</mapper>

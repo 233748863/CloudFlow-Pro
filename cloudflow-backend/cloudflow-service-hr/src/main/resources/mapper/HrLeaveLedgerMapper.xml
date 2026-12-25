@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrLeaveLedgerMapper">
+
+    <sql id="Base_Column_List">
+        ledger_id, tenant_id, employee_id, leave_type_id, leave_period_id, transaction_type,
+        source_biz_type, source_biz_id, source_event_key, leave_days, quantity_unit, from_date,
+        to_date, carry_forward_flag, expired_flag, lwp_flag, reversal_of_id, operator_id,
+        remark, create_by, create_time
+    </sql>
+
+    <select id="selectScopedById" resultType="com.cloudflow.hr.domain.entity.HrLeaveLedger">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_leave_ledger
+        WHERE tenant_id = #{tenantId} AND ledger_id = #{id}
+    </select>
+
+    <select id="countByLeaveType" resultType="long">
+        SELECT COUNT(*)
+        FROM hr_leave_ledger
+        WHERE tenant_id = #{tenantId}
+          AND leave_type_id = #{leaveTypeId}
+    </select>
+
+    <select id="selectBySourceAndEmployeeType" resultType="com.cloudflow.hr.domain.entity.HrLeaveLedger">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_leave_ledger
+        WHERE tenant_id = #{tenantId}
+          AND source_biz_type = #{sourceBizType}
+          AND source_biz_id = #{sourceBizId}
+          AND employee_id = #{employeeId}
+          AND leave_type_id = #{leaveTypeId}
+    </select>
+
+    <select id="selectExpiredCarryForwardCredits" resultType="com.cloudflow.hr.domain.entity.HrLeaveLedger">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_leave_ledger
+        WHERE tenant_id = #{tenantId}
+          AND transaction_type = 'CARRY_FORWARD'
+          AND leave_days &gt; 0
+          AND to_date &lt; #{asOfDate}
+        ORDER BY to_date ASC, ledger_id ASC
+    </select>
+
+    <select id="selectPeriodLedger" resultType="com.cloudflow.hr.domain.entity.HrLeaveLedger">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_leave_ledger
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND leave_type_id = #{leaveTypeId}
+          AND leave_period_id = #{leavePeriodId}
+        ORDER BY ledger_id ASC
+    </select>
+
+    <select id="selectLedgerFiltered" resultType="com.cloudflow.hr.domain.entity.HrLeaveLedger">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_leave_ledger
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND leave_type_id = #{leaveTypeId}
+        <if test="leavePeriodId != null">
+          AND leave_period_id = #{leavePeriodId}
+        </if>
+        ORDER BY create_time ASC, ledger_id ASC
+    </select>
+
+    <select id="selectByOperationSource" resultType="com.cloudflow.hr.domain.entity.HrLeaveLedger">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_leave_ledger
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND leave_type_id = #{leaveTypeId}
+          AND leave_period_id = #{leavePeriodId}
+          AND source_biz_type = #{sourceBizType}
+          AND source_biz_id = #{sourceBizId}
+    </select>
+
+    <select id="countAllocationBySource" resultType="long">
+        SELECT COUNT(*)
+        FROM hr_leave_ledger
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND leave_type_id = #{leaveTypeId}
+          AND leave_period_id = #{leavePeriodId}
+          AND transaction_type = 'ALLOCATION'
+          AND source_biz_type = #{sourceBizType}
+          AND source_biz_id = #{sourceBizId}
+    </select>
+
+    <select id="countByRequestAndType" resultType="long">
+        SELECT COUNT(*)
+        FROM hr_leave_ledger
+        WHERE tenant_id = #{tenantId}
+          AND source_biz_type = 'HR_TIME_REQUEST'
+          AND source_biz_id = #{sourceBizId}
+          AND transaction_type = #{transactionType}
+    </select>
+
+    <select id="selectRequestFreezes" resultType="com.cloudflow.hr.domain.entity.HrLeaveLedger">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_leave_ledger
+        WHERE tenant_id = #{tenantId}
+          AND source_biz_type = 'HR_TIME_REQUEST'
+          AND source_biz_id = #{sourceBizId}
+          AND transaction_type = 'FREEZE'
+        ORDER BY leave_period_id ASC
+    </select>
+
+    <select id="countByRequestPeriodAndType" resultType="long">
+        SELECT COUNT(*)
+        FROM hr_leave_ledger
+        WHERE tenant_id = #{tenantId}
+          AND source_biz_type = 'HR_TIME_REQUEST'
+          AND source_biz_id = #{sourceBizId}
+          AND leave_period_id = #{leavePeriodId}
+          AND transaction_type = #{transactionType}
+    </select>
+
+</mapper>

@@ -58,15 +58,11 @@ public class HrSettlementSalarySource {
         for (YearMonth month : selection.months()) {
             if (month.isBefore(YearMonth.from(employee.getHireDate())) || month.isAfter(YearMonth.from(relievingDate))) throw HrHException.invalid("取样月份须位于本次在职期间");
         }
-        List<HrSalarySlip> rows = salaries.selectList(new LambdaQueryWrapper<HrSalarySlip>()
-                .eq(HrSalarySlip::getTenantId, HrRuleSupport.tenantId()).eq(HrSalarySlip::getEmployeeId, employeeId)
-                .eq(HrSalarySlip::getDeleted, 0).orderByAsc(HrSalarySlip::getId));
+        List<HrSalarySlip> rows = salaries.selectAllActiveByEmployeeOrderIdAsc(HrRuleSupport.tenantId(), employeeId);
         Map<Long, HrSalarySlip> byId = new HashMap<>(); rows.forEach(row -> byId.put(row.getId(), row));
         Map<Long, List<HrPayrollCorrection>> correctionBySlip = new HashMap<>();
         if (!byId.isEmpty()) {
-            for (HrPayrollCorrection row : corrections.selectList(new LambdaQueryWrapper<HrPayrollCorrection>()
-                    .eq(HrPayrollCorrection::getTenantId, HrRuleSupport.tenantId()).eq(HrPayrollCorrection::getDeleted, 0)
-                    .and(query -> query.in(HrPayrollCorrection::getOriginalSlipId, byId.keySet()).or().in(HrPayrollCorrection::getCorrectionSlipId, byId.keySet())))) {
+            for (HrPayrollCorrection row : corrections.selectBySlipIds(HrRuleSupport.tenantId(), byId.keySet())) {
                 correctionBySlip.computeIfAbsent(row.getCorrectionSlipId(), ignored -> new ArrayList<>()).add(row);
             }
         }

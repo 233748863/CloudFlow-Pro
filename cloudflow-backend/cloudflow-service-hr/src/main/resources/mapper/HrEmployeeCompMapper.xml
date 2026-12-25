@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrEmployeeCompMapper">
+
+    <resultMap id="BaseResultMap" type="com.cloudflow.hr.domain.entity.HrEmployeeComp">
+        <id column="id" property="id"/>
+        <result column="tenant_id" property="tenantId"/>
+        <result column="employee_id" property="employeeId"/>
+        <result column="structure_id" property="structureId"/>
+        <result column="grade_id" property="gradeId"/>
+        <result column="component_values" property="componentValuesText"/>
+        <result column="total_salary" property="totalSalaryText"/>
+        <result column="effective_date" property="effectiveDate"/>
+        <result column="status" property="status"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="create_by" property="createBy"/>
+        <result column="update_by" property="updateBy"/>
+        <result column="deleted" property="deleted"/>
+        <result column="version" property="version"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, tenant_id, employee_id, structure_id, grade_id, component_values,
+        total_salary, effective_date, status, create_time, update_time, create_by,
+        update_by, deleted, version
+    </sql>
+
+    <select id="selectEmployeeCompList" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_employee_comp
+        WHERE tenant_id = #{tenantId} AND deleted = 0
+        <if test="employeeId != null">
+            AND employee_id = #{employeeId}
+        </if>
+        <if test="structureId != null">
+            AND structure_id = #{structureId}
+        </if>
+        <if test="gradeId != null">
+            AND grade_id = #{gradeId}
+        </if>
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+        ORDER BY update_time DESC, id DESC
+    </select>
+
+    <select id="selectEffectiveActiveTopN" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_employee_comp
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND deleted = 0
+          AND status = 'ACTIVE'
+          AND effective_date &lt;= #{asOfDate}
+        ORDER BY effective_date DESC, id DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectLatestByEmployee" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_employee_comp
+        WHERE employee_id = #{employeeId}
+          AND deleted = 0
+        ORDER BY effective_date DESC, id DESC
+        LIMIT 1
+    </select>
+
+</mapper>

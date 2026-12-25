@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrTalentDevelopmentActionMapper">
+
+    <select id="selectActionPage" resultType="com.cloudflow.hr.domain.entity.HrTalentDevelopmentAction">
+        SELECT id, tenant_id, employee_id, source_review_id, source_pool_id,
+               action_type, action_name, mentor_id, owner_id, start_date, end_date,
+               training_session_id, status, evaluation_score, evaluation_notes, description,
+               create_time, update_time, create_by, update_by, deleted, version
+        FROM hr_talent_development_action
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="employeeId != null">
+          AND employee_id = #{employeeId}
+        </if>
+        <if test="sourceReviewId != null">
+          AND source_review_id = #{sourceReviewId}
+        </if>
+        <if test="sourcePoolId != null">
+          AND source_pool_id = #{sourcePoolId}
+        </if>
+        <if test="actionType != null and actionType != ''">
+          AND action_type = #{actionType}
+        </if>
+        <if test="status != null and status != ''">
+          AND status = #{status}
+        </if>
+        <if test="ownerId != null">
+          AND owner_id = #{ownerId}
+        </if>
+        ORDER BY id DESC
+    </select>
+
+</mapper>

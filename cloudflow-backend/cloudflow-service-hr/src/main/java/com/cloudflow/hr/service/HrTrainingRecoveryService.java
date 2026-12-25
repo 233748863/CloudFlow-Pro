@@ -48,12 +48,8 @@ public class HrTrainingRecoveryService {
     public PageResult<HrTrainingRecoveryView> list(HrTrainingRecoveryRequests.Query query) {
         List<Long> employeeIds = scoped(query);
         if (employeeIds.isEmpty()) return new PageResult<>(List.of(), 0L, query.getPageNum(), query.getPageSize());
-        Page<HrTrainingRecovery> page = recoveries.selectPage(new Page<>(query.getPageNum(), query.getPageSize()),
-                new LambdaQueryWrapper<HrTrainingRecovery>().eq(HrTrainingRecovery::getTenantId, tenantId())
-                        .in(HrTrainingRecovery::getEmployeeId, employeeIds)
-                        .eq(query.getEnrollmentId() != null, HrTrainingRecovery::getEnrollmentId, query.getEnrollmentId())
-                        .eq(query.getStatus() != null, HrTrainingRecovery::getStatus, query.getStatus())
-                        .orderByDesc(HrTrainingRecovery::getRecoveryId));
+        Page<HrTrainingRecovery> page = recoveries.selectScopedPage(new Page<>(query.getPageNum(), query.getPageSize()),
+                tenantId(), employeeIds, query.getEnrollmentId(), query.getStatus());
         return new PageResult<>(page.getRecords().stream().map(this::view).toList(), page.getTotal(), page.getCurrent(), page.getSize());
     }
 

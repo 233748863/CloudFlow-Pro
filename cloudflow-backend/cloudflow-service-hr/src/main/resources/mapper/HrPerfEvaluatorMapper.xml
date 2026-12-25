@@ -122,4 +122,26 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
           AND e.status       = 'SUBMITTED'
     </select>
 
+    <select id="selectOwnedInvitation" resultType="com.cloudflow.hr.domain.entity.HrPerfEvaluator">
+        SELECT *
+        FROM hr_perf_evaluator
+        WHERE id = #{id}
+          AND tenant_id = #{tenantId}
+          AND evaluator_id = #{evaluatorId}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectByUniqueEvaluator" resultType="com.cloudflow.hr.domain.entity.HrPerfEvaluator">
+        SELECT *
+        FROM hr_perf_evaluator
+        WHERE tenant_id = #{tenantId}
+          AND objective_id = #{objectiveId}
+          AND evaluatee_id = #{evaluateeId}
+          AND evaluator_id = #{evaluatorId}
+          AND evaluator_source = #{evaluatorSource}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
 </mapper>

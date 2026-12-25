@@ -53,12 +53,8 @@ public class HrSettlementLeaveSource {
         List<HrLeaveLedger> entries = ledger.selectList(new LambdaQueryWrapper<HrLeaveLedger>()
                 .eq(HrLeaveLedger::getTenantId, HrRuleSupport.tenantId()).eq(HrLeaveLedger::getEmployeeId, employeeId)
                 .orderByAsc(HrLeaveLedger::getLedgerId));
-        List<HrLeaveQuota> balances = quotas.selectList(new LambdaQueryWrapper<HrLeaveQuota>()
-                .eq(HrLeaveQuota::getTenantId, HrRuleSupport.tenantId()).eq(HrLeaveQuota::getEmployeeId, employeeId)
-                .eq(HrLeaveQuota::getDeleted, 0).orderByAsc(HrLeaveQuota::getId));
-        List<HrEarnedLeaveSchedule> pending = schedules.selectList(new LambdaQueryWrapper<HrEarnedLeaveSchedule>()
-                .eq(HrEarnedLeaveSchedule::getTenantId, HrRuleSupport.tenantId()).eq(HrEarnedLeaveSchedule::getEmployeeId, employeeId)
-                .eq(HrEarnedLeaveSchedule::getExecutedFlag, 0).le(HrEarnedLeaveSchedule::getScheduleDate, relievingDate));
+        List<HrLeaveQuota> balances = quotas.selectActiveByEmployee(HrRuleSupport.tenantId(), employeeId);
+        List<HrEarnedLeaveSchedule> pending = schedules.selectPendingUntilDate(HrRuleSupport.tenantId(), employeeId, relievingDate);
         Map<Key, List<HrLeaveLedger>> grouped = new LinkedHashMap<>(); Map<Key, HrLeaveQuota> cached = new LinkedHashMap<>();
         for (HrLeaveLedger entry : entries) grouped.computeIfAbsent(new Key(entry.getLeaveTypeId(), entry.getLeavePeriodId()), ignored -> new ArrayList<>()).add(entry);
         for (HrLeaveQuota balance : balances) {

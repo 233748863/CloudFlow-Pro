@@ -43,10 +43,7 @@ public class HrAdvancePolicyService {
 
     /** Caller holds the employee lock shared by applications, repayment and payroll. */
     public ObjectNode freeze(HrEmployeeAdvance advance, HrAdvanceApplicationRules.Policy policy, LocalDate date) {
-        List<HrEmployeeComp> current = compensations.selectPage(new Page<>(1, 2, false), new LambdaQueryWrapper<HrEmployeeComp>()
-                .eq(HrEmployeeComp::getTenantId, tenantId()).eq(HrEmployeeComp::getEmployeeId, advance.getEmployeeId())
-                .eq(HrEmployeeComp::getDeleted, 0).eq(HrEmployeeComp::getStatus, "ACTIVE")
-                .le(HrEmployeeComp::getEffectiveDate, date).orderByDesc(HrEmployeeComp::getEffectiveDate).orderByDesc(HrEmployeeComp::getId)).getRecords();
+        List<HrEmployeeComp> current = compensations.selectEffectiveActiveTopN(tenantId(), advance.getEmployeeId(), date, 2);
         if (current.isEmpty() || current.size() > 1 && Objects.equals(current.get(0).getEffectiveDate(), current.get(1).getEffectiveDate())) {
             throw conflict("ADVANCE_SALARY_MISSING", "员工须有唯一最近生效的固定月薪记录");
         }

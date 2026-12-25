@@ -1,10 +1,5 @@
 package com.cloudflow.hr.domain.dto;
 
-import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableField;
-import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableName;
-import com.baomidou.mybatisplus.annotation.Version;
 import com.cloudflow.hr.config.HrSalaryJsonTypeHandler;
 import lombok.Data;
 
@@ -15,10 +10,8 @@ import java.util.List;
 import java.util.Map;
 
 @Data
-@TableName(value = "hr_salary_slip", autoResultMap = true)
 public class HrSalarySlipPayload {
 
-    @TableId(type = IdType.AUTO)
     private Long id;
 
     private Long tenantId;
@@ -36,7 +29,6 @@ public class HrSalarySlipPayload {
     private BigDecimal cumulativeTaxPaid;
     private BigDecimal currentTax;
 
-    @TableField(typeHandler = HrSalaryJsonTypeHandler.class)
     private List<Map<String, Object>> components;
 
     private LocalDate payDate;
@@ -49,6 +41,5 @@ public class HrSalarySlipPayload {
     private String updateBy;
     private String digestSha256;
     private Integer deleted;
-    @Version
     private Integer version;
 }

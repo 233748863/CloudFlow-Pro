@@ -24,6 +24,7 @@ import com.cloudflow.hr.client.dto.BusinessRuleHitRecordDTO;
 import com.cloudflow.common.core.domain.R;
 import com.cloudflow.hr.mapper.HrFileStorageMapper;
 import com.cloudflow.hr.exception.HrBusinessException;
+import com.cloudflow.hr.mapper.HrCompChangeMapper;
 import com.cloudflow.hr.mapper.HrEmployeeMapper;
 import com.cloudflow.hr.mapper.HrLeaveLedgerMapper;
 import com.cloudflow.hr.mapper.HrLeavePeriodMapper;
@@ -78,7 +79,9 @@ public class HrLeaveBusinessService {
     private final HrEmployeeMapper employeeMapper;
     private final HrTimeRequestMapper timeRequestMapper;
     private final HolidayCalendarService holidayCalendarService;
-    private final HrTypedCrudService crudService;
+    private final HrCompChangeMapper compChangeMapper;
+    private final HrDomainGuardService guardService;
+    private final com.fasterxml.jackson.databind.ObjectMapper objectMapper;
     private final RedissonClient redissonClient;
     private final HrRuleSupport support;
     private final BusinessRuleClient businessRuleClient;
@@ -87,25 +90,123 @@ public class HrLeaveBusinessService {
     private final HrLeaveDayCalculator dayCalculator;
     private final com.cloudflow.hr.mapper.HrHMapper hMapper;
 
+    public List<com.cloudflow.hr.domain.vo.attendance.HrLeaveQuotaVO> ownQuotasVO(Long employeeId) {
+        return ownQuotas(employeeId).stream()
+                .map(q -> objectMapper.convertValue(q, com.cloudflow.hr.domain.vo.attendance.HrLeaveQuotaVO.class))
+                .toList();
+    }
+
+    public List<com.cloudflow.hr.domain.vo.attendance.HrTimeRequestVO> ownRequestsVO(Long employeeId) {
+        return ownRequests(employeeId).stream()
+                .map(r -> objectMapper.convertValue(r, com.cloudflow.hr.domain.vo.attendance.HrTimeRequestVO.class))
+                .toList();
+    }
+
+    public Long getRequestOwnerEmployeeId(Long requestId) {
+        return loadRequest(requestId).getEmployeeId();
+    }
+
+    public List<com.cloudflow.hr.domain.vo.attendance.HrLeaveTypeVO> listLeaveTypes(
+            com.cloudflow.hr.domain.dto.attendance.HrAttendanceCommonQueryDTO query) {
+        LambdaQueryWrapper<HrLeaveType> wrapper = new LambdaQueryWrapper<HrLeaveType>()
+                .eq(HrLeaveType::getTenantId, tenantId())
+                .orderByAsc(HrLeaveType::getId);
+        if (query != null && StringUtils.hasText(query.getKeyword())) {
+            String kw = query.getKeyword().trim();
+            wrapper.and(w -> w.like(HrLeaveType::getLeaveName, kw).or().like(HrLeaveType::getLeaveCode, kw));
+        }
+        return leaveTypeMapper.selectList(wrapper).stream()
+                .map(r -> objectMapper.convertValue(r, com.cloudflow.hr.domain.vo.attendance.HrLeaveTypeVO.class))
+                .toList();
+    }
+
+    public List<com.cloudflow.hr.domain.vo.attendance.HrLeaveQuotaVO> listLeaveQuotas(
+            com.cloudflow.hr.domain.dto.attendance.HrAttendanceCommonQueryDTO query) {
+        LambdaQueryWrapper<HrLeaveQuota> wrapper = new LambdaQueryWrapper<HrLeaveQuota>()
+                .eq(HrLeaveQuota::getTenantId, tenantId())
+                .eq(HrLeaveQuota::getDeleted, 0)
+                .orderByDesc(HrLeaveQuota::getId);
+        if (query != null && query.getEmployeeId() != null) {
+            wrapper.eq(HrLeaveQuota::getEmployeeId, query.getEmployeeId());
+        }
+        if (query != null && query.getLeaveTypeId() != null) {
+            wrapper.eq(HrLeaveQuota::getLeaveTypeId, query.getLeaveTypeId());
+        }
+        return leaveQuotaMapper.selectList(wrapper).stream()
+                .map(r -> objectMapper.convertValue(r, com.cloudflow.hr.domain.vo.attendance.HrLeaveQuotaVO.class))
+                .toList();
+    }
+
+    public List<com.cloudflow.hr.domain.vo.attendance.HrTimeRequestVO> listTimeRequests(
+            com.cloudflow.hr.domain.dto.attendance.HrAttendanceCommonQueryDTO query) {
+        LambdaQueryWrapper<HrTimeRequest> wrapper = new LambdaQueryWrapper<HrTimeRequest>()
+                .eq(HrTimeRequest::getTenantId, tenantId())
+                .eq(HrTimeRequest::getDeleted, 0)
+                .orderByDesc(HrTimeRequest::getId);
+        if (query != null && query.getEmployeeId() != null) {
+            wrapper.eq(HrTimeRequest::getEmployeeId, query.getEmployeeId());
+        }
+        if (query != null && query.getLeaveTypeId() != null) {
+            wrapper.eq(HrTimeRequest::getLeaveTypeId, query.getLeaveTypeId());
+        }
+        if (query != null && StringUtils.hasText(query.getRequestType())) {
+            wrapper.eq(HrTimeRequest::getRequestType, query.getRequestType().trim());
+        }
+        if (query != null && StringUtils.hasText(query.getStatus())) {
+            wrapper.eq(HrTimeRequest::getStatus, query.getStatus().trim());
+        }
+        return timeRequestMapper.selectList(wrapper).stream()
+                .map(r -> objectMapper.convertValue(r, com.cloudflow.hr.domain.vo.attendance.HrTimeRequestVO.class))
+                .toList();
+    }
+
+    public List<com.cloudflow.hr.domain.vo.attendance.HrLeaveLedgerVO> ledgerVO(
+            Long employeeId, Long leaveTypeId, Long periodId) {
+        return ledger(employeeId, leaveTypeId, periodId).stream()
+                .map(item -> objectMapper.convertValue(item, com.cloudflow.hr.domain.vo.attendance.HrLeaveLedgerVO.class))
+                .toList();
+    }
+
+    public List<com.cloudflow.hr.domain.vo.attendance.HrFileAttachmentVO> attachmentsVO(Long requestId) {
+        return attachments(requestId).stream()
+                .map(item -> objectMapper.convertValue(item, com.cloudflow.hr.domain.vo.attendance.HrFileAttachmentVO.class))
+                .toList();
+    }
+
+    public Long createNonLeaveTimeRequest(HrTimeRequestPayload payload) {
+        if (payload == null || payload.getEmployeeId() == null) {
+            throw new HrBusinessException("INVALID_PARAMETER", "考勤申请参数不完整");
+        }
+        support.assertEmployeeScope(payload.getEmployeeId());
+        HrTimeRequest entity = objectMapper.convertValue(payload, HrTimeRequest.class);
+        entity.setId(null);
+        entity.setTenantId(tenantId());
+        if (!StringUtils.hasText(entity.getRequestNo())) {
+            entity.setRequestNo("TR" + java.util.UUID.randomUUID().toString().replace("-", ""));
+        }
+        if (!StringUtils.hasText(entity.getStatus())) {
+            entity.setStatus("DRAFT");
+        }
+        entity.setDeleted(0);
+        entity.setVersion(0);
+        LocalDateTime now = LocalDateTime.now();
+        entity.setCreateBy(currentUserName());
+        entity.setUpdateBy(currentUserName());
+        entity.setCreateTime(now);
+        entity.setUpdateTime(now);
+        timeRequestMapper.insert(entity);
+        guardService.writeAuditLog("hr_time_request", entity.getId(), "CREATE", null, entity);
+        return entity.getId();
+    }
+
     public List<HrLeaveQuota> ownQuotas(Long employeeId) {
         assertSelfServiceEmployee(employeeId);
-        return leaveQuotaMapper.selectList(new LambdaQueryWrapper<HrLeaveQuota>()
-                .eq(HrLeaveQuota::getTenantId, tenantId())
-                .eq(HrLeaveQuota::getEmployeeId, employeeId)
-                .eq(HrLeaveQuota::getDeleted, 0)
-                .orderByDesc(HrLeaveQuota::getUpdateTime)
-                .orderByDesc(HrLeaveQuota::getId));
+        return leaveQuotaMapper.selectByEmployeeOrderDesc(tenantId(), employeeId);
     }
 
     public List<HrTimeRequest> ownRequests(Long employeeId) {
         assertSelfServiceEmployee(employeeId);
-        return timeRequestMapper.selectList(new LambdaQueryWrapper<HrTimeRequest>()
-                .eq(HrTimeRequest::getTenantId, tenantId())
-                .eq(HrTimeRequest::getEmployeeId, employeeId)
-                .eq(HrTimeRequest::getRequestType, "LEAVE")
-                .eq(HrTimeRequest::getDeleted, 0)
-                .orderByDesc(HrTimeRequest::getUpdateTime)
-                .orderByDesc(HrTimeRequest::getId));
+        return timeRequestMapper.selectOwnLeaveRequests(tenantId(), employeeId);
     }
 
     private void assertSelfServiceEmployee(Long employeeId) {
@@ -151,7 +252,18 @@ public class HrLeaveBusinessService {
             payload.setRequestType("LEAVE");
             payload.setProcessInstanceId(null);
             payload.setRequestNo("LV" + java.util.UUID.randomUUID().toString().replace("-", ""));
-            Long requestId = crudService.create(HrTimeRequest.class, support.configurationPayload(payload, "id"));
+            HrTimeRequest requestEntity = objectMapper.convertValue(support.configurationPayload(payload, "id"), HrTimeRequest.class);
+            requestEntity.setId(null);
+            requestEntity.setTenantId(tenantId());
+            requestEntity.setDeleted(0);
+            requestEntity.setVersion(0);
+            LocalDateTime now = LocalDateTime.now();
+            requestEntity.setCreateBy(currentUserName());
+            requestEntity.setUpdateBy(currentUserName());
+            requestEntity.setCreateTime(now);
+            requestEntity.setUpdateTime(now);
+            timeRequestMapper.insert(requestEntity);
+            Long requestId = requestEntity.getId();
             if (isQuotaRequired(leaveType)) {
                 for (Map.Entry<Long, BigDecimal> entry : quantities.entrySet()) {
                     writeLedger(employee.getId(), leaveType, entry.getKey(), "FREEZE", entry.getValue().negate(),
@@ -331,14 +443,7 @@ public class HrLeaveBusinessService {
 
     public int allocatePolicies(LocalDate allocationDate) {
         LocalDate date = allocationDate == null ? LocalDate.now() : allocationDate;
-        List<HrLeavePolicyAssignment> assignments = policyAssignmentMapper.selectList(
-                new LambdaQueryWrapper<HrLeavePolicyAssignment>()
-                        .eq(HrLeavePolicyAssignment::getTenantId, tenantId())
-                        .eq(HrLeavePolicyAssignment::getDeleted, 0).eq(HrLeavePolicyAssignment::getStatus, "ACTIVE")
-                        .eq(HrLeavePolicyAssignment::getAllocatedFlag, 0)
-                        .le(HrLeavePolicyAssignment::getEffectiveFrom, date)
-                        .orderByAsc(HrLeavePolicyAssignment::getEmployeeId)
-                        .orderByAsc(HrLeavePolicyAssignment::getAssignmentId));
+        List<HrLeavePolicyAssignment> assignments = policyAssignmentMapper.selectPendingAllocation(tenantId(), date);
         int allocated = 0;
         for (HrLeavePolicyAssignment assignment : assignments) {
             allocated += support.locked("leave-policy:" + assignment.getEmployeeId() + ":" + assignment.getLeavePeriodId(), () -> {
@@ -346,9 +451,7 @@ public class HrLeaveBusinessService {
                 if (typeFlag(current.getAllocatedFlag())) return 0;
                 HrLeavePeriod period = getPeriod(current.getLeavePeriodId());
                 if (!"OPEN".equals(period.getStatus())) throw new HrBusinessException("PERIOD_CLOSED", "已关闭的周期不能分配假期");
-                List<HrLeavePolicyDetail> details = policyDetailMapper.selectList(new LambdaQueryWrapper<HrLeavePolicyDetail>()
-                        .eq(HrLeavePolicyDetail::getTenantId, tenantId()).eq(HrLeavePolicyDetail::getPolicyId, current.getPolicyId())
-                        .eq(HrLeavePolicyDetail::getDeleted, 0).orderByAsc(HrLeavePolicyDetail::getLeaveTypeId));
+                List<HrLeavePolicyDetail> details = policyDetailMapper.selectByPolicyOrderTypeAsc(tenantId(), current.getPolicyId());
                 if (details.isEmpty()) throw new HrBusinessException("EMPTY_LEAVE_POLICY", "假期政策尚未配置明细");
                 for (HrLeavePolicyDetail detail : details) {
                     HrLeaveType type = getLeaveType(detail.getLeaveTypeId());
@@ -395,10 +498,8 @@ public class HrLeaveBusinessService {
             if (earned.signum() <= 0) continue;
             LocalDate scheduleDate = dueDates.get(index);
             withLock(assignment.getEmployeeId(), type.getId(), () -> {
-                if (earnedLeaveScheduleMapper.selectCount(new LambdaQueryWrapper<HrEarnedLeaveSchedule>()
-                        .eq(HrEarnedLeaveSchedule::getTenantId, tenantId()).eq(HrEarnedLeaveSchedule::getEmployeeId, assignment.getEmployeeId())
-                        .eq(HrEarnedLeaveSchedule::getLeaveTypeId, type.getId()).eq(HrEarnedLeaveSchedule::getLeavePeriodId, period.getPeriodId())
-                        .eq(HrEarnedLeaveSchedule::getScheduleDate, scheduleDate)) > 0) return;
+                if (earnedLeaveScheduleMapper.countExistingSchedule(
+                        tenantId(), assignment.getEmployeeId(), type.getId(), period.getPeriodId(), scheduleDate) > 0) return;
                 HrEarnedLeaveSchedule schedule = new HrEarnedLeaveSchedule();
                 schedule.setTenantId(tenantId());
                 schedule.setEmployeeId(assignment.getEmployeeId());
@@ -417,10 +518,7 @@ public class HrLeaveBusinessService {
     public int accrueEarnedLeave(LocalDate runDate) {
         LocalDate date = runDate == null ? LocalDate.now() : runDate;
         allocatePolicies(date);
-        List<HrEarnedLeaveSchedule> schedules = earnedLeaveScheduleMapper.selectList(new LambdaQueryWrapper<HrEarnedLeaveSchedule>()
-                .eq(HrEarnedLeaveSchedule::getTenantId, tenantId()).eq(HrEarnedLeaveSchedule::getExecutedFlag, 0)
-                .le(HrEarnedLeaveSchedule::getScheduleDate, date).orderByAsc(HrEarnedLeaveSchedule::getScheduleDate)
-                .orderByAsc(HrEarnedLeaveSchedule::getEmployeeId));
+        List<HrEarnedLeaveSchedule> schedules = earnedLeaveScheduleMapper.selectDuePending(tenantId(), date);
         int count = 0;
         for (HrEarnedLeaveSchedule schedule : schedules) {
             count += support.locked("leave:" + schedule.getEmployeeId() + ":" + schedule.getLeaveTypeId(), () -> {
@@ -431,10 +529,9 @@ public class HrLeaveBusinessService {
                 HrLeaveType type = getLeaveType(current.getLeaveTypeId());
                 allocateLocked(current.getEmployeeId(), type, current.getLeavePeriodId(), current.getEarnedDays(),
                         current.getScheduleId(), "HR_EARNED_LEAVE", current.getScheduleDate(), period.getEndDate(), "按期累积假期");
-                List<HrLeaveLedger> entries = leaveLedgerMapper.selectList(new LambdaQueryWrapper<HrLeaveLedger>()
-                        .eq(HrLeaveLedger::getTenantId, tenantId()).eq(HrLeaveLedger::getSourceBizType, "HR_EARNED_LEAVE")
-                        .eq(HrLeaveLedger::getSourceBizId, current.getScheduleId().toString())
-                        .eq(HrLeaveLedger::getEmployeeId, current.getEmployeeId()).eq(HrLeaveLedger::getLeaveTypeId, current.getLeaveTypeId()));
+                List<HrLeaveLedger> entries = leaveLedgerMapper.selectBySourceAndEmployeeType(
+                        tenantId(), "HR_EARNED_LEAVE", current.getScheduleId().toString(),
+                        current.getEmployeeId(), current.getLeaveTypeId());
                 earnedLeaveScheduleMapper.update(null, new LambdaUpdateWrapper<HrEarnedLeaveSchedule>()
                         .eq(HrEarnedLeaveSchedule::getScheduleId, current.getScheduleId()).eq(HrEarnedLeaveSchedule::getTenantId, tenantId())
                         .set(HrEarnedLeaveSchedule::getExecutedFlag, 1).set(HrEarnedLeaveSchedule::getLedgerId, entries.get(0).getLedgerId())
@@ -447,23 +544,16 @@ public class HrLeaveBusinessService {
 
     public int carryForward(LocalDate runDate) {
         LocalDate date = runDate == null ? LocalDate.now() : runDate;
-        List<HrLeavePeriod> periods = leavePeriodMapper.selectList(new LambdaQueryWrapper<HrLeavePeriod>()
-                .eq(HrLeavePeriod::getTenantId, tenantId()).eq(HrLeavePeriod::getDeleted, 0)
-                .eq(HrLeavePeriod::getStatus, "OPEN").lt(HrLeavePeriod::getEndDate, date)
-                .orderByAsc(HrLeavePeriod::getStartDate));
+        List<HrLeavePeriod> periods = leavePeriodMapper.selectOpenEndingBefore(tenantId(), date);
         int count = 0;
         for (HrLeavePeriod period : periods) {
-            List<HrLeavePeriod> nextPeriods = leavePeriodMapper.selectList(new LambdaQueryWrapper<HrLeavePeriod>()
-                    .eq(HrLeavePeriod::getTenantId, tenantId()).eq(HrLeavePeriod::getDeleted, 0)
-                    .eq(HrLeavePeriod::getStatus, "OPEN").eq(HrLeavePeriod::getStartDate, period.getEndDate().plusDays(1)));
+            List<HrLeavePeriod> nextPeriods = leavePeriodMapper.selectOpenStartingOn(tenantId(), period.getEndDate().plusDays(1));
             if (nextPeriods.size() != 1) {
                 log.warn("假期结转等待唯一的下一周期 tenantId={}, periodId={}", tenantId(), period.getPeriodId());
                 continue;
             }
             HrLeavePeriod next = nextPeriods.get(0);
-            List<HrLeaveQuota> quotas = leaveQuotaMapper.selectList(new LambdaQueryWrapper<HrLeaveQuota>()
-                    .eq(HrLeaveQuota::getTenantId, tenantId()).eq(HrLeaveQuota::getPeriodId, period.getPeriodId())
-                    .eq(HrLeaveQuota::getDeleted, 0).orderByAsc(HrLeaveQuota::getEmployeeId).orderByAsc(HrLeaveQuota::getLeaveTypeId));
+            List<HrLeaveQuota> quotas = leaveQuotaMapper.selectByPeriodOrderAsc(tenantId(), period.getPeriodId());
             for (HrLeaveQuota quota : quotas) {
                 count += support.locked("leave:" + quota.getEmployeeId() + ":" + quota.getLeaveTypeId(), () -> {
                     for (Long periodId : List.of(period.getPeriodId(), next.getPeriodId()).stream().distinct().sorted().toList()) {
@@ -477,9 +567,8 @@ public class HrLeaveBusinessService {
                     if (available.signum() == 0) return 0;
                     HrLeaveType type = getLeaveType(quota.getLeaveTypeId(), false);
                     BigDecimal carried = typeFlag(type.getCarryForwardFlag()) ? available : BigDecimal.ZERO;
-                    List<HrLeavePolicyAssignment> assignments = policyAssignmentMapper.selectList(new LambdaQueryWrapper<HrLeavePolicyAssignment>()
-                            .eq(HrLeavePolicyAssignment::getTenantId, tenantId()).eq(HrLeavePolicyAssignment::getEmployeeId, quota.getEmployeeId())
-                            .eq(HrLeavePolicyAssignment::getLeavePeriodId, period.getPeriodId()).eq(HrLeavePolicyAssignment::getDeleted, 0));
+                    List<HrLeavePolicyAssignment> assignments = policyAssignmentMapper.selectByEmployeeAndPeriod(
+                            tenantId(), quota.getEmployeeId(), period.getPeriodId());
                     if (!assignments.isEmpty() && assignments.stream().noneMatch(assignment -> typeFlag(assignment.getCarryForwardFlag()))) {
                         carried = BigDecimal.ZERO;
                     }
@@ -524,10 +613,7 @@ public class HrLeaveBusinessService {
 
     public int expireCarryForward(LocalDate runDate) {
         LocalDate date = runDate == null ? LocalDate.now() : runDate;
-        List<HrLeaveLedger> credits = leaveLedgerMapper.selectList(new LambdaQueryWrapper<HrLeaveLedger>()
-                .eq(HrLeaveLedger::getTenantId, tenantId()).eq(HrLeaveLedger::getTransactionType, "CARRY_FORWARD")
-                .gt(HrLeaveLedger::getLeaveDays, BigDecimal.ZERO).lt(HrLeaveLedger::getToDate, date)
-                .orderByAsc(HrLeaveLedger::getToDate).orderByAsc(HrLeaveLedger::getLedgerId));
+        List<HrLeaveLedger> credits = leaveLedgerMapper.selectExpiredCarryForwardCredits(tenantId(), date);
         int count = 0;
         for (HrLeaveLedger credit : credits) {
             count += support.locked("leave:" + credit.getEmployeeId() + ":" + credit.getLeaveTypeId(), () -> {
@@ -592,10 +678,7 @@ public class HrLeaveBusinessService {
     }
 
     private List<HrLeaveLedger> periodLedger(Long employeeId, Long leaveTypeId, Long periodId) {
-        return leaveLedgerMapper.selectList(new LambdaQueryWrapper<HrLeaveLedger>()
-                .eq(HrLeaveLedger::getTenantId, tenantId()).eq(HrLeaveLedger::getEmployeeId, employeeId)
-                .eq(HrLeaveLedger::getLeaveTypeId, leaveTypeId).eq(HrLeaveLedger::getLeavePeriodId, periodId)
-                .orderByAsc(HrLeaveLedger::getLedgerId));
+        return leaveLedgerMapper.selectPeriodLedger(tenantId(), employeeId, leaveTypeId, periodId);
     }
 
     public int reconcileQuotas() {
@@ -636,14 +719,7 @@ public class HrLeaveBusinessService {
 
     public List<Map<String, Object>> ledger(Long employeeId, Long leaveTypeId, Long periodId) {
         support.assertEmployeeScope(employeeId);
-        LambdaQueryWrapper<HrLeaveLedger> wrapper = new LambdaQueryWrapper<HrLeaveLedger>()
-                .eq(HrLeaveLedger::getTenantId, tenantId())
-                .eq(HrLeaveLedger::getEmployeeId, employeeId)
-                .eq(HrLeaveLedger::getLeaveTypeId, leaveTypeId)
-                .orderByAsc(HrLeaveLedger::getCreateTime)
-                .orderByAsc(HrLeaveLedger::getLedgerId);
-        if (periodId != null) wrapper.eq(HrLeaveLedger::getLeavePeriodId, periodId);
-        List<HrLeaveLedger> rows = leaveLedgerMapper.selectList(wrapper);
+        List<HrLeaveLedger> rows = leaveLedgerMapper.selectLedgerFiltered(tenantId(), employeeId, leaveTypeId, periodId);
         Map<Long, BigDecimal> balances = new HashMap<>();
         List<Map<String, Object>> result = new ArrayList<>();
         for (HrLeaveLedger row : rows) {
@@ -679,10 +755,9 @@ public class HrLeaveBusinessService {
             HrLeaveType type = getLeaveType(payload.getLeaveTypeId());
             HrLeavePeriod period = getPeriod(payload.getPeriodId());
             if (!"OPEN".equals(period.getStatus())) throw new HrBusinessException("PERIOD_CLOSED", "该假期周期已关闭");
-            List<HrLeaveLedger> previous = leaveLedgerMapper.selectList(new LambdaQueryWrapper<HrLeaveLedger>()
-                    .eq(HrLeaveLedger::getTenantId, tenantId()).eq(HrLeaveLedger::getEmployeeId, payload.getEmployeeId())
-                    .eq(HrLeaveLedger::getLeaveTypeId, type.getId()).eq(HrLeaveLedger::getLeavePeriodId, period.getPeriodId())
-                    .eq(HrLeaveLedger::getSourceBizType, "HR_LEAVE_OPERATION").eq(HrLeaveLedger::getSourceBizId, payload.getSourceId()));
+            List<HrLeaveLedger> previous = leaveLedgerMapper.selectByOperationSource(
+                    tenantId(), payload.getEmployeeId(), type.getId(), period.getPeriodId(),
+                    "HR_LEAVE_OPERATION", payload.getSourceId());
             if (!previous.isEmpty()) return previous.get(0).getLedgerId();
             BigDecimal quantity = scale(payload.getQuantity());
             if ("COMPENSATORY".equals(payload.getTransactionType()) && (!typeFlag(type.getCompensatoryFlag()) || quantity.signum() < 0)) {
@@ -694,7 +769,8 @@ public class HrLeaveBusinessService {
                     throw new HrBusinessException("ENCASHMENT_NOT_ALLOWED", "折现须允许折现并提供已核定金额、生效日期及薪酬项");
                 }
                 quantity = quantity.negate();
-                com.cloudflow.hr.domain.dto.HrCompChangePayload change = new com.cloudflow.hr.domain.dto.HrCompChangePayload();
+                com.cloudflow.hr.domain.entity.HrCompChange change = new com.cloudflow.hr.domain.entity.HrCompChange();
+                change.setTenantId(tenantId());
                 change.setEmployeeId(payload.getEmployeeId());
                 change.setChangeNo("LE-" + java.util.UUID.randomUUID().toString().replace("-", ""));
                 change.setChangeType("LEAVE_ENCASHMENT");
@@ -705,7 +781,14 @@ public class HrLeaveBusinessService {
                 change.setEffectiveDate(payload.getEffectiveDate());
                 change.setStatus("APPROVED");
                 change.setReason("假期折现，薪酬项ID=" + type.getEncashmentComponentId() + "，" + payload.getRemark());
-                crudService.create(com.cloudflow.hr.domain.entity.HrCompChange.class, change);
+                change.setDeleted(0);
+                change.setVersion(0);
+                LocalDateTime changeNow = LocalDateTime.now();
+                change.setCreateBy(currentUserName());
+                change.setUpdateBy(currentUserName());
+                change.setCreateTime(changeNow);
+                change.setUpdateTime(changeNow);
+                compChangeMapper.insert(change);
             }
             if (quantity.signum() < 0) assertAvailable(payload.getEmployeeId(), type, period.getPeriodId(), quantity.abs());
             else assertAllocation(type, calculateQuota(payload.getEmployeeId(), type.getId(), period.getPeriodId()).getTotalQuota(), quantity);
@@ -713,10 +796,9 @@ public class HrLeaveBusinessService {
                     payload.getSourceId(), period.getStartDate(), period.getEndDate(), payload.getRemark(), "HR_LEAVE_OPERATION");
             syncQuota(payload.getEmployeeId(), type.getId(), period.getPeriodId());
             support.audit("LEAVE_QUOTA", payload.getEmployeeId(), payload.getTransactionType(), payload);
-            return leaveLedgerMapper.selectList(new LambdaQueryWrapper<HrLeaveLedger>().eq(HrLeaveLedger::getTenantId, tenantId())
-                    .eq(HrLeaveLedger::getSourceBizType, "HR_LEAVE_OPERATION").eq(HrLeaveLedger::getSourceBizId, payload.getSourceId())
-                    .eq(HrLeaveLedger::getEmployeeId, payload.getEmployeeId()).eq(HrLeaveLedger::getLeaveTypeId, type.getId())
-                    .eq(HrLeaveLedger::getLeavePeriodId, period.getPeriodId())).get(0).getLedgerId();
+            return leaveLedgerMapper.selectByOperationSource(
+                    tenantId(), payload.getEmployeeId(), type.getId(), period.getPeriodId(),
+                    "HR_LEAVE_OPERATION", payload.getSourceId()).get(0).getLedgerId();
         });
     }
 
@@ -773,7 +855,13 @@ public class HrLeaveBusinessService {
         if ("LEAVE".equalsIgnoreCase(current.getRequestType()) || "LEAVE".equalsIgnoreCase(payload.getRequestType())) {
             throw new HrBusinessException("LEAVE_IMMUTABLE", "已提交请假请先撤回，再重新提交");
         }
-        crudService.update(HrTimeRequest.class, requestId, payload);
+        if (payload.getStartTime() != null) current.setStartTime(payload.getStartTime());
+        if (payload.getEndTime() != null) current.setEndTime(payload.getEndTime());
+        if (payload.getDuration() != null) current.setDuration(payload.getDuration());
+        if (payload.getReason() != null) current.setReason(payload.getReason());
+        current.setUpdateBy(currentUserName());
+        current.setUpdateTime(LocalDateTime.now());
+        timeRequestMapper.updateById(current);
     }
 
     @Audit(name = "删除考勤申请", spel = "#requestId", highRisk = true)
@@ -781,7 +869,10 @@ public class HrLeaveBusinessService {
         HrTimeRequest request = loadRequest(requestId);
         support.assertEmployeeScope(request.getEmployeeId());
         if ("LEAVE".equalsIgnoreCase(request.getRequestType())) throw new HrBusinessException("LEAVE_IMMUTABLE", "请假记录须保留，请使用撤回功能");
-        crudService.delete(HrTimeRequest.class, requestId);
+        request.setDeleted(1);
+        request.setUpdateBy(currentUserName());
+        request.setUpdateTime(LocalDateTime.now());
+        timeRequestMapper.updateById(request);
     }
 
     public void changeRequestStatus(Long requestId, String action) {
@@ -789,7 +880,17 @@ public class HrLeaveBusinessService {
         if (List.of("cancel", "revoke").contains(action.toLowerCase(Locale.ROOT))) { revoke(requestId); return; }
         HrTimeRequest request = loadRequest(requestId);
         support.assertEmployeeScope(request.getEmployeeId());
-        if (!"LEAVE".equalsIgnoreCase(request.getRequestType())) { crudService.changeStatus(HrTimeRequest.class, requestId, action); return; }
+        if (!"LEAVE".equalsIgnoreCase(request.getRequestType())) {
+            String op = action.toLowerCase(Locale.ROOT);
+            if ("approve".equals(op) || "reject".equals(op)) {
+                throw new HrBusinessException("WORKFLOW_REQUIRED", "审批结果须由工作流待办产生");
+            }
+            request.setStatus(action.toUpperCase(Locale.ROOT));
+            request.setUpdateBy(currentUserName());
+            request.setUpdateTime(LocalDateTime.now());
+            timeRequestMapper.updateById(request);
+            return;
+        }
         throw new HrBusinessException("LEAVE_STATE_CHANGE_DENIED", "该请假须由审批流程变更状态");
     }
 
@@ -807,14 +908,8 @@ public class HrLeaveBusinessService {
                                 Long sourceId, String sourceType, LocalDate from, LocalDate to, String remark) {
         withLock(employeeId, type.getId(), () -> {
             String source = sourceId == null ? null : String.valueOf(sourceId);
-            if (source != null && leaveLedgerMapper.selectCount(new LambdaQueryWrapper<HrLeaveLedger>()
-                    .eq(HrLeaveLedger::getTenantId, tenantId())
-                    .eq(HrLeaveLedger::getEmployeeId, employeeId)
-                    .eq(HrLeaveLedger::getLeaveTypeId, type.getId())
-                    .eq(HrLeaveLedger::getLeavePeriodId, periodId)
-                    .eq(HrLeaveLedger::getTransactionType, "ALLOCATION")
-                    .eq(HrLeaveLedger::getSourceBizType, sourceType)
-                    .eq(HrLeaveLedger::getSourceBizId, source)) > 0) return;
+            if (source != null && leaveLedgerMapper.countAllocationBySource(
+                    tenantId(), employeeId, type.getId(), periodId, sourceType, source) > 0) return;
             assertAllocation(type, calculateQuota(employeeId, type.getId(), periodId).getTotalQuota(), quantity);
             writeLedgerToPeriod(employeeId, type, periodId, "ALLOCATION", quantity, source,
                     from, to, remark, sourceType);
@@ -893,20 +988,12 @@ public class HrLeaveBusinessService {
     }
 
     private HrLeaveQuota findQuota(Long employeeId, Long leaveTypeId, Long periodId) {
-        return leaveQuotaMapper.selectOne(new LambdaQueryWrapper<HrLeaveQuota>()
-                .eq(HrLeaveQuota::getTenantId, tenantId())
-                .eq(HrLeaveQuota::getEmployeeId, employeeId)
-                .eq(HrLeaveQuota::getLeaveTypeId, leaveTypeId)
-                .eq(HrLeaveQuota::getPeriodId, periodId));
+        return leaveQuotaMapper.selectByEmployeeTypePeriod(tenantId(), employeeId, leaveTypeId, periodId);
     }
 
     private boolean existsSource(Long requestId, String transactionType) {
         if (requestId == null) return false;
-        return leaveLedgerMapper.selectCount(new LambdaQueryWrapper<HrLeaveLedger>()
-                .eq(HrLeaveLedger::getTenantId, tenantId())
-                .eq(HrLeaveLedger::getSourceBizType, "HR_TIME_REQUEST")
-                .eq(HrLeaveLedger::getSourceBizId, String.valueOf(requestId))
-                .eq(HrLeaveLedger::getTransactionType, transactionType)) > 0;
+        return leaveLedgerMapper.countByRequestAndType(tenantId(), String.valueOf(requestId), transactionType) > 0;
     }
 
     private void writeLedger(Long employeeId, HrLeaveType type, Long periodId, String transactionType,
@@ -1270,27 +1357,16 @@ public class HrLeaveBusinessService {
                 ? payload.getStartTime().toLocalDate() : period.getStartDate();
         LocalDate requestTo = payload.getEndTime().minusNanos(1).toLocalDate().isBefore(period.getEndDate())
                 ? payload.getEndTime().minusNanos(1).toLocalDate() : period.getEndDate();
-        List<HrLeavePolicyAssignment> assignments = policyAssignmentMapper.selectList(
-                new LambdaQueryWrapper<HrLeavePolicyAssignment>().eq(HrLeavePolicyAssignment::getTenantId, tenantId())
-                        .eq(HrLeavePolicyAssignment::getEmployeeId, employee.getId())
-                        .eq(HrLeavePolicyAssignment::getLeavePeriodId, period.getPeriodId())
-                        .eq(HrLeavePolicyAssignment::getDeleted, 0).eq(HrLeavePolicyAssignment::getStatus, "ACTIVE")
-                        .le(HrLeavePolicyAssignment::getEffectiveFrom, requestFrom)
-                        .and(query -> query.isNull(HrLeavePolicyAssignment::getEffectiveTo)
-                                .or().ge(HrLeavePolicyAssignment::getEffectiveTo, requestTo)));
-        boolean assigned = assignments.stream().anyMatch(assignment -> policyDetailMapper.selectCount(
-                new LambdaQueryWrapper<HrLeavePolicyDetail>().eq(HrLeavePolicyDetail::getTenantId, tenantId())
-                        .eq(HrLeavePolicyDetail::getPolicyId, assignment.getPolicyId())
-                        .eq(HrLeavePolicyDetail::getLeaveTypeId, type.getId()).eq(HrLeavePolicyDetail::getDeleted, 0)) > 0);
+        List<HrLeavePolicyAssignment> assignments = policyAssignmentMapper.selectActiveCoveringRange(
+                tenantId(), employee.getId(), period.getPeriodId(), requestFrom, requestTo);
+        boolean assigned = assignments.stream().anyMatch(assignment -> policyDetailMapper.countByPolicyAndType(
+                tenantId(), assignment.getPolicyId(), type.getId()) > 0);
         checkRule("hr.leave.policy.required", !assigned, employee.getId(), BigDecimal.ONE,
                 assigned ? BigDecimal.ONE : BigDecimal.ZERO, "员工尚未分配覆盖本次请假的有效假期政策");
         if (type.getMaxDaysPerYear() != null) {
-            List<HrTimeRequest> requests = timeRequestMapper.selectList(new LambdaQueryWrapper<HrTimeRequest>()
-                    .eq(HrTimeRequest::getTenantId, tenantId()).eq(HrTimeRequest::getEmployeeId, employee.getId())
-                    .eq(HrTimeRequest::getLeaveTypeId, type.getId()).eq(HrTimeRequest::getDeleted, 0)
-                    .in(HrTimeRequest::getStatus, "PENDING", "SUBMITTED", "APPROVING", "APPLYING", "APPROVED")
-                    .lt(HrTimeRequest::getStartTime, period.getEndDate().plusDays(2).atStartOfDay())
-                    .gt(HrTimeRequest::getEndTime, period.getStartDate().atStartOfDay()));
+            List<HrTimeRequest> requests = timeRequestMapper.selectActiveByLeaveTypeInRange(
+                    tenantId(), employee.getId(), type.getId(),
+                    period.getStartDate().atStartOfDay(), period.getEndDate().plusDays(2).atStartOfDay());
             BigDecimal annual = quantity;
             for (HrTimeRequest request : requests) {
                 Object snapshot = support.auditDetail("TIME_REQUEST", request.getId(), "LEAVE_SUBMIT").get("periodQuantities");
@@ -1336,17 +1412,11 @@ public class HrLeaveBusinessService {
     }
 
     private List<HrLeaveLedger> requestFreezes(Long requestId) {
-        return leaveLedgerMapper.selectList(new LambdaQueryWrapper<HrLeaveLedger>()
-                .eq(HrLeaveLedger::getTenantId, tenantId()).eq(HrLeaveLedger::getSourceBizType, "HR_TIME_REQUEST")
-                .eq(HrLeaveLedger::getSourceBizId, String.valueOf(requestId)).eq(HrLeaveLedger::getTransactionType, "FREEZE")
-                .orderByAsc(HrLeaveLedger::getLeavePeriodId));
+        return leaveLedgerMapper.selectRequestFreezes(tenantId(), String.valueOf(requestId));
     }
 
     private boolean sourceExists(Long requestId, String transactionType, Long periodId) {
-        return leaveLedgerMapper.selectCount(new LambdaQueryWrapper<HrLeaveLedger>()
-                .eq(HrLeaveLedger::getTenantId, tenantId()).eq(HrLeaveLedger::getSourceBizType, "HR_TIME_REQUEST")
-                .eq(HrLeaveLedger::getSourceBizId, String.valueOf(requestId))
-                .eq(HrLeaveLedger::getLeavePeriodId, periodId).eq(HrLeaveLedger::getTransactionType, transactionType)) > 0;
+        return leaveLedgerMapper.countByRequestPeriodAndType(tenantId(), String.valueOf(requestId), periodId, transactionType) > 0;
     }
 
     private void assertAllocation(HrLeaveType type, BigDecimal existing, BigDecimal delta) {
@@ -1358,13 +1428,7 @@ public class HrLeaveBusinessService {
     }
 
     private HrLeavePeriod findPeriod(LocalDate date) {
-        List<HrLeavePeriod> periods = leavePeriodMapper.selectList(new LambdaQueryWrapper<HrLeavePeriod>()
-                .eq(HrLeavePeriod::getTenantId, tenantId())
-                .eq(HrLeavePeriod::getDeleted, 0)
-                .eq(HrLeavePeriod::getStatus, "OPEN")
-                .le(HrLeavePeriod::getStartDate, date)
-                .ge(HrLeavePeriod::getEndDate, date)
-                .orderByDesc(HrLeavePeriod::getDefaultFlag));
+        List<HrLeavePeriod> periods = leavePeriodMapper.selectOpenForDate(tenantId(), date);
         if (periods.size() != 1) throw new HrBusinessException("LEAVE_PERIOD_NOT_FOUND", "请假日期必须匹配唯一的开放假期周期");
         return periods.get(0);
     }

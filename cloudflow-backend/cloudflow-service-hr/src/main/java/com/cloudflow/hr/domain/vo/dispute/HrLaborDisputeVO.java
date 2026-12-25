@@ -9,7 +9,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
- * HR 劳动争议 VO（剔除 deleted/tenantId/version；applicantExternalPhone 由 maskRow 按权限掩码或解密后返回）。
+ * HR 劳动争议 VO（剔除 deleted/tenantId/version；applicantExternalPhone 按权限掩码或解密返回）。
  */
 @Data
 @Schema(name = "HrLaborDisputeVO", description = "HR 劳动争议 VO")
@@ -18,7 +18,7 @@ public class HrLaborDisputeVO {
     @Schema(description = "争议单号") private String disputeNo;
     @Schema(description = "申请人员工 ID") private Long applicantEmployeeId;
     @Schema(description = "申请人外部姓名") private String applicantExternalName;
-    @Schema(description = "申请人外部联系电话（掩码/解密由权限决定）") private Object applicantExternalPhone;
+    @Schema(description = "申请人外部联系电话（按权限掩码或解密）") private String applicantExternalPhone;
     @Schema(description = "争议类型") private String disputeType;
     @Schema(description = "诉求金额") private BigDecimal claimAmount;
     @Schema(description = "诉求说明") private String claimDescription;

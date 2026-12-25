@@ -6,9 +6,12 @@ import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.hr.domain.dto.HrAppraisalRequests;
+import com.cloudflow.hr.domain.dto.HrGrievanceRequest;
+import com.cloudflow.hr.domain.dto.performance.HrAppraisalAppealDTO;
 import com.cloudflow.hr.domain.entity.HrAppraisalCycle;
 import com.cloudflow.hr.domain.entity.HrAppraisalKra;
 import com.cloudflow.hr.domain.entity.HrAppraisalResult;
+import com.cloudflow.hr.domain.entity.HrEmployee;
 import com.cloudflow.hr.domain.entity.HrPerfDistributionRule;
 import com.cloudflow.hr.domain.entity.HrTalentCalibrationSession;
 import com.cloudflow.hr.domain.vo.performance.HrAppraisalViews;
@@ -54,6 +57,7 @@ public class HrAppraisalService {
     private final HrRuleSupport support;
     private final ObjectMapper objectMapper;
     private final HrAppraisalSnapshots snapshots;
+    private final HrGrievanceService grievanceService;
 
     public HrAppraisalViews.Options options() {
         access.permission("hr:appraisal:manage");
@@ -390,6 +394,37 @@ public class HrAppraisalService {
         return session.getId();
     }
 
+    @Transactional(rollbackFor = Exception.class)
+    public Long appealResult(Long cycleId, Long resultId, HrAppraisalAppealDTO input) {
+        access.permission("hr:appraisal:own");
+        HrAppraisalCycle cycle = guard.cycle(cycleId);
+        HrEmployee me = access.mine();
+        HrAppraisalResult result = results.selectById(resultId);
+        if (result == null || !tenantId().equals(result.getTenantId()) || !cycleId.equals(result.getCycleId())) {
+            throw invalid("绩效结果不属于该周期");
+        }
+        if (!Objects.equals(result.getEmployeeId(), me.getId())) {
+            throw forbidden();
+        }
+        if (!Set.of("PUBLISHED", "COMPLETED", "ARCHIVED").contains(cycle.getStatus())
+                && !Set.of("CALIBRATED", "PUBLISHED", "FINAL").contains(result.getStatus())) {
+            throw conflict("APPRAISAL_APPEAL_NOT_READY", "当前绩效结果尚未发布，暂不可发起申诉");
+        }
+        HrGrievanceRequest grievance = new HrGrievanceRequest();
+        grievance.setGrievanceType("PERFORMANCE");
+        grievance.setSubject(input.getSubject() != null && !input.getSubject().isBlank()
+                ? input.getSubject().trim()
+                : "绩效结果申诉-" + cycle.getCycleName());
+        grievance.setDescription(input.getDescription());
+        grievance.setCause(input.getCause());
+        grievance.setExpectation(input.getExpectation());
+        grievance.setPriority(input.getPriority() != null && !input.getPriority().isBlank() ? input.getPriority() : "NORMAL");
+        grievance.setAgainstType("NONE");
+        grievance.setRelatedBizType("HR_APPRAISAL_RESULT");
+        grievance.setRelatedBizId(result.getAppraisalResultId());
+        return grievanceService.submit(grievance);
+    }
+
     private void start(HrAppraisalCycle cycle, String digest, Map<String, Object> evidence) {
         HrAppraisalRules.Configuration configuration = access.convert(cycle.getScoreConfig(), HrAppraisalRules.Configuration.class);
         HrAppraisalRules.configuration(cycle.getEvaluationMethod(), cycle.getFinalScoreMode(), cycle.getFinalScoreFormula(), configuration);
@@ -488,8 +523,7 @@ public class HrAppraisalService {
     }
 
     private List<HrTalentCalibrationSession> sessionRows(Long cycleId) {
-        return sessions.selectList(new LambdaQueryWrapper<HrTalentCalibrationSession>().eq(HrTalentCalibrationSession::getTenantId, tenantId())
-                .eq(HrTalentCalibrationSession::getCycleId, cycleId).eq(HrTalentCalibrationSession::getDeleted, 0).orderByAsc(HrTalentCalibrationSession::getId));
+        return sessions.selectByCycleIdOrderAsc(tenantId(), cycleId);
     }
 
     private HrAppraisalViews.Session sessionView(HrTalentCalibrationSession session) {

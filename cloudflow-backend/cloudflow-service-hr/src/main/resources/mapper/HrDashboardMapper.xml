@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrDashboardMapper">
+
+    <select id="countActiveEmployees" resultType="long">
+        SELECT COUNT(*) FROM hr_employee
+        WHERE tenant_id = #{tenantId} AND deleted = 0
+          AND employee_status IN ('ACTIVE', 'PROBATION', 'REGULAR', 'ON_LEAVE')
+    </select>
+
+    <select id="countProbationEmployees" resultType="long">
+        SELECT COUNT(*) FROM hr_employee
+        WHERE tenant_id = #{tenantId} AND deleted = 0 AND employee_status = 'PROBATION'
+    </select>
+
+    <select id="countPendingLifecycleByType" resultType="long">
+        SELECT COUNT(*) FROM hr_lifecycle_application
+        WHERE tenant_id = #{tenantId} AND deleted = 0
+          AND type = #{type}
+          AND status IN ('DRAFT', 'APPROVING', 'PENDING')
+    </select>
+
+    <select id="countOpenRequisitions" resultType="long">
+        SELECT COUNT(*) FROM hr_recruitment_requisition
+        WHERE tenant_id = #{tenantId} AND deleted = 0 AND status IN ('RECRUITING', 'APPROVED')
+    </select>
+
+    <select id="sumOpenHeadcountGap" resultType="long">
+        SELECT COALESCE(SUM(GREATEST(0, COALESCE(headcount, 0) - COALESCE(hired_count, 0))), 0)
+        FROM hr_recruitment_requisition
+        WHERE tenant_id = #{tenantId} AND deleted = 0 AND status IN ('RECRUITING', 'APPROVED')
+    </select>
+
+    <select id="countTodayAbnormalAttendance" resultType="long">
+        SELECT COUNT(*) FROM hr_attendance_record
+        WHERE tenant_id = #{tenantId} AND deleted = 0
+          AND attendance_date = #{today}
+          AND status IN ('LATE', 'EARLY_EXIT', 'LATE_AND_EARLY', 'HALF_DAY', 'ABSENT')
+    </select>
+
+    <select id="countPendingTimeRequests" resultType="long">
+        SELECT COUNT(*) FROM hr_time_request
+        WHERE tenant_id = #{tenantId} AND deleted = 0 AND status IN ('PENDING', 'APPROVING', 'SUBMITTED')
+    </select>
+
+    <select id="countPendingAppeals" resultType="long">
+        SELECT COUNT(*) FROM hr_attendance_appeal
+        WHERE tenant_id = #{tenantId} AND deleted = 0 AND status IN ('PENDING', 'APPROVING', 'SUBMITTED')
+    </select>
+
+    <select id="countPendingOvertime" resultType="long">
+        SELECT COUNT(*) FROM hr_overtime_request
+        WHERE tenant_id = #{tenantId} AND deleted = 0 AND status IN ('PENDING', 'APPROVING', 'SUBMITTED')
+    </select>
+
+    <select id="countPendingAdvances" resultType="long">
+        SELECT COUNT(*) FROM hr_employee_advance
+        WHERE tenant_id = #{tenantId} AND status IN ('PENDING', 'APPROVING', 'SUBMITTED')
+    </select>
+
+    <select id="countExpiringContracts" resultType="long">
+        SELECT COUNT(*) FROM hr_employee_contract c
+        JOIN hr_employee e ON e.id = c.employee_id AND e.tenant_id = c.tenant_id AND e.deleted = 0
+        WHERE c.tenant_id = #{tenantId} AND c.deleted = 0
+          AND e.employee_status IN ('ACTIVE', 'PROBATION', 'REGULAR')
+          AND c.end_date IS NOT NULL
+          AND c.end_date BETWEEN #{fromDate} AND #{toDate}
+    </select>
+
+    <select id="countExpiringProbation" resultType="long">
+        SELECT COUNT(*) FROM hr_employee
+        WHERE tenant_id = #{tenantId} AND deleted = 0
+          AND employee_status = 'PROBATION'
+          AND regular_date IS NOT NULL
+          AND regular_date BETWEEN #{fromDate} AND #{toDate}
+    </select>
+
+    <select id="sumLatestPayrollNet" resultType="java.math.BigDecimal">
+        SELECT COALESCE(SUM(net_total), 0)
+        FROM hr_salary_slip
+        WHERE tenant_id = #{tenantId} AND deleted = 0
+          AND status IN ('PAID', 'RELEASED', 'CONFIRMED', 'ARCHIVED')
+          AND period_month = (
+              SELECT MAX(period_month) FROM hr_salary_slip
+              WHERE tenant_id = #{tenantId} AND deleted = 0
+                AND status IN ('PAID', 'RELEASED', 'CONFIRMED', 'ARCHIVED')
+          )
+    </select>
+
+    <select id="selectDepartmentBreakdown" resultType="com.cloudflow.hr.domain.vo.dashboard.HrDashboardOverviewVO$DepartmentCount">
+        SELECT dept_id AS deptId, COUNT(*) AS count
+        FROM hr_employee
+        WHERE tenant_id = #{tenantId} AND deleted = 0
+          AND employee_status IN ('ACTIVE', 'PROBATION', 'REGULAR', 'ON_LEAVE')
+          AND dept_id IS NOT NULL
+        GROUP BY dept_id
+        ORDER BY count DESC
+        LIMIT 12
+    </select>
+
+    <select id="selectMonthlyHires" resultType="com.cloudflow.hr.domain.vo.dashboard.HrDashboardOverviewVO$MonthlyFlow">
+        SELECT DATE_FORMAT(hire_date, '%Y-%m') AS month, COUNT(*) AS hired
+        FROM hr_employee
+        WHERE tenant_id = #{tenantId} AND deleted = 0
+          AND hire_date IS NOT NULL AND hire_date &gt;= #{fromDate}
+        GROUP BY DATE_FORMAT(hire_date, '%Y-%m')
+        ORDER BY month ASC
+    </select>
+
+    <select id="selectMonthlyResigns" resultType="com.cloudflow.hr.domain.vo.dashboard.HrDashboardOverviewVO$MonthlyFlow">
+        SELECT DATE_FORMAT(resign_date, '%Y-%m') AS month, COUNT(*) AS resigned
+        FROM hr_employee
+        WHERE tenant_id = #{tenantId} AND deleted = 0
+          AND resign_date IS NOT NULL AND resign_date &gt;= #{fromDate}
+        GROUP BY DATE_FORMAT(resign_date, '%Y-%m')
+        ORDER BY month ASC
+    </select>
+
+    <select id="selectExpiringContractAlerts" resultType="com.cloudflow.hr.domain.vo.dashboard.HrDashboardOverviewVO$ExpiryAlert">
+        SELECT 'CONTRACT' AS alertType, e.id AS employeeId, e.name AS employeeName, e.employee_no AS employeeNo,
+               e.dept_id AS deptId, c.end_date AS dueDate, DATEDIFF(c.end_date, #{fromDate}) AS daysRemaining
+        FROM hr_employee_contract c
+        JOIN hr_employee e ON e.id = c.employee_id AND e.tenant_id = c.tenant_id AND e.deleted = 0
+        WHERE c.tenant_id = #{tenantId} AND c.deleted = 0
+          AND e.employee_status IN ('ACTIVE', 'PROBATION', 'REGULAR')
+          AND c.end_date IS NOT NULL
+          AND c.end_date BETWEEN #{fromDate} AND #{toDate}
+        ORDER BY c.end_date ASC
+        LIMIT 10
+    </select>
+
+    <select id="selectExpiringProbationAlerts" resultType="com.cloudflow.hr.domain.vo.dashboard.HrDashboardOverviewVO$ExpiryAlert">
+        SELECT 'PROBATION' AS alertType, id AS employeeId, name AS employeeName, employee_no AS employeeNo,
+               dept_id AS deptId, regular_date AS dueDate, DATEDIFF(regular_date, #{fromDate}) AS daysRemaining
+        FROM hr_employee
+        WHERE tenant_id = #{tenantId} AND deleted = 0
+          AND employee_status = 'PROBATION'
+          AND regular_date IS NOT NULL
+          AND regular_date BETWEEN #{fromDate} AND #{toDate}
+        ORDER BY regular_date ASC
+        LIMIT 10
+    </select>
+
+</mapper>

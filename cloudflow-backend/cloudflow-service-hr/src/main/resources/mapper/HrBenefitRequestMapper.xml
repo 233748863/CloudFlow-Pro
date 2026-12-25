@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrBenefitRequestMapper">
+
+    <resultMap id="BaseResultMap" type="com.cloudflow.hr.domain.entity.HrBenefitRequest">
+        <id column="id" property="id"/>
+        <result column="tenant_id" property="tenantId"/>
+        <result column="request_no" property="requestNo"/>
+        <result column="employee_id" property="employeeId"/>
+        <result column="scheme_id" property="schemeId"/>
+        <result column="request_type" property="requestType"/>
+        <result column="amount" property="amount"/>
+        <result column="point_amount" property="pointAmount"/>
+        <result column="reason" property="reason"/>
+        <result column="attachments" property="attachments"
+                typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+        <result column="status" property="status"/>
+        <result column="process_instance_id" property="processInstanceId"/>
+        <result column="approver_id" property="approverId"/>
+        <result column="paid_at" property="paidAt"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="create_by" property="createBy"/>
+        <result column="update_by" property="updateBy"/>
+        <result column="deleted" property="deleted"/>
+        <result column="version" property="version"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, tenant_id, request_no, employee_id, scheme_id, request_type,
+        amount, point_amount, reason, attachments, status, process_instance_id,
+        approver_id, paid_at, create_time, update_time, create_by,
+        update_by, deleted, version
+    </sql>
+
+    <select id="selectRequestPage" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_benefit_request
+        WHERE tenant_id = #{tenantId} AND deleted = 0
+        <if test="requestNo != null and requestNo != ''">
+            AND request_no LIKE CONCAT('%', #{requestNo}, '%')
+        </if>
+        <if test="employeeId != null">
+            AND employee_id = #{employeeId}
+        </if>
+        <if test="schemeId != null">
+            AND scheme_id = #{schemeId}
+        </if>
+        <if test="requestType != null and requestType != ''">
+            AND request_type = #{requestType}
+        </if>
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+        ORDER BY update_time DESC, id DESC
+    </select>
+
+    <update id="markPaidAt">
+        UPDATE hr_benefit_request
+        SET paid_at = #{paidAt},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND id = #{id}
+          AND deleted = 0
+    </update>
+
+</mapper>

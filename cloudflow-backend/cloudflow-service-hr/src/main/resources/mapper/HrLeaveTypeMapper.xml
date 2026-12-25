@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrLeaveTypeMapper">
+
+    <sql id="Base_Column_List">
+        id, tenant_id, leave_code, leave_name, need_quota, is_paid,
+        unit, max_days_per_year, applicable_after_days, max_continuous_days, carry_forward_flag, max_carry_forward_days,
+        carry_forward_expire_days, earned_leave_flag, earned_leave_frequency, rounding_mode, encashment_flag, encashment_component_id,
+        lwp_flag, partial_paid_flag, salary_fraction_per_day, compensatory_flag, optional_leave_flag, include_holiday_flag,
+        allow_negative_flag, allow_over_allocation_flag, need_attachment_flag, quota_rule, status, version,
+        create_time, update_time
+    </sql>
+
+    <select id="selectScopedById" resultType="com.cloudflow.hr.domain.entity.HrLeaveType">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_leave_type
+        WHERE tenant_id = #{tenantId} AND id = #{id}
+    </select>
+
+    <select id="selectByTenant" resultType="com.cloudflow.hr.domain.entity.HrLeaveType">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_leave_type
+        WHERE tenant_id = #{tenantId}
+        ORDER BY id ASC
+    </select>
+
+</mapper>

@@ -1,8 +1,59 @@
 package com.cloudflow.hr.domain.entity;
 
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
+import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
-import com.cloudflow.hr.domain.dto.HrExamQuestionBankPayload;
+import com.baomidou.mybatisplus.annotation.Version;
+import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
+import java.io.Serializable;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import lombok.Data;
 
+@Data
 @TableName(value = "hr_exam_question_bank", autoResultMap = true)
-public class HrExamQuestionBank extends HrExamQuestionBankPayload {
+public class HrExamQuestionBank implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    @TableId(type = IdType.AUTO)
+    private Long id;
+
+    private Long tenantId;
+
+    private Long categoryId;
+
+    private String questionType;
+
+    private String content;
+
+    @TableField(typeHandler = JacksonTypeHandler.class)
+    private List<Map<String, Object>> options;
+
+    @TableField(typeHandler = JacksonTypeHandler.class)
+    private List<Object> answer;
+
+    private BigDecimal score;
+
+    private Integer difficulty;
+
+    private String analysis;
+
+    private String status;
+
+    private LocalDateTime createTime;
+
+    private LocalDateTime updateTime;
+
+    private String createBy;
+
+    private String updateBy;
+
+    private Integer deleted;
+
+    @Version
+    private Integer version;
 }

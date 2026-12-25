@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrCompStructureMapper">
+
+    <resultMap id="BaseResultMap" type="com.cloudflow.hr.domain.entity.HrCompStructure">
+        <id column="id" property="id"/>
+        <result column="tenant_id" property="tenantId"/>
+        <result column="structure_code" property="structureCode"/>
+        <result column="structure_name" property="structureName"/>
+        <result column="description" property="description"/>
+        <result column="component_config" property="componentConfig"
+                typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+        <result column="status" property="status"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="version" property="version"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, tenant_id, structure_code, structure_name, description, component_config,
+        status, create_time, update_time, version
+    </sql>
+
+    <select id="selectStructureList" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_comp_structure
+        WHERE tenant_id = #{tenantId}
+        <if test="status != null">
+            AND status = #{status}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND (structure_code LIKE CONCAT('%', #{keyword}, '%')
+                 OR structure_name LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        ORDER BY update_time DESC, id DESC
+    </select>
+
+</mapper>

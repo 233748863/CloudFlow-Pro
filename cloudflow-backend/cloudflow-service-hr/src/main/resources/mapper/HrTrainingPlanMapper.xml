@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrTrainingPlanMapper">
+
+    <select id="selectPlanPage" resultType="com.cloudflow.hr.domain.entity.HrTrainingPlan">
+        SELECT id, tenant_id, plan_no, plan_name, plan_type, `year`, `quarter`,
+               dept_id, owner_id, budget, status, description,
+               create_time, update_time, create_by, update_by, deleted, version
+        FROM hr_training_plan
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="status != null and status != ''">
+          AND status = #{status}
+        </if>
+        <if test="keyword != null and keyword != ''">
+          AND (plan_no LIKE CONCAT('%', #{keyword}, '%')
+               OR plan_name LIKE CONCAT('%', #{keyword}, '%')
+               OR description LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        ORDER BY id DESC
+    </select>
+
+</mapper>

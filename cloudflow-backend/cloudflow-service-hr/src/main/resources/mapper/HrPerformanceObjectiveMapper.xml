@@ -3,6 +3,31 @@
 PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.hr.mapper.HrPerformanceObjectiveMapper">
+
+    <resultMap id="PerformanceObjectiveMap" type="com.cloudflow.hr.domain.entity.HrPerformanceObjective">
+        <id column="id" property="id"/>
+        <result column="tenant_id" property="tenantId"/>
+        <result column="objective_no" property="objectiveNo"/>
+        <result column="cycle_name" property="cycleName"/>
+        <result column="cycle_start_date" property="cycleStartDate"/>
+        <result column="cycle_end_date" property="cycleEndDate"/>
+        <result column="objective_name" property="objectiveName"/>
+        <result column="owner_employee_id" property="ownerEmployeeId"/>
+        <result column="metric_config" property="metricConfig"
+                typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+        <result column="status" property="status"/>
+        <result column="plan_process_instance_id" property="planProcessInstanceId"/>
+        <result column="result_process_instance_id" property="resultProcessInstanceId"/>
+        <result column="create_by" property="createBy"/>
+        <result column="update_by" property="updateBy"/>
+        <result column="deleted" property="deleted"/>
+        <result column="version" property="version"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="cycle_id" property="cycleId"/>
+        <result column="kra_id" property="kraId"/>
+    </resultMap>
+
     <update id="updateMetricConfig">
         UPDATE hr_performance_objective
         SET metric_config = #{metricConfig,typeHandler=com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler},
@@ -11,4 +36,18 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
           AND id = #{id}
           AND deleted = 0
     </update>
+
+    <select id="selectByCycleOrderAsc" resultMap="PerformanceObjectiveMap">
+        SELECT id, tenant_id, objective_no, cycle_name, cycle_start_date, cycle_end_date,
+               objective_name, owner_employee_id, metric_config, status,
+               plan_process_instance_id, result_process_instance_id,
+               create_by, update_by, deleted, version, create_time, update_time,
+               cycle_id, kra_id
+        FROM hr_performance_objective
+        WHERE tenant_id = #{tenantId}
+          AND cycle_id = #{cycleId}
+          AND deleted = 0
+        ORDER BY id ASC
+    </select>
+
 </mapper>

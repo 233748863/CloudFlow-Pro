@@ -1,11 +1,5 @@
 package com.cloudflow.hr.domain.dto;
 
-import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableField;
-import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableName;
-import com.baomidou.mybatisplus.annotation.Version;
-import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -17,10 +11,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Data
-@TableName(value = "hr_attendance_rule", autoResultMap = true)
 public class HrAttendanceRulePayload {
 
-    @TableId(type = IdType.AUTO)
     private Long id;
 
     private Long tenantId;
@@ -30,15 +22,12 @@ public class HrAttendanceRulePayload {
     private Long shiftId;
     private Integer status;
     private LocalDateTime createTime;
-    @Version
     private Integer version;
     private LocalDateTime updateTime;
 
     @JsonIgnore
-    @TableField(value = "check_methods", typeHandler = JacksonTypeHandler.class)
     private JsonNode checkMethodsJson;
 
-    @TableField(typeHandler = JacksonTypeHandler.class)
     private JsonNode configJson;
 
     public List<String> getCheckMethods() {

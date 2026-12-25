@@ -74,12 +74,8 @@ public class HrSkillService {
     public PageResult<HrSkillViews.Definition> definitions(HrSkillRequests.Query query) {
         access.permission("hr:skill:list");
         access.validate(query);
-        Page<HrSkill> page = skills.selectPage(page(query), new LambdaQueryWrapper<HrSkill>()
-                .eq(HrSkill::getTenantId, tenantId()).eq(HrSkill::getDeleted, 0)
-                .eq(query.getSkillId() != null, HrSkill::getSkillId, query.getSkillId())
-                .eq(hasText(query.getStatus()), HrSkill::getStatus, query.getStatus())
-                .like(hasText(query.getKeyword()), HrSkill::getSkillName, query.getKeyword())
-                .orderByAsc(HrSkill::getSkillId));
+        Page<HrSkill> page = skills.selectDefinitionsPage(page(query), tenantId(),
+                query.getSkillId(), query.getStatus(), query.getKeyword());
         return result(page, page.getRecords().stream().map(this::definitionView).toList());
     }
 
@@ -118,10 +114,7 @@ public class HrSkillService {
     public PageResult<HrSkillViews.Position> positions(HrSkillRequests.Query query) {
         either("hr:skill:manage", "hr:skill:gap");
         access.validate(query);
-        Page<HrPosition> page = positions.selectPage(page(query), new LambdaQueryWrapper<HrPosition>()
-                .eq(HrPosition::getTenantId, tenantId()).eq(HrPosition::getStatus, 1)
-                .like(hasText(query.getKeyword()), HrPosition::getPositionName, query.getKeyword())
-                .orderByAsc(HrPosition::getId));
+        Page<HrPosition> page = positions.selectActivePageOrderAsc(page(query), tenantId(), query.getKeyword());
         return result(page, page.getRecords().stream().map(this::positionView).toList());
     }
 
@@ -161,10 +154,7 @@ public class HrSkillService {
     public PageResult<HrSkillViews.Course> courses(HrSkillRequests.Query query) {
         access.permission("hr:skill:manage");
         access.validate(query);
-        Page<HrTrainingCourse> page = courses.selectPage(page(query), new LambdaQueryWrapper<HrTrainingCourse>()
-                .eq(HrTrainingCourse::getTenantId, tenantId()).eq(HrTrainingCourse::getDeleted, 0)
-                .like(hasText(query.getKeyword()), HrTrainingCourse::getCourseName, query.getKeyword())
-                .orderByAsc(HrTrainingCourse::getId));
+        Page<HrTrainingCourse> page = courses.selectSkillCoursesPage(page(query), tenantId(), query.getKeyword());
         return result(page, page.getRecords().stream().map(this::courseView).toList());
     }
 
@@ -511,20 +501,16 @@ public class HrSkillService {
         List<Long> positionIds = employees.stream().map(HrEmployee::getPositionId).filter(Objects::nonNull).distinct().toList();
         Map<Long, HrPosition> positionRows = positionIds.isEmpty() ? Map.of() : indexed(positions.selectList(
                 new LambdaQueryWrapper<HrPosition>().eq(HrPosition::getTenantId, tenantId()).in(HrPosition::getId, positionIds)), HrPosition::getId);
-        List<HrPositionSkill> required = positionRows.isEmpty() ? List.of() : requirements.selectList(
-                new LambdaQueryWrapper<HrPositionSkill>().eq(HrPositionSkill::getTenantId, tenantId())
-                        .in(HrPositionSkill::getPositionId, positionRows.keySet())
-                        .orderByDesc(HrPositionSkill::getMandatoryFlag).orderByAsc(HrPositionSkill::getSkillId));
+        List<HrPositionSkill> required = positionRows.isEmpty() ? List.of()
+                : requirements.selectByPositionIds(tenantId(), positionRows.keySet());
         Map<Long, List<HrPositionSkill>> requiredByPosition = new LinkedHashMap<>();
         for (HrPositionSkill requirement : required) requiredByPosition.computeIfAbsent(requirement.getPositionId(), key -> new ArrayList<>()).add(requirement);
         List<Long> skillIds = required.stream().map(HrPositionSkill::getSkillId).distinct().toList();
         Map<Long, HrSkill> definitions = skillIds.isEmpty() ? Map.of() : indexed(skills.selectList(
                 new LambdaQueryWrapper<HrSkill>().eq(HrSkill::getTenantId, tenantId()).eq(HrSkill::getDeleted, 0)
                         .in(HrSkill::getSkillId, skillIds)), HrSkill::getSkillId);
-        List<HrEmployeeSkill> currentRows = skillIds.isEmpty() ? List.of() : assessments.selectList(
-                new LambdaQueryWrapper<HrEmployeeSkill>().eq(HrEmployeeSkill::getTenantId, tenantId())
-                        .in(HrEmployeeSkill::getEmployeeId, employeeIds).in(HrEmployeeSkill::getSkillId, skillIds)
-                        .eq(HrEmployeeSkill::getCurrentFlag, 1));
+        List<HrEmployeeSkill> currentRows = skillIds.isEmpty() ? List.of()
+                : assessments.selectCurrentByEmployeesAndSkills(tenantId(), employeeIds, skillIds);
         Map<EmployeeSkill, Integer> levels = effectiveLevels(currentRows);
         List<HrSkillMapper.RecommendationTarget> targets = new ArrayList<>();
         for (HrEmployee employee : employees) {
@@ -639,8 +625,7 @@ public class HrSkillService {
     }
 
     private List<HrPositionSkill> positionRequirements(Long positionId) {
-        return requirements.selectList(new LambdaQueryWrapper<HrPositionSkill>().eq(HrPositionSkill::getTenantId, tenantId())
-                .eq(HrPositionSkill::getPositionId, positionId).orderByDesc(HrPositionSkill::getMandatoryFlag).orderByAsc(HrPositionSkill::getSkillId));
+        return requirements.selectByPositionId(tenantId(), positionId);
     }
 
     private HrSkill skill(Long id, boolean active) {
@@ -670,14 +655,11 @@ public class HrSkillService {
     }
 
     private HrEmployeeSkill current(Long employeeId, Long skillId) {
-        return assessments.selectOne(new LambdaQueryWrapper<HrEmployeeSkill>().eq(HrEmployeeSkill::getTenantId, tenantId())
-                .eq(HrEmployeeSkill::getEmployeeId, employeeId).eq(HrEmployeeSkill::getSkillId, skillId).eq(HrEmployeeSkill::getCurrentFlag, 1));
+        return assessments.selectCurrentByEmployeeAndSkill(tenantId(), employeeId, skillId);
     }
 
     private List<HrEmployeeSkill> sourceAssessments(String type, Long businessId) {
-        return assessments.selectList(new LambdaQueryWrapper<HrEmployeeSkill>().eq(HrEmployeeSkill::getTenantId, tenantId())
-                .eq(HrEmployeeSkill::getEvidenceType, type).eq(HrEmployeeSkill::getEvidenceBizId, String.valueOf(businessId))
-                .orderByAsc(HrEmployeeSkill::getEmployeeSkillId));
+        return assessments.selectByEvidenceSource(tenantId(), type, String.valueOf(businessId));
     }
 
     private HrSkillMapper.EmployeeScope employeeScope(boolean mine) {

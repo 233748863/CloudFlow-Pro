@@ -4,7 +4,7 @@ import com.cloudflow.common.core.domain.R;
 import com.cloudflow.hr.client.AuthServiceClient;
 import com.cloudflow.hr.client.dto.DeptCreateDTO;
 import com.cloudflow.hr.client.dto.PostCreateDTO;
-import com.fasterxml.jackson.databind.JsonNode;
+import com.cloudflow.hr.client.dto.UserCreateDTO;
 import com.cloudflow.hr.client.dto.UserUpdateDTO;
 import com.cloudflow.hr.client.vo.DeptTreeVO;
 import com.cloudflow.hr.client.vo.DeptVO;
@@ -70,9 +70,15 @@ public class AuthServiceFallback implements AuthServiceClient {
     // ==================== 用户管理接口降级 ====================
     
     @Override
-    public R<Long> createUser(JsonNode dto) {
+    public R<Long> createUser(UserCreateDTO dto) {
         log.error("Auth服务调用失败：创建用户失败");
         return R.fail("Auth服务暂时不可用，无法创建用户账号，请稍后重试");
+    }
+
+    @Override
+    public R<Long> provisionUserFromHr(UserCreateDTO dto) {
+        log.error("Auth服务调用失败：HR入职开通系统账号失败，用户名={}", dto == null ? null : dto.getUserName());
+        return R.fail("Auth服务暂时不可用，无法为入职员工开通账号，请稍后重试");
     }
     
     @Override

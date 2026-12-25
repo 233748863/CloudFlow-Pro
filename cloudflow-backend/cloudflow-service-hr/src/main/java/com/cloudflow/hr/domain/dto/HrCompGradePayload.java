@@ -1,10 +1,5 @@
 package com.cloudflow.hr.domain.dto;
 
-import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableField;
-import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableName;
-import com.baomidou.mybatisplus.annotation.Version;
 import com.cloudflow.common.encrypt.annotation.EncryptField;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Data;
@@ -13,10 +8,8 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Data
-@TableName("hr_comp_grade")
 public class HrCompGradePayload {
 
-    @TableId(type = IdType.AUTO)
     private Long id;
 
     private Long tenantId;
@@ -26,31 +19,24 @@ public class HrCompGradePayload {
 
     @JsonIgnore
     @EncryptField
-    @TableField("min_salary")
     private String minSalaryText;
 
-    @TableField(exist = false)
     private BigDecimal minSalary;
 
     @JsonIgnore
     @EncryptField
-    @TableField("mid_salary")
     private String midSalaryText;
 
-    @TableField(exist = false)
     private BigDecimal midSalary;
 
     @JsonIgnore
     @EncryptField
-    @TableField("max_salary")
     private String maxSalaryText;
 
-    @TableField(exist = false)
     private BigDecimal maxSalary;
     private String currency;
     private Integer status;
     private LocalDateTime createTime;
-    @Version
     private Integer version;
     private LocalDateTime updateTime;
 

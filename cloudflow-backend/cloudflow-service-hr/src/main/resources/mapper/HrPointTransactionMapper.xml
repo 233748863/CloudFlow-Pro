@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrPointTransactionMapper">
+
+    <sql id="Base_Column_List">
+        id, tenant_id, account_id, employee_id, txn_no, direction,
+        source_type, source_id, points, balance_after, effective_date, expire_date,
+        remark, create_time, update_time, create_by, update_by, deleted
+    </sql>
+
+    <select id="selectTransactionPage" resultType="com.cloudflow.hr.domain.entity.HrPointTransaction">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_point_transaction
+        WHERE tenant_id = #{tenantId} AND deleted = 0
+        <if test="accountId != null">
+            AND account_id = #{accountId}
+        </if>
+        <if test="direction != null and direction != ''">
+            AND direction = #{direction}
+        </if>
+        <if test="sourceType != null and sourceType != ''">
+            AND source_type = #{sourceType}
+        </if>
+        <if test="occurredFrom != null">
+            AND create_time &gt;= #{occurredFrom}
+        </if>
+        <if test="occurredTo != null">
+            AND create_time &lt;= #{occurredTo}
+        </if>
+        ORDER BY create_time DESC, id DESC
+    </select>
+
+    <select id="selectExistingIdBySource" resultType="java.lang.Long">
+        SELECT id
+        FROM hr_point_transaction
+        WHERE tenant_id = #{tenantId}
+          AND source_type = #{sourceType}
+          AND source_id = #{sourceId}
+          AND direction = #{direction}
+          AND deleted = 0
+        ORDER BY id ASC
+        LIMIT 1
+    </select>
+
+</mapper>

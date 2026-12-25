@@ -1,10 +1,5 @@
 package com.cloudflow.hr.domain.dto;
 
-import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableField;
-import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableName;
-import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
 import com.cloudflow.common.encrypt.annotation.EncryptField;
 import lombok.Data;
 
@@ -14,10 +9,8 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 @Data
-@TableName(value = "hr_work_injury_treatment", autoResultMap = true)
 public class HrWorkInjuryTreatmentPayload {
 
-    @TableId(type = IdType.AUTO)
     private Long id;
 
     private Long tenantId;
@@ -34,7 +27,6 @@ public class HrWorkInjuryTreatmentPayload {
 
     private String treatmentSummary;
 
-    @TableField(typeHandler = JacksonTypeHandler.class)
     private List<Long> receipts;
 
     private LocalDateTime createTime;

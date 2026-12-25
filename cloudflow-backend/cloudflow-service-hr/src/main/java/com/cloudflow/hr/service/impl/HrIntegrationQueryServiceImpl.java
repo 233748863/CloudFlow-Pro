@@ -1,12 +1,12 @@
 package com.cloudflow.hr.service.impl;
 
+import com.cloudflow.common.core.context.UserContext;
+import com.cloudflow.common.tenant.TenantContext;
+import com.cloudflow.hr.domain.vo.HrApprovalJobLevelVO;
 import com.cloudflow.hr.domain.vo.HrDeptSummaryVO;
 import com.cloudflow.hr.domain.vo.HrEmployeeSummaryVO;
 import com.cloudflow.hr.mapper.HrDirectoryMapper;
 import com.cloudflow.hr.service.IHrIntegrationQueryService;
-import com.cloudflow.common.audit.annotation.Audit;
-import com.cloudflow.common.core.context.UserContext;
-import com.cloudflow.common.tenant.TenantContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -17,10 +17,6 @@ import java.util.Optional;
 
 /**
  * 对其它微服务暴露员工 / 部门的轻量查询。
- *
- * <p>使用轻量 Mapper 直接读 sys_dept / hr_employee，
- * 避开通用领域写服务上的高敏列脱敏与 SaToken 校验，
- * 既能提高聚合查询效率，也限定了对外开放的字段集合。
  */
 @Service
 @RequiredArgsConstructor
@@ -29,8 +25,8 @@ public class HrIntegrationQueryServiceImpl implements IHrIntegrationQueryService
     private final HrDirectoryMapper directoryMapper;
 
     @Override
-    public List<java.util.Map<String, Object>> listApprovalJobLevels(Collection<Long> userIds) {
-        Long tenantId = com.cloudflow.common.tenant.TenantContext.getTenantId();
+    public List<HrApprovalJobLevelVO> listApprovalJobLevels(Collection<Long> userIds) {
+        Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
             throw new IllegalStateException("职级查询缺少租户上下文");
         }
@@ -82,8 +78,12 @@ public class HrIntegrationQueryServiceImpl implements IHrIntegrationQueryService
 
     private long tenantId() {
         Long tenantId = TenantContext.getTenantId();
-        if (tenantId == null) tenantId = UserContext.getTenantId();
-        if (tenantId == null || tenantId <= 0) throw new IllegalStateException("员工及部门查询缺少租户上下文");
+        if (tenantId == null) {
+            tenantId = UserContext.getTenantId();
+        }
+        if (tenantId == null || tenantId <= 0) {
+            throw new IllegalStateException("员工及部门查询缺少租户上下文");
+        }
         return tenantId;
     }
 

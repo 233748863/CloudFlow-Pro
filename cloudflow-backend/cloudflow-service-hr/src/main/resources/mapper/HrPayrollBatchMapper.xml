@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrPayrollBatchMapper">
+
+    <sql id="Base_Column_List">
+        batch_id, tenant_id, batch_no, payroll_period_id, posting_date, filter_dept_ids,
+        filter_position_ids, filter_job_level_ids, filter_employee_type, filter_employee_ids, employee_count, validate_attendance_flag,
+        deduct_unverified_flag, status, slip_created_flag, slip_submitted_flag, total_gross, total_deduction,
+        total_tax, total_net, error_message, instance_id, calc_start_time, calc_end_time,
+        deleted, version, create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectScopedById" resultType="com.cloudflow.hr.domain.entity.HrPayrollBatch">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_payroll_batch
+        WHERE tenant_id = #{tenantId} AND batch_id = #{id} AND deleted = 0
+    </select>
+
+    <select id="countCalculatingByPeriod" resultType="long">
+        SELECT COUNT(*)
+        FROM hr_payroll_batch
+        WHERE tenant_id = #{tenantId}
+          AND payroll_period_id = #{payrollPeriodId}
+          AND status = 'CALCULATING'
+          AND deleted = 0
+    </select>
+
+    <select id="countActiveByPeriod" resultType="long">
+        SELECT COUNT(*)
+        FROM hr_payroll_batch
+        WHERE tenant_id = #{tenantId}
+          AND payroll_period_id = #{payrollPeriodId}
+          AND status &lt;&gt; 'CANCELLED'
+          AND deleted = 0
+    </select>
+
+    <select id="countUnfinishedByPeriod" resultType="long">
+        SELECT COUNT(*)
+        FROM hr_payroll_batch
+        WHERE tenant_id = #{tenantId}
+          AND payroll_period_id = #{payrollPeriodId}
+          AND deleted = 0
+          AND status NOT IN ('PAID', 'CANCELLED')
+    </select>
+
+</mapper>

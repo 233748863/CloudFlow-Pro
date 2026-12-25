@@ -39,9 +39,8 @@ public class HrHEventService {
     }
 
     public boolean mark(ApprovalResultDTO result, String effect) {
-        if (markers.selectCount(new LambdaQueryWrapper<WfCallbackSideEffect>().eq(WfCallbackSideEffect::getTenantId, tenantId())
-                .eq(WfCallbackSideEffect::getBusinessType, result.getBusinessType()).eq(WfCallbackSideEffect::getBusinessId, result.getBusinessId())
-                .eq(WfCallbackSideEffect::getProcessInstanceId, result.getProcessInstanceId()).eq(WfCallbackSideEffect::getEffectKey, effect)) > 0) return false;
+        if (markers.countByEffectKey(tenantId(), result.getBusinessType(), result.getBusinessId(),
+                result.getProcessInstanceId(), effect) > 0) return false;
         WfCallbackSideEffect marker = new WfCallbackSideEffect();
         marker.setTenantId(tenantId()); marker.setBusinessType(result.getBusinessType()); marker.setBusinessId(result.getBusinessId());
         marker.setProcessInstanceId(result.getProcessInstanceId()); marker.setEffectKey(effect); marker.setCreateTime(HrHSupport.now());

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrDisputeArbitrationMapper">
+
+    <resultMap id="ArbitrationResultMap" type="com.cloudflow.hr.domain.entity.HrDisputeArbitration">
+        <id column="id" property="id"/>
+        <result column="tenant_id" property="tenantId"/>
+        <result column="dispute_id" property="disputeId"/>
+        <result column="arbitration_committee" property="arbitrationCommittee"/>
+        <result column="case_no" property="caseNo"/>
+        <result column="accepted_at" property="acceptedAt"/>
+        <result column="hearing_dates" property="hearingDates"
+                typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+        <result column="award_no" property="awardNo"/>
+        <result column="award_result" property="awardResult"/>
+        <result column="award_amount" property="awardAmount"/>
+        <result column="effective_date" property="effectiveDate"/>
+        <result column="award_doc_url" property="awardDocUrl"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="create_by" property="createBy"/>
+        <result column="update_by" property="updateBy"/>
+        <result column="deleted" property="deleted"/>
+    </resultMap>
+
+    <select id="selectByDispute" resultMap="ArbitrationResultMap">
+        SELECT id, tenant_id, dispute_id, arbitration_committee, case_no, accepted_at,
+               hearing_dates, award_no, award_result, award_amount, effective_date, award_doc_url,
+               create_time, update_time, create_by, update_by, deleted
+        FROM hr_dispute_arbitration
+        WHERE tenant_id = #{tenantId}
+          AND dispute_id = #{disputeId}
+          AND deleted = 0
+        ORDER BY create_time DESC, id DESC
+    </select>
+
+</mapper>

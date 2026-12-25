@@ -8,7 +8,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
- * HR 员工详情 VO（剔除 deleted/tenantId 内部字段；phone/email 由 HrTypedCrudService.maskRow 按权限掩码）。
+ * HR 员工详情 VO（剔除 deleted/tenantId 内部字段；phone/email 由 HrDomainGuardService 按权限掩码）。
  */
 @Data
 @Schema(name = "HrEmployeeVO", description = "HR 员工详情 VO")

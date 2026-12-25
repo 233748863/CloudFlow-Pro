@@ -1,9 +1,53 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.hr.mapper.HrOfferMapper">
-    <select id="lockOffer" resultMap="mybatis-plus_HrOffer">
-        SELECT * FROM hr_offer WHERE tenant_id = #{tenantId} AND id = #{offerId} AND deleted = 0 FOR UPDATE
+
+    <resultMap id="OfferResultMap" type="com.cloudflow.hr.domain.entity.HrOffer" autoMapping="true">
+        <id property="id" column="id"/>
+        <result property="salaryText" column="salary"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, tenant_id, offer_no, candidate_id, position_id, salary,
+        expected_arrival_date, expire_date, offer_content, status, process_instance_id,
+        create_by, update_by, deleted, version, create_time, update_time
+    </sql>
+
+    <select id="lockOffer" resultMap="OfferResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_offer
+        WHERE tenant_id = #{tenantId} AND id = #{offerId} AND deleted = 0
+        FOR UPDATE
     </select>
+
+    <select id="selectListByCondition" resultMap="OfferResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_offer
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="query != null">
+            <if test="query.candidateId != null">
+                AND candidate_id = #{query.candidateId}
+            </if>
+            <if test="query.positionId != null">
+                AND position_id = #{query.positionId}
+            </if>
+            <if test="query.status != null and query.status != ''">
+                AND status = #{query.status}
+            </if>
+            <if test="query.keyword != null and query.keyword != ''">
+                AND offer_no LIKE CONCAT('%', #{query.keyword}, '%')
+            </if>
+        </if>
+        ORDER BY id DESC
+    </select>
+
+    <select id="selectScopedById" resultMap="OfferResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_offer
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+    </select>
+
     <select id="decisionMatches" resultType="int" flushCache="true" useCache="false">
         SELECT COUNT(*) FROM hr_offer offer
         JOIN wf_process_instance instance ON instance.tenant_id = offer.tenant_id

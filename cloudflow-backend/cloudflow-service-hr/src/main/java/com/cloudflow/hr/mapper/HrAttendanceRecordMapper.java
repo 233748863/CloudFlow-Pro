@@ -32,4 +32,13 @@ public interface HrAttendanceRecordMapper extends BaseMapper<HrAttendanceRecord>
      */
     Map<String, Object> selectRowAsMap(@Param("id") Long id, @Param("tenantId") Long tenantId);
 
+    java.util.List<HrAttendanceRecord> selectByEmployeeOrderDesc(@Param("tenantId") Long tenantId,
+                                                                 @Param("employeeId") Long employeeId);
+
+    HrAttendanceRecord selectByEmployeeAndDate(@Param("tenantId") Long tenantId,
+                                               @Param("employeeId") Long employeeId,
+                                               @Param("attendanceDate") java.time.LocalDate attendanceDate);
+
+    long countByShiftId(@Param("tenantId") Long tenantId, @Param("shiftId") Long shiftId);
+
 }

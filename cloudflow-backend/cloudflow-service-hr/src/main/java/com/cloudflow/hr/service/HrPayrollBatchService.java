@@ -4,6 +4,11 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.hr.domain.dto.HrPayrollBatchCreateRequest;
 import com.cloudflow.hr.domain.entity.*;
+import com.cloudflow.hr.domain.vo.compensation.HrPaidSalaryOptionVO;
+import com.cloudflow.hr.domain.vo.compensation.HrPayrollBatchDetailVO;
+import com.cloudflow.hr.domain.vo.compensation.HrPayrollBatchEmployeeVO;
+import com.cloudflow.hr.domain.vo.compensation.HrPayrollBatchVO;
+import com.cloudflow.hr.domain.vo.compensation.HrSalarySlipVO;
 import com.cloudflow.hr.exception.HrBusinessException;
 import com.cloudflow.hr.mapper.*;
 import lombok.RequiredArgsConstructor;
@@ -271,11 +276,8 @@ public class HrPayrollBatchService {
     public List<Map<String, String>> paidSalaryOptions(Long employeeId, Long periodId) {
         support.assertEmployeeScope(employeeId);
         HrPayrollPeriod period = configuration.period(periodId);
-        List<HrSalarySlip> paid = slipMapper.selectList(new LambdaQueryWrapper<HrSalarySlip>()
-                .select(HrSalarySlip::getId, HrSalarySlip::getBatchId, HrSalarySlip::getPeriodMonth, HrSalarySlip::getComponents)
-                .eq(HrSalarySlip::getTenantId, tenantId()).eq(HrSalarySlip::getEmployeeId, employeeId)
-                .eq(HrSalarySlip::getDeleted, 0).eq(HrSalarySlip::getStatus, "PAID")
-                .eq(HrSalarySlip::getPeriodMonth, YearMonth.from(period.getEndDate()).toString()).orderByDesc(HrSalarySlip::getId));
+        List<HrSalarySlip> paid = slipMapper.selectPaidByEmployeeAndMonth(
+                tenantId(), employeeId, YearMonth.from(period.getEndDate()).toString());
         List<Long> batchIds = paid.stream().map(HrSalarySlip::getBatchId).filter(Objects::nonNull).distinct().toList();
         Map<Long, HrPayrollBatch> paidBatches = new HashMap<>();
         if (!batchIds.isEmpty()) {
@@ -381,8 +383,121 @@ public class HrPayrollBatchService {
 
     private void refreshPeriod(Long id) {
         HrPayrollPeriod period = configuration.period(id);
-        long calculating = batchMapper.selectCount(new LambdaQueryWrapper<HrPayrollBatch>().eq(HrPayrollBatch::getTenantId, tenantId())
-                .eq(HrPayrollBatch::getPayrollPeriodId, id).eq(HrPayrollBatch::getStatus, "CALCULATING").eq(HrPayrollBatch::getDeleted, 0));
+        long calculating = batchMapper.countCalculatingByPeriod(tenantId(), id);
         period.setStatus(calculating > 0 ? "CALCULATING" : "OPEN"); periodMapper.updateById(period);
+    }
+
+    public List<HrPayrollBatchVO> listVOs() {
+        return list().stream().map(this::toBatchVO).toList();
+    }
+
+    public HrPayrollBatchDetailVO detailVO(Long id) {
+        BatchAccess access = loadAccess(id);
+        HrPayrollBatch batch = access.batch();
+        List<HrPayrollBatchEmployee> employees = access.employees();
+        HrPayrollBatchDetailVO vo = new HrPayrollBatchDetailVO();
+        vo.setBatch(toBatchVO(batch));
+        vo.setEmployees(employees.stream().map(this::toBatchEmployeeVO).toList());
+        vo.setProcessed(employees.stream().filter(row -> !"PENDING".equals(row.getCalcStatus())).count());
+        support.audit("PAYROLL_BATCH", id, "READ_DETAIL", Map.of());
+        return vo;
+    }
+
+    public List<HrPayrollBatchEmployeeVO> previewVOs(HrPayrollBatchCreateRequest request) {
+        return preview(request).stream().map(this::toBatchEmployeeVO).toList();
+    }
+
+    public HrSalarySlipVO previewSalaryVO(Long employeeId, Long periodId, boolean deductUnverified) {
+        return toSlipVO(previewSalary(employeeId, periodId, deductUnverified));
+    }
+
+    public List<HrPaidSalaryOptionVO> paidSalaryOptionVOs(Long employeeId, Long periodId) {
+        return paidSalaryOptions(employeeId, periodId).stream()
+                .map(row -> new HrPaidSalaryOptionVO(row.get("salarySlipId"), row.get("periodMonth")))
+                .toList();
+    }
+
+    public HrSalarySlipVO salarySlipVO(Long id) {
+        return toSlipVO(salarySlip(id));
+    }
+
+    private HrPayrollBatchVO toBatchVO(HrPayrollBatch entity) {
+        HrPayrollBatchVO vo = new HrPayrollBatchVO();
+        vo.setBatchId(entity.getBatchId());
+        vo.setBatchNo(entity.getBatchNo());
+        vo.setPayrollPeriodId(entity.getPayrollPeriodId());
+        vo.setPostingDate(entity.getPostingDate());
+        vo.setFilterDeptIds(entity.getFilterDeptIds());
+        vo.setFilterPositionIds(entity.getFilterPositionIds());
+        vo.setFilterJobLevelIds(entity.getFilterJobLevelIds());
+        vo.setFilterEmployeeType(entity.getFilterEmployeeType());
+        vo.setFilterEmployeeIds(entity.getFilterEmployeeIds());
+        vo.setEmployeeCount(entity.getEmployeeCount());
+        vo.setValidateAttendanceFlag(entity.getValidateAttendanceFlag());
+        vo.setDeductUnverifiedFlag(entity.getDeductUnverifiedFlag());
+        vo.setStatus(entity.getStatus());
+        vo.setSlipCreatedFlag(entity.getSlipCreatedFlag());
+        vo.setSlipSubmittedFlag(entity.getSlipSubmittedFlag());
+        vo.setTotalGross(entity.getTotalGross());
+        vo.setTotalDeduction(entity.getTotalDeduction());
+        vo.setTotalTax(entity.getTotalTax());
+        vo.setTotalNet(entity.getTotalNet());
+        vo.setErrorMessage(entity.getErrorMessage());
+        vo.setInstanceId(entity.getInstanceId());
+        vo.setCalcStartTime(entity.getCalcStartTime());
+        vo.setCalcEndTime(entity.getCalcEndTime());
+        vo.setCreateBy(entity.getCreateBy());
+        vo.setCreateTime(entity.getCreateTime());
+        vo.setUpdateBy(entity.getUpdateBy());
+        vo.setUpdateTime(entity.getUpdateTime());
+        return vo;
+    }
+
+    private HrPayrollBatchEmployeeVO toBatchEmployeeVO(HrPayrollBatchEmployee entity) {
+        HrPayrollBatchEmployeeVO vo = new HrPayrollBatchEmployeeVO();
+        vo.setBatchEmployeeId(entity.getBatchEmployeeId());
+        vo.setBatchId(entity.getBatchId());
+        vo.setEmployeeId(entity.getEmployeeId());
+        vo.setEmployeeName(entity.getEmployeeName());
+        vo.setSalarySlipId(entity.getSalarySlipId());
+        vo.setCalcStatus(entity.getCalcStatus());
+        vo.setErrorMessage(entity.getErrorMessage());
+        vo.setGrossTotal(entity.getGrossTotal());
+        vo.setNetTotal(entity.getNetTotal());
+        vo.setCreateBy(entity.getCreateBy());
+        vo.setCreateTime(entity.getCreateTime());
+        vo.setUpdateBy(entity.getUpdateBy());
+        vo.setUpdateTime(entity.getUpdateTime());
+        return vo;
+    }
+
+    public HrSalarySlipVO toSlipVO(HrSalarySlip entity) {
+        HrSalarySlipVO vo = new HrSalarySlipVO();
+        vo.setId(entity.getId());
+        vo.setEmployeeId(entity.getEmployeeId());
+        vo.setBatchId(entity.getBatchId());
+        vo.setPeriodMonth(entity.getPeriodMonth());
+        vo.setGrossTotal(entity.getGrossTotal());
+        vo.setDeductionTotal(entity.getDeductionTotal());
+        vo.setNetTotal(entity.getNetTotal());
+        vo.setTaxAmount(entity.getTaxAmount());
+        vo.setBenefitAmount(entity.getBenefitAmount());
+        vo.setCumulativeTaxableIncome(entity.getCumulativeTaxableIncome());
+        vo.setCumulativeDeduction(entity.getCumulativeDeduction());
+        vo.setCumulativeTaxPayable(entity.getCumulativeTaxPayable());
+        vo.setCumulativeTaxPaid(entity.getCumulativeTaxPaid());
+        vo.setCurrentTax(entity.getCurrentTax());
+        vo.setComponents(entity.getComponents());
+        vo.setPayDate(entity.getPayDate());
+        vo.setStatus(entity.getStatus());
+        vo.setEmployeeConfirmed(entity.getEmployeeConfirmed());
+        vo.setConfirmedTime(entity.getConfirmedTime());
+        vo.setDigestSha256(entity.getDigestSha256());
+        vo.setReservedSettlementId(entity.getReservedSettlementId());
+        vo.setCreateBy(entity.getCreateBy());
+        vo.setCreateTime(entity.getCreateTime());
+        vo.setUpdateBy(entity.getUpdateBy());
+        vo.setUpdateTime(entity.getUpdateTime());
+        return vo;
     }
 }

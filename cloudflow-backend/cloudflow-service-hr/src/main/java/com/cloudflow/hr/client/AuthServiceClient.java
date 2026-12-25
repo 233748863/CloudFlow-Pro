@@ -3,7 +3,7 @@ package com.cloudflow.hr.client;
 import com.cloudflow.common.core.domain.R;
 import com.cloudflow.hr.client.dto.DeptCreateDTO;
 import com.cloudflow.hr.client.dto.PostCreateDTO;
-import com.fasterxml.jackson.databind.JsonNode;
+import com.cloudflow.hr.client.dto.UserCreateDTO;
 import com.cloudflow.hr.client.dto.UserUpdateDTO;
 import com.cloudflow.hr.client.fallback.AuthServiceFallbackFactory;
 import com.cloudflow.hr.client.vo.DeptTreeVO;
@@ -97,7 +97,16 @@ public interface AuthServiceClient {
      * @return 用户ID
      */
     @PostMapping("/user")
-    R<Long> createUser(@RequestBody JsonNode dto);
+    R<Long> createUser(@RequestBody UserCreateDTO dto);
+
+    /**
+     * HR 唯一入职管道幂等开通系统登录账号
+     *
+     * @param dto 用户创建DTO
+     * @return 用户ID
+     */
+    @PostMapping("/users/provision-from-hr")
+    R<Long> provisionUserFromHr(@RequestBody UserCreateDTO dto);
 
     @GetMapping("/user/{id}")
     R<UserVO> getUserById(@PathVariable("id") Long id);

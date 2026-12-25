@@ -28,6 +28,18 @@
         UPDATE hr_recruitment_requisition SET hired_count = COALESCE(hired_count, 0) + 1
         WHERE tenant_id = #{tenantId} AND id = #{requisitionId} AND deleted = 0
     </update>
+    <update id="revertPaidBonusForSettlement">
+        UPDATE hr_employee_referral
+        SET bonus_status = 'APPROVED',
+            bonus_pay_date = NULL,
+            update_by = #{updateBy},
+            update_time = #{updateTime},
+            version = version + 1
+        WHERE tenant_id = #{tenantId}
+          AND referral_id = #{referralId}
+          AND version = #{expectedVersion}
+          AND bonus_status = 'PAID'
+    </update>
     <select id="lockReferral" resultMap="mybatis-plus_HrEmployeeReferral">
         SELECT * FROM hr_employee_referral WHERE tenant_id = #{tenantId} AND referral_id = #{referralId} FOR UPDATE
     </select>

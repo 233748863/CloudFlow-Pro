@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrScheduleAssignmentMapper">
+
+    <sql id="Base_Column_List">
+        id, tenant_id, target_type, target_id, target_name, rule_id,
+        shift_id, schedule_date, effective_start, effective_end, status, source_shift_request_id,
+        version, create_time, update_time
+    </sql>
+
+    <select id="selectScopedById" resultType="com.cloudflow.hr.domain.entity.HrScheduleAssignment">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_schedule_assignment
+        WHERE tenant_id = #{tenantId} AND id = #{id}
+    </select>
+
+</mapper>

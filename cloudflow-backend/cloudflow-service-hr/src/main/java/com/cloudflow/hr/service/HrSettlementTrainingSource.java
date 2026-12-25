@@ -108,10 +108,8 @@ public class HrSettlementTrainingSource {
     }
 
     private ArrayNode collections(HrTrainingRecovery row, BigDecimal collected) {
-        List<HrFinalSettlementItem> posted = items.selectList(new LambdaQueryWrapper<HrFinalSettlementItem>()
-                .eq(HrFinalSettlementItem::getTenantId, HrRuleSupport.tenantId()).eq(HrFinalSettlementItem::getSourceBizType, SOURCE)
-                .eq(HrFinalSettlementItem::getSourceBizId, row.getRecoveryId().toString()).eq(HrFinalSettlementItem::getSourcePostedFlag, 1)
-                .orderByAsc(HrFinalSettlementItem::getItemId));
+        List<HrFinalSettlementItem> posted = items.selectPostedBySource(
+                HrRuleSupport.tenantId(), SOURCE, row.getRecoveryId().toString());
         Map<Long, HrFinalSettlementItem> bySettlement = new LinkedHashMap<>();
         Map<Long, HrFinalSettlement> parents = new LinkedHashMap<>();
         for (HrFinalSettlementItem item : posted) {

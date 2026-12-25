@@ -1,0 +1,200 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrSalarySlipMapper">
+
+    <resultMap id="SalarySlipMap" type="com.cloudflow.hr.domain.entity.HrSalarySlip">
+        <id column="id" property="id"/>
+        <result column="tenant_id" property="tenantId"/>
+        <result column="employee_id" property="employeeId"/>
+        <result column="batch_id" property="batchId"/>
+        <result column="reserved_settlement_id" property="reservedSettlementId"/>
+        <result column="period_month" property="periodMonth"/>
+        <result column="gross_total" property="grossTotal"/>
+        <result column="deduction_total" property="deductionTotal"/>
+        <result column="net_total" property="netTotal"/>
+        <result column="tax_amount" property="taxAmount"/>
+        <result column="benefit_amount" property="benefitAmount"/>
+        <result column="cumulative_taxable_income" property="cumulativeTaxableIncome"/>
+        <result column="cumulative_deduction" property="cumulativeDeduction"/>
+        <result column="cumulative_tax_payable" property="cumulativeTaxPayable"/>
+        <result column="cumulative_tax_paid" property="cumulativeTaxPaid"/>
+        <result column="current_tax" property="currentTax"/>
+        <result column="components" property="components" typeHandler="com.cloudflow.hr.config.HrSalaryJsonTypeHandler"/>
+        <result column="pay_date" property="payDate"/>
+        <result column="status" property="status"/>
+        <result column="employee_confirmed" property="employeeConfirmed"/>
+        <result column="confirmed_time" property="confirmedTime"/>
+        <result column="digest_sha256" property="digestSha256"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="create_by" property="createBy"/>
+        <result column="update_by" property="updateBy"/>
+        <result column="deleted" property="deleted"/>
+        <result column="version" property="version"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, tenant_id, employee_id, batch_id, reserved_settlement_id, period_month,
+        gross_total, deduction_total, net_total, tax_amount, benefit_amount, cumulative_taxable_income,
+        cumulative_deduction, cumulative_tax_payable, cumulative_tax_paid, current_tax, components, pay_date,
+        status, employee_confirmed, confirmed_time, digest_sha256, create_time, update_time,
+        create_by, update_by, deleted, version
+    </sql>
+
+    <select id="selectScopedById" resultMap="SalarySlipMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_salary_slip
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+    </select>
+
+    <update id="restoreSettlementSalary">
+        UPDATE hr_salary_slip
+        SET status = #{originalState},
+            reserved_settlement_id = NULL,
+            update_by = #{updateBy},
+            update_time = #{updateTime},
+            version = version + 1
+        WHERE tenant_id = #{tenantId}
+          AND id = #{id}
+          AND employee_id = #{employeeId}
+          AND version = #{expectedVersion}
+          AND status = 'PAID'
+          AND reserved_settlement_id = #{originalSettlementId}
+    </update>
+
+    <select id="selectRecentPaidSlips" resultMap="SalarySlipMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_salary_slip
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND deleted = 0
+          AND status IN ('SUBMITTED', 'PAID', 'RELEASED', 'ARCHIVED', 'CONFIRMED')
+        ORDER BY period_month DESC, id DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectMySlipPage" resultMap="SalarySlipMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_salary_slip
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND deleted = 0
+          AND status IN ('SUBMITTED', 'PAID', 'CONFIRMED')
+        <if test="periodMonth != null and periodMonth != ''">
+          AND period_month = #{periodMonth}
+        </if>
+        <if test="status != null and status != ''">
+          AND status = #{status}
+        </if>
+        ORDER BY period_month DESC, id DESC
+    </select>
+
+    <select id="selectMyPublishedSlips" resultMap="SalarySlipMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_salary_slip
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND deleted = 0
+          AND status IN ('SUBMITTED', 'PAID', 'CONFIRMED')
+        ORDER BY period_month DESC, id DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="countByEmployeeAndMonth" resultType="long">
+        SELECT COUNT(*)
+        FROM hr_salary_slip
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND period_month = #{periodMonth}
+          AND deleted = 0
+    </select>
+
+    <select id="selectActiveByBatchAndEmployee" resultMap="SalarySlipMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_salary_slip
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND batch_id = #{batchId}
+          AND deleted = 0
+        ORDER BY id DESC
+    </select>
+
+    <update id="confirmSlip">
+        UPDATE hr_salary_slip
+        SET employee_confirmed = 1,
+            confirmed_time = #{confirmedTime},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND id = #{id}
+          AND deleted = 0
+    </update>
+
+    <update id="updateDigest">
+        UPDATE hr_salary_slip
+        SET digest_sha256 = #{digestSha256},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND id = #{id}
+          AND deleted = 0
+    </update>
+
+    <select id="selectNonCancelledByEmployee" resultMap="SalarySlipMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_salary_slip
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND deleted = 0
+          AND status &lt;&gt; 'CANCELLED'
+    </select>
+
+    <select id="selectPaidByEmployeeAndMonth" resultMap="SalarySlipMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_salary_slip
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND deleted = 0
+          AND status = 'PAID'
+          AND period_month = #{periodMonth}
+        ORDER BY id DESC
+    </select>
+
+    <select id="selectStandaloneNonCancelledInRange" resultMap="SalarySlipMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_salary_slip
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND batch_id IS NULL
+          AND status &lt;&gt; 'CANCELLED'
+          AND period_month BETWEEN #{startMonth} AND #{endMonth}
+    </select>
+
+    <select id="selectStandaloneUnfinishedInRange" resultMap="SalarySlipMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_salary_slip
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND batch_id IS NULL
+          AND status NOT IN ('PAID', 'CANCELLED')
+          AND period_month BETWEEN #{startMonth} AND #{endMonth}
+    </select>
+
+    <select id="selectNonCancelledOrderPeriodAsc" resultMap="SalarySlipMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_salary_slip
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND deleted = 0
+          AND status &lt;&gt; 'CANCELLED'
+        ORDER BY period_month ASC, id ASC
+    </select>
+
+    <select id="selectAllActiveByEmployeeOrderIdAsc" resultMap="SalarySlipMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_salary_slip
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND deleted = 0
+        ORDER BY id ASC
+    </select>
+
+</mapper>

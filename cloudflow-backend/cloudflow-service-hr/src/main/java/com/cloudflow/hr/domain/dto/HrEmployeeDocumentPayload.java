@@ -1,10 +1,5 @@
 package com.cloudflow.hr.domain.dto;
 
-import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableField;
-import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableName;
-import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
 import com.cloudflow.common.encrypt.annotation.EncryptField;
 import lombok.Data;
 
@@ -13,10 +8,8 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 @Data
-@TableName(value = "hr_employee_document", autoResultMap = true)
 public class HrEmployeeDocumentPayload {
 
-    @TableId(type = IdType.AUTO)
     private Long id;
 
     private Long tenantId;
@@ -32,6 +25,5 @@ public class HrEmployeeDocumentPayload {
     private LocalDateTime updateTime;
     private Integer deleted;
 
-    @TableField(typeHandler = JacksonTypeHandler.class)
     private List<String> attachmentUrls;
 }

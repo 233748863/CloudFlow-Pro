@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrAppraisalResultMapper">
+
+    <resultMap id="AppraisalResultMap" type="com.cloudflow.hr.domain.entity.HrAppraisalResult">
+        <id column="appraisal_result_id" property="appraisalResultId"/>
+        <result column="tenant_id" property="tenantId"/>
+        <result column="cycle_id" property="cycleId"/>
+        <result column="employee_id" property="employeeId"/>
+        <result column="scope_snapshot" property="scopeSnapshot"
+                typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+        <result column="input_scores" property="inputScores"
+                typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+        <result column="calculated_score" property="calculatedScore"/>
+        <result column="final_score" property="finalScore"/>
+        <result column="grade" property="grade"/>
+        <result column="calibration_reason" property="calibrationReason"/>
+        <result column="calibrated_by" property="calibratedBy"/>
+        <result column="status" property="status"/>
+        <result column="version" property="version"/>
+        <result column="create_by" property="createBy"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_by" property="updateBy"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        appraisal_result_id, tenant_id, cycle_id, employee_id, scope_snapshot, input_scores,
+        calculated_score, final_score, grade, calibration_reason, calibrated_by, status,
+        version, create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectScopedById" resultMap="AppraisalResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_appraisal_result
+        WHERE tenant_id = #{tenantId} AND appraisal_result_id = #{id}
+    </select>
+
+    <select id="selectByCycle" resultMap="AppraisalResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_appraisal_result
+        WHERE tenant_id = #{tenantId}
+          AND cycle_id = #{cycleId}
+        ORDER BY appraisal_result_id ASC
+    </select>
+
+</mapper>

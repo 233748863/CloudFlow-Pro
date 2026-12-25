@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrShiftRequestMapper">
+
+    <sql id="Base_Column_List">
+        request_id, tenant_id, request_no, employee_id, dept_id, request_mode,
+        from_shift_id, to_shift_id, from_rule_id, to_rule_id, from_date, to_date,
+        swap_employee_id, peer_acceptance_status, peer_responded_by, peer_responded_time, peer_response_note, reason,
+        approver_id, status, instance_id, minimum_rest_minutes, schedule_snapshot, application_status,
+        applied_time, last_error_code, last_error_message, idempotency_key, request_digest, deleted,
+        version, create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectScopedById" resultType="com.cloudflow.hr.domain.entity.HrShiftRequest">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_shift_request
+        WHERE tenant_id = #{tenantId} AND request_id = #{id} AND deleted = 0
+    </select>
+
+    <sql id="Common_Query_Filter">
+        <if test="query != null">
+            <if test="query.dateFrom != null">
+                AND from_date &gt;= #{query.dateFrom}
+            </if>
+            <if test="query.dateTo != null">
+                AND from_date &lt;= #{query.dateTo}
+            </if>
+            <if test="query.status != null">
+                AND status = #{query.status}
+            </if>
+            <if test="query.applicationStatus != null">
+                AND application_status = #{query.applicationStatus}
+            </if>
+        </if>
+    </sql>
+
+    <sql id="Common_Order_By">
+        ORDER BY
+        <choose>
+            <when test="query != null and query.sortBy == 'workDate' and query.sortOrder == 'asc'">from_date ASC</when>
+            <when test="query != null and query.sortBy == 'workDate'">from_date DESC</when>
+            <when test="query != null and query.sortBy == 'requestNo' and query.sortOrder == 'asc'">request_no ASC</when>
+            <when test="query != null and query.sortBy == 'requestNo'">request_no DESC</when>
+            <when test="query != null and query.sortOrder == 'asc'">create_time ASC</when>
+            <otherwise>create_time DESC</otherwise>
+        </choose>, request_id ASC
+    </sql>
+
+    <select id="selectScopedPage" resultType="com.cloudflow.hr.domain.entity.HrShiftRequest">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_shift_request
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND employee_id IN
+          <foreach collection="employeeIds" item="empId" open="(" separator="," close=")">#{empId}</foreach>
+        <include refid="Common_Query_Filter"/>
+        <include refid="Common_Order_By"/>
+    </select>
+
+    <select id="selectInvitationsPage" resultType="com.cloudflow.hr.domain.entity.HrShiftRequest">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_shift_request
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND swap_employee_id = #{swapEmployeeId}
+          AND status &lt;&gt; 'DRAFT'
+        <include refid="Common_Query_Filter"/>
+        <include refid="Common_Order_By"/>
+    </select>
+
+</mapper>

@@ -1,11 +1,5 @@
 package com.cloudflow.hr.domain.dto;
 
-import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableField;
-import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableName;
-import com.baomidou.mybatisplus.annotation.Version;
-import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
 import com.fasterxml.jackson.databind.JsonNode;
 import lombok.Data;
 
@@ -16,10 +10,8 @@ import java.time.LocalDateTime;
  * HR-P1-4 考勤异常申诉。
  */
 @Data
-@TableName(value = "hr_attendance_appeal", autoResultMap = true)
 public class HrAttendanceAppealPayload {
 
-    @TableId(type = IdType.AUTO)
     private Long id;
 
     private Long tenantId;
@@ -33,7 +25,6 @@ public class HrAttendanceAppealPayload {
     private String exceptionType;
     private String reason;
 
-    @TableField(typeHandler = JacksonTypeHandler.class)
     private JsonNode evidenceUrls;
 
     private LocalDateTime expectedCheckIn;
@@ -52,7 +43,6 @@ public class HrAttendanceAppealPayload {
     private String createBy;
     private String updateBy;
     private Integer deleted;
-    @Version
     private Integer version;
     private LocalDateTime createTime;
     private LocalDateTime updateTime;

@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrResumeParsedFieldsMapper">
+
+    <resultMap id="ResumeParsedFieldsMap" type="com.cloudflow.hr.domain.entity.HrResumeParsedFields">
+        <id column="id" property="id"/>
+        <result column="tenant_id" property="tenantId"/>
+        <result column="candidate_id" property="candidateId"/>
+        <result column="resume_url" property="resumeUrl"/>
+        <result column="parsed_name" property="parsedName"/>
+        <result column="parsed_phone" property="parsedPhone"/>
+        <result column="parsed_email" property="parsedEmail"/>
+        <result column="parsed_education" property="parsedEducation"/>
+        <result column="parsed_school" property="parsedSchool"/>
+        <result column="parsed_skills" property="parsedSkills"
+                typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+        <result column="parsed_experiences" property="parsedExperiences"
+                typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+        <result column="raw_text" property="rawText"/>
+        <result column="confidence" property="confidence"/>
+        <result column="review_status" property="reviewStatus"/>
+        <result column="reviewer_id" property="reviewerId"/>
+        <result column="reviewer_name" property="reviewerName"/>
+        <result column="review_time" property="reviewTime"/>
+        <result column="parse_error" property="parseError"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="create_by" property="createBy"/>
+        <result column="update_by" property="updateBy"/>
+        <result column="deleted" property="deleted"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, tenant_id, candidate_id, resume_url, parsed_name, parsed_phone,
+        parsed_email, parsed_education, parsed_school, parsed_skills, parsed_experiences, raw_text,
+        confidence, review_status, reviewer_id, reviewer_name, review_time, parse_error,
+        create_time, update_time, create_by, update_by, deleted
+    </sql>
+
+    <select id="selectScopedById" resultMap="ResumeParsedFieldsMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_resume_parsed_fields
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+    </select>
+
+    <select id="selectLatestByCandidate" resultMap="ResumeParsedFieldsMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_resume_parsed_fields
+        WHERE tenant_id = #{tenantId}
+          AND candidate_id = #{candidateId}
+          AND deleted = 0
+        ORDER BY id DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectByCandidateOrderDesc" resultMap="ResumeParsedFieldsMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_resume_parsed_fields
+        WHERE tenant_id = #{tenantId}
+          AND candidate_id = #{candidateId}
+          AND deleted = 0
+        ORDER BY id DESC
+    </select>
+
+</mapper>

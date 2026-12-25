@@ -50,13 +50,13 @@ public class HrAttendanceBusinessService {
     private final HrAttendanceRuleMapper ruleMapper;
     private final HrShiftMapper shiftMapper;
     private final HrScheduleAssignmentMapper scheduleMapper;
-    private final HrLookupMapper lookupMapper;
+    private final HrOrgDirectoryService orgDirectoryService;
     private final HrTimeRequestMapper timeRequestMapper;
     private final HolidayCalendarService holidayCalendarService;
     private final HolidayResolverMapper resolverMapper;
     private final HrRuleSupport support;
     private final HrRuleAsyncExecutor asyncExecutor;
-    private final HrTypedCrudService crudService;
+    private final HrDomainGuardService guardService;
     private final ObjectMapper objectMapper;
     private final HrLeaveDayCalculator dayCalculator;
     private final org.springframework.beans.factory.ObjectProvider<HrOvertimeService> overtimeService;
@@ -66,7 +66,8 @@ public class HrAttendanceBusinessService {
     public record ShiftInfo(Long shiftId, String shiftName, LocalDate attendanceDate,
                             LocalDateTime startTime, LocalDateTime endTime) { }
     public record TodayAttendance(LocalDate today, LocalDateTime serverTime, ShiftInfo shift,
-                                  ShiftInfo inShift, ShiftInfo outShift, List<HrAttendanceCheckin> checkins) { }
+                                  ShiftInfo inShift, ShiftInfo outShift,
+                                  List<com.cloudflow.hr.domain.vo.attendance.HrAttendanceCheckinVO> checkins) { }
 
     public TodayAttendance today(Long employeeId) {
         support.assertEmployeeScope(employeeId);
@@ -79,11 +80,112 @@ public class HrAttendanceBusinessService {
         ShiftMatch in = matchShift(payload);
         payload.setLogType("OUT");
         ShiftMatch out = matchShift(payload);
-        List<HrAttendanceCheckin> records = checkins(employeeId, date.minusDays(1), date.plusDays(1)).stream()
+        List<com.cloudflow.hr.domain.vo.attendance.HrAttendanceCheckinVO> records = checkins(employeeId, date.minusDays(1), date.plusDays(1)).stream()
                 .filter(row -> date.equals(row.getAttendanceDate()) || row.getCheckTime() != null
-                        && date.equals(row.getCheckTime().toLocalDate())).toList();
+                        && date.equals(row.getCheckTime().toLocalDate()))
+                .map(row -> objectMapper.convertValue(row, com.cloudflow.hr.domain.vo.attendance.HrAttendanceCheckinVO.class))
+                .toList();
         return new TodayAttendance(date, now, shiftInfo(resolveShift(employeeId, date), date),
                 shiftInfo(in.shift(), in.date()), shiftInfo(out.shift(), out.date()), records);
+    }
+
+    public List<com.cloudflow.hr.domain.vo.attendance.HrShiftVO> listShifts(
+            com.cloudflow.hr.domain.dto.attendance.HrAttendanceCommonQueryDTO query) {
+        LambdaQueryWrapper<HrShift> wrapper = new LambdaQueryWrapper<HrShift>()
+                .eq(HrShift::getTenantId, tenantId())
+                .orderByDesc(HrShift::getId);
+        if (query != null && StringUtils.hasText(query.getKeyword())) {
+            String kw = query.getKeyword().trim();
+            wrapper.and(w -> w.like(HrShift::getShiftName, kw).or().like(HrShift::getShiftCode, kw));
+        }
+        return shiftMapper.selectList(wrapper).stream()
+                .map(row -> objectMapper.convertValue(row, com.cloudflow.hr.domain.vo.attendance.HrShiftVO.class))
+                .toList();
+    }
+
+    public List<com.cloudflow.hr.domain.vo.attendance.HrAttendanceRuleVO> listRules(
+            com.cloudflow.hr.domain.dto.attendance.HrAttendanceCommonQueryDTO query) {
+        LambdaQueryWrapper<HrAttendanceRule> wrapper = new LambdaQueryWrapper<HrAttendanceRule>()
+                .eq(HrAttendanceRule::getTenantId, tenantId())
+                .orderByDesc(HrAttendanceRule::getId);
+        if (query != null && StringUtils.hasText(query.getKeyword())) {
+            wrapper.like(HrAttendanceRule::getRuleName, query.getKeyword().trim());
+        }
+        if (query != null && query.getShiftId() != null) {
+            wrapper.eq(HrAttendanceRule::getShiftId, query.getShiftId());
+        }
+        return ruleMapper.selectList(wrapper).stream()
+                .map(row -> objectMapper.convertValue(row, com.cloudflow.hr.domain.vo.attendance.HrAttendanceRuleVO.class))
+                .toList();
+    }
+
+    public List<com.cloudflow.hr.domain.vo.attendance.HrScheduleAssignmentVO> listSchedules(
+            com.cloudflow.hr.domain.dto.attendance.HrAttendanceCommonQueryDTO query) {
+        LambdaQueryWrapper<HrScheduleAssignment> wrapper = new LambdaQueryWrapper<HrScheduleAssignment>()
+                .eq(HrScheduleAssignment::getTenantId, tenantId())
+                .orderByDesc(HrScheduleAssignment::getId);
+        if (query != null && query.getShiftId() != null) {
+            wrapper.eq(HrScheduleAssignment::getShiftId, query.getShiftId());
+        }
+        if (query != null && query.getRuleId() != null) {
+            wrapper.eq(HrScheduleAssignment::getRuleId, query.getRuleId());
+        }
+        return scheduleMapper.selectList(wrapper).stream()
+                .map(row -> objectMapper.convertValue(row, com.cloudflow.hr.domain.vo.attendance.HrScheduleAssignmentVO.class))
+                .toList();
+    }
+
+    public List<com.cloudflow.hr.domain.vo.attendance.HrAttendanceMonthlyVO> listMonthly(
+            com.cloudflow.hr.domain.dto.attendance.HrAttendanceCommonQueryDTO query) {
+        LambdaQueryWrapper<HrAttendanceMonthly> wrapper = new LambdaQueryWrapper<HrAttendanceMonthly>()
+                .eq(HrAttendanceMonthly::getTenantId, tenantId())
+                .orderByDesc(HrAttendanceMonthly::getId);
+        if (query != null && query.getEmployeeId() != null) {
+            wrapper.eq(HrAttendanceMonthly::getEmployeeId, query.getEmployeeId());
+        }
+        if (query != null && StringUtils.hasText(query.getYearMonth())) {
+            YearMonth ym = YearMonth.parse(query.getYearMonth().trim());
+            wrapper.eq(HrAttendanceMonthly::getYear, ym.getYear());
+            wrapper.eq(HrAttendanceMonthly::getMonth, ym.getMonthValue());
+        }
+        if (query != null && StringUtils.hasText(query.getStatus())) {
+            wrapper.eq(HrAttendanceMonthly::getStatus, query.getStatus().trim());
+        }
+        return monthlyMapper.selectList(wrapper).stream()
+                .map(row -> objectMapper.convertValue(row, com.cloudflow.hr.domain.vo.attendance.HrAttendanceMonthlyVO.class))
+                .toList();
+    }
+
+    public List<com.cloudflow.hr.domain.vo.attendance.HrAttendanceCheckinVO> checkinsVO(
+            Long employeeId, LocalDate from, LocalDate to) {
+        return checkins(employeeId, from, to).stream()
+                .map(row -> objectMapper.convertValue(row, com.cloudflow.hr.domain.vo.attendance.HrAttendanceCheckinVO.class))
+                .toList();
+    }
+
+    public HrAttendanceRecordVO calculateVO(Long employeeId, LocalDate date) {
+        return objectMapper.convertValue(calculate(employeeId, date), HrAttendanceRecordVO.class);
+    }
+
+    public com.cloudflow.hr.domain.vo.attendance.HrAttendanceRecalcResultVO requestRecalculationVO(
+            HrAttendanceRecalcRequest request) {
+        Map<String, Object> raw = requestRecalculation(request);
+        com.cloudflow.hr.domain.vo.attendance.HrAttendanceRecalcResultVO vo =
+                new com.cloudflow.hr.domain.vo.attendance.HrAttendanceRecalcResultVO();
+        vo.setAsynchronous(Boolean.TRUE.equals(raw.get("asynchronous")));
+        if (raw.get("executeNo") != null) {
+            vo.setExecuteNo(String.valueOf(raw.get("executeNo")));
+        }
+        if (raw.get("affected") instanceof Number n) {
+            vo.setAffected(n.intValue());
+        }
+        return vo;
+    }
+
+    public com.cloudflow.hr.domain.vo.attendance.HrAttendanceMonthlyVO summarizeMonthVO(
+            Long employeeId, YearMonth month, boolean confirm) {
+        return objectMapper.convertValue(summarizeMonth(employeeId, month, confirm),
+                com.cloudflow.hr.domain.vo.attendance.HrAttendanceMonthlyVO.class);
     }
 
     private ShiftInfo shiftInfo(HrShift shift, LocalDate date) {
@@ -97,12 +199,7 @@ public class HrAttendanceBusinessService {
         if (!Objects.equals(support.employee(employeeId).getUserId(), userId)) {
             throw new HrBusinessException("FORBIDDEN_CROSS_EMPLOYEE", "员工自助仅可查看本人考勤数据");
         }
-        return recordMapper.selectList(new LambdaQueryWrapper<HrAttendanceRecord>()
-                .eq(HrAttendanceRecord::getTenantId, tenantId())
-                .eq(HrAttendanceRecord::getEmployeeId, employeeId)
-                .eq(HrAttendanceRecord::getDeleted, 0)
-                .orderByDesc(HrAttendanceRecord::getAttendanceDate)
-                .orderByDesc(HrAttendanceRecord::getId)).stream()
+        return recordMapper.selectByEmployeeOrderDesc(tenantId(), employeeId).stream()
                 .map(record -> objectMapper.convertValue(record, HrAttendanceRecordVO.class)).toList();
     }
 
@@ -124,10 +221,9 @@ public class HrAttendanceBusinessService {
     private Long insertCheckin(HrAttendanceCheckinPayload payload, ShiftMatch match, Long overtimeRequestId, Long overtimeTypeId) {
         return support.locked(attendanceLock(payload.getEmployeeId(), match.date()), () -> {
             assertMonthOpen(payload.getEmployeeId(), match.date());
-            List<HrAttendanceCheckin> existing = checkinMapper.selectList(new LambdaQueryWrapper<HrAttendanceCheckin>()
-                    .eq(HrAttendanceCheckin::getTenantId, tenantId()).eq(HrAttendanceCheckin::getEmployeeId, payload.getEmployeeId())
-                    .eq(HrAttendanceCheckin::getCheckTime, payload.getCheckTime()).eq(HrAttendanceCheckin::getLogType, payload.getLogType())
-                    .eq(HrAttendanceCheckin::getCheckMethod, payload.getCheckMethod()));
+            List<HrAttendanceCheckin> existing = checkinMapper.selectDuplicateCheckin(
+                    tenantId(), payload.getEmployeeId(), payload.getCheckTime(),
+                    payload.getLogType(), payload.getCheckMethod());
             if (!existing.isEmpty()) {
                 if (overtimeRequestId != null && existing.get(0).getOvertimeRequestId() != null && !overtimeRequestId.equals(existing.get(0).getOvertimeRequestId())) throw new HrBusinessException("CHECKIN_SOURCE_CONFLICT", "此原始卡已经关联其他申请，不允许改写");
                 return existing.get(0).getCheckinId();
@@ -161,9 +257,7 @@ public class HrAttendanceBusinessService {
     public List<HrAttendanceCheckin> checkins(Long employeeId, LocalDate from, LocalDate to) {
         support.assertEmployeeScope(employeeId);
         validateRange(from, to);
-        return checkinMapper.selectList(new LambdaQueryWrapper<HrAttendanceCheckin>()
-                .eq(HrAttendanceCheckin::getTenantId, tenantId()).eq(HrAttendanceCheckin::getEmployeeId, employeeId)
-                .between(HrAttendanceCheckin::getAttendanceDate, from, to).orderByAsc(HrAttendanceCheckin::getCheckTime));
+        return checkinMapper.selectByEmployeeDateRangeOrderAsc(tenantId(), employeeId, from, to);
     }
 
     public HrAttendanceRecord calculate(Long employeeId, LocalDate date) {
@@ -503,8 +597,28 @@ public class HrAttendanceBusinessService {
             HrAttendanceJudge.validateShift(shift);
             if (shift.getHolidayCalendarId() != null) holidayCalendarService.getDateType(shift.getHolidayCalendarId(), LocalDate.now());
             Long savedId = shiftId;
-            if (shiftId == null) savedId = crudService.create(HrShift.class, fields);
-            else crudService.update(HrShift.class, shiftId, fields);
+            LocalDateTime now = LocalDateTime.now();
+            if (shiftId == null) {
+                shift.setId(null);
+                shift.setTenantId(tenantId());
+                if (shift.getVersion() == null) shift.setVersion(0);
+                if (shift.getStatus() == null) shift.setStatus(1);
+                shift.setCreateTime(now);
+                shift.setUpdateTime(now);
+                shiftMapper.insert(shift);
+                savedId = shift.getId();
+                guardService.writeAuditLog("hr_shift", savedId, "CREATE", null, shift);
+            } else {
+                shift.setId(shiftId);
+                shift.setTenantId(tenantId());
+                shift.setVersion(current.getVersion());
+                shift.setCreateTime(current.getCreateTime());
+                shift.setUpdateTime(now);
+                if (shiftMapper.updateById(shift) != 1) {
+                    throw new HrBusinessException("SHIFT_VERSION_CONFLICT", "班次已被修改，请刷新后重试");
+                }
+                guardService.writeAuditLog("hr_shift", savedId, "UPDATE", current, shift);
+            }
             holidayCalendarService.invalidateAssignments();
             return savedId;
         });
@@ -535,9 +649,35 @@ public class HrAttendanceBusinessService {
         return support.locked("attendance-config", () -> {
             hGuard.assertMutable("rule", ruleId);
             Map<String, Object> fields = support.configurationPayload(payload, "id");
+            LocalDateTime now = LocalDateTime.now();
             Long savedId = ruleId;
-            if (ruleId == null) savedId = crudService.create(HrAttendanceRule.class, fields);
-            else crudService.update(HrAttendanceRule.class, ruleId, fields);
+            if (ruleId == null) {
+                HrAttendanceRule rule = objectMapper.convertValue(fields, HrAttendanceRule.class);
+                rule.setId(null);
+                rule.setTenantId(tenantId());
+                if (rule.getVersion() == null) rule.setVersion(0);
+                if (rule.getStatus() == null) rule.setStatus(1);
+                rule.setCreateTime(now);
+                rule.setUpdateTime(now);
+                ruleMapper.insert(rule);
+                savedId = rule.getId();
+                guardService.writeAuditLog("hr_attendance_rule", savedId, "CREATE", null, rule);
+            } else {
+                HrAttendanceRule existing = ruleMapper.selectById(ruleId);
+                if (existing == null || !Objects.equals(existing.getTenantId(), tenantId())) {
+                    throw new HrBusinessException("RULE_NOT_FOUND", "考勤规则不存在");
+                }
+                Map<String, Object> merged = new java.util.LinkedHashMap<>(support.configurationPayload(existing, "id"));
+                merged.putAll(fields);
+                HrAttendanceRule updated = objectMapper.convertValue(merged, HrAttendanceRule.class);
+                updated.setId(ruleId);
+                updated.setTenantId(tenantId());
+                updated.setVersion(existing.getVersion());
+                updated.setCreateTime(existing.getCreateTime());
+                updated.setUpdateTime(now);
+                ruleMapper.updateById(updated);
+                guardService.writeAuditLog("hr_attendance_rule", savedId, "UPDATE", existing, updated);
+            }
             holidayCalendarService.invalidateAssignments();
             return savedId;
         });
@@ -553,7 +693,7 @@ public class HrAttendanceBusinessService {
         }
         assertScheduleScope(objectMapper.convertValue(payload, HrScheduleAssignment.class));
         if ("DEPT".equals(payload.getTargetType())) {
-            if (lookupMapper.findDeptName(tenantId(), payload.getTargetId()) == null) throw new HrBusinessException("INVALID_DEPARTMENT", "部门不存在");
+            if (orgDirectoryService.findDeptName(tenantId(), payload.getTargetId()) == null) throw new HrBusinessException("INVALID_DEPARTMENT", "部门不存在");
         }
         if (payload.getRuleId() != null) {
             HrAttendanceRule rule = ruleMapper.selectById(payload.getRuleId());
@@ -569,9 +709,31 @@ public class HrAttendanceBusinessService {
                 assertScheduleScope(original);
             }
             Map<String, Object> fields = support.configurationPayload(payload, "id");
+            LocalDateTime now = LocalDateTime.now();
             Long savedId = scheduleId;
-            if (scheduleId == null) savedId = crudService.create(HrScheduleAssignment.class, fields);
-            else crudService.update(HrScheduleAssignment.class, scheduleId, fields);
+            if (scheduleId == null) {
+                HrScheduleAssignment schedule = objectMapper.convertValue(fields, HrScheduleAssignment.class);
+                schedule.setId(null);
+                schedule.setTenantId(tenantId());
+                if (schedule.getVersion() == null) schedule.setVersion(0);
+                schedule.setCreateTime(now);
+                schedule.setUpdateTime(now);
+                scheduleMapper.insert(schedule);
+                savedId = schedule.getId();
+                guardService.writeAuditLog("hr_schedule_assignment", savedId, "CREATE", null, schedule);
+            } else {
+                HrScheduleAssignment original = scheduleMapper.selectById(scheduleId);
+                Map<String, Object> merged = new java.util.LinkedHashMap<>(support.configurationPayload(original, "id"));
+                merged.putAll(fields);
+                HrScheduleAssignment updated = objectMapper.convertValue(merged, HrScheduleAssignment.class);
+                updated.setId(scheduleId);
+                updated.setTenantId(tenantId());
+                updated.setVersion(original.getVersion());
+                updated.setCreateTime(original.getCreateTime());
+                updated.setUpdateTime(now);
+                scheduleMapper.updateById(updated);
+                guardService.writeAuditLog("hr_schedule_assignment", savedId, "UPDATE", original, updated);
+            }
             hGuard.assertAssignmentSnapshots();
             holidayCalendarService.invalidateAssignments();
             return savedId;
@@ -597,13 +759,25 @@ public class HrAttendanceBusinessService {
                     .eq(HrScheduleAssignment::getTenantId, tenantId())
                     .eq("shift".equals(resource), HrScheduleAssignment::getShiftId, id)
                     .eq("rule".equals(resource), HrScheduleAssignment::getRuleId, id)) > 0) throw new HrBusinessException("CONFIG_IN_USE", "配置已被排班引用，不能删除");
-            if ("shift".equals(resource) && (ruleMapper.selectCount(new LambdaQueryWrapper<HrAttendanceRule>()
-                    .eq(HrAttendanceRule::getTenantId, tenantId()).eq(HrAttendanceRule::getShiftId, id)) > 0
-                    || recordMapper.selectCount(new LambdaQueryWrapper<HrAttendanceRecord>()
-                    .eq(HrAttendanceRecord::getTenantId, tenantId()).eq(HrAttendanceRecord::getShiftId, id)) > 0
-                    || checkinMapper.selectCount(new LambdaQueryWrapper<HrAttendanceCheckin>()
-                    .eq(HrAttendanceCheckin::getTenantId, tenantId()).eq(HrAttendanceCheckin::getShiftId, id)) > 0)) throw new HrBusinessException("CONFIG_IN_USE", "班次已被规则、考勤或原始打卡引用，不能删除");
-            crudService.delete(entity, id);
+            if ("shift".equals(resource) && (ruleMapper.countByShiftId(tenantId(), id) > 0
+                    || recordMapper.countByShiftId(tenantId(), id) > 0
+                    || checkinMapper.countByShiftId(tenantId(), id) > 0)) throw new HrBusinessException("CONFIG_IN_USE", "班次已被规则、考勤或原始打卡引用，不能删除");
+            if ("shift".equals(resource)) {
+                HrShift s = getShift(id);
+                shiftMapper.deleteById(id);
+                guardService.writeAuditLog("hr_shift", id, "DELETE", s, null);
+            } else if ("rule".equals(resource)) {
+                HrAttendanceRule r = ruleMapper.selectById(id);
+                if (r == null || !Objects.equals(r.getTenantId(), tenantId())) {
+                    throw new HrBusinessException("RULE_NOT_FOUND", "考勤规则不存在");
+                }
+                ruleMapper.deleteById(id);
+                guardService.writeAuditLog("hr_attendance_rule", id, "DELETE", r, null);
+            } else {
+                HrScheduleAssignment sc = scheduleMapper.selectById(id);
+                scheduleMapper.deleteById(id);
+                guardService.writeAuditLog("hr_schedule_assignment", id, "DELETE", sc, null);
+            }
             holidayCalendarService.invalidateAssignments();
             return null;
         });
@@ -675,8 +849,7 @@ public class HrAttendanceBusinessService {
     }
 
     private HrAttendanceRecord findRecord(Long employeeId, LocalDate date) {
-        return recordMapper.selectOne(new LambdaQueryWrapper<HrAttendanceRecord>().eq(HrAttendanceRecord::getTenantId, tenantId())
-                .eq(HrAttendanceRecord::getEmployeeId, employeeId).eq(HrAttendanceRecord::getAttendanceDate, date).eq(HrAttendanceRecord::getDeleted, 0));
+        return recordMapper.selectByEmployeeAndDate(tenantId(), employeeId, date);
     }
 
     private BigDecimal leaveFraction(Long employeeId, LocalDate date, List<HrTimeRequest> requests, Map<LocalDate, HrShift> assignedShifts,
