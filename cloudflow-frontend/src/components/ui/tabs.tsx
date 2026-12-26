@@ -30,7 +30,7 @@ export function TabsTrigger({ className, ...props }: React.ComponentProps<typeof
     <BaseTabs.Tab
       data-slot="tabs-trigger"
       className={cn(
-        'relative inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 px-0.5 text-[13px] font-medium whitespace-nowrap text-[#737373] transition-colors outline-none hover:text-[#171717] data-selected:font-semibold data-selected:text-[#171717] dark:text-[#8F8F96] dark:hover:text-[#F4F4F5] dark:data-selected:text-[#F4F4F5] after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:rounded-t-full after:bg-[#171717] dark:after:bg-[#EDEDED] after:opacity-0 after:scale-x-50 after:transition-all after:duration-200 data-selected:after:opacity-100 data-selected:after:scale-x-100',
+        'relative inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 px-0.5 text-[13px] font-medium whitespace-nowrap text-[#737373] transition-colors outline-none hover:text-[#171717] data-selected:font-semibold data-selected:text-[var(--aui-primary)] dark:text-[#8F8F96] dark:hover:text-[#F4F4F5] dark:data-selected:text-[var(--aui-primary)] after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:rounded-t-full after:bg-[var(--aui-primary)] after:opacity-0 after:scale-x-50 after:transition-all after:duration-200 data-selected:after:opacity-100 data-selected:after:scale-x-100',
         className,
       )}
       {...props}

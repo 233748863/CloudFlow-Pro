@@ -21,7 +21,7 @@ export interface KpiStatItem {
 
 const sparkToneColor: Record<NonNullable<KpiStatItem['tone']>, string> = {
   default: '#A4A4AC',
-  info: '#2F6BFF',
+  info: 'var(--aui-blue, #2F6BFF)',
   success: '#12A36B',
   warning: '#B25E00',
   danger: '#D6453D',

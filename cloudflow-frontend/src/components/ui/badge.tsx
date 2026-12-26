@@ -17,7 +17,7 @@ export type BadgeProps = React.ComponentPropsWithRef<'span'> & {
 
 const toneStyles: Record<BadgeTone, string> = {
   neutral: 'bg-[#F0F0F0] text-[#616161] dark:bg-[#26262A] dark:text-[#A1A1A6]',
-  info: 'bg-[#EAF1FF] text-[#2456D6] dark:bg-[#16243F] dark:text-[#8AB4FF]',
+  info: 'bg-[var(--aui-info-soft)] text-[var(--aui-info)]',
   success: 'bg-[#E6F6ED] text-[#1E8A4F] dark:bg-[#123020] dark:text-[#5FC88A]',
   warning: 'bg-[#FFF1E0] text-[#B25E00] dark:bg-[#3A2610] dark:text-[#FFB35C]',
   danger: 'bg-[#FDECEA] text-[#C4320A] dark:bg-[#3B1C14] dark:text-[#FF8A7A]',
@@ -26,7 +26,7 @@ const toneStyles: Record<BadgeTone, string> = {
 
 const dotToneStyles: Record<BadgeTone, string> = {
   neutral: 'bg-[#A3A3A3] dark:bg-[#6B6B72]',
-  info: 'bg-[#2456D6] dark:bg-[#8AB4FF]',
+  info: 'bg-[var(--aui-info)]',
   success: 'bg-[#1E8A4F] dark:bg-[#5FC88A]',
   warning: 'bg-[#B25E00] dark:bg-[#FFB35C]',
   danger: 'bg-[#C4320A] dark:bg-[#FF8A7A]',

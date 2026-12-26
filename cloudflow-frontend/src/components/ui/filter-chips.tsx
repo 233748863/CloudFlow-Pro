@@ -44,7 +44,7 @@ export function FilterChips<T extends string = string>({
             className={cn(
               'inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-[8px] px-2.5 text-xs font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
               active
-                ? 'bg-[#171717] text-white dark:bg-[#EDEDED] dark:text-[#121213]'
+                ? 'bg-[var(--aui-primary)] text-[var(--aui-on-primary)]'
                 : 'bg-[#F4F4F4] text-[#525252] hover:bg-[#EAEAEA] hover:text-[#171717] dark:bg-[#232326] dark:text-[#A1A1AA] dark:hover:bg-[#2C2C30] dark:hover:text-[#F4F4F5]',
             )}
           >
@@ -54,7 +54,7 @@ export function FilterChips<T extends string = string>({
                 className={cn(
                   'inline-flex min-w-4 items-center justify-center rounded-full px-1 text-[11px] font-medium tabular-nums',
                   active
-                    ? 'bg-primary/15 text-primary'
+                    ? 'bg-white/20 text-[var(--aui-on-primary)] dark:bg-black/15'
                     : opt.tone === 'danger' && opt.count > 0
                       ? 'bg-red-50 text-red-600'
                       : opt.tone === 'warning' && opt.count > 0

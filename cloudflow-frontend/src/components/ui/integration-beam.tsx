@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { cn } from '@/lib/utils';
+import { BrandMark } from '@/components/common/BrandLogo';
 
 export interface BeamTool {
   name: string;
@@ -37,19 +38,7 @@ interface Point {
 type Curve = number[];
 
 function ProductMark() {
-  const petal = 'M24 24C17.6 19.6 16.4 9.4 24 3.5C31.6 9.4 30.4 19.6 24 24Z';
-  return (
-    <svg viewBox="0 0 48 48" aria-hidden="true">
-      <g opacity="0.36">
-        {[45, 135, 225, 315].map((r) => (
-          <path key={r} d={petal} transform={`rotate(${r} 24 24)`} />
-        ))}
-      </g>
-      {[0, 90, 180, 270].map((r) => (
-        <path key={r} d={petal} transform={`rotate(${r} 24 24)`} />
-      ))}
-    </svg>
-  );
+  return <BrandMark size={38} variant="glyph" />;
 }
 
 export function IntegrationBeam({

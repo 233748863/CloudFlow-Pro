@@ -217,7 +217,7 @@ export function CrmTable<T>({
                           col.align === 'right' && 'text-right',
                           col.align === 'center' && 'text-center',
                           cellFocused &&
-                            'after:pointer-events-none after:absolute after:inset-0 after:border-[1.5px] after:border-[#2F6BFF] after:rounded-[2px]',
+                            'after:pointer-events-none after:absolute after:inset-0 after:border-[1.5px] after:border-[var(--aui-primary)] after:rounded-[2px]',
                           isPinnedLeft &&
                             cn(
                               'z-10 shadow-[1px_0_0_0_var(--border)]',
