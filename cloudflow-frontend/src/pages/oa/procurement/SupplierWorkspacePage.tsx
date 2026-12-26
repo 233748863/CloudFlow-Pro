@@ -18,6 +18,7 @@ import {
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
 import { DetailDrawer } from '@/components/patterns/detail-drawer/DetailDrawer';
+import { SensitiveRevealText } from '@/components/ui/sensitive-reveal';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -151,6 +152,30 @@ export default function SupplierWorkspacePage() {
     reason: '',
     remark: '',
   });
+
+  const categoriesQuery = useQuery({
+    queryKey: ['oa', 'supplier', 'categories'],
+    queryFn: () => oaProcurementApi.listSupplierCategories(),
+    staleTime: 60_000,
+  });
+
+  const categoryNameMap = React.useMemo(() => {
+    const map = new Map<number, string>();
+    for (const c of categoriesQuery.data ?? []) {
+      if (c?.categoryId && c?.categoryName) {
+        map.set(c.categoryId, c.categoryName);
+      }
+    }
+    return map;
+  }, [categoriesQuery.data]);
+
+  const resolveCategoryLabel = (row: SupplierVO): string => {
+    if (row.category) return labelOf(row.category, SUPPLIER_CATEGORY_LABELS, row.category);
+    if (row.categoryId && categoryNameMap.has(row.categoryId)) {
+      return categoryNameMap.get(row.categoryId) || '-';
+    }
+    return '-';
+  };
 
   // Queries
   const listQuery = useQuery({
@@ -288,17 +313,37 @@ export default function SupplierWorkspacePage() {
       key: 'category',
       title: '供应品类',
       width: 140,
-      render: (row) => <span className="text-foreground">{labelOf(row.category, SUPPLIER_CATEGORY_LABELS, '-')}</span>,
+      render: (row) => <span className="text-foreground">{resolveCategoryLabel(row)}</span>,
     },
     {
       key: 'contact',
       title: '联系人 / 电话',
-      width: 180,
+      width: 195,
       render: (row) => (
         <div className="min-w-0">
           <div className="truncate text-foreground">{row.contactName || '-'}</div>
           <div className="truncate text-[11px] tabular-nums text-muted-foreground">
-            {row.contactPhone || row.contactEmail || '-'}
+            {row.contactPhone ? (
+              <SensitiveRevealText
+                masked={row.contactPhone}
+                canReveal={Boolean(row.canViewPlaintext)}
+                onReveal={async () => {
+                  const data = await oaProcurementApi.getSupplierSensitive(row.supplierId);
+                  return data.contactPhone;
+                }}
+              />
+            ) : row.contactEmail ? (
+              <SensitiveRevealText
+                masked={row.contactEmail}
+                canReveal={Boolean(row.canViewPlaintext)}
+                onReveal={async () => {
+                  const data = await oaProcurementApi.getSupplierSensitive(row.supplierId);
+                  return data.contactEmail;
+                }}
+              />
+            ) : (
+              '-'
+            )}
           </div>
         </div>
       ),
@@ -676,7 +721,7 @@ export default function SupplierWorkspacePage() {
                 <div className="flex items-center gap-2">
                   <IconBuildingStore className="size-4 text-muted-foreground" stroke={1.75} />
                   <span className="text-muted-foreground">供应品类：</span>
-                  <span className="font-medium text-foreground">{drawerSupplier.category || '-'}</span>
+                  <span className="font-medium text-foreground">{resolveCategoryLabel(drawerSupplier)}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <IconAward className="size-4 text-muted-foreground" stroke={1.75} />
@@ -700,13 +745,37 @@ export default function SupplierWorkspacePage() {
                   <IconPhone className="size-4 text-muted-foreground" stroke={1.75} />
                   <span className="text-muted-foreground">联系电话：</span>
                   <span className="font-medium tabular-nums text-foreground">
-                    {drawerSupplier.contactPhone || '-'}
+                    {drawerSupplier.contactPhone ? (
+                      <SensitiveRevealText
+                        masked={drawerSupplier.contactPhone}
+                        canReveal={Boolean(drawerSupplier.canViewPlaintext)}
+                        onReveal={async () => {
+                          const data = await oaProcurementApi.getSupplierSensitive(drawerSupplier.supplierId);
+                          return data.contactPhone;
+                        }}
+                      />
+                    ) : (
+                      '-'
+                    )}
                   </span>
                 </div>
                 <div className="col-span-2 flex items-center gap-2">
                   <IconMail className="size-4 text-muted-foreground" stroke={1.75} />
                   <span className="text-muted-foreground">联系邮箱：</span>
-                  <span className="text-foreground">{drawerSupplier.contactEmail || '-'}</span>
+                  <span className="text-foreground">
+                    {drawerSupplier.contactEmail ? (
+                      <SensitiveRevealText
+                        masked={drawerSupplier.contactEmail}
+                        canReveal={Boolean(drawerSupplier.canViewPlaintext)}
+                        onReveal={async () => {
+                          const data = await oaProcurementApi.getSupplierSensitive(drawerSupplier.supplierId);
+                          return data.contactEmail;
+                        }}
+                      />
+                    ) : (
+                      '-'
+                    )}
+                  </span>
                 </div>
                 {drawerSupplier.remark ? (
                   <div className="col-span-2 rounded-[6px] bg-muted/30 px-2.5 py-2 text-muted-foreground">

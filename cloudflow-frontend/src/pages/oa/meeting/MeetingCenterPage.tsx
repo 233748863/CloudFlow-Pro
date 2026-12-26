@@ -25,6 +25,7 @@ import {
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
 import { DetailDrawer } from '@/components/patterns/detail-drawer/DetailDrawer';
+import { UnifiedOrgPicker } from '@/components/patterns/org-picker/UnifiedOrgPicker';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -197,6 +198,98 @@ interface BookingFormState {
   description: string;
 }
 
+const ATTENDANCE_STATUS_META: Record<string, StatusMeta> = {
+  CHECKED_IN: { label: '已签到', tone: 'success' },
+  ATTEND: { label: '已出席', tone: 'success' },
+  ACCEPTED: { label: '已接受', tone: 'success' },
+  NOT_CHECKED: { label: '未签到', tone: 'neutral' },
+  NONE: { label: '待回应', tone: 'neutral' },
+  TENTATIVE: { label: '待定', tone: 'warning' },
+  LATE: { label: '迟到', tone: 'warning' },
+  LEAVE: { label: '请假', tone: 'info' },
+  ABSENT: { label: '缺席', tone: 'danger' },
+  DECLINED: { label: '已谢绝', tone: 'danger' },
+};
+
+const DECISION_PRIORITY_META: Record<string, { label: string; tone: BadgeTone }> = {
+  URGENT: { label: '紧急', tone: 'danger' },
+  HIGH: { label: '高优', tone: 'danger' },
+  MEDIUM: { label: '常规', tone: 'warning' },
+  LOW: { label: '低优', tone: 'neutral' },
+};
+
+const DECISION_STATUS_META: Record<string, StatusMeta> = {
+  PENDING: { label: '待派发', tone: 'warning' },
+  DISPATCHED: { label: '已派发', tone: 'success' },
+  COMPLETED: { label: '已完成', tone: 'success' },
+};
+
+interface MeetingDecisionItem {
+  title: string;
+  ownerId?: number;
+  ownerName?: string;
+  dueDate?: string;
+  priority?: string;
+  remark?: string;
+  status?: string;
+  workTaskId?: number;
+}
+
+function parseMeetingDecisions(raw?: string | null): MeetingDecisionItem[] {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return [];
+  if (trimmed.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(trimmed) as unknown;
+      if (Array.isArray(parsed)) {
+        return parsed
+          .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+          .map((item) => ({
+            title: String(item.title ?? '').trim(),
+            ownerId:
+              item.ownerId !== null && item.ownerId !== undefined && Number(item.ownerId) > 0
+                ? Number(item.ownerId)
+                : undefined,
+            ownerName: item.ownerName ? String(item.ownerName).trim() : undefined,
+            dueDate: item.dueDate ? String(item.dueDate).slice(0, 10) : undefined,
+            priority: item.priority ? String(item.priority).trim().toUpperCase() : undefined,
+            remark: item.remark
+              ? String(item.remark).trim()
+              : item.description
+                ? String(item.description).trim()
+                : undefined,
+            status: item.status ? String(item.status).trim().toUpperCase() : undefined,
+            workTaskId:
+              item.workTaskId !== null && item.workTaskId !== undefined && Number(item.workTaskId) > 0
+                ? Number(item.workTaskId)
+                : undefined,
+          }))
+          .filter((item) => Boolean(item.title));
+      }
+    } catch {
+      // fallback to line split below
+    }
+  }
+  return trimmed
+    .split(/\r?\n/)
+    .map((line) => line.trim().replace(/^\d+[.、)\]]\s*/, ''))
+    .filter(Boolean)
+    .map((line) => ({ title: line }));
+}
+
+function serializeMeetingDecisions(items: MeetingDecisionItem[]): string | undefined {
+  const cleaned = items
+    .map((item) => ({
+      title: item.title.trim(),
+      ownerId: item.ownerId && item.ownerId > 0 ? item.ownerId : undefined,
+      ownerName: item.ownerName?.trim() || undefined,
+      dueDate: item.dueDate?.trim() || undefined,
+      remark: item.remark?.trim() || undefined,
+    }))
+    .filter((item) => Boolean(item.title));
+  return cleaned.length > 0 ? JSON.stringify(cleaned) : undefined;
+}
+
 interface MinutesFormState {
   id?: number;
   version?: number;
@@ -206,7 +299,7 @@ interface MinutesFormState {
   organizerName: string;
   scheduleEventId: string;
   minutesContent: string;
-  decisions: string;
+  decisionItems: MeetingDecisionItem[];
   attachmentUrl: string;
 }
 
@@ -239,22 +332,24 @@ interface RuleFormState {
 interface DecisionDraftItem {
   title: string;
   assigneeId: string;
+  ownerName?: string;
   dueDate: string;
   description: string;
+  workTaskId?: number;
 }
 
-export default function MeetingCenterPage() {
+export default function MeetingCenterPage({ defaultTab = 'board' }: { defaultTab?: MeetingTabKey } = {}) {
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
 
-  const [tab, setTab] = React.useState<MeetingTabKey>(() => parseTab(searchParams.get('tab')));
+  const [tab, setTab] = React.useState<MeetingTabKey>(() =>
+    searchParams.get('tab') ? parseTab(searchParams.get('tab')) : defaultTab,
+  );
 
   React.useEffect(() => {
     const param = searchParams.get('tab');
-    if (param) {
-      setTab(parseTab(param));
-    }
-  }, [searchParams]);
+    setTab(param ? parseTab(param) : defaultTab);
+  }, [searchParams, defaultTab]);
 
   const handleTabChange = (next: string) => {
     const normalized = parseTab(next);
@@ -309,6 +404,8 @@ export default function MeetingCenterPage() {
   const [minePageNum, setMinePageNum] = React.useState<number>(1);
   const [minePageSize] = React.useState<number>(15);
 
+  const [minutesDialogOpen, setMinutesDialogOpen] = React.useState(false);
+
   const mineQuery = useQuery({
     queryKey: ['oa', 'meeting', 'mine', mineStart, mineEnd, minePageNum, minePageSize],
     queryFn: () =>
@@ -318,7 +415,7 @@ export default function MeetingCenterPage() {
         pageNum: minePageNum,
         pageSize: minePageSize,
       }),
-    enabled: tab === 'mine',
+    enabled: tab === 'mine' || minutesDialogOpen,
   });
 
   // 会议预约详情抽屉
@@ -368,7 +465,7 @@ export default function MeetingCenterPage() {
       startTime: toDatetimeLocal(row.startTime),
       endTime: toDatetimeLocal(row.endTime),
       expectedAttendees: row.expectedAttendees ? String(row.expectedAttendees) : '',
-      attendeeIdsText: row.attendees || '',
+      attendeeIdsText: (row.attendees || '').replace(/[\[\]"']/g, ''),
       meetingPlatform: row.meetingPlatform || '',
       joinUrl: row.joinUrl || '',
       description: row.description || '',
@@ -499,7 +596,6 @@ export default function MeetingCenterPage() {
     ? attendanceQuery.data
     : [];
 
-  const [minutesDialogOpen, setMinutesDialogOpen] = React.useState(false);
   const [minutesForm, setMinutesForm] = React.useState<MinutesFormState>({
     meetingTitle: '',
     meetingTime: `${todayStr}T10:00`,
@@ -507,7 +603,7 @@ export default function MeetingCenterPage() {
     organizerName: '',
     scheduleEventId: '',
     minutesContent: '',
-    decisions: '',
+    decisionItems: [],
     attachmentUrl: '',
   });
 
@@ -519,7 +615,7 @@ export default function MeetingCenterPage() {
       organizerName: '',
       scheduleEventId: '',
       minutesContent: '',
-      decisions: '',
+      decisionItems: [],
       attachmentUrl: '',
     });
     setMinutesDialogOpen(true);
@@ -535,7 +631,7 @@ export default function MeetingCenterPage() {
       organizerName: row.organizerName || '',
       scheduleEventId: row.scheduleEventId ? String(row.scheduleEventId) : '',
       minutesContent: row.minutesContent || '',
-      decisions: row.decisions || '',
+      decisionItems: parseMeetingDecisions(row.decisions),
       attachmentUrl: row.attachmentUrl || '',
     });
     setMinutesDialogOpen(true);
@@ -555,7 +651,7 @@ export default function MeetingCenterPage() {
           ? Number(minutesForm.scheduleEventId)
           : undefined,
         minutesContent: minutesForm.minutesContent.trim() || undefined,
-        decisions: minutesForm.decisions.trim() || undefined,
+        decisions: serializeMeetingDecisions(minutesForm.decisionItems),
         attachmentUrl: minutesForm.attachmentUrl.trim() || undefined,
       };
       return minutesForm.id
@@ -598,21 +694,22 @@ export default function MeetingCenterPage() {
 
   const openDispatchDialog = (row: MeetingMinutesVO) => {
     setDispatchTarget(row);
-    const lines = (row.decisions || '')
-      .split(/\r?\n/)
-      .map((s) => s.trim())
-      .filter(Boolean);
-    if (lines.length > 0) {
+    const parsed = parseMeetingDecisions(row.decisions);
+    if (parsed.length > 0) {
       setDecisionItems(
-        lines.slice(0, 5).map((line) => ({
-          title: line.slice(0, 80),
-          assigneeId: '',
-          dueDate: shiftDate(todayStr, 3),
-          description: line,
+        parsed.map((item) => ({
+          title: item.title,
+          assigneeId: item.ownerId ? String(item.ownerId) : '',
+          ownerName: item.ownerName,
+          dueDate: item.dueDate || shiftDate(todayStr, 3),
+          description: item.remark || '',
+          workTaskId: item.workTaskId,
         })),
       );
     } else {
-      setDecisionItems([{ title: '', assigneeId: '', dueDate: shiftDate(todayStr, 3), description: '' }]);
+      setDecisionItems([
+        { title: '', assigneeId: '', dueDate: shiftDate(todayStr, 3), description: '' },
+      ]);
     }
   };
 
@@ -623,9 +720,10 @@ export default function MeetingCenterPage() {
         .filter((item) => item.title.trim())
         .map((item) => ({
           title: item.title.trim(),
-          assigneeId: item.assigneeId ? Number(item.assigneeId) : undefined,
+          ownerId: item.assigneeId ? Number(item.assigneeId) : undefined,
+          ownerName: item.ownerName?.trim() || undefined,
           dueDate: item.dueDate || undefined,
-          description: item.description.trim() || undefined,
+          remark: item.description.trim() || undefined,
         }));
       return oaMeetingApi.dispatchDecisions(dispatchTarget.id, payload);
     },
@@ -1908,13 +2006,19 @@ export default function MeetingCenterPage() {
             </div>
 
             <div className="col-span-2 space-y-1">
-              <label className="font-medium text-foreground">参会人用户 ID（可选，逗号分隔）</label>
-              <Input
-                placeholder="例如：101,102,103"
-                value={bookingForm.attendeeIdsText}
-                onChange={(e) =>
-                  setBookingForm({ ...bookingForm, attendeeIdsText: e.target.value })
-                }
+              <label className="font-medium text-foreground">参会人（可选）</label>
+              <UnifiedOrgPicker
+                mode="user"
+                multiple
+                placeholder="搜索并选择参会人"
+                value={bookingForm.attendeeIdsText
+                  .split(/[,，\s]+/)
+                  .map((s) => Number(s.trim()))
+                  .filter((n) => Number.isFinite(n) && n > 0)}
+                onChange={(val) => {
+                  const ids = Array.isArray(val) ? val : val ? [val] : [];
+                  setBookingForm({ ...bookingForm, attendeeIdsText: ids.join(',') });
+                }}
               />
             </div>
 
@@ -2066,10 +2170,72 @@ export default function MeetingCenterPage() {
 
             <Card>
               <CardHeader>
-                <CardTitle>会议决议与行动项</CardTitle>
+                <CardTitle>
+                  会议决议与行动项 ({parseMeetingDecisions(selectedMinutes.decisions).length})
+                </CardTitle>
               </CardHeader>
-              <CardContent className="whitespace-pre-wrap leading-relaxed text-foreground">
-                {selectedMinutes.decisions || '暂无决议记录'}
+              <CardContent>
+                {(() => {
+                  const items = parseMeetingDecisions(selectedMinutes.decisions);
+                  if (items.length === 0) {
+                    return <div className="text-muted-foreground">暂无决议记录</div>;
+                  }
+                  return (
+                    <div className="space-y-2.5">
+                      {items.map((item, idx) => {
+                        const stMeta = item.status
+                          ? getStatusMeta(item.status, DECISION_STATUS_META)
+                          : item.workTaskId
+                            ? DECISION_STATUS_META.DISPATCHED
+                            : DECISION_STATUS_META.PENDING;
+                        const priMeta = item.priority
+                          ? DECISION_PRIORITY_META[item.priority]
+                          : undefined;
+                        return (
+                          <div
+                            key={`${item.title}-${idx}`}
+                            className="rounded-[10px] border border-border bg-muted/20 p-3"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex min-w-0 items-start gap-2">
+                                <span className="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-semibold text-primary tabular-nums">
+                                  {idx + 1}
+                                </span>
+                                <span className="font-medium leading-snug text-foreground">
+                                  {item.title}
+                                </span>
+                              </div>
+                              <div className="flex shrink-0 items-center gap-1.5">
+                                {priMeta ? (
+                                  <Badge tone={priMeta.tone}>{priMeta.label}</Badge>
+                                ) : null}
+                                <Badge tone={toUiTone(stMeta.tone)} dot>
+                                  {item.workTaskId ? `${stMeta.label} #${item.workTaskId}` : stMeta.label}
+                                </Badge>
+                              </div>
+                            </div>
+                            <div className="mt-2 flex flex-wrap items-center gap-3 pl-7 text-[11px] text-muted-foreground">
+                              <span>
+                                负责人：
+                                <strong className="font-medium text-foreground">
+                                  {item.ownerName || (item.ownerId ? `用户 #${item.ownerId}` : '未指派')}
+                                </strong>
+                              </span>
+                              {item.dueDate ? (
+                                <span className="tabular-nums">截止日期：{item.dueDate}</span>
+                              ) : null}
+                            </div>
+                            {item.remark ? (
+                              <div className="mt-1.5 pl-7 text-[11.5px] leading-relaxed text-muted-foreground">
+                                {item.remark}
+                              </div>
+                            ) : null}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
               </CardContent>
             </Card>
 
@@ -2082,24 +2248,32 @@ export default function MeetingCenterPage() {
                   <div className="text-muted-foreground">暂无出席登记记录</div>
                 ) : (
                   <div className="space-y-1.5">
-                    {attendanceList.map((att) => (
-                      <div
-                        key={att.id}
-                        className="flex items-center justify-between rounded-[6px] border border-border bg-muted/20 px-2.5 py-1.5"
-                      >
-                        <span className="font-medium text-foreground">
-                          {att.userName || `用户 #${att.userId ?? att.id}`}
-                        </span>
-                        <div className="flex items-center gap-2">
-                          {att.checkInTime ? (
-                            <span className="tabular-nums text-muted-foreground">
-                              {att.checkInTime.slice(0, 16)}
-                            </span>
-                          ) : null}
-                          <Badge tone="info">{att.attendStatus || att.acceptanceStatus || '已登记'}</Badge>
+                    {attendanceList.map((att) => {
+                      const rawStatus = att.attendStatus || att.acceptanceStatus || '';
+                      const attMeta = rawStatus
+                        ? getStatusMeta(rawStatus, ATTENDANCE_STATUS_META)
+                        : { label: '已登记', tone: 'info' as OaBadgeTone };
+                      return (
+                        <div
+                          key={att.id}
+                          className="flex items-center justify-between rounded-[6px] border border-border bg-muted/20 px-2.5 py-1.5"
+                        >
+                          <span className="font-medium text-foreground">
+                            {att.userName || `用户 #${att.userId ?? att.id}`}
+                          </span>
+                          <div className="flex items-center gap-2">
+                            {att.checkInTime ? (
+                              <span className="tabular-nums text-muted-foreground">
+                                {att.checkInTime.slice(0, 16)}
+                              </span>
+                            ) : null}
+                            <Badge tone={toUiTone(attMeta.tone)} dot>
+                              {attMeta.label}
+                            </Badge>
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </CardContent>
@@ -2110,7 +2284,7 @@ export default function MeetingCenterPage() {
 
       {/* ==================== 新建/编辑会议纪要弹窗 ==================== */}
       <Dialog open={minutesDialogOpen} onOpenChange={setMinutesDialogOpen}>
-        <DialogContent className="w-[580px]">
+        <DialogContent className="w-[680px] max-w-[92vw]">
           <DialogHeader>
             <DialogTitle>{minutesForm.id ? '编辑会议纪要' : '新建会议纪要'}</DialogTitle>
           </DialogHeader>
@@ -2148,15 +2322,46 @@ export default function MeetingCenterPage() {
               />
             </div>
             <div className="space-y-1">
-              <label className="font-medium text-foreground">关联日程 ID（可选）</label>
-              <Input
-                type="number"
-                placeholder="对应预约 eventId"
-                value={minutesForm.scheduleEventId}
-                onChange={(e) =>
-                  setMinutesForm({ ...minutesForm, scheduleEventId: e.target.value })
-                }
-              />
+              <label className="font-medium text-foreground">关联会议预约（可选）</label>
+              <Select
+                value={minutesForm.scheduleEventId || '__NONE__'}
+                onValueChange={(v) => {
+                  const val = String(v ?? '__NONE__');
+                  const nextId = val === '__NONE__' ? '' : val;
+                  const matched = (mineQuery.data?.items ?? []).find(
+                    (m) => String(m.eventId) === nextId,
+                  );
+                  setMinutesForm({
+                    ...minutesForm,
+                    scheduleEventId: nextId,
+                    meetingTitle: minutesForm.meetingTitle || matched?.title || '',
+                    meetingTime: minutesForm.meetingTime || toDatetimeLocal(matched?.startTime),
+                  });
+                }}
+              >
+                <SelectTrigger>
+                  <SelectValue>
+                    {minutesForm.scheduleEventId
+                      ? (() => {
+                          const found = (mineQuery.data?.items ?? []).find(
+                            (m) => String(m.eventId) === minutesForm.scheduleEventId,
+                          );
+                          return found
+                            ? `${found.title} (${found.startTime.slice(0, 16)})`
+                            : `会议预约 #${minutesForm.scheduleEventId}`;
+                        })()
+                      : '不关联会议预约'}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__NONE__">不关联会议预约</SelectItem>
+                  {(mineQuery.data?.items ?? []).map((m) => (
+                    <SelectItem key={m.eventId} value={String(m.eventId)}>
+                      {m.title} ({m.startTime.slice(0, 16)})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="col-span-2 space-y-1">
               <label className="font-medium text-foreground">纪要正文</label>
@@ -2167,14 +2372,118 @@ export default function MeetingCenterPage() {
                 onChange={(e) => setMinutesForm({ ...minutesForm, minutesContent: e.target.value })}
               />
             </div>
-            <div className="col-span-2 space-y-1">
-              <label className="font-medium text-foreground">会议决议（每行一条，便于派发任务）</label>
-              <Textarea
-                rows={3}
-                placeholder="例如：\n1. 完成 Q2 预算复核并提交财务\n2. 下周五前上线审批中心新版"
-                value={minutesForm.decisions}
-                onChange={(e) => setMinutesForm({ ...minutesForm, decisions: e.target.value })}
-              />
+            <div className="col-span-2 space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="font-medium text-foreground">
+                  会议决议与行动项（{minutesForm.decisionItems.length}）
+                </label>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  onClick={() =>
+                    setMinutesForm({
+                      ...minutesForm,
+                      decisionItems: [
+                        ...minutesForm.decisionItems,
+                        { title: '', dueDate: shiftDate(todayStr, 3), remark: '' },
+                      ],
+                    })
+                  }
+                >
+                  <IconPlus className="size-3" stroke={1.75} />
+                  添加决议项
+                </Button>
+              </div>
+              {minutesForm.decisionItems.length === 0 ? (
+                <div className="rounded-[8px] border border-dashed border-border bg-muted/20 px-3 py-3 text-center text-muted-foreground">
+                  暂未添加会议决议，点击右上角「添加决议项」录入负责人与截止日期
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {minutesForm.decisionItems.map((item, idx) => (
+                    <div
+                      key={idx}
+                      className="space-y-2 rounded-[8px] border border-border bg-muted/20 p-3"
+                    >
+                      <div className="flex items-end gap-2">
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <label className="text-[11px] text-muted-foreground">决议事项 *</label>
+                          <Input
+                            placeholder="例如：完成 Q2 预算复核并提交财务"
+                            value={item.title}
+                            onChange={(e) => {
+                              const next = [...minutesForm.decisionItems];
+                              next[idx] = { ...next[idx], title: e.target.value };
+                              setMinutesForm({ ...minutesForm, decisionItems: next });
+                            }}
+                          />
+                        </div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          title="删除决议项"
+                          onClick={() =>
+                            setMinutesForm({
+                              ...minutesForm,
+                              decisionItems: minutesForm.decisionItems.filter((_, i) => i !== idx),
+                            })
+                          }
+                        >
+                          <IconTrash className="size-3.5 text-muted-foreground" stroke={1.75} />
+                        </Button>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <div className="space-y-1">
+                          <label className="text-[11px] text-muted-foreground">负责人</label>
+                          <UnifiedOrgPicker
+                            mode="user"
+                            placeholder="选择负责人"
+                            value={item.ownerId}
+                            initialSelectedItems={
+                              item.ownerId && item.ownerName
+                                ? [{ id: item.ownerId, name: item.ownerName }]
+                                : undefined
+                            }
+                            onChange={(val, items) => {
+                              const next = [...minutesForm.decisionItems];
+                              const selected = Array.isArray(items) ? items[0] : items;
+                              next[idx] = {
+                                ...next[idx],
+                                ownerId: typeof val === 'number' ? val : undefined,
+                                ownerName: selected?.name,
+                              };
+                              setMinutesForm({ ...minutesForm, decisionItems: next });
+                            }}
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-[11px] text-muted-foreground">截止日期</label>
+                          <Input
+                            type="date"
+                            value={item.dueDate || ''}
+                            onChange={(e) => {
+                              const next = [...minutesForm.decisionItems];
+                              next[idx] = { ...next[idx], dueDate: e.target.value };
+                              setMinutesForm({ ...minutesForm, decisionItems: next });
+                            }}
+                          />
+                        </div>
+                      </div>
+                      <Input
+                        placeholder="补充说明 / 验收标准（可选）"
+                        value={item.remark || ''}
+                        onChange={(e) => {
+                          const next = [...minutesForm.decisionItems];
+                          next[idx] = { ...next[idx], remark: e.target.value };
+                          setMinutesForm({ ...minutesForm, decisionItems: next });
+                        }}
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
             <div className="col-span-2 space-y-1">
               <label className="font-medium text-foreground">附件链接（可选）</label>
@@ -2206,7 +2515,7 @@ export default function MeetingCenterPage() {
           if (!open) setDispatchTarget(null);
         }}
       >
-        <DialogContent className="w-[620px]">
+        <DialogContent className="w-[680px] max-w-[92vw]">
           <DialogHeader>
             <DialogTitle>一键派发会议决议为工作任务</DialogTitle>
           </DialogHeader>
@@ -2234,46 +2543,21 @@ export default function MeetingCenterPage() {
               {decisionItems.map((item, idx) => (
                 <div
                   key={idx}
-                  className="grid grid-cols-12 gap-2 rounded-[6px] border border-border bg-muted/20 p-2.5"
+                  className="space-y-2 rounded-[8px] border border-border bg-muted/20 p-3"
                 >
-                  <div className="col-span-6 space-y-1">
-                    <label className="text-[11px] text-muted-foreground">任务标题</label>
-                    <Input
-                      placeholder="决议执行任务标题"
-                      value={item.title}
-                      onChange={(e) => {
-                        const next = [...decisionItems];
-                        next[idx] = { ...next[idx], title: e.target.value };
-                        setDecisionItems(next);
-                      }}
-                    />
-                  </div>
-                  <div className="col-span-2 space-y-1">
-                    <label className="text-[11px] text-muted-foreground">负责人ID</label>
-                    <Input
-                      type="number"
-                      placeholder="用户ID"
-                      value={item.assigneeId}
-                      onChange={(e) => {
-                        const next = [...decisionItems];
-                        next[idx] = { ...next[idx], assigneeId: e.target.value };
-                        setDecisionItems(next);
-                      }}
-                    />
-                  </div>
-                  <div className="col-span-3 space-y-1">
-                    <label className="text-[11px] text-muted-foreground">截止日期</label>
-                    <Input
-                      type="date"
-                      value={item.dueDate}
-                      onChange={(e) => {
-                        const next = [...decisionItems];
-                        next[idx] = { ...next[idx], dueDate: e.target.value };
-                        setDecisionItems(next);
-                      }}
-                    />
-                  </div>
-                  <div className="col-span-1 flex items-end justify-end">
+                  <div className="flex items-end gap-2">
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <label className="text-[11px] text-muted-foreground">任务标题</label>
+                      <Input
+                        placeholder="决议执行任务标题"
+                        value={item.title}
+                        onChange={(e) => {
+                          const next = [...decisionItems];
+                          next[idx] = { ...next[idx], title: e.target.value };
+                          setDecisionItems(next);
+                        }}
+                      />
+                    </div>
                     <Button
                       variant="ghost"
                       size="icon-sm"
@@ -2284,6 +2568,43 @@ export default function MeetingCenterPage() {
                     >
                       <IconTrash className="size-3.5 text-muted-foreground" stroke={1.75} />
                     </Button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="space-y-1">
+                      <label className="text-[11px] text-muted-foreground">负责人</label>
+                      <UnifiedOrgPicker
+                        mode="user"
+                        placeholder="选择负责人"
+                        value={item.assigneeId ? Number(item.assigneeId) : undefined}
+                        initialSelectedItems={
+                          item.assigneeId && item.ownerName
+                            ? [{ id: Number(item.assigneeId), name: item.ownerName }]
+                            : undefined
+                        }
+                        onChange={(val, items) => {
+                          const next = [...decisionItems];
+                          const selected = Array.isArray(items) ? items[0] : items;
+                          next[idx] = {
+                            ...next[idx],
+                            assigneeId: typeof val === 'number' ? String(val) : '',
+                            ownerName: selected?.name,
+                          };
+                          setDecisionItems(next);
+                        }}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[11px] text-muted-foreground">截止日期</label>
+                      <Input
+                        type="date"
+                        value={item.dueDate}
+                        onChange={(e) => {
+                          const next = [...decisionItems];
+                          next[idx] = { ...next[idx], dueDate: e.target.value };
+                          setDecisionItems(next);
+                        }}
+                      />
+                    </div>
                   </div>
                 </div>
               ))}
@@ -2515,12 +2836,17 @@ export default function MeetingCenterPage() {
                 </Select>
               </div>
               <div className="space-y-1">
-                <label className="font-medium text-foreground">指定审批人 ID（可选）</label>
-                <Input
-                  type="number"
-                  placeholder="审批人用户ID"
-                  value={ruleForm.approverId}
-                  onChange={(e) => setRuleForm({ ...ruleForm, approverId: e.target.value })}
+                <label className="font-medium text-foreground">指定审批人（可选）</label>
+                <UnifiedOrgPicker
+                  mode="user"
+                  placeholder="选择指定审批人"
+                  value={ruleForm.approverId ? Number(ruleForm.approverId) : undefined}
+                  onChange={(val) =>
+                    setRuleForm({
+                      ...ruleForm,
+                      approverId: typeof val === 'number' ? String(val) : '',
+                    })
+                  }
                 />
               </div>
               <div className="col-span-2 space-y-1">

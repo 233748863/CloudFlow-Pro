@@ -1,4 +1,4 @@
-import request from '@/services/api/request';
+import request from '@/services/http';
 import type { PageQueryParams, PageResult } from './types';
 
 export interface SysTenantVO {
@@ -65,22 +65,52 @@ export interface TenantPackagePageVO {
   pageSize: number;
 }
 
-export interface DataSourceVO {
-  sourceId: number;
-  sourceCode: string;
-  sourceName: string;
-  sourceType: string;
-  endpoint?: string;
-  host?: string;
-  port?: number;
-  databaseName?: string;
-  username?: string;
+export interface DataSourceInstanceVO {
+  serviceName: string;
+  instanceKey: string;
+  appliedVersion: number;
   status: string;
-  lastTestStatus?: string;
-  lastTestMessage?: string;
-  lastTestTime?: string;
+  errorCode?: string;
+  checkedTime?: string;
+}
+
+export interface DataSourceVO {
+  configId: number;
+  configName: string;
+  dsKey: string;
+  url: string;
+  username: string;
+  passwordConfigured?: boolean;
+  initSize?: number;
+  maxActive?: number;
+  targetServices?: string[];
+  status: string;
   remark?: string;
+  version: number;
+  updateTime?: string;
+  instances?: DataSourceInstanceVO[];
+}
+
+export interface DataSourceOverviewVO {
+  configured?: boolean;
+  accountVerificationReady?: boolean;
+  message?: string;
+  allowedServices?: string[];
+  page?: PageResult<DataSourceVO>;
+}
+
+export interface DataSourceSavePayload {
+  configId?: number;
   version?: number;
+  configName: string;
+  dsKey: string;
+  url: string;
+  username: string;
+  password?: string;
+  secretAction: 'KEEP' | 'REPLACE' | 'CLEAR';
+  maxActive: number;
+  targetServices: string[];
+  remark?: string;
 }
 
 export function getTenantPage(params: PageQueryParams & { tenantName?: string; tenantCode?: string; status?: string }): Promise<PageResult<SysTenantVO>> {
@@ -116,20 +146,33 @@ export function saveTenantPackage(payload: {
     : request.post<TenantPackageTemplateVO>('/auth/system/tenant-package', payload);
 }
 
-export function getDataSourcePage(params: PageQueryParams & { keyword?: string; status?: string }): Promise<PageResult<DataSourceVO>> {
-  return request.get<PageResult<DataSourceVO>>('/auth/system/data-source/list', { params });
+export function getDataSourceOverview(params: PageQueryParams): Promise<DataSourceOverviewVO> {
+  return request.get<DataSourceOverviewVO>('/auth/system/data-source/list', { params });
 }
 
-export function saveDataSource(payload: Record<string, unknown>, isEdit: boolean): Promise<DataSourceVO> {
+export function saveDataSource(payload: DataSourceSavePayload, isEdit: boolean): Promise<DataSourceVO> {
   return isEdit
     ? request.put<DataSourceVO>('/auth/system/data-source', payload)
     : request.post<DataSourceVO>('/auth/system/data-source', payload);
 }
 
-export function testDataSource(sourceId: number): Promise<{ success?: boolean; message?: string }> {
-  return request.post<{ success?: boolean; message?: string }>(`/auth/system/data-source/${sourceId}/test`);
+export function testDataSource(configId: number, version: number): Promise<{ successful?: boolean; message?: string; elapsedMillis?: number }> {
+  return request.post<{ successful?: boolean; message?: string; elapsedMillis?: number }>(
+    `/auth/system/data-source/${configId}/test`,
+    { version },
+  );
 }
 
-export function deleteDataSource(sourceId: number): Promise<void> {
-  return request.delete<void>(`/auth/system/data-source/${sourceId}`);
+export function registerDataSource(
+  configId: number,
+  payload: { version: number; confirmation: string; targetServices?: string[] },
+): Promise<DataSourceVO> {
+  return request.post<DataSourceVO>(`/auth/system/data-source/${configId}/register`, payload);
+}
+
+export function disableDataSource(
+  configId: number,
+  payload: { version: number; confirmation: string; targetServices?: string[] },
+): Promise<DataSourceVO> {
+  return request.post<DataSourceVO>(`/auth/system/data-source/${configId}/disable`, payload);
 }

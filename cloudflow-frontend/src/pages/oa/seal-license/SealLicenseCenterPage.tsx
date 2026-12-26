@@ -1,4 +1,6 @@
 import * as React from 'react';
+import { useRouteTab } from '@/hooks/useRouteTab';
+import { useAuth } from '@/context/AuthContext';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   IconArrowBackUp,
@@ -70,6 +72,26 @@ const USE_MODE_LABELS: Record<string, string> = {
   ELECTRONIC: '电子签章',
 };
 
+const SEAL_TYPE_LABELS: Record<string, string> = {
+  COMPANY: '公司公章',
+  OFFICIAL: '公司公章',
+  LEGAL: '法人章',
+  FINANCE: '财务专用章',
+  CONTRACT: '合同专用章',
+  HR: '人事专用章',
+  INVOICE: '发票专用章',
+  OTHER: '其他印章',
+};
+
+const LICENSE_TYPE_LABELS: Record<string, string> = {
+  BUSINESS: '营业执照',
+  PERMIT: '行政许可',
+  QUALIFICATION: '行业资质',
+  TAX: '税务登记证',
+  ORG_CODE: '组织机构证',
+  OTHER: '其他证照',
+};
+
 function toBadgeTone(tone?: OaBadgeTone): BadgeTone {
   if (!tone) return 'neutral';
   return tone === 'brand' ? 'purple' : tone;
@@ -132,9 +154,18 @@ type DrawerTarget =
   | { kind: 'seal'; item: OaSealVO }
   | { kind: 'license'; item: OaLicenseVO };
 
-export default function SealLicenseCenterPage() {
+export default function SealLicenseCenterPage({ defaultTab = 'overview' }: { defaultTab?: CenterTab } = {}) {
   const queryClient = useQueryClient();
-  const [tab, setTab] = React.useState<CenterTab>('overview');
+  const { hasPermission } = useAuth();
+  const canManageLedger = hasPermission(['oa:seal:add', 'oa:seal:edit', 'oa:license:add', 'oa:license:edit', 'oa:borrow:list']);
+  const allowedTabs = React.useMemo<readonly CenterTab[]>(
+    () =>
+      canManageLedger
+        ? (['overview', 'sealApps', 'licenseBorrows', 'seals', 'licenses'] as const)
+        : (['sealApps', 'licenseBorrows'] as const),
+    [canManageLedger],
+  );
+  const [tab, setTab] = useRouteTab<CenterTab>(defaultTab, allowedTabs);
   const [keyword, setKeyword] = React.useState('');
   const [statusFilter, setStatusFilter] = React.useState('ALL');
   const [pageNum, setPageNum] = React.useState(1);
@@ -1071,7 +1102,10 @@ export default function SealLicenseCenterPage() {
       key: 'sealType',
       title: '印章类型',
       width: 120,
-      render: (row) => <Badge tone="neutral">{row.sealType || '-'}</Badge>,
+      render: (row) => {
+        const key = (row.sealType || '').toUpperCase();
+        return <Badge tone="neutral">{SEAL_TYPE_LABELS[key] || row.sealType || '-'}</Badge>;
+      },
     },
     {
       key: 'custodian',
@@ -1155,7 +1189,10 @@ export default function SealLicenseCenterPage() {
       key: 'licenseType',
       title: '证照类型',
       width: 120,
-      render: (row) => <Badge tone="neutral">{row.licenseType || '-'}</Badge>,
+      render: (row) => {
+        const key = (row.licenseType || '').toUpperCase();
+        return <Badge tone="neutral">{LICENSE_TYPE_LABELS[key] || row.licenseType || '-'}</Badge>;
+      },
     },
     {
       key: 'custodian',
@@ -1356,11 +1393,11 @@ export default function SealLicenseCenterPage() {
         className="flex min-h-0 flex-1 flex-col"
       >
         <TabsList>
-          <TabsTrigger value="overview">借还总览</TabsTrigger>
+          {canManageLedger ? <TabsTrigger value="overview">借还总览</TabsTrigger> : null}
           <TabsTrigger value="sealApps">用印申请</TabsTrigger>
           <TabsTrigger value="licenseBorrows">证照借用</TabsTrigger>
-          <TabsTrigger value="seals">印章台账</TabsTrigger>
-          <TabsTrigger value="licenses">证照台账</TabsTrigger>
+          {canManageLedger ? <TabsTrigger value="seals">印章台账</TabsTrigger> : null}
+          {canManageLedger ? <TabsTrigger value="licenses">证照台账</TabsTrigger> : null}
         </TabsList>
 
         <TabsContent value="overview" className="flex min-h-0 flex-1 flex-col p-4">

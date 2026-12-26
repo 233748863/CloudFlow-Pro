@@ -1,7 +1,9 @@
 import { format } from 'date-fns';
-import type { SysSupplier } from '@/services/api/oaOperations';
-
-type SupplierAdmission = Pick<SysSupplier, 'blacklistFlag' | 'bypassFlag' | 'bypassExpireDate'>;
+interface SupplierAdmission {
+  blacklistFlag?: number;
+  bypassFlag?: number;
+  bypassExpireDate?: string | null;
+}
 
 export const hasSupplierBypass = (supplier: SupplierAdmission, date = format(new Date(), 'yyyy-MM-dd')) =>
   supplier.bypassFlag === 1 && !!supplier.bypassExpireDate

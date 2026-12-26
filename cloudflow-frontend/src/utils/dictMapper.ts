@@ -5,7 +5,7 @@
  * 并处理 listClass → colorName → Tailwind 类的映射
  */
 
-import type { SysDictData } from '@/services/api/dict';
+import type { SysDictData } from '@/services/system/config';
 import type { DictItem, StatusColorName } from '@/types/dict';
 
 /**

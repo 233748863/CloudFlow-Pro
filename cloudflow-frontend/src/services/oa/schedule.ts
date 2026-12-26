@@ -1,4 +1,9 @@
-import request from '@/services/api/request';
+import request from '@/services/http';
+
+export interface ScheduleAttendeeItem {
+  userId: number;
+  name: string;
+}
 
 export interface ScheduleEventVO {
   eventId: number;
@@ -11,6 +16,8 @@ export interface ScheduleEventVO {
   roomId?: number;
   creatorId?: number;
   attendees?: string;
+  attendeeUsers?: ScheduleAttendeeItem[];
+  attendeeNames?: string[];
   joinUrl?: string;
   meetingPlatform?: string;
   status?: string;

@@ -13,7 +13,7 @@ import {
   getDeviceId,
   type PendingAction,
 } from './offlineDB';
-import request from '@/services/api/request';
+import request from '@/services/http';
 
 // 同步状态
 export type SyncStatus = 'idle' | 'syncing' | 'error' | 'offline';

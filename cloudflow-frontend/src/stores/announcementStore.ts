@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { Announcement, AnnouncementType } from '@/types';
-import { getMyAnnouncements, markAnnouncementRead } from '@/services/api/announcement';
+import { getMyAnnouncements, markAnnouncementRead } from '@/services/oa/announcement';
 
 const THROTTLE_MS = 20 * 60 * 1000;
 const POPUP_ADVANCE_DELAY_MS = 300;

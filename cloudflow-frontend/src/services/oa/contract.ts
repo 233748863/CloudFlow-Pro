@@ -1,4 +1,4 @@
-import request from '@/services/api/request';
+import request from '@/services/http';
 import { normalizePage } from './common';
 
 export interface ContractVO {
@@ -48,26 +48,83 @@ export interface ContractTemplateVO {
   id?: number;
   templateCode?: string;
   templateName: string;
+  category?: string;
   contractType?: string;
   content?: string;
   status?: string;
+  version?: number;
 }
 
 export interface ContractThresholdVO {
   id: number;
+  businessUnit?: string;
   contractType?: string;
+  thresholdMin?: number;
+  thresholdMax?: number;
   minAmount?: number;
   maxAmount?: number;
+  amountTier?: string;
   approvalLevel?: string;
+  approverRole?: string;
   processKey?: string;
   status?: string;
   remark?: string;
+  version?: number;
 }
 
 export interface ContractDrawerVO {
   contract: ContractVO;
   fulfilmentTerms?: ContractFulfilmentTermVO[];
   portalPublication?: Record<string, unknown>;
+}
+
+function normalizeTemplate(raw: ContractTemplateVO): ContractTemplateVO {
+  const id = raw.id ?? raw.templateId;
+  const contractType = raw.contractType || raw.category;
+  return {
+    ...raw,
+    id,
+    templateId: id,
+    category: raw.category || contractType,
+    contractType,
+  };
+}
+
+function toTemplateBackendPayload(data: Partial<ContractTemplateVO>): Record<string, unknown> {
+  return {
+    id: data.id ?? data.templateId,
+    templateCode: data.templateCode,
+    templateName: data.templateName,
+    category: data.category ?? data.contractType,
+    content: data.content,
+    status: data.status,
+    version: data.version,
+  };
+}
+
+function normalizeThreshold(raw: ContractThresholdVO): ContractThresholdVO {
+  return {
+    ...raw,
+    contractType: raw.contractType || raw.businessUnit,
+    minAmount: raw.minAmount ?? raw.thresholdMin,
+    maxAmount: raw.maxAmount ?? raw.thresholdMax,
+    approvalLevel: raw.approvalLevel || raw.amountTier,
+    processKey: raw.processKey || raw.approverRole,
+  };
+}
+
+function toThresholdBackendPayload(data: Partial<ContractThresholdVO>): Record<string, unknown> {
+  return {
+    id: data.id,
+    businessUnit: data.businessUnit ?? data.contractType,
+    thresholdMin: data.thresholdMin ?? data.minAmount,
+    thresholdMax: data.thresholdMax ?? data.maxAmount,
+    amountTier: data.amountTier ?? data.approvalLevel,
+    approverRole: data.approverRole ?? data.processKey,
+    status: data.status,
+    remark: data.remark,
+    version: data.version,
+  };
 }
 
 export const oaContractApi = {
@@ -88,15 +145,37 @@ export const oaContractApi = {
   completeFulfilmentTerm: (contractId: number, termId: number, data?: Record<string, unknown>) =>
     request.post(`/oa/contract/${contractId}/fulfilment/terms/${termId}/complete`, data ?? {}),
 
-  listTemplates: async (params?: Record<string, unknown>) =>
-    normalizePage<ContractTemplateVO>(await request.get('/oa/contract/template/list', { params })),
-  createTemplate: (data: Partial<ContractTemplateVO>) => request.post('/oa/contract/template', data),
-  updateTemplate: (data: Partial<ContractTemplateVO>) => request.put('/oa/contract/template', data),
+  listTemplates: async (params?: Record<string, unknown>) => {
+    const query: Record<string, unknown> = { ...(params ?? {}) };
+    if (query.contractType && !query.category) {
+      query.category = query.contractType;
+      delete query.contractType;
+    }
+    const page = normalizePage<ContractTemplateVO>(
+      await request.get('/oa/contract/template/list', { params: query }),
+    );
+    return { ...page, items: page.items.map(normalizeTemplate) };
+  },
+  createTemplate: (data: Partial<ContractTemplateVO>) =>
+    request.post('/oa/contract/template', toTemplateBackendPayload(data)),
+  updateTemplate: (data: Partial<ContractTemplateVO>) =>
+    request.put('/oa/contract/template', toTemplateBackendPayload(data)),
   deleteTemplate: (id: number) => request.delete(`/oa/contract/template/${id}`),
 
-  listThresholds: async (params?: Record<string, unknown>) =>
-    normalizePage<ContractThresholdVO>(await request.get('/oa/contract/threshold/list', { params })),
-  createThreshold: (data: Partial<ContractThresholdVO>) => request.post('/oa/contract/threshold', data),
-  updateThreshold: (data: Partial<ContractThresholdVO>) => request.put('/oa/contract/threshold', data),
+  listThresholds: async (params?: Record<string, unknown>) => {
+    const query: Record<string, unknown> = { ...(params ?? {}) };
+    if (query.contractType && !query.businessUnit) {
+      query.businessUnit = query.contractType;
+      delete query.contractType;
+    }
+    const page = normalizePage<ContractThresholdVO>(
+      await request.get('/oa/contract/threshold/list', { params: query }),
+    );
+    return { ...page, items: page.items.map(normalizeThreshold) };
+  },
+  createThreshold: (data: Partial<ContractThresholdVO>) =>
+    request.post('/oa/contract/threshold', toThresholdBackendPayload(data)),
+  updateThreshold: (data: Partial<ContractThresholdVO>) =>
+    request.put('/oa/contract/threshold', toThresholdBackendPayload(data)),
   deleteThreshold: (id: number) => request.delete(`/oa/contract/threshold/${id}`),
 };

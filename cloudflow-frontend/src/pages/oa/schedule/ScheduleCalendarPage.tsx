@@ -20,6 +20,7 @@ import {
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
 import { DetailDrawer } from '@/components/patterns/detail-drawer/DetailDrawer';
+import { UnifiedOrgPicker, type OrgOptionItem } from '@/components/patterns/org-picker/UnifiedOrgPicker';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -63,13 +64,44 @@ const CREATE_TYPE_OPTIONS: Array<{ value: string; label: string }> = [
 ];
 
 const SCHEDULE_STATUS_META: Record<string, StatusMeta> = {
+  PLANNED: { label: '计划中', tone: 'info' },
   CONFIRMED: { label: '已安排', tone: 'success' },
   ACTIVE: { label: '生效中', tone: 'success' },
   SCHEDULED: { label: '已排期', tone: 'info' },
+  IN_PROGRESS: { label: '进行中', tone: 'info' },
+  PENDING: { label: '待确认', tone: 'warning' },
+  APPROVED: { label: '已通过', tone: 'success' },
+  REJECTED: { label: '已驳回', tone: 'danger' },
   DRAFT: { label: '草稿', tone: 'neutral' },
   CANCELLED: { label: '已取消', tone: 'neutral' },
   COMPLETED: { label: '已完成', tone: 'success' },
 };
+
+function parseAttendeeIds(raw?: string): number[] {
+  if (!raw || !raw.trim()) return [];
+  const trimmed = raw.trim();
+  if (trimmed.startsWith('[')) {
+    try {
+      const arr = JSON.parse(trimmed);
+      if (Array.isArray(arr)) {
+        return Array.from(
+          new Set(arr.map((item) => Number(item)).filter((n) => Number.isFinite(n) && n > 0)),
+        );
+      }
+    } catch {
+      // 回退到分隔符解析
+    }
+  }
+  return Array.from(
+    new Set(
+      trimmed
+        .replace(/[\[\]]/g, '')
+        .split(/[,，\s]+/)
+        .map((s) => Number(s.trim()))
+        .filter((n) => Number.isFinite(n) && n > 0),
+    ),
+  );
+}
 
 function toUiTone(tone: OaBadgeTone): BadgeTone {
   return tone === 'brand' ? 'purple' : tone;
@@ -148,7 +180,8 @@ interface EventFormState {
   endTime: string;
   meetingPlatform: string;
   joinUrl: string;
-  attendees: string;
+  attendeeIds: number[];
+  initialAttendeeItems: OrgOptionItem[];
   description: string;
 }
 
@@ -251,7 +284,8 @@ export default function ScheduleCalendarPage() {
     endTime: `${todayStr}T10:00`,
     meetingPlatform: '',
     joinUrl: '',
-    attendees: '',
+    attendeeIds: [],
+    initialAttendeeItems: [],
     description: '',
   });
 
@@ -265,13 +299,22 @@ export default function ScheduleCalendarPage() {
       endTime: `${d}T10:00`,
       meetingPlatform: '',
       joinUrl: '',
-      attendees: '',
+      attendeeIds: [],
+      initialAttendeeItems: [],
       description: '',
     });
     setDialogOpen(true);
   };
 
   const openEditDialog = (ev: ScheduleEventVO) => {
+    const parsedIds =
+      ev.attendeeUsers && ev.attendeeUsers.length > 0
+        ? ev.attendeeUsers.map((u) => u.userId)
+        : parseAttendeeIds(ev.attendees);
+    const initialItems: OrgOptionItem[] = (ev.attendeeUsers ?? []).map((u) => ({
+      id: u.userId,
+      name: u.name,
+    }));
     setForm({
       eventId: ev.eventId,
       version: ev.version ?? 0,
@@ -282,7 +325,8 @@ export default function ScheduleCalendarPage() {
       endTime: toDatetimeLocal(ev.endTime),
       meetingPlatform: ev.meetingPlatform || '',
       joinUrl: ev.joinUrl || '',
-      attendees: ev.attendees || '',
+      attendeeIds: parsedIds,
+      initialAttendeeItems: initialItems,
       description: ev.description || '',
     });
     setDialogOpen(true);
@@ -302,7 +346,7 @@ export default function ScheduleCalendarPage() {
         endTime: fromDatetimeLocal(form.endTime),
         meetingPlatform: form.meetingPlatform.trim() || undefined,
         joinUrl: form.joinUrl.trim() || undefined,
-        attendees: form.attendees.trim() || undefined,
+        attendees: form.attendeeIds.length > 0 ? JSON.stringify(form.attendeeIds) : undefined,
         description: form.description.trim() || undefined,
       };
       return form.eventId ? oaScheduleApi.update(payload) : oaScheduleApi.create(payload);
@@ -827,8 +871,22 @@ export default function ScheduleCalendarPage() {
                 </div>
                 <div>
                   <div className="text-muted-foreground">参会人 / 协作人</div>
-                  <div className="mt-1 font-medium text-foreground">
-                    {selectedEvent.attendees || '-'}
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5 font-medium text-foreground">
+                    {selectedEvent.attendeeUsers && selectedEvent.attendeeUsers.length > 0 ? (
+                      selectedEvent.attendeeUsers.map((person) => (
+                        <Badge key={person.userId} tone="neutral">
+                          {person.name}
+                        </Badge>
+                      ))
+                    ) : selectedEvent.attendeeNames && selectedEvent.attendeeNames.length > 0 ? (
+                      selectedEvent.attendeeNames.map((name, idx) => (
+                        <Badge key={`${name}-${idx}`} tone="neutral">
+                          {name}
+                        </Badge>
+                      ))
+                    ) : (
+                      <span>{selectedEvent.attendees || '-'}</span>
+                    )}
                   </div>
                 </div>
                 {selectedEvent.joinUrl ? (
@@ -944,10 +1002,16 @@ export default function ScheduleCalendarPage() {
 
             <div className="col-span-2 space-y-1">
               <label className="font-medium text-foreground">参与人（可选）</label>
-              <Input
-                placeholder="输入参与人姓名或ID，逗号分隔"
-                value={form.attendees}
-                onChange={(e) => setForm({ ...form, attendees: e.target.value })}
+              <UnifiedOrgPicker
+                mode="user"
+                multiple
+                placeholder="搜索并选择参与人…"
+                value={form.attendeeIds}
+                initialSelectedItems={form.initialAttendeeItems}
+                onChange={(val, items) => {
+                  const ids = Array.isArray(val) ? val : val ? [val] : [];
+                  setForm({ ...form, attendeeIds: ids, initialAttendeeItems: items });
+                }}
               />
             </div>
 

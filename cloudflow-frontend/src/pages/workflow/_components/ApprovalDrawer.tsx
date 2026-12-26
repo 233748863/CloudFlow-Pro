@@ -34,6 +34,7 @@ import { pauseProcessInstance, resumeProcessInstance } from '@/services/workflow
 import { Badge, type BadgeTone } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { UnifiedOrgPicker } from '@/components/patterns/org-picker/UnifiedOrgPicker';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
   Select,
@@ -707,10 +708,17 @@ export function ApprovalDrawer({
                             <SelectItem value="AFTER">后加签（本人通过后流转）</SelectItem>
                           </SelectContent>
                         </Select>
-                        <Input
-                          value={addSignUserIds}
-                          onChange={(e) => setAddSignUserIds(e.target.value)}
-                          placeholder="输入用户 ID，多个逗号分隔"
+                        <UnifiedOrgPicker
+                          mode="user"
+                          multiple
+                          value={addSignUserIds
+                            .split(/[,，\s]+/)
+                            .map((s) => Number(s.trim()))
+                            .filter((n) => Number.isFinite(n) && n > 0)}
+                          onChange={(val) =>
+                            setAddSignUserIds(Array.isArray(val) ? val.join(',') : val ? String(val) : '')
+                          }
+                          placeholder="选择加签人员"
                         />
                         <Button
                           size="sm"
@@ -734,10 +742,17 @@ export function ApprovalDrawer({
                       </PopoverTrigger>
                       <PopoverContent align="end" className="w-64 space-y-2.5">
                         <div className="text-xs font-semibold text-foreground">移出加签/会签人</div>
-                        <Input
-                          value={removeSignUserIds}
-                          onChange={(e) => setRemoveSignUserIds(e.target.value)}
-                          placeholder="输入用户 ID，多个逗号分隔"
+                        <UnifiedOrgPicker
+                          mode="user"
+                          multiple
+                          value={removeSignUserIds
+                            .split(/[,，\s]+/)
+                            .map((s) => Number(s.trim()))
+                            .filter((n) => Number.isFinite(n) && n > 0)}
+                          onChange={(val) =>
+                            setRemoveSignUserIds(Array.isArray(val) ? val.join(',') : val ? String(val) : '')
+                          }
+                          placeholder="选择需移出的会签/加签人"
                         />
                         <Button
                           size="sm"
@@ -762,10 +777,13 @@ export function ApprovalDrawer({
                       </PopoverTrigger>
                       <PopoverContent align="end" className="w-64 space-y-2.5">
                         <div className="text-xs font-semibold text-foreground">委派征询（审完归还）</div>
-                        <Input
-                          value={consultUserId}
-                          onChange={(e) => setConsultUserId(e.target.value)}
-                          placeholder="输入目标用户 ID"
+                        <UnifiedOrgPicker
+                          mode="user"
+                          value={consultUserId ? Number(consultUserId) : undefined}
+                          onChange={(val) =>
+                            setConsultUserId(typeof val === 'number' ? String(val) : '')
+                          }
+                          placeholder="选择征询同事"
                         />
                         <Button
                           size="sm"
@@ -789,10 +807,13 @@ export function ApprovalDrawer({
                       </PopoverTrigger>
                       <PopoverContent align="end" className="w-64 space-y-2.5">
                         <div className="text-xs font-semibold text-foreground">转办给他人审批</div>
-                        <Input
-                          value={transferUserId}
-                          onChange={(e) => setTransferUserId(e.target.value)}
-                          placeholder="输入目标审批人用户 ID"
+                        <UnifiedOrgPicker
+                          mode="user"
+                          value={transferUserId ? Number(transferUserId) : undefined}
+                          onChange={(val) =>
+                            setTransferUserId(typeof val === 'number' ? String(val) : '')
+                          }
+                          placeholder="选择目标审批人"
                         />
                         <Button
                           size="sm"

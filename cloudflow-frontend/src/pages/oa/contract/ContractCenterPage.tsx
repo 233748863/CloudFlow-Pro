@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useRouteTab } from '@/hooks/useRouteTab';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   IconBan,
@@ -56,8 +57,12 @@ import {
 
 const CONTRACT_STATUS_FALLBACK: Record<string, StatusMeta> = {
   SIGNED: { label: '已签署', tone: 'success' },
+  SEALING: { label: '用印中', tone: 'info' },
+  SEALED: { label: '已用印', tone: 'success' },
   EXECUTING: { label: '履约中', tone: 'info' },
   PENDING: { label: '待执行', tone: 'warning' },
+  EXPIRED: { label: '已过期', tone: 'danger' },
+  TERMINATED: { label: '已终止', tone: 'danger' },
   WAIVED: { label: '已豁免', tone: 'neutral' },
   INACTIVE: { label: '已停用', tone: 'neutral' },
 };
@@ -66,6 +71,7 @@ const CONTRACT_TYPE_OPTIONS = [
   { value: 'SALES', label: '销售合同' },
   { value: 'PURCHASE', label: '采购合同' },
   { value: 'SERVICE', label: '服务合同' },
+  { value: 'RENT', label: '租赁合同' },
   { value: 'NDA', label: '保密协议' },
   { value: 'OTHER', label: '其他合同' },
 ] as const;
@@ -73,11 +79,16 @@ const CONTRACT_TYPE_OPTIONS = [
 const CONTRACT_STATUS_OPTIONS = [
   { value: 'ALL', label: '全部状态' },
   { value: 'DRAFT', label: '草稿' },
+  { value: 'PENDING', label: '待执行' },
   { value: 'APPROVING', label: '审批中' },
   { value: 'APPROVED', label: '已通过' },
+  { value: 'SEALING', label: '用印中' },
+  { value: 'SEALED', label: '已用印' },
   { value: 'SIGNED', label: '已签署' },
   { value: 'ACTIVE', label: '生效中' },
   { value: 'COMPLETED', label: '已完成' },
+  { value: 'EXPIRED', label: '已过期' },
+  { value: 'TERMINATED', label: '已终止' },
   { value: 'REJECTED', label: '已驳回' },
   { value: 'CANCELLED', label: '已取消' },
 ] as const;
@@ -86,6 +97,7 @@ const RISK_LEVEL_OPTIONS = [
   { value: 'LOW', label: '低风险' },
   { value: 'MEDIUM', label: '中风险' },
   { value: 'HIGH', label: '高风险' },
+  { value: 'CRITICAL', label: '严重风险' },
 ] as const;
 
 const TERM_KIND_OPTIONS = [
@@ -100,11 +112,22 @@ const ENABLE_STATUS_OPTIONS = [
 ] as const;
 
 const APPROVAL_LEVEL_OPTIONS = [
+  { value: 'T1', label: 'T1 一级阈值' },
+  { value: 'T2', label: 'T2 二级阈值' },
+  { value: 'T3', label: 'T3 三级阈值' },
   { value: 'L1', label: 'L1 部门负责人' },
   { value: 'L2', label: 'L2 法务+财务复核' },
   { value: 'L3', label: 'L3 分管副总裁' },
   { value: 'L4', label: 'L4 总经理/CEO' },
 ] as const;
+
+const APPROVER_ROLE_LABELS: Record<string, string> = {
+  DEPT_MGR: '部门负责人',
+  VP: '分管副总裁',
+  CEO: '总经理 / CEO',
+  LEGAL: '法务复核',
+  FINANCE: '财务复核',
+};
 
 function toBadgeTone(tone?: string): BadgeTone {
   if (tone === 'brand') return 'purple';
@@ -132,7 +155,7 @@ function getOptionLabel(
 
 function riskBadgeTone(level?: string): BadgeTone {
   const upper = (level || '').toUpperCase();
-  if (upper === 'HIGH') return 'danger';
+  if (upper === 'CRITICAL' || upper === 'HIGH') return 'danger';
   if (upper === 'MEDIUM') return 'warning';
   if (upper === 'LOW') return 'success';
   return 'neutral';
@@ -202,6 +225,7 @@ interface TemplateFormState {
   contractType: string;
   status: string;
   content: string;
+  version?: number;
 }
 
 const EMPTY_TEMPLATE_FORM: TemplateFormState = {
@@ -221,21 +245,22 @@ interface ThresholdFormState {
   processKey: string;
   status: string;
   remark: string;
+  version?: number;
 }
 
 const EMPTY_THRESHOLD_FORM: ThresholdFormState = {
   contractType: 'SALES',
   minAmount: '0',
   maxAmount: '',
-  approvalLevel: 'L1',
-  processKey: 'oa_contract_approval',
+  approvalLevel: 'T1',
+  processKey: 'DEPT_MGR',
   status: 'ACTIVE',
   remark: '',
 };
 
-export default function ContractCenterPage() {
+export default function ContractCenterPage({ defaultTab = 'contracts' }: { defaultTab?: string } = {}) {
   const queryClient = useQueryClient();
-  const [tab, setTab] = React.useState('contracts');
+  const [tab, setTab] = useRouteTab(defaultTab, ['contracts', 'templates', 'thresholds']);
 
   // Contract tab state
   const [contractKeyword, setContractKeyword] = React.useState('');
@@ -458,9 +483,11 @@ export default function ContractCenterPage() {
         id: form.templateId,
         templateCode: form.templateCode.trim() || undefined,
         templateName: form.templateName.trim(),
+        category: form.contractType,
         contractType: form.contractType,
         status: form.status,
         content: form.content.trim() || undefined,
+        version: form.version,
       };
       if (form.templateId) {
         return oaContractApi.updateTemplate(payload);
@@ -496,6 +523,7 @@ export default function ContractCenterPage() {
         processKey: form.processKey.trim() || undefined,
         status: form.status,
         remark: form.remark.trim() || undefined,
+        version: form.version,
       };
       if (form.id) {
         return oaContractApi.updateThreshold(payload);
@@ -554,9 +582,10 @@ export default function ContractCenterPage() {
       templateId: row.templateId ?? row.id,
       templateCode: row.templateCode ?? '',
       templateName: row.templateName ?? '',
-      contractType: row.contractType ?? 'SALES',
+      contractType: row.contractType ?? row.category ?? 'SALES',
       status: row.status ?? 'ACTIVE',
       content: row.content ?? '',
+      version: row.version,
     });
     setTemplateDialogOpen(true);
   };
@@ -569,13 +598,14 @@ export default function ContractCenterPage() {
   const openEditThreshold = (row: ContractThresholdVO) => {
     setThresholdForm({
       id: row.id,
-      contractType: row.contractType ?? 'SALES',
+      contractType: row.contractType ?? row.businessUnit ?? 'SALES',
       minAmount: row.minAmount !== undefined && row.minAmount !== null ? String(row.minAmount) : '0',
       maxAmount: row.maxAmount !== undefined && row.maxAmount !== null ? String(row.maxAmount) : '',
-      approvalLevel: row.approvalLevel ?? 'L1',
-      processKey: row.processKey ?? 'oa_contract_approval',
+      approvalLevel: row.approvalLevel ?? row.amountTier ?? 'T1',
+      processKey: row.processKey ?? row.approverRole ?? 'DEPT_MGR',
       status: row.status ?? 'ACTIVE',
       remark: row.remark ?? '',
+      version: row.version,
     });
     setThresholdDialogOpen(true);
   };
@@ -883,11 +913,13 @@ export default function ContractCenterPage() {
     },
     {
       key: 'processKey',
-      title: '流程标识',
+      title: '审批角色 / 流程',
       width: 180,
-      render: (row) => (
-        <span className="font-mono text-xs text-muted-foreground">{row.processKey || '-'}</span>
-      ),
+      render: (row) => {
+        const raw = row.processKey || row.approverRole || '';
+        const label = APPROVER_ROLE_LABELS[raw.toUpperCase()] ?? raw;
+        return <span className="text-xs text-muted-foreground">{label || '-'}</span>;
+      },
     },
     {
       key: 'status',

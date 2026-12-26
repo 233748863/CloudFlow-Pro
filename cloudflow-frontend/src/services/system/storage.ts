@@ -1,4 +1,4 @@
-import request from '@/services/api/request';
+import request from '@/services/http';
 import type { PageQueryParams, PageResult } from './types';
 
 export interface SysFileVO {
@@ -89,6 +89,30 @@ export function uploadSystemFile(file: File): Promise<SysFileVO> {
 
 export function deleteSystemFiles(fileIds: number[]): Promise<void> {
   return request.delete<void>(`/auth/system/files/${fileIds.join(',')}`);
+}
+
+export interface FilePreviewTicketVO {
+  previewToken?: string;
+  signature?: string;
+  previewUrl?: string;
+  contentType?: string;
+  fileName?: string;
+  previewMode?: string;
+}
+
+export function issueFilePreviewTicket(fileId: number): Promise<FilePreviewTicketVO> {
+  return request.post<FilePreviewTicketVO>('/auth/system/file/preview-ticket', { fileId });
+}
+
+export interface FileDownloadTicketVO {
+  downloadUrl?: string;
+  token?: string;
+  url?: string;
+  fileName?: string;
+}
+
+export function issueFileDownloadTicket(fileId: number): Promise<FileDownloadTicketVO> {
+  return request.get<FileDownloadTicketVO>(`/auth/system/file/${fileId}/url`);
 }
 
 export function refreshStorageSummary(): Promise<TenantStorageSummaryVO> {

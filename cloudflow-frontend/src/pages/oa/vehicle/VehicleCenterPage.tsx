@@ -1,4 +1,6 @@
 import * as React from 'react';
+import { useRouteTab } from '@/hooks/useRouteTab';
+import { useAuth } from '@/context/AuthContext';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   IconAlertTriangle,
@@ -58,14 +60,36 @@ type MainTab = 'usage' | 'vehicles' | 'records';
 type RecordSubTab = 'expense' | 'maintenance' | 'fuel' | 'violation';
 
 const VEHICLE_STATUS_META: Record<string, StatusMeta> = {
+  '1': { label: '空闲可用', tone: 'success' },
+  '2': { label: '已预约', tone: 'info' },
+  '3': { label: '使用中', tone: 'brand' },
+  '4': { label: '维修中', tone: 'warning' },
+  '5': { label: '已报废', tone: 'danger' },
   AVAILABLE: { label: '空闲可用', tone: 'success' },
   IDLE: { label: '空闲可用', tone: 'success' },
+  BOOKED: { label: '已预约', tone: 'info' },
   IN_USE: { label: '使用中', tone: 'brand' },
   DISPATCHED: { label: '已派车', tone: 'brand' },
   MAINTENANCE: { label: '维保中', tone: 'warning' },
   REPAIRING: { label: '维修中', tone: 'warning' },
   DISABLED: { label: '已停用', tone: 'neutral' },
   SCRAPPED: { label: '已报废', tone: 'danger' },
+};
+
+const MAINTENANCE_TYPE_LABELS: Record<string, string> = {
+  MAINTENANCE: '常规保养',
+  REGULAR: '常规保养',
+  INSPECTION: '年检检测',
+  REPAIR: '故障维修',
+  EMERGENCY: '紧急抢修',
+  OTHER: '其他维保',
+};
+
+const VEHICLE_PROFILE_META: Record<string, { label: string; isMoney?: boolean; suffix?: string }> = {
+  expenseAmount30d: { label: '近30天车务费用', isMoney: true },
+  expenseAmount90d: { label: '近90天车务费用', isMoney: true },
+  tripDistance30d: { label: '近30天行驶里程', suffix: ' km' },
+  costPerKm30d: { label: '近30天单公里成本', isMoney: true, suffix: '/km' },
 };
 
 const VIOLATION_STATUS_META: Record<string, StatusMeta> = {
@@ -99,9 +123,15 @@ function canCancelUsage(status?: string | null): boolean {
   return s === 'DRAFT' || s === 'PENDING' || s === 'APPROVING' || s === 'SUBMITTED' || s === 'APPROVED';
 }
 
-export default function VehicleCenterPage() {
+export default function VehicleCenterPage({ defaultTab = 'usage' }: { defaultTab?: MainTab } = {}) {
   const queryClient = useQueryClient();
-  const [tab, setTab] = React.useState<MainTab>('usage');
+  const { hasPermission } = useAuth();
+  const canManageVehicles = hasPermission(['oa:vehicle:add', 'oa:vehicle:edit', 'oa:vehicle:list']);
+  const allowedTabs = React.useMemo<readonly MainTab[]>(
+    () => (canManageVehicles ? (['usage', 'vehicles', 'records'] as const) : (['usage'] as const)),
+    [canManageVehicles],
+  );
+  const [tab, setTab] = useRouteTab<MainTab>(defaultTab, allowedTabs);
   const [recordSubTab, setRecordSubTab] = React.useState<RecordSubTab>('expense');
   const [keyword, setKeyword] = React.useState('');
   const [statusFilter, setStatusFilter] = React.useState('ALL');
@@ -777,7 +807,15 @@ export default function VehicleCenterPage() {
   // 列定义：维修保养
   const maintenanceColumns: DataTableColumn<VehicleMaintenanceVO>[] = [
     { key: 'plate', title: '车牌号', width: 130, render: (r) => <span className="font-medium">{r.plateNumber || `#${r.vehicleId}`}</span> },
-    { key: 'type', title: '维保类型', width: 120, render: (r) => <Badge tone="warning">{r.maintenanceType || '-'}</Badge> },
+    {
+      key: 'type',
+      title: '维保类型',
+      width: 120,
+      render: (r) => {
+        const key = (r.maintenanceType || '').toUpperCase();
+        return <Badge tone="warning">{MAINTENANCE_TYPE_LABELS[key] ?? r.maintenanceType ?? '-'}</Badge>;
+      },
+    },
     { key: 'cost', title: '费用', width: 120, align: 'right', render: (r) => <span className="font-medium tabular-nums">{formatMoney(r.cost)}</span> },
     { key: 'vendor', title: '服务商', width: 160, render: (r) => <span className="text-xs">{r.vendor || '-'}</span> },
     { key: 'date', title: '维保日期', width: 120, render: (r) => <span className="text-xs tabular-nums text-muted-foreground">{r.maintenanceDate || '-'}</span> },
@@ -959,8 +997,8 @@ export default function VehicleCenterPage() {
       >
         <TabsList>
           <TabsTrigger value="usage">用车申请与调度</TabsTrigger>
-          <TabsTrigger value="vehicles">车辆档案</TabsTrigger>
-          <TabsTrigger value="records">车务费用维保油耗违章</TabsTrigger>
+          {canManageVehicles ? <TabsTrigger value="vehicles">车辆档案</TabsTrigger> : null}
+          {canManageVehicles ? <TabsTrigger value="records">车务费用维保油耗违章</TabsTrigger> : null}
         </TabsList>
 
         <TabsContent value="usage" className="flex min-h-0 flex-1 flex-col p-4">
@@ -1213,12 +1251,18 @@ export default function VehicleCenterPage() {
                     {Object.entries(vehicleProfileQuery.data)
                       .filter(([, val]) => typeof val === 'string' || typeof val === 'number')
                       .slice(0, 8)
-                      .map(([k, val]) => (
-                        <div key={k} className="flex items-center justify-between rounded bg-muted/40 px-2 py-1">
-                          <span className="text-muted-foreground">{k}</span>
-                          <span className="font-medium tabular-nums text-foreground">{String(val)}</span>
-                        </div>
-                      ))}
+                      .map(([k, val]) => {
+                        const meta = VEHICLE_PROFILE_META[k];
+                        const formatted = meta?.isMoney
+                          ? `${formatMoney(Number(val))}${meta.suffix ?? ''}`
+                          : `${String(val)}${meta?.suffix ?? ''}`;
+                        return (
+                          <div key={k} className="flex items-center justify-between rounded bg-muted/40 px-2 py-1">
+                            <span className="text-muted-foreground">{meta?.label ?? k}</span>
+                            <span className="font-medium tabular-nums text-foreground">{formatted}</span>
+                          </div>
+                        );
+                      })}
                   </div>
                 </CardContent>
               </Card>

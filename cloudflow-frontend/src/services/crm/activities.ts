@@ -1,4 +1,4 @@
-import request from '@/services/api/request';
+import request from '@/services/http';
 import type { PageResult } from './leads';
 
 export interface CrmActivityVO {

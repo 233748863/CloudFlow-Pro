@@ -10,7 +10,7 @@
 
 /** 错误上报的额外上下文信息 */
 import { errorTraceId, getRecentRequestTraceId, validTraceId } from '@/utils/trace';
-import request from '@/services/api/request';
+import request from '@/services/http';
 
 interface ErrorContext {
   traceId?: string;

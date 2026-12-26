@@ -72,8 +72,14 @@ export const hrAttendanceApi = {
     http.get<PageResult<HrShiftRequestVO>>('/hr/attendance/shift-requests', { params }),
   listMyShiftRequests: (params?: PageQuery) =>
     http.get<PageResult<HrShiftRequestVO>>('/hr/attendance/shift-requests/mine', { params }),
+  createShiftRequest: (data: Record<string, unknown>, idempotencyKey: string) =>
+    http.post<HrShiftRequestVO>('/hr/attendance/shift-requests', data, {
+      headers: { 'Idempotency-Key': idempotencyKey },
+    }),
   submitShiftRequest: (id: number, version: number) =>
     http.post<HrShiftRequestVO>(`/hr/attendance/shift-requests/${id}/submit`, { version }),
+  cancelShiftRequest: (id: number, version: number, reason: string) =>
+    http.post<HrShiftRequestVO>(`/hr/attendance/shift-requests/${id}/cancel`, { version, reason }),
 
   listAppeals: (params?: PageQuery) =>
     http.get<PageResult<HrAttendanceAppealVO>>('/hr/attendance/appeals', { params }),

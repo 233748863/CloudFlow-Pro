@@ -82,10 +82,18 @@ export const hrPayrollApi = {
     http.post<void>(`/hr/benefit/mall/items/${id}/${onShelf ? 'on-shelf' : 'off-shelf'}`),
   listMallOrders: (params?: PageQuery) =>
     http.get<PageResult<HrMallOrderVO>>('/hr/benefit/mall/orders', { params }),
-  placeMallOrder: (data: { itemId: number; quantity: number; remark?: string }) =>
-    http.post<number>('/hr/benefit/mall/orders', data),
-  shipMallOrder: (id: number, trackingNo?: string) =>
-    http.post<void>(`/hr/benefit/mall/orders/${id}/ship`, null, { params: { trackingNo } }),
+  placeMallOrder: (data: {
+    itemId: number;
+    quantity: number;
+    receiverName: string;
+    receiverPhone: string;
+    receiverAddress: string;
+    remark?: string;
+  }) => http.post<number>('/hr/benefit/mall/orders', data),
+  shipMallOrder: (id: number, expressCompany: string, expressNo: string) =>
+    http.post<void>(`/hr/benefit/mall/orders/${id}/ship`, null, { params: { expressCompany, expressNo } }),
+  cancelMallOrder: (id: number, reason?: string) =>
+    http.post<void>(`/hr/benefit/mall/orders/${id}/cancel`, null, { params: { reason } }),
   completeMallOrder: (id: number) =>
     http.post<void>(`/hr/benefit/mall/orders/${id}/complete`),
 };

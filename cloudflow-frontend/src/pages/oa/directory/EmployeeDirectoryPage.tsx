@@ -5,6 +5,8 @@ import {
   IconChevronDown,
   IconChevronRight,
   IconCopy,
+  IconEye,
+  IconEyeOff,
   IconMail,
   IconPhone,
   IconRefresh,
@@ -23,9 +25,12 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
+import { copyToClipboard } from '@/utils/clipboard';
+import { getErrorMessage } from '@/utils/errorMessage';
 import {
   oaDirectoryApi,
   type DirectoryDeptVO,
+  type DirectoryEmployeeSensitiveVO,
   type DirectoryEmployeeVO,
 } from '@/services/oa/directory';
 
@@ -177,12 +182,37 @@ export default function EmployeeDirectoryPage() {
     setPageNum(1);
   };
 
+  const [revealedContact, setRevealedContact] = React.useState<DirectoryEmployeeSensitiveVO | null>(null);
+  const [revealingContact, setRevealingContact] = React.useState(false);
+
+  React.useEffect(() => {
+    setRevealedContact(null);
+    setRevealingContact(false);
+  }, [selectedEmployee?.userId]);
+
+  const handleTogglePlaintext = async (userId: number) => {
+    if (revealedContact && revealedContact.userId === userId) {
+      setRevealedContact(null);
+      return;
+    }
+    setRevealingContact(true);
+    try {
+      const plain = await oaDirectoryApi.revealSensitive(userId);
+      setRevealedContact(plain);
+      toast.info('已展示联系方式明文，本次查看已记入审计日志');
+    } catch (err) {
+      toast.error(getErrorMessage(err, '无权查看联系方式明文'));
+    } finally {
+      setRevealingContact(false);
+    }
+  };
+
   const handleCopy = async (label: string, value?: string) => {
     if (!value) return;
-    try {
-      await navigator.clipboard.writeText(value);
+    const ok = await copyToClipboard(value);
+    if (ok) {
       toast.success(`已复制${label}`);
-    } catch {
+    } else {
       toast.error(`复制${label}失败`);
     }
   };
@@ -484,7 +514,8 @@ export default function EmployeeDirectoryPage() {
                   {selectedEmployee.nickName || selectedEmployee.userName || '-'}
                 </div>
                 <div className="mt-0.5 text-xs text-muted-foreground">
-                  账号：@{selectedEmployee.userName || '-'} · 工号 ID：{selectedEmployee.userId}
+                  账号：@{selectedEmployee.userName || '-'}
+                  {selectedEmployee.employeeNo ? ` · 工号：${selectedEmployee.employeeNo}` : ''}
                 </div>
               </div>
             </div>
@@ -518,7 +549,7 @@ export default function EmployeeDirectoryPage() {
                 <div>
                   <div className="text-muted-foreground">员工编号</div>
                   <div className="mt-1 font-mono font-medium text-foreground">
-                    #{selectedEmployee.userId}
+                    {selectedEmployee.employeeNo || '未关联工号'}
                   </div>
                 </div>
               </CardContent>
@@ -530,52 +561,87 @@ export default function EmployeeDirectoryPage() {
                   <IconShieldCheck className="size-4 text-primary" stroke={1.75} />
                   <CardTitle>联系方式（合规脱敏）</CardTitle>
                 </div>
-                <Badge tone="info">已脱敏</Badge>
+                <div className="flex items-center gap-1.5">
+                  <Badge tone={revealedContact ? 'warning' : 'info'}>
+                    {revealedContact ? '明文已展开' : '已脱敏'}
+                  </Badge>
+                  {selectedEmployee.canViewPlaintext ? (
+                    <Button
+                      variant="outline"
+                      size="xs"
+                      disabled={revealingContact}
+                      onClick={() => void handleTogglePlaintext(selectedEmployee.userId)}
+                    >
+                      {revealedContact ? (
+                        <IconEyeOff className="mr-1 size-3.5" stroke={1.75} />
+                      ) : (
+                        <IconEye className="mr-1 size-3.5" stroke={1.75} />
+                      )}
+                      {revealingContact ? '加载中…' : revealedContact ? '隐藏明文' : '查看明文'}
+                    </Button>
+                  ) : null}
+                </div>
               </CardHeader>
               <CardContent className="space-y-3">
-                <div className="flex items-center justify-between rounded-[6px] border border-border bg-muted/20 px-3 py-2">
-                  <div className="flex items-center gap-2">
-                    <IconPhone className="size-4 text-muted-foreground" stroke={1.75} />
-                    <div>
-                      <div className="text-[11px] text-muted-foreground">手机号码</div>
-                      <div className="font-mono text-xs font-medium text-foreground">
-                        {selectedEmployee.phonenumber || '未登记'}
+                {(() => {
+                  const displayPhone = revealedContact
+                    ? revealedContact.phonenumber
+                    : selectedEmployee.phonenumber;
+                  const displayEmail = revealedContact
+                    ? revealedContact.email
+                    : selectedEmployee.email;
+                  return (
+                    <>
+                      <div className="flex items-center justify-between rounded-[6px] border border-border bg-muted/20 px-3 py-2">
+                        <div className="flex items-center gap-2">
+                          <IconPhone className="size-4 text-muted-foreground" stroke={1.75} />
+                          <div>
+                            <div className="text-[11px] text-muted-foreground">手机号码</div>
+                            <div className="font-mono text-xs font-medium text-foreground">
+                              {displayPhone || '未登记'}
+                            </div>
+                          </div>
+                        </div>
+                        {displayPhone ? (
+                          <Button
+                            variant="ghost"
+                            size="xs"
+                            onClick={() =>
+                              void handleCopy(revealedContact ? '手机号' : '脱敏手机号', displayPhone)
+                            }
+                          >
+                            <IconCopy className="size-3.5" stroke={1.75} />
+                            复制
+                          </Button>
+                        ) : null}
                       </div>
-                    </div>
-                  </div>
-                  {selectedEmployee.phonenumber ? (
-                    <Button
-                      variant="ghost"
-                      size="xs"
-                      onClick={() => void handleCopy('脱敏手机号', selectedEmployee.phonenumber)}
-                    >
-                      <IconCopy className="size-3.5" stroke={1.75} />
-                      复制
-                    </Button>
-                  ) : null}
-                </div>
 
-                <div className="flex items-center justify-between rounded-[6px] border border-border bg-muted/20 px-3 py-2">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <IconMail className="size-4 shrink-0 text-muted-foreground" stroke={1.75} />
-                    <div className="min-w-0">
-                      <div className="text-[11px] text-muted-foreground">电子邮箱</div>
-                      <div className="truncate font-mono text-xs font-medium text-foreground">
-                        {selectedEmployee.email || '未登记'}
+                      <div className="flex items-center justify-between rounded-[6px] border border-border bg-muted/20 px-3 py-2">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <IconMail className="size-4 shrink-0 text-muted-foreground" stroke={1.75} />
+                          <div className="min-w-0">
+                            <div className="text-[11px] text-muted-foreground">电子邮箱</div>
+                            <div className="truncate font-mono text-xs font-medium text-foreground">
+                              {displayEmail || '未登记'}
+                            </div>
+                          </div>
+                        </div>
+                        {displayEmail ? (
+                          <Button
+                            variant="ghost"
+                            size="xs"
+                            onClick={() =>
+                              void handleCopy(revealedContact ? '电子邮箱' : '脱敏邮箱', displayEmail)
+                            }
+                          >
+                            <IconCopy className="size-3.5" stroke={1.75} />
+                            复制
+                          </Button>
+                        ) : null}
                       </div>
-                    </div>
-                  </div>
-                  {selectedEmployee.email ? (
-                    <Button
-                      variant="ghost"
-                      size="xs"
-                      onClick={() => void handleCopy('脱敏邮箱', selectedEmployee.email)}
-                    >
-                      <IconCopy className="size-3.5" stroke={1.75} />
-                      复制
-                    </Button>
-                  ) : null}
-                </div>
+                    </>
+                  );
+                })()}
               </CardContent>
             </Card>
           </div>

@@ -1,51 +1,98 @@
 import * as React from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { IconRefresh } from '@tabler/icons-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { IconDownload, IconFileSpreadsheet, IconRefresh, IconUpload } from '@tabler/icons-react';
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
+import { ImportTaskModal } from '@/components/patterns/import-export/ImportTaskModal';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import request from '@/services/api/request';
-import type { PageResult } from '@/services/system/types';
-import { COMMON_STATUS_LABELS, labelOf } from '@/lib/enum-labels';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import request from '@/services/http';
+import { COMMON_STATUS_LABELS, OA_BIZ_TYPE_LABELS, labelOf } from '@/lib/enum-labels';
 
 interface ImportTaskVO {
   taskId: number;
   taskNo?: string;
   bizType?: string;
-  bizName?: string;
   fileName?: string;
   status?: string;
   totalRows?: number;
   successRows?: number;
   failRows?: number;
-  operatorName?: string;
+  invalidRows?: number;
   createBy?: string;
   createTime?: string;
 }
 
+interface PageResult<T> {
+  items: T[];
+  total: number;
+  pageNum: number;
+  pageSize: number;
+}
+
+const SERVICE_OPTIONS = [
+  { value: '/oa', label: 'OA 行政与财务服务' },
+  { value: '/hr', label: 'HR 人力资源服务' },
+  { value: '/crm', label: 'CRM 客户关系服务' },
+];
+
 export default function ImportCenterPage() {
+  const queryClient = useQueryClient();
+  const [servicePrefix, setServicePrefix] = React.useState('/oa');
   const [pageNum, setPageNum] = React.useState(1);
   const [pageSize, setPageSize] = React.useState(20);
+  const [bizType, setBizType] = React.useState('ALL');
+  const [importOpen, setImportOpen] = React.useState(false);
 
-  const query = useQuery({
-    queryKey: ['storage', 'import-tasks', pageNum, pageSize],
+  const typesQuery = useQuery({
+    queryKey: ['import', 'types', servicePrefix],
+    queryFn: async () => {
+      const raw = await request.get<Array<{ bizType: string; bizName?: string }> | Record<string, string>>(
+        `${servicePrefix}/system/import/types`,
+        { silent: true },
+      );
+      if (Array.isArray(raw)) return raw;
+      if (raw && typeof raw === 'object') {
+        return Object.entries(raw).map(([k, v]) => ({ bizType: k, bizName: String(v) }));
+      }
+      return [];
+    },
+  });
+
+  const tasksQuery = useQuery({
+    queryKey: ['import', 'tasks', servicePrefix, pageNum, pageSize, bizType],
     queryFn: () =>
-      request.get<PageResult<ImportTaskVO>>('/oa/system/import/list', {
-        params: { pageNum, pageSize },
-        silent: true,
+      request.get<PageResult<ImportTaskVO>>(`${servicePrefix}/system/import/tasks`, {
+        params: { pageNum, pageSize, bizType: bizType === 'ALL' ? undefined : bizType },
       }),
   });
 
+  const handleDownloadErrors = (taskId: number) => {
+    window.open(`/api${servicePrefix}/system/import/${taskId}/errors/file`, '_blank');
+  };
+
+  const handleDownloadTemplate = (typeCode: string) => {
+    window.open(`/api${servicePrefix}/system/import/${encodeURIComponent(typeCode)}/template`, '_blank');
+  };
+
   const columns: DataTableColumn<ImportTaskVO>[] = [
-    { key: 'fileName', title: '导入文件', render: (row) => <span className="font-medium">{row.fileName || row.taskNo || `任务 #${row.taskId}`}</span> },
-    { key: 'bizType', title: '业务类型', width: 150, render: (row) => <Badge tone="info">{row.bizName || row.bizType || '-'}</Badge> },
+    { key: 'taskNo', title: '任务编号', render: (row) => <span className="font-mono text-xs">{row.taskNo || `#${row.taskId}`}</span> },
     {
-      key: 'progress',
-      title: '成功 / 失败 / 总行数',
+      key: 'bizType',
+      title: '业务类型',
+      width: 140,
+      render: (row) => <Badge tone="info">{labelOf(row.bizType, OA_BIZ_TYPE_LABELS)}</Badge>,
+    },
+    { key: 'fileName', title: '文件名称', render: (row) => <span className="font-medium">{row.fileName || '-'}</span> },
+    {
+      key: 'rows',
+      title: '总行 / 成功 / 失败',
+      width: 150,
       render: (row) => (
         <span className="tabular-nums text-xs">
-          {row.successRows ?? 0} / {row.failRows ?? 0} / {row.totalRows ?? 0}
+          {row.totalRows ?? 0} / <span className="text-emerald-600">{row.successRows ?? 0}</span> /{' '}
+          <span className="text-destructive">{row.failRows ?? row.invalidRows ?? 0}</span>
         </span>
       ),
     },
@@ -54,41 +101,116 @@ export default function ImportCenterPage() {
       title: '状态',
       width: 100,
       render: (row) => (
-        <Badge tone={row.status === 'SUCCESS' ? 'success' : row.status === 'FAILED' ? 'danger' : 'warning'} dot>
-          {labelOf(row.status, COMMON_STATUS_LABELS, '-')}
+        <Badge tone={row.status === 'SUCCESS' || row.status === 'COMPLETED' ? 'success' : row.status === 'FAILED' ? 'danger' : 'info'}>
+          {labelOf(row.status, COMMON_STATUS_LABELS)}
         </Badge>
       ),
     },
-    { key: 'createTime', title: '提交时间', width: 165, render: (row) => <span className="text-muted-foreground">{row.createTime || '-'}</span> },
+    { key: 'createBy', title: '操作人', width: 100, render: (row) => <span>{row.createBy || '-'}</span> },
+    { key: 'createTime', title: '创建时间', width: 160, render: (row) => <span className="text-muted-foreground">{row.createTime || '-'}</span> },
+    {
+      key: 'actions',
+      title: '操作',
+      width: 170,
+      align: 'right',
+      render: (row) => {
+        const failCount = (row.failRows ?? 0) + (row.invalidRows ?? 0);
+        return (
+          <div className="flex items-center justify-end gap-1">
+            {row.bizType ? (
+              <Button size="xs" variant="ghost" onClick={() => handleDownloadTemplate(row.bizType!)}>
+                <IconFileSpreadsheet className="size-3.5" />
+                模板
+              </Button>
+            ) : null}
+            {failCount > 0 ? (
+              <Button size="xs" variant="outline" onClick={() => handleDownloadErrors(row.taskId)}>
+                <IconDownload className="size-3.5" />
+                错误明细
+              </Button>
+            ) : null}
+          </div>
+        );
+      },
+    },
   ];
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
-        title="数据批量导入中心"
+        title="数据导入中心"
         actions={
-          <Button size="sm" variant="outline" onClick={() => void query.refetch()}>
-            <IconRefresh className="size-3.5" />
-            刷新
-          </Button>
+          <>
+            <Button size="sm" variant="outline" onClick={() => void tasksQuery.refetch()}>
+              <IconRefresh className="size-3.5" />
+              刷新
+            </Button>
+            <Button size="sm" onClick={() => setImportOpen(true)}>
+              <IconUpload className="size-3.5" />
+              新建导入任务
+            </Button>
+          </>
+        }
+        filterBar={
+          <div className="flex flex-wrap items-center gap-2">
+            <Select
+              value={servicePrefix}
+              onValueChange={(v) => {
+                setServicePrefix(String(v ?? '/oa'));
+                setBizType('ALL');
+                setPageNum(1);
+              }}
+            >
+              <SelectTrigger className="w-48"><SelectValue placeholder="业务模块" /></SelectTrigger>
+              <SelectContent>
+                {SERVICE_OPTIONS.map((opt) => (
+                  <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={bizType} onValueChange={(v) => { setBizType(String(v ?? 'ALL')); setPageNum(1); }}>
+              <SelectTrigger className="w-48"><SelectValue placeholder="业务数据类型" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">全部导入类型</SelectItem>
+                {(typesQuery.data ?? []).map((opt) => (
+                  <SelectItem key={opt.bizType} value={opt.bizType}>
+                    {opt.bizName || labelOf(opt.bizType, OA_BIZ_TYPE_LABELS)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {bizType !== 'ALL' ? (
+              <Button size="xs" variant="outline" onClick={() => handleDownloadTemplate(bizType)}>
+                <IconDownload className="size-3.5" />
+                下载当前模板
+              </Button>
+            ) : null}
+          </div>
         }
       />
+
       <div className="flex min-h-0 flex-1 flex-col p-4">
         <DataTablePro
           className="min-h-0 flex-1"
           columns={columns}
-          data={query.data?.items ?? []}
+          data={tasksQuery.data?.items ?? []}
           rowKey={(row) => row.taskId}
-          loading={query.isLoading}
+          loading={tasksQuery.isLoading}
           pageNum={pageNum}
           pageSize={pageSize}
-          total={query.data?.total ?? 0}
+          total={tasksQuery.data?.total ?? 0}
           onPageChange={setPageNum}
           onPageSizeChange={(size) => { setPageSize(size); setPageNum(1); }}
-          emptyTitle="暂无导入任务"
-          emptyDescription="在各业务模块发起 Excel 批量导入后可在此追踪进度与失败明细"
         />
       </div>
+
+      <ImportTaskModal
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        servicePrefix={servicePrefix}
+        defaultBizType={bizType === 'ALL' ? undefined : bizType}
+        onCompleted={() => void queryClient.invalidateQueries({ queryKey: ['import', 'tasks'] })}
+      />
     </div>
   );
 }

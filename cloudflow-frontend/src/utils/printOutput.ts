@@ -1,4 +1,4 @@
-import type { PrintFormat } from '@/services/api/print';
+export type PrintFormat = 'HTML' | 'PDF' | 'EXCEL';
 
 export const printOutputFormats = (templateFormat: 'HTML' | 'EXCEL'): PrintFormat[] =>
   templateFormat === 'HTML' ? ['PDF', 'HTML'] : ['EXCEL', 'PDF'];

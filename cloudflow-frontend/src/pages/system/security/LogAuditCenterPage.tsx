@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useRouteTab } from '@/hooks/useRouteTab';
 import { useQuery } from '@tanstack/react-query';
 import { IconRefresh } from '@tabler/icons-react';
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
@@ -17,8 +18,8 @@ import {
   type SysOperationLogVO,
 } from '@/services/system/security';
 
-export default function LogAuditCenterPage() {
-  const [activeTab, setActiveTab] = React.useState('operations');
+export default function LogAuditCenterPage({ defaultTab = 'operations' }: { defaultTab?: string } = {}) {
+  const [activeTab, setActiveTab] = useRouteTab(defaultTab, ['operations', 'logins', 'audits']);
   const [pageNum, setPageNum] = React.useState(1);
   const [pageSize, setPageSize] = React.useState(20);
   const [keyword, setKeyword] = React.useState('');

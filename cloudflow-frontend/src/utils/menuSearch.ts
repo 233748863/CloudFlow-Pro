@@ -1,4 +1,4 @@
-import type { MenuItem as ApiMenuItem } from '../services/api/menu';
+import type { MenuItem as ApiMenuItem } from '@/services/system/menu';
 import { normalizeMenuRoutePath } from '@/lib/route';
 
 export const MENU_SEARCH_KEYWORD_LIMIT = 80;

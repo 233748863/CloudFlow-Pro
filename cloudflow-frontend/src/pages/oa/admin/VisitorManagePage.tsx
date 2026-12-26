@@ -18,6 +18,7 @@ import {
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
 import { DetailDrawer } from '@/components/patterns/detail-drawer/DetailDrawer';
+import { SensitiveRevealText } from '@/components/ui/sensitive-reveal';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -39,6 +40,7 @@ import {
 } from '@/components/ui/select';
 import { toast } from '@/components/ui/toast';
 import { getErrorMessage } from '@/utils/errorMessage';
+import { copyToClipboard } from '@/utils/clipboard';
 import { getStatusMeta, type BadgeTone as OaBadgeTone, type StatusMeta } from '@/services/oa/common';
 import { oaVisitorApi, type VisitorVO } from '@/services/oa/admin';
 
@@ -323,10 +325,10 @@ export default function VisitorManagePage() {
 
   const handleCopyPassCode = async (passCode?: string) => {
     if (!passCode) return;
-    try {
-      await navigator.clipboard.writeText(passCode);
+    const ok = await copyToClipboard(passCode);
+    if (ok) {
       toast.success('通行码已复制');
-    } catch {
+    } else {
       toast.error('复制通行码失败');
     }
   };
@@ -342,9 +344,21 @@ export default function VisitorManagePage() {
       render: (row) => (
         <div className="min-w-0">
           <div className="truncate font-medium text-foreground">{row.visitorName}</div>
-          <div className="mt-0.5 truncate text-xs text-muted-foreground">
-            {row.visitorCompany || '个人来访'}
-            {row.visitorPhone ? ` · ${row.visitorPhone}` : ''}
+          <div className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
+            <span className="truncate">{row.visitorCompany || '个人来访'}</span>
+            {row.visitorPhone ? (
+              <>
+                <span>·</span>
+                <SensitiveRevealText
+                  masked={row.visitorPhone}
+                  canReveal={Boolean(row.canViewPlaintext)}
+                  onReveal={async () => {
+                    const data = await oaVisitorApi.getSensitive(row.visitorId);
+                    return data.visitorPhone;
+                  }}
+                />
+              </>
+            ) : null}
           </div>
         </div>
       ),

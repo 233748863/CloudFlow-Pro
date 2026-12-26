@@ -1,4 +1,4 @@
-import request from '@/services/api/request';
+import request from '@/services/http';
 import type { PageQueryParams, PageResult } from './types';
 
 export interface MyMessageVO {
@@ -165,6 +165,22 @@ export function saveMessageTemplate(payload: Record<string, unknown>, isEdit: bo
 
 export function deleteMessageTemplates(ids: number[]): Promise<void> {
   return request.delete<void>(`/auth/system/messages/templates/${ids.join(',')}`);
+}
+
+export interface MessageTemplatePreviewVO {
+  title?: string;
+  content?: string;
+  linkUrl?: string;
+  renderedTitle?: string;
+  renderedContent?: string;
+}
+
+export function previewMessageTemplate(payload: {
+  templateCode: string;
+  channelType: string;
+  params?: Record<string, unknown>;
+}): Promise<MessageTemplatePreviewVO> {
+  return request.post<MessageTemplatePreviewVO>('/auth/system/messages/templates/preview', payload);
 }
 
 export function getMessageRecordWorkspace(

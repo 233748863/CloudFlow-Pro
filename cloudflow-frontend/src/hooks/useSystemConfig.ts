@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getClientConfigByKey } from '../services/api/system';
+import { getClientConfigByKey } from '@/services/system/config';
 
 /**
  * 系统配置缓存

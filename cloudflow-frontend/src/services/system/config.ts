@@ -1,4 +1,4 @@
-import request from '@/services/api/request';
+import request from '@/services/http';
 import type { PageQueryParams, PageResult } from './types';
 
 export interface SysDictTypeVO {
@@ -61,6 +61,7 @@ export interface BusinessRuleVO {
   enabled: number;
   priority?: number;
   remark?: string;
+  conditionExpression?: string;
   createBy?: string;
   createTime?: string;
 }
@@ -73,9 +74,40 @@ export interface BusinessRuleVersionVO {
   status: string;
   thresholdValue?: number;
   effect?: string;
+  enabled?: number;
+  priority?: number;
   remark?: string;
+  conditionExpression?: string;
+  snapshotJson?: string;
+  publisherName?: string;
+  publishedTime?: string;
   createBy?: string;
   createTime?: string;
+}
+
+export interface BusinessRuleHitRecordVO {
+  id: number;
+  ruleCode: string;
+  businessType?: string;
+  businessId?: number;
+  thresholdValue?: number;
+  actualValue?: number;
+  effect?: string;
+  hitResult?: string;
+  createdTime?: string;
+}
+
+export interface RuleEvaluateResultVO {
+  matched: boolean;
+  blocked: boolean;
+  warning: boolean;
+  module?: string;
+  ruleCode?: string;
+  ruleName?: string;
+  thresholdValue?: number;
+  actualValue?: number;
+  effect?: string;
+  message?: string;
 }
 
 export function getDictTypePage(params: PageQueryParams & { dictName?: string; dictType?: string; status?: string }): Promise<PageResult<SysDictTypeVO>> {
@@ -102,6 +134,19 @@ export function rollbackDictVersion(versionId: number): Promise<void> {
 
 export function getDictDataList(dictType?: string): Promise<SysDictDataVO[]> {
   return request.get<SysDictDataVO[]>('/auth/system/dict/data/list', { params: dictType ? { dictType } : undefined });
+}
+
+export type SysDictData = SysDictDataVO;
+
+export const dictDataApi = {
+  getByType: (dictType: string): Promise<SysDictDataVO[]> =>
+    request.get<SysDictDataVO[]>(`/auth/system/dict/data/type/${dictType}`),
+  list: (dictType?: string): Promise<SysDictDataVO[]> =>
+    getDictDataList(dictType),
+};
+
+export function getClientConfigByKey(configKey: string): Promise<string> {
+  return request.get<string>(`/auth/system/config/client/${encodeURIComponent(configKey)}`);
 }
 
 export function saveDictData(payload: Partial<SysDictDataVO>, isEdit: boolean): Promise<unknown> {
@@ -148,6 +193,26 @@ export function setBusinessRuleEnabled(id: number, enabled: number): Promise<voi
   return request.put<void>(`/auth/system/rules/${id}/enabled`, undefined, { params: { enabled } });
 }
 
-export function getBusinessRuleVersions(params: PageQueryParams & { ruleId?: number }): Promise<PageResult<BusinessRuleVersionVO>> {
+export function getBusinessRuleVersions(params: PageQueryParams & { ruleId?: number; ruleCode?: string; status?: string }): Promise<PageResult<BusinessRuleVersionVO>> {
   return request.get<PageResult<BusinessRuleVersionVO>>('/auth/system/rules/versions', { params });
+}
+
+export function rollbackBusinessRuleVersion(ruleId: number, versionId: number): Promise<void> {
+  return request.post<void>(`/auth/system/rules/${ruleId}/rollback/${versionId}`);
+}
+
+export function getBusinessRuleHitRecords(
+  params: PageQueryParams & { ruleCode?: string; businessType?: string; hitResult?: string; deduplicate?: boolean },
+): Promise<PageResult<BusinessRuleHitRecordVO>> {
+  return request.get<PageResult<BusinessRuleHitRecordVO>>('/auth/system/rules/hit-records', { params });
+}
+
+export function evaluateBusinessRule(payload: {
+  module: string;
+  ruleCode: string;
+  actualValue?: number;
+  context?: Record<string, unknown>;
+  recordHit?: boolean;
+}): Promise<RuleEvaluateResultVO> {
+  return request.post<RuleEvaluateResultVO>('/auth/system/rules/evaluate', payload);
 }

@@ -1,4 +1,6 @@
 import * as React from 'react';
+import { useRouteTab } from '@/hooks/useRouteTab';
+import { useAuth } from '@/context/AuthContext';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   IconAdjustments,
@@ -101,11 +103,27 @@ interface DraftRequestItem {
   remark: string;
 }
 
-export default function ConsumableCenterPage() {
+export default function ConsumableCenterPage({
+  defaultTab = 'requests',
+  defaultMaterialSubView = 'master',
+}: {
+  defaultTab?: MainTab;
+  defaultMaterialSubView?: MaterialSubView;
+} = {}) {
   const queryClient = useQueryClient();
-  const [tab, setTab] = React.useState<MainTab>('requests');
+  const { hasPermission } = useAuth();
+  const canManageConsumables = hasPermission(['oa:consumable:list', 'oa:consumable-ledger:list', 'oa:consumable-report:list']);
+  const allowedTabs = React.useMemo<readonly MainTab[]>(
+    () => (canManageConsumables ? (['requests', 'inventory', 'materials'] as const) : (['requests'] as const)),
+    [canManageConsumables],
+  );
+  const [tab, setTab] = useRouteTab<MainTab>(defaultTab, allowedTabs);
   const [requestMode, setRequestMode] = React.useState<RequestMode>('self');
-  const [materialSubView, setMaterialSubView] = React.useState<MaterialSubView>('master');
+  const [materialSubView, setMaterialSubView] = React.useState<MaterialSubView>(defaultMaterialSubView);
+
+  React.useEffect(() => {
+    setMaterialSubView(defaultMaterialSubView);
+  }, [defaultMaterialSubView]);
 
   const [keyword, setKeyword] = React.useState('');
   const [statusFilter, setStatusFilter] = React.useState('ALL');
@@ -976,8 +994,8 @@ export default function ConsumableCenterPage() {
       >
         <TabsList>
           <TabsTrigger value="requests">领用申请与发料</TabsTrigger>
-          <TabsTrigger value="inventory">库存台账与盘点调整</TabsTrigger>
-          <TabsTrigger value="materials">耗材主数据与统计报表</TabsTrigger>
+          {canManageConsumables ? <TabsTrigger value="inventory">库存台账与盘点调整</TabsTrigger> : null}
+          {canManageConsumables ? <TabsTrigger value="materials">耗材主数据与统计报表</TabsTrigger> : null}
         </TabsList>
 
         {/* Tab 1: 领用申请与发料 */}

@@ -1,4 +1,6 @@
 import * as React from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useRouteTab } from '@/hooks/useRouteTab';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   IconCheck,
@@ -40,6 +42,8 @@ import {
   labelOf,
 } from '@/lib/enum-labels';
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
+import { BusinessEntityPicker } from '@/components/patterns/entity-picker/BusinessEntityPicker';
+import { CrmOpportunityDetailSheet } from './_components/CrmOpportunityDetailSheet';
 import { CrmTable, type CrmTableColumn } from '@/components/ui/crm-table';
 import { Pagination } from '@/components/ui/pagination';
 import { KpiBoard, type KpiStatItem } from '@/components/ui/kpi-board';
@@ -84,9 +88,15 @@ function fmtMoney(v?: number | null): string {
   return `¥${n.toLocaleString('zh-CN', { maximumFractionDigits: 2 })}`;
 }
 
-export function CrmOpportunityQuotePage() {
+export function CrmOpportunityQuotePage({
+  defaultTab = 'board',
+}: {
+  defaultTab?: 'board' | 'flow' | 'list' | 'quotes' | 'stages';
+} = {}) {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [tab, setTab] = React.useState<'board' | 'flow' | 'list' | 'quotes' | 'stages'>('board');
+  const [tab, setTab] = useRouteTab<'board' | 'flow' | 'list' | 'quotes' | 'stages'>(defaultTab, ['board', 'flow', 'list', 'quotes', 'stages']);
+  const [detailOpp, setDetailOpp] = React.useState<{ opportunityId: number; opportunityName: string; version?: number } | null>(null);
   const [oppFlowHandoffs, setOppFlowHandoffs] = React.useState<CrewHandoff[]>([]);
   const oppFlowSeqRef = React.useRef(0);
   const [oppPage, setOppPage] = React.useState(1);
@@ -241,10 +251,23 @@ export function CrmOpportunityQuotePage() {
     {
       key: 'actions',
       title: '操作',
-      width: 210,
+      width: 280,
       pinned: 'right',
       render: (r) => (
         <div className="flex items-center gap-1.5">
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() =>
+              setDetailOpp({
+                opportunityId: r.opportunityId,
+                opportunityName: r.opportunityName,
+                version: r.version,
+              })
+            }
+          >
+            明细/团队
+          </Button>
           {r.stage !== 'WON' && r.stage !== 'LOST' && (
             <>
               <Button
@@ -322,7 +345,15 @@ export function CrmOpportunityQuotePage() {
               转合同草稿
             </Button>
           )}
-          {r.contractId && <Badge tone="success">已关联合同 #{r.contractId}</Badge>}
+          {r.contractId && (
+            <Button
+              size="xs"
+              variant="outline"
+              onClick={() => navigate(`/office/contracts?bizId=${r.contractId}`)}
+            >
+              查看合同 #{r.contractId}
+            </Button>
+          )}
         </div>
       ),
     },
@@ -378,39 +409,54 @@ export function CrmOpportunityQuotePage() {
           </div>
         </div>
 
-        {currentStage !== 'WON' && currentStage !== 'LOST' && (
-          <div className="flex flex-wrap items-center gap-1.5 border-t border-border pt-2">
-            <Button
-              size="xs"
-              variant="outline"
-              onClick={() => setQuoteFromOpp({ opportunityId: card.opportunityId, name: card.opportunityName })}
-            >
-              生成报价
-            </Button>
-            {currentStage !== 'NEGOTIATION' ? (
+        <div className="flex flex-wrap items-center gap-1.5 border-t border-border pt-2">
+          <Button
+            size="xs"
+            variant="ghost"
+            onClick={() =>
+              setDetailOpp({
+                opportunityId: card.opportunityId,
+                opportunityName: card.opportunityName,
+                version: card.version,
+              })
+            }
+          >
+            明细/团队
+          </Button>
+          {currentStage !== 'WON' && currentStage !== 'LOST' && (
+            <>
               <Button
                 size="xs"
-                variant="ghost"
-                onClick={() =>
-                  stageMutation.mutate({
-                    id: card.opportunityId,
-                    stage: currentStage === 'LEAD' ? 'QUALIFIED' : currentStage === 'QUALIFIED' ? 'PROPOSAL' : 'NEGOTIATION',
-                    version: card.version,
-                  })
-                }
+                variant="outline"
+                onClick={() => setQuoteFromOpp({ opportunityId: card.opportunityId, name: card.opportunityName })}
               >
-                推进下阶段
+                生成报价
               </Button>
-            ) : (
-              <Button
-                size="xs"
-                onClick={() => winMutation.mutate({ id: card.opportunityId, version: card.version })}
-              >
-                赢单转合同
-              </Button>
-            )}
-          </div>
-        )}
+              {currentStage !== 'NEGOTIATION' ? (
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  onClick={() =>
+                    stageMutation.mutate({
+                      id: card.opportunityId,
+                      stage: currentStage === 'LEAD' ? 'QUALIFIED' : currentStage === 'QUALIFIED' ? 'PROPOSAL' : 'NEGOTIATION',
+                      version: card.version,
+                    })
+                  }
+                >
+                  推进下阶段
+                </Button>
+              ) : (
+                <Button
+                  size="xs"
+                  onClick={() => winMutation.mutate({ id: card.opportunityId, version: card.version })}
+                >
+                  赢单转合同
+                </Button>
+              )}
+            </>
+          )}
+        </div>
       </div>
     );
   };
@@ -702,15 +748,36 @@ export function CrmOpportunityQuotePage() {
                   </SelectContent>
                 </Select>
               </div>
-              <ProgressTracker
-                className="lg:col-span-5"
-                title="报价闭环流转标准门禁"
-                steps={[
-                  { id: 'draft', label: '商机套用价目表生成报价草稿', done: true, meta: '步骤 1' },
-                  { id: 'approve', label: '提交内部折扣红线审批通过', done: true, meta: '步骤 2' },
-                  { id: 'accept', label: '发送客户并确认后一键转 OA 合同', done: false, meta: '步骤 3' },
-                ]}
-              />
+              {(() => {
+                const quoteItems = quotesQuery.data?.items ?? [];
+                const totalQuotes = quotesQuery.data?.total ?? quoteItems.length;
+                const approvedCount = quoteItems.filter(
+                  (q) =>
+                    q.status === 'APPROVED'
+                    || q.status === 'SENT'
+                    || q.status === 'ACCEPTED'
+                    || Boolean(q.contractId),
+                ).length;
+                const contractReadyCount = quoteItems.filter(
+                  (q) => q.status === 'ACCEPTED' || Boolean(q.contractId),
+                ).length;
+                const step1Done = totalQuotes > 0;
+                const step2Done = step1Done && approvedCount > 0;
+                const step3Done = step2Done && contractReadyCount > 0;
+                return (
+                  <ProgressTracker
+                    className="lg:col-span-5"
+                    title="报价闭环流转标准门禁"
+                    readOnly
+                    sequential
+                    steps={[
+                      { id: 'draft', label: '商机套用价目表生成报价草稿', done: step1Done, meta: `步骤 1 · ${totalQuotes} 份` },
+                      { id: 'approve', label: '提交内部折扣红线审批通过', done: step2Done, meta: `步骤 2 · ${approvedCount} 份` },
+                      { id: 'accept', label: '发送客户并确认后一键转 OA 合同', done: step3Done, meta: `步骤 3 · ${contractReadyCount} 份` },
+                    ]}
+                  />
+                );
+              })()}
             </div>
             <CrmTable
               columns={quoteColumns}
@@ -748,7 +815,12 @@ export function CrmOpportunityQuotePage() {
           </DialogHeader>
           <div className="space-y-3">
             <Input placeholder="商机名称 *" value={oppForm.opportunityName} onChange={(e) => setOppForm((p) => ({ ...p, opportunityName: e.target.value }))} />
-            <Input type="number" placeholder="关联客户 ID *" value={oppForm.customerId} onChange={(e) => setOppForm((p) => ({ ...p, customerId: e.target.value }))} />
+            <BusinessEntityPicker
+              entityType="customer"
+              placeholder="选择关联客户 *"
+              value={oppForm.customerId ? Number(oppForm.customerId) : undefined}
+              onChange={(id) => setOppForm((p) => ({ ...p, customerId: id ? String(id) : '' }))}
+            />
             <Input type="number" placeholder="预计金额（元）" value={oppForm.expectedAmount} onChange={(e) => setOppForm((p) => ({ ...p, expectedAmount: e.target.value }))} />
           </div>
           <DialogFooter>
@@ -811,6 +883,8 @@ export function CrmOpportunityQuotePage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <CrmOpportunityDetailSheet opportunity={detailOpp} onClose={() => setDetailOpp(null)} />
     </div>
   );
 }

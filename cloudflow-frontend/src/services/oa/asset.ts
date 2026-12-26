@@ -1,4 +1,4 @@
-import request from '@/services/api/request';
+import request from '@/services/http';
 import { normalizePage } from './common';
 
 export interface AssetCategoryVO {
@@ -22,7 +22,9 @@ export interface AssetVO {
   brand?: string;
   serialNo?: string;
   purchaseDate?: string;
+  purchaseAmount?: number;
   purchasePrice?: number;
+  netBookValue?: number;
   netValue?: number;
   accumulatedDepreciation?: number;
   status?: string;
@@ -41,9 +43,13 @@ export interface AssetMovementVO {
   movementNo?: string;
   assetId?: number;
   assetName?: string;
+  purpose?: string;
   movementType?: string;
+  fromCustodianName?: string;
+  toCustodianName?: string;
   applicantName?: string;
   targetUserName?: string;
+  createBy?: string;
   reason?: string;
   status?: string;
   createTime?: string;
@@ -112,17 +118,49 @@ export interface AssetDrawerVO {
   depreciations?: AssetDepreciationVO[];
 }
 
+function normalizeAsset(raw: AssetVO): AssetVO {
+  return {
+    ...raw,
+    purchasePrice: raw.purchasePrice ?? raw.purchaseAmount,
+    netValue: raw.netValue ?? raw.netBookValue,
+  };
+}
+
+function normalizeAssetMovement(raw: AssetMovementVO): AssetMovementVO {
+  const rawFrom = raw.applicantName || raw.fromCustodianName || raw.createBy;
+  const applicantName = rawFrom === 'sys_sync' ? '系统同步' : rawFrom;
+  return {
+    ...raw,
+    movementType: raw.movementType || raw.purpose,
+    applicantName,
+    targetUserName: raw.targetUserName || raw.toCustodianName,
+  };
+}
+
 export const oaAssetApi = {
   listCategories: () => request.get<AssetCategoryVO[]>('/oa/asset/categories'),
-  listAssets: async (params?: Record<string, unknown>) =>
-    normalizePage<AssetVO>(await request.get('/oa/asset/list', { params })),
-  getAssetDrawer: (id: number) => request.get<AssetDrawerVO>(`/oa/asset/${id}/drawer`),
-  createAsset: (data: Partial<AssetVO>) => request.post('/oa/asset', data),
-  updateAsset: (data: Partial<AssetVO>) => request.put('/oa/asset', data),
+  listAssets: async (params?: Record<string, unknown>) => {
+    const page = normalizePage<AssetVO>(await request.get('/oa/asset/list', { params }));
+    return { ...page, items: page.items.map(normalizeAsset) };
+  },
+  getAssetDrawer: async (id: number): Promise<AssetDrawerVO> => {
+    const raw = await request.get<AssetDrawerVO>(`/oa/asset/${id}/drawer`);
+    return {
+      ...raw,
+      asset: raw.asset ? normalizeAsset(raw.asset) : raw.asset,
+      movements: raw.movements?.map(normalizeAssetMovement),
+    };
+  },
+  createAsset: (data: Partial<AssetVO>) =>
+    request.post('/oa/asset', { ...data, purchaseAmount: data.purchaseAmount ?? data.purchasePrice }),
+  updateAsset: (data: Partial<AssetVO>) =>
+    request.put('/oa/asset', { ...data, purchaseAmount: data.purchaseAmount ?? data.purchasePrice }),
   deleteAssets: (ids: number[]) => request.delete(`/oa/asset/${ids.join(',')}`),
 
-  listMovements: async (params?: Record<string, unknown>) =>
-    normalizePage<AssetMovementVO>(await request.get('/oa/asset/movements', { params })),
+  listMovements: async (params?: Record<string, unknown>) => {
+    const page = normalizePage<AssetMovementVO>(await request.get('/oa/asset/movements', { params }));
+    return { ...page, items: page.items.map(normalizeAssetMovement) };
+  },
   createMovement: (data: Record<string, unknown>) => request.post('/oa/asset/movements', data),
   submitMovement: (id: number) => request.post(`/oa/asset/movements/${id}/submit`),
 

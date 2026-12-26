@@ -1,4 +1,4 @@
-import request from '@/services/api/request';
+import request from '@/services/http';
 
 export interface PageResult<T> {
   items: T[];
@@ -13,6 +13,7 @@ export interface CrmLeadVO {
   leadName: string;
   companyName?: string;
   contactName?: string;
+  mobile?: string;
   phone?: string;
   email?: string;
   source?: string;
@@ -31,8 +32,17 @@ export interface CrmLeadVO {
   convertedOpportunityId?: number;
   remark?: string;
   version?: number;
+  canViewPlaintext?: boolean;
   createTime?: string;
   updateTime?: string;
+}
+
+export interface CrmLeadSensitiveData {
+  leadId: number;
+  mobile?: string;
+  phone?: string;
+  email?: string;
+  version?: number;
 }
 
 export interface CrmLeadPayload {
@@ -102,6 +112,15 @@ export function listCrmLeads(params: {
   pageSize?: number;
 }): Promise<PageResult<CrmLeadVO>> {
   return request.get<PageResult<CrmLeadVO>>('/crm/lead/list', { params, silent: true });
+}
+
+export function revealCrmLeadSensitive(
+  leadId: number,
+  scene: 'VIEW' | 'EDIT' = 'VIEW',
+): Promise<CrmLeadSensitiveData> {
+  return request.get<CrmLeadSensitiveData>(`/crm/lead/${leadId}/sensitive`, {
+    params: { scene },
+  });
 }
 
 export function createCrmLead(payload: CrmLeadPayload): Promise<boolean> {

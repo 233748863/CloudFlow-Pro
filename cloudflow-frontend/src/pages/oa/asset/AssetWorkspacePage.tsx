@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useRouteTab } from '@/hooks/useRouteTab';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   IconBuildingWarehouse,
@@ -182,10 +183,10 @@ interface ScanFormState {
   remark: string;
 }
 
-export default function AssetWorkspacePage() {
+export default function AssetWorkspacePage({ defaultTab = 'assets' }: { defaultTab?: string } = {}) {
   const queryClient = useQueryClient();
 
-  const [activeTab, setActiveTab] = React.useState('assets');
+  const [activeTab, setActiveTab] = useRouteTab(defaultTab, ['assets', 'operations', 'depreciation', 'stocktake']);
   const [selectedCategoryId, setSelectedCategoryId] = React.useState<number | null>(null);
   const [expandedCatIds, setExpandedCatIds] = React.useState<Set<number>>(new Set());
 
@@ -251,6 +252,15 @@ export default function AssetWorkspacePage() {
   });
   const categories = categoriesQuery.data ?? [];
   const flatCategories = React.useMemo(() => flattenCategories(categories), [categories]);
+  const categoryNameMap = React.useMemo(() => {
+    const map = new Map<number, string>();
+    for (const item of flatCategories) {
+      if (item?.category?.categoryId && item?.category?.categoryName) {
+        map.set(item.category.categoryId, item.category.categoryName);
+      }
+    }
+    return map;
+  }, [flatCategories]);
 
   const assetsQuery = useQuery({
     queryKey: ['oa', 'asset', 'list', selectedCategoryId, assetKeyword, assetStatus, assetPageNum, assetPageSize],
@@ -593,7 +603,9 @@ export default function AssetWorkspacePage() {
       title: '资产分类',
       width: 130,
       render: (row) => (
-        <span className="text-foreground">{row.categoryName || '-'}</span>
+        <span className="text-foreground">
+          {row.categoryName || (row.categoryId ? categoryNameMap.get(row.categoryId) : undefined) || '-'}
+        </span>
       ),
     },
     {

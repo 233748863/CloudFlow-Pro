@@ -26,7 +26,7 @@ import {
   saveDesigner,
   type SimulationResultData,
 } from '@/services/workflow/designer';
-import { getRoles, getUsers } from '@/services/api/workflow/users';
+import { getRoles, getUsers } from '@/services/workflow/users';
 import type { FieldPermissionItem } from '@/services/workflow/approvals';
 import {
   FORM_FIELD_TYPE_LABELS,

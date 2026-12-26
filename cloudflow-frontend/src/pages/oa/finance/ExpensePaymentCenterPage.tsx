@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useRouteTab } from '@/hooks/useRouteTab';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   IconBan,
@@ -17,6 +18,7 @@ import {
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
 import { DetailDrawer } from '@/components/patterns/detail-drawer/DetailDrawer';
+import { BusinessEntityPicker } from '@/components/patterns/entity-picker/BusinessEntityPicker';
 import { Badge, type BadgeTone } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -67,11 +69,13 @@ const TRANSPORT_OPTIONS = [
 ] as const;
 
 const EXPENSE_TYPE_OPTIONS = [
+  { value: 'ACCOMMODATION', label: '住宿费' },
   { value: 'HOTEL', label: '住宿费' },
   { value: 'TRANSPORT', label: '交通费' },
   { value: 'MEAL', label: '餐补 / 餐饮' },
   { value: 'ENTERTAINMENT', label: '业务招待' },
   { value: 'OFFICE', label: '办公采购' },
+  { value: 'COMMUNICATION', label: '通讯费' },
   { value: 'TRAINING', label: '培训会议' },
   { value: 'OTHER', label: '其他费用' },
 ] as const;
@@ -93,6 +97,7 @@ const POSITION_LEVEL_OPTIONS = [
 
 const UNIT_OPTIONS = [
   { value: 'DAY', label: '元 / 天' },
+  { value: 'ORDER', label: '元 / 笔' },
   { value: 'TRIP', label: '元 / 次' },
   { value: 'MONTH', label: '元 / 月' },
   { value: 'PERSON_DAY', label: '元 / 人天' },
@@ -145,6 +150,7 @@ function getOptionLabel(
 
 interface TripFormState {
   tripId?: number;
+  version?: number;
   destination: string;
   startDate: string;
   endDate: string;
@@ -163,6 +169,15 @@ const EMPTY_TRIP_FORM: TripFormState = {
   estimatedCost: '',
   purpose: '',
 };
+
+function calcInclusiveDays(start: string, end: string): string | null {
+  if (!start || !end) return null;
+  const s = new Date(start);
+  const e = new Date(end);
+  if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime()) || e < s) return null;
+  const diff = Math.round((e.getTime() - s.getTime()) / 86_400_000) + 1;
+  return String(Math.max(1, diff));
+}
 
 interface ExpenseLineItemForm {
   key: string;
@@ -263,9 +278,9 @@ type DrawerEntity =
   | { kind: 'payment'; data: PaymentRequestVO }
   | null;
 
-export default function ExpensePaymentCenterPage() {
+export default function ExpensePaymentCenterPage({ defaultTab = 'trips' }: { defaultTab?: string } = {}) {
   const queryClient = useQueryClient();
-  const [tab, setTab] = React.useState('trips');
+  const [tab, setTab] = useRouteTab(defaultTab, ['trips', 'expenses', 'payments', 'standards']);
   const [drawerEntity, setDrawerEntity] = React.useState<DrawerEntity>(null);
 
   // Trip tab state
@@ -358,14 +373,19 @@ export default function ExpensePaymentCenterPage() {
   const saveTripMutation = useMutation({
     mutationFn: (form: TripFormState) => {
       const payload: Partial<BusinessTripVO> = {
+        id: form.tripId,
         tripId: form.tripId,
+        version: form.version,
         destination: form.destination.trim(),
         startDate: form.startDate,
         endDate: form.endDate,
         days: form.days ? Number(form.days) : undefined,
+        tripDays: form.days ? Number(form.days) : undefined,
         transportMode: form.transportMode,
+        transportType: form.transportMode === 'FLIGHT' ? 'PLANE' : form.transportMode,
         estimatedCost: form.estimatedCost ? Number(form.estimatedCost) : 0,
-        purpose: form.purpose.trim() || undefined,
+        purpose: form.purpose.trim(),
+        reason: form.purpose.trim(),
       };
       return form.tripId ? oaFinanceApi.updateTrip(payload) : oaFinanceApi.createTrip(payload);
     },
@@ -554,14 +574,15 @@ export default function ExpensePaymentCenterPage() {
   // Dialog openers
   const openEditTrip = (row: BusinessTripVO) => {
     setTripForm({
-      tripId: row.tripId,
+      tripId: row.tripId || row.id,
+      version: row.version,
       destination: row.destination ?? '',
       startDate: row.startDate ?? '',
       endDate: row.endDate ?? '',
       days: row.days !== undefined ? String(row.days) : '1',
       transportMode: row.transportMode ?? 'TRAIN',
       estimatedCost: row.estimatedCost !== undefined ? String(row.estimatedCost) : '',
-      purpose: row.purpose ?? '',
+      purpose: row.purpose ?? row.reason ?? '',
     });
     setTripDialogOpen(true);
   };
@@ -1800,7 +1821,14 @@ export default function ExpensePaymentCenterPage() {
               <Input
                 type="date"
                 value={tripForm.startDate}
-                onChange={(e) => setTripForm((p) => ({ ...p, startDate: e.target.value }))}
+                onChange={(e) => {
+                  const nextStart = e.target.value;
+                  setTripForm((p) => ({
+                    ...p,
+                    startDate: nextStart,
+                    days: calcInclusiveDays(nextStart, p.endDate) ?? p.days,
+                  }));
+                }}
               />
             </div>
             <div className="space-y-1">
@@ -1808,7 +1836,14 @@ export default function ExpensePaymentCenterPage() {
               <Input
                 type="date"
                 value={tripForm.endDate}
-                onChange={(e) => setTripForm((p) => ({ ...p, endDate: e.target.value }))}
+                onChange={(e) => {
+                  const nextEnd = e.target.value;
+                  setTripForm((p) => ({
+                    ...p,
+                    endDate: nextEnd,
+                    days: calcInclusiveDays(p.startDate, nextEnd) ?? p.days,
+                  }));
+                }}
               />
             </div>
             <div className="space-y-1">
@@ -1873,6 +1908,10 @@ export default function ExpensePaymentCenterPage() {
                   toast.warning('请填写目的地与起止日期');
                   return;
                 }
+                if (!tripForm.purpose.trim()) {
+                  toast.warning('请填写出差事由');
+                  return;
+                }
                 saveTripMutation.mutate(tripForm);
               }}
             >
@@ -1902,30 +1941,30 @@ export default function ExpensePaymentCenterPage() {
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-xs font-medium text-foreground">关联出差单 ID</label>
-                <Input
-                  type="number"
-                  value={expenseForm.tripId}
-                  onChange={(e) => setExpenseForm((p) => ({ ...p, tripId: e.target.value }))}
-                  placeholder="可选"
+                <label className="text-xs font-medium text-foreground">关联出差单</label>
+                <BusinessEntityPicker
+                  entityType="trip"
+                  placeholder="选择关联出差单（可选）"
+                  value={expenseForm.tripId ? Number(expenseForm.tripId) : undefined}
+                  onChange={(id) => setExpenseForm((p) => ({ ...p, tripId: id ? String(id) : '' }))}
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-xs font-medium text-foreground">关联预算计划 ID</label>
-                <Input
-                  type="number"
-                  value={expenseForm.budgetPlanId}
-                  onChange={(e) => setExpenseForm((p) => ({ ...p, budgetPlanId: e.target.value }))}
-                  placeholder="可选"
+                <label className="text-xs font-medium text-foreground">关联预算计划</label>
+                <BusinessEntityPicker
+                  entityType="budget"
+                  placeholder="选择关联预算计划（可选）"
+                  value={expenseForm.budgetPlanId ? Number(expenseForm.budgetPlanId) : undefined}
+                  onChange={(id) => setExpenseForm((p) => ({ ...p, budgetPlanId: id ? String(id) : '' }))}
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-xs font-medium text-foreground">关联项目 ID</label>
-                <Input
-                  type="number"
-                  value={expenseForm.projectId}
-                  onChange={(e) => setExpenseForm((p) => ({ ...p, projectId: e.target.value }))}
-                  placeholder="可选"
+                <label className="text-xs font-medium text-foreground">关联项目</label>
+                <BusinessEntityPicker
+                  entityType="project"
+                  placeholder="选择关联项目（可选）"
+                  value={expenseForm.projectId ? Number(expenseForm.projectId) : undefined}
+                  onChange={(id) => setExpenseForm((p) => ({ ...p, projectId: id ? String(id) : '' }))}
                 />
               </div>
             </div>
@@ -2174,21 +2213,21 @@ export default function ExpensePaymentCenterPage() {
               />
             </div>
             <div className="space-y-1">
-              <label className="text-xs font-medium text-foreground">关联合同 ID</label>
-              <Input
-                type="number"
-                value={paymentForm.contractId}
-                onChange={(e) => setPaymentForm((p) => ({ ...p, contractId: e.target.value }))}
-                placeholder="可选"
+              <label className="text-xs font-medium text-foreground">关联合同</label>
+              <BusinessEntityPicker
+                entityType="contract"
+                placeholder="选择关联合同（可选）"
+                value={paymentForm.contractId ? Number(paymentForm.contractId) : undefined}
+                onChange={(id) => setPaymentForm((p) => ({ ...p, contractId: id ? String(id) : '' }))}
               />
             </div>
             <div className="col-span-2 space-y-1">
-              <label className="text-xs font-medium text-foreground">关联预算计划 ID</label>
-              <Input
-                type="number"
-                value={paymentForm.budgetPlanId}
-                onChange={(e) => setPaymentForm((p) => ({ ...p, budgetPlanId: e.target.value }))}
-                placeholder="可选"
+              <label className="text-xs font-medium text-foreground">关联预算计划</label>
+              <BusinessEntityPicker
+                entityType="budget"
+                placeholder="选择关联预算计划（可选）"
+                value={paymentForm.budgetPlanId ? Number(paymentForm.budgetPlanId) : undefined}
+                onChange={(id) => setPaymentForm((p) => ({ ...p, budgetPlanId: id ? String(id) : '' }))}
               />
             </div>
             <div className="col-span-2 space-y-1">

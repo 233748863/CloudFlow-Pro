@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { searchBusiness } from '@/services/api/businessSearch';
+import { searchBusiness } from '@/services/system/search';
 import { getErrorMessage } from '@/utils/errorMessage';
 import { validBusinessSearchKeyword, type BusinessSearchGroup } from '@/utils/businessSearch';
 

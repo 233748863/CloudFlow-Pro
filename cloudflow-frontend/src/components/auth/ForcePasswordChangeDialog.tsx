@@ -10,7 +10,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { changeProfilePassword } from '@/services/api/auth';
+import { changeProfilePassword } from '@/services/auth/session';
 
 interface ForcePasswordChangeDialogProps {
   open: boolean;

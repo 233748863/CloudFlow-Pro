@@ -1,4 +1,4 @@
-import request from '@/services/api/request';
+import request from '@/services/http';
 
 export type CustomerFilterView = 'ALL' | 'MINE' | 'KEY' | 'POOL_RISK' | 'CREDIT_WARN' | 'POOL';
 
@@ -89,10 +89,14 @@ export interface CrmCustomerDrawerData {
     territoryId?: number;
     territoryName?: string;
     phone?: string;
+    email?: string;
     website?: string;
     province?: string;
     city?: string;
     address?: string;
+    creditCode?: string;
+    canViewPlaintext?: boolean;
+    canViewContactPlaintext?: boolean;
     marketSegment?: string;
     employeeScale?: string;
     annualRevenue?: string;
@@ -128,6 +132,7 @@ export interface CrmCustomerDrawerData {
     email?: string;
     primaryFlag?: number;
     status?: string;
+    version?: number;
   }>;
   activities: Array<{
     activityId: number;
@@ -224,16 +229,121 @@ export interface CrmCustomerCreatePayload {
   remark?: string;
 }
 
+export interface CrmCustomerUpdatePayload extends CrmCustomerCreatePayload {
+  customerId: number;
+  version?: number;
+}
+
+export interface CrmContactSavePayload {
+  contactId?: number;
+  customerId: number;
+  contactName: string;
+  gender?: string;
+  mobile?: string;
+  phone?: string;
+  email?: string;
+  position?: string;
+  department?: string;
+  primaryFlag?: number;
+  wechat?: string;
+  remark?: string;
+  version?: number;
+}
+
+export interface CrmCreditSubmitPayload {
+  creditId?: number;
+  customerId: number;
+  creditLimit: number;
+  overdueThreshold?: number;
+  currency?: string;
+  effectiveStart?: string;
+  effectiveEnd?: string;
+  remark?: string;
+  version?: number;
+}
+
+export interface CrmTerritoryVO {
+  territoryId: number;
+  territoryCode?: string;
+  territoryName: string;
+  parentId?: number;
+  sortNo?: number;
+  ownerId?: number;
+  ownerName?: string;
+  status?: string;
+  remark?: string;
+  version?: number;
+  children?: CrmTerritoryVO[];
+}
+
+export interface CrmCustomerPoolLogVO {
+  logId?: number;
+  id?: number;
+  customerId?: number;
+  customerName?: string;
+  actionType?: string;
+  fromOwnerName?: string;
+  toOwnerName?: string;
+  reason?: string;
+  operatorName?: string;
+  createBy?: string;
+  createTime?: string;
+}
+
 export function getCrmCustomersPage(params: CrmCustomerQueryParams): Promise<CrmCustomerPageData> {
   return request.get<CrmCustomerPageData>('/crm/customers', { params, silent: true });
+}
+
+export interface CrmCustomerSensitiveData {
+  customerId: number;
+  phone?: string;
+  email?: string;
+  address?: string;
+  creditCode?: string;
+  version?: number;
+}
+
+export interface CrmContactSensitiveData {
+  contactId: number;
+  customerId: number;
+  mobile?: string;
+  phone?: string;
+  email?: string;
+  version?: number;
 }
 
 export function getCrmCustomerDrawer(customerId: number): Promise<CrmCustomerDrawerData> {
   return request.get<CrmCustomerDrawerData>(`/crm/customers/${customerId}/drawer`, { silent: true });
 }
 
+export function revealCrmCustomerSensitive(
+  customerId: number,
+  scene: 'VIEW' | 'EDIT' = 'VIEW',
+): Promise<CrmCustomerSensitiveData> {
+  return request.get<CrmCustomerSensitiveData>(`/crm/customer/${customerId}/sensitive`, {
+    params: { scene },
+  });
+}
+
+export function revealCrmContactSensitive(
+  contactId: number,
+  scene: 'VIEW' | 'EDIT' = 'VIEW',
+): Promise<CrmContactSensitiveData> {
+  return request.get<CrmContactSensitiveData>(`/crm/contact/${contactId}/sensitive`, {
+    params: { scene },
+  });
+}
+
 export function createCrmCustomer(payload: CrmCustomerCreatePayload): Promise<number> {
   return request.post<number>('/crm/customers', payload);
+}
+
+export function updateCrmCustomer(payload: CrmCustomerUpdatePayload): Promise<void> {
+  return request.put<void>('/crm/customer', payload);
+}
+
+export function deleteCrmCustomers(ids: number[]): Promise<void> {
+  return request.delete<void>(`/crm/customer/${ids.join(',')}`);
 }
 
 export function claimCrmCustomerFromPool(customerId: number): Promise<boolean> {
@@ -242,4 +352,50 @@ export function claimCrmCustomerFromPool(customerId: number): Promise<boolean> {
 
 export function releaseCrmCustomerToPool(customerId: number, reason: string): Promise<boolean> {
   return request.post<boolean>(`/crm/customer/pool/${customerId}/release`, { reason });
+}
+
+export function assignCrmCustomerOwner(payload: {
+  customerId: number;
+  ownerId: number;
+  ownerName?: string;
+  reason?: string;
+}): Promise<void> {
+  return request.post<void>('/crm/customer-pool/assign', payload);
+}
+
+export function listCrmCustomerPoolLogs(params?: {
+  customerId?: number;
+  pageNum?: number;
+  pageSize?: number;
+}): Promise<{ items: CrmCustomerPoolLogVO[]; total: number }> {
+  return request.get<{ items: CrmCustomerPoolLogVO[]; total: number }>('/crm/customer-pool/logs', {
+    params,
+    silent: true,
+  });
+}
+
+export function saveCrmContact(payload: CrmContactSavePayload): Promise<void> {
+  return payload.contactId
+    ? request.put<void>('/crm/contact', payload)
+    : request.post<void>('/crm/contact', payload);
+}
+
+export function deleteCrmContacts(ids: number[]): Promise<void> {
+  return request.delete<void>(`/crm/contact/${ids.join(',')}`);
+}
+
+export function submitCrmCustomerCredit(customerId: number, payload: CrmCreditSubmitPayload): Promise<number> {
+  return request.post<number>(`/crm/credit/customer/${customerId}/submit`, payload);
+}
+
+export function listCrmTerritoryTree(): Promise<CrmTerritoryVO[]> {
+  return request.get<CrmTerritoryVO[]>('/crm/territory/tree', { silent: true });
+}
+
+export function saveCrmTerritory(payload: Partial<CrmTerritoryVO>): Promise<CrmTerritoryVO> {
+  return request.post<CrmTerritoryVO>('/crm/territory', payload);
+}
+
+export function deleteCrmTerritory(id: number): Promise<void> {
+  return request.delete<void>(`/crm/territory/${id}`);
 }

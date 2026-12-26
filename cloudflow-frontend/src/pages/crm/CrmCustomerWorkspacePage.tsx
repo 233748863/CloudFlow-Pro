@@ -8,6 +8,8 @@ import {
   IconChevronRight,
   IconClock,
   IconCoin,
+  IconEye,
+  IconEyeOff,
   IconFileInvoice,
   IconLayoutGrid,
   IconList,
@@ -24,19 +26,38 @@ import {
   IconUsers,
 } from '@tabler/icons-react';
 import {
+  claimCrmCustomerFromPool,
   createCrmCustomer,
+  deleteCrmContacts,
+  deleteCrmCustomers,
   getCrmCustomerDrawer,
   getCrmCustomersPage,
+  revealCrmContactSensitive,
+  revealCrmCustomerSensitive,
+  type CrmContactSavePayload,
+  type CrmContactSensitiveData,
   type CrmCustomerCreatePayload,
   type CrmCustomerListItem,
+  type CrmCustomerSensitiveData,
   type CustomerFilterView,
 } from '@/services/crm/customers';
+import { getErrorMessage } from '@/utils/errorMessage';
+import {
+  CrmContactFormDialog,
+  CrmCreditSubmitDialog,
+  CrmCustomerEditDialog,
+  CrmCustomerPoolActionDialog,
+  CrmCustomerPoolLogsSheet,
+  CrmTerritoryDialog,
+} from './_components/CrmCustomerActionDialogs';
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import {
   COMMON_STATUS_LABELS,
   CRM_ACTIVITY_TYPE_LABELS,
+  CRM_CREDIT_STATUS_LABELS,
   CRM_CUSTOMER_LEVEL_LABELS,
   CRM_CUSTOMER_TYPE_LABELS,
+  CRM_MARKET_SEGMENT_LABELS,
   CRM_SOURCE_LABELS,
   CRM_STAGE_LABELS,
   labelOf,
@@ -107,17 +128,35 @@ function levelTone(level?: string): BadgeTone {
 function creditTone(status?: string): { label: string; tone: BadgeTone } {
   const u = (status || '').toUpperCase();
   if (!u) return { label: '未授信', tone: 'neutral' };
-  if (u === 'ACTIVE' || u === 'NORMAL' || u === 'APPROVED') return { label: '正常', tone: 'success' };
+  if (u === 'ACTIVE' || u === 'NORMAL' || u === 'APPROVED' || u === 'ENABLED') {
+    return { label: '正常', tone: 'success' };
+  }
   if (u === 'WARNING') return { label: '预警', tone: 'warning' };
-  if (u === 'FROZEN' || u === 'BLOCKED' || u === 'OVERDUE') return { label: '冻结/逾期', tone: 'danger' };
-  return { label: status || '正常', tone: 'info' };
+  if (u === 'PENDING' || u === 'APPROVING' || u === 'SUBMITTED') {
+    return { label: '审批中', tone: 'info' };
+  }
+  if (u === 'DISABLED' || u === 'INACTIVE' || u === 'DRAFT' || u === 'EXPIRED') {
+    return { label: labelOf(u, CRM_CREDIT_STATUS_LABELS, '已停用'), tone: 'neutral' };
+  }
+  if (u === 'FROZEN' || u === 'BLOCKED' || u === 'OVERDUE' || u === 'REJECTED') {
+    return { label: labelOf(u, CRM_CREDIT_STATUS_LABELS, '冻结/逾期'), tone: 'danger' };
+  }
+  return { label: labelOf(u, CRM_CREDIT_STATUS_LABELS, labelOf(u, COMMON_STATUS_LABELS, '未授信')), tone: 'neutral' };
 }
 
-export function CrmCustomerWorkspacePage() {
+export function CrmCustomerWorkspacePage({
+  defaultFilterView = 'ALL',
+}: {
+  defaultFilterView?: CustomerFilterView;
+} = {}) {
   const params = useParams<{ customerId?: string }>();
   const queryClient = useQueryClient();
 
-  const [filterView, setFilterView] = React.useState<CustomerFilterView>('ALL');
+  const [filterView, setFilterView] = React.useState<CustomerFilterView>(defaultFilterView);
+  React.useEffect(() => {
+    setFilterView(defaultFilterView);
+    setPageNum(1);
+  }, [defaultFilterView]);
   const [viewMode, setViewMode] = React.useState<'TABLE' | 'CARDS' | 'CONTEXT'>('TABLE');
   const [contextClientId, setContextClientId] = React.useState<string | null>(null);
   const [keywordInput, setKeywordInput] = React.useState('');
@@ -134,6 +173,66 @@ export function CrmCustomerWorkspacePage() {
   );
   const [drawerTab, setDrawerTab] = React.useState('overview');
   const [createOpen, setCreateOpen] = React.useState(false);
+  const [editOpen, setEditOpen] = React.useState(false);
+  const [poolActionMode, setPoolActionMode] = React.useState<'RELEASE' | 'ASSIGN' | null>(null);
+  const [poolLogsOpen, setPoolLogsOpen] = React.useState(false);
+  const [territoryOpen, setTerritoryOpen] = React.useState(false);
+  const [contactDialogOpen, setContactDialogOpen] = React.useState(false);
+  const [editingContact, setEditingContact] = React.useState<Partial<CrmContactSavePayload> | null>(null);
+  const [creditDialogOpen, setCreditDialogOpen] = React.useState(false);
+  const [customerPlaintext, setCustomerPlaintext] = React.useState<CrmCustomerSensitiveData | null>(null);
+  const [revealingCustomer, setRevealingCustomer] = React.useState(false);
+  const [contactPlaintextMap, setContactPlaintextMap] = React.useState<Record<number, CrmContactSensitiveData>>({});
+  const [revealingContactIds, setRevealingContactIds] = React.useState<Record<number, boolean>>({});
+
+  React.useEffect(() => {
+    setCustomerPlaintext(null);
+    setContactPlaintextMap({});
+    setRevealingCustomer(false);
+    setRevealingContactIds({});
+  }, [selectedCustomerId]);
+
+  const handleToggleCustomerPlaintext = React.useCallback(async (customerId: number) => {
+    if (customerPlaintext && customerPlaintext.customerId === customerId) {
+      setCustomerPlaintext(null);
+      return;
+    }
+    setRevealingCustomer(true);
+    try {
+      const data = await revealCrmCustomerSensitive(customerId, 'VIEW');
+      setCustomerPlaintext(data);
+      toast({ message: '已展示敏感字段明文，本次查看已记入审计日志', state: 'info' });
+    } catch (err) {
+      toast({ message: getErrorMessage(err, '无权查看客户敏感明文'), state: 'error' });
+    } finally {
+      setRevealingCustomer(false);
+    }
+  }, [customerPlaintext]);
+
+  const handleToggleContactPlaintext = React.useCallback(async (contactId: number) => {
+    if (contactPlaintextMap[contactId]) {
+      setContactPlaintextMap((prev) => {
+        const next = { ...prev };
+        delete next[contactId];
+        return next;
+      });
+      return;
+    }
+    setRevealingContactIds((prev) => ({ ...prev, [contactId]: true }));
+    try {
+      const data = await revealCrmContactSensitive(contactId, 'VIEW');
+      setContactPlaintextMap((prev) => ({ ...prev, [contactId]: data }));
+      toast({ message: '已展示联系人明文，本次查看已记入审计日志', state: 'info' });
+    } catch (err) {
+      toast({ message: getErrorMessage(err, '无权查看联系人敏感明文'), state: 'error' });
+    } finally {
+      setRevealingContactIds((prev) => {
+        const next = { ...prev };
+        delete next[contactId];
+        return next;
+      });
+    }
+  }, [contactPlaintextMap]);
   const [createForm, setCreateForm] = React.useState<CrmCustomerCreatePayload>({
     customerName: '',
     levelCode: 'A',
@@ -213,6 +312,36 @@ export function CrmCustomerWorkspacePage() {
         state: 'error',
       });
     },
+  });
+
+  const claimMutation = useMutation({
+    mutationFn: (id: number) => claimCrmCustomerFromPool(id),
+    onSuccess: () => {
+      toast({ message: '已成功认领公海客户', state: 'success' });
+      void queryClient.invalidateQueries({ queryKey: ['stage0', 'crm-customers'] });
+      void queryClient.invalidateQueries({ queryKey: ['stage0', 'crm-customer-drawer', selectedCustomerId] });
+    },
+    onError: (err) => toast({ message: err instanceof Error ? err.message : '认领失败', state: 'error' }),
+  });
+
+  const deleteCustomerMutation = useMutation({
+    mutationFn: (id: number) => deleteCrmCustomers([id]),
+    onSuccess: () => {
+      toast({ message: '客户已删除', state: 'success' });
+      setSelectedCustomerId(null);
+      void queryClient.invalidateQueries({ queryKey: ['stage0', 'crm-customers'] });
+    },
+    onError: (err) => toast({ message: err instanceof Error ? err.message : '删除客户失败', state: 'error' }),
+  });
+
+  const deleteContactMutation = useMutation({
+    mutationFn: (contactId: number) => deleteCrmContacts([contactId]),
+    onSuccess: () => {
+      toast({ message: '联系人已删除', state: 'success' });
+      void queryClient.invalidateQueries({ queryKey: ['stage0', 'crm-customer-drawer', selectedCustomerId] });
+      void queryClient.invalidateQueries({ queryKey: ['stage0', 'crm-customers'] });
+    },
+    onError: (err) => toast({ message: err instanceof Error ? err.message : '删除联系人失败', state: 'error' }),
   });
 
   const counts = listQuery.data?.counts;
@@ -478,6 +607,12 @@ export function CrmCustomerWorkspacePage() {
         }
         actions={
           <>
+            <Button variant="outline" size="default" onClick={() => setTerritoryOpen(true)}>
+              <span>销售区域</span>
+            </Button>
+            <Button variant="outline" size="default" onClick={() => setPoolLogsOpen(true)}>
+              <span>公海日志</span>
+            </Button>
             <Button
               variant="outline"
               size="default"
@@ -895,8 +1030,65 @@ export function CrmCustomerWorkspacePage() {
                   {drawer.overview.territoryName ? (
                     <span>区域：{drawer.overview.territoryName}</span>
                   ) : null}
-                  {drawer.overview.phone ? <span>电话：{drawer.overview.phone}</span> : null}
+                  {(customerPlaintext ? customerPlaintext.phone : drawer.overview.phone) ? (
+                    <span>电话：{customerPlaintext ? customerPlaintext.phone : drawer.overview.phone}</span>
+                  ) : null}
                 </SheetDescription>
+
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  <Button size="xs" variant="outline" onClick={() => setEditOpen(true)}>
+                    编辑档案
+                  </Button>
+                  {drawer.overview.canViewPlaintext ? (
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      disabled={revealingCustomer}
+                      onClick={() => void handleToggleCustomerPlaintext(drawer.overview.customerId)}
+                    >
+                      {customerPlaintext ? (
+                        <IconEyeOff className="mr-1 size-3.5" stroke={1.75} />
+                      ) : (
+                        <IconEye className="mr-1 size-3.5" stroke={1.75} />
+                      )}
+                      {revealingCustomer ? '加载中…' : customerPlaintext ? '隐藏明文' : '查看明文'}
+                    </Button>
+                  ) : null}
+                  {drawer.overview.poolFlag === '1' ? (
+                    <Button
+                      size="xs"
+                      disabled={claimMutation.isPending}
+                      onClick={() => claimMutation.mutate(drawer.overview.customerId)}
+                    >
+                      从公海认领
+                    </Button>
+                  ) : (
+                    <>
+                      <Button size="xs" variant="outline" onClick={() => setPoolActionMode('ASSIGN')}>
+                        指派负责人
+                      </Button>
+                      <Button size="xs" variant="outline" onClick={() => setPoolActionMode('RELEASE')}>
+                        退回公海
+                      </Button>
+                    </>
+                  )}
+                  <Button size="xs" variant="outline" onClick={() => setPoolLogsOpen(true)}>
+                    流转日志
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    className="text-destructive hover:text-destructive"
+                    disabled={deleteCustomerMutation.isPending}
+                    onClick={() => {
+                      if (window.confirm(`确认删除客户「${drawer.overview.customerName}」？`)) {
+                        deleteCustomerMutation.mutate(drawer.overview.customerId);
+                      }
+                    }}
+                  >
+                    删除客户
+                  </Button>
+                </div>
 
                 {/* 顶部 4 格紧凑核心经营指标条 */}
                 <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -948,11 +1140,13 @@ export function CrmCustomerWorkspacePage() {
                       ['客户类型', labelOf(drawer.overview.customerType, CRM_CUSTOMER_TYPE_LABELS, '-')],
                       ['所属行业', drawer.overview.industry || '-'],
                       ['客户来源', labelOf(drawer.overview.source, CRM_SOURCE_LABELS, '-')],
-                      ['细分市场', drawer.overview.marketSegment || '-'],
+                      ['细分市场', labelOf(drawer.overview.marketSegment, CRM_MARKET_SEGMENT_LABELS, '-')],
                       ['人员规模', drawer.overview.employeeScale || '-'],
                       ['年营收规模', formatMoney(drawer.overview.annualRevenue)],
                       ['所在地区', [drawer.overview.province, drawer.overview.city].filter(Boolean).join(' / ') || '-'],
-                      ['详细地址', drawer.overview.address || '-'],
+                      ['详细地址', (customerPlaintext ? customerPlaintext.address : drawer.overview.address) || '-'],
+                      ['联系邮箱', (customerPlaintext ? customerPlaintext.email : drawer.overview.email) || '-'],
+                      ['统一信用代码', (customerPlaintext ? customerPlaintext.creditCode : drawer.overview.creditCode) || '-'],
                       ['最近跟进时间', drawer.overview.lastFollowUpTime || '暂无'],
                       ['下次计划跟进', drawer.overview.nextFollowUpTime || '未安排'],
                       ['健康度说明', drawer.overview.healthReason || '运行正常'],
@@ -973,12 +1167,32 @@ export function CrmCustomerWorkspacePage() {
                 </TabsContent>
 
                 {/* Tab 2: 联系人 */}
-                <TabsContent value="contacts" className="p-5">
+                <TabsContent value="contacts" className="space-y-3 p-5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-muted-foreground">
+                      共 {drawer.contacts.length} 位联系人
+                    </span>
+                    <Button
+                      size="xs"
+                      onClick={() => {
+                        setEditingContact(null);
+                        setContactDialogOpen(true);
+                      }}
+                    >
+                      <IconPlus className="mr-1 size-3.5" />
+                      新增联系人
+                    </Button>
+                  </div>
                   {drawer.contacts.length === 0 ? (
                     <div className="py-12 text-center text-xs text-muted-foreground">暂无关联联系人</div>
                   ) : (
                     <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                      {drawer.contacts.map((c) => (
+                      {drawer.contacts.map((c) => {
+                        const revealed = contactPlaintextMap[c.contactId];
+                        const revealing = Boolean(revealingContactIds[c.contactId]);
+                        const displayPhone = revealed ? (revealed.mobile || revealed.phone) : (c.mobile || c.phone);
+                        const displayEmail = revealed ? revealed.email : c.email;
+                        return (
                         <div
                           key={c.contactId}
                           className="rounded-[8px] border border-border bg-card p-3 text-xs"
@@ -990,27 +1204,75 @@ export function CrmCustomerWorkspacePage() {
                                 {c.contactName}
                               </span>
                             </div>
-                            {c.primaryFlag === 1 ? <Badge tone="info">主联系人</Badge> : null}
+                            <div className="flex items-center gap-1">
+                              {c.primaryFlag === 1 ? <Badge tone="info">主联系人</Badge> : null}
+                              {drawer.overview.canViewContactPlaintext && (c.mobile || c.phone || c.email) ? (
+                                <Button
+                                  size="xs"
+                                  variant="ghost"
+                                  disabled={revealing}
+                                  onClick={() => void handleToggleContactPlaintext(c.contactId)}
+                                >
+                                  {revealed ? (
+                                    <IconEyeOff className="mr-0.5 size-3.5" stroke={1.75} />
+                                  ) : (
+                                    <IconEye className="mr-0.5 size-3.5" stroke={1.75} />
+                                  )}
+                                  {revealing ? '加载…' : revealed ? '隐藏' : '明文'}
+                                </Button>
+                              ) : null}
+                              <Button
+                                size="xs"
+                                variant="ghost"
+                                onClick={() => {
+                                  setEditingContact({
+                                    contactId: c.contactId,
+                                    customerId: drawer.overview.customerId,
+                                    contactName: c.contactName,
+                                    department: c.department,
+                                    position: c.position,
+                                    mobile: revealed?.mobile ?? c.mobile,
+                                    phone: revealed?.phone ?? c.phone,
+                                    email: revealed?.email ?? c.email,
+                                    primaryFlag: c.primaryFlag,
+                                    version: revealed?.version ?? c.version,
+                                  });
+                                  setContactDialogOpen(true);
+                                }}
+                              >
+                                编辑
+                              </Button>
+                              <Button
+                                size="xs"
+                                variant="ghost"
+                                className="text-destructive"
+                                disabled={deleteContactMutation.isPending}
+                                onClick={() => deleteContactMutation.mutate(c.contactId)}
+                              >
+                                删除
+                              </Button>
+                            </div>
                           </div>
                           <div className="mt-1 text-muted-foreground">
                             {[c.department, c.position].filter(Boolean).join(' · ') || '未填写职级'}
                           </div>
                           <div className="mt-2 space-y-1 text-slate-600 tabular-nums">
-                            {c.mobile || c.phone ? (
+                            {displayPhone ? (
                               <div className="flex items-center gap-1.5">
                                 <IconPhone className="size-3.5 text-slate-400" stroke={1.75} />
-                                <span>{c.mobile || c.phone}</span>
+                                <span>{displayPhone}</span>
                               </div>
                             ) : null}
-                            {c.email ? (
+                            {displayEmail ? (
                               <div className="flex items-center gap-1.5">
                                 <IconMail className="size-3.5 text-slate-400" stroke={1.75} />
-                                <span className="truncate">{c.email}</span>
+                                <span className="truncate">{displayEmail}</span>
                               </div>
                             ) : null}
                           </div>
                         </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </TabsContent>
@@ -1232,7 +1494,13 @@ export function CrmCustomerWorkspacePage() {
                 </TabsContent>
 
                 {/* Tab 6: 信用额度 */}
-                <TabsContent value="credit" className="p-5">
+                <TabsContent value="credit" className="space-y-3 p-5">
+                  <div className="flex justify-end">
+                    <Button size="xs" onClick={() => setCreditDialogOpen(true)}>
+                      <IconShieldCheck className="mr-1 size-3.5" />
+                      {drawer.credit ? '申请调整授信额度' : '申请开通授信额度'}
+                    </Button>
+                  </div>
                   {!drawer.credit ? (
                     <div className="rounded-[8px] border border-dashed border-border py-12 text-center text-xs text-muted-foreground">
                       该客户尚未配置信用授信额度
@@ -1404,6 +1672,64 @@ export function CrmCustomerWorkspacePage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <CrmCustomerEditDialog
+        open={editOpen}
+        onOpenChange={setEditOpen}
+        overview={drawer?.overview ?? null}
+        canViewPlaintext={Boolean(drawer?.overview.canViewPlaintext)}
+        onSuccess={() => {
+          setCustomerPlaintext(null);
+          void queryClient.invalidateQueries({ queryKey: ['stage0', 'crm-customers'] });
+          void queryClient.invalidateQueries({ queryKey: ['stage0', 'crm-customer-drawer', selectedCustomerId] });
+        }}
+      />
+
+      <CrmCustomerPoolActionDialog
+        mode={poolActionMode}
+        customerId={drawer?.overview.customerId ?? null}
+        customerName={drawer?.overview.customerName}
+        onClose={() => setPoolActionMode(null)}
+        onSuccess={() => {
+          void queryClient.invalidateQueries({ queryKey: ['stage0', 'crm-customers'] });
+          void queryClient.invalidateQueries({ queryKey: ['stage0', 'crm-customer-drawer', selectedCustomerId] });
+        }}
+      />
+
+      <CrmCustomerPoolLogsSheet
+        open={poolLogsOpen}
+        onOpenChange={setPoolLogsOpen}
+        customerId={selectedCustomerId ?? undefined}
+      />
+
+      {drawer?.overview.customerId ? (
+        <>
+          <CrmContactFormDialog
+            open={contactDialogOpen}
+            onOpenChange={setContactDialogOpen}
+            customerId={drawer.overview.customerId}
+            editing={editingContact}
+            canViewPlaintext={Boolean(drawer.overview.canViewContactPlaintext)}
+            onSuccess={() => {
+              setContactPlaintextMap({});
+              void queryClient.invalidateQueries({ queryKey: ['stage0', 'crm-customer-drawer', selectedCustomerId] });
+              void queryClient.invalidateQueries({ queryKey: ['stage0', 'crm-customers'] });
+            }}
+          />
+          <CrmCreditSubmitDialog
+            open={creditDialogOpen}
+            onOpenChange={setCreditDialogOpen}
+            customerId={drawer.overview.customerId}
+            credit={drawer.credit}
+            onSuccess={() => {
+              void queryClient.invalidateQueries({ queryKey: ['stage0', 'crm-customer-drawer', selectedCustomerId] });
+              void queryClient.invalidateQueries({ queryKey: ['stage0', 'crm-customers'] });
+            }}
+          />
+        </>
+      ) : null}
+
+      <CrmTerritoryDialog open={territoryOpen} onOpenChange={setTerritoryOpen} />
     </div>
   );
 }

@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import {
   getHrSelfServiceRestrictionMessage,
-  HrEmployee,
+  type HrEmployee,
   isHrSelfServiceCreatableEmployee,
   resolveCurrentEmployee,
-} from '@/services/api/hr';
+} from '@/services/hr/selfService';
 
 export const useHrSelfServiceEligibility = () => {
   const [currentEmployee, setCurrentEmployee] = useState<HrEmployee | null>(null);

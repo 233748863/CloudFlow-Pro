@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useRouteTab } from '@/hooks/useRouteTab';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   IconBuilding,
@@ -57,9 +58,9 @@ function flattenDepts(nodes: SysDeptTreeVO[], level = 0): Array<{ dept: SysDeptT
   return out;
 }
 
-export default function OrganizationUsersPage() {
+export default function OrganizationUsersPage({ defaultTab = 'users' }: { defaultTab?: string } = {}) {
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = React.useState('users');
+  const [activeTab, setActiveTab] = useRouteTab(defaultTab, ['users', 'orgchart', 'posts']);
 
   // 部门树状态
   const [selectedDeptId, setSelectedDeptId] = React.useState<number | undefined>(undefined);

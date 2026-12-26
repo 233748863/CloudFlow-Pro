@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useRouteTab } from '@/hooks/useRouteTab';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   IconBriefcase,
@@ -43,6 +44,7 @@ import { toast } from '@/components/ui/toast';
 import { getErrorMessage } from '@/utils/errorMessage';
 import { formatMoney, getStatusMeta, type StatusMeta } from '@/services/oa/common';
 import {
+  normalizeTaskPriority,
   oaProjectApi,
   type ProjectTaskVO,
   type ProjectTemplateVO,
@@ -51,14 +53,27 @@ import {
 
 const PROJECT_STATUS_META: Record<string, StatusMeta> = {
   PLANNING: { label: '规划中', tone: 'info' },
+  APPROVED: { label: '已立项', tone: 'success' },
   IN_PROGRESS: { label: '进行中', tone: 'brand' },
   ON_HOLD: { label: '已暂停', tone: 'warning' },
   COMPLETED: { label: '已结项', tone: 'success' },
   CLOSED: { label: '已关闭', tone: 'neutral' },
+  NOT_STARTED: { label: '未开始', tone: 'neutral' },
   TODO: { label: '待开始', tone: 'neutral' },
   DOING: { label: '进行中', tone: 'info' },
   DONE: { label: '已完成', tone: 'success' },
   BLOCKED: { label: '已阻塞', tone: 'danger' },
+};
+
+const COST_SUMMARY_LABELS: Record<string, string> = {
+  expenseAmount: '报销费用',
+  purchaseAmount: '采购成本',
+  paymentAmount: '付款成本',
+  totalAmount: '成本合计',
+  laborAmount: '人工成本',
+  otherAmount: '其他成本',
+  billableAmount: '可计费金额',
+  billedAmount: '已开票金额',
 };
 
 const PROJECT_TYPE_LABELS: Record<string, string> = {
@@ -163,10 +178,10 @@ interface TemplateFormState {
   status: string;
 }
 
-export default function ProjectWorkspacePage() {
+export default function ProjectWorkspacePage({ defaultTab = 'projects' }: { defaultTab?: string } = {}) {
   const queryClient = useQueryClient();
 
-  const [activeTab, setActiveTab] = React.useState('projects');
+  const [activeTab, setActiveTab] = useRouteTab(defaultTab, ['projects', 'board', 'templates']);
 
   // Projects list state
   const [keyword, setKeyword] = React.useState('');
@@ -371,10 +386,10 @@ export default function ProjectWorkspacePage() {
   const openEditTask = (task: ProjectTaskVO) => {
     setTaskForm({
       taskId: task.taskId,
-      taskTitle: task.taskTitle ?? '',
+      taskTitle: task.taskTitle ?? task.subject ?? '',
       assigneeName: task.assigneeName ?? '',
-      priority: task.priority ?? 'MEDIUM',
-      status: task.status ?? 'TODO',
+      priority: normalizeTaskPriority(task.priority),
+      status: task.status ?? 'NOT_STARTED',
       progress: task.progress !== undefined && task.progress !== null ? String(task.progress) : '0',
       dueDate: task.dueDate ?? '',
       estimatedHours:
@@ -531,8 +546,9 @@ export default function ProjectWorkspacePage() {
       title: '优先级',
       width: 75,
       render: (row) => {
-        const meta = PRIORITY_META[(row.priority || '').toUpperCase()];
-        return <Badge tone={meta?.tone ?? 'neutral'}>{meta?.label ?? (row.priority || '-')}</Badge>;
+        const normalized = normalizeTaskPriority(row.priority);
+        const meta = PRIORITY_META[normalized];
+        return <Badge tone={meta?.tone ?? 'neutral'}>{meta?.label ?? (normalized || '-')}</Badge>;
       },
     },
     {
@@ -794,21 +810,21 @@ export default function ProjectWorkspacePage() {
               progressPercent={
                 flowWorkspace?.tasks?.length
                   ? Math.round(
-                      (flowWorkspace.tasks.filter((t) => t.status === 'DONE').length /
+                      (flowWorkspace.tasks.filter((t) => t.status === 'DONE' || t.status === 'COMPLETED').length /
                         flowWorkspace.tasks.length) *
                         100,
                     )
                   : featuredProject.status === 'COMPLETED'
                     ? 100
-                    : 48
+                    : Number(featuredProject.progress ?? 0)
               }
               noteText={featuredProject.description || '点击打开项目空间查看成本毛利、WBS 任务与工时汇总'}
               budgetText={featuredProject.budgetAmount ? formatMoney(featuredProject.budgetAmount) : undefined}
               subtasks={(flowWorkspace?.tasks ?? []).map((t) => ({
                 id: String(t.taskId),
-                title: t.taskTitle,
+                title: t.taskTitle || t.subject || `任务 #${t.taskId}`,
                 statusLabel: getStatusMeta(t.status, PROJECT_STATUS_META).label,
-                done: t.status === 'DONE',
+                done: t.status === 'DONE' || t.status === 'COMPLETED',
                 assignee: t.assigneeName || undefined,
               }))}
               roles={(flowWorkspace?.members ?? []).slice(0, 4).map((m) => ({
@@ -821,7 +837,7 @@ export default function ProjectWorkspacePage() {
               }}
             />
           ) : null}
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative w-60">
                 <IconSearch className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
@@ -867,7 +883,7 @@ export default function ProjectWorkspacePage() {
           </div>
 
           <DataTablePro
-            className="min-h-0 flex-1"
+            className="min-h-[360px] flex-1"
             columns={projectColumns}
             data={projectsQuery.data?.items ?? []}
             rowKey={(row) => row.projectId}
@@ -1059,14 +1075,22 @@ export default function ProjectWorkspacePage() {
                     <CardTitle>成本构成与 KPI 指标</CardTitle>
                   </CardHeader>
                   <CardContent className="grid grid-cols-3 gap-2.5 text-xs">
-                    {Object.entries(workspace.costSummary).map(([k, v]) => (
-                      <div key={k} className="rounded-[6px] border border-border bg-muted/30 p-2.5">
-                        <div className="truncate text-[11px] text-muted-foreground">{k}</div>
-                        <div className="mt-0.5 font-semibold tabular-nums text-foreground">
-                          {v !== null && v !== undefined ? String(v) : '-'}
+                    {Object.entries(workspace.costSummary)
+                      .filter(([k]) => k !== 'projectId')
+                      .map(([k, v]) => (
+                        <div key={k} className="rounded-[6px] border border-border bg-muted/30 p-2.5">
+                          <div className="truncate text-[11px] text-muted-foreground">
+                            {COST_SUMMARY_LABELS[k] ?? k}
+                          </div>
+                          <div className="mt-0.5 font-semibold tabular-nums text-foreground">
+                            {v !== null && v !== undefined && !Number.isNaN(Number(v))
+                              ? formatMoney(Number(v))
+                              : v !== null && v !== undefined
+                                ? String(v)
+                                : '-'}
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      ))}
                   </CardContent>
                 </Card>
               ) : null}
@@ -1275,9 +1299,12 @@ export default function ProjectWorkspacePage() {
                   <SelectValue>{getStatusMeta(taskForm.status, PROJECT_STATUS_META).label}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="NOT_STARTED">未开始</SelectItem>
                   <SelectItem value="TODO">待开始</SelectItem>
-                  <SelectItem value="DOING">进行中</SelectItem>
-                  <SelectItem value="DONE">已完成</SelectItem>
+                  <SelectItem value="IN_PROGRESS">进行中</SelectItem>
+                  <SelectItem value="DOING">执行中</SelectItem>
+                  <SelectItem value="COMPLETED">已完成</SelectItem>
+                  <SelectItem value="DONE">已结项</SelectItem>
                   <SelectItem value="BLOCKED">已阻塞</SelectItem>
                 </SelectContent>
               </Select>

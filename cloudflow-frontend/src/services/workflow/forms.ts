@@ -1,4 +1,4 @@
-import request from '@/services/api/request';
+import request from '@/services/http';
 import type { PageResultData } from './definitions';
 
 export interface FormDefinitionItem {

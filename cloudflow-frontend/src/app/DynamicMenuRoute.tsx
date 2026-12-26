@@ -4,7 +4,7 @@ import { PageLoading } from '@/components/common/PageLoading';
 import { RouteGuard } from '@/components/common/RouteGuard';
 import { Result404, Result500 } from '@/components/common/result';
 import { useBackendMenus } from '@/hooks/useBackendMenus';
-import type { MenuItem } from '@/services/api/menu';
+import type { MenuItem } from '@/services/system/menu';
 import { normalizeMenuRoutePath } from '@/lib/route';
 
 type PageModule = Record<string, unknown> & {

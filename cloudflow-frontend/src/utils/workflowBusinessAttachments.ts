@@ -1,6 +1,17 @@
-import type { FileDownloadRequest } from '@/services/api/file';
-
-type DownloadContext = Omit<FileDownloadRequest, 'fileId' | 'reference'>;
+interface DownloadContext {
+  bizType:
+    | 'OA_PURCHASE_REQUEST'
+    | 'OA_PAYMENT_REQUEST'
+    | 'OA_BUSINESS_TRIP'
+    | 'OA_SEAL_APPLICATION'
+    | 'OA_SEAL_RENEWAL'
+    | 'OA_LICENSE_BORROW'
+    | 'OA_LICENSE_RENEWAL'
+    | 'OA_CONTRACT'
+    | 'OA_KNOWLEDGE';
+  bizId: string;
+  slot?: 'attachment';
+}
 
 const businessTypes = new Map<string, DownloadContext['bizType']>([
   ['purchase_request', 'OA_PURCHASE_REQUEST'],

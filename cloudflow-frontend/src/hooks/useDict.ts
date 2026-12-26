@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useCallback } from 'react';
-import { dictDataApi } from '@/services/api/dict';
+import { dictDataApi } from '@/services/system/config';
 import { transformDictData } from '@/utils/dictMapper';
 import { queryKeys } from '@/lib/queryClient';
 import type { UseDictOptions, UseDictResult } from '@/types/dict';

@@ -57,4 +57,6 @@ export const hrEssApi = {
     priority?: string;
     anonymousFlag?: number;
   }) => http.post<number>('/hr/ess/grievances', data),
+  actionMyGrievance: (id: number, action: 'withdraw' | 'confirm' | 'comment', data: Record<string, unknown>) =>
+    http.post<void>(`/hr/ess/grievances/${id}/${action}`, data),
 };

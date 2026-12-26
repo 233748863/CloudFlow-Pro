@@ -16,7 +16,7 @@ import { subscribeWsTopic, unsubscribeWsTopic } from '@/hooks/useWebSocket';
 import { setNavigator } from '@/utils/navigation';
 import { preloadConfigs } from '@/hooks/useSystemConfig';
 import { SYS_PAGE_DEFAULT_PAGE_SIZE } from '@/constants/sysConfig';
-import { dictDataApi } from '@/services/api/dict';
+import { dictDataApi } from '@/services/system/config';
 import { transformDictData } from '@/utils/dictMapper';
 import { isTauriRuntime } from '@/services/desktopConfig';
 

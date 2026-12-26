@@ -12,27 +12,38 @@ import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { toast } from '@/components/ui/toast';
 import { useAuth } from '@/context/AuthContext';
+import { useRouteTab } from '@/hooks/useRouteTab';
 import {
   changeMyPassword,
   getProfileWorkspace,
   updateMyProfile,
 } from '@/services/auth/session';
 import {
+  beginMyImBindAuthorization,
+  confirmMyImBinding,
+  executeMyImUnbind,
+  getMyImBindIdentityStatus,
+  getMyImBindingOverview,
+  getMyImPendingBinding,
+  getMyImUnbindIdentityStatus,
   getMyOAuthGrants,
   revokeMyOAuthGrant,
+  verifyMyImBindIdentity,
+  verifyMyImUnbindIdentity,
   type OAuthGrantVO,
 } from '@/services/system/integration';
 import { getErrorMessage } from '@/utils/errorMessage';
 
-export default function ProfilePage() {
+export default function ProfilePage({ defaultTab = 'profile' }: { defaultTab?: string } = {}) {
   const { refreshUser } = useAuth();
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = React.useState('profile');
+  const [activeTab, setActiveTab] = useRouteTab(defaultTab, ['profile', 'security', 'im', 'oauth']);
 
   const workspaceQuery = useQuery({
     queryKey: ['profile', 'workspace'],
@@ -43,6 +54,75 @@ export default function ProfilePage() {
     queryKey: ['profile', 'oauth-grants'],
     queryFn: () => getMyOAuthGrants({ pageNum: 1, pageSize: 50 }),
     enabled: activeTab === 'oauth',
+  });
+
+  const imOverviewQuery = useQuery({
+    queryKey: ['profile', 'im-binding'],
+    queryFn: getMyImBindingOverview,
+    enabled: activeTab === 'im',
+  });
+
+  const imPendingQuery = useQuery({
+    queryKey: ['profile', 'im-pending'],
+    queryFn: getMyImPendingBinding,
+    enabled: activeTab === 'im',
+  });
+
+  const [imAuthDialog, setImAuthDialog] = React.useState<'bind' | 'unbind' | null>(null);
+  const [imPassword, setImPassword] = React.useState('');
+  const [imTotpCode, setImTotpCode] = React.useState('');
+
+  const imBindMutation = useMutation({
+    mutationFn: async () => {
+      const status = await getMyImBindIdentityStatus();
+      if (!status.verified) {
+        if (!imPassword.trim()) throw new Error('请输入登录密码以验证身份');
+        await verifyMyImBindIdentity({ password: imPassword, totpCode: imTotpCode.trim() || undefined });
+      }
+      const grant = await beginMyImBindAuthorization();
+      return grant.authorizeUrl || grant.url || '';
+    },
+    onSuccess: (url) => {
+      setImAuthDialog(null);
+      setImPassword('');
+      setImTotpCode('');
+      if (url) {
+        window.location.href = url;
+      } else {
+        toast.info('绑定授权已发起，请按企业微信提示完成扫码');
+      }
+    },
+    onError: (err) => toast.error(getErrorMessage(err, '发起企微绑定失败')),
+  });
+
+  const imConfirmMutation = useMutation({
+    mutationFn: confirmMyImBinding,
+    onSuccess: async () => {
+      toast.success('企业微信账号绑定成功');
+      await queryClient.invalidateQueries({ queryKey: ['profile'] });
+    },
+    onError: (err) => toast.error(getErrorMessage(err, '确认绑定失败')),
+  });
+
+  const imUnbindMutation = useMutation({
+    mutationFn: async () => {
+      const binding = imOverviewQuery.data?.binding;
+      if (!binding) throw new Error('当前无有效绑定记录');
+      const status = await getMyImUnbindIdentityStatus();
+      if (!status.verified) {
+        if (!imPassword.trim()) throw new Error('请输入登录密码以验证身份');
+        await verifyMyImUnbindIdentity({ password: imPassword, totpCode: imTotpCode.trim() || undefined });
+      }
+      await executeMyImUnbind({ mappingId: binding.mappingId, version: binding.version });
+    },
+    onSuccess: async () => {
+      toast.success('已解除企业微信绑定');
+      setImAuthDialog(null);
+      setImPassword('');
+      setImTotpCode('');
+      await queryClient.invalidateQueries({ queryKey: ['profile'] });
+    },
+    onError: (err) => toast.error(getErrorMessage(err, '解除绑定失败')),
   });
 
   const profile = workspaceQuery.data?.profile;
@@ -322,22 +402,45 @@ export default function ProfilePage() {
                 <CardTitle>企业即时通讯绑定</CardTitle>
                 <CardDescription>绑定企业微信后可接收审批卡片消息并支持单点登录</CardDescription>
               </CardHeader>
-              <CardContent className="space-y-2 text-[13px]">
-                <div className="flex items-center justify-between rounded-[6px] border border-border px-3.5 py-2.5">
+              <CardContent className="space-y-3 text-[13px]">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-border px-3.5 py-3">
                   <div>
                     <div className="font-medium text-foreground">企业微信 (WeCom)</div>
-                    <div className="text-xs text-muted-foreground">
-                      {workspaceQuery.data?.imBound
-                        ? `已绑定外部账号：${workspaceQuery.data.imExternalUserId || '-'}`
-                        : workspaceQuery.data?.imConfigured
-                          ? '当前账号尚未完成企微绑定，请联系管理员在 IM 集成中心同步或扫码绑定'
-                          : '当前租户尚未启用企业微信集成配置'}
+                    <div className="mt-0.5 text-xs text-muted-foreground">
+                      {imOverviewQuery.data?.binding
+                        ? `已绑定外部账号：${imOverviewQuery.data.binding.externalAccount}（方式：${imOverviewQuery.data.binding.bindType}）`
+                        : imOverviewQuery.data?.canBind
+                          ? '当前账号尚未绑定企业微信，点击右侧按钮完成身份验证并扫码绑定'
+                          : imOverviewQuery.data?.message || (workspaceQuery.data?.imConfigured ? '当前暂不支持自助绑定' : '当前租户尚未启用企业微信集成配置')}
                     </div>
                   </div>
-                  <Badge tone={workspaceQuery.data?.imBound ? 'success' : 'neutral'}>
-                    {workspaceQuery.data?.imBound ? '已绑定' : '未绑定'}
-                  </Badge>
+                  <div className="flex items-center gap-2">
+                    <Badge tone={imOverviewQuery.data?.binding || workspaceQuery.data?.imBound ? 'success' : 'neutral'}>
+                      {imOverviewQuery.data?.binding || workspaceQuery.data?.imBound ? '已绑定' : '未绑定'}
+                    </Badge>
+                    {imOverviewQuery.data?.canBind ? (
+                      <Button size="xs" onClick={() => setImAuthDialog('bind')}>
+                        立即扫码绑定
+                      </Button>
+                    ) : null}
+                    {imOverviewQuery.data?.canUnbind ? (
+                      <Button size="xs" variant="destructive" onClick={() => setImAuthDialog('unbind')}>
+                        解除绑定
+                      </Button>
+                    ) : null}
+                  </div>
                 </div>
+                {imPendingQuery.data ? (
+                  <div className="flex items-center justify-between rounded-[6px] border border-primary/40 bg-primary/5 px-3.5 py-2.5 text-xs">
+                    <span>检测到待确认的企业微信身份：{imPendingQuery.data.name || imPendingQuery.data.externalAccount || '已扫码成员'}</span>
+                    <Button size="xs" disabled={imConfirmMutation.isPending} onClick={() => imConfirmMutation.mutate()}>
+                      确认绑定此账号
+                    </Button>
+                  </div>
+                ) : null}
+                {imOverviewQuery.data?.unbindMessage ? (
+                  <div className="text-xs text-muted-foreground">{imOverviewQuery.data.unbindMessage}</div>
+                ) : null}
               </CardContent>
             </Card>
           </TabsContent>
@@ -354,6 +457,36 @@ export default function ProfilePage() {
           </TabsContent>
         </Tabs>
       </div>
+
+      <Dialog open={Boolean(imAuthDialog)} onOpenChange={(open) => { if (!open) setImAuthDialog(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{imAuthDialog === 'bind' ? '企业微信绑定身份核验' : '解除企业微信绑定身份核验'}</DialogTitle>
+            <DialogDescription>
+              为保障账号安全，{imAuthDialog === 'bind' ? '发起企业微信扫码绑定' : '解除现有企业微信绑定'}前请先验证当前登录密码。
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2 text-xs">
+            <div className="space-y-1">
+              <label className="font-medium text-muted-foreground">当前登录密码 *</label>
+              <Input type="password" value={imPassword} onChange={(e) => setImPassword(e.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <label className="font-medium text-muted-foreground">两步验证码 TOTP（如已开启）</label>
+              <Input value={imTotpCode} onChange={(e) => setImTotpCode(e.target.value)} placeholder="6 位动态码" />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setImAuthDialog(null)}>取消</Button>
+            <Button
+              disabled={imBindMutation.isPending || imUnbindMutation.isPending}
+              onClick={() => (imAuthDialog === 'bind' ? imBindMutation.mutate() : imUnbindMutation.mutate())}
+            >
+              {imAuthDialog === 'bind' ? '验证并前往授权' : '验证并解除绑定'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

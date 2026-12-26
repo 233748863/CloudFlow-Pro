@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useRouteTab } from '@/hooks/useRouteTab';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   IconBolt,
@@ -28,6 +29,7 @@ import {
   listCrmLeadScoreRules,
   listCrmLeads,
   qualifyCrmLead,
+  revealCrmLeadSensitive,
   saveCrmAssignmentRule,
   saveCrmLeadScoreRule,
   type CrmAssignmentRuleVO,
@@ -37,6 +39,7 @@ import {
   type CrmLeadVO,
 } from '@/services/crm/leads';
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
+import { UnifiedOrgPicker } from '@/components/patterns/org-picker/UnifiedOrgPicker';
 import {
   COMMON_STATUS_LABELS,
   CRM_ASSIGN_MODE_LABELS,
@@ -48,6 +51,7 @@ import {
   labelOf,
 } from '@/lib/enum-labels';
 import { CrmTable, type CrmTableColumn } from '@/components/ui/crm-table';
+import { SensitiveRevealText } from '@/components/ui/sensitive-reveal';
 import { Pagination } from '@/components/ui/pagination';
 import { KpiBoard, type KpiStatItem } from '@/components/ui/kpi-board';
 import { SegmentedControl } from '@/components/ui/segmented-control';
@@ -80,6 +84,7 @@ import { cn } from '@/lib/utils';
 
 const leadStatusMeta: Record<string, { label: string; tone: BadgeTone; bar: string }> = {
   NEW: { label: '新建', tone: 'info', bar: 'from-blue-500 to-sky-400' },
+  FOLLOWING: { label: '跟进中', tone: 'warning', bar: 'from-amber-500 to-orange-400' },
   CONTACTED: { label: '已联系', tone: 'warning', bar: 'from-amber-500 to-orange-400' },
   QUALIFIED: { label: '已确认', tone: 'success', bar: 'from-emerald-500 to-teal-400' },
   DISQUALIFIED: { label: '已淘汰', tone: 'danger', bar: 'from-rose-500 to-red-400' },
@@ -115,9 +120,13 @@ function ScoreHeatBar({ score }: { score?: number }) {
   );
 }
 
-export function CrmMarketingLeadPage() {
+export function CrmMarketingLeadPage({
+  defaultTab = 'leads',
+}: {
+  defaultTab?: 'leads' | 'campaigns' | 'rules';
+} = {}) {
   const queryClient = useQueryClient();
-  const [tab, setTab] = React.useState<'leads' | 'campaigns' | 'rules'>('leads');
+  const [tab, setTab] = useRouteTab<'leads' | 'campaigns' | 'rules'>(defaultTab, ['leads', 'campaigns', 'rules']);
   const [leadView, setLeadView] = React.useState<'TABLE' | 'FLOW' | 'KANBAN' | 'CARDS'>('TABLE');
   const [leadFlowHandoffs, setLeadFlowHandoffs] = React.useState<CrewHandoff[]>([]);
   const leadFlowSeqRef = React.useRef(0);
@@ -386,13 +395,20 @@ export function CrmMarketingLeadPage() {
     {
       key: 'contact',
       title: '联系人与电话',
-      width: 165,
+      width: 195,
       render: (row) => (
         <div className="text-xs">
           <div className="font-medium text-foreground">{row.contactName || '—'}</div>
           <div className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground tabular-nums">
             <IconPhone className="size-3 shrink-0 text-slate-400" stroke={1.75} />
-            <span>{row.phone || row.email || '—'}</span>
+            <SensitiveRevealText
+              masked={row.phone || row.mobile || row.email}
+              canReveal={Boolean(row.canViewPlaintext)}
+              onReveal={async () => {
+                const plain = await revealCrmLeadSensitive(row.leadId, 'VIEW');
+                return plain.phone || plain.mobile || plain.email || '—';
+              }}
+            />
           </div>
         </div>
       ),
@@ -1176,7 +1192,20 @@ export function CrmMarketingLeadPage() {
                 <SelectItem value="ADS">线上广告</SelectItem>
               </SelectContent>
             </Select>
-            <Input placeholder="接单成员编号（多个用逗号分隔，如 1,2,3）" value={assignForm.assigneeUserIds || ''} onChange={(e) => setAssignForm((p) => ({ ...p, assigneeUserIds: e.target.value }))} />
+            <UnifiedOrgPicker
+              mode="user"
+              multiple
+              placeholder="搜索并选择接单成员…"
+              value={(assignForm.assigneeUserIds || '')
+                .replace(/[\[\]]/g, '')
+                .split(/[,，\s]+/)
+                .map((s) => Number(s.trim()))
+                .filter((n) => Number.isFinite(n) && n > 0)}
+              onChange={(val) => {
+                const ids = Array.isArray(val) ? val : val ? [val] : [];
+                setAssignForm((p) => ({ ...p, assigneeUserIds: ids.join(',') }));
+              }}
+            />
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setAssignOpen(false)}>取消</Button>

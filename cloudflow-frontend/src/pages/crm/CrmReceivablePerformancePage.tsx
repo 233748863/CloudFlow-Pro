@@ -1,22 +1,40 @@
 import * as React from 'react';
+import { useRouteTab } from '@/hooks/useRouteTab';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { IconAlertTriangle, IconCash, IconCircleCheck, IconPlus, IconReceipt, IconRefresh, IconTargetArrow, IconTrendingUp } from '@tabler/icons-react';
 import {
   addCrmReceiptRecord,
+  bindCrmReceivableInvoice,
+  confirmCrmCommissions,
   createCrmReceivable,
   createCrmSalesTarget,
+  getCrmCommissionOptions,
   listCrmCommissions,
   listCrmReceiptRecords,
   listCrmReceivables,
+  listCrmRefundReceipts,
   listCrmRenewals,
   listCrmSalesTargets,
+  postCrmCommissionsToHr,
+  submitCrmRefundApproval,
+  writeoffCrmReceivable,
   type CrmCommissionRecordVO,
   type CrmReceiptRecordVO,
   type CrmReceivableVO,
   type CrmRenewalVO,
   type CrmSalesTargetVO,
 } from '@/services/crm/receivables';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
+import { getErrorMessage } from '@/utils/errorMessage';
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
+import { BusinessEntityPicker } from '@/components/patterns/entity-picker/BusinessEntityPicker';
 import {
   COMMON_STATUS_LABELS,
   CRM_CALC_BASIS_LABELS,
@@ -58,9 +76,13 @@ function recTone(status?: string): BadgeTone {
   return 'warning';
 }
 
-export function CrmReceivablePerformancePage() {
+export function CrmReceivablePerformancePage({
+  defaultTab = 'receivables',
+}: {
+  defaultTab?: 'receivables' | 'renewals' | 'targets' | 'commissions';
+} = {}) {
   const queryClient = useQueryClient();
-  const [tab, setTab] = React.useState<'receivables' | 'renewals' | 'targets' | 'commissions'>('receivables');
+  const [tab, setTab] = useRouteTab<'receivables' | 'renewals' | 'targets' | 'commissions'>(defaultTab, ['receivables', 'renewals', 'targets', 'commissions']);
   const [showBreakdown, setShowBreakdown] = React.useState(false);
   const [recPage, setRecPage] = React.useState(1);
 
@@ -69,6 +91,13 @@ export function CrmReceivablePerformancePage() {
 
   const [activeRec, setActiveRec] = React.useState<CrmReceivableVO | null>(null);
   const [receiptForm, setReceiptForm] = React.useState({ receiptAmount: '', paymentMethod: 'BANK_TRANSFER', voucherNo: '', remark: '' });
+  const [bindInvoiceId, setBindInvoiceId] = React.useState<number | undefined>(undefined);
+  const [writeoffForm, setWriteoffForm] = React.useState({ amount: '', remark: '' });
+  const [refundOpen, setRefundOpen] = React.useState(false);
+  const [refundForm, setRefundForm] = React.useState({ receiptEventId: '', refundAmount: '', reason: '' });
+
+  const [postCommissionTarget, setPostCommissionTarget] = React.useState<CrmCommissionRecordVO | null>(null);
+  const [postForm, setPostForm] = React.useState({ payrollPeriodId: '', salaryComponentId: '' });
 
   const [targetOpen, setTargetOpen] = React.useState(false);
   const [targetForm, setTargetForm] = React.useState({ targetName: '', periodValue: '2026-Q1', targetAmount: '' });
@@ -101,6 +130,18 @@ export function CrmReceivablePerformancePage() {
     queryKey: ['crm', 'commissions'],
     queryFn: () => listCrmCommissions({ pageNum: 1, pageSize: 50 }),
     enabled: tab === 'commissions',
+  });
+
+  const commissionOptionsQuery = useQuery({
+    queryKey: ['crm', 'commission-options'],
+    queryFn: getCrmCommissionOptions,
+    enabled: Boolean(postCommissionTarget),
+  });
+
+  const refundSourcesQuery = useQuery({
+    queryKey: ['crm', 'refund-sources', activeRec?.receivableId],
+    queryFn: () => listCrmRefundReceipts(activeRec!.receivableId),
+    enabled: Boolean(activeRec) && refundOpen,
   });
 
   const createRecMutation = useMutation({
@@ -138,6 +179,73 @@ export function CrmReceivablePerformancePage() {
       setTargetForm({ targetName: '', periodValue: '2026-Q1', targetAmount: '' });
       void queryClient.invalidateQueries({ queryKey: ['crm', 'sales-targets'] });
     },
+  });
+
+  const bindInvoiceMutation = useMutation({
+    mutationFn: ({ receivableId, invoiceId }: { receivableId: number; invoiceId: number }) =>
+      bindCrmReceivableInvoice(receivableId, invoiceId),
+    onSuccess: () => {
+      toast({ message: '已绑定 OA 发票并同步开票状态', state: 'success' });
+      setBindInvoiceId(undefined);
+      void queryClient.invalidateQueries({ queryKey: ['crm', 'receivables'] });
+    },
+    onError: (err) => toast({ message: getErrorMessage(err, '绑定发票失败'), state: 'error' }),
+  });
+
+  const writeoffMutation = useMutation({
+    mutationFn: ({ receivableId, amount, remark, version }: { receivableId: number; amount: number; remark?: string; version?: number }) =>
+      writeoffCrmReceivable(receivableId, { amount, remark, version }),
+    onSuccess: () => {
+      toast({ message: '回款核销成功', state: 'success' });
+      setWriteoffForm({ amount: '', remark: '' });
+      void queryClient.invalidateQueries({ queryKey: ['crm', 'receivables'] });
+      void queryClient.invalidateQueries({ queryKey: ['crm', 'receipt-records', activeRec?.receivableId] });
+    },
+    onError: (err) => toast({ message: getErrorMessage(err, '核销失败'), state: 'error' }),
+  });
+
+  const refundMutation = useMutation({
+    mutationFn: () =>
+      submitCrmRefundApproval({
+        receivableId: activeRec!.receivableId,
+        receiptEventId: Number(refundForm.receiptEventId),
+        version: refundSourcesQuery.data?.version ?? activeRec?.version,
+        refundAmount: Number(refundForm.refundAmount),
+        reason: refundForm.reason.trim(),
+      }),
+    onSuccess: () => {
+      toast({ message: '退款双级审批已提交，请在审批中心跟踪进度', state: 'success' });
+      setRefundOpen(false);
+      setRefundForm({ receiptEventId: '', refundAmount: '', reason: '' });
+      void queryClient.invalidateQueries({ queryKey: ['crm', 'receivables'] });
+    },
+    onError: (err) => toast({ message: getErrorMessage(err, '发起退款审批失败'), state: 'error' }),
+  });
+
+  const confirmCommissionMutation = useMutation({
+    mutationFn: (allocationId: number) =>
+      confirmCrmCommissions({ allocationIds: [allocationId], approvalBasis: 'CRM工作台确认' }),
+    onSuccess: () => {
+      toast({ message: '提成核算已确认', state: 'success' });
+      void queryClient.invalidateQueries({ queryKey: ['crm', 'commissions'] });
+    },
+    onError: (err) => toast({ message: getErrorMessage(err, '确认提成失败'), state: 'error' }),
+  });
+
+  const postCommissionMutation = useMutation({
+    mutationFn: () =>
+      postCrmCommissionsToHr({
+        allocationIds: [postCommissionTarget!.allocationId ?? postCommissionTarget!.recordId ?? 0],
+        payrollPeriodId: Number(postForm.payrollPeriodId),
+        salaryComponentId: Number(postForm.salaryComponentId),
+      }),
+    onSuccess: () => {
+      toast({ message: '提成已成功推送至 HR 薪酬核算期', state: 'success' });
+      setPostCommissionTarget(null);
+      setPostForm({ payrollPeriodId: '', salaryComponentId: '' });
+      void queryClient.invalidateQueries({ queryKey: ['crm', 'commissions'] });
+    },
+    onError: (err) => toast({ message: getErrorMessage(err, '推送 HR 薪资失败'), state: 'error' }),
   });
 
   const receivableColumns: CrmTableColumn<CrmReceivableVO>[] = [
@@ -245,11 +353,73 @@ export function CrmReceivablePerformancePage() {
   ];
 
   const commissionColumns: CrmTableColumn<CrmCommissionRecordVO>[] = [
-    { key: 'owner', title: '归属人', width: 140, render: (r) => r.ownerName || '—' },
-    { key: 'receivable', title: '回款编号', width: 160, render: (r) => r.receivableNo || '—' },
-    { key: 'base', title: '计提基数', width: 130, align: 'right', render: (r) => fmtMoney(r.baseAmount) },
-    { key: 'commission', title: '提成金额', width: 130, align: 'right', render: (r) => <span className="font-semibold text-primary">{fmtMoney(r.commissionAmount)}</span> },
-    { key: 'status', title: '核算状态', width: 110, render: (r) => <Badge tone="info">{labelOf(r.status, COMMON_STATUS_LABELS)}</Badge> },
+    { key: 'owner', title: '归属人 / 部门', width: 150, render: (r) => (
+      <div>
+        <div className="font-medium">{r.salesUserName || r.ownerName || '—'}</div>
+        <div className="text-[11px] text-muted-foreground">{r.deptName || r.roleType || ''}</div>
+      </div>
+    ) },
+    { key: 'receivable', title: '关联单据 / 客户', width: 210, render: (r) => (
+      <div>
+        <div className="truncate font-medium">{r.businessName || r.receivableNo || `#${r.bizId ?? r.allocationId ?? r.recordId}`}</div>
+        <div className="truncate text-[11px] text-muted-foreground">{r.customerName || r.eventType || '—'}</div>
+      </div>
+    ) },
+    { key: 'base', title: '分摊基数', width: 120, align: 'right', render: (r) => fmtMoney(r.allocatedAmount ?? r.baseAmount) },
+    { key: 'commission', title: '提成金额', width: 120, align: 'right', render: (r) => <span className="font-semibold text-primary">{fmtMoney(r.commissionAmount)}</span> },
+    { key: 'status', title: '核算 / 发薪状态', width: 145, render: (r) => {
+      const st = (r.commissionStatus || r.status || 'PENDING').toUpperCase();
+      const tone: BadgeTone =
+        st === 'POSTED' || st === 'SETTLED'
+          ? 'success'
+          : st === 'CONFIRMED'
+            ? 'info'
+            : st === 'NOT_APPLICABLE'
+              ? 'neutral'
+              : 'warning';
+      return (
+        <div className="flex flex-col items-start gap-0.5">
+          <Badge tone={tone}>
+            {labelOf(st, COMMON_STATUS_LABELS)}
+          </Badge>
+          {r.payrollPeriodName ? <span className="text-[10px] text-muted-foreground">{r.payrollPeriodName}</span> : null}
+        </div>
+      );
+    } },
+    {
+      key: 'actions',
+      title: '提成流转',
+      width: 190,
+      pinned: 'right',
+      render: (r) => {
+        const id = r.allocationId ?? r.recordId ?? 0;
+        const st = (r.commissionStatus || r.status || '').toUpperCase();
+        if (st === 'NOT_APPLICABLE') {
+          return <Badge tone="neutral">无需核算</Badge>;
+        }
+        return (
+          <div className="flex items-center gap-1.5">
+            {st !== 'CONFIRMED' && st !== 'POSTED' && id > 0 ? (
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={confirmCommissionMutation.isPending}
+                onClick={() => confirmCommissionMutation.mutate(id)}
+              >
+                确认提成
+              </Button>
+            ) : null}
+            {st !== 'POSTED' && id > 0 ? (
+              <Button size="xs" onClick={() => setPostCommissionTarget(r)}>
+                推送 HR 薪资
+              </Button>
+            ) : (
+              <Badge tone="success">已入薪资</Badge>
+            )}
+          </div>
+        );
+      },
+    },
   ];
 
   const recItems = receivablesQuery.data?.items ?? [];
@@ -407,7 +577,7 @@ export function CrmReceivablePerformancePage() {
         ) : null}
 
         {tab === 'commissions' ? (
-          <CrmTable columns={commissionColumns} data={commissionsQuery.data?.items ?? []} rowKey={(r) => r.recordId} loading={commissionsQuery.isLoading} />
+          <CrmTable columns={commissionColumns} data={commissionsQuery.data?.items ?? []} rowKey={(r) => r.allocationId ?? r.recordId ?? 0} loading={commissionsQuery.isLoading} />
         ) : null}
       </div>
 
@@ -420,7 +590,12 @@ export function CrmReceivablePerformancePage() {
           </DialogHeader>
           <div className="space-y-3">
             <Input placeholder="回款计划名称 *" value={recForm.receivableName} onChange={(e) => setRecForm((p) => ({ ...p, receivableName: e.target.value }))} />
-            <Input type="number" placeholder="客户 ID *" value={recForm.customerId} onChange={(e) => setRecForm((p) => ({ ...p, customerId: e.target.value }))} />
+            <BusinessEntityPicker
+              entityType="customer"
+              placeholder="选择关联客户 *"
+              value={recForm.customerId ? Number(recForm.customerId) : undefined}
+              onChange={(id) => setRecForm((p) => ({ ...p, customerId: id ? String(id) : '' }))}
+            />
             <Input type="number" placeholder="计划金额 *" value={recForm.plannedAmount} onChange={(e) => setRecForm((p) => ({ ...p, plannedAmount: e.target.value }))} />
             <Input type="date" value={recForm.dueDate} onChange={(e) => setRecForm((p) => ({ ...p, dueDate: e.target.value }))} />
           </div>
@@ -518,9 +693,199 @@ export function CrmReceivablePerformancePage() {
               rowKey={(r) => r.receiptRecordId}
               loading={receiptsQuery.isLoading}
             />
+
+            {activeRec ? (
+              <div className="space-y-3 border-t border-border pt-4 text-xs">
+                <div className="rounded-[8px] border border-border bg-card p-3 space-y-2">
+                  <div className="font-medium text-foreground">绑定 OA 发票</div>
+                  <div className="flex items-center gap-2">
+                    <BusinessEntityPicker
+                      entityType="invoice"
+                      placeholder="搜索并选择 OA 发票…"
+                      value={bindInvoiceId}
+                      onChange={(id) => setBindInvoiceId(id)}
+                    />
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={!bindInvoiceId || bindInvoiceMutation.isPending}
+                      onClick={() =>
+                        bindInvoiceId &&
+                        bindInvoiceMutation.mutate({ receivableId: activeRec.receivableId, invoiceId: bindInvoiceId })
+                      }
+                    >
+                      绑定发票
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="rounded-[8px] border border-border bg-card p-3 space-y-2">
+                  <div className="font-medium text-foreground">回款核销</div>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                    <Input
+                      type="number"
+                      placeholder="核销金额 *"
+                      value={writeoffForm.amount}
+                      onChange={(e) => setWriteoffForm((p) => ({ ...p, amount: e.target.value }))}
+                    />
+                    <Input
+                      placeholder="核销说明（可选）"
+                      value={writeoffForm.remark}
+                      onChange={(e) => setWriteoffForm((p) => ({ ...p, remark: e.target.value }))}
+                    />
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={!writeoffForm.amount || writeoffMutation.isPending}
+                      onClick={() =>
+                        writeoffMutation.mutate({
+                          receivableId: activeRec.receivableId,
+                          amount: Number(writeoffForm.amount),
+                          remark: writeoffForm.remark || undefined,
+                          version: activeRec.version,
+                        })
+                      }
+                    >
+                      执行核销
+                    </Button>
+                  </div>
+                </div>
+
+                {Number(activeRec.receivedAmount || 0) > 0 ? (
+                  <div className="flex justify-end">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="text-destructive border-destructive/40"
+                      onClick={() => {
+                        setRefundForm({ receiptEventId: '', refundAmount: '', reason: '' });
+                        setRefundOpen(true);
+                      }}
+                    >
+                      发起退款双级审批
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
           </div>
         </SheetContent>
       </Sheet>
+
+      {/* 退款双级审批弹窗 */}
+      <Dialog open={refundOpen} onOpenChange={setRefundOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>发起客户退款审批</DialogTitle>
+            <DialogDescription>选择已入账实收流水并填写退款金额与原因，提交后自动走双级财务审批。</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 text-xs">
+            <div className="space-y-1">
+              <label className="font-medium text-foreground">来源实收流水 *</label>
+              <Select
+                value={refundForm.receiptEventId}
+                onValueChange={(v) => {
+                  if (v) setRefundForm((p) => ({ ...p, receiptEventId: v }));
+                }}
+              >
+                <SelectTrigger><SelectValue placeholder="选择实收流水" /></SelectTrigger>
+                <SelectContent>
+                  {(refundSourcesQuery.data?.items ?? refundSourcesQuery.data?.receipts ?? []).map((src) => {
+                    const eid = src.receiptEventId ?? src.eventId ?? 0;
+                    return (
+                      <SelectItem key={eid} value={String(eid)}>
+                        {src.receiptNo || `流水 #${eid}`} · 可退 {fmtMoney(src.refundableAmount ?? src.receiptAmount)}
+                      </SelectItem>
+                    );
+                  })}
+                </SelectContent>
+              </Select>
+            </div>
+            <Input
+              type="number"
+              placeholder="退款金额（元）*"
+              value={refundForm.refundAmount}
+              onChange={(e) => setRefundForm((p) => ({ ...p, refundAmount: e.target.value }))}
+            />
+            <Textarea
+              rows={3}
+              placeholder="退款原因 *"
+              value={refundForm.reason}
+              onChange={(e) => setRefundForm((p) => ({ ...p, reason: e.target.value }))}
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRefundOpen(false)}>取消</Button>
+            <Button
+              disabled={
+                !refundForm.receiptEventId ||
+                !refundForm.refundAmount ||
+                !refundForm.reason.trim() ||
+                refundMutation.isPending
+              }
+              onClick={() => refundMutation.mutate()}
+            >
+              提交退款审批
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 推送提成至 HR 薪资弹窗 */}
+      <Dialog open={Boolean(postCommissionTarget)} onOpenChange={(open) => !open && setPostCommissionTarget(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>推送销售提成至 HR 薪酬周期</DialogTitle>
+            <DialogDescription>
+              归属人：{postCommissionTarget?.salesUserName || postCommissionTarget?.ownerName} · 提成金额{' '}
+              {fmtMoney(postCommissionTarget?.commissionAmount)}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 text-xs">
+            <div className="space-y-1">
+              <label className="font-medium text-foreground">目标 HR 薪酬周期 *</label>
+              <Select
+                value={postForm.payrollPeriodId}
+                onValueChange={(v) => {
+                  if (v) setPostForm((p) => ({ ...p, payrollPeriodId: v }));
+                }}
+              >
+                <SelectTrigger><SelectValue placeholder="选择发薪周期" /></SelectTrigger>
+                <SelectContent>
+                  {(commissionOptionsQuery.data?.periods ?? []).map((p) => (
+                    <SelectItem key={p.id} value={String(p.id)}>{p.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <label className="font-medium text-foreground">对应薪资项 *</label>
+              <Select
+                value={postForm.salaryComponentId}
+                onValueChange={(v) => {
+                  if (v) setPostForm((p) => ({ ...p, salaryComponentId: v }));
+                }}
+              >
+                <SelectTrigger><SelectValue placeholder="选择提成薪资项" /></SelectTrigger>
+                <SelectContent>
+                  {(commissionOptionsQuery.data?.components ?? []).map((c) => (
+                    <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPostCommissionTarget(null)}>取消</Button>
+            <Button
+              disabled={!postForm.payrollPeriodId || !postForm.salaryComponentId || postCommissionMutation.isPending}
+              onClick={() => postCommissionMutation.mutate()}
+            >
+              确认推送至 HR
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

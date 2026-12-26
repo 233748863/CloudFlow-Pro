@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useRouteTab } from '@/hooks/useRouteTab';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   IconBan,
@@ -139,10 +140,10 @@ interface AwardFormState {
   reason: string;
 }
 
-export default function ProcurementRfqPage() {
+export default function ProcurementRfqPage({ defaultTab = 'purchase' }: { defaultTab?: string } = {}) {
   const queryClient = useQueryClient();
 
-  const [activeTab, setActiveTab] = React.useState('purchase');
+  const [activeTab, setActiveTab] = useRouteTab(defaultTab, ['purchase', 'rfq']);
 
   // Purchase state
   const [purchaseKeyword, setPurchaseKeyword] = React.useState('');

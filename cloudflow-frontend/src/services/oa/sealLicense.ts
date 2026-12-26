@@ -1,15 +1,20 @@
-import request from '@/services/api/request';
+import request from '@/services/http';
 import { normalizePage } from './common';
 
 export interface OaSealVO {
   sealId: number;
+  sealCode?: string;
   sealNo?: string;
   sealName: string;
   sealType?: string;
+  keeperId?: number;
+  keeperName?: string;
   custodianId?: number;
   custodianName?: string;
+  location?: string;
   storageLocation?: string;
   status?: string;
+  expireDate?: string;
   expiryDate?: string;
   remark?: string;
   version?: number;
@@ -38,13 +43,18 @@ export interface OaSealApplicationVO {
 
 export interface OaLicenseVO {
   licenseId: number;
+  licenseCode?: string;
   licenseNo?: string;
   licenseName: string;
   licenseType?: string;
+  keeperId?: number;
+  keeperName?: string;
   custodianId?: number;
   custodianName?: string;
+  location?: string;
   storageLocation?: string;
   status?: string;
+  expireDate?: string;
   expiryDate?: string;
   remark?: string;
   version?: number;
@@ -78,12 +88,51 @@ export interface BorrowSummaryVO {
   items?: Array<Record<string, unknown>>;
 }
 
+function normalizeSeal(raw: OaSealVO): OaSealVO {
+  return {
+    ...raw,
+    sealNo: raw.sealNo || raw.sealCode,
+    custodianId: raw.custodianId ?? raw.keeperId,
+    custodianName: raw.custodianName || raw.keeperName,
+    storageLocation: raw.storageLocation || raw.location,
+    expiryDate: raw.expiryDate || raw.expireDate,
+  };
+}
+
+function normalizeLicense(raw: OaLicenseVO): OaLicenseVO {
+  return {
+    ...raw,
+    licenseNo: raw.licenseNo || raw.licenseCode,
+    custodianId: raw.custodianId ?? raw.keeperId,
+    custodianName: raw.custodianName || raw.keeperName,
+    storageLocation: raw.storageLocation || raw.location,
+    expiryDate: raw.expiryDate || raw.expireDate,
+  };
+}
+
 export const oaSealLicenseApi = {
-  listSeals: async (params?: Record<string, unknown>) =>
-    normalizePage<OaSealVO>(await request.get('/oa/seal/list', { params })),
-  listAvailableSeals: () => request.get<OaSealVO[]>('/oa/seal/available'),
-  createSeal: (data: Partial<OaSealVO>) => request.post('/oa/seal', data),
-  updateSeal: (data: Partial<OaSealVO>) => request.put('/oa/seal', data),
+  listSeals: async (params?: Record<string, unknown>) => {
+    const page = normalizePage<OaSealVO>(await request.get('/oa/seal/list', { params }));
+    return { ...page, items: page.items.map(normalizeSeal) };
+  },
+  listAvailableSeals: async () => {
+    const list = await request.get<OaSealVO[]>('/oa/seal/available');
+    return Array.isArray(list) ? list.map(normalizeSeal) : [];
+  },
+  createSeal: (data: Partial<OaSealVO>) =>
+    request.post('/oa/seal', {
+      ...data,
+      keeperName: data.keeperName ?? data.custodianName,
+      location: data.location ?? data.storageLocation,
+      expireDate: data.expireDate ?? data.expiryDate,
+    }),
+  updateSeal: (data: Partial<OaSealVO>) =>
+    request.put('/oa/seal', {
+      ...data,
+      keeperName: data.keeperName ?? data.custodianName,
+      location: data.location ?? data.storageLocation,
+      expireDate: data.expireDate ?? data.expiryDate,
+    }),
   deleteSeals: (ids: number[]) => request.delete(`/oa/seal/${ids.join(',')}`),
   remindSealExpiry: (id: number, remark?: string) =>
     request.post(`/oa/seal/${id}/expiry-remind`, { remark }),
@@ -102,11 +151,28 @@ export const oaSealLicenseApi = {
   remindSealBorrow: (id: number, remark?: string) =>
     request.post(`/oa/seal/application/${id}/remind`, { remark }),
 
-  listLicenses: async (params?: Record<string, unknown>) =>
-    normalizePage<OaLicenseVO>(await request.get('/oa/license/list', { params })),
-  listAvailableLicenses: () => request.get<OaLicenseVO[]>('/oa/license/available'),
-  createLicense: (data: Partial<OaLicenseVO>) => request.post('/oa/license', data),
-  updateLicense: (data: Partial<OaLicenseVO>) => request.put('/oa/license', data),
+  listLicenses: async (params?: Record<string, unknown>) => {
+    const page = normalizePage<OaLicenseVO>(await request.get('/oa/license/list', { params }));
+    return { ...page, items: page.items.map(normalizeLicense) };
+  },
+  listAvailableLicenses: async () => {
+    const list = await request.get<OaLicenseVO[]>('/oa/license/available');
+    return Array.isArray(list) ? list.map(normalizeLicense) : [];
+  },
+  createLicense: (data: Partial<OaLicenseVO>) =>
+    request.post('/oa/license', {
+      ...data,
+      keeperName: data.keeperName ?? data.custodianName,
+      location: data.location ?? data.storageLocation,
+      expireDate: data.expireDate ?? data.expiryDate,
+    }),
+  updateLicense: (data: Partial<OaLicenseVO>) =>
+    request.put('/oa/license', {
+      ...data,
+      keeperName: data.keeperName ?? data.custodianName,
+      location: data.location ?? data.storageLocation,
+      expireDate: data.expireDate ?? data.expiryDate,
+    }),
   deleteLicenses: (ids: number[]) => request.delete(`/oa/license/${ids.join(',')}`),
   remindLicenseExpiry: (id: number, remark?: string) =>
     request.post(`/oa/license/${id}/expiry-remind`, { remark }),

@@ -1,4 +1,4 @@
-import request from '@/services/api/request';
+import request from '@/services/http';
 import { normalizePage } from './common';
 
 export interface VisitorVO {
@@ -6,10 +6,15 @@ export interface VisitorVO {
   visitorName: string;
   visitorPhone?: string;
   visitorCompany?: string;
+  idCard?: string;
   idCardNo?: string;
+  hostId?: number;
   hostUserId?: number;
+  hostName?: string;
   hostUserName?: string;
+  hostDept?: string;
   hostDeptName?: string;
+  visitReason?: string;
   visitPurpose?: string;
   expectedArriveTime?: string;
   expectedLeaveTime?: string;
@@ -19,6 +24,13 @@ export interface VisitorVO {
   status?: string;
   instanceId?: string;
   remark?: string;
+  canViewPlaintext?: boolean;
+}
+
+export interface VisitorSensitiveVO {
+  visitorId: number;
+  visitorPhone?: string;
+  idCard?: string;
 }
 
 export interface DutyScheduleVO {
@@ -41,6 +53,7 @@ export const oaVisitorApi = {
   list: async (params?: Record<string, unknown>) =>
     normalizePage<VisitorVO>(await request.get('/oa/visitor/list', { params })),
   getInfo: (id: number) => request.get<VisitorVO>(`/oa/visitor/${id}`),
+  getSensitive: (id: number) => request.get<VisitorSensitiveVO>(`/oa/visitor/${id}/sensitive`),
   create: (data: Partial<VisitorVO>) => request.post('/oa/visitor', data),
   update: (data: Partial<VisitorVO>) => request.put('/oa/visitor', data),
   remove: (ids: number[]) => request.delete(`/oa/visitor/${ids.join(',')}`),

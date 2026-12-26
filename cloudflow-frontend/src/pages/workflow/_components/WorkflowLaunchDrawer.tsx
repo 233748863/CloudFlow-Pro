@@ -10,6 +10,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { UnifiedOrgPicker } from '@/components/patterns/org-picker/UnifiedOrgPicker';
 import {
   Sheet,
   SheetContent,
@@ -251,16 +252,15 @@ export function WorkflowLaunchDrawer({
                               })}
                             </div>
                           ) : (
-                            <Input
-                              value={selectedIds.join(',')}
-                              onChange={(e) => {
-                                const nums = e.target.value
-                                  .split(/[,，\s]+/)
-                                  .map((v) => Number(v.trim()))
-                                  .filter((n) => Number.isFinite(n) && n > 0);
+                            <UnifiedOrgPicker
+                              mode="user"
+                              multiple
+                              value={selectedIds}
+                              onChange={(val) => {
+                                const nums = Array.isArray(val) ? val : val ? [val] : [];
                                 setNodeAssignees((prev) => ({ ...prev, [node.nodeKey]: nums }));
                               }}
-                              placeholder="输入审批人用户 ID（多个逗号分隔）"
+                              placeholder="选择本节点审批人"
                             />
                           )}
                         </div>

@@ -1,19 +1,40 @@
-import request from '@/services/api/request';
+import request from '@/services/http';
 import { normalizePage } from './common';
 
 export interface SupplierVO {
   supplierId: number;
   supplierCode?: string;
   supplierName: string;
+  supplierType?: string;
+  categoryId?: number;
   category?: string;
   contactName?: string;
   contactPhone?: string;
   contactEmail?: string;
+  bankAccount?: string;
+  address?: string;
+  levelCode?: string;
   creditLevel?: string;
   status?: string;
   blacklistFlag?: number;
   remark?: string;
   version?: number;
+  canViewPlaintext?: boolean;
+}
+
+export interface SupplierSensitiveVO {
+  supplierId: number;
+  contactPhone?: string;
+  contactEmail?: string;
+  bankAccount?: string;
+  address?: string;
+}
+
+export interface SupplierCategoryVO {
+  categoryId: number;
+  parentId?: number;
+  categoryCode?: string;
+  categoryName: string;
 }
 
 export interface SupplierDrawerVO {
@@ -61,12 +82,41 @@ export interface RfqVO {
   createTime?: string;
 }
 
+function normalizeSupplier(raw: SupplierVO): SupplierVO {
+  return {
+    ...raw,
+    category: raw.category || raw.supplierType,
+    creditLevel: raw.creditLevel || raw.levelCode,
+  };
+}
+
 export const oaProcurementApi = {
-  listSuppliers: async (params?: Record<string, unknown>) =>
-    normalizePage<SupplierVO>(await request.get('/oa/supplier/list', { params })),
-  getSupplierDrawer: (id: number) => request.get<SupplierDrawerVO>(`/oa/supplier/${id}/drawer`),
-  createSupplier: (data: Partial<SupplierVO>) => request.post('/oa/supplier', data),
-  updateSupplier: (data: Partial<SupplierVO>) => request.put('/oa/supplier', data),
+  listSupplierCategories: () => request.get<SupplierCategoryVO[]>('/oa/supplier/categories'),
+  listSuppliers: async (params?: Record<string, unknown>) => {
+    const page = normalizePage<SupplierVO>(await request.get('/oa/supplier/list', { params }));
+    return { ...page, items: page.items.map(normalizeSupplier) };
+  },
+  getSupplierDrawer: async (id: number): Promise<SupplierDrawerVO> => {
+    const raw = await request.get<SupplierDrawerVO>(`/oa/supplier/${id}/drawer`);
+    return {
+      ...raw,
+      supplier: raw.supplier ? normalizeSupplier(raw.supplier) : raw.supplier,
+    };
+  },
+  getSupplierSensitive: (id: number) =>
+    request.get<SupplierSensitiveVO>(`/oa/supplier/${id}/sensitive`),
+  createSupplier: (data: Partial<SupplierVO>) =>
+    request.post('/oa/supplier', {
+      ...data,
+      supplierType: data.supplierType ?? data.category,
+      levelCode: data.levelCode ?? data.creditLevel,
+    }),
+  updateSupplier: (data: Partial<SupplierVO>) =>
+    request.put('/oa/supplier', {
+      ...data,
+      supplierType: data.supplierType ?? data.category,
+      levelCode: data.levelCode ?? data.creditLevel,
+    }),
   deleteSuppliers: (ids: number[]) => request.delete(`/oa/supplier/${ids.join(',')}`),
   createSupplierDecision: (id: number, data: Record<string, unknown>) =>
     request.post(`/oa/supplier/${id}/decisions`, data),

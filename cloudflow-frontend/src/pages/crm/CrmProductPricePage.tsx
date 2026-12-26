@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useRouteTab } from '@/hooks/useRouteTab';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   IconBook,
@@ -66,9 +67,13 @@ function fmtMoney(v?: number | null): string {
   return `¥${Number(v ?? 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-export function CrmProductPricePage() {
+export function CrmProductPricePage({
+  defaultTab = 'products',
+}: {
+  defaultTab?: 'products' | 'price-books';
+} = {}) {
   const queryClient = useQueryClient();
-  const [tab, setTab] = React.useState<'products' | 'price-books'>('products');
+  const [tab, setTab] = useRouteTab<'products' | 'price-books'>(defaultTab, ['products', 'price-books']);
   const [viewMode, setViewMode] = React.useState<'GALLERY' | 'TABLE'>('TABLE');
   const [showBreakdown, setShowBreakdown] = React.useState(false);
   const [productPage, setProductPage] = React.useState(1);

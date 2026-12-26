@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { getRouters, type MenuItem } from '@/services/api/menu';
+import { getRouters, type MenuItem } from '@/services/system/menu';
 import { useAuth } from '@/context/AuthContext';
 import { getBackendMenuQueryKey } from '@/lib/queryClient';
 import { getCurrentUserSnapshot } from '@/utils/authStorage';

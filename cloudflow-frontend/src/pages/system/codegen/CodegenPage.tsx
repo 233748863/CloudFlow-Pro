@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { toast } from '@/components/ui/toast';
+import { copyToClipboard } from '@/utils/clipboard';
 import { cn } from '@/lib/utils';
 import {
   deleteCodegenTables,
@@ -208,8 +209,12 @@ export default function CodegenPage() {
               size="xs"
               variant="outline"
               onClick={async () => {
-                await navigator.clipboard.writeText(activeFile.content);
-                toast.success('已复制当前文件源码');
+                const ok = await copyToClipboard(activeFile.content);
+                if (ok) {
+                  toast.success('已复制当前文件源码');
+                } else {
+                  toast.error('复制源码失败');
+                }
               }}
             >
               <IconCopy className="size-3.5" />

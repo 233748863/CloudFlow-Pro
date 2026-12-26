@@ -1,6 +1,7 @@
 import React from 'react';
 import { IconCheck, IconChevronDown, IconCopy } from '@tabler/icons-react';
 import { toast } from '@/components/ui/toast';
+import { copyToClipboard } from '@/utils/clipboard';
 import { ResultPage } from '../ResultPage';
 
 export const Result401: React.FC<{
@@ -63,10 +64,14 @@ export const Result500: React.FC<Result500Props> = ({
                 ]
                   .filter(Boolean)
                   .join('\n');
-                void navigator.clipboard.writeText(full).then(() => {
-                  setCopied(true);
-                  toast({ message: '诊断信息已复制', state: 'success' });
-                  window.setTimeout(() => setCopied(false), 1800);
+                void copyToClipboard(full).then((ok) => {
+                  if (ok) {
+                    setCopied(true);
+                    toast({ message: '诊断信息已复制', state: 'success' });
+                    window.setTimeout(() => setCopied(false), 1800);
+                  } else {
+                    toast({ message: '复制诊断信息失败', state: 'error' });
+                  }
                 });
               }}
               className="inline-flex cursor-pointer items-center gap-1 rounded-[7px] border border-border bg-card px-2 py-1 text-[11px] font-medium text-foreground shadow-2xs transition-colors hover:bg-muted"

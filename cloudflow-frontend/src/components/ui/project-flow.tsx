@@ -59,7 +59,7 @@ export function ProjectFlow({
     <div
       key={replayKey}
       data-slot="project-flow"
-      className={cn('ui-pflow px-5 py-4', className)}
+      className={cn('ui-pflow shrink-0 px-5 py-4', className)}
     >
       <div className="mb-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-[12px] text-[var(--aui-muted)]">
@@ -146,7 +146,7 @@ export function ProjectFlow({
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--aui-subtle)]">
               <div
                 className="h-full rounded-full bg-[var(--aui-ink)] transition-all duration-500"
-                style={{ width: `${Math.min(100, Math.max(4, progressPercent))}%` }}
+                style={{ width: `${progressPercent <= 0 ? 0 : Math.min(100, Math.max(4, progressPercent))}%` }}
               />
             </div>
           </div>

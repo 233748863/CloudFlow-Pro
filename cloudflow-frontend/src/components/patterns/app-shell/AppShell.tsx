@@ -30,7 +30,7 @@ import { ACCENT_THEME_OPTIONS, useTheme } from '@/context/ThemeContext';
 import { useBackendMenus } from '@/hooks/useBackendMenus';
 import { useWebSocket } from '@/hooks/useWebSocket';
 import { convertApiMenusToMenuTree, flattenMenuItems, buildMenuRouteKey, type MenuTreeItem } from '@/utils/menuSearch';
-import { getTenantSwitchOptions } from '@/services/api/auth';
+import { getTenantSwitchOptions } from '@/services/auth/session';
 import { getWorkplaceOverview } from '@/services/oa/workplace';
 import { getInboxSummary } from '@/services/system/message';
 import { Sidebar, SidebarInset, SidebarProvider, useSidebar } from '@/components/ui/sidebar';
@@ -229,7 +229,8 @@ function AppShellInner() {
         const [, instanceId, tid] = taskId.split(':');
         navigate(`/workflow/tasks?instanceId=${encodeURIComponent(instanceId)}&taskId=${encodeURIComponent(tid)}`);
       } else if (taskId.startsWith('risk:')) {
-        navigate('/crm/customers');
+        const riskId = taskId.slice('risk:'.length);
+        navigate(riskId ? `/admin/risk-alerts?alertId=${encodeURIComponent(riskId)}` : '/admin/risk-alerts');
       } else if (taskId.startsWith('sched:')) {
         navigate('/schedule');
       } else {

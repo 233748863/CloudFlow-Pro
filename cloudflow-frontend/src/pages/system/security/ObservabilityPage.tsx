@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useRouteTab } from '@/hooks/useRouteTab';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { IconCheck, IconRefresh, IconSearch, IconTrash } from '@tabler/icons-react';
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
@@ -25,9 +26,9 @@ import {
 } from '@/services/system/security';
 import { getErrorMessage } from '@/utils/errorMessage';
 
-export default function ObservabilityPage() {
+export default function ObservabilityPage({ defaultTab = 'errors' }: { defaultTab?: string } = {}) {
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = React.useState('errors');
+  const [activeTab, setActiveTab] = useRouteTab(defaultTab, ['errors', 'slow', 'trace', 'cache']);
   const [pageNum, setPageNum] = React.useState(1);
   const [pageSize, setPageSize] = React.useState(20);
   const [traceIdInput, setTraceIdInput] = React.useState('');

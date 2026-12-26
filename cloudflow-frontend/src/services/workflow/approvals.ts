@@ -1,4 +1,4 @@
-import request from '@/services/api/request';
+import request from '@/services/http';
 
 export type ApprovalTabKey = 'TODO' | 'DONE' | 'INITIATED' | 'CC' | 'DRAFTS';
 

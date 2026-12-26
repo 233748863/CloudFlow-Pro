@@ -1,4 +1,4 @@
-import request from '@/services/api/request';
+import request from '@/services/http';
 import type { PageResult } from './leads';
 
 export interface CrmOpportunityVO {
@@ -114,16 +114,72 @@ export function winCrmOpportunity(opportunityId: number, payload: { competitorId
   return request.post<boolean>(`/crm/opportunity/${opportunityId}/win`, payload);
 }
 
-export async function listCrmOpportunityItems(opportunityId: number): Promise<CrmOpportunityItemVO[]> {
-  const res = await request.get<CrmOpportunityItemVO[] | { items?: CrmOpportunityItemVO[] }>(
+export interface CrmOpportunityItemsViewVO {
+  opportunityId: number;
+  version?: number;
+  items: CrmOpportunityItemVO[];
+  subtotal?: number;
+  taxAmount?: number;
+  totalAmount?: number;
+  expectedAmount?: number;
+  weightedAmount?: number;
+}
+
+export interface CrmOpportunityItemSaveRow {
+  productId?: number;
+  productNo?: string;
+  productName: string;
+  spec?: string;
+  unit?: string;
+  quantity: number;
+  unitPrice: number;
+  discountRate?: number;
+  taxRate?: number;
+  remark?: string;
+}
+
+export interface CrmDealTeamViewVO {
+  bizType: string;
+  bizId: number;
+  businessVersion?: number;
+  teamVersion?: number;
+  members: CrmDealMemberVO[];
+}
+
+export async function getCrmOpportunityItemsView(opportunityId: number): Promise<CrmOpportunityItemsViewVO> {
+  const res = await request.get<CrmOpportunityItemsViewVO | CrmOpportunityItemVO[]>(
     `/crm/opportunity/${opportunityId}/items`,
     { silent: true },
   );
-  return Array.isArray(res) ? res : (res?.items ?? []);
+  if (Array.isArray(res)) {
+    return { opportunityId, items: res };
+  }
+  return {
+    opportunityId: res?.opportunityId ?? opportunityId,
+    version: res?.version,
+    items: Array.isArray(res?.items) ? res.items : [],
+    subtotal: res?.subtotal,
+    taxAmount: res?.taxAmount,
+    totalAmount: res?.totalAmount,
+    expectedAmount: res?.expectedAmount,
+    weightedAmount: res?.weightedAmount,
+  };
 }
 
-export function saveCrmOpportunityItems(opportunityId: number, items: Partial<CrmOpportunityItemVO>[]): Promise<boolean> {
-  return request.put<boolean>(`/crm/opportunity/${opportunityId}/items`, { items });
+export async function listCrmOpportunityItems(opportunityId: number): Promise<CrmOpportunityItemVO[]> {
+  const view = await getCrmOpportunityItemsView(opportunityId);
+  return view.items;
+}
+
+export function saveCrmOpportunityItems(
+  opportunityId: number,
+  items: CrmOpportunityItemSaveRow[],
+  version?: number,
+): Promise<CrmOpportunityItemsViewVO> {
+  return request.put<CrmOpportunityItemsViewVO>(`/crm/opportunity/${opportunityId}/items`, {
+    version,
+    items,
+  });
 }
 
 export async function listCrmSalesStages(): Promise<CrmSalesStageVO[]> {
@@ -139,13 +195,17 @@ export function saveCrmSalesStage(payload: Partial<CrmSalesStageVO>): Promise<bo
     : request.post<boolean>('/crm/sales-stage', payload);
 }
 
-export async function listCrmDealTeam(
+export async function getCrmDealTeamView(
   bizType: 'OPPORTUNITY' | 'QUOTE' | 'RECEIVABLE',
   bizId: number,
-): Promise<CrmDealMemberVO[]> {
+): Promise<CrmDealTeamViewVO> {
   const res = await request.get<
     | CrmDealMemberVO[]
     | {
+        bizType?: string;
+        bizId?: number;
+        businessVersion?: number;
+        teamVersion?: number;
         members?: Array<
           Partial<CrmDealMemberVO> & {
             salesUserId?: number;
@@ -157,13 +217,40 @@ export async function listCrmDealTeam(
       }
   >(`/crm/deal-team/${bizType}/${bizId}`, { silent: true });
   const rawList = Array.isArray(res) ? res : (res?.members ?? []);
-  return rawList.map((m) => ({
-    memberId: m.memberId,
-    userId: m.userId ?? m.salesUserId ?? 0,
-    userName: m.userName ?? m.salesUserName,
-    deptName: m.deptName,
-    memberRole: m.memberRole ?? m.roleType ?? 'MEMBER',
-    splitRatio: Number(m.splitRatio ?? m.allocatedPercentage ?? 0),
-    remark: m.remark,
-  }));
+  return {
+    bizType,
+    bizId,
+    businessVersion: Array.isArray(res) ? undefined : res?.businessVersion,
+    teamVersion: Array.isArray(res) ? undefined : res?.teamVersion,
+    members: rawList.map((m) => ({
+      memberId: m.memberId,
+      userId: m.userId ?? m.salesUserId ?? 0,
+      userName: m.userName ?? m.salesUserName,
+      deptName: m.deptName,
+      memberRole: m.memberRole ?? m.roleType ?? 'MEMBER',
+      splitRatio: Number(m.splitRatio ?? m.allocatedPercentage ?? 0),
+      remark: m.remark,
+    })),
+  };
+}
+
+export async function listCrmDealTeam(
+  bizType: 'OPPORTUNITY' | 'QUOTE' | 'RECEIVABLE',
+  bizId: number,
+): Promise<CrmDealMemberVO[]> {
+  const view = await getCrmDealTeamView(bizType, bizId);
+  return view.members;
+}
+
+export function saveCrmDealTeam(
+  bizType: 'OPPORTUNITY' | 'QUOTE' | 'RECEIVABLE',
+  bizId: number,
+  payload: {
+    teamVersion?: number;
+    businessVersion?: number;
+    members: Array<{ salesUserId: number; roleType: string; allocatedPercentage: number }>;
+    remark?: string;
+  },
+): Promise<CrmDealTeamViewVO> {
+  return request.put<CrmDealTeamViewVO>(`/crm/deal-team/${bizType}/${bizId}`, payload);
 }

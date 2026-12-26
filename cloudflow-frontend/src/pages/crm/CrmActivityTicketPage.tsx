@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useRouteTab } from '@/hooks/useRouteTab';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   IconCalendarEvent,
@@ -24,10 +25,12 @@ import {
   listCrmServiceTickets,
   listCrmSlaPolicies,
   resolveCrmServiceTicket,
+  updateCrmServiceTicket,
   type CrmServiceTicketVO,
   type CrmSlaPolicyVO,
 } from '@/services/crm/tickets';
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
+import { BusinessEntityPicker } from '@/components/patterns/entity-picker/BusinessEntityPicker';
 import {
   COMMON_STATUS_LABELS,
   CRM_ACTIVITY_TYPE_LABELS,
@@ -71,9 +74,13 @@ function ticketTone(status?: string): BadgeTone {
   return 'info';
 }
 
-export function CrmActivityTicketPage() {
+export function CrmActivityTicketPage({
+  defaultTab = 'activities',
+}: {
+  defaultTab?: 'activities' | 'emails' | 'tickets' | 'sla';
+} = {}) {
   const queryClient = useQueryClient();
-  const [tab, setTab] = React.useState<'activities' | 'emails' | 'tickets' | 'sla'>('activities');
+  const [tab, setTab] = useRouteTab<'activities' | 'emails' | 'tickets' | 'sla'>(defaultTab, ['activities', 'emails', 'tickets', 'sla']);
   const [ticketViewMode, setTicketViewMode] = React.useState<'board' | 'table'>('board');
   const [showActAssist, setShowActAssist] = React.useState(false);
   const [actPage, setActPage] = React.useState(1);
@@ -87,12 +94,30 @@ export function CrmActivityTicketPage() {
   const [emailOpen, setEmailOpen] = React.useState(false);
   const [emailForm, setEmailForm] = React.useState({ to: '', cc: '', subject: '', bodyHtml: '' });
 
-  // Ticket create & resolve
+  // Ticket create / edit & resolve
   const [ticketOpen, setTicketOpen] = React.useState(false);
+  const [editingTicket, setEditingTicket] = React.useState<CrmServiceTicketVO | null>(null);
   const [ticketForm, setTicketForm] = React.useState({ ticketTitle: '', customerId: '', severity: 'P3', description: '' });
   const [resolveTarget, setResolveTarget] = React.useState<CrmServiceTicketVO | null>(null);
   const [solutionText, setSolutionText] = React.useState('');
   const [publishToPortal, setPublishToPortal] = React.useState(true);
+
+  const openCreateTicket = () => {
+    setEditingTicket(null);
+    setTicketForm({ ticketTitle: '', customerId: '', severity: 'P3', description: '' });
+    setTicketOpen(true);
+  };
+
+  const openEditTicket = (tk: CrmServiceTicketVO) => {
+    setEditingTicket(tk);
+    setTicketForm({
+      ticketTitle: tk.ticketTitle ?? '',
+      customerId: tk.customerId ? String(tk.customerId) : '',
+      severity: tk.severity ?? 'P3',
+      description: tk.description ?? '',
+    });
+    setTicketOpen(true);
+  };
 
   const activitiesQuery = useQuery({
     queryKey: ['crm', 'activities', actPage],
@@ -236,6 +261,22 @@ export function CrmActivityTicketPage() {
     },
   ];
 
+function formatAddressList(raw?: string | null): string {
+  if (!raw || !raw.trim()) return '—';
+  const trimmed = raw.trim();
+  if (trimmed.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (Array.isArray(parsed)) {
+        return parsed.map((v) => String(v).trim()).filter(Boolean).join('、') || '—';
+      }
+    } catch {
+      // 回退原文
+    }
+  }
+  return trimmed;
+}
+
   const emailColumns: CrmTableColumn<CrmEmailRecordVO>[] = [
     { key: 'subject', title: '邮件主题', width: 240, render: (r) => <span className="font-medium">{r.subject}</span> },
     {
@@ -244,8 +285,8 @@ export function CrmActivityTicketPage() {
       width: 220,
       render: (r) => (
         <div className="text-xs">
-          <div>{r.toAddress}</div>
-          {r.ccAddress && <div className="text-muted-foreground">抄送：{r.ccAddress}</div>}
+          <div>{formatAddressList(r.toAddress)}</div>
+          {r.ccAddress && <div className="text-muted-foreground">抄送：{formatAddressList(r.ccAddress)}</div>}
         </div>
       ),
     },
@@ -301,9 +342,9 @@ export function CrmActivityTicketPage() {
 
   const slaColumns: CrmTableColumn<CrmSlaPolicyVO>[] = [
     { key: 'name', title: '服务时限策略', width: 200, render: (r) => <span className="font-medium">{r.policyName}</span> },
-    { key: 'severity', title: '适用级别', width: 110, render: (r) => <Badge tone="warning">{labelOf(r.severity, CRM_SEVERITY_LABELS)}</Badge> },
-    { key: 'first', title: '首次响应时限', width: 130, render: (r) => `${r.firstResponseMinutes} 分钟` },
-    { key: 'res', title: '解决时限', width: 130, render: (r) => `${r.resolutionMinutes} 分钟` },
+    { key: 'severity', title: '适用级别', width: 110, render: (r) => <Badge tone={r.severity === 'P1' ? 'danger' : r.severity === 'P2' ? 'warning' : 'neutral'}>{labelOf(r.severity, CRM_SEVERITY_LABELS)}</Badge> },
+    { key: 'first', title: '首次响应时限', width: 130, render: (r) => r.firstResponseMinutes != null ? `${r.firstResponseMinutes} 分钟` : '—' },
+    { key: 'res', title: '解决时限', width: 130, render: (r) => r.resolutionMinutes != null ? `${r.resolutionMinutes} 分钟` : '—' },
   ];
 
   const actItems = activitiesQuery.data?.items ?? [];
@@ -380,6 +421,7 @@ export function CrmActivityTicketPage() {
         id: String(a.activityId),
         label: `${a.subject}${a.customerName ? `（${a.customerName}）` : ''}`,
         done: a.status === 'COMPLETED',
+        disabled: a.status === 'COMPLETED',
         meta: labelOf(a.activityType, CRM_ACTIVITY_TYPE_LABELS),
       })),
     [actItems],
@@ -427,7 +469,7 @@ export function CrmActivityTicketPage() {
               </Button>
             )}
             {tab === 'tickets' && (
-              <Button size="default" onClick={() => setTicketOpen(true)}>
+              <Button size="default" onClick={openCreateTicket}>
                 <IconPlus className="size-3.5" stroke={2} />
                 <span>新建工单</span>
               </Button>
@@ -538,11 +580,18 @@ export function CrmActivityTicketPage() {
                     toast({ message: '请在工单详情中完成分派或结单操作', state: 'info' });
                   }
                 }}
-                onCardAction={(card) => {
+                onCardAction={(card, action) => {
                   const tk = card.payload as CrmServiceTicketVO | undefined;
-                  if (tk && tk.status !== 'RESOLVED' && tk.status !== 'CLOSED') {
+                  if (!tk) return;
+                  if (action === 'edit') {
+                    openEditTicket(tk);
+                    return;
+                  }
+                  if (tk.status !== 'RESOLVED' && tk.status !== 'CLOSED') {
                     setResolveTarget(tk);
                     setSolutionText('');
+                  } else {
+                    toast({ message: '该工单已解决或已关闭，如需调整请点击编辑', state: 'info' });
                   }
                 }}
               />
@@ -584,11 +633,15 @@ export function CrmActivityTicketPage() {
                     <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
                       <div className="rounded-[8px] bg-[#F5F5F5] p-2 dark:bg-[#222226]">
                         <div className="text-[10.5px] text-muted-foreground">首次响应</div>
-                        <div className="mt-0.5 text-sm font-semibold text-foreground tabular-nums">{s.firstResponseMinutes} 分钟</div>
+                        <div className="mt-0.5 text-sm font-semibold text-foreground tabular-nums">
+                          {s.firstResponseMinutes != null ? `${s.firstResponseMinutes} 分钟` : '—'}
+                        </div>
                       </div>
                       <div className="rounded-[8px] bg-[#F5F5F5] p-2 dark:bg-[#222226]">
                         <div className="text-[10.5px] text-muted-foreground">解决时限</div>
-                        <div className="mt-0.5 text-sm font-semibold text-foreground tabular-nums">{s.resolutionMinutes} 分钟</div>
+                        <div className="mt-0.5 text-sm font-semibold text-foreground tabular-nums">
+                          {s.resolutionMinutes != null ? `${s.resolutionMinutes} 分钟` : '—'}
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -615,7 +668,12 @@ export function CrmActivityTicketPage() {
                 <SelectItem value="TASK">内部跟进任务</SelectItem>
               </SelectContent>
             </Select>
-            <Input type="number" placeholder="关联客户 ID（可选）" value={actForm.customerId} onChange={(e) => setActForm((p) => ({ ...p, customerId: e.target.value }))} />
+            <BusinessEntityPicker
+              entityType="customer"
+              placeholder="选择关联客户（可选）"
+              value={actForm.customerId ? Number(actForm.customerId) : undefined}
+              onChange={(id) => setActForm((p) => ({ ...p, customerId: id ? String(id) : '' }))}
+            />
             <Textarea rows={3} placeholder="活动说明" value={actForm.description} onChange={(e) => setActForm((p) => ({ ...p, description: e.target.value }))} />
           </div>
           <DialogFooter>
@@ -659,13 +717,26 @@ export function CrmActivityTicketPage() {
         </DialogContent>
       </Dialog>
 
-      {/* 新建工单 */}
-      <Dialog open={ticketOpen} onOpenChange={setTicketOpen}>
+      {/* 新建 / 编辑工单 */}
+      <Dialog
+        open={ticketOpen}
+        onOpenChange={(open) => {
+          setTicketOpen(open);
+          if (!open) setEditingTicket(null);
+        }}
+      >
         <DialogContent>
-          <DialogHeader><DialogTitle>新建服务工单</DialogTitle></DialogHeader>
+          <DialogHeader>
+            <DialogTitle>{editingTicket ? `编辑服务工单 · ${editingTicket.ticketNo || `#${editingTicket.ticketId}`}` : '新建服务工单'}</DialogTitle>
+          </DialogHeader>
           <div className="space-y-3">
             <Input placeholder="工单标题 *" value={ticketForm.ticketTitle} onChange={(e) => setTicketForm((p) => ({ ...p, ticketTitle: e.target.value }))} />
-            <Input type="number" placeholder="客户 ID *" value={ticketForm.customerId} onChange={(e) => setTicketForm((p) => ({ ...p, customerId: e.target.value }))} />
+            <BusinessEntityPicker
+              entityType="customer"
+              placeholder="选择关联客户 *"
+              value={ticketForm.customerId ? Number(ticketForm.customerId) : undefined}
+              onChange={(id) => setTicketForm((p) => ({ ...p, customerId: id ? String(id) : '' }))}
+            />
             <Select value={ticketForm.severity} onValueChange={(v) => { if (v) setTicketForm((p) => ({ ...p, severity: v })); }}>
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -680,17 +751,36 @@ export function CrmActivityTicketPage() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setTicketOpen(false)}>取消</Button>
             <Button
-              disabled={!ticketForm.ticketTitle.trim() || !ticketForm.customerId}
-              onClick={() =>
+              disabled={!ticketForm.ticketTitle.trim() || !ticketForm.customerId || createTicketMutation.isPending}
+              onClick={async () => {
+                if (editingTicket) {
+                  try {
+                    await updateCrmServiceTicket({
+                      ticketId: editingTicket.ticketId,
+                      ticketTitle: ticketForm.ticketTitle.trim(),
+                      customerId: Number(ticketForm.customerId),
+                      severity: ticketForm.severity,
+                      description: ticketForm.description || undefined,
+                      version: editingTicket.version,
+                    });
+                    toast({ message: '服务工单已更新', state: 'success' });
+                    setTicketOpen(false);
+                    setEditingTicket(null);
+                    void queryClient.invalidateQueries({ queryKey: ['crm', 'tickets'] });
+                  } catch (err) {
+                    toast({ message: err instanceof Error ? err.message : '更新工单失败', state: 'error' });
+                  }
+                  return;
+                }
                 createTicketMutation.mutate({
                   ticketTitle: ticketForm.ticketTitle.trim(),
                   customerId: Number(ticketForm.customerId),
                   severity: ticketForm.severity,
                   description: ticketForm.description || undefined,
-                })
-              }
+                });
+              }}
             >
-              提交工单
+              {editingTicket ? '保存修改' : '提交工单'}
             </Button>
           </DialogFooter>
         </DialogContent>

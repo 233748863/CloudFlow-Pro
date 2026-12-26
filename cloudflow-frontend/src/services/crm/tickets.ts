@@ -1,4 +1,4 @@
-import request from '@/services/api/request';
+import request from '@/services/http';
 import type { PageResult } from './leads';
 
 export interface CrmServiceTicketVO {
@@ -26,12 +26,21 @@ export interface CrmServiceTicketVO {
 
 export interface CrmSlaPolicyVO {
   policyId: number;
+  policyCode?: string;
   policyName: string;
-  severity: string;
-  firstResponseMinutes: number;
-  resolutionMinutes: number;
+  severity?: string;
+  firstResponseMinutes?: number;
+  resolutionMinutes?: number;
   warningThresholdPercent?: number;
-  enabledFlag: number;
+  enabledFlag?: number;
+  status?: string;
+  priorities?: Array<{
+    priorityId?: number;
+    priorityCode: string;
+    priorityName?: string;
+    firstResponseMinutes?: number;
+    resolutionMinutes?: number;
+  }>;
 }
 
 export function listCrmServiceTickets(params?: {
@@ -47,6 +56,10 @@ export function listCrmServiceTickets(params?: {
 
 export function createCrmServiceTicket(payload: Partial<CrmServiceTicketVO>): Promise<boolean> {
   return request.post<boolean>('/crm/service-ticket', payload);
+}
+
+export function updateCrmServiceTicket(payload: Partial<CrmServiceTicketVO>): Promise<boolean> {
+  return request.put<boolean>('/crm/service-ticket', payload);
 }
 
 export function assignCrmServiceTicket(ticketId: number, payload: { ownerId: number; version?: number }): Promise<boolean> {

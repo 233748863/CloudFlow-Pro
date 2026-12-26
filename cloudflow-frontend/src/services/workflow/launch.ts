@@ -1,4 +1,4 @@
-import request from '@/services/api/request';
+import request from '@/services/http';
 import type { FieldPermissionItem, FormSchemaFieldNode } from './approvals';
 import type { ProcessCategoryItem } from './definitions';
 

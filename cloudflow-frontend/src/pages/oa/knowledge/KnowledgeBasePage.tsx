@@ -20,6 +20,7 @@ import {
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
 import { DetailDrawer } from '@/components/patterns/detail-drawer/DetailDrawer';
+import { UnifiedOrgPicker } from '@/components/patterns/org-picker/UnifiedOrgPicker';
 import { Badge, type BadgeTone } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -1240,7 +1241,13 @@ export default function KnowledgeBasePage() {
               <label className="text-xs font-medium text-muted-foreground">可见范围</label>
               <Select
                 value={docForm.scopeType}
-                onValueChange={(v) => setDocForm((prev) => ({ ...prev, scopeType: String(v ?? 'ALL') }))}
+                onValueChange={(v) =>
+                  setDocForm((prev) => ({
+                    ...prev,
+                    scopeType: String(v ?? 'ALL'),
+                    scopeValue: '',
+                  }))
+                }
               >
                 <SelectTrigger>
                   <SelectValue placeholder="可见范围" />
@@ -1256,11 +1263,38 @@ export default function KnowledgeBasePage() {
 
             {docForm.scopeType !== 'ALL' ? (
               <div className="col-span-2 space-y-1">
-                <label className="text-xs font-medium text-muted-foreground">范围目标值（ID列表，逗号分隔）</label>
-                <Input
-                  value={docForm.scopeValue}
-                  onChange={(e) => setDocForm((prev) => ({ ...prev, scopeValue: e.target.value }))}
-                  placeholder="例如：101,102"
+                <label className="text-xs font-medium text-muted-foreground">
+                  {docForm.scopeType === 'DEPT'
+                    ? '选择可见部门'
+                    : docForm.scopeType === 'ROLE'
+                      ? '选择可见角色'
+                      : '选择可见人员'}
+                </label>
+                <UnifiedOrgPicker
+                  mode={
+                    docForm.scopeType === 'DEPT'
+                      ? 'dept'
+                      : docForm.scopeType === 'ROLE'
+                        ? 'role'
+                        : 'user'
+                  }
+                  multiple
+                  placeholder={
+                    docForm.scopeType === 'DEPT'
+                      ? '搜索并选择可见部门…'
+                      : docForm.scopeType === 'ROLE'
+                        ? '搜索并选择可见角色…'
+                        : '搜索并选择可见人员…'
+                  }
+                  value={docForm.scopeValue
+                    .replace(/[\[\]]/g, '')
+                    .split(/[,，\s]+/)
+                    .map((s) => Number(s.trim()))
+                    .filter((n) => Number.isFinite(n) && n > 0)}
+                  onChange={(val) => {
+                    const ids = Array.isArray(val) ? val : val ? [val] : [];
+                    setDocForm((prev) => ({ ...prev, scopeValue: ids.join(',') }));
+                  }}
                 />
               </div>
             ) : null}

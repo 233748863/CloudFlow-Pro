@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { toast } from '@/components/ui/toast';
+import { copyToClipboard } from '@/utils/clipboard';
 import {
   createOAuthClient,
   disableOAuthClient,
@@ -220,8 +221,12 @@ export default function OauthClientPage() {
               variant="outline"
               onClick={async () => {
                 if (oneTimeSecret) {
-                  await navigator.clipboard.writeText(oneTimeSecret.clientSecret);
-                  toast.success('已复制 Client Secret');
+                  const ok = await copyToClipboard(oneTimeSecret.clientSecret);
+                  if (ok) {
+                    toast.success('已复制 Client Secret');
+                  } else {
+                    toast.error('复制密钥失败');
+                  }
                 }
               }}
             >

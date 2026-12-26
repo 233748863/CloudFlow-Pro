@@ -44,18 +44,33 @@ const CATEGORY_MAP: Record<string, { label: string; tone: 'info' | 'warning' | '
   SYSTEM: { label: '系统通知', tone: 'neutral' },
 };
 
-export default function MessageInboxPage() {
+export default function MessageInboxPage({
+  defaultCategory = 'ALL',
+  defaultOpenSubscribe = false,
+}: {
+  defaultCategory?: string;
+  defaultOpenSubscribe?: boolean;
+} = {}) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [pageNum, setPageNum] = React.useState(1);
   const [pageSize, setPageSize] = React.useState(20);
-  const [category, setCategory] = React.useState('ALL');
+  const [category, setCategory] = React.useState(defaultCategory);
   const [readFilter, setReadFilter] = React.useState('ALL');
   const [viewMode, setViewMode] = React.useState<'inbox' | 'table'>('inbox');
   const [keyword, setKeyword] = React.useState('');
   const [selected, setSelected] = React.useState<MyMessageVO | null>(null);
-  const [prefOpen, setPrefOpen] = React.useState(false);
+  const [prefOpen, setPrefOpen] = React.useState(defaultOpenSubscribe);
   const [prefsDraft, setPrefsDraft] = React.useState<MessageSubscribeVO[]>([]);
+
+  React.useEffect(() => {
+    setCategory(defaultCategory);
+    setPageNum(1);
+  }, [defaultCategory]);
+
+  React.useEffect(() => {
+    setPrefOpen(defaultOpenSubscribe);
+  }, [defaultOpenSubscribe]);
 
   const summaryQuery = useQuery({
     queryKey: ['inbox', 'summary'],

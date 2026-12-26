@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useRouteTab } from '@/hooks/useRouteTab';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { IconLogout, IconPlus, IconRefresh, IconTrash } from '@tabler/icons-react';
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
@@ -7,6 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { UnifiedOrgPicker } from '@/components/patterns/org-picker/UnifiedOrgPicker';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -34,9 +36,9 @@ import {
 import { getErrorMessage } from '@/utils/errorMessage';
 import { IP_ACL_RULE_LABELS, labelOf } from '@/lib/enum-labels';
 
-export default function AccessControlPage() {
+export default function AccessControlPage({ defaultTab = 'online' }: { defaultTab?: string } = {}) {
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = React.useState('online');
+  const [activeTab, setActiveTab] = useRouteTab(defaultTab, ['online', 'ip', 'ratelimit', 'blacklist']);
   const [pageNum, setPageNum] = React.useState(1);
   const [pageSize, setPageSize] = React.useState(20);
   const [keyword, setKeyword] = React.useState('');
@@ -474,8 +476,15 @@ export default function AccessControlPage() {
           <DialogHeader><DialogTitle>添加封禁用户</DialogTitle></DialogHeader>
           <div className="space-y-3 py-2">
             <div className="space-y-1">
-              <label className="text-xs font-medium text-muted-foreground">用户 ID</label>
-              <Input value={banForm.userId} onChange={(e) => setBanForm((p) => ({ ...p, userId: e.target.value }))} />
+              <label className="text-xs font-medium text-muted-foreground">封禁账号 *</label>
+              <UnifiedOrgPicker
+                mode="user"
+                value={banForm.userId ? Number(banForm.userId) : undefined}
+                onChange={(val) =>
+                  setBanForm((p) => ({ ...p, userId: typeof val === 'number' ? String(val) : '' }))
+                }
+                placeholder="搜索并选择要封禁的用户"
+              />
             </div>
             <div className="space-y-1">
               <label className="text-xs font-medium text-muted-foreground">封禁原因</label>

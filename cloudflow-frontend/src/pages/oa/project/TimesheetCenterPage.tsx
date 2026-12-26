@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useRouteTab } from '@/hooks/useRouteTab';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   IconBan,
@@ -87,8 +88,9 @@ function getCurrentMondayISO(): string {
   return formatDateISO(monday);
 }
 
-function getWeekDates(weekStartDate: string): string[] {
-  const parts = weekStartDate.split('-').map(Number);
+function getWeekDates(weekStartDate?: string | null): string[] {
+  const safeStart = typeof weekStartDate === 'string' && weekStartDate.trim() ? weekStartDate.trim() : getCurrentMondayISO();
+  const parts = safeStart.split('-').map(Number);
   const base =
     parts.length === 3 && parts.every((n) => Number.isFinite(n))
       ? new Date(parts[0], parts[1] - 1, parts[2])
@@ -173,10 +175,10 @@ const EMPTY_CATALOG_FORM: CatalogFormState = {
   status: 'ACTIVE',
 };
 
-export default function TimesheetCenterPage() {
+export default function TimesheetCenterPage({ defaultTab = 'timesheet' }: { defaultTab?: string } = {}) {
   const queryClient = useQueryClient();
 
-  const [activeTab, setActiveTab] = React.useState('timesheet');
+  const [activeTab, setActiveTab] = useRouteTab(defaultTab, ['timesheet', 'catalog']);
 
   // Timesheet list state
   const [statusFilter, setStatusFilter] = React.useState('');
@@ -436,16 +438,20 @@ export default function TimesheetCenterPage() {
     {
       key: 'week',
       title: '工时周期',
-      render: (row) => (
-        <div className="min-w-0">
-          <div className="font-medium tabular-nums text-foreground">
-            {row.weekStartDate} ~ {row.weekEndDate || getWeekDates(row.weekStartDate)[6]}
+      render: (row) => {
+        const start = row.weekStartDate || row.startDate || '';
+        const end = row.weekEndDate || row.endDate || (start ? getWeekDates(start)[6] : '-');
+        return (
+          <div className="min-w-0">
+            <div className="font-medium tabular-nums text-foreground">
+              {start || '-'} ~ {end}
+            </div>
+            <div className="text-[11px] text-muted-foreground">
+              填报人：{row.userName || row.employeeName || '-'} · 单号 {row.timesheetNo || `#${row.timesheetId}`}
+            </div>
           </div>
-          <div className="text-[11px] text-muted-foreground">
-            填报人：{row.userName || '-'} · 单号 #{row.timesheetId}
-          </div>
-        </div>
-      ),
+        );
+      },
     },
     {
       key: 'totalHours',

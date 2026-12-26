@@ -84,7 +84,9 @@ const SUBJECT_CATEGORY_OPTIONS = [
 
 const ADJUST_TYPE_OPTIONS = [
   { value: 'INCREASE', label: '预算追加' },
+  { value: 'ADD', label: '预算追加' },
   { value: 'DECREASE', label: '预算核减' },
+  { value: 'REDUCE', label: '预算核减' },
   { value: 'TRANSFER', label: '预算调剂' },
 ] as const;
 
@@ -97,6 +99,7 @@ const BUDGET_STATUS_FALLBACK: Record<string, StatusMeta> = {
   INACTIVE: { label: '停用', tone: 'neutral' },
   RESERVE: { label: '预占', tone: 'warning' },
   DEDUCT: { label: '扣减', tone: 'danger' },
+  WRITEOFF: { label: '核销扣减', tone: 'danger' },
   RELEASE: { label: '释放', tone: 'success' },
   ADJUST: { label: '调整', tone: 'info' },
 };

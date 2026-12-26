@@ -1,15 +1,29 @@
 import React, { useMemo, useState } from 'react';
+import { useRouteTab } from '@/hooks/useRouteTab';
+import { useAuth } from '@/context/AuthContext';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { IconCalculator, IconCash, IconPlus, IconRefresh, IconSend } from '@tabler/icons-react';
+import {
+  IconCalculator,
+  IconCash,
+  IconCheck,
+  IconPlus,
+  IconRefresh,
+  IconSend,
+  IconShoppingCart,
+  IconTruck,
+} from '@tabler/icons-react';
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
 import { DetailDrawer } from '@/components/patterns/detail-drawer/DetailDrawer';
+import { UnifiedOrgPicker } from '@/components/patterns/org-picker/UnifiedOrgPicker';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Textarea } from '@/components/ui/textarea';
 import { toast } from '@/components/ui/toast';
 import { hrPayrollApi } from '@/services/hr/payroll';
 import type {
@@ -21,19 +35,52 @@ import type {
   HrPayrollBatchVO,
 } from '@/services/hr/types';
 import { getErrorMessage } from '@/utils/errorMessage';
-import { formatDateText, formatMoney, statusMeta } from './_components/hrFormat';
+import { formatMoney, statusMeta } from './_components/hrFormat';
 
-export default function HrPayrollAdvancePage() {
+export default function HrPayrollAdvancePage({ defaultTab = 'batches' }: { defaultTab?: string } = {}) {
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState('batches');
+  const { hasPermission } = useAuth();
+  const canManagePayroll = hasPermission(['hr:compensation:list', 'hr:payroll:list', 'hr:compensation:manage']);
+  const allowedTabs = useMemo(
+    () =>
+      canManagePayroll
+        ? (['batches', 'simulator', 'advances', 'benefits', 'mall'] as const)
+        : (['advances', 'benefits', 'mall'] as const),
+    [canManagePayroll],
+  );
+  const [activeTab, setActiveTab] = useRouteTab(defaultTab, allowedTabs);
   const [selectedBatchId, setSelectedBatchId] = useState<number | null>(null);
   const [simForm, setSimForm] = useState({ baseSalary: '20000', specialDeductions: '1500', city: '上海' });
   const [simResult, setSimResult] = useState<HrCompensationSimulateVO | null>(null);
+
   const [batchDialogOpen, setBatchDialogOpen] = useState(false);
-  const [batchForm, setBatchForm] = useState({
-    batchName: '',
-    periodMonth: new Date().toISOString().slice(0, 7),
+  const [batchForm, setBatchForm] = useState({ batchName: '', periodMonth: new Date().toISOString().slice(0, 7) });
+
+  const [advanceOpen, setAdvanceOpen] = useState(false);
+  const [advanceForm, setAdvanceForm] = useState({
+    amount: '',
+    purpose: '',
+    repayMode: 'SALARY_DEDUCT',
+    repayStartMonth: new Date().toISOString().slice(0, 7),
+    repayMonths: '3',
   });
+
+  const [benefitOpen, setBenefitOpen] = useState(false);
+  const [benefitForm, setBenefitForm] = useState({
+    employeeId: undefined as number | undefined,
+    requestType: 'ALLOWANCE',
+    amount: '',
+    reason: '',
+  });
+
+  const [mallItemOpen, setMallItemOpen] = useState(false);
+  const [mallItemForm, setMallItemForm] = useState({ itemName: '', category: 'GIFT', pointPrice: '100', stock: '50' });
+
+  const [orderItem, setOrderItem] = useState<HrMallItemVO | null>(null);
+  const [orderForm, setOrderForm] = useState({ quantity: '1', receiverName: '', receiverPhone: '', receiverAddress: '', remark: '' });
+
+  const [shipOrder, setShipOrder] = useState<HrMallOrderVO | null>(null);
+  const [shipForm, setShipForm] = useState({ expressCompany: '顺丰速运', expressNo: '' });
 
   const batchesQuery = useQuery({
     queryKey: ['hr', 'payroll', 'batches'],
@@ -49,13 +96,13 @@ export default function HrPayrollAdvancePage() {
 
   const advancesQuery = useQuery({
     queryKey: ['hr', 'payroll', 'advances'],
-    queryFn: () => hrPayrollApi.listAdvances({ pageNum: 1, pageSize: 50 }),
+    queryFn: () => (canManagePayroll ? hrPayrollApi.listAdvances({ pageNum: 1, pageSize: 50 }) : hrPayrollApi.listMyAdvances({ pageNum: 1, pageSize: 50 })),
     enabled: activeTab === 'advances',
   });
 
   const benefitsQuery = useQuery({
     queryKey: ['hr', 'payroll', 'benefit-requests'],
-    queryFn: () => hrPayrollApi.listBenefitRequests({ pageNum: 1, pageSize: 50 }),
+    queryFn: () => (canManagePayroll ? hrPayrollApi.listBenefitRequests({ pageNum: 1, pageSize: 50 }) : hrPayrollApi.listMyBenefitRequests({ pageNum: 1, pageSize: 50 })),
     enabled: activeTab === 'benefits',
   });
 
@@ -71,6 +118,8 @@ export default function HrPayrollAdvancePage() {
     enabled: activeTab === 'mall',
   });
 
+  const invalidatePayroll = () => void queryClient.invalidateQueries({ queryKey: ['hr', 'payroll'] });
+
   const createBatchMutation = useMutation({
     mutationFn: () =>
       hrPayrollApi.createBatch({
@@ -80,30 +129,22 @@ export default function HrPayrollAdvancePage() {
     onSuccess: () => {
       toast.success('算薪批次已创建');
       setBatchDialogOpen(false);
-      void queryClient.invalidateQueries({ queryKey: ['hr', 'payroll', 'batches'] });
+      invalidatePayroll();
     },
     onError: (err) => toast.error(getErrorMessage(err, '创建算薪批次失败')),
   });
 
   const batchActionMutation = useMutation({
-    mutationFn: async ({ id, action }: { id: number; action: 'calculate' | 'submit' | 'pay' | 'cancel' }) => {
-      if (action === 'calculate') {
-        await hrPayrollApi.calculateBatch(id);
-        return;
-      }
-      if (action === 'submit') {
-        await hrPayrollApi.submitBatch(id);
-        return;
-      }
-      if (action === 'pay') {
-        await hrPayrollApi.payBatch(id);
-        return;
-      }
-      await hrPayrollApi.cancelBatch(id);
+    mutationFn: async ({ id, action }: { id: number; action: 'calculate' | 'retry' | 'submit' | 'pay' | 'cancel' }) => {
+      if (action === 'calculate') return hrPayrollApi.calculateBatch(id);
+      if (action === 'retry') return hrPayrollApi.retryBatch(id);
+      if (action === 'submit') return hrPayrollApi.submitBatch(id);
+      if (action === 'pay') return hrPayrollApi.payBatch(id);
+      return hrPayrollApi.cancelBatch(id);
     },
     onSuccess: () => {
       toast.success('批次状态已更新');
-      void queryClient.invalidateQueries({ queryKey: ['hr', 'payroll'] });
+      invalidatePayroll();
     },
     onError: (err) => toast.error(getErrorMessage(err, '批次操作失败')),
   });
@@ -122,14 +163,125 @@ export default function HrPayrollAdvancePage() {
     onError: (err) => toast.error(getErrorMessage(err, '薪酬试算失败')),
   });
 
-  const toggleItemShelfMutation = useMutation({
-    mutationFn: ({ id, onShelf }: { id: number; onShelf: boolean }) =>
-      hrPayrollApi.toggleMallItemShelf(id, onShelf),
+  const createAdvanceMutation = useMutation({
+    mutationFn: () =>
+      hrPayrollApi.createAdvance(
+        {
+          amount: Number(advanceForm.amount),
+          purpose: advanceForm.purpose.trim(),
+          repayMode: advanceForm.repayMode,
+          repayStartMonth: advanceForm.repayStartMonth || undefined,
+          repayMonths: advanceForm.repayMode === 'SALARY_DEDUCT' ? Number(advanceForm.repayMonths) || 1 : undefined,
+        },
+        crypto.randomUUID(),
+      ),
     onSuccess: () => {
-      toast.success('商品上架状态已更新');
-      void queryClient.invalidateQueries({ queryKey: ['hr', 'payroll', 'mall-items'] });
+      toast.success('借款申请草稿已创建');
+      setAdvanceOpen(false);
+      setAdvanceForm({ amount: '', purpose: '', repayMode: 'SALARY_DEDUCT', repayStartMonth: new Date().toISOString().slice(0, 7), repayMonths: '3' });
+      invalidatePayroll();
     },
+    onError: (err) => toast.error(getErrorMessage(err, '创建借款申请失败')),
+  });
+
+  const submitAdvanceMutation = useMutation({
+    mutationFn: ({ id, version }: { id: number; version: number }) => hrPayrollApi.submitAdvance(id, version),
+    onSuccess: () => { toast.success('借款申请已提交审批'); invalidatePayroll(); },
+    onError: (err) => toast.error(getErrorMessage(err, '提交借款失败')),
+  });
+
+  const withdrawAdvanceMutation = useMutation({
+    mutationFn: ({ id, version }: { id: number; version: number }) => hrPayrollApi.withdrawAdvance(id, version, '申请人主动撤回'),
+    onSuccess: () => { toast.success('借款申请已撤回'); invalidatePayroll(); },
+    onError: (err) => toast.error(getErrorMessage(err, '撤回借款失败')),
+  });
+
+  const createBenefitMutation = useMutation({
+    mutationFn: () =>
+      hrPayrollApi.createBenefitRequest({
+        employeeId: benefitForm.employeeId,
+        requestType: benefitForm.requestType,
+        amount: Number(benefitForm.amount) || 0,
+        reason: benefitForm.reason.trim(),
+      }),
+    onSuccess: () => {
+      toast.success('福利申请已创建');
+      setBenefitOpen(false);
+      setBenefitForm({ employeeId: undefined, requestType: 'ALLOWANCE', amount: '', reason: '' });
+      invalidatePayroll();
+    },
+    onError: (err) => toast.error(getErrorMessage(err, '创建福利申请失败')),
+  });
+
+  const submitBenefitMutation = useMutation({
+    mutationFn: (id: number) => hrPayrollApi.submitBenefitRequest(id),
+    onSuccess: () => { toast.success('福利申请已提交审批'); invalidatePayroll(); },
+    onError: (err) => toast.error(getErrorMessage(err, '提交福利申请失败')),
+  });
+
+  const createMallItemMutation = useMutation({
+    mutationFn: () =>
+      hrPayrollApi.createMallItem({
+        itemName: mallItemForm.itemName.trim(),
+        category: mallItemForm.category.trim() || 'GIFT',
+        pointPrice: Number(mallItemForm.pointPrice) || 100,
+        stock: Number(mallItemForm.stock) || 10,
+      }),
+    onSuccess: () => {
+      toast.success('积分商品已创建');
+      setMallItemOpen(false);
+      setMallItemForm({ itemName: '', category: 'GIFT', pointPrice: '100', stock: '50' });
+      invalidatePayroll();
+    },
+    onError: (err) => toast.error(getErrorMessage(err, '创建商品失败')),
+  });
+
+  const toggleItemShelfMutation = useMutation({
+    mutationFn: ({ id, onShelf }: { id: number; onShelf: boolean }) => hrPayrollApi.toggleMallItemShelf(id, onShelf),
+    onSuccess: () => { toast.success('商品上架状态已更新'); invalidatePayroll(); },
     onError: (err) => toast.error(getErrorMessage(err, '更新商品状态失败')),
+  });
+
+  const placeOrderMutation = useMutation({
+    mutationFn: () =>
+      hrPayrollApi.placeMallOrder({
+        itemId: orderItem!.id,
+        quantity: Number(orderForm.quantity) || 1,
+        receiverName: orderForm.receiverName.trim(),
+        receiverPhone: orderForm.receiverPhone.trim(),
+        receiverAddress: orderForm.receiverAddress.trim(),
+        remark: orderForm.remark.trim() || undefined,
+      }),
+    onSuccess: () => {
+      toast.success('积分兑换下单成功');
+      setOrderItem(null);
+      setOrderForm({ quantity: '1', receiverName: '', receiverPhone: '', receiverAddress: '', remark: '' });
+      invalidatePayroll();
+    },
+    onError: (err) => toast.error(getErrorMessage(err, '下单失败')),
+  });
+
+  const shipOrderMutation = useMutation({
+    mutationFn: () => hrPayrollApi.shipMallOrder(shipOrder!.id, shipForm.expressCompany.trim(), shipForm.expressNo.trim()),
+    onSuccess: () => {
+      toast.success('订单已发货');
+      setShipOrder(null);
+      setShipForm({ expressCompany: '顺丰速运', expressNo: '' });
+      invalidatePayroll();
+    },
+    onError: (err) => toast.error(getErrorMessage(err, '发货失败')),
+  });
+
+  const completeOrderMutation = useMutation({
+    mutationFn: (id: number) => hrPayrollApi.completeMallOrder(id),
+    onSuccess: () => { toast.success('已确认收货'); invalidatePayroll(); },
+    onError: (err) => toast.error(getErrorMessage(err, '确认收货失败')),
+  });
+
+  const cancelOrderMutation = useMutation({
+    mutationFn: (id: number) => hrPayrollApi.cancelMallOrder(id, '主动取消'),
+    onSuccess: () => { toast.success('订单已取消'); invalidatePayroll(); },
+    onError: (err) => toast.error(getErrorMessage(err, '取消订单失败')),
   });
 
   const batchColumns = useMemo<DataTableColumn<HrPayrollBatchVO>[]>(
@@ -153,22 +305,42 @@ export default function HrPayrollAdvancePage() {
         title="薪酬算薪与借款福利"
         actions={
           <>
-            <Button variant="outline" size="sm" onClick={() => queryClient.invalidateQueries({ queryKey: ['hr', 'payroll'] })}>
+            <Button variant="outline" size="sm" onClick={invalidatePayroll}>
               <IconRefresh className="size-3.5" stroke={1.75} />
               刷新
             </Button>
-            <Button size="sm" onClick={() => setBatchDialogOpen(true)}>
-              <IconPlus className="size-3.5" stroke={1.75} />
-              新建算薪批次
-            </Button>
+            {canManagePayroll && activeTab === 'batches' ? (
+              <Button size="sm" onClick={() => setBatchDialogOpen(true)}>
+                <IconPlus className="size-3.5" stroke={1.75} />
+                新建算薪批次
+              </Button>
+            ) : null}
+            {activeTab === 'advances' ? (
+              <Button size="sm" onClick={() => setAdvanceOpen(true)}>
+                <IconPlus className="size-3.5" stroke={1.75} />
+                申请员工借款
+              </Button>
+            ) : null}
+            {activeTab === 'benefits' ? (
+              <Button size="sm" onClick={() => setBenefitOpen(true)}>
+                <IconPlus className="size-3.5" stroke={1.75} />
+                发起福利申请
+              </Button>
+            ) : null}
+            {canManagePayroll && activeTab === 'mall' ? (
+              <Button size="sm" onClick={() => setMallItemOpen(true)}>
+                <IconPlus className="size-3.5" stroke={1.75} />
+                新增积分商品
+              </Button>
+            ) : null}
           </>
         }
       />
 
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(String(v))} className="min-h-0 flex-1">
         <TabsList>
-          <TabsTrigger value="batches">算薪批次与发薪</TabsTrigger>
-          <TabsTrigger value="simulator">服务端薪酬个税模拟</TabsTrigger>
+          {canManagePayroll ? <TabsTrigger value="batches">算薪批次与发薪</TabsTrigger> : null}
+          {canManagePayroll ? <TabsTrigger value="simulator">服务端薪酬个税模拟</TabsTrigger> : null}
           <TabsTrigger value="advances">员工借款与还款</TabsTrigger>
           <TabsTrigger value="benefits">福利申请</TabsTrigger>
           <TabsTrigger value="mall">积分商城与兑换订单</TabsTrigger>
@@ -232,6 +404,27 @@ export default function HrPayrollAdvancePage() {
               { key: 'amt', title: '借款金额', width: 120, align: 'right', render: (r) => formatMoney(r.amount) },
               { key: 'rem', title: '待还余额', width: 120, align: 'right', render: (r) => formatMoney(r.remainingAmount) },
               { key: 'status', title: '状态', width: 100, render: (r) => <Badge tone={statusMeta(r.status).tone}>{statusMeta(r.status).label}</Badge> },
+              {
+                key: 'ops',
+                title: '操作',
+                width: 150,
+                align: 'right',
+                render: (r) => (
+                  <div className="flex justify-end gap-1">
+                    {['DRAFT', 'APPLYING', 'REJECTED'].includes(r.status) ? (
+                      <Button variant="outline" size="sm" onClick={() => submitAdvanceMutation.mutate({ id: r.advanceId, version: r.version ?? 0 })}>
+                        <IconSend className="size-3" stroke={1.75} />
+                        提审
+                      </Button>
+                    ) : null}
+                    {['SUBMITTED', 'APPROVING', 'APPLYING'].includes(r.status) ? (
+                      <Button variant="ghost" size="sm" onClick={() => withdrawAdvanceMutation.mutate({ id: r.advanceId, version: r.version ?? 0 })}>
+                        撤回
+                      </Button>
+                    ) : null}
+                  </div>
+                ),
+              },
             ]}
             data={advancesQuery.data?.items ?? []}
             rowKey={(r) => r.advanceId}
@@ -247,6 +440,19 @@ export default function HrPayrollAdvancePage() {
               { key: 'type', title: '福利类型', render: (r) => r.benefitType || '—' },
               { key: 'amt', title: '金额', width: 120, align: 'right', render: (r) => formatMoney(r.amount) },
               { key: 'status', title: '状态', width: 100, render: (r) => <Badge tone={statusMeta(r.status).tone}>{statusMeta(r.status).label}</Badge> },
+              {
+                key: 'ops',
+                title: '操作',
+                width: 100,
+                align: 'right',
+                render: (r) =>
+                  r.status === 'DRAFT' || r.status === 'REJECTED' ? (
+                    <Button variant="outline" size="sm" onClick={() => submitBenefitMutation.mutate(r.id)}>
+                      <IconSend className="size-3" stroke={1.75} />
+                      提审
+                    </Button>
+                  ) : null,
+              },
             ]}
             data={benefitsQuery.data?.items ?? []}
             rowKey={(r) => r.id}
@@ -260,22 +466,28 @@ export default function HrPayrollAdvancePage() {
             <DataTablePro<HrMallItemVO>
               columns={[
                 { key: 'name', title: '商品名称', render: (r) => <span className="font-medium">{r.itemName}</span> },
-                { key: 'pts', title: '所需积分', width: 95, align: 'right', render: (r) => r.pointsRequired },
-                { key: 'stock', title: '库存', width: 75, align: 'right', render: (r) => r.stock },
-                { key: 'status', title: '状态', width: 90, render: (r) => <Badge tone={statusMeta(r.status).tone}>{statusMeta(r.status).label}</Badge> },
+                { key: 'pts', title: '所需积分', width: 85, align: 'right', render: (r) => r.pointsRequired },
+                { key: 'stock', title: '库存', width: 65, align: 'right', render: (r) => r.stock },
+                { key: 'status', title: '状态', width: 85, render: (r) => <Badge tone={statusMeta(r.status).tone}>{statusMeta(r.status).label}</Badge> },
                 {
                   key: 'op',
-                  title: '上下架',
-                  width: 90,
+                  title: '操作',
+                  width: 150,
                   align: 'right',
                   render: (r) => (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => toggleItemShelfMutation.mutate({ id: r.id, onShelf: r.status !== 'ON_SHELF' })}
-                    >
-                      {r.status === 'ON_SHELF' ? '下架' : '上架'}
-                    </Button>
+                    <div className="flex justify-end gap-1">
+                      {r.status === 'ON_SHELF' && (r.stock ?? 0) > 0 ? (
+                        <Button variant="outline" size="sm" onClick={() => setOrderItem(r)}>
+                          <IconShoppingCart className="size-3" stroke={1.75} />
+                          兑换
+                        </Button>
+                      ) : null}
+                      {canManagePayroll ? (
+                        <Button variant="ghost" size="sm" onClick={() => toggleItemShelfMutation.mutate({ id: r.id, onShelf: r.status !== 'ON_SHELF' })}>
+                          {r.status === 'ON_SHELF' ? '下架' : '上架'}
+                        </Button>
+                      ) : null}
+                    </div>
                   ),
                 },
               ]}
@@ -289,10 +501,34 @@ export default function HrPayrollAdvancePage() {
             <DataTablePro<HrMallOrderVO>
               columns={[
                 { key: 'no', title: '订单号', render: (r) => r.orderNo || `#${r.id}` },
-                { key: 'emp', title: '兑换人', render: (r) => r.employeeName || '—' },
                 { key: 'item', title: '商品', render: (r) => `${r.itemName || '—'} ×${r.quantity}` },
-                { key: 'pts', title: '积分', width: 80, align: 'right', render: (r) => r.totalPoints },
-                { key: 'status', title: '状态', width: 90, render: (r) => <Badge tone={statusMeta(r.status).tone}>{statusMeta(r.status).label}</Badge> },
+                { key: 'pts', title: '积分', width: 70, align: 'right', render: (r) => r.totalPoints },
+                { key: 'status', title: '状态', width: 85, render: (r) => <Badge tone={statusMeta(r.status).tone}>{statusMeta(r.status).label}</Badge> },
+                {
+                  key: 'ops',
+                  title: '操作',
+                  width: 140,
+                  align: 'right',
+                  render: (r) => (
+                    <div className="flex justify-end gap-1">
+                      {canManagePayroll && ['PAID', 'APPROVED', 'PENDING_SHIP'].includes(r.status) ? (
+                        <Button variant="outline" size="sm" onClick={() => setShipOrder(r)}>
+                          <IconTruck className="size-3" stroke={1.75} />
+                          发货
+                        </Button>
+                      ) : null}
+                      {r.status === 'SHIPPED' ? (
+                        <Button variant="outline" size="sm" onClick={() => completeOrderMutation.mutate(r.id)}>
+                          <IconCheck className="size-3" stroke={1.75} />
+                          签收
+                        </Button>
+                      ) : null}
+                      {['PENDING', 'PAID'].includes(r.status) ? (
+                        <Button variant="ghost" size="sm" onClick={() => cancelOrderMutation.mutate(r.id)}>取消</Button>
+                      ) : null}
+                    </div>
+                  ),
+                },
               ]}
               data={mallOrdersQuery.data?.items ?? []}
               rowKey={(r) => r.id}
@@ -302,6 +538,7 @@ export default function HrPayrollAdvancePage() {
         </TabsContent>
       </Tabs>
 
+      {/* 算薪批次明细抽屉 */}
       <DetailDrawer
         open={selectedBatchId != null}
         onOpenChange={(open) => { if (!open) setSelectedBatchId(null); }}
@@ -315,6 +552,9 @@ export default function HrPayrollAdvancePage() {
                 <IconCalculator className="size-3.5" stroke={1.75} />
                 重算批次
               </Button>
+              <Button variant="outline" size="sm" onClick={() => batchActionMutation.mutate({ id: detail.id, action: 'retry' })}>
+                重试失败项
+              </Button>
               <Button variant="outline" size="sm" onClick={() => batchActionMutation.mutate({ id: detail.id, action: 'submit' })}>
                 <IconSend className="size-3.5" stroke={1.75} />
                 提交审批
@@ -323,6 +563,11 @@ export default function HrPayrollAdvancePage() {
                 <IconCash className="size-3.5" stroke={1.75} />
                 确认发薪
               </Button>
+              {detail.status !== 'PAID' && detail.status !== 'CANCELLED' ? (
+                <Button variant="ghost" size="sm" onClick={() => batchActionMutation.mutate({ id: detail.id, action: 'cancel' })}>
+                  作废
+                </Button>
+              ) : null}
             </>
           ) : null
         }
@@ -349,6 +594,7 @@ export default function HrPayrollAdvancePage() {
         ) : null}
       </DetailDrawer>
 
+      {/* 新建算薪批次 */}
       <Dialog open={batchDialogOpen} onOpenChange={setBatchDialogOpen}>
         <DialogContent>
           <DialogHeader><DialogTitle>新建月度算薪批次</DialogTitle></DialogHeader>
@@ -365,6 +611,185 @@ export default function HrPayrollAdvancePage() {
           <DialogFooter>
             <Button variant="outline" size="sm" onClick={() => setBatchDialogOpen(false)}>取消</Button>
             <Button size="sm" disabled={createBatchMutation.isPending} onClick={() => createBatchMutation.mutate()}>创建批次</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 申请借款 */}
+      <Dialog open={advanceOpen} onOpenChange={setAdvanceOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>发起员工借款申请</DialogTitle></DialogHeader>
+          <div className="space-y-3 px-5 py-4">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="text-xs text-muted-foreground">借款金额（元）*</label>
+                <Input type="number" min={1} value={advanceForm.amount} onChange={(e) => setAdvanceForm((p) => ({ ...p, amount: e.target.value }))} />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs text-muted-foreground">还款方式</label>
+                <Select value={advanceForm.repayMode} onValueChange={(v) => setAdvanceForm((p) => ({ ...p, repayMode: String(v ?? 'SALARY_DEDUCT') }))}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="SALARY_DEDUCT">工资分期抵扣</SelectItem>
+                    <SelectItem value="LUMP_SUM">一次性还款</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            {advanceForm.repayMode === 'SALARY_DEDUCT' ? (
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="text-xs text-muted-foreground">起始抵扣月份</label>
+                  <Input type="month" value={advanceForm.repayStartMonth} onChange={(e) => setAdvanceForm((p) => ({ ...p, repayStartMonth: e.target.value }))} />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs text-muted-foreground">分期月数</label>
+                  <Input type="number" min={1} max={36} value={advanceForm.repayMonths} onChange={(e) => setAdvanceForm((p) => ({ ...p, repayMonths: e.target.value }))} />
+                </div>
+              </div>
+            ) : null}
+            <div className="space-y-1">
+              <label className="text-xs text-muted-foreground">借款用途 *</label>
+              <Textarea value={advanceForm.purpose} onChange={(e) => setAdvanceForm((p) => ({ ...p, purpose: e.target.value }))} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setAdvanceOpen(false)}>取消</Button>
+            <Button size="sm" disabled={!advanceForm.amount || Number(advanceForm.amount) <= 0 || !advanceForm.purpose.trim() || createAdvanceMutation.isPending} onClick={() => createAdvanceMutation.mutate()}>保存草稿</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 发起福利申请 */}
+      <Dialog open={benefitOpen} onOpenChange={setBenefitOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>发起员工福利申请</DialogTitle></DialogHeader>
+          <div className="space-y-3 px-5 py-4">
+            {canManagePayroll ? (
+              <div className="space-y-1">
+                <label className="text-xs text-muted-foreground">申请员工（代提时选择）</label>
+                <UnifiedOrgPicker
+                  mode="employee"
+                  value={benefitForm.employeeId}
+                  onChange={(val) => setBenefitForm((p) => ({ ...p, employeeId: typeof val === 'number' ? val : undefined }))}
+                />
+              </div>
+            ) : null}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="text-xs text-muted-foreground">福利类型</label>
+                <Select value={benefitForm.requestType} onValueChange={(v) => setBenefitForm((p) => ({ ...p, requestType: String(v ?? 'ALLOWANCE') }))}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ALLOWANCE">津贴补贴</SelectItem>
+                    <SelectItem value="FESTIVAL">节日慰问</SelectItem>
+                    <SelectItem value="HEALTH">体检医疗</SelectItem>
+                    <SelectItem value="EDUCATION">进修补贴</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs text-muted-foreground">申请金额（元）*</label>
+                <Input type="number" min={1} value={benefitForm.amount} onChange={(e) => setBenefitForm((p) => ({ ...p, amount: e.target.value }))} />
+              </div>
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs text-muted-foreground">申请事由 *</label>
+              <Textarea value={benefitForm.reason} onChange={(e) => setBenefitForm((p) => ({ ...p, reason: e.target.value }))} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setBenefitOpen(false)}>取消</Button>
+            <Button size="sm" disabled={!benefitForm.amount || !benefitForm.reason.trim() || createBenefitMutation.isPending} onClick={() => createBenefitMutation.mutate()}>提交保存</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 新增积分商品 */}
+      <Dialog open={mallItemOpen} onOpenChange={setMallItemOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>新增积分商城商品</DialogTitle></DialogHeader>
+          <div className="space-y-3 px-5 py-4">
+            <div className="space-y-1">
+              <label className="text-xs text-muted-foreground">商品名称 *</label>
+              <Input value={mallItemForm.itemName} onChange={(e) => setMallItemForm((p) => ({ ...p, itemName: e.target.value }))} />
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              <div className="space-y-1">
+                <label className="text-xs text-muted-foreground">分类</label>
+                <Input value={mallItemForm.category} onChange={(e) => setMallItemForm((p) => ({ ...p, category: e.target.value }))} />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs text-muted-foreground">所需积分 *</label>
+                <Input type="number" min={1} value={mallItemForm.pointPrice} onChange={(e) => setMallItemForm((p) => ({ ...p, pointPrice: e.target.value }))} />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs text-muted-foreground">初始库存 *</label>
+                <Input type="number" min={1} value={mallItemForm.stock} onChange={(e) => setMallItemForm((p) => ({ ...p, stock: e.target.value }))} />
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setMallItemOpen(false)}>取消</Button>
+            <Button size="sm" disabled={!mallItemForm.itemName.trim() || createMallItemMutation.isPending} onClick={() => createMallItemMutation.mutate()}>保存商品</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 积分兑换下单 */}
+      <Dialog open={orderItem != null} onOpenChange={(o) => { if (!o) setOrderItem(null); }}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>积分兑换 · {orderItem?.itemName}</DialogTitle></DialogHeader>
+          <div className="space-y-3 px-5 py-4">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="text-xs text-muted-foreground">兑换数量 *</label>
+                <Input type="number" min={1} max={orderItem?.stock ?? 99} value={orderForm.quantity} onChange={(e) => setOrderForm((p) => ({ ...p, quantity: e.target.value }))} />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs text-muted-foreground">收件人姓名 *</label>
+                <Input value={orderForm.receiverName} onChange={(e) => setOrderForm((p) => ({ ...p, receiverName: e.target.value }))} />
+              </div>
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs text-muted-foreground">收件人手机号 *</label>
+              <Input value={orderForm.receiverPhone} onChange={(e) => setOrderForm((p) => ({ ...p, receiverPhone: e.target.value }))} />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs text-muted-foreground">收货地址 *</label>
+              <Input value={orderForm.receiverAddress} onChange={(e) => setOrderForm((p) => ({ ...p, receiverAddress: e.target.value }))} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setOrderItem(null)}>取消</Button>
+            <Button
+              size="sm"
+              disabled={!orderForm.receiverName.trim() || !orderForm.receiverPhone.trim() || !orderForm.receiverAddress.trim() || placeOrderMutation.isPending}
+              onClick={() => placeOrderMutation.mutate()}
+            >
+              确认兑换
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 订单发货 */}
+      <Dialog open={shipOrder != null} onOpenChange={(o) => { if (!o) setShipOrder(null); }}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>订单发货 · {shipOrder?.orderNo || `#${shipOrder?.id}`}</DialogTitle></DialogHeader>
+          <div className="space-y-3 px-5 py-4">
+            <div className="space-y-1">
+              <label className="text-xs text-muted-foreground">快递公司 *</label>
+              <Input value={shipForm.expressCompany} onChange={(e) => setShipForm((p) => ({ ...p, expressCompany: e.target.value }))} />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs text-muted-foreground">运单号 *</label>
+              <Input value={shipForm.expressNo} onChange={(e) => setShipForm((p) => ({ ...p, expressNo: e.target.value }))} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setShipOrder(null)}>取消</Button>
+            <Button size="sm" disabled={!shipForm.expressCompany.trim() || !shipForm.expressNo.trim() || shipOrderMutation.isPending} onClick={() => shipOrderMutation.mutate()}>确认发货</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

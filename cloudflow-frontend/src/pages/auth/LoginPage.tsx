@@ -38,9 +38,9 @@ import {
   type AuthBootstrapData,
   type AuthTenantOption,
 } from '@/services/auth/session';
-import type { CaptchaResponse, LegalDocumentDetail } from '@/services/api/auth';
+import type { CaptchaResponse, LegalDocumentDetail } from '@/services/auth/session';
 import { IntegrationBeam, type BeamTool } from '@/components/ui/integration-beam';
-import { BrandMark, BrandWordmark } from '@/components/common/BrandLogo';
+import { BrandMark, BrandWordmark } from '@/components/ui/brand-logo';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';

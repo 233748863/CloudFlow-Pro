@@ -9,7 +9,7 @@ import {
   IconShieldCheck,
 } from '@tabler/icons-react';
 import { Button } from '@/components/ui/button';
-import { BrandMark } from '@/components/common/BrandLogo';
+import { BrandMark } from '@/components/ui/brand-logo';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';

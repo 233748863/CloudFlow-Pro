@@ -34,7 +34,7 @@ import {
   listMyAgentSettings,
   type AgentSettingPayload,
 } from '@/services/workflow/agents';
-import { getUsers } from '@/services/api/workflow/users';
+import { getUsers } from '@/services/workflow/users';
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { CrmTable, type CrmTableColumn } from '@/components/ui/crm-table';
 import { SegmentedControl } from '@/components/ui/segmented-control';
@@ -46,6 +46,7 @@ import { FilterChips, type FilterChipOption } from '@/components/ui/filter-chips
 import { Pagination } from '@/components/ui/pagination';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { UnifiedOrgPicker } from '@/components/patterns/org-picker/UnifiedOrgPicker';
 import {
   Select,
   SelectContent,
@@ -151,6 +152,10 @@ export function ApprovalCenterPage({
   const [tab, setTab] = React.useState<ApprovalTabKey>(() =>
     searchParams.get('tab') ? normalizeTab(searchParams.get('tab')) : (defaultTab ?? 'TODO'),
   );
+  React.useEffect(() => {
+    const param = searchParams.get('tab');
+    setTab(param ? normalizeTab(param) : (defaultTab ?? 'TODO'));
+  }, [defaultTab, searchParams]);
   const [viewMode, setViewMode] = React.useState<'TABLE' | 'GATES' | 'SWIMLANE' | 'CARDS'>('TABLE');
   const [busyGateId, setBusyGateId] = React.useState<string | null>(null);
   const [keywordInput, setKeywordInput] = React.useState('');
@@ -936,31 +941,17 @@ export function ApprovalCenterPage({
             <div className="grid grid-cols-1 gap-2.5 rounded-[8px] border border-border bg-muted/40 p-3 text-xs sm:grid-cols-2">
               <div className="space-y-1">
                 <label className="font-medium text-muted-foreground">代理同事 *</label>
-                {(agentUsersQuery.data ?? []).length > 0 ? (
-                  <Select
-                    value={agentForm.agentUserId}
-                    onValueChange={(value) =>
-                      setAgentForm((p) => ({ ...p, agentUserId: value ?? '' }))
-                    }
-                  >
-                    <SelectTrigger className="h-8 text-xs">
-                      <SelectValue placeholder="请选择代理同事" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {(agentUsersQuery.data ?? []).map((u) => (
-                        <SelectItem key={u.id} value={u.id}>
-                          {u.deptName ? `${u.name}（${u.deptName}）` : u.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                ) : (
-                  <Input
-                    value={agentForm.agentUserId}
-                    onChange={(e) => setAgentForm((p) => ({ ...p, agentUserId: e.target.value }))}
-                    placeholder={agentUsersQuery.isLoading ? '正在加载企业成员…' : '输入代理人用户 ID'}
-                  />
-                )}
+                <UnifiedOrgPicker
+                  mode="user"
+                  value={agentForm.agentUserId ? Number(agentForm.agentUserId) : undefined}
+                  onChange={(val) =>
+                    setAgentForm((p) => ({
+                      ...p,
+                      agentUserId: typeof val === 'number' ? String(val) : '',
+                    }))
+                  }
+                  placeholder="搜索并选择代理同事"
+                />
               </div>
               <div className="space-y-1">
                 <label className="font-medium text-muted-foreground">代理模式</label>

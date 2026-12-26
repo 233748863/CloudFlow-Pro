@@ -15,6 +15,7 @@ import {
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
 import { DetailDrawer } from '@/components/patterns/detail-drawer/DetailDrawer';
+import { BusinessEntityPicker } from '@/components/patterns/entity-picker/BusinessEntityPicker';
 import { Badge, type BadgeTone } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -56,19 +57,21 @@ const INVOICE_TYPE_OPTIONS = [
 
 const INVOICE_STATUS_OPTIONS = [
   { value: 'ALL', label: '全部状态' },
-  { value: 'DRAFT', label: '草稿' },
   { value: 'REGISTERED', label: '已登记' },
   { value: 'BOUND', label: '已绑定' },
-  { value: 'PARTIAL_WRITTEN_OFF', label: '部分核销' },
-  { value: 'WRITTEN_OFF', label: '已全额核销' },
-  { value: 'VOIDED', label: '已作废' },
+  { value: 'WRITEOFF_PARTIAL', label: '部分核销' },
+  { value: 'WRITEOFF_FULL', label: '已全额核销' },
+  { value: 'VOID', label: '已作废' },
 ] as const;
 
 const INVOICE_STATUS_FALLBACK: Record<string, StatusMeta> = {
   REGISTERED: { label: '已登记', tone: 'info' },
   BOUND: { label: '已绑定', tone: 'brand' },
+  WRITEOFF_PARTIAL: { label: '部分核销', tone: 'warning' },
+  WRITEOFF_FULL: { label: '已全额核销', tone: 'success' },
   PARTIAL_WRITTEN_OFF: { label: '部分核销', tone: 'warning' },
   WRITTEN_OFF: { label: '已核销', tone: 'success' },
+  VOID: { label: '已作废', tone: 'danger' },
   VOIDED: { label: '已作废', tone: 'danger' },
 };
 
@@ -141,6 +144,7 @@ interface InvoiceFormState {
   contractId: string;
   paymentId: string;
   remark: string;
+  version?: number;
 }
 
 const EMPTY_INVOICE_FORM: InvoiceFormState = {
@@ -191,9 +195,8 @@ export default function InvoiceCenterPage() {
       oaFinanceApi.listInvoices({
         pageNum,
         pageSize,
-        invoiceNo: keyword.trim() || undefined,
-        counterpartyName: keyword.trim() || undefined,
-        direction: direction === 'ALL' ? undefined : direction,
+        keyword: keyword.trim() || undefined,
+        invoiceDirection: direction === 'ALL' ? undefined : direction,
         status: status === 'ALL' ? undefined : status,
       }),
   });
@@ -222,6 +225,7 @@ export default function InvoiceCenterPage() {
         contractId: state.contractId ? Number(state.contractId) : undefined,
         paymentId: state.paymentId ? Number(state.paymentId) : undefined,
         remark: state.remark.trim() || undefined,
+        version: state.version,
       };
       return state.invoiceId
         ? oaFinanceApi.updateInvoice(payload)
@@ -264,8 +268,17 @@ export default function InvoiceCenterPage() {
   });
 
   const writeOffMutation = useMutation({
-    mutationFn: ({ id, amount, remark }: { id: number; amount: number; remark?: string }) =>
-      oaFinanceApi.writeOffInvoice(id, { amount, remark }),
+    mutationFn: ({
+      id,
+      amount,
+      invoiceVersion,
+      remark,
+    }: {
+      id: number;
+      amount: number;
+      invoiceVersion?: number;
+      remark?: string;
+    }) => oaFinanceApi.writeOffInvoice(id, { amount, invoiceVersion, remark }),
     onSuccess: () => {
       toast.success('发票核销成功');
       setWriteOffTarget(null);
@@ -307,6 +320,7 @@ export default function InvoiceCenterPage() {
       contractId: row.contractId ? String(row.contractId) : '',
       paymentId: row.paymentId ? String(row.paymentId) : '',
       remark: row.remark ?? '',
+      version: row.version,
     });
     setFormDialogOpen(true);
   };
@@ -472,7 +486,7 @@ export default function InvoiceCenterPage() {
       width: 240,
       render: (row) => {
         const st = (row.status || '').toUpperCase();
-        const isVoided = st === 'VOIDED';
+        const isVoided = st === 'VOID' || st === 'VOIDED';
         const remaining = getInvoiceRemaining(row);
         return (
           <div
@@ -693,7 +707,8 @@ export default function InvoiceCenterPage() {
           ) : null
         }
         footer={
-          activeInvoice && (activeInvoice.status || '').toUpperCase() !== 'VOIDED' ? (
+          activeInvoice
+          && !['VOID', 'VOIDED'].includes((activeInvoice.status || '').toUpperCase()) ? (
             <>
               <Button size="sm" variant="outline" onClick={() => openEdit(activeInvoice)}>
                 <IconEdit className="size-3.5" stroke={1.75} />
@@ -959,21 +974,21 @@ export default function InvoiceCenterPage() {
               />
             </div>
             <div className="space-y-1">
-              <label className="text-xs font-medium text-foreground">关联合同 ID</label>
-              <Input
-                type="number"
-                value={form.contractId}
-                onChange={(e) => setForm((p) => ({ ...p, contractId: e.target.value }))}
-                placeholder="可选"
+              <label className="text-xs font-medium text-foreground">关联合同</label>
+              <BusinessEntityPicker
+                entityType="contract"
+                placeholder="选择关联合同（可选）"
+                value={form.contractId ? Number(form.contractId) : undefined}
+                onChange={(id) => setForm((p) => ({ ...p, contractId: id ? String(id) : '' }))}
               />
             </div>
             <div className="space-y-1">
-              <label className="text-xs font-medium text-foreground">关联付款单 ID</label>
-              <Input
-                type="number"
-                value={form.paymentId}
-                onChange={(e) => setForm((p) => ({ ...p, paymentId: e.target.value }))}
-                placeholder="可选"
+              <label className="text-xs font-medium text-foreground">关联付款单</label>
+              <BusinessEntityPicker
+                entityType="payment"
+                placeholder="选择关联付款单（可选）"
+                value={form.paymentId ? Number(form.paymentId) : undefined}
+                onChange={(id) => setForm((p) => ({ ...p, paymentId: id ? String(id) : '' }))}
               />
             </div>
             <div className="col-span-2 space-y-1">
@@ -1030,21 +1045,21 @@ export default function InvoiceCenterPage() {
           </DialogHeader>
           <div className="space-y-3 px-5 py-4">
             <div className="space-y-1">
-              <label className="text-xs font-medium text-foreground">关联合同 ID</label>
-              <Input
-                type="number"
-                value={bindContractId}
-                onChange={(e) => setBindContractId(e.target.value)}
-                placeholder="输入合同ID（可选）"
+              <label className="text-xs font-medium text-foreground">关联合同</label>
+              <BusinessEntityPicker
+                entityType="contract"
+                placeholder="搜索并选择合同（可选）"
+                value={bindContractId ? Number(bindContractId) : undefined}
+                onChange={(id) => setBindContractId(id ? String(id) : '')}
               />
             </div>
             <div className="space-y-1">
-              <label className="text-xs font-medium text-foreground">关联付款单 ID</label>
-              <Input
-                type="number"
-                value={bindPaymentId}
-                onChange={(e) => setBindPaymentId(e.target.value)}
-                placeholder="输入付款申请ID（可选）"
+              <label className="text-xs font-medium text-foreground">关联付款单</label>
+              <BusinessEntityPicker
+                entityType="payment"
+                placeholder="搜索并选择付款申请（可选）"
+                value={bindPaymentId ? Number(bindPaymentId) : undefined}
+                onChange={(id) => setBindPaymentId(id ? String(id) : '')}
               />
             </div>
           </div>
@@ -1164,6 +1179,7 @@ export default function InvoiceCenterPage() {
                 writeOffMutation.mutate({
                   id: writeOffTarget.invoiceId,
                   amount: val,
+                  invoiceVersion: writeOffTarget.version,
                   remark: writeOffRemark.trim() || undefined,
                 });
               }}

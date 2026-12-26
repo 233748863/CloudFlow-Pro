@@ -33,12 +33,16 @@ import {
 import { getErrorMessage } from '@/utils/errorMessage';
 import { COMMON_STATUS_LABELS, labelOf } from '@/lib/enum-labels';
 
-export default function JobSchedulePage() {
+export default function JobSchedulePage({ defaultViewMode = 'schedule' }: { defaultViewMode?: 'schedule' | 'table' } = {}) {
   const queryClient = useQueryClient();
   const [pageNum, setPageNum] = React.useState(1);
   const [pageSize, setPageSize] = React.useState(20);
   const [keyword, setKeyword] = React.useState('');
-  const [viewMode, setViewMode] = React.useState<'schedule' | 'table'>('schedule');
+  const [viewMode, setViewMode] = React.useState<'schedule' | 'table'>(defaultViewMode);
+
+  React.useEffect(() => {
+    setViewMode(defaultViewMode);
+  }, [defaultViewMode]);
   const [logJob, setLogJob] = React.useState<SysJobVO | null>(null);
   const [logPageNum, setLogPageNum] = React.useState(1);
   const [dialogOpen, setDialogOpen] = React.useState(false);

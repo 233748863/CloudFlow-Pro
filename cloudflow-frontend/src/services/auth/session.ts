@@ -1,11 +1,86 @@
-import request from '@/services/api/request';
-import type { CaptchaCheckResponse, CaptchaResponse, LegalDocumentDetail, LegalRelease } from '@/services/api/auth';
-import type { MenuItem } from '@/services/api/menu';
+import request from '@/services/http';
+import { CanceledError } from 'axios';
+import type { Role } from '@/types';
+import { getAuthSessionVersion } from '@/utils/authStorage';
+import type { MenuItem } from '@/services/system/menu';
 
 export interface AuthTenantOption {
   tenantId: number;
   tenantCode: string;
   tenantName: string;
+}
+
+export interface LegalDocumentSummary {
+  docType: string;
+  title: string;
+  version?: string;
+  required?: boolean;
+  sortOrder?: number;
+  hasContent?: boolean;
+  hasExternalUrl?: boolean;
+}
+
+export interface LegalRelease {
+  releaseCode: string;
+  title: string;
+  effectiveDate: string;
+  description?: string;
+  documents: LegalDocumentSummary[];
+}
+
+export interface LegalDocumentDetail {
+  releaseCode: string;
+  docType: string;
+  title: string;
+  version?: string;
+  content?: string;
+  externalUrl?: string;
+  required?: boolean;
+}
+
+export interface CaptchaResponse {
+  uuid: string;
+  bgImage: string;
+  sliderImage: string;
+  y: number;
+  sliderWidth: number;
+  sliderHeight: number;
+}
+
+export interface CaptchaCheckResponse {
+  passToken: string;
+}
+
+export interface UserInfo {
+  userId: number;
+  userName: string;
+  nickName: string;
+  email: string;
+  role: Role;
+  avatar: string;
+  deptId?: string;
+  deptName?: string;
+  tenantId?: number;
+  tenantName?: string;
+  position?: string;
+  phone?: string;
+  status?: string;
+  createTime?: string;
+  permissions?: string[];
+  forcePasswordChange?: boolean;
+}
+
+export interface SwitchTenantOption {
+  tenantId: number;
+  tenantCode: string;
+  tenantName: string;
+}
+
+export interface SwitchTenantPage {
+  items: SwitchTenantOption[];
+  total: number;
+  pageNum: number;
+  pageSize: number;
 }
 
 export interface AuthBootstrapData {
@@ -66,6 +141,91 @@ export interface AuthRegisterPayload {
   legalReleaseCode?: string;
 }
 
+export interface ProfileWorkspaceData {
+  profile: AuthUserProfile;
+  totp?: {
+    enabled: boolean;
+    featureEnabled?: boolean;
+    boundTime?: string;
+  };
+  imConfigured?: boolean;
+  imBound?: boolean;
+  imExternalUserId?: string;
+  imDisplayName?: string;
+  activeOauthGrantCount?: number;
+}
+
+interface AuthInfoResponse {
+  user?: Record<string, unknown> & { dept?: { deptName?: string } };
+  roles?: string[];
+  permissions?: string[];
+  [key: string]: unknown;
+}
+
+let pendingUserInfo: { version: number; promise: Promise<UserInfo> } | null = null;
+
+export const getInfo = (options?: { silent?: boolean }): Promise<UserInfo> => {
+  const version = getAuthSessionVersion();
+  if (pendingUserInfo?.version === version) return pendingUserInfo.promise;
+  const promise = loadUserInfo(options)
+    .then((user) => {
+      if (version !== getAuthSessionVersion()) throw new CanceledError('登录身份已变化，请重新读取');
+      return user;
+    })
+    .finally(() => {
+      if (pendingUserInfo?.promise === promise) pendingUserInfo = null;
+    });
+  pendingUserInfo = { version, promise };
+  return promise;
+};
+
+const loadUserInfo = async (options?: { silent?: boolean }): Promise<UserInfo> => {
+  const data = await request.get<AuthInfoResponse>('/auth/info', { silent: options?.silent });
+  const user = (data?.user || data) as Record<string, unknown> & { dept?: { deptName?: string } };
+  if (!user || !/^[1-9]\d*$/.test(String(user.userId ?? '')) || typeof user.userName !== 'string' || !user.userName.trim()) {
+    throw new Error('登录信息不完整，请重新验证');
+  }
+  const toBooleanFlag = (value: unknown): boolean => {
+    if (typeof value === 'boolean') return value;
+    if (typeof value === 'number') return value === 1;
+    if (typeof value === 'string') {
+      const normalized = value.trim().toLowerCase();
+      return normalized === '1' || normalized === 'true' || normalized === 'y' || normalized === 'yes';
+    }
+    return false;
+  };
+  return {
+    userId: user.userId,
+    userName: user.userName,
+    nickName: user.nickName,
+    email: user.email,
+    role: user.role || (Array.isArray(data?.roles) && data.roles.length > 0 ? data.roles[0].toUpperCase() : 'USER'),
+    avatar: user.avatar,
+    deptId: user.deptId,
+    deptName: user.deptName || user.dept?.deptName,
+    tenantId: user.tenantId,
+    tenantName: user.tenantName,
+    position: user.position,
+    phone: user.phone || user.phonenumber,
+    status: user.status,
+    createTime: user.createTime,
+    permissions: Array.isArray(data?.permissions) ? data.permissions : [],
+    forcePasswordChange: toBooleanFlag(data?.forcePasswordChange ?? user.forcePasswordChange),
+  } as UserInfo;
+};
+
+export const getTenantSwitchOptions = (
+  params: { pageNum: number; pageSize: number; keyword: string },
+  signal?: AbortSignal,
+): Promise<SwitchTenantPage> =>
+  request.get('/auth/tenant/switch-options', { params, signal, silent: true });
+
+export const switchTenant = async (tenantId: number): Promise<{ token: string; tenantId: number; message: string }> =>
+  request.post('/auth/switchTenant', { tenantId });
+
+export const changeProfilePassword = async (oldPassword: string, newPassword: string): Promise<void> =>
+  request.put('/auth/profile/password', { oldPassword, newPassword });
+
 export function getAuthBootstrap(tenantCode?: string): Promise<AuthBootstrapData> {
   return request.get<AuthBootstrapData>('/auth/bootstrap', {
     params: tenantCode ? { tenantCode } : undefined,
@@ -82,25 +242,7 @@ export function registerAccount(payload: AuthRegisterPayload): Promise<void> {
 }
 
 export function verifySessionTotp(tempToken: string, code: string): Promise<AuthSessionLoginResult> {
-  return request.post<AuthSessionLoginResult>(
-    '/auth/session/totp-verify',
-    { tempToken, code },
-    { silent: true },
-  );
-}
-
-export interface ProfileWorkspaceData {
-  profile: AuthUserProfile;
-  totp?: {
-    enabled: boolean;
-    featureEnabled?: boolean;
-    boundTime?: string;
-  };
-  imConfigured?: boolean;
-  imBound?: boolean;
-  imExternalUserId?: string;
-  imDisplayName?: string;
-  activeOauthGrantCount?: number;
+  return request.post<AuthSessionLoginResult>('/auth/session/totp-verify', { tempToken, code }, { silent: true });
 }
 
 export function getCurrentSession(silent = true): Promise<AuthSessionLoginResult> {

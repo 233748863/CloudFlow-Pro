@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { BrandWordmark } from '@/components/common/BrandLogo';
 import { useAuth } from '@/context/AuthContext';
 import { getAuthToken } from '@/utils/authStorage';
-import { beginOauthAuthorization, confirmOauthAuthorization, oauthError, oauthReturnUrl, type OauthAuthorization } from '@/services/api/oauth2';
+import { beginOauthAuthorization, confirmOauthAuthorization, oauthError, oauthReturnUrl, type OauthAuthorization } from '@/services/system/oauth2';
 
 function Authorization({ search }: { search: string }) {
   const [view, setView] = useState<OauthAuthorization | null>(null);

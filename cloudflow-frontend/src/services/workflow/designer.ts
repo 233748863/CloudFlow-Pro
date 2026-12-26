@@ -1,4 +1,4 @@
-import request from '@/services/api/request';
+import request from '@/services/http';
 import type { FieldPermissionItem } from './approvals';
 import type { ProcessCategoryItem, ProcessDefinitionItem, ProcessDefinitionSavePayload } from './definitions';
 import type { FormDefinitionItem } from './forms';
