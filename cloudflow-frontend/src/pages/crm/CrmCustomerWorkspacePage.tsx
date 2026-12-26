@@ -44,6 +44,7 @@ import {
 import { CrmTable, type CrmTableColumn } from '@/components/ui/crm-table';
 import { FilterChips, type FilterChipOption } from '@/components/ui/filter-chips';
 import { KpiBoard, type KpiStatItem } from '@/components/ui/kpi-board';
+import { ClientContext, type ClientContextItem } from '@/components/ui/client-context';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Pagination } from '@/components/ui/pagination';
 import { Button } from '@/components/ui/button';
@@ -117,7 +118,8 @@ export function CrmCustomerWorkspacePage() {
   const queryClient = useQueryClient();
 
   const [filterView, setFilterView] = React.useState<CustomerFilterView>('ALL');
-  const [viewMode, setViewMode] = React.useState<'TABLE' | 'CARDS'>('TABLE');
+  const [viewMode, setViewMode] = React.useState<'TABLE' | 'CARDS' | 'CONTEXT'>('TABLE');
+  const [contextClientId, setContextClientId] = React.useState<string | null>(null);
   const [keywordInput, setKeywordInput] = React.useState('');
   const [keyword, setKeyword] = React.useState('');
   const [levelCode, setLevelCode] = React.useState('');
@@ -521,13 +523,14 @@ export function CrmCustomerWorkspacePage() {
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
-              <SegmentedControl<'TABLE' | 'CARDS'>
+              <SegmentedControl<'TABLE' | 'CARDS' | 'CONTEXT'>
                 size="sm"
                 value={viewMode}
                 onChange={setViewMode}
                 options={[
                   { value: 'TABLE', label: '表格', icon: <IconList className="size-3.5" stroke={1.8} /> },
                   { value: 'CARDS', label: '卡片', icon: <IconLayoutGrid className="size-3.5" stroke={1.8} /> },
+                  { value: 'CONTEXT', label: '客户上下文', icon: <IconBuilding className="size-3.5" stroke={1.8} /> },
                 ]}
               />
               <Popover>
@@ -666,7 +669,70 @@ export function CrmCustomerWorkspacePage() {
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5">
         <KpiBoard items={customerKpis} />
 
-        {viewMode === 'CARDS' ? (
+        {viewMode === 'CONTEXT' ? (
+          <ClientContext
+            clients={(listQuery.data?.items ?? []).map<ClientContextItem>((row) => ({
+              id: String(row.customerId),
+              name: row.customerName,
+              meta: `${row.customerCode || `#${row.customerId}`}${row.industry ? ` · ${row.industry}` : ''}${row.ownerName ? ` · 负责：${row.ownerName}` : ''}`,
+              levelLabel: labelOf(row.levelCode, CRM_CUSTOMER_LEVEL_LABELS, '普通客户'),
+              healthLabel: healthTone(row.healthLevel).label,
+              kpis: [
+                {
+                  id: 'opp-amt',
+                  label: '在途商机金额',
+                  value: Number(row.openOpportunityAmount ?? 0),
+                  format: (v) => formatMoney(v),
+                  hint: `${row.openOpportunityCount ?? 0} 个推进中商机`,
+                },
+                {
+                  id: 'credit',
+                  label: '授信状态',
+                  value: creditTone(row.creditStatus).label,
+                  hint: row.city || row.province || '区域待补充',
+                },
+                {
+                  id: 'contacts',
+                  label: '联系人数量',
+                  value: Number(row.contactCount ?? 0),
+                  hint: row.phone || '联系电话待补充',
+                },
+                {
+                  id: 'health',
+                  label: '客户健康度',
+                  value: healthTone(row.healthLevel).label,
+                  hint: row.lastFollowUpTime ? `最近跟进 ${row.lastFollowUpTime.slice(5, 16)}` : '暂无跟进记录',
+                },
+              ],
+              entries: [
+                {
+                  id: `opp-${row.customerId}`,
+                  kind: 'opportunity',
+                  title: `当前在途商机 ${row.openOpportunityCount ?? 0} 个（预计 ${formatMoney(row.openOpportunityAmount)}）`,
+                  detail: `客户分层：${labelOf(row.levelCode, CRM_CUSTOMER_LEVEL_LABELS, '普通客户')} · 归属负责人：${row.ownerName || '公海池待领'}`,
+                  time: row.updateTime?.slice(5, 16),
+                  badge: '商机汇总',
+                },
+                {
+                  id: `follow-${row.customerId}`,
+                  kind: 'note',
+                  title: row.lastFollowUpTime ? `最近一次客户跟进互动` : '尚未登记近期跟进记录',
+                  detail: row.customerTags ? `客户标签：${row.customerTags}` : '可在上方速记框补充协同跟进备忘，或打开右侧 360 完整档案',
+                  time: row.lastFollowUpTime?.slice(5, 16) || '待跟进',
+                  badge: '跟进状态',
+                },
+              ],
+            }))}
+            selectedClientId={contextClientId}
+            onSelectClient={setContextClientId}
+            onCreateClient={() => setCreateOpen(true)}
+            onOpenFullDrawer={(id) => {
+              setDrawerTab('overview');
+              setSelectedCustomerId(Number(id));
+            }}
+            onAddNote={(_cid, text) => toast({ message: `已记录协同速记：${text}`, state: 'success' })}
+          />
+        ) : viewMode === 'CARDS' ? (
           <div className="flex min-h-0 flex-1 flex-col gap-3">
             {listQuery.isLoading ? (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">

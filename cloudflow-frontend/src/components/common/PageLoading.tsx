@@ -1,7 +1,7 @@
 import React from 'react';
-import { LoadingSpinner } from './LoadingSpinner';
-import { cn } from '@/utils/cn';
-import { InnerTableSurface } from '@/components/layout/TablePageLayout';
+import { cn } from '@/lib/utils';
+import { BrandMark } from '@/components/common/BrandLogo';
+import { ShimmerText } from '@/components/ui/skeleton';
 
 type PageLoadingSize = 'md' | 'lg' | 'xl';
 
@@ -10,7 +10,7 @@ interface PageLoadingProps {
   tip?: string;
   /** 次级说明，默认无 */
   description?: string;
-  /** 转圈尺寸，默认 lg */
+  /** 图标尺寸，默认 lg */
   size?: PageLoadingSize;
   /** true 时 fixed 全屏蒙层，否则嵌入式填充父容器 */
   fullscreen?: boolean;
@@ -19,14 +19,8 @@ interface PageLoadingProps {
   className?: string;
 }
 
-/**
- * 统一的"加载中"页面组件。
- * - 路由懒加载 Suspense fallback 使用
- * - 业务页面首屏数据加载占位使用
- * - 与 ResultPage 视觉规范对齐（青色品牌色、暗黑模式自适应）
- */
 export const PageLoading: React.FC<PageLoadingProps> = ({
-  tip = '加载中…',
+  tip = '正在加载工作区…',
   description,
   size = 'lg',
   fullscreen = false,
@@ -34,34 +28,33 @@ export const PageLoading: React.FC<PageLoadingProps> = ({
   className,
 }) => {
   const container = fullscreen
-    ? 'fixed inset-0 z-[60] bg-slate-950/48'
+    ? 'fixed inset-0 z-[60] bg-[#F8F8F8]/85 backdrop-blur-xs dark:bg-[#0E0E10]/85'
     : `flex w-full ${minHeight}`;
+
+  const markSize = size === 'xl' ? 44 : size === 'md' ? 30 : 36;
 
   return (
     <div
       role="status"
       aria-live="polite"
       aria-busy="true"
-      className={cn('flex items-center justify-center', container, className)}
+      className={cn('flex items-center justify-center px-4', container, className)}
     >
-      <InnerTableSurface
-        className="w-auto max-w-sm"
-        wrapperClassName="flex flex-col items-center justify-center gap-4 px-6 py-5 text-center"
-      >
-        <LoadingSpinner size={size} />
-        <div className="space-y-1.5">
-          {tip && (
-            <p className="text-sm font-semibold text-cf-title">
-              {tip}
-            </p>
-          )}
-          {description && (
-            <p className="max-w-sm text-xs text-cf-subtle">
-              {description}
-            </p>
-          )}
+      <div className="rounded-[20px] bg-[#EFEFEF] p-1.5 dark:bg-[#161618]">
+        <div className="flex min-w-[200px] max-w-sm flex-col items-center justify-center gap-3 rounded-[15px] border border-[#E5E5E5] bg-card px-7 py-6 text-center shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:border-[#2A2A2E]">
+          <BrandMark size={markSize} variant="tile" className="animate-pulse" />
+          <div className="space-y-1">
+            {tip ? (
+              <div className="text-[13.5px] font-semibold">
+                <ShimmerText>{tip}</ShimmerText>
+              </div>
+            ) : null}
+            {description ? (
+              <p className="max-w-xs text-xs text-muted-foreground">{description}</p>
+            ) : null}
+          </div>
         </div>
-      </InnerTableSurface>
+      </div>
     </div>
   );
 };

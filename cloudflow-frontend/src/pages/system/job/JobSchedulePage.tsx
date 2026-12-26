@@ -11,6 +11,8 @@ import {
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
 import { DetailDrawer } from '@/components/patterns/detail-drawer/DetailDrawer';
+import { ScheduledRuns, type ScheduledJobCard } from '@/components/ui/scheduled-runs';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -36,6 +38,7 @@ export default function JobSchedulePage() {
   const [pageNum, setPageNum] = React.useState(1);
   const [pageSize, setPageSize] = React.useState(20);
   const [keyword, setKeyword] = React.useState('');
+  const [viewMode, setViewMode] = React.useState<'schedule' | 'table'>('schedule');
   const [logJob, setLogJob] = React.useState<SysJobVO | null>(null);
   const [logPageNum, setLogPageNum] = React.useState(1);
   const [dialogOpen, setDialogOpen] = React.useState(false);
@@ -213,6 +216,15 @@ export default function JobSchedulePage() {
         title="定时任务调度中心"
         actions={
           <>
+            <SegmentedControl<'schedule' | 'table'>
+              size="sm"
+              value={viewMode}
+              onChange={setViewMode}
+              options={[
+                { value: 'schedule', label: '调度时间窗' },
+                { value: 'table', label: '任务台账' },
+              ]}
+            />
             <Button size="sm" variant="outline" onClick={() => void jobsQuery.refetch()}>
               <IconRefresh className="size-3.5" />
               刷新
@@ -249,19 +261,50 @@ export default function JobSchedulePage() {
         }
       />
 
-      <div className="flex min-h-0 flex-1 flex-col p-4">
-        <DataTablePro
-          className="min-h-0 flex-1"
-          columns={columns}
-          data={jobsQuery.data?.items ?? []}
-          rowKey={(row) => row.jobId}
-          loading={jobsQuery.isLoading}
-          pageNum={pageNum}
-          pageSize={pageSize}
-          total={jobsQuery.data?.total ?? 0}
-          onPageChange={setPageNum}
-          onPageSizeChange={(size) => { setPageSize(size); setPageNum(1); }}
-        />
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4">
+        {viewMode === 'schedule' ? (
+          <ScheduledRuns
+            jobs={(jobsQuery.data?.items ?? []).map<ScheduledJobCard>((row) => ({
+              id: String(row.jobId),
+              title: row.jobName,
+              service: row.serviceName,
+              cron: row.cronExpression,
+              enabled: row.status === '0',
+              lastStatus: row.lastExecuteStatus,
+              lastTime: row.lastExecuteTime,
+              detail: `${row.serviceName} · ${row.handlerName}`,
+              payload: row,
+            }))}
+            onTrigger={(card) => {
+              const row = card.payload as SysJobVO | undefined;
+              if (row) triggerMutation.mutate(row.jobId);
+            }}
+            onToggle={(card) => {
+              const row = card.payload as SysJobVO | undefined;
+              if (row) toggleMutation.mutate({ job: row, status: row.status === '0' ? '1' : '0' });
+            }}
+            onViewLogs={(card) => {
+              const row = card.payload as SysJobVO | undefined;
+              if (row) {
+                setLogJob(row);
+                setLogPageNum(1);
+              }
+            }}
+          />
+        ) : (
+          <DataTablePro
+            className="min-h-0 flex-1"
+            columns={columns}
+            data={jobsQuery.data?.items ?? []}
+            rowKey={(row) => row.jobId}
+            loading={jobsQuery.isLoading}
+            pageNum={pageNum}
+            pageSize={pageSize}
+            total={jobsQuery.data?.total ?? 0}
+            onPageChange={setPageNum}
+            onPageSizeChange={(size) => { setPageSize(size); setPageNum(1); }}
+          />
+        )}
       </div>
 
       <DetailDrawer

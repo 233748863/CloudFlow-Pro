@@ -17,6 +17,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { MetricsDashboard, type MetricsKpiSeries, type MetricsRankItem } from '@/components/ui/metrics-dashboard';
 import { toast } from '@/components/ui/toast';
 import {
   deleteBiChart,
@@ -199,6 +200,38 @@ export default function BiDashboardPage() {
     },
   ];
 
+  const renderedItems = renderQuery.data?.items ?? [];
+
+  const biMetricsSummary = React.useMemo(() => {
+    const kpiSeries: MetricsKpiSeries[] = [];
+    const ranks: MetricsRankItem[] = [];
+    for (const item of renderedItems) {
+      const rows = item.result?.rows ?? [];
+      if (rows.length === 0 || item.error) continue;
+      const cols = item.result?.columns ?? Object.keys(rows[0] || {});
+      const labelKey = cols[0];
+      const valKey = cols[1] ?? cols[0];
+      const pts = rows.slice(0, 14).map((r, i) => ({
+        label: String(r[labelKey] ?? `#${i + 1}`).slice(0, 8),
+        value: Number(r[valKey]) || 0,
+      }));
+      const total = pts.reduce((s, p) => s + p.value, 0);
+      kpiSeries.push({
+        id: String(item.chart?.id ?? kpiSeries.length),
+        label: item.chart?.chartName || `指标组 ${kpiSeries.length + 1}`,
+        value: total,
+        points: pts,
+      });
+      if (ranks.length === 0) {
+        const sumPos = Math.max(1, pts.reduce((s, p) => s + Math.max(0, p.value), 0));
+        for (const p of pts.slice(0, 5)) {
+          ranks.push({ name: p.label, valueText: String(p.value), share: Math.max(0, p.value) / sumPos });
+        }
+      }
+    }
+    return { kpiSeries: kpiSeries.slice(0, 4), ranks };
+  }, [renderedItems]);
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
@@ -236,7 +269,22 @@ export default function BiDashboardPage() {
         }
       />
 
-      <div className="min-h-0 flex-1 overflow-y-auto p-4">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+        {!renderQuery.isLoading && biMetricsSummary.kpiSeries.length > 0 ? (
+          <MetricsDashboard
+            title={dashboards.find((d) => d.id === selectedDashboardId)?.dashboardName || 'BI 交互式指标总览'}
+            subtitle="实时聚合当前仪表盘图表数据，点选卡片切换面积 / 柱状视图"
+            metrics={biMetricsSummary.kpiSeries}
+            leftListTitle="首表维度占比排行"
+            leftList={biMetricsSummary.ranks}
+            rightListTitle="已装配图表清单"
+            rightList={renderedItems.slice(0, 5).map((it) => ({
+              name: it.chart?.chartName || '未命名图表',
+              valueText: `${it.result?.rows?.length ?? 0} 行`,
+              share: Math.min(1, Math.max(0.12, (it.result?.rows?.length ?? 1) / 20)),
+            }))}
+          />
+        ) : null}
         {renderQuery.isLoading ? (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {Array.from({ length: 4 }).map((_, i) => (

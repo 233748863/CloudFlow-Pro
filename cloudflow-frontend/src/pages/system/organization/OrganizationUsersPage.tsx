@@ -14,6 +14,7 @@ import {
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { OrgChart, type OrgChartNode } from '@/components/ui/org-chart';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -499,8 +500,54 @@ export default function OrganizationUsersPage() {
         <Tabs value={activeTab} onValueChange={(v) => setActiveTab(String(v))} className="flex min-h-0 flex-1 flex-col">
           <TabsList className="w-fit">
             <TabsTrigger value="users">部门与用户</TabsTrigger>
+            <TabsTrigger value="orgchart">组织架构图</TabsTrigger>
             <TabsTrigger value="posts">岗位管理</TabsTrigger>
           </TabsList>
+
+          <TabsContent value="orgchart" className="min-h-0 flex-1 overflow-y-auto pt-3">
+            <OrgChart
+              title="企业组织汇报层级图"
+              selectedId={selectedDeptId ? String(selectedDeptId) : null}
+              nodes={flatDepts.map<OrgChartNode>(({ dept }) => ({
+                id: String(dept.deptId),
+                parentId: dept.parentId ? String(dept.parentId) : null,
+                name: dept.deptName,
+                subtitle: dept.leaderName ? `负责人：${dept.leaderName}` : dept.phone || '组织部门',
+                badgeText: dept.memberCount !== undefined ? `${dept.memberCount} 人` : dept.status === '0' ? '正常' : '停用',
+                status: dept.status === '0' ? 'active' : 'inactive',
+                payload: dept,
+              }))}
+              onSelect={(node) => {
+                const dept = node.payload as SysDeptTreeVO | undefined;
+                if (!dept) return;
+                setSelectedDeptId(dept.deptId);
+                setUserPageNum(1);
+                setActiveTab('users');
+                toast.success(`已按部门「${dept.deptName}」筛选成员`);
+              }}
+              onAddChild={(node) => {
+                const dept = node.payload as SysDeptTreeVO | undefined;
+                if (!dept) return;
+                setEditingDept(null);
+                setDeptForm({ parentId: dept.deptId, deptName: '', orderNum: 0, phone: '', email: '', status: '0' });
+                setDeptDialogOpen(true);
+              }}
+              onEdit={(node) => {
+                const dept = node.payload as SysDeptTreeVO | undefined;
+                if (!dept) return;
+                setEditingDept(dept);
+                setDeptForm({
+                  parentId: dept.parentId ?? 0,
+                  deptName: dept.deptName,
+                  orderNum: dept.orderNum ?? 0,
+                  phone: dept.phone || '',
+                  email: dept.email || '',
+                  status: dept.status || '0',
+                });
+                setDeptDialogOpen(true);
+              }}
+            />
+          </TabsContent>
 
           <TabsContent value="users" className="min-h-0 flex-1">
             <div className="grid h-full min-h-0 grid-cols-1 gap-3 lg:grid-cols-[260px_minmax(0,1fr)]">

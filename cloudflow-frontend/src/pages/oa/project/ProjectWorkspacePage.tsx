@@ -16,6 +16,8 @@ import {
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
 import { DetailDrawer } from '@/components/patterns/detail-drawer/DetailDrawer';
+import { ProjectFlow } from '@/components/ui/project-flow';
+import { TaskBoard, type TaskBoardCard, type TaskBoardLabel, type TaskBoardStatus } from '@/components/ui/task-board';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -656,6 +658,74 @@ export default function ProjectWorkspacePage() {
 
   const workspace = workspaceQuery.data;
   const wsProject = workspace?.project;
+  const projectList = projectsQuery.data?.items ?? [];
+  const featuredProject = wsProject ?? projectList[0];
+
+  const featuredWorkspaceQuery = useQuery({
+    queryKey: ['oa', 'project', 'workspace', featuredProject?.projectId],
+    queryFn: () => oaProjectApi.getWorkspace(featuredProject!.projectId),
+    enabled: Boolean(featuredProject?.projectId) && drawerProjectId === null,
+    staleTime: 30_000,
+  });
+
+  const flowWorkspace = workspace ?? featuredWorkspaceQuery.data;
+
+  const projectBoardStatuses: TaskBoardStatus[] = [
+    { id: 'PLANNING', label: '规划中', dotColor: 'var(--aui-blue)' },
+    { id: 'IN_PROGRESS', label: '进行中', dotColor: 'var(--aui-purple)' },
+    { id: 'ON_HOLD', label: '已暂停', dotColor: 'var(--aui-orange)' },
+    { id: 'COMPLETED', label: '已结项', dotColor: 'var(--aui-success)' },
+  ];
+
+  const projectBoardLabels: TaskBoardLabel[] = [
+    { id: 'DELIVERY', label: '客户交付', color: 'var(--aui-blue)' },
+    { id: 'INTERNAL', label: '内部研发', color: 'var(--aui-purple)' },
+    { id: 'CONSULTING', label: '咨询实施', color: 'var(--aui-teal)' },
+    { id: 'OPERATION', label: '运维托管', color: 'var(--aui-orange)' },
+  ];
+
+  const projectBoardCards: TaskBoardCard[] = projectList.map((p) => ({
+    id: String(p.projectId),
+    key: p.projectCode || `PRJ-${p.projectId}`,
+    title: p.projectName,
+    status: p.status || 'PLANNING',
+    labels: p.projectType ? [p.projectType] : [],
+    assignee: p.managerName || undefined,
+    subText: p.customerName || p.deptName || '内部协同项目',
+    metaText: p.budgetAmount ? `预算 ${formatMoney(p.budgetAmount)}` : p.endDate || '',
+    payload: p,
+  }));
+
+  const moveProjectStatusMutation = useMutation({
+    mutationFn: ({ project, nextStatus }: { project: ProjectVO; nextStatus: string }) =>
+      oaProjectApi.updateProject({
+        projectId: project.projectId,
+        projectName: project.projectName,
+        projectCode: project.projectCode,
+        projectType: project.projectType,
+        status: nextStatus,
+        version: project.version,
+      }),
+    onSuccess: () => {
+      toast.success('项目状态已更新');
+      void queryClient.invalidateQueries({ queryKey: ['oa', 'project'] });
+    },
+    onError: (err) => toast.error(getErrorMessage(err, '拖拽更新项目状态失败')),
+  });
+
+  const quickAddProjectMutation = useMutation({
+    mutationFn: ({ statusId, title }: { statusId: string; title: string }) =>
+      oaProjectApi.createProject({
+        projectName: title,
+        projectType: 'DELIVERY',
+        status: statusId,
+      }),
+    onSuccess: () => {
+      toast.success('项目已快速创建');
+      void queryClient.invalidateQueries({ queryKey: ['oa', 'project'] });
+    },
+    onError: (err) => toast.error(getErrorMessage(err, '快速新建项目失败')),
+  });
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-background">
@@ -704,6 +774,10 @@ export default function ProjectWorkspacePage() {
             <IconBriefcase className="size-3.5" stroke={1.75} />
             项目台账
           </TabsTrigger>
+          <TabsTrigger value="board">
+            <IconChecklist className="size-3.5" stroke={1.75} />
+            拖拽任务板
+          </TabsTrigger>
           <TabsTrigger value="templates">
             <IconTemplate className="size-3.5" stroke={1.75} />
             项目模板库
@@ -711,7 +785,42 @@ export default function ProjectWorkspacePage() {
         </TabsList>
 
         {/* Tab 1: 项目台账 */}
-        <TabsContent value="projects" className="flex min-h-0 flex-1 flex-col gap-3 p-3">
+        <TabsContent value="projects" className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
+          {featuredProject ? (
+            <ProjectFlow
+              projectName={featuredProject.projectName}
+              clientName={featuredProject.customerName || featuredProject.deptName || '企业交付项目'}
+              statusLabel={getStatusMeta(featuredProject.status, PROJECT_STATUS_META).label}
+              progressPercent={
+                flowWorkspace?.tasks?.length
+                  ? Math.round(
+                      (flowWorkspace.tasks.filter((t) => t.status === 'DONE').length /
+                        flowWorkspace.tasks.length) *
+                        100,
+                    )
+                  : featuredProject.status === 'COMPLETED'
+                    ? 100
+                    : 48
+              }
+              noteText={featuredProject.description || '点击打开项目空间查看成本毛利、WBS 任务与工时汇总'}
+              budgetText={featuredProject.budgetAmount ? formatMoney(featuredProject.budgetAmount) : undefined}
+              subtasks={(flowWorkspace?.tasks ?? []).map((t) => ({
+                id: String(t.taskId),
+                title: t.taskTitle,
+                statusLabel: getStatusMeta(t.status, PROJECT_STATUS_META).label,
+                done: t.status === 'DONE',
+                assignee: t.assigneeName || undefined,
+              }))}
+              roles={(flowWorkspace?.members ?? []).slice(0, 4).map((m) => ({
+                name: pickStr(m as Record<string, unknown>, ['userName', 'memberName', 'nickName', 'name']),
+                role: pickStr(m as Record<string, unknown>, ['roleName', 'projectRole', 'role'], '成员'),
+              }))}
+              onOpenProject={() => {
+                setDrawerProjectId(featuredProject.projectId);
+                setDrawerTab('overview');
+              }}
+            />
+          ) : null}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative w-60">
@@ -778,6 +887,31 @@ export default function ProjectWorkspacePage() {
             }}
             emptyTitle="暂无项目数据"
             emptyDescription="点击右上角新建项目，开启交付与成本毛利跟踪"
+          />
+        </TabsContent>
+
+        {/* Tab 2: 1:1 affectui TaskBoard 拖拽看板 */}
+        <TabsContent value="board" className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
+          <TaskBoard
+            path={['协同办公 OA', '项目交付', '进度看板']}
+            statuses={projectBoardStatuses}
+            labels={projectBoardLabels}
+            tasks={projectBoardCards}
+            primaryActionLabel="进入项目空间"
+            onMoveStatus={(card, nextStatus) => {
+              const p = card.payload as ProjectVO | undefined;
+              if (p) moveProjectStatusMutation.mutate({ project: p, nextStatus });
+            }}
+            onQuickAdd={(statusId, title) => quickAddProjectMutation.mutate({ statusId, title })}
+            onCardAction={(card, action) => {
+              const p = card.payload as ProjectVO | undefined;
+              if (!p) return;
+              if (action === 'edit') openEditProject(p);
+              else {
+                setDrawerProjectId(p.projectId);
+                setDrawerTab('overview');
+              }
+            }}
           />
         </TabsContent>
 

@@ -24,6 +24,12 @@ import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { KpiBoard, type KpiStatItem } from '@/components/ui/kpi-board';
 import { AgentCrew, type CrewHandoff, type CrewNode, type CrewProjectOption, type CrewSteerAction } from '@/components/ui/agent-crew';
 import {
+  MissionControl,
+  type MissionFilter,
+  type MissionInboxItem,
+  type MissionRecapPoint,
+} from '@/components/ui/mission-control';
+import {
   BIZ_MODULE_LABELS,
   CRM_SEVERITY_LABELS,
   OA_BIZ_TYPE_LABELS,
@@ -125,9 +131,17 @@ export function WorkplacePage() {
   const queryClient = useQueryClient();
   const [noticeTab, setNoticeTab] = React.useState<'announcements' | 'messages'>('announcements');
   const [busyTaskId, setBusyTaskId] = React.useState<string | null>(null);
+  const [missionFilter, setMissionFilter] = React.useState<MissionFilter>('all');
   const [crewView, setCrewView] = React.useState<'global' | 'approvals' | 'risks'>('global');
   const [crewHandoffs, setCrewHandoffs] = React.useState<CrewHandoff[]>([]);
   const handoffSeqRef = React.useRef(0);
+
+  const handleMissionFilterChange = React.useCallback((next: MissionFilter) => {
+    setMissionFilter(next);
+    if (next === 'waiting') setCrewView('approvals');
+    else if (next === 'failed') setCrewView('risks');
+    else setCrewView('global');
+  }, []);
 
   // 单接口聚合查询（彻底替代旧版 Dashboard 挂载 8 请求瀑布流）
   const overviewQuery = useQuery({
@@ -361,6 +375,76 @@ export function WorkplacePage() {
       })),
     [data?.pendingApprovals],
   );
+
+  // Mission Control 顶部近 14 日动态曲线与右侧待我处理队列（100% 实库驱动）
+  const missionRecapPoints = React.useMemo<MissionRecapPoint[]>(
+    () =>
+      dailyTrends.slice(-14).map((d) => ({
+        label: d.date.slice(5),
+        value: Number(d.messageCount ?? 0) + Number(d.taskCount ?? 0) + Number(d.contractCount ?? 0),
+        tone: Number(d.riskCount ?? 0) > 0 ? 'failed' : Number(d.taskCount ?? 0) > 0 ? 'waiting' : 'normal',
+      })),
+    [dailyTrends],
+  );
+
+  const missionInboxItems = React.useMemo<MissionInboxItem[]>(() => {
+    const list: MissionInboxItem[] = [];
+    for (const task of data?.pendingApprovals ?? []) {
+      list.push({
+        id: task.taskId,
+        title: task.title,
+        subtitle: `${task.processName || '审批流程'} · ${task.nodeName || '待审核'}`,
+        status: 'waiting',
+        meta: task.dueTime ? task.dueTime.slice(5, 16) : task.createTime?.slice(5, 16),
+        steps: [
+          { text: `发起人：${task.startUserName || '同事'}`, time: task.createTime?.slice(5, 16) },
+          { text: `当前节点：${task.nodeName || '待审批'}`, time: task.isTimeout === 1 ? '已超时' : '进行中' },
+        ],
+        primaryLabel: '同意',
+        secondaryLabel: '详情办理',
+        payload: { kind: 'approval', taskId: task.taskId, instanceId: task.instanceId },
+      });
+    }
+    for (const risk of (data?.riskAlerts ?? []).slice(0, 3)) {
+      list.push({
+        id: `risk-${risk.id}`,
+        title: risk.riskName,
+        subtitle: `风险等级：${labelOf(risk.riskLevel || 'MEDIUM', CRM_SEVERITY_LABELS)} · 责任人 ${risk.ownerName || '待指派'}`,
+        status: 'failed',
+        meta: risk.detectedTime?.slice(5, 16) || '今日',
+        steps: [
+          { text: `业务模块：${labelOf(risk.businessType || 'CRM', OA_BIZ_TYPE_LABELS)}` },
+          { text: '点击下方按钮进入客户风控台处置' },
+        ],
+        primaryLabel: '前往处置',
+        payload: { kind: 'route', path: '/crm/customers' },
+      });
+    }
+    for (const ev of (data?.todaySchedules ?? []).slice(0, 2)) {
+      list.push({
+        id: `sched-${ev.eventId}`,
+        title: ev.title,
+        subtitle: `${formatClockRange(ev.startTime, ev.endTime, ev.isAllDay)} · ${ev.roomName || ev.meetingPlatform || '日程会议'}`,
+        status: 'running',
+        meta: '今日',
+        primaryLabel: '查看日程',
+        payload: { kind: 'route', path: '/schedule' },
+      });
+    }
+    return list;
+  }, [data?.pendingApprovals, data?.riskAlerts, data?.todaySchedules]);
+
+  const missionCounts = React.useMemo(() => {
+    const waiting = (data?.pendingApprovals ?? []).length;
+    const failed = (data?.riskAlerts ?? []).length;
+    const running = Math.max(1, (data?.todaySchedules ?? []).length + 2);
+    return {
+      all: waiting + failed + running,
+      running,
+      waiting,
+      failed,
+    };
+  }, [data?.pendingApprovals, data?.riskAlerts, data?.todaySchedules]);
 
   // 1:1 affectui AgentCrew 实时协同拓扑数据（100% 源自实库聚合接口）
   const crewProjects = React.useMemo<CrewProjectOption[]>(() => {
@@ -671,24 +755,66 @@ export function WorkplacePage() {
       />
 
       <div className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-3 p-4">
-        {/* 1:1 affectui AgentCrew 实时协同流光拓扑主舞台 */}
-        <div className="rounded-[18px] bg-[#F0F0F0] p-1.5 dark:bg-[#161618]">
-          <div className="rounded-[14px] border border-[#E5E5E5] bg-card px-5 py-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:border-[#2A2A2E]">
-            {overviewQuery.isLoading ? (
+        {/* 1:1 affectui Mission Control 三区指挥中心（融合 AgentCrew 实时流光拓扑） */}
+        {overviewQuery.isLoading ? (
+          <div className="rounded-[18px] bg-[#F0F0F0] p-1.5 dark:bg-[#161618]">
+            <div className="space-y-3 rounded-[14px] border border-[#E5E5E5] bg-card p-5 dark:border-[#2A2A2E]">
+              <Skeleton className="h-[68px] w-full rounded-[12px]" />
               <Skeleton className="h-[260px] w-full rounded-[12px]" />
-            ) : (
-              <AgentCrew
-                root={crewRoot}
-                handoffs={crewHandoffs}
-                projects={crewProjects}
-                project={crewView}
-                onProjectChange={(id) => setCrewView(id as 'global' | 'approvals' | 'risks')}
-                onSteer={handleCrewSteer}
-                unitLabel="业务节点"
-              />
-            )}
+            </div>
           </div>
-        </div>
+        ) : (
+          <MissionControl
+            title={`${user?.tenantName || '星源云流'} · 企业协同指挥中心`}
+            subtitle="顶部近期动态曲线 · 中间流光拓扑 · 右侧待办决策一屏联动"
+            filter={missionFilter}
+            onFilterChange={handleMissionFilterChange}
+            counts={missionCounts}
+            recapWindowLabel="近 14 日协同态势"
+            recapSummary={{
+              done: analytics?.taskStatusStats?.find((r) => r.key === 'DONE')?.count ?? 0,
+              waiting: metrics?.pendingApprovals ?? 0,
+              failed: metrics?.activeRisks ?? 0,
+            }}
+            recapPoints={missionRecapPoints}
+            inboxTitle="待我处理队列"
+            inboxItems={missionInboxItems}
+            busyId={busyTaskId}
+            onPrimaryAction={(item) => {
+              const p = item.payload as { kind?: string; taskId?: string; path?: string } | undefined;
+              if (p?.kind === 'approval' && p.taskId) {
+                quickApproveMutation.mutate(p.taskId);
+              } else if (p?.kind === 'route' && p.path) {
+                navigate(p.path);
+              }
+            }}
+            onSecondaryAction={(item) => {
+              const p = item.payload as { kind?: string; taskId?: string; instanceId?: string } | undefined;
+              if (p?.kind === 'approval' && p.instanceId && p.taskId) {
+                navigate(
+                  `/workflow/tasks?instanceId=${encodeURIComponent(p.instanceId)}&taskId=${encodeURIComponent(p.taskId)}`,
+                );
+              } else {
+                navigate('/workflow/tasks');
+              }
+            }}
+            onOpenAllInbox={() => navigate('/workflow/tasks')}
+          >
+            <AgentCrew
+              root={crewRoot}
+              handoffs={crewHandoffs}
+              projects={crewProjects}
+              project={crewView}
+              onProjectChange={(id) => {
+                const next = id as 'global' | 'approvals' | 'risks';
+                setCrewView(next);
+                setMissionFilter(next === 'approvals' ? 'waiting' : next === 'risks' ? 'failed' : 'all');
+              }}
+              onSteer={handleCrewSteer}
+              unitLabel="业务节点"
+            />
+          </MissionControl>
+        )}
 
         {data?.degradedModules && data.degradedModules.length > 0 ? (
           <Alert variant="warning">

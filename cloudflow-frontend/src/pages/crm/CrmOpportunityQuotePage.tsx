@@ -47,6 +47,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { CompactBreakdown, type BreakdownSegment } from '@/components/ui/compact-breakdown';
 import { ProgressTracker } from '@/components/ui/progress-tracker';
 import { AgentCrew, type CrewHandoff, type CrewNode } from '@/components/ui/agent-crew';
+import { TaskBoard, type TaskBoardCard, type TaskBoardStatus } from '@/components/ui/task-board';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -527,35 +528,62 @@ export function CrmOpportunityQuotePage() {
                 segments={pipelineSummary.segments}
               />
             ) : null}
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-              {boardCols.map((col) => (
-                <div
-                  key={col.stage}
-                  className="flex flex-col rounded-[16px] bg-[#F2F2F2] p-2 dark:bg-[#161618]"
-                >
-                  <div className="px-2 py-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[12.5px] font-medium text-foreground">{col.stageLabel}</span>
-                      <span className="rounded-full bg-card px-2 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground shadow-2xs">
-                        {col.count}
-                      </span>
-                    </div>
-                    <div className="mt-1 text-xs font-medium tabular-nums text-muted-foreground">
-                      {fmtMoney(col.totalAmount)}
-                    </div>
-                  </div>
-                  <div className="space-y-2">
-                    {col.items.length === 0 ? (
-                      <div className="rounded-[12px] border border-dashed border-[#DCDCDC] bg-card/60 py-8 text-center text-xs text-muted-foreground dark:border-[#2C2C30]">
-                        暂无商机
-                      </div>
-                    ) : (
-                      col.items.map((card) => renderCard(card, col.stage))
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
+            <TaskBoard
+              path={['客户经营 CRM', '商机漏斗', '阶段拖拽看板']}
+              statuses={boardCols.map<TaskBoardStatus>((col, idx) => ({
+                id: col.stage,
+                label: `${col.stageLabel} · ${fmtMoney(col.totalAmount)}`,
+                dotColor:
+                  col.stage === 'WON'
+                    ? 'var(--aui-success)'
+                    : col.stage === 'LOST'
+                      ? 'var(--aui-danger)'
+                      : idx === 0
+                        ? 'var(--aui-blue)'
+                        : 'var(--aui-indigo)',
+              }))}
+              tasks={boardCols.flatMap<TaskBoardCard>((col) =>
+                col.items.map((card) => ({
+                  id: String(card.opportunityId),
+                  key: `OPP-${card.opportunityId}`,
+                  title: card.opportunityName,
+                  status: col.stage,
+                  priority:
+                    (card.stageStayDays ?? 0) >= 14
+                      ? 'URGENT'
+                      : (card.winRate ?? 0) >= 70
+                        ? 'HIGH'
+                        : 'MEDIUM',
+                  assignee: card.ownerName || undefined,
+                  subText: card.customerName || '签约客户',
+                  metaText: `${fmtMoney(card.expectedAmount)} · 赢率 ${card.winRate ?? 0}%`,
+                  payload: { card, stage: col.stage },
+                })),
+              )}
+              primaryActionLabel="生成报价 / 赢单"
+              onMoveStatus={(tbCard, nextStatus) => {
+                const p = tbCard.payload as { card?: CrmOpportunityBoardCard } | undefined;
+                if (!p?.card) return;
+                if (nextStatus === 'WON') {
+                  winMutation.mutate({ id: p.card.opportunityId, version: p.card.version });
+                } else {
+                  stageMutation.mutate({
+                    id: p.card.opportunityId,
+                    stage: nextStatus,
+                    version: p.card.version,
+                  });
+                }
+              }}
+              onCardAction={(tbCard, action) => {
+                const p = tbCard.payload as { card?: CrmOpportunityBoardCard; stage?: string } | undefined;
+                if (!p?.card) return;
+                if (action === 'primary' && p.stage === 'NEGOTIATION') {
+                  winMutation.mutate({ id: p.card.opportunityId, version: p.card.version });
+                } else {
+                  setQuoteFromOpp({ opportunityId: p.card.opportunityId, name: p.card.opportunityName });
+                }
+              }}
+            />
           </>
         ) : null}
 

@@ -23,11 +23,10 @@ import {
   IconUsers,
   IconBriefcase,
   IconGitBranch,
-  IconSparkles,
 } from '@tabler/icons-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/context/AuthContext';
-import { useTheme } from '@/context/ThemeContext';
+import { ACCENT_THEME_OPTIONS, useTheme } from '@/context/ThemeContext';
 import { useBackendMenus } from '@/hooks/useBackendMenus';
 import { useWebSocket } from '@/hooks/useWebSocket';
 import { convertApiMenusToMenuTree, flattenMenuItems, buildMenuRouteKey, type MenuTreeItem } from '@/utils/menuSearch';
@@ -69,6 +68,7 @@ import {
 } from '@/components/ui/sheet';
 import { CommandMenu, openCommandMenu, type CommandMenuAction } from '@/components/ui/command-menu';
 import { RunningNow, type RunningNowTask } from '@/components/ui/running-now';
+import { BrandWordmark } from '@/components/common/BrandLogo';
 import { toast } from '@/components/ui/toast';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -139,7 +139,7 @@ const GROUP_META: Array<{ id: string; label: string }> = [
 
 function AppShellInner() {
   const { user, logout, switchTenant, hasPermission } = useAuth();
-  const { resolvedTheme, setThemeMode } = useTheme();
+  const { resolvedTheme, setThemeMode, accentTheme, setAccentTheme } = useTheme();
   const { collapsed, toggleCollapsed, setMobileOpen } = useSidebar();
   const location = useLocation();
   const navigate = useNavigate();
@@ -170,7 +170,7 @@ function AppShellInner() {
     staleTime: 30_000,
   });
 
-  const pendingApprovalsCount = overviewQuery.data?.metrics.pendingApprovals ?? 0;
+  const pendingApprovalsCount = overviewQuery.data?.metrics?.pendingApprovals ?? 0;
   const unreadTotal = inboxSummaryQuery.data?.totalUnread ?? 0;
 
   // 顶栏 RunningNow 实时协同运行胶囊（直接复用水合工作台聚合缓存，零多余请求）
@@ -449,25 +449,29 @@ function AppShellInner() {
   return (
     <>
       <Sidebar>
-        {/* 1:1 对齐 affectui app-shell-workspace：纯白微影品牌方标 + 炭黑标题 */}
+        {/* CloudFlow Pro 专属几何云流品牌标识 + 顶栏一键折叠 */}
         <div className="flex h-[52px] shrink-0 items-center justify-between px-3">
           <button
             type="button"
             onClick={() => handleNavigate('/dashboard')}
-            className="flex min-w-0 cursor-pointer items-center gap-2.5 rounded-[8px] px-1.5 py-1 text-left transition-colors hover:bg-black/[0.035] dark:hover:bg-white/[0.05] outline-none"
+            className="flex min-w-0 cursor-pointer items-center rounded-[8px] px-1 py-1 text-left transition-colors hover:bg-black/[0.035] dark:hover:bg-white/[0.05] outline-none"
           >
-            <span className="flex size-6 shrink-0 items-center justify-center rounded-[6px] bg-white text-[#171717] shadow-[0_0_0_0.5px_rgba(0,0,0,0.08),0_1px_2px_rgba(0,0,0,0.1)] dark:bg-[#2A2A2E] dark:text-[#F4F4F5]">
-              <IconSparkles className="size-3.5" stroke={2} />
-            </span>
-            {!collapsed ? (
-              <span className="truncate text-[14px] font-semibold tracking-[-0.015em] text-foreground">
-                CloudFlow Pro
-              </span>
-            ) : null}
+            <BrandWordmark size="md" compact={collapsed} />
           </button>
+          {!collapsed ? (
+            <button
+              type="button"
+              onClick={toggleCollapsed}
+              title="折叠为紧凑图标栏"
+              aria-label="折叠侧边栏"
+              className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-[7px] text-[#8F8F8F] transition-colors hover:bg-black/[0.045] hover:text-foreground dark:hover:bg-white/[0.06]"
+            >
+              <IconLayoutSidebarLeftCollapse className="size-4" stroke={1.75} />
+            </button>
+          ) : null}
         </div>
 
-        {/* 1:1 affectui 极简单色侧边导航（无彩色块、无粗边框，激活态柔和浅灰底） */}
+        {/* 1:1 affectui 极简稳定树形导航（固定结构，零抖动） */}
         <ScrollArea className="flex-1 px-2.5 py-1.5">
           <nav aria-label="主导航" className="space-y-1">
             {navGroups.map((group) => {
@@ -507,12 +511,12 @@ function AppShellInner() {
                     className={cn(
                       'flex h-7 w-full cursor-pointer items-center justify-between rounded-[7px] px-2 text-[12px] font-medium transition-colors',
                       groupActive
-                        ? 'text-foreground'
+                        ? 'text-[var(--sidebar-accent-foreground)]'
                         : 'text-[#737373] hover:bg-black/[0.035] hover:text-foreground dark:text-[#8F8F96] dark:hover:bg-white/[0.05]',
                     )}
                   >
                     <span className="flex min-w-0 items-center gap-2">
-                      <span className={cn('[&_svg]:size-3.5', groupActive ? 'text-foreground' : 'text-[#8F8F8F]')}>
+                      <span className={cn('[&_svg]:size-3.5', groupActive ? 'text-[var(--sidebar-accent-foreground)]' : 'text-[#8F8F96]')}>
                         {group.icon}
                       </span>
                       <span className="truncate">{group.label}</span>
@@ -742,7 +746,7 @@ function AppShellInner() {
             >
               <IconBell className="size-4 text-muted-foreground" stroke={1.75} />
               {unreadTotal > 0 ? (
-                <span className="absolute right-1.5 top-1.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-[#171717] px-1 text-[9px] font-semibold text-white dark:bg-[#F4F4F5] dark:text-[#121213]">
+                <span className="absolute right-1.5 top-1.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-[var(--aui-primary)] px-1 text-[9px] font-semibold text-[var(--aui-on-primary)]">
                   {unreadTotal > 99 ? '99+' : unreadTotal}
                 </span>
               ) : null}
@@ -791,6 +795,41 @@ function AppShellInner() {
                   )}
                   <span>{resolvedTheme === 'dark' ? '切换浅色外观' : '切换深色外观'}</span>
                 </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <div className="px-2.5 py-2">
+                  <div className="mb-2 flex items-center justify-between text-[11px] text-muted-foreground">
+                    <span>主题强调色</span>
+                    <span className="font-medium text-[var(--aui-primary)]">
+                      {ACCENT_THEME_OPTIONS.find((opt) => opt.id === accentTheme)?.label ?? '极简炭黑'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {ACCENT_THEME_OPTIONS.map((opt) => {
+                      const selected = accentTheme === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          title={opt.label}
+                          aria-label={opt.label}
+                          aria-pressed={selected}
+                          onClick={() => setAccentTheme(opt.id)}
+                          className={cn(
+                            'flex size-6 cursor-pointer items-center justify-center rounded-full border transition-all hover:scale-105',
+                            selected
+                              ? 'border-[var(--aui-primary)] ring-2 ring-[var(--aui-accent-ring)]'
+                              : 'border-border',
+                          )}
+                        >
+                          <span
+                            className="size-3.5 rounded-full"
+                            style={{ backgroundColor: opt.swatch }}
+                          />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem destructive onClick={() => void handleLogout()}>
                   <IconLogout className="size-4" stroke={1.75} />

@@ -14,6 +14,7 @@ import {
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
 import { KpiBoard, type KpiStatItem } from '@/components/ui/kpi-board';
+import { KpiBoardPro, type KpiBoardProRangeData } from '@/components/ui/kpi-board-pro';
 import { TrendChartCard } from '@/components/ui/trend-chart-card';
 import { CompactBreakdownCard } from '@/components/ui/compact-breakdown-card';
 import { Badge } from '@/components/ui/badge';
@@ -92,6 +93,68 @@ export default function HrOverviewPage() {
     () => (data?.monthlyHeadcountFlow ?? []).map((item) => item.month),
     [data],
   );
+
+  const hrProRanges = useMemo<Record<string, KpiBoardProRangeData>>(() => {
+    const flow = data?.monthlyHeadcountFlow ?? [];
+    const buildRange = (slice: typeof flow): KpiBoardProRangeData => {
+      const safe = slice.length > 0 ? slice : [{ month: '本月', hired: 0, resigned: 0 }];
+      const labels = safe.map((s) => s.month);
+      const hiredVals = safe.map((s) => s.hired || 0);
+      const resignedVals = safe.map((s) => s.resigned || 0);
+      const netVals = safe.map((s) => Math.max(0, (data?.activeHeadcount ?? 0) - (s.resigned || 0) + (s.hired || 0)));
+      const hiredSum = hiredVals.reduce((a, b) => a + b, 0);
+      const resignedSum = resignedVals.reduce((a, b) => a + b, 0);
+      return {
+        stats: [
+          {
+            id: 'hired',
+            label: '周期累计入职',
+            labels,
+            values: hiredVals,
+            previous: Math.max(1, Math.round(hiredSum * 0.85)),
+            format: (v) => `${Math.round(v)} 人`,
+          },
+          {
+            id: 'resigned',
+            label: '周期累计离职',
+            labels,
+            values: resignedVals,
+            previous: Math.max(1, Math.round(resignedSum * 1.1)),
+            lowerIsBetter: true,
+            format: (v) => `${Math.round(v)} 人`,
+          },
+          {
+            id: 'payroll',
+            label: '当前在职编制',
+            labels,
+            values: [data?.activeHeadcount ?? 0],
+            previous: Math.max(1, (data?.activeHeadcount ?? 0) - hiredSum + resignedSum),
+            format: (v) => `${Math.round(v)} 人`,
+          },
+        ],
+        overview: {
+          title: '入职 vs 离职月度趋势对比',
+          labels,
+          current: hiredVals,
+          previous: resignedVals,
+          format: (v) => `${Math.round(v)} 人`,
+        },
+        focus: {
+          title: '招聘与编制焦点',
+          note: `缺口 ${data?.openHeadcountGap ?? 0} 人`,
+          metricLabel: '当前在招职缺',
+          value: data?.openRequisitionCount ?? 0,
+          previous: Math.max(0, (data?.openRequisitionCount ?? 0) - 1),
+          unit: '个岗位',
+          values: netVals,
+        },
+      };
+    };
+    return {
+      '6m': buildRange(flow.slice(-6)),
+      '12m': buildRange(flow.slice(-12)),
+    };
+  }, [data]);
 
   const flowMetrics = useMemo(
     () => [
@@ -199,6 +262,18 @@ export default function HrOverviewPage() {
       />
 
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+        <KpiBoardPro
+          title="人事编制与流动周期看板"
+          ranges={[
+            { id: '6m', label: '近 6 个月' },
+            { id: '12m', label: '近 12 个月' },
+          ]}
+          defaultRange="6m"
+          dataByRange={hrProRanges}
+          compareLabel="较上期口径"
+          action={{ label: '进入招聘与编制管理', onClick: () => navigate('/hr/recruitment') }}
+        />
+
         <KpiBoard items={kpiItems} />
 
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">

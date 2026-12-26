@@ -41,6 +41,7 @@ import { KpiBoard, type KpiStatItem } from '@/components/ui/kpi-board';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { DecisionInbox, type DecisionInboxItem } from '@/components/ui/decision-inbox';
 import { ProgressTracker } from '@/components/ui/progress-tracker';
+import { TaskBoard, type TaskBoardCard, type TaskBoardLabel, type TaskBoardStatus } from '@/components/ui/task-board';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -73,6 +74,7 @@ function ticketTone(status?: string): BadgeTone {
 export function CrmActivityTicketPage() {
   const queryClient = useQueryClient();
   const [tab, setTab] = React.useState<'activities' | 'emails' | 'tickets' | 'sla'>('activities');
+  const [ticketViewMode, setTicketViewMode] = React.useState<'board' | 'table'>('board');
   const [showActAssist, setShowActAssist] = React.useState(false);
   const [actPage, setActPage] = React.useState(1);
   const [ticketPage, setTicketPage] = React.useState(1);
@@ -488,21 +490,80 @@ export function CrmActivityTicketPage() {
         ) : null}
 
         {tab === 'tickets' ? (
-          <CrmTable
-            columns={ticketColumns}
-            data={ticketItems}
-            rowKey={(r) => r.ticketId}
-            loading={ticketsQuery.isLoading}
-            footer={
-              <Pagination
-                pageNum={ticketPage}
-                pageSize={20}
-                total={ticketsQuery.data?.total ?? 0}
-                onPageChange={setTicketPage}
-                className="border-t-0 px-2.5 pt-2 pb-1"
+          <div className="space-y-3">
+            <div className="flex items-center justify-end">
+              <SegmentedControl<'board' | 'table'>
+                size="sm"
+                value={ticketViewMode}
+                onChange={setTicketViewMode}
+                options={[
+                  { value: 'board', label: '工单任务板' },
+                  { value: 'table', label: '台账列表' },
+                ]}
               />
-            }
-          />
+            </div>
+            {ticketViewMode === 'board' ? (
+              <TaskBoard
+                path={['客户服务', '工单协同', '处理看板']}
+                statuses={[
+                  { id: 'PENDING_ASSIGNMENT', label: '待分派', dotColor: 'var(--aui-orange)' },
+                  { id: 'IN_PROGRESS', label: '处理中', dotColor: 'var(--aui-blue)' },
+                  { id: 'RESOLVED', label: '已解决', dotColor: 'var(--aui-success)' },
+                  { id: 'CLOSED', label: '已关闭', dotColor: 'var(--aui-muted)' },
+                ] satisfies TaskBoardStatus[]}
+                labels={[
+                  { id: 'P1', label: 'P1 紧急', color: 'var(--aui-danger)' },
+                  { id: 'P2', label: 'P2 高优', color: 'var(--aui-orange)' },
+                  { id: 'P3', label: 'P3 常规', color: 'var(--aui-blue)' },
+                ] satisfies TaskBoardLabel[]}
+                tasks={ticketItems.map<TaskBoardCard>((tk) => ({
+                  id: String(tk.ticketId),
+                  key: tk.ticketNo || `TK-${tk.ticketId}`,
+                  title: tk.ticketTitle,
+                  status: tk.status || 'PENDING_ASSIGNMENT',
+                  priority: tk.severity === 'P1' ? 'URGENT' : tk.severity === 'P2' ? 'HIGH' : 'MEDIUM',
+                  labels: tk.severity ? [tk.severity] : [],
+                  assignee: tk.ownerName || undefined,
+                  subText: tk.customerName || '门户客户',
+                  metaText: tk.dueTime ? `SLA ${tk.dueTime.slice(5, 16)}` : '',
+                  payload: tk,
+                }))}
+                primaryActionLabel="填写方案并解决"
+                onMoveStatus={(card, nextStatus) => {
+                  const tk = card.payload as CrmServiceTicketVO | undefined;
+                  if (tk && (nextStatus === 'RESOLVED' || nextStatus === 'CLOSED')) {
+                    setResolveTarget(tk);
+                    setSolutionText('');
+                  } else {
+                    toast({ message: '请在工单详情中完成分派或结单操作', state: 'info' });
+                  }
+                }}
+                onCardAction={(card) => {
+                  const tk = card.payload as CrmServiceTicketVO | undefined;
+                  if (tk && tk.status !== 'RESOLVED' && tk.status !== 'CLOSED') {
+                    setResolveTarget(tk);
+                    setSolutionText('');
+                  }
+                }}
+              />
+            ) : (
+              <CrmTable
+                columns={ticketColumns}
+                data={ticketItems}
+                rowKey={(r) => r.ticketId}
+                loading={ticketsQuery.isLoading}
+                footer={
+                  <Pagination
+                    pageNum={ticketPage}
+                    pageSize={20}
+                    total={ticketsQuery.data?.total ?? 0}
+                    onPageChange={setTicketPage}
+                    className="border-t-0 px-2.5 pt-2 pb-1"
+                  />
+                }
+              />
+            )}
+          </div>
         ) : null}
 
         {tab === 'sla' ? (

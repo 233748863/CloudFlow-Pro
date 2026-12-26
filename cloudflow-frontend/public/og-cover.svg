@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" fill="none">
+  <defs>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.2" fill="#171717" fill-opacity="0.08" />
+    </pattern>
+    <linearGradient id="tile" x1="120" y1="160" x2="320" y2="380" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#28282E" />
+      <stop offset="100%" stop-color="#111114" />
+    </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(268 232) rotate(130) scale(110)">
+      <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#3B82F6" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="flow" x1="184" y1="304" x2="262" y2="278" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2F6BFF" />
+      <stop offset="100%" stop-color="#60A5FA" />
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="#F8F8F8" />
+  <rect width="1200" height="630" fill="url(#dots)" />
+  <rect x="72" y="72" width="1056" height="486" rx="34" fill="#EFEFEF" />
+  <rect x="84" y="84" width="1032" height="462" rx="26" fill="#FFFFFF" stroke="#E5E5E5" stroke-width="2" />
+  <g transform="translate(152, 223)">
+    <rect width="184" height="184" rx="48" fill="url(#tile)" />
+    <rect width="184" height="184" rx="48" fill="url(#glow)" />
+    <rect x="2" y="2" width="180" height="180" rx="46" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="3" />
+    <path d="M46 93.4C46 66.7 66.7 48.9 93.4 48.9C116.2 48.9 134.6 63.8 139.2 84.5" stroke="#FFFFFF" stroke-width="15.5" stroke-linecap="round" />
+    <path d="M139.5 107.8C139.5 122.2 127.7 132.3 112.1 132.3H64.7C52.3 132.3 43.7 124.2 43.7 113.6" stroke="#E4E4EC" stroke-width="15.5" stroke-linecap="round" />
+    <path d="M60.4 105.8C77.6 105.8 84.8 88.6 103.5 88.6H118.4" stroke="url(#flow)" stroke-width="14.4" stroke-linecap="round" />
+    <circle cx="119" cy="88.6" r="4.8" fill="#E0F2FE" />
+  </g>
+  <text x="382" y="294" fill="#171717" font-family="Inter, PingFang SC, Microsoft YaHei, sans-serif" font-size="68" font-weight="700" letter-spacing="-2">CloudFlow Pro</text>
+  <text x="384" y="352" fill="#6B6B6B" font-family="Inter, PingFang SC, Microsoft YaHei, sans-serif" font-size="28" font-weight="400">企业级一体化协同与经营工作台</text>
+  <text x="384" y="402" fill="#9A9AA2" font-family="Inter, PingFang SC, Microsoft YaHei, sans-serif" font-size="20">流程引擎 · 客户经营 CRM · 协同办公 OA · 人力资源 HR</text>
+</svg>

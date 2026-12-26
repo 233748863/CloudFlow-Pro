@@ -34,6 +34,7 @@ import {
   listMyAgentSettings,
   type AgentSettingPayload,
 } from '@/services/workflow/agents';
+import { getUsers } from '@/services/api/workflow/users';
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { CrmTable, type CrmTableColumn } from '@/components/ui/crm-table';
 import { SegmentedControl } from '@/components/ui/segmented-control';
@@ -99,6 +100,31 @@ function statusMeta(status?: string): { label: string; tone: BadgeTone } {
       return { label: '已读', tone: 'neutral' };
     case 'DRAFT':
       return { label: '草稿', tone: 'warning' };
+    default:
+      return { label: status || '-', tone: 'neutral' };
+  }
+}
+
+function agentEffectiveStatusMeta(status?: string): { label: string; tone: BadgeTone } {
+  const s = (status || '').toUpperCase();
+  switch (s) {
+    case 'ACTIVE':
+    case 'EFFECTIVE':
+    case 'ENABLED':
+      return { label: '生效中', tone: 'success' };
+    case 'PENDING':
+    case 'UPCOMING':
+    case 'NOT_STARTED':
+    case 'SCHEDULED':
+      return { label: '待生效', tone: 'warning' };
+    case 'EXPIRED':
+    case 'ENDED':
+      return { label: '已过期', tone: 'neutral' };
+    case 'DISABLED':
+    case 'INACTIVE':
+    case 'REVOKED':
+    case 'CANCELLED':
+      return { label: '已停用', tone: 'neutral' };
     default:
       return { label: status || '-', tone: 'neutral' };
   }
@@ -214,10 +240,17 @@ export function ApprovalCenterPage({
     enabled: agentModalOpen,
   });
 
+  const agentUsersQuery = useQuery({
+    queryKey: ['workflow', 'agent-user-options'],
+    queryFn: getUsers,
+    enabled: agentModalOpen,
+    staleTime: 5 * 60 * 1000,
+  });
+
   const createAgentMutation = useMutation({
     mutationFn: () => {
       const uid = Number(agentForm.agentUserId.trim());
-      if (!Number.isFinite(uid) || uid <= 0) throw new Error('请输入有效的代理人用户 ID');
+      if (!Number.isFinite(uid) || uid <= 0) throw new Error('请选择代理同事或输入有效用户 ID');
       if (!agentForm.startTime || !agentForm.endTime) throw new Error('请填写代理生效起止时间');
       const fmt = (raw: string) =>
         raw.includes('T') ? `${raw.replace('T', ' ')}${raw.length === 16 ? ':00' : ''}` : raw;
@@ -900,14 +933,34 @@ export function ApprovalCenterPage({
           </DialogHeader>
 
           <div className="space-y-4">
-            <div className="grid grid-cols-1 gap-2.5 rounded-[8px] border border-border bg-slate-50/60 p-3 text-xs sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2.5 rounded-[8px] border border-border bg-muted/40 p-3 text-xs sm:grid-cols-2">
               <div className="space-y-1">
-                <label className="font-medium text-muted-foreground">代理人用户 ID *</label>
-                <Input
-                  value={agentForm.agentUserId}
-                  onChange={(e) => setAgentForm((p) => ({ ...p, agentUserId: e.target.value }))}
-                  placeholder="输入目标用户 ID"
-                />
+                <label className="font-medium text-muted-foreground">代理同事 *</label>
+                {(agentUsersQuery.data ?? []).length > 0 ? (
+                  <Select
+                    value={agentForm.agentUserId}
+                    onValueChange={(value) =>
+                      setAgentForm((p) => ({ ...p, agentUserId: value ?? '' }))
+                    }
+                  >
+                    <SelectTrigger className="h-8 text-xs">
+                      <SelectValue placeholder="请选择代理同事" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(agentUsersQuery.data ?? []).map((u) => (
+                        <SelectItem key={u.id} value={u.id}>
+                          {u.deptName ? `${u.name}（${u.deptName}）` : u.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <Input
+                    value={agentForm.agentUserId}
+                    onChange={(e) => setAgentForm((p) => ({ ...p, agentUserId: e.target.value }))}
+                    placeholder={agentUsersQuery.isLoading ? '正在加载企业成员…' : '输入代理人用户 ID'}
+                  />
+                )}
               </div>
               <div className="space-y-1">
                 <label className="font-medium text-muted-foreground">代理模式</label>
@@ -981,11 +1034,10 @@ export function ApprovalCenterPage({
                         <Badge tone={item.agentMode === 'AGENT' ? 'info' : 'neutral'}>
                           {item.agentMode === 'AGENT' ? '全权代理' : '协办'}
                         </Badge>
-                        {item.effectiveStatus ? (
-                          <Badge tone={item.effectiveStatus === 'ACTIVE' ? 'success' : 'neutral'}>
-                            {item.effectiveStatus}
-                          </Badge>
-                        ) : null}
+                        {item.effectiveStatus ? (() => {
+                          const meta = agentEffectiveStatusMeta(item.effectiveStatus);
+                          return <Badge tone={meta.tone}>{meta.label}</Badge>;
+                        })() : null}
                       </div>
                       <div className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
                         {item.startTime} ~ {item.endTime}

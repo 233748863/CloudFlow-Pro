@@ -11,6 +11,8 @@ import {
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
 import { DetailDrawer } from '@/components/patterns/detail-drawer/DetailDrawer';
+import { CalmInbox, type CalmInboxItem } from '@/components/ui/calm-inbox';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -49,6 +51,7 @@ export default function MessageInboxPage() {
   const [pageSize, setPageSize] = React.useState(20);
   const [category, setCategory] = React.useState('ALL');
   const [readFilter, setReadFilter] = React.useState('ALL');
+  const [viewMode, setViewMode] = React.useState<'inbox' | 'table'>('inbox');
   const [keyword, setKeyword] = React.useState('');
   const [selected, setSelected] = React.useState<MyMessageVO | null>(null);
   const [prefOpen, setPrefOpen] = React.useState(false);
@@ -161,6 +164,15 @@ export default function MessageInboxPage() {
         }
         actions={
           <>
+            <SegmentedControl<'inbox' | 'table'>
+              size="sm"
+              value={viewMode}
+              onChange={setViewMode}
+              options={[
+                { value: 'inbox', label: '双栏收件箱' },
+                { value: 'table', label: '台账表格' },
+              ]}
+            />
             <Button
               size="sm"
               variant="outline"
@@ -217,26 +229,54 @@ export default function MessageInboxPage() {
       />
 
       <div className="flex min-h-0 flex-1 flex-col p-4">
-        <DataTablePro
-          className="min-h-0 flex-1"
-          columns={columns}
-          data={inboxQuery.data?.items ?? []}
-          rowKey={(row) => row.recordId}
-          loading={inboxQuery.isLoading}
-          pageNum={pageNum}
-          pageSize={pageSize}
-          total={inboxQuery.data?.total ?? 0}
-          onPageChange={setPageNum}
-          onPageSizeChange={(size) => { setPageSize(size); setPageNum(1); }}
-          onRowClick={handleOpenDetail}
-          activeRowKey={selected?.recordId}
-          emptyTitle="暂无站内消息"
-          emptyDescription="审批待办、企业公告与系统提醒将统一汇聚于此"
-        />
+        {viewMode === 'inbox' ? (
+          <CalmInbox
+            loading={inboxQuery.isLoading}
+            selectedId={selected ? String(selected.recordId) : null}
+            items={(inboxQuery.data?.items ?? []).map<CalmInboxItem>((row) => ({
+              id: String(row.recordId),
+              title: row.title,
+              content: row.content,
+              categoryLabel: CATEGORY_MAP[row.messageCategory || '']?.label ?? row.messageCategory ?? '通知',
+              unread: row.readFlag !== 1,
+              time: row.sendTime || row.createTime,
+              linkUrl: row.linkUrl,
+              payload: row,
+            }))}
+            onSelect={(item) => {
+              const row = item.payload as MyMessageVO | undefined;
+              if (row) handleOpenDetail(row);
+            }}
+            onMarkRead={(item) => {
+              const row = item.payload as MyMessageVO | undefined;
+              if (row && row.readFlag !== 1) markReadMutation.mutate({ recordIds: [row.recordId] });
+            }}
+            onOpenLink={(item) => {
+              if (item.linkUrl?.startsWith('/')) navigate(item.linkUrl);
+            }}
+          />
+        ) : (
+          <DataTablePro
+            className="min-h-0 flex-1"
+            columns={columns}
+            data={inboxQuery.data?.items ?? []}
+            rowKey={(row) => row.recordId}
+            loading={inboxQuery.isLoading}
+            pageNum={pageNum}
+            pageSize={pageSize}
+            total={inboxQuery.data?.total ?? 0}
+            onPageChange={setPageNum}
+            onPageSizeChange={(size) => { setPageSize(size); setPageNum(1); }}
+            onRowClick={handleOpenDetail}
+            activeRowKey={selected?.recordId}
+            emptyTitle="暂无站内消息"
+            emptyDescription="审批待办、企业公告与系统提醒将统一汇聚于此"
+          />
+        )}
       </div>
 
       <DetailDrawer
-        open={Boolean(selected)}
+        open={viewMode === 'table' && Boolean(selected)}
         onOpenChange={(open) => { if (!open) setSelected(null); }}
         title={selected?.title || '消息详情'}
         description={selected?.sendTime || selected?.createTime}

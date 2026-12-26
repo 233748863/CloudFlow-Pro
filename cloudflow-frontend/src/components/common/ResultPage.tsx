@@ -9,10 +9,10 @@ import {
   IconRefresh,
   IconSearchOff,
   IconServerOff,
-  IconSparkles,
   IconWifiOff,
 } from '@tabler/icons-react';
 import { Button } from '@/components/ui/button';
+import { BrandMark } from '@/components/common/BrandLogo';
 import { Badge, type BadgeTone } from '@/components/ui/badge';
 import { cn } from '@/utils/cn';
 
@@ -186,9 +186,7 @@ export const ResultPage: React.FC<ResultPageProps> = ({
         {/* 顶部灰托盘状态条 */}
         <div className="flex items-center justify-between px-3.5 py-2 text-xs">
           <div className="flex items-center gap-2 text-muted-foreground">
-            <span className="flex size-5 items-center justify-center rounded-[6px] bg-card text-foreground shadow-[0_0_0_1px_var(--border)]">
-              <IconSparkles className="size-3" stroke={1.9} />
-            </span>
+            <BrandMark size={20} variant="tile" />
             <span className="font-medium text-foreground">CloudFlow Pro</span>
             <span className="text-border">/</span>
             <span className="font-mono text-[11px]">{cfg.code}</span>

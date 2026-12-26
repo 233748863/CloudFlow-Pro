@@ -140,20 +140,33 @@ export default defineConfig(({ mode }) => {
         ...(!isTauriMode ? [VitePWA({
           registerType: 'prompt',
           injectRegister: false,
-          includeAssets: ['icon.svg'],
+          includeAssets: ['favicon.svg', 'favicon.ico', 'icon.svg', 'apple-touch-icon.png', 'og-cover.svg'],
           manifest: {
             name: 'CloudFlow Pro',
             short_name: 'CloudFlow',
-            description: 'Enterprise Cloud Flow Management System',
+            description: 'CloudFlow Pro 企业级一体化协同与经营工作台',
             display: 'standalone',
             start_url: '/',
-            theme_color: '#2563EB',
+            theme_color: '#171717',
+            background_color: '#F8F8F8',
             icons: [
               {
-                src: 'icon.svg',
-                sizes: '192x192 512x512',
-                type: 'image/svg+xml',
+                src: 'pwa-192x192.png',
+                sizes: '192x192',
+                type: 'image/png',
+                purpose: 'any'
+              },
+              {
+                src: 'pwa-512x512.png',
+                sizes: '512x512',
+                type: 'image/png',
                 purpose: 'any maskable'
+              },
+              {
+                src: 'icon.svg',
+                sizes: 'any',
+                type: 'image/svg+xml',
+                purpose: 'any'
               }
             ]
           },

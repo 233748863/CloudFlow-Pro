@@ -9,6 +9,7 @@ import {
   IconShieldCheck,
 } from '@tabler/icons-react';
 import { Button } from '@/components/ui/button';
+import { BrandMark } from '@/components/common/BrandLogo';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -151,9 +152,7 @@ export default function PortalPage({ mode }: { mode: 'login' | 'activate' | 'ses
       <Card className="w-full max-w-md border-border shadow-sm">
         <CardHeader className="space-y-2">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-primary/10 text-primary">
-              <IconShieldCheck className="h-5 w-5" />
-            </div>
+            <BrandMark size={38} variant="tile" />
             <div>
               <p className="text-xs text-muted-foreground">CloudFlow Pro · 客户服务</p>
               <CardTitle className="text-lg">{title}</CardTitle>

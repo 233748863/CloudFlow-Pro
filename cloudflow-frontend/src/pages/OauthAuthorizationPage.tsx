@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { IconShieldCheck } from '@tabler/icons-react';
 import { Button } from '@/components/ui/button';
+import { BrandWordmark } from '@/components/common/BrandLogo';
 import { useAuth } from '@/context/AuthContext';
 import { getAuthToken } from '@/utils/authStorage';
 import { beginOauthAuthorization, confirmOauthAuthorization, oauthError, oauthReturnUrl, type OauthAuthorization } from '@/services/api/oauth2';
@@ -70,8 +71,11 @@ function Authorization({ search }: { search: string }) {
 
   const expires = view ? new Date(view.expiresTime.replace(' ', 'T')).getTime() : 0;
   const expired = !!view && (!Number.isFinite(expires) || expires <= now);
-  return <section className="mx-auto w-full max-w-2xl space-y-6 rounded-[8px] border border-border bg-card p-6" aria-label="第三方授权确认">
-    <IconShieldCheck size={32} className="text-muted-foreground" />
+  return <section className="mx-auto w-full max-w-2xl space-y-6 rounded-[16px] border border-border bg-card p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)]" aria-label="第三方授权确认">
+    <div className="flex items-center justify-between gap-3">
+      <BrandWordmark size="md" subtitle="统一身份认证与第三方应用授权" />
+      <IconShieldCheck size={22} className="text-muted-foreground" />
+    </div>
     <div className="space-y-2"><h1 className="text-xl font-semibold">{view ? `${view.clientName} 请求访问` : '第三方应用授权'}</h1>
       <p className="text-sm text-cf-muted">仅开放您同意的只读范围，您可随时在“我的第三方授权”中撤销。</p></div>
     {loading && <p role="status">正在核验应用和授权范围…</p>}

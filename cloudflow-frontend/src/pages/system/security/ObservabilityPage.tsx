@@ -4,6 +4,7 @@ import { IconCheck, IconRefresh, IconSearch, IconTrash } from '@tabler/icons-rea
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
 import { DetailDrawer } from '@/components/patterns/detail-drawer/DetailDrawer';
+import { AgentOverview } from '@/components/ui/agent-overview';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
@@ -39,13 +40,11 @@ export default function ObservabilityPage() {
   const errorsQuery = useQuery({
     queryKey: ['obs', 'errors', pageNum, pageSize],
     queryFn: () => getApiErrorPage({ pageNum, pageSize }),
-    enabled: activeTab === 'errors',
   });
 
   const slowQuery = useQuery({
     queryKey: ['obs', 'slow'],
     queryFn: getSlowEndpoints,
-    enabled: activeTab === 'slow',
   });
 
   const traceQuery = useQuery({
@@ -57,7 +56,6 @@ export default function ObservabilityPage() {
   const cacheInfoQuery = useQuery({
     queryKey: ['obs', 'cache-info'],
     queryFn: getCacheMonitorInfo,
-    enabled: activeTab === 'cache',
   });
 
   const cacheKeysQuery = useQuery({
@@ -160,7 +158,53 @@ export default function ObservabilityPage() {
         }
       />
 
-      <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
+        <AgentOverview
+          title="系统可观测性态势总览"
+          subtitle="异常处置构成 · 慢接口响应区间 · 缓存运行水位"
+          timeSplit={{
+            title: '异常台账与慢请求构成',
+            live: true,
+            slices: [
+              {
+                id: 'unresolved',
+                label: '待处理异常',
+                value: (errorsQuery.data?.items ?? []).filter((e) => e.processStatus !== 'RESOLVED').length,
+                unit: '条',
+                tone: 'amber',
+              },
+              {
+                id: 'resolved',
+                label: '已处置异常',
+                value: (errorsQuery.data?.items ?? []).filter((e) => e.processStatus === 'RESOLVED').length,
+                unit: '条',
+                tone: 'teal',
+              },
+              {
+                id: 'slow',
+                label: '慢接口条目',
+                value: (slowQuery.data ?? []).length,
+                unit: '个',
+                tone: 'blue',
+              },
+            ],
+            actionLabel: '查看台账',
+            onAction: () => setActiveTab('errors'),
+          }}
+          latency={{
+            title: '慢接口平均 / 峰值耗时分布',
+            targetMs: 1000,
+            targetLabel: '慢请求线',
+            points: (slowQuery.data ?? []).slice(0, 12).map((row, idx) => ({
+              label: row.serviceName?.replace(/^cloudflow-/, '').slice(0, 8) || `API${idx + 1}`,
+              p50: Math.round(row.avgDurationMs ?? 0),
+              p95: Math.round(row.maxDurationMs ?? row.avgDurationMs ?? 0),
+            })),
+            actionLabel: '慢接口排行',
+            onAction: () => setActiveTab('slow'),
+          }}
+        />
+
         <Tabs value={activeTab} onValueChange={(v) => { setActiveTab(String(v)); setPageNum(1); }} className="flex min-h-0 flex-1 flex-col">
           <TabsList className="w-fit">
             <TabsTrigger value="errors">接口异常台账</TabsTrigger>

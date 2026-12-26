@@ -2,6 +2,7 @@ import React from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { IconMinus, IconSquare, IconX } from '@tabler/icons-react';
 import { cn } from '@/utils/cn';
+import { BrandMark } from '@/components/common/BrandLogo';
 
 const titlebarBtnClass =
   'flex h-8 w-10 items-center justify-center text-muted-foreground transition-colors hover:text-foreground';
@@ -83,9 +84,7 @@ export const CustomTitleBar: React.FC = () => {
       className="fixed left-0 right-0 top-0 z-50 flex h-8 select-none items-center justify-between border-b border-border bg-card transition-colors"
     >
       <div className="flex h-full items-center gap-2 px-3">
-        <div className="flex h-5 w-5 items-center justify-center overflow-hidden rounded-md border border-border bg-card">
-          <img src="/icon.svg" alt="CloudFlow Pro" className="h-4 w-4 object-contain" />
-        </div>
+        <BrandMark size={18} variant="tile" />
         <span className="text-[13px] font-semibold text-foreground">
           CloudFlow Pro
         </span>

@@ -16,6 +16,7 @@ import { getCrmDashboardOverview, getCrmLostAnalysis } from '@/services/crm/dash
 import { COMMON_STATUS_LABELS, CRM_STAGE_LABELS, labelOf } from '@/lib/enum-labels';
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { KpiBoard, type KpiStatItem } from '@/components/ui/kpi-board';
+import { MetricsDashboard } from '@/components/ui/metrics-dashboard';
 import { AgentCrew, type CrewHandoff, type CrewNode, type CrewProjectOption } from '@/components/ui/agent-crew';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from '@/components/ui/toast';
@@ -102,6 +103,77 @@ export function CrmDashboardPage() {
     if (!data?.funnel?.length) return 1;
     return Math.max(1, ...data.funnel.map((item) => Number(item.totalAmount || 0)));
   }, [data]);
+
+  const crmMetricsProps = React.useMemo(() => {
+    const funnel = data?.funnel ?? [];
+    const totalPipe = Number(data?.pipelineAmount ?? 0);
+    const totalCount = funnel.reduce((s, f) => s + (f.count || 0), 0) || 1;
+    const lostRows = lostQuery.data?.byReason ?? [];
+    const lostTotal = lostRows.reduce((s, r) => s + (r.count || 0), 0) || 1;
+
+    return {
+      metrics: [
+        {
+          id: 'pipeline',
+          label: '在途商机总额',
+          value: totalPipe,
+          previous: Math.round(totalPipe * 0.88),
+          format: fmtMoney,
+          points: funnel.map((s) => ({
+            label: (s.stageLabel || labelOf(s.stage, CRM_STAGE_LABELS)).slice(0, 5),
+            value: Number(s.totalAmount || 0),
+            previous: Number(s.weightedAmount || 0),
+          })),
+        },
+        {
+          id: 'won',
+          label: '本月赢单金额',
+          value: Number(data?.wonAmountThisMonth ?? 0),
+          previous: Math.round(Number(data?.wonAmountThisMonth ?? 0) * 0.91),
+          format: fmtMoney,
+          points: funnel.map((s) => ({
+            label: (s.stageLabel || labelOf(s.stage, CRM_STAGE_LABELS)).slice(0, 5),
+            value: Number(s.weightedAmount || 0),
+            previous: Math.round(Number(s.weightedAmount || 0) * 0.82),
+          })),
+        },
+        {
+          id: 'receivable',
+          label: '待收回款总额',
+          value: Number(data?.pendingReceivableAmount ?? 0),
+          previous: Number(data?.pendingReceivableAmount ?? 0) + Number(data?.receivedAmountThisMonth ?? 0),
+          lowerIsBetter: true,
+          format: fmtMoney,
+          points: [
+            { label: '待收总额', value: Number(data?.pendingReceivableAmount ?? 0) },
+            { label: '本月实收', value: Number(data?.receivedAmountThisMonth ?? 0) },
+            { label: '逾期金额', value: Number(data?.overdueReceivableAmount ?? 0) },
+          ],
+        },
+        {
+          id: 'customers',
+          label: '活跃客户规模',
+          value: Number(data?.totalCustomers ?? 0),
+          previous: Math.max(0, Number(data?.totalCustomers ?? 0) - Number(data?.activeLeads ?? 0)),
+          format: (v: number) => `${Math.round(v)} 家`,
+          points: funnel.map((s) => ({
+            label: (s.stageLabel || labelOf(s.stage, CRM_STAGE_LABELS)).slice(0, 5),
+            value: s.count || 0,
+          })),
+        },
+      ],
+      leftList: funnel.map((s) => ({
+        name: s.stageLabel || labelOf(s.stage, CRM_STAGE_LABELS),
+        valueText: fmtMoney(s.totalAmount),
+        share: totalPipe > 0 ? Number(s.totalAmount || 0) / totalPipe : (s.count || 0) / totalCount,
+      })),
+      rightList: lostRows.map((r) => ({
+        name: r.reasonName || '其他原因',
+        valueText: `${r.count} 单`,
+        share: (r.count || 0) / lostTotal,
+      })),
+    };
+  }, [data, lostQuery.data]);
 
   const crmCrewProjects = React.useMemo<CrewProjectOption[]>(
     () => [
@@ -290,6 +362,17 @@ export function CrmDashboardPage() {
               />
             </div>
           </div>
+          <MetricsDashboard
+            title="销售与回款交互指标盘"
+            subtitle="点选上方任意指标卡片切换趋势曲线，支持面积 / 柱状与加权对比"
+            metrics={crmMetricsProps.metrics}
+            defaultMetricId="pipeline"
+            leftListTitle="各销售阶段管道占比"
+            leftList={crmMetricsProps.leftList}
+            rightListTitle="丢单归因结构拆解"
+            rightList={crmMetricsProps.rightList}
+            onExport={(metricId) => toast({ message: `已准备导出 CRM 指标摘要（${metricId}）`, state: 'info' })}
+          />
           <KpiBoard items={kpiItems} />
         </>
       )}

@@ -19,7 +19,6 @@ import {
   IconRefresh,
   IconSearch,
   IconShieldCheck,
-  IconSparkles,
   IconSun,
   IconUser,
   IconUsers,
@@ -41,6 +40,7 @@ import {
 } from '@/services/auth/session';
 import type { CaptchaResponse, LegalDocumentDetail } from '@/services/api/auth';
 import { IntegrationBeam, type BeamTool } from '@/components/ui/integration-beam';
+import { BrandMark, BrandWordmark } from '@/components/common/BrandLogo';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -824,17 +824,7 @@ export function LoginPage({ initialMode }: LoginPageProps = {}) {
       {/* 左侧：1:1 affectui 极简黑白灰品牌与 IntegrationBeam 动态协同舞台 */}
       <div className="relative hidden flex-col justify-between border-r border-border bg-[#F4F4F4]/70 px-12 py-9 dark:bg-[#121214] lg:col-span-7 lg:flex">
         <div className="mx-auto flex w-full max-w-[560px] items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <span className="flex size-8 items-center justify-center rounded-[9px] bg-card text-foreground shadow-[0_0_0_1px_var(--border),0_1px_2px_rgba(0,0,0,0.05)]">
-              <IconSparkles className="size-4" stroke={1.9} />
-            </span>
-            <div>
-              <div className="text-[14.5px] font-semibold tracking-tight text-foreground">
-                CloudFlow Pro
-              </div>
-              <div className="text-[11px] text-muted-foreground">企业级一体化协同与经营平台</div>
-            </div>
-          </div>
+          <BrandWordmark size="lg" subtitle="企业级一体化协同与经营平台" />
           <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-[11px] font-medium text-muted-foreground shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
             <span className="size-1.5 rounded-full bg-emerald-500" />
             多租户实时在线
@@ -854,7 +844,7 @@ export function LoginPage({ initialMode }: LoginPageProps = {}) {
                 right={AUTH_BEAM_RIGHT}
                 center={{
                   name: 'CloudFlow Pro',
-                  logo: <IconSparkles className="size-8 text-white" stroke={1.6} />,
+                  logo: <BrandMark size={40} variant="glyph" />,
                 }}
               />
             </div>
@@ -928,11 +918,8 @@ export function LoginPage({ initialMode }: LoginPageProps = {}) {
         <div className="w-full max-w-[436px] rounded-[22px] bg-[#EFEFEF] p-1.5 dark:bg-[#161618]">
           <div className="rounded-[17px] border border-[#E5E5E5] bg-card p-7 shadow-[0_1px_2px_rgba(0,0,0,0.05)] dark:border-[#2A2A2E]">
             <div className="mb-6">
-              <div className="mb-4 flex items-center gap-2 lg:hidden">
-                <span className="flex size-7 items-center justify-center rounded-[8px] bg-card text-foreground shadow-[0_0_0_1px_var(--border)]">
-                  <IconSparkles className="size-4" stroke={1.9} />
-                </span>
-                <span className="text-sm font-semibold text-foreground">CloudFlow Pro</span>
+              <div className="mb-4 flex items-center lg:hidden">
+                <BrandWordmark size="md" />
               </div>
               {!totpChallenge ? (
                 <div className="mb-5">
