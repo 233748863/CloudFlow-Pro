@@ -1,19 +1,13 @@
 package com.cloudflow.workflow.mapper;
 
-import com.cloudflow.common.security.im.ImTaskCallbacks;
-import java.util.List;
-import java.util.Set;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 @Mapper
 public interface WorkflowImCallbackMapper {
-    Long lockTenant(ImTaskCallbacks.Actor actor);
-    Long lockConfig(ImTaskCallbacks.Actor actor);
-    Long lockBinding(ImTaskCallbacks.Actor actor);
-    Long lockEvent(ImTaskCallbacks.Actor actor);
-    Long lockTodo(ImTaskCallbacks.Actor actor);
-    List<Long> lockBlacklist(ImTaskCallbacks.Actor actor);
-    List<Long> lockMenus(@Param("menuIds") Set<Long> menuIds);
-    String history(ImTaskCallbacks.Request request);
+    String history(@Param("tenantId") long tenantId,
+                   @Param("callbackId") long callbackId,
+                   @Param("taskId") String taskId,
+                   @Param("operatorId") long operatorId,
+                   @Param("actionType") String actionType);
 }

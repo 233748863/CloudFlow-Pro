@@ -1,0 +1,237 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.workflow.mapper.InnerWorkflowQueryMapper">
+
+    <select id="selectLatestDefinition" resultType="com.cloudflow.workflow.domain.vo.InnerWorkflowQueryModels$DefinitionVO">
+        SELECT definition_id AS definitionId,
+               model_json AS modelJson,
+               version,
+               lock_version AS lockVersion
+        FROM wf_process_definition
+        WHERE tenant_id = #{tenantId}
+          AND process_key = #{processKey}
+          AND deleted = 0
+          AND status = 'PUBLISHED'
+          AND is_latest = 1
+          AND is_archived = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectInstance" resultType="com.cloudflow.workflow.domain.vo.InnerWorkflowQueryModels$InstanceVO" flushCache="true" useCache="false">
+        SELECT instance_id AS instanceId,
+               definition_id AS definitionId,
+               process_def_key AS processDefKey,
+               business_key AS businessKey,
+               status,
+               start_user_id AS startUserId,
+               variables,
+               create_time AS createTime,
+               update_time AS updateTime,
+               end_time AS endTime
+        FROM wf_process_instance
+        WHERE tenant_id = #{req.tenantId}
+          AND instance_id = #{req.instanceId}
+          AND deleted = 0
+        <if test="req.startUserId != null">
+          AND start_user_id = #{req.startUserId}
+        </if>
+        <if test="req.definitionId != null and req.definitionId != ''">
+          AND definition_id = #{req.definitionId}
+        </if>
+        <if test="req.processDefKey != null and req.processDefKey != ''">
+          AND process_def_key = #{req.processDefKey}
+        </if>
+        <if test="req.businessKey != null and req.businessKey != ''">
+          AND business_key = #{req.businessKey}
+        </if>
+        <if test="req.businessType != null and req.businessType != ''">
+          AND JSON_UNQUOTE(JSON_EXTRACT(variables, '$.businessType')) = #{req.businessType}
+        </if>
+        <if test="req.businessId != null and req.businessId != ''">
+          AND JSON_UNQUOTE(JSON_EXTRACT(variables, '$.businessId')) = #{req.businessId}
+        </if>
+        <if test="req.settlementId != null">
+          AND JSON_UNQUOTE(JSON_EXTRACT(variables, '$.settlementId')) = CAST(#{req.settlementId} AS CHAR)
+        </if>
+        <if test="req.settlementRevision != null">
+          AND JSON_UNQUOTE(JSON_EXTRACT(variables, '$.settlementRevision')) = CAST(#{req.settlementRevision} AS CHAR)
+        </if>
+        <if test="req.forUpdate">
+          FOR UPDATE
+        </if>
+    </select>
+
+    <select id="selectInstancesByIds" resultType="com.cloudflow.workflow.domain.vo.InnerWorkflowQueryModels$InstanceVO">
+        SELECT instance_id AS instanceId,
+               definition_id AS definitionId,
+               process_def_key AS processDefKey,
+               business_key AS businessKey,
+               status,
+               start_user_id AS startUserId,
+               variables,
+               create_time AS createTime,
+               update_time AS updateTime,
+               end_time AS endTime
+        FROM wf_process_instance
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND instance_id IN
+          <foreach collection="instanceIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <select id="countMatchingDecision" resultType="int" flushCache="true" useCache="false">
+        SELECT COUNT(*)
+        FROM wf_process_instance instance
+        WHERE instance.tenant_id = #{req.tenantId}
+          AND instance.instance_id = #{req.instanceId}
+          AND instance.status = #{req.status}
+          AND instance.deleted = 0
+        <if test="req.businessKey != null and req.businessKey != ''">
+          AND instance.business_key = #{req.businessKey}
+        </if>
+        <if test="req.businessType != null and req.businessType != ''">
+          AND JSON_UNQUOTE(JSON_EXTRACT(instance.variables, '$.businessType')) = #{req.businessType}
+        </if>
+        <if test="req.businessId != null and req.businessId != ''">
+          AND JSON_UNQUOTE(JSON_EXTRACT(instance.variables, '$.businessId')) = #{req.businessId}
+        </if>
+        <choose>
+            <when test="req.mode == 'HR_ADVANCE'">
+              AND EXISTS (
+                SELECT 1 FROM wf_task_history history
+                WHERE history.tenant_id = instance.tenant_id
+                  AND history.instance_id = instance.instance_id
+                  AND history.operator_id = #{req.actor}
+                  AND history.operator_id != instance.start_user_id
+                  AND history.on_behalf_of_user_id IS NULL
+                  AND (
+                    (#{req.status} = 'PASSED' AND history.action = 'COUNTERSIGN_APPROVE' AND history.task_type = 'OR_SIGN')
+                    OR (#{req.status} = 'REJECTED' AND (
+                      (history.action = 'REJECT' AND history.task_type = 'REJECT')
+                      OR (history.action = 'COUNTERSIGN_REJECT' AND history.task_type = 'OR_SIGN')
+                    ))
+                  )
+              )
+            </when>
+            <when test="req.mode == 'HR_OFFER'">
+              AND EXISTS (
+                SELECT 1 FROM wf_task_history history
+                WHERE history.tenant_id = instance.tenant_id
+                  AND history.instance_id = instance.instance_id
+                  AND history.operator_id = #{req.actor}
+                  AND history.operator_id &lt;&gt; instance.start_user_id
+                  AND (
+                    (history.action = CASE WHEN #{req.status} = 'PASSED' THEN 'APPROVE' ELSE 'REJECT' END
+                      AND COALESCE(history.task_type, '') NOT LIKE 'AUTO_%')
+                    OR (history.action = CASE WHEN #{req.status} = 'PASSED' THEN 'COUNTERSIGN_APPROVE' ELSE 'COUNTERSIGN_REJECT' END
+                      AND history.task_type IN ('OR_SIGN', 'COUNTERSIGN'))
+                  )
+              )
+            </when>
+            <when test="req.mode == 'HR_SETTLEMENT'">
+              AND EXISTS (
+                SELECT 1 FROM wf_task_history history
+                WHERE history.tenant_id = instance.tenant_id
+                  AND history.instance_id = instance.instance_id
+                  AND history.node_key = #{req.nodeId}
+                  AND history.operator_id = #{req.actor}
+                  AND history.operator_id != instance.start_user_id
+                  AND history.on_behalf_of_user_id IS NULL
+                  AND history.create_time IS NOT NULL
+                  AND history.task_id IS NOT NULL
+                  AND history.task_id != ''
+                  AND history.task_type = 'OR_SIGN'
+                  AND (
+                    (#{req.status} = 'PASSED' AND history.action = 'COUNTERSIGN_APPROVE')
+                    OR (#{req.status} = 'REJECTED' AND history.action = 'COUNTERSIGN_REJECT')
+                  )
+              )
+            </when>
+            <when test="req.mode == 'OA_SETTLEMENT_PAYMENT'">
+              AND EXISTS (
+                SELECT 1 FROM wf_task_history history
+                WHERE history.tenant_id = instance.tenant_id
+                  AND history.instance_id = instance.instance_id
+                  AND history.node_key = #{req.nodeId}
+                <if test="req.actor != null">
+                  AND history.operator_id = #{req.actor}
+                </if>
+                <if test="req.excludedActor != null">
+                  AND history.operator_id != #{req.excludedActor}
+                </if>
+                  AND history.operator_id != instance.start_user_id
+                  AND history.on_behalf_of_user_id IS NULL
+                  AND history.create_time IS NOT NULL
+                  AND history.task_id IS NOT NULL
+                  AND history.task_id != ''
+                  AND history.task_type = 'OR_SIGN'
+                  AND history.action = 'COUNTERSIGN_APPROVE'
+              )
+            </when>
+        </choose>
+    </select>
+
+    <select id="findTaskBusiness" resultType="com.cloudflow.workflow.domain.vo.InnerWorkflowQueryModels$TaskBusinessVO" flushCache="true" useCache="false">
+        <choose>
+            <when test="req.mode == 'HR_SETTLEMENT_PENDING'">
+                SELECT task.instance_id AS instanceId,
+                       task.task_id AS taskId,
+                       task.node_key AS nodeKey,
+                       task.status AS status,
+                       instance.status AS instanceStatus,
+                       JSON_UNQUOTE(JSON_EXTRACT(instance.variables, '$.businessType')) AS businessType,
+                       JSON_UNQUOTE(JSON_EXTRACT(instance.variables, '$.businessId')) AS businessId
+                FROM wf_task task
+                JOIN wf_process_instance instance
+                  ON instance.tenant_id = task.tenant_id
+                 AND instance.instance_id = task.instance_id
+                 AND instance.deleted = 0
+                WHERE task.tenant_id = #{req.tenantId}
+                  AND task.task_id = #{req.taskId}
+                  AND task.assignee = #{req.userId}
+                  AND task.status = 'TODO'
+                LIMIT 1
+            </when>
+            <otherwise>
+                SELECT instance.instance_id AS instanceId,
+                       #{req.taskId} AS taskId,
+                       NULL AS nodeKey,
+                       instance.status AS status,
+                       instance.status AS instanceStatus,
+                       JSON_UNQUOTE(JSON_EXTRACT(instance.variables, '$.businessType')) AS businessType,
+                       JSON_UNQUOTE(JSON_EXTRACT(instance.variables, '$.businessId')) AS businessId
+                FROM wf_process_instance instance
+                WHERE instance.tenant_id = #{req.tenantId}
+                  AND instance.deleted = 0
+                  AND JSON_UNQUOTE(JSON_EXTRACT(instance.variables, '$.businessType')) = #{req.businessType}
+                  AND (
+                    EXISTS (
+                      SELECT 1 FROM wf_task task
+                      WHERE task.tenant_id = instance.tenant_id
+                        AND task.instance_id = instance.instance_id
+                        AND task.task_id = #{req.taskId}
+                        AND task.assignee = #{req.userId}
+                        AND task.proxy_user_id IS NULL
+                        AND task.status = 'TODO'
+                        AND instance.status = 'RUNNING'
+                    )
+                    OR EXISTS (
+                      SELECT 1 FROM wf_task_history history
+                      WHERE history.tenant_id = instance.tenant_id
+                        AND history.instance_id = instance.instance_id
+                        AND history.task_id = #{req.taskId}
+                        AND history.operator_id = #{req.userId}
+                        AND history.on_behalf_of_user_id IS NULL
+                        AND (
+                          (history.action = 'APPROVE' AND history.task_type = 'APPROVAL')
+                          OR (history.action = 'REJECT' AND history.task_type = 'REJECT')
+                          OR (history.action IN ('COUNTERSIGN_APPROVE', 'COUNTERSIGN_REJECT') AND history.task_type = 'OR_SIGN')
+                        )
+                    )
+                  )
+                LIMIT 1
+            </otherwise>
+        </choose>
+    </select>
+
+</mapper>

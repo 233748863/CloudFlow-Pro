@@ -25,6 +25,7 @@ public class BusinessRuleVersionVO {
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime publishedTime;
     private String snapshotJson;
+    private String conditionExpression;
     private String createBy;
     private Integer version;
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")

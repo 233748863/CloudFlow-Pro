@@ -1,12 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.auth.mapper.ObservabilityMapper">
-    <select id="frontendTrace" resultType="com.cloudflow.auth.domain.vo.ObservabilityModels$FrontendEntry">
-        SELECT id, trace_id, message, stack, component_stack, context, url, level, user_name, create_time
-        FROM oa_frontend_error_log
-        WHERE tenant_id = #{tenantId} AND trace_id = #{traceId}
-        ORDER BY create_time, id
-    </select>
     <select id="slowTop" resultType="com.cloudflow.auth.domain.vo.ObservabilityModels$SlowEndpoint">
         SELECT service_name, request_method, request_url, COUNT(*) AS request_count,
                SUM(slow_flag) AS slow_count, ROUND(AVG(duration_ms), 2) AS average_duration,

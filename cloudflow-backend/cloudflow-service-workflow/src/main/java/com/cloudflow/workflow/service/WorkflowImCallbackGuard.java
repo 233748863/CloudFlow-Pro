@@ -3,11 +3,9 @@ package com.cloudflow.workflow.service;
 import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.core.exception.ServiceException;
 import com.cloudflow.common.security.im.ImTaskCallbacks;
+import com.cloudflow.workflow.domain.vo.RemoteReferenceModels;
 import com.cloudflow.workflow.domain.vo.directory.AuthDirectoryResolveVO.DirectoryUserVO;
-import com.cloudflow.workflow.mapper.WorkflowImCallbackMapper;
 import com.cloudflow.workflow.service.remote.ImCallbackVerificationClient;
-import java.util.HashSet;
-import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -15,7 +13,6 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @Component
 @RequiredArgsConstructor
 public class WorkflowImCallbackGuard {
-    private final WorkflowImCallbackMapper mapper;
     private final ImCallbackVerificationClient verifier;
     private final WorkflowDirectoryService directoryService;
 
@@ -37,22 +34,18 @@ public class WorkflowImCallbackGuard {
             throw stale();
         }
         DirectoryUserVO activeUser = directoryService.getActiveUser(actor.tenantId(), actor.userId());
-        if (activeUser == null
-                || !Objects.equals(mapper.lockTenant(actor), actor.tenantId())
-                || !Objects.equals(mapper.lockConfig(actor), actor.configId())
-                || !Objects.equals(mapper.lockBinding(actor), actor.bindingId())
-                || !Objects.equals(mapper.lockEvent(actor), actor.callbackId())
-                || !Objects.equals(mapper.lockTodo(actor), actor.todoMappingId())) {
+        if (activeUser == null) {
             throw stale();
         }
-        mapper.lockBlacklist(actor);
-        if (!actor.entitlementMenuIds().isEmpty()
-                && !new HashSet<>(mapper.lockMenus(actor.entitlementMenuIds())).equals(actor.entitlementMenuIds())) {
+        R<Boolean> unchanged = verifier.assertUnchanged(actor);
+        if (unchanged == null || !unchanged.isSuccess() || !Boolean.TRUE.equals(unchanged.getData())) {
             throw stale();
         }
-        if (!actor.equals(verify(actor.request()))) {
-            throw stale();
-        }
+    }
+
+    public RemoteReferenceModels.ImCallbackHistoryContextVO historyContext(ImTaskCallbacks.Request request) {
+        R<RemoteReferenceModels.ImCallbackHistoryContextVO> result = verifier.historyContext(request);
+        return result != null && result.isSuccess() ? result.getData() : null;
     }
 
     private static ServiceException stale() {

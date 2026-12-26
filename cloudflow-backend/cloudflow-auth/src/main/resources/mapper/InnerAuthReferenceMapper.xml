@@ -1,0 +1,646 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.auth.mapper.InnerAuthReferenceMapper">
+
+    <select id="selectActiveDictData" resultType="com.cloudflow.auth.domain.vo.InnerDictDataVO">
+        SELECT d.dict_code AS dictCode,
+               d.dict_type AS dictType,
+               d.dict_value AS dictValue,
+               d.dict_label AS dictLabel,
+               d.dict_sort AS dictSort
+        FROM sys_dict_data d
+        <if test="!includeSystemTenant">
+        JOIN sys_dict_type t
+          ON t.tenant_id = d.tenant_id
+         AND t.dict_type = d.dict_type
+         AND t.status = '0'
+        </if>
+        WHERE d.dict_type = #{dictType}
+          AND d.status = '0'
+        <choose>
+            <when test="includeSystemTenant">
+              AND d.tenant_id IN (0, #{tenantId})
+            </when>
+            <otherwise>
+              AND d.tenant_id = #{tenantId}
+            </otherwise>
+        </choose>
+        ORDER BY d.dict_sort ASC, d.dict_code ASC
+    </select>
+
+    <select id="selectPosts" resultType="com.cloudflow.auth.domain.vo.InnerPostVO">
+        SELECT post_id AS postId,
+               post_code AS postCode,
+               post_name AS postName,
+               status
+        FROM sys_post
+        WHERE tenant_id = #{tenantId}
+        <if test="onlyActive">
+          AND status = '0'
+        </if>
+        <if test="postId != null">
+          AND post_id = #{postId}
+        </if>
+        <if test="postIds != null and postIds.size() &gt; 0">
+          AND post_id IN
+          <foreach collection="postIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        </if>
+        ORDER BY post_sort ASC, post_id ASC
+    </select>
+
+    <select id="selectUsersByIds" resultType="com.cloudflow.auth.domain.vo.InnerAuthReferenceModels$UserOptionVO">
+        SELECT u.user_id AS userId,
+               u.user_name AS userName,
+               COALESCE(NULLIF(u.nick_name, ''), u.user_name) AS nickName,
+               u.dept_id AS deptId,
+               d.dept_name AS deptName,
+               u.email,
+               u.phonenumber,
+               u.avatar,
+               u.status,
+               u.deleted
+        FROM sys_user u
+        LEFT JOIN sys_dept d ON d.dept_id = u.dept_id AND d.tenant_id = u.tenant_id AND d.deleted = 0
+        WHERE u.tenant_id = #{tenantId}
+          AND u.deleted = 0
+        <if test="!includeInactive">
+          AND u.status = '0'
+        </if>
+        <if test="userIds != null and userIds.size() &gt; 0">
+          AND u.user_id IN
+          <foreach collection="userIds" item="uid" open="(" separator="," close=")">#{uid}</foreach>
+        </if>
+        <if test="deptIds != null and deptIds.size() &gt; 0">
+          AND u.dept_id IN
+          <foreach collection="deptIds" item="did" open="(" separator="," close=")">#{did}</foreach>
+        </if>
+        ORDER BY u.user_id ASC
+    </select>
+
+    <select id="selectUsersByRole" resultType="com.cloudflow.auth.domain.vo.InnerAuthReferenceModels$UserOptionVO">
+        SELECT DISTINCT u.user_id AS userId,
+               u.user_name AS userName,
+               COALESCE(NULLIF(u.nick_name, ''), u.user_name) AS nickName,
+               u.dept_id AS deptId,
+               d.dept_name AS deptName,
+               u.email,
+               u.phonenumber,
+               u.avatar,
+               u.status,
+               u.deleted
+        FROM sys_user u
+        JOIN sys_user_role ur ON ur.user_id = u.user_id
+        JOIN sys_role r ON r.role_id = ur.role_id AND r.tenant_id = u.tenant_id
+        LEFT JOIN sys_dept d ON d.dept_id = u.dept_id AND d.tenant_id = u.tenant_id AND d.deleted = 0
+        WHERE u.tenant_id = #{tenantId}
+          AND u.deleted = 0
+          AND u.status = '0'
+          AND r.deleted = 0
+          AND r.status = '0'
+          AND r.role_key = #{roleKey}
+        ORDER BY u.user_id ASC
+    </select>
+
+    <select id="selectUsersByRoles" resultType="com.cloudflow.auth.domain.vo.InnerAuthReferenceModels$UserOptionVO">
+        SELECT DISTINCT u.user_id AS userId,
+               u.user_name AS userName,
+               COALESCE(NULLIF(u.nick_name, ''), u.user_name) AS nickName,
+               u.dept_id AS deptId,
+               d.dept_name AS deptName,
+               u.email,
+               u.phonenumber,
+               u.avatar,
+               u.status,
+               u.deleted
+        FROM sys_user u
+        JOIN sys_user_role ur ON ur.user_id = u.user_id
+        JOIN sys_role r ON r.role_id = ur.role_id AND r.tenant_id = u.tenant_id
+        LEFT JOIN sys_dept d ON d.dept_id = u.dept_id AND d.tenant_id = u.tenant_id AND d.deleted = 0
+        <if test="req.deptId != null">
+        JOIN sys_dept target_dept ON target_dept.dept_id = #{req.deptId} AND target_dept.tenant_id = u.tenant_id AND target_dept.deleted = 0
+        </if>
+        WHERE u.tenant_id = #{req.tenantId}
+          AND u.deleted = 0
+          AND u.status = '0'
+          AND r.deleted = 0
+          AND r.status = '0'
+          AND r.role_key IN
+          <foreach collection="req.roleKeys" item="rk" open="(" separator="," close=")">#{rk}</foreach>
+        <if test="req.userId != null">
+          AND u.user_id = #{req.userId}
+        </if>
+        <if test="req.deptId != null">
+          AND (
+            r.ds_type = 0
+            OR (r.ds_type = 1 AND FIND_IN_SET(CAST(#{req.deptId} AS CHAR), r.ds_scope) &gt; 0)
+            OR (r.ds_type = 3 AND u.dept_id = #{req.deptId})
+            OR (r.ds_type = 2 AND (u.dept_id = #{req.deptId} OR FIND_IN_SET(CAST(u.dept_id AS CHAR), target_dept.ancestors) &gt; 0))
+          )
+        </if>
+        ORDER BY u.user_id ASC
+    </select>
+
+    <select id="selectUsersByPermission" resultType="com.cloudflow.auth.domain.vo.InnerAuthReferenceModels$UserOptionVO">
+        SELECT DISTINCT u.user_id AS userId,
+               u.user_name AS userName,
+               COALESCE(NULLIF(u.nick_name, ''), u.user_name) AS nickName,
+               u.dept_id AS deptId,
+               u.email,
+               u.phonenumber,
+               u.avatar,
+               u.status,
+               u.deleted
+        FROM sys_user u
+        <if test="requireActiveDept">
+        JOIN sys_dept user_dept ON user_dept.tenant_id = u.tenant_id AND user_dept.dept_id = u.dept_id AND user_dept.deleted = 0 AND user_dept.status = '0'
+        </if>
+        JOIN sys_user_role ur ON ur.user_id = u.user_id
+        JOIN sys_role r ON r.role_id = ur.role_id AND r.tenant_id = u.tenant_id
+        <if test="deptId != null">
+        JOIN sys_dept target_dept ON target_dept.dept_id = #{deptId} AND target_dept.tenant_id = u.tenant_id AND target_dept.deleted = 0
+        </if>
+        WHERE u.tenant_id = #{tenantId}
+          AND u.deleted = 0
+          AND u.status = '0'
+          AND r.deleted = 0
+          AND r.status = '0'
+        <if test="userId != null">
+          AND u.user_id = #{userId}
+        </if>
+          AND (
+            <if test="includeAdmin">
+              r.role_key IN ('admin', 'super_admin') OR
+            </if>
+            EXISTS (
+              SELECT 1
+              FROM sys_role_menu rm
+              JOIN sys_menu m ON m.menu_id = rm.menu_id
+              WHERE rm.role_id = r.role_id
+                AND m.perms IN (#{permission}, '*:*:*')
+                AND m.status = '0'
+            )
+          )
+        <if test="deptId != null">
+          AND (
+            r.ds_type = 0
+            OR (r.ds_type = 1 AND FIND_IN_SET(CAST(#{deptId} AS CHAR), r.ds_scope) &gt; 0)
+            OR (r.ds_type = 3 AND u.dept_id = #{deptId})
+            OR (r.ds_type = 2 AND (u.dept_id = #{deptId} OR FIND_IN_SET(CAST(u.dept_id AS CHAR), target_dept.ancestors) &gt; 0))
+          )
+        </if>
+        ORDER BY u.user_id ASC
+    </select>
+
+    <select id="selectDepts" resultType="com.cloudflow.auth.domain.vo.InnerAuthReferenceModels$DeptDetailVO">
+        SELECT d.dept_id AS deptId,
+               d.parent_id AS parentId,
+               d.dept_name AS deptName,
+               d.ancestors,
+               d.order_num AS orderNum,
+               d.leader_user_id AS leaderUserId,
+               CASE WHEN d.status = '0' THEN leader.user_id END AS activeLeaderUserId,
+               COALESCE(NULLIF(leader.nick_name, ''), leader.user_name) AS leaderName,
+               d.phone,
+               d.email,
+               d.holiday_calendar_id AS holidayCalendarId,
+               d.status,
+               d.deleted
+        FROM sys_dept d
+        LEFT JOIN sys_user leader
+          ON leader.tenant_id = d.tenant_id
+         AND leader.user_id = d.leader_user_id
+         AND leader.deleted = 0
+         AND leader.status = '0'
+        WHERE d.tenant_id = #{tenantId}
+          AND d.deleted = 0
+        <if test="onlyActive">
+          AND d.status = '0'
+        </if>
+        <if test="deptId != null">
+          AND d.dept_id = #{deptId}
+        </if>
+        <if test="deptIds != null and deptIds.size() &gt; 0">
+          AND d.dept_id IN
+          <foreach collection="deptIds" item="did" open="(" separator="," close=")">#{did}</foreach>
+        </if>
+        ORDER BY d.order_num ASC, d.dept_id ASC
+    </select>
+
+    <select id="selectHolidayCalendarFact" resultType="com.cloudflow.auth.domain.vo.InnerAuthReferenceModels$HolidayCalendarFactVO">
+        SELECT calendar.calendar_id AS calendarId,
+               calendar.version AS calendarVersion,
+               calendar.status,
+               calendar.weekly_rest_days AS weeklyRestDays,
+               calendar.default_flag AS defaultFlag,
+               date_row.date_id AS dateId,
+               date_row.version AS dateVersion,
+               date_row.date_type AS dateType,
+               date_row.holiday_name AS holidayName,
+               date_row.triple_pay_flag AS triplePayFlag,
+               date_row.year_no AS yearNo
+        FROM sys_holiday_calendar calendar
+        LEFT JOIN sys_holiday_date date_row
+          ON date_row.calendar_id = calendar.calendar_id
+         AND date_row.tenant_id = calendar.tenant_id
+         AND date_row.holiday_date = #{date}
+         AND date_row.deleted = 0
+        WHERE calendar.tenant_id = #{tenantId}
+          AND calendar.calendar_id = #{calendarId}
+          AND calendar.deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectDefaultHolidayCalendarId" resultType="java.lang.Long">
+        SELECT calendar_id
+        FROM sys_holiday_calendar
+        WHERE tenant_id = #{tenantId}
+          AND default_flag = 1
+          AND status = 'ENABLED'
+          AND deleted = 0
+        ORDER BY calendar_id ASC
+        LIMIT 1
+    </select>
+
+    <select id="selectHolidayCalendars" resultType="com.cloudflow.auth.domain.vo.InnerAuthReferenceModels$HolidayCalendarSummaryVO">
+        SELECT calendar_id AS calendarId,
+               calendar_name AS calendarName,
+               status,
+               default_flag AS defaultFlag,
+               weekly_rest_days AS weeklyRestDays,
+               version
+        FROM sys_holiday_calendar
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="onlyEnabled">
+          AND status = 'ENABLED'
+        </if>
+        <if test="calendarId != null">
+          AND calendar_id = #{calendarId}
+        </if>
+        ORDER BY default_flag DESC, calendar_id ASC
+    </select>
+
+    <select id="selectInternalMessages" resultType="com.cloudflow.auth.domain.vo.InnerAuthReferenceModels$MessageRecordVO">
+        SELECT record_id AS recordId,
+               tenant_id AS tenantId,
+               receiver_id AS receiverId,
+               channel_type AS channelType,
+               title,
+               content,
+               message_category AS messageCategory,
+               biz_type AS bizType,
+               biz_id AS bizId,
+               link_url AS linkUrl,
+               send_status AS sendStatus,
+               read_flag AS readFlag,
+               send_time AS sendTime,
+               create_time AS createTime,
+               update_time AS updateTime,
+               read_time AS readTime
+        FROM sys_message_record
+        WHERE tenant_id = #{tenantId}
+          AND receiver_id = #{receiverId}
+          AND channel_type = 'INTERNAL'
+          AND send_status = 'SUCCESS'
+        <if test="unreadOnly">
+          AND read_flag = 0
+        </if>
+        ORDER BY create_time DESC, record_id DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="countUnreadInternalMessages" resultType="long">
+        SELECT COUNT(*)
+        FROM sys_message_record
+        WHERE tenant_id = #{tenantId}
+          AND receiver_id = #{receiverId}
+          AND read_flag = 0
+          AND channel_type = 'INTERNAL'
+          AND send_status = 'SUCCESS'
+    </select>
+
+    <select id="selectDailyMessageTrends" resultType="com.cloudflow.auth.domain.vo.InnerAuthReferenceModels$DailyCountVO">
+        SELECT DATE_FORMAT(COALESCE(send_time, create_time), '%Y-%m-%d') AS statDate,
+               COUNT(*) AS countValue
+        FROM sys_message_record
+        WHERE tenant_id = #{tenantId}
+        <if test="receiverId != null">
+          AND receiver_id = #{receiverId}
+        </if>
+          AND channel_type = 'INTERNAL'
+          AND send_status = 'SUCCESS'
+          AND DATE(COALESCE(send_time, create_time)) &gt;= #{startDate}
+          AND DATE(COALESCE(send_time, create_time)) &lt;= #{endDate}
+        GROUP BY DATE_FORMAT(COALESCE(send_time, create_time), '%Y-%m-%d')
+        ORDER BY statDate ASC
+    </select>
+
+    <update id="markInternalMessageRead">
+        UPDATE sys_message_record
+        SET read_flag = 1,
+            read_time = NOW(),
+            update_time = NOW()
+        WHERE record_id = #{recordId}
+          AND receiver_id = #{receiverId}
+          AND channel_type = 'INTERNAL'
+          AND send_status = 'SUCCESS'
+        <if test="tenantId != null">
+          AND tenant_id = #{tenantId}
+        </if>
+    </update>
+
+    <select id="selectPublishedRuleVersion" resultType="com.cloudflow.auth.domain.vo.InnerAuthReferenceModels$RuleVersionVO">
+        SELECT v.id AS revisionId,
+               v.rule_id AS ruleId,
+               v.rule_code AS ruleCode,
+               v.version_no AS versionNo,
+               v.threshold_value AS thresholdValue,
+               v.effect,
+               v.enabled,
+               v.priority,
+               v.status
+        FROM sys_business_rule_version v
+        JOIN sys_business_rule r
+          ON r.id = v.rule_id
+         AND r.tenant_id = v.tenant_id
+         AND r.rule_code = v.rule_code
+        WHERE v.tenant_id = #{tenantId}
+          AND v.rule_code = #{ruleCode}
+          AND v.status = 'PUBLISHED'
+        ORDER BY v.version_no DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectPortalIdentity" resultType="com.cloudflow.auth.domain.vo.InnerAuthReferenceModels$PortalIdentityVO">
+        SELECT p.portal_user_id AS portalUserId,
+               p.tenant_id AS tenantId,
+               p.customer_id AS customerId,
+               p.ref_biz_id AS contactId,
+               p.user_type AS userType,
+               p.ref_biz_type AS refBizType,
+               p.session_version AS sessionVersion,
+               p.login_account AS loginAccount,
+               p.status,
+               t.status AS tenantStatus,
+               t.expire_time AS tenantExpireTime
+        FROM sys_portal_user p
+        JOIN sys_tenant t ON t.tenant_id = p.tenant_id AND t.deleted = 0
+        WHERE p.tenant_id = #{tenantId}
+          AND p.portal_user_id = #{portalUserId}
+          AND p.deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="countContacts" resultType="long">
+        SELECT COUNT(DISTINCT u.user_id)
+        FROM sys_user u
+        LEFT JOIN sys_dept d ON d.dept_id = u.dept_id AND d.tenant_id = u.tenant_id AND d.deleted = 0
+        LEFT JOIN sys_user_post up ON up.user_id = u.user_id
+        LEFT JOIN sys_post p ON p.post_id = up.post_id AND p.tenant_id = u.tenant_id AND p.status = '0'
+        WHERE u.tenant_id = #{req.tenantId}
+          AND u.deleted = 0
+          AND u.status = '0'
+        <if test="req.deptId != null">
+          AND (u.dept_id = #{req.deptId} OR FIND_IN_SET(#{req.deptId}, d.ancestors) &gt; 0)
+        </if>
+        <if test="req.deptIds != null and req.deptIds.size() &gt; 0">
+          AND u.dept_id IN
+          <foreach collection="req.deptIds" item="did" open="(" separator="," close=")">#{did}</foreach>
+        </if>
+        <if test="req.keyword != null and req.keyword != ''">
+          AND (u.nick_name LIKE CONCAT('%', #{req.keyword}, '%')
+               OR u.user_name LIKE CONCAT('%', #{req.keyword}, '%')
+               OR u.phonenumber LIKE CONCAT('%', #{req.keyword}, '%')
+               OR u.email LIKE CONCAT('%', #{req.keyword}, '%')
+               OR d.dept_name LIKE CONCAT('%', #{req.keyword}, '%')
+               OR p.post_name LIKE CONCAT('%', #{req.keyword}, '%'))
+        </if>
+    </select>
+
+    <select id="selectContacts" resultType="com.cloudflow.auth.domain.vo.InnerAuthReferenceModels$ContactRowVO">
+        SELECT u.user_id AS userId,
+               u.user_name AS userName,
+               u.nick_name AS nickName,
+               u.email,
+               u.phonenumber,
+               u.avatar,
+               u.sex,
+               u.remark,
+               u.dept_id AS deptId,
+               d.dept_name AS deptName,
+               GROUP_CONCAT(DISTINCT p.post_name ORDER BY p.post_sort ASC SEPARATOR '、') AS postNames,
+               u.status
+        FROM sys_user u
+        LEFT JOIN sys_dept d ON d.dept_id = u.dept_id AND d.tenant_id = u.tenant_id AND d.deleted = 0
+        LEFT JOIN sys_user_post up ON up.user_id = u.user_id
+        LEFT JOIN sys_post p ON p.post_id = up.post_id AND p.tenant_id = u.tenant_id AND p.status = '0'
+        WHERE u.tenant_id = #{req.tenantId}
+          AND u.deleted = 0
+          AND u.status = '0'
+        <if test="req.deptId != null">
+          AND (u.dept_id = #{req.deptId} OR FIND_IN_SET(#{req.deptId}, d.ancestors) &gt; 0)
+        </if>
+        <if test="req.deptIds != null and req.deptIds.size() &gt; 0">
+          AND u.dept_id IN
+          <foreach collection="req.deptIds" item="did" open="(" separator="," close=")">#{did}</foreach>
+        </if>
+        <if test="req.keyword != null and req.keyword != ''">
+          AND (u.nick_name LIKE CONCAT('%', #{req.keyword}, '%')
+               OR u.user_name LIKE CONCAT('%', #{req.keyword}, '%')
+               OR u.phonenumber LIKE CONCAT('%', #{req.keyword}, '%')
+               OR u.email LIKE CONCAT('%', #{req.keyword}, '%')
+               OR d.dept_name LIKE CONCAT('%', #{req.keyword}, '%')
+               OR p.post_name LIKE CONCAT('%', #{req.keyword}, '%'))
+        </if>
+        GROUP BY u.user_id, u.user_name, u.nick_name, u.email, u.phonenumber, u.avatar, u.sex, u.remark, u.dept_id, d.dept_name, d.order_num, u.status
+        ORDER BY d.order_num ASC, u.user_id ASC
+        LIMIT #{req.offset}, #{req.limit}
+    </select>
+
+    <select id="selectContactDetail" resultType="com.cloudflow.auth.domain.vo.InnerAuthReferenceModels$ContactRowVO">
+        SELECT u.user_id AS userId,
+               u.user_name AS userName,
+               u.nick_name AS nickName,
+               u.email,
+               u.phonenumber,
+               u.avatar,
+               u.sex,
+               u.remark,
+               u.dept_id AS deptId,
+               d.dept_name AS deptName,
+               GROUP_CONCAT(DISTINCT p.post_name ORDER BY p.post_sort ASC SEPARATOR '、') AS postNames,
+               u.status
+        FROM sys_user u
+        LEFT JOIN sys_dept d ON d.dept_id = u.dept_id AND d.tenant_id = u.tenant_id AND d.deleted = 0
+        LEFT JOIN sys_user_post up ON up.user_id = u.user_id
+        LEFT JOIN sys_post p ON p.post_id = up.post_id AND p.tenant_id = u.tenant_id AND p.status = '0'
+        WHERE u.tenant_id = #{tenantId}
+          AND u.user_id = #{userId}
+          AND u.deleted = 0
+        GROUP BY u.user_id, u.user_name, u.nick_name, u.email, u.phonenumber, u.avatar, u.sex, u.remark, u.dept_id, d.dept_name, u.status
+        LIMIT 1
+    </select>
+
+    <insert id="insertSysFileRecord" useGeneratedKeys="true" keyProperty="fileId">
+        INSERT INTO sys_file (
+            tenant_id, file_name, file_path, url, storage_type,
+            file_size, file_type, file_hash, access_type, create_by, create_time, deleted, remark
+        ) VALUES (
+            #{tenantId}, #{fileName}, #{filePath}, #{url}, 'LOCAL',
+            #{fileSize}, #{fileType}, #{fileHash}, 'PRIVATE', #{createBy}, NOW(), 0, #{remark}
+        )
+    </insert>
+
+    <select id="selectFileDetail" resultType="com.cloudflow.auth.domain.vo.InnerAuthReferenceModels$FileDetailVO">
+        SELECT file_id AS fileId,
+               tenant_id AS tenantId,
+               file_name AS fileName,
+               file_path AS filePath,
+               url,
+               storage_type AS storageType,
+               file_size AS fileSize,
+               file_type AS fileType,
+               file_hash AS fileHash,
+               access_type AS accessType,
+               biz_type AS bizType,
+               biz_id AS bizId,
+               portal_owner_id AS portalOwnerId,
+               create_by AS createBy,
+               create_time AS createTime
+        FROM sys_file
+        WHERE tenant_id = #{tenantId}
+          AND file_id = #{fileId}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectFilesByBiz" resultType="com.cloudflow.auth.domain.vo.InnerAuthReferenceModels$FileDetailVO">
+        SELECT file_id AS fileId,
+               tenant_id AS tenantId,
+               file_name AS fileName,
+               file_path AS filePath,
+               url,
+               storage_type AS storageType,
+               file_size AS fileSize,
+               file_type AS fileType,
+               file_hash AS fileHash,
+               access_type AS accessType,
+               biz_type AS bizType,
+               biz_id AS bizId,
+               portal_owner_id AS portalOwnerId,
+               create_by AS createBy,
+               create_time AS createTime
+        FROM sys_file
+        WHERE tenant_id = #{req.tenantId}
+          AND deleted = 0
+        <if test="req.fileType != null and req.fileType != ''">
+          AND file_type = #{req.fileType}
+        </if>
+        <if test="req.bizType != null and req.bizType != ''">
+          AND biz_type = #{req.bizType}
+        </if>
+        <if test="req.bizId != null and req.bizId != ''">
+          AND biz_id = #{req.bizId}
+        </if>
+        <if test="req.bizIds != null and req.bizIds.size() &gt; 0">
+          AND biz_id IN
+          <foreach collection="req.bizIds" item="bid" open="(" separator="," close=")">#{bid}</foreach>
+        </if>
+        <if test="req.fileIds != null and req.fileIds.size() &gt; 0">
+          AND file_id IN
+          <foreach collection="req.fileIds" item="fid" open="(" separator="," close=")">#{fid}</foreach>
+        </if>
+        <if test="req.fileHash != null and req.fileHash != ''">
+          AND file_hash = #{req.fileHash}
+        </if>
+        <if test="req.createBy != null and req.createBy != ''">
+          AND create_by = #{req.createBy}
+        </if>
+        <if test="req.requireEmptyUrl">
+          AND url = ''
+        </if>
+        <if test="req.requirePrivate">
+          AND access_type = 'PRIVATE'
+        </if>
+        <if test="req.requireNoPortalOwner">
+          AND portal_owner_id IS NULL
+        </if>
+        ORDER BY file_id ASC
+    </select>
+
+    <select id="countOwnedFiles" resultType="int">
+        SELECT COUNT(*)
+        FROM sys_file
+        WHERE tenant_id = #{req.tenantId}
+          AND create_by = #{req.owner}
+          AND deleted = 0
+        <if test="req.fileType != null and req.fileType != ''">
+          AND file_type = #{req.fileType}
+        </if>
+        <if test="req.fileIds != null and req.fileIds.size() &gt; 0">
+          AND file_id IN
+          <foreach collection="req.fileIds" item="fid" open="(" separator="," close=")">#{fid}</foreach>
+        </if>
+    </select>
+
+    <update id="bindInternalFile">
+        UPDATE sys_file
+        SET biz_type = #{req.targetBizType},
+            biz_id = #{req.targetBizId}
+            <if test="req.fileHash != null">, file_hash = #{req.fileHash}</if>
+        WHERE tenant_id = #{req.tenantId}
+          AND file_id = #{req.fileId}
+          AND deleted = 0
+        <if test="req.fileType != null and req.fileType != ''">
+          AND file_type = #{req.fileType}
+        </if>
+        <if test="req.owner != null and req.owner != ''">
+          AND create_by = #{req.owner}
+        </if>
+        <if test="req.requirePrivate">
+          AND access_type = 'PRIVATE'
+        </if>
+        <if test="req.requireEmptyUrl">
+          AND url = ''
+        </if>
+        <if test="req.requireNoPortalOwner">
+          AND portal_owner_id IS NULL
+        </if>
+        <choose>
+            <when test="req.expectedBizType != null and req.expectedBizType != ''">
+              AND biz_type = #{req.expectedBizType}
+              <if test="req.expectedBizId != null and req.expectedBizId != ''">
+                AND biz_id = #{req.expectedBizId}
+              </if>
+            </when>
+            <when test="req.requireUnbound">
+              AND biz_type IS NULL
+              AND biz_id IS NULL
+            </when>
+        </choose>
+    </update>
+
+    <update id="retireInternalFile">
+        UPDATE sys_file
+        SET deleted = 1
+        WHERE tenant_id = #{req.tenantId}
+          AND file_id = #{req.fileId}
+          AND file_type = #{req.fileType}
+          AND biz_type = #{req.bizType}
+          AND biz_id = #{req.bizId}
+          AND deleted = 0
+          AND url = ''
+    </update>
+
+    <select id="matchFileIdsByHash" resultType="java.lang.Long">
+        SELECT file_id
+        FROM sys_file
+        WHERE tenant_id = #{req.tenantId}
+          AND file_type = #{req.fileType}
+          AND file_hash = #{req.fileHash}
+          AND file_id IN
+          <foreach collection="req.fileIds" item="fid" open="(" separator="," close=")">#{fid}</foreach>
+        ORDER BY file_id ASC
+    </select>
+
+</mapper>

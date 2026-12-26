@@ -410,7 +410,7 @@ public class ApprovalWorkspaceServiceImpl implements ApprovalWorkspaceService {
         card.setBusinessType(prefix);
         card.setBusinessKey(key);
         card.setSummaryTitle(StringUtils.hasText(instance.getProcessName()) ? instance.getProcessName() : "关联业务单据");
-        card.setRoutePath(resolveRoutePath(prefix));
+        card.setRoutePath(resolveRoutePath(prefix, key));
 
         List<ApprovalWorkspaceViewVO.BusinessCardField> fields = new ArrayList<>();
         addCardField(fields, "流程编号", instance.getProcessNo());
@@ -450,24 +450,85 @@ public class ApprovalWorkspaceServiceImpl implements ApprovalWorkspaceService {
         fields.add(field);
     }
 
-    private String resolveRoutePath(String prefix) {
+    private String resolveRoutePath(String prefix, String businessKey) {
         if (!StringUtils.hasText(prefix)) {
             return null;
         }
         String lower = prefix.toLowerCase(Locale.ROOT);
-        if (lower.contains("crm") || lower.contains("customer") || lower.contains("quote")) {
-            return "/crm/customers";
+        String basePath = null;
+        if (lower.contains("quote")) {
+            basePath = "/crm/quotes";
+        } else if (lower.contains("opportunity") || lower.contains("opp")) {
+            basePath = "/crm/opportunities";
+        } else if (lower.contains("refund") || lower.contains("receivable") || lower.contains("commission")) {
+            basePath = "/crm/receivables";
+        } else if (lower.contains("lead")) {
+            basePath = "/crm/leads";
+        } else if (lower.contains("crm") || lower.contains("customer") || lower.contains("credit")) {
+            basePath = "/crm/customers";
+        } else if (lower.contains("contract")) {
+            basePath = "/office/contracts";
+        } else if (lower.contains("trip")) {
+            basePath = "/expense/trip";
+        } else if (lower.contains("expense")) {
+            basePath = "/expense/claim";
+        } else if (lower.contains("payment")) {
+            basePath = "/payment/request";
+        } else if (lower.contains("budget")) {
+            basePath = "/finance/budget";
+        } else if (lower.contains("rfq")) {
+            basePath = "/office/rfq";
+        } else if (lower.contains("purchase")) {
+            basePath = "/office/purchase-request";
+        } else if (lower.contains("timesheet")) {
+            basePath = "/projects/timesheets";
+        } else if (lower.contains("project")) {
+            basePath = "/projects/list";
+        } else if (lower.contains("meeting")) {
+            basePath = "/office/meeting";
+        } else if (lower.contains("seal") || lower.contains("license")) {
+            basePath = "/office/seals";
+        } else if (lower.contains("vehicle")) {
+            basePath = "/office/vehicles";
+        } else if (lower.contains("asset")) {
+            basePath = "/office/assets";
+        } else if (lower.contains("consumable")) {
+            basePath = "/office/consumables";
+        } else if (lower.contains("settlement") || lower.contains("severance")) {
+            basePath = "/hr/settlement";
+        } else if (lower.contains("lifecycle") || lower.contains("onboard") || lower.contains("resign")
+                || lower.contains("transfer") || lower.contains("regular")) {
+            basePath = "/hr/lifecycle";
+        } else if (lower.contains("leave") || lower.contains("attendance") || lower.contains("overtime")
+                || lower.contains("shift") || lower.contains("appeal")) {
+            basePath = "/hr/attendance";
+        } else if (lower.contains("advance")) {
+            basePath = "/hr/advance";
+        } else if (lower.contains("benefit")) {
+            basePath = "/hr/benefits";
+        } else if (lower.contains("payroll") || lower.contains("salary") || lower.contains("comp")) {
+            basePath = "/hr/payroll";
+        } else if (lower.contains("recruit") || lower.contains("offer") || lower.contains("requisition")) {
+            basePath = "/hr/recruitment";
+        } else if (lower.contains("performance") || lower.contains("appraisal")) {
+            basePath = "/hr/performance";
+        } else if (lower.contains("training")) {
+            basePath = "/hr/training";
+        } else if (lower.contains("grievance") || lower.contains("dispute") || lower.contains("injury")) {
+            basePath = "/hr/relations";
+        } else if (lower.contains("hr")) {
+            basePath = "/hr/employees";
         }
-        if (lower.contains("contract")) {
-            return "/office/contracts";
+        if (basePath == null) {
+            return null;
         }
-        if (lower.contains("expense")) {
-            return "/expense/claim";
+        if (StringUtils.hasText(businessKey) && businessKey.contains(":")) {
+            String rawId = businessKey.substring(businessKey.indexOf(':') + 1).trim();
+            if (rawId.matches("[A-Za-z0-9_-]{1,64}")) {
+                return basePath + "?bizId=" + rawId;
+            }
         }
-        if (lower.contains("purchase")) {
-            return "/office/purchase-request";
-        }
-        return null;
+        return basePath;
     }
 
     private void assertResultSuccess(R<?> result, String fallbackMsg) {

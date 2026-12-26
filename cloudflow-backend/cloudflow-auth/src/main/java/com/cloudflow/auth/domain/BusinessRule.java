@@ -1,6 +1,7 @@
 package com.cloudflow.auth.domain;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.annotation.JsonFormat;
@@ -30,6 +31,13 @@ public class BusinessRule implements Serializable {
     private Integer enabled;
     private Integer priority;
     private String remark;
+
+    /**
+     * 多条件组合表达式 JSON（持久化于已发布版本的 snapshot_json 中，格式：{"logic":"AND|OR","conditions":[{"field":"...","op":">=","value":"..."}]}）。
+     */
+    @TableField(exist = false)
+    private String conditionExpression;
+
     private String createBy;
 
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")

@@ -20,4 +20,5 @@ public class BusinessRuleSaveDTO {
     private Integer enabled;
     private Integer priority;
     private String remark;
+    private String conditionExpression;
 }

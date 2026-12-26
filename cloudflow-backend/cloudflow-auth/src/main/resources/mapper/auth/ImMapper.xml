@@ -97,7 +97,8 @@
     <select id="administrator" resultType="int">
         SELECT COUNT(*) FROM sys_role role_row
         JOIN sys_user_role user_role ON user_role.role_id = role_row.role_id AND user_role.tenant_id = #{tenantId}
-        WHERE role_row.tenant_id = #{tenantId} AND user_role.user_id = #{userId} AND role_row.role_key = 'admin'
+        WHERE role_row.tenant_id = #{tenantId} AND user_role.user_id = #{userId}
+          AND role_row.role_key IN ('admin', 'administrator')
           AND role_row.status = '0' AND role_row.deleted = 0
     </select>
     <select id="config" resultType="com.cloudflow.auth.im.ImConfigRow">

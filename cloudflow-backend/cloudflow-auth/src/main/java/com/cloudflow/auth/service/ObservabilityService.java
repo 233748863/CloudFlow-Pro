@@ -5,10 +5,12 @@ import com.cloudflow.auth.domain.vo.ObservabilityModels;
 import com.cloudflow.auth.domain.vo.SysApiErrorLogVO;
 import com.cloudflow.auth.domain.vo.SysOperationLogVO;
 import com.cloudflow.auth.mapper.ObservabilityMapper;
+import com.cloudflow.auth.service.remote.RemoteOaObservabilityService;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.TraceContext;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.PageResult;
+import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.core.exception.ServiceException;
 import com.cloudflow.common.core.utils.LogSanitizer;
 import com.cloudflow.common.log.domain.SysApiErrorLog;
@@ -34,6 +36,7 @@ public class ObservabilityService {
     private final SysApiErrorLogMapper errors;
     private final SysLogMapper operations;
     private final ObservabilityMapper queries;
+    private final RemoteOaObservabilityService remoteOaObservability;
 
     public PageResult<SysApiErrorLogVO> errors(int pageNum, int pageSize, String serviceName, String exceptionClass,
                                                String status, String traceId, LocalDate start, LocalDate end) {
@@ -88,8 +91,17 @@ public class ObservabilityService {
         PageResult<SysApiErrorLogVO> errResult = new PageResult<>(
                 errorPage.getRecords().stream().map(this::toErrorVO).toList(),
                 errorPage.getTotal(), pageNum, pageSize);
-        return new ObservabilityModels.TraceBundle(traceId, opResult, errResult,
-                PageResult.build(queries.frontendTrace(new Page<>(pageNum, pageSize), tenantId, traceId)));
+        PageResult<ObservabilityModels.FrontendEntry> frontendResult = new PageResult<>(List.of(), 0L, pageNum, pageSize);
+        try {
+            R<PageResult<ObservabilityModels.FrontendEntry>> remoteRes =
+                    remoteOaObservability.frontendTrace(tenantId, traceId, pageNum, pageSize);
+            if (remoteRes != null && remoteRes.isSuccess() && remoteRes.getData() != null) {
+                frontendResult = remoteRes.getData();
+            }
+        } catch (RuntimeException ignored) {
+            // OA 不可用时保留主链路操作日志与 API 错误日志返回
+        }
+        return new ObservabilityModels.TraceBundle(traceId, opResult, errResult, frontendResult);
     }
 
     public List<ObservabilityModels.SlowEndpoint> slowTop(LocalDate start, LocalDate end, String sort) {

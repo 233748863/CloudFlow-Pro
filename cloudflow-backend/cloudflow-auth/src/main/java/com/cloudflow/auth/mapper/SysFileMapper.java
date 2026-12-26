@@ -2,6 +2,7 @@ package com.cloudflow.auth.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.cloudflow.auth.domain.SysFile;
+import com.cloudflow.auth.domain.vo.InnerWorkflowFormFileVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import java.util.Collection;
@@ -35,4 +36,21 @@ public interface SysFileMapper extends BaseMapper<SysFile> {
                                      @Param("portalOwnerId") Long portalOwnerId,
                                      @Param("fileId") Long fileId,
                                      @Param("bizType") String bizType);
+
+    InnerWorkflowFormFileVO selectWorkflowFormFile(@Param("tenantId") Long tenantId,
+                                                   @Param("fileId") Long fileId);
+
+    int bindWorkflowFormFiles(@Param("tenantId") Long tenantId,
+                              @Param("definitionId") String definitionId,
+                              @Param("instanceId") String instanceId,
+                              @Param("userName") String userName,
+                              @Param("fieldPath") String fieldPath,
+                              @Param("fileIds") List<Long> fileIds);
+
+    InnerWorkflowFormFileVO selectWorkflowOwnedFormFile(@Param("tenantId") Long tenantId,
+                                                        @Param("userName") String userName,
+                                                        @Param("fileId") Long fileId,
+                                                        @Param("definitionId") String definitionId,
+                                                        @Param("instanceId") String instanceId,
+                                                        @Param("fieldPath") String fieldPath);
 }

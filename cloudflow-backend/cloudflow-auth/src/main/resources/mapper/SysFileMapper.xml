@@ -18,12 +18,15 @@
         SELECT * FROM sys_file WHERE tenant_id = #{tenantId} AND file_id = #{fileId} FOR UPDATE
     </select>
     <select id="portalTicketFile" resultType="com.cloudflow.auth.domain.SysFile">
-        SELECT files.* FROM sys_file files
-        JOIN crm_service_ticket ticket ON ticket.tenant_id = files.tenant_id AND CAST(ticket.ticket_id AS CHAR) = files.biz_id
-        JOIN crm_customer customer ON customer.tenant_id = ticket.tenant_id AND customer.customer_id = ticket.customer_id
-        WHERE files.tenant_id = #{tenantId} AND ticket.ticket_id = #{ticketId} AND files.file_id = #{fileId}
-            AND ticket.deleted = 0 AND customer.deleted = 0 AND files.deleted = 0 AND files.access_type = 'PRIVATE'
-            AND files.biz_type = 'CRM_PORTAL_TICKET' AND files.portal_owner_id IS NOT NULL
+        SELECT * FROM sys_file
+        WHERE tenant_id = #{tenantId}
+          AND biz_id = CAST(#{ticketId} AS CHAR)
+          AND file_id = #{fileId}
+          AND deleted = 0
+          AND access_type = 'PRIVATE'
+          AND biz_type = 'CRM_PORTAL_TICKET'
+          AND portal_owner_id IS NOT NULL
+        LIMIT 1
     </select>
     <select id="selectOwnedUnboundReference" resultType="com.cloudflow.auth.domain.SysFile">
         SELECT * FROM sys_file
@@ -110,6 +113,53 @@
           AND biz_type = #{bizType}
           AND access_type = 'PRIVATE'
           AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectWorkflowFormFile" resultType="com.cloudflow.auth.domain.vo.InnerWorkflowFormFileVO">
+        SELECT file_id AS fileId, file_name AS fileName, file_size AS size, file_type AS extension,
+               create_by AS owner, biz_id AS businessId,
+               JSON_UNQUOTE(JSON_EXTRACT(remark, '$.d')) AS definitionId,
+               JSON_UNQUOTE(JSON_EXTRACT(remark, '$.f')) AS fieldPath,
+               NULLIF(JSON_UNQUOTE(JSON_EXTRACT(remark, '$.i')), 'null') AS instanceId
+        FROM sys_file
+        WHERE tenant_id = #{tenantId} AND file_id = #{fileId} AND deleted = 0
+          AND biz_type = 'WORKFLOW_FORM' AND access_type = 'PRIVATE'
+        LIMIT 1
+    </select>
+
+    <update id="bindWorkflowFormFiles">
+        UPDATE sys_file
+        SET biz_id = #{instanceId}, remark = JSON_SET(remark, '$.i', #{instanceId})
+        WHERE tenant_id = #{tenantId} AND deleted = 0 AND biz_type = 'WORKFLOW_FORM' AND access_type = 'PRIVATE'
+          AND biz_id = #{definitionId} AND create_by = #{userName}
+          AND JSON_UNQUOTE(JSON_EXTRACT(remark, '$.d')) = #{definitionId}
+          AND JSON_UNQUOTE(JSON_EXTRACT(remark, '$.f')) = #{fieldPath}
+          AND NULLIF(JSON_UNQUOTE(JSON_EXTRACT(remark, '$.i')), 'null') IS NULL
+          AND file_id IN
+          <foreach collection="fileIds" item="fileId" open="(" separator="," close=")">#{fileId}</foreach>
+    </update>
+
+    <select id="selectWorkflowOwnedFormFile" resultType="com.cloudflow.auth.domain.vo.InnerWorkflowFormFileVO">
+        SELECT file_id AS fileId, file_name AS fileName, file_size AS size, file_type AS extension,
+               create_by AS owner, biz_id AS businessId,
+               JSON_UNQUOTE(JSON_EXTRACT(remark, '$.d')) AS definitionId,
+               JSON_UNQUOTE(JSON_EXTRACT(remark, '$.f')) AS fieldPath,
+               NULLIF(JSON_UNQUOTE(JSON_EXTRACT(remark, '$.i')), 'null') AS instanceId
+        FROM sys_file
+        WHERE tenant_id = #{tenantId} AND file_id = #{fileId} AND deleted = 0
+          AND biz_type = 'WORKFLOW_FORM' AND access_type = 'PRIVATE'
+          AND JSON_UNQUOTE(JSON_EXTRACT(remark, '$.d')) = #{definitionId}
+          AND JSON_UNQUOTE(JSON_EXTRACT(remark, '$.f')) = #{fieldPath}
+          <if test="userName != null">AND create_by = #{userName}</if>
+          <choose>
+              <when test="instanceId != null">
+                  AND biz_id = #{instanceId} AND JSON_UNQUOTE(JSON_EXTRACT(remark, '$.i')) = #{instanceId}
+              </when>
+              <otherwise>
+                  AND biz_id = #{definitionId} AND NULLIF(JSON_UNQUOTE(JSON_EXTRACT(remark, '$.i')), 'null') IS NULL
+              </otherwise>
+          </choose>
         LIMIT 1
     </select>
 </mapper>

@@ -1,10 +1,13 @@
 package com.cloudflow.auth.mapper;
 
+import com.cloudflow.auth.domain.vo.ImCallbackHistoryContextVO;
 import com.cloudflow.auth.im.ImCallbackRow;
 import com.cloudflow.auth.im.ImTodoRow;
 import com.cloudflow.auth.im.ImCallbackRecovery;
+import com.cloudflow.common.security.im.ImTaskCallbacks;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -21,4 +24,13 @@ public interface ImCallbackMapper {
     ImCallbackRow claimed(@Param("tenantId") long tenantId, @Param("callbackId") long callbackId);
     int finish(@Param("tenantId") long tenantId, @Param("callbackId") long callbackId, @Param("claimUntil") LocalDateTime claimUntil,
             @Param("status") String status, @Param("resultCode") String resultCode);
+
+    Long lockTenantForGuard(ImTaskCallbacks.Actor actor);
+    Long lockConfigForGuard(ImTaskCallbacks.Actor actor);
+    Long lockBindingForGuard(ImTaskCallbacks.Actor actor);
+    Long lockEventForGuard(ImTaskCallbacks.Actor actor);
+    Long lockTodoForGuard(ImTaskCallbacks.Actor actor);
+    List<Long> lockBlacklistForGuard(ImTaskCallbacks.Actor actor);
+    List<Long> lockMenusForGuard(@Param("menuIds") Set<Long> menuIds);
+    ImCallbackHistoryContextVO selectHistoryContext(@Param("tenantId") long tenantId, @Param("callbackId") long callbackId);
 }

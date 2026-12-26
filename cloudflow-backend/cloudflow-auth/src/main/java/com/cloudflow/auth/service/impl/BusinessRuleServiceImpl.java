@@ -22,6 +22,7 @@ import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.common.core.utils.SecurityUtils;
 import com.cloudflow.common.tenant.TenantBroker;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -35,6 +36,7 @@ import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -121,7 +123,16 @@ public class BusinessRuleServiceImpl extends ServiceImpl<BusinessRuleMapper, Bus
         }
         BigDecimal threshold = rule.getThresholdValue() == null ? BigDecimal.ZERO : rule.getThresholdValue();
         BigDecimal actual = request.getActualValue() == null ? BigDecimal.ZERO : request.getActualValue();
-        boolean exceeded = actual.compareTo(threshold) >= 0;
+        String conditionExpr = resolvePublishedConditionExpression(rule);
+        boolean exceeded;
+        String evalDetail;
+        if (StringUtils.hasText(conditionExpr)) {
+            exceeded = evaluateConditionExpression(conditionExpr, request.getContext(), actual);
+            evalDetail = exceeded ? ("命中多条件规则：" + rule.getRuleName()) : "未满足多条件规则";
+        } else {
+            exceeded = actual.compareTo(threshold) >= 0;
+            evalDetail = exceeded ? ("命中规则：" + rule.getRuleName()) : "未超过阈值";
+        }
         String effect = exceeded ? rule.getEffect() : "PASS";
         boolean blocked = exceeded && "BLOCK".equalsIgnoreCase(effect);
         boolean warning = exceeded && ("WARN".equalsIgnoreCase(effect) || "ALERT".equalsIgnoreCase(effect));
@@ -148,7 +159,7 @@ public class BusinessRuleServiceImpl extends ServiceImpl<BusinessRuleMapper, Bus
                 .thresholdValue(threshold)
                 .actualValue(actual)
                 .effect(effect)
-                .message(exceeded ? ("命中规则：" + rule.getRuleName()) : "未超过阈值")
+                .message(evalDetail)
                 .build();
     }
 
@@ -452,6 +463,9 @@ public class BusinessRuleServiceImpl extends ServiceImpl<BusinessRuleMapper, Bus
         rule.setEnabled(patch.getEnabled() == null ? existing.getEnabled() : patch.getEnabled());
         rule.setPriority(patch.getPriority() == null ? existing.getPriority() : patch.getPriority());
         rule.setRemark(patch.getRemark() == null ? existing.getRemark() : patch.getRemark());
+        rule.setConditionExpression(patch.getConditionExpression() == null
+                ? resolvePublishedConditionExpression(existing)
+                : normalizeConditionExpression(patch.getConditionExpression()));
         rule.setCreateBy(existing.getCreateBy());
         rule.setCreateTime(existing.getCreateTime());
         return rule;
@@ -482,6 +496,7 @@ public class BusinessRuleServiceImpl extends ServiceImpl<BusinessRuleMapper, Bus
         rule.setEnabled(version.getEnabled());
         rule.setPriority(version.getPriority());
         rule.setRemark(version.getRemark());
+        rule.setConditionExpression(extractConditionExpression(version.getSnapshotJson()));
     }
 
     private Integer nextVersionNo(Long ruleId) {
@@ -551,6 +566,7 @@ public class BusinessRuleServiceImpl extends ServiceImpl<BusinessRuleMapper, Bus
         if (rule.getTenantId() == null) {
             rule.setTenantId(resolveTenantId());
         }
+        rule.setConditionExpression(normalizeConditionExpression(rule.getConditionExpression()));
         LocalDateTime now = LocalDateTime.now();
         if (created) {
             rule.setCreateBy(resolveUserName());
@@ -591,6 +607,148 @@ public class BusinessRuleServiceImpl extends ServiceImpl<BusinessRuleMapper, Bus
         return StringUtils.hasText(SecurityUtils.getUsername()) ? SecurityUtils.getUsername() : "system";
     }
 
+    private String normalizeConditionExpression(String raw) {
+        if (!StringUtils.hasText(raw)) {
+            return null;
+        }
+        String trimmed = raw.trim();
+        try {
+            JsonNode root = objectMapper.readTree(trimmed);
+            if (root == null || !root.isObject()) {
+                throw new IllegalArgumentException("多条件表达式必须是JSON对象");
+            }
+            JsonNode conditions = root.path("conditions");
+            if (!conditions.isArray() || conditions.isEmpty()) {
+                return null;
+            }
+            return objectMapper.writeValueAsString(root);
+        } catch (JsonProcessingException e) {
+            throw new IllegalArgumentException("多条件表达式JSON格式非法：" + e.getOriginalMessage());
+        }
+    }
+
+    private String resolvePublishedConditionExpression(BusinessRule rule) {
+        if (rule == null) {
+            return null;
+        }
+        if (StringUtils.hasText(rule.getConditionExpression())) {
+            return rule.getConditionExpression();
+        }
+        if (rule.getId() == null) {
+            return null;
+        }
+        Long tenantId = rule.getTenantId() == null ? resolveTenantId() : rule.getTenantId();
+        List<BusinessRuleVersion> published = TenantBroker.applyWithoutTenant(
+                ignore -> versionMapper.selectPublishedByRule(tenantId, rule.getId()));
+        if (published == null || published.isEmpty()) {
+            return null;
+        }
+        return extractConditionExpression(published.get(0).getSnapshotJson());
+    }
+
+    private String extractConditionExpression(String snapshotJson) {
+        if (!StringUtils.hasText(snapshotJson)) {
+            return null;
+        }
+        try {
+            JsonNode node = objectMapper.readTree(snapshotJson);
+            JsonNode expr = node.path("conditionExpression");
+            if (expr.isTextual() && StringUtils.hasText(expr.asText())) {
+                return expr.asText();
+            }
+            if (expr.isObject()) {
+                return objectMapper.writeValueAsString(expr);
+            }
+            return null;
+        } catch (JsonProcessingException e) {
+            return null;
+        }
+    }
+
+    private boolean evaluateConditionExpression(String conditionExpr, Map<String, Object> context, BigDecimal actualValue) {
+        try {
+            JsonNode root = objectMapper.readTree(conditionExpr);
+            String logic = root.path("logic").asText("AND").trim().toUpperCase();
+            JsonNode conditions = root.path("conditions");
+            if (!conditions.isArray() || conditions.isEmpty()) {
+                return false;
+            }
+            boolean isOr = "OR".equals(logic);
+            for (JsonNode cond : conditions) {
+                boolean passed = evaluateSingleCondition(cond, context, actualValue);
+                if (isOr && passed) {
+                    return true;
+                }
+                if (!isOr && !passed) {
+                    return false;
+                }
+            }
+            return !isOr;
+        } catch (JsonProcessingException e) {
+            log.warn("解析规则多条件表达式失败", e);
+            return false;
+        }
+    }
+
+    private boolean evaluateSingleCondition(JsonNode cond, Map<String, Object> context, BigDecimal actualValue) {
+        String field = cond.path("field").asText("").trim();
+        String op = cond.path("op").asText(">=").trim().toUpperCase();
+        String expectedRaw = cond.path("value").isValueNode() ? cond.path("value").asText("") : "";
+        Object actualObj = context == null ? null : context.get(field);
+        if (actualObj == null && ("actualValue".equalsIgnoreCase(field) || "amount".equalsIgnoreCase(field) || "value".equalsIgnoreCase(field))) {
+            actualObj = actualValue;
+        }
+        if (actualObj == null) {
+            return "NEQ".equals(op) || "!=".equals(op);
+        }
+        String actualStr = String.valueOf(actualObj).trim();
+        if ("CONTAINS".equals(op)) {
+            return actualStr.toLowerCase().contains(expectedRaw.trim().toLowerCase());
+        }
+        if ("IN".equals(op)) {
+            List<String> items = Arrays.stream(expectedRaw.split(","))
+                    .map(String::trim)
+                    .filter(StringUtils::hasText)
+                    .toList();
+            return items.stream().anyMatch(item -> item.equalsIgnoreCase(actualStr));
+        }
+        BigDecimal actualNum = tryDecimal(actualStr);
+        BigDecimal expectedNum = tryDecimal(expectedRaw);
+        if (actualNum != null && expectedNum != null) {
+            int cmp = actualNum.compareTo(expectedNum);
+            return switch (op) {
+                case "GT", ">" -> cmp > 0;
+                case "GTE", ">=" -> cmp >= 0;
+                case "LT", "<" -> cmp < 0;
+                case "LTE", "<=" -> cmp <= 0;
+                case "EQ", "=", "==" -> cmp == 0;
+                case "NEQ", "!=" -> cmp != 0;
+                default -> cmp >= 0;
+            };
+        }
+        int cmp = actualStr.compareToIgnoreCase(expectedRaw.trim());
+        return switch (op) {
+            case "EQ", "=", "==" -> cmp == 0;
+            case "NEQ", "!=" -> cmp != 0;
+            case "GT", ">" -> cmp > 0;
+            case "GTE", ">=" -> cmp >= 0;
+            case "LT", "<" -> cmp < 0;
+            case "LTE", "<=" -> cmp <= 0;
+            default -> false;
+        };
+    }
+
+    private BigDecimal tryDecimal(String value) {
+        if (!StringUtils.hasText(value)) {
+            return null;
+        }
+        try {
+            return new BigDecimal(value.trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
     private BusinessRuleVO toRuleVO(BusinessRule entity) {
         BusinessRuleVO vo = new BusinessRuleVO();
         vo.setId(entity.getId());
@@ -603,6 +761,7 @@ public class BusinessRuleServiceImpl extends ServiceImpl<BusinessRuleMapper, Bus
         vo.setEnabled(entity.getEnabled());
         vo.setPriority(entity.getPriority());
         vo.setRemark(entity.getRemark());
+        vo.setConditionExpression(resolvePublishedConditionExpression(entity));
         vo.setCreateBy(entity.getCreateBy());
         vo.setCreateTime(entity.getCreateTime());
         vo.setUpdateBy(entity.getUpdateBy());
@@ -625,6 +784,7 @@ public class BusinessRuleServiceImpl extends ServiceImpl<BusinessRuleMapper, Bus
         vo.setPublisherName(entity.getPublisherName());
         vo.setPublishedTime(entity.getPublishedTime());
         vo.setSnapshotJson(entity.getSnapshotJson());
+        vo.setConditionExpression(extractConditionExpression(entity.getSnapshotJson()));
         vo.setCreateBy(entity.getCreateBy());
         vo.setCreateTime(entity.getCreateTime());
         return vo;

@@ -6,9 +6,10 @@ import com.cloudflow.common.core.exception.StorageCapacityError;
 import com.cloudflow.common.core.utils.file.FileUploadUtils;
 import com.cloudflow.workflow.domain.WfProcessInstance;
 import com.cloudflow.workflow.domain.WfTask;
+import com.cloudflow.workflow.domain.dto.RemoteWorkflowFormFileBindReq;
+import com.cloudflow.workflow.domain.vo.RemoteWorkflowFormFileVO;
 import com.cloudflow.workflow.exception.WorkflowException;
 import com.cloudflow.workflow.mapper.WfTaskMapper;
-import com.cloudflow.workflow.mapper.WorkflowFormFileMapper;
 import com.cloudflow.workflow.service.WorkflowFormAccessService.ReadContext;
 import com.cloudflow.workflow.service.remote.RemoteWorkflowFormFileService;
 import com.cloudflow.workflow.validator.JsonSchemaValidator;
@@ -39,7 +40,6 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class WorkflowFormFileService {
     private final WorkflowFormAccessService access;
-    private final WorkflowFormFileMapper files;
     private final WfTaskMapper tasks;
     private final RemoteWorkflowFormFileService storage;
     private final JsonSchemaValidator validator;
@@ -77,14 +77,15 @@ public class WorkflowFormFileService {
         ReadContext context = context(definitionId, instanceId, taskId);
         String path = fieldPath(requestedField);
         JsonNode field = readableField(context, path);
-        Map<String, Object> file = files.findFile(WorkflowLaunchContextService.requireTenant(), fileId);
-        if (file == null || !Objects.equals(file.get("definitionId"), context.definition().getDefinitionId())
-                || !Objects.equals(file.get("fieldPath"), path) || !Objects.equals(file.get("instanceId"), context.instanceId())
-                || !Objects.equals(file.get("businessId"), context.instanceId() == null ? context.definition().getDefinitionId() : context.instanceId())
-                || context.instanceId() == null && !Objects.equals(file.get("owner"), UserContext.getUserName())) throw denied();
+        R<RemoteWorkflowFormFileVO> metaRes = storage.metadata(fileId, WorkflowLaunchContextService.requireTenant());
+        RemoteWorkflowFormFileVO file = metaRes != null && metaRes.isSuccess() ? metaRes.getData() : null;
+        if (file == null || !Objects.equals(file.getDefinitionId(), context.definition().getDefinitionId())
+                || !Objects.equals(file.getFieldPath(), path) || !Objects.equals(file.getInstanceId(), context.instanceId())
+                || !Objects.equals(file.getBusinessId(), context.instanceId() == null ? context.definition().getDefinitionId() : context.instanceId())
+                || context.instanceId() == null && !Objects.equals(file.getOwner(), UserContext.getUserName())) throw denied();
         if (context.instanceId() != null && !visibleFile(access.getVisibleVariables(context, context.rawValues()), path, fileId)
-                && !(Objects.equals(file.get("owner"), UserContext.getUserName()) && !field.path("readonly").asBoolean() && writableTask(context.instanceId(), taskId))) throw denied();
-        return Map.of("fileId", String.valueOf(fileId), "fileName", file.get("fileName"), "size", file.get("size"), "extension", file.get("extension"));
+                && !(Objects.equals(file.getOwner(), UserContext.getUserName()) && !field.path("readonly").asBoolean() && writableTask(context.instanceId(), taskId))) throw denied();
+        return Map.of("fileId", String.valueOf(fileId), "fileName", file.getFileName(), "size", file.getSize(), "extension", file.getExtension());
     }
 
     public void download(Long fileId, String definitionId, String instanceId, String taskId, String fieldPath, HttpServletResponse response) {
@@ -106,8 +107,20 @@ public class WorkflowFormFileService {
         collectFiles(validator.parseFields(context.form().getFormSchema()), access.getRawVariables(instance), "", bindings);
         for (Map.Entry<String, Set<Long>> binding : bindings.entrySet()) {
             List<Long> identifiers = new ArrayList<>(binding.getValue());
-            if (!identifiers.isEmpty() && files.bindFiles(WorkflowLaunchContextService.requireTenant(), instance.getDefinitionId(), instance.getInstanceId(),
-                    UserContext.getUserName(), binding.getKey(), identifiers) != identifiers.size()) throw WorkflowException.invalidState("附件已被其他申请使用，请重新上传");
+            if (!identifiers.isEmpty()) {
+                RemoteWorkflowFormFileBindReq req = new RemoteWorkflowFormFileBindReq();
+                req.setTenantId(WorkflowLaunchContextService.requireTenant());
+                req.setDefinitionId(instance.getDefinitionId());
+                req.setInstanceId(instance.getInstanceId());
+                req.setUserName(UserContext.getUserName());
+                req.setFieldPath(binding.getKey());
+                req.setFileIds(identifiers);
+                R<Integer> bindRes = storage.bind(req);
+                int updated = bindRes != null && bindRes.isSuccess() && bindRes.getData() != null ? bindRes.getData() : 0;
+                if (updated != identifiers.size()) {
+                    throw WorkflowException.invalidState("附件已被其他申请使用，请重新上传");
+                }
+            }
         }
     }
 

@@ -21,6 +21,7 @@ public class BusinessRuleVO {
     private Integer enabled;
     private Integer priority;
     private String remark;
+    private String conditionExpression;
     private String createBy;
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime createTime;

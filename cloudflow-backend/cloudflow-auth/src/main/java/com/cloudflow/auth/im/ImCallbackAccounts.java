@@ -2,6 +2,7 @@ package com.cloudflow.auth.im;
 
 import com.cloudflow.auth.domain.SysTenant;
 import com.cloudflow.auth.domain.SysUser;
+import com.cloudflow.auth.domain.vo.ImCallbackHistoryContextVO;
 import com.cloudflow.auth.mapper.ImCallbackMapper;
 import com.cloudflow.auth.service.ISysUserBlacklistService;
 import com.cloudflow.auth.service.LoginLockService;
@@ -9,12 +10,14 @@ import com.cloudflow.common.core.permission.TenantPermissionPolicy;
 import com.cloudflow.common.core.permission.PermissionIntersection;
 import com.cloudflow.common.security.im.ImTaskCallbacks;
 import java.time.LocalDateTime;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 @Component
 @RequiredArgsConstructor
@@ -84,5 +87,36 @@ public class ImCallbackAccounts {
         ImCallbackRow claim = new ImCallbackRow();
         claim.setTenantId(request.tenantId()); claim.setCallbackId(request.callbackId()); claim.setClaimUntil(request.claimUntil());
         return require(claim);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void assertUnchanged(ImTaskCallbacks.Actor actor) {
+        if (actor == null) throw ImFailure.callbackStale();
+        database.read(actor.tenantId(), scoped -> {
+            if (!Objects.equals(mapper.lockTenantForGuard(actor), actor.tenantId())
+                    || !Objects.equals(mapper.lockConfigForGuard(actor), actor.configId())
+                    || !Objects.equals(mapper.lockBindingForGuard(actor), actor.bindingId())
+                    || !Objects.equals(mapper.lockEventForGuard(actor), actor.callbackId())
+                    || !Objects.equals(mapper.lockTodoForGuard(actor), actor.todoMappingId())) {
+                throw ImFailure.callbackStale();
+            }
+            mapper.lockBlacklistForGuard(actor);
+            if (!actor.entitlementMenuIds().isEmpty()
+                    && !new HashSet<>(mapper.lockMenusForGuard(actor.entitlementMenuIds())).equals(actor.entitlementMenuIds())) {
+                throw ImFailure.callbackStale();
+            }
+            if (!actor.equals(verify(actor.request()))) {
+                throw ImFailure.callbackStale();
+            }
+            return Boolean.TRUE;
+        });
+    }
+
+    public ImCallbackHistoryContextVO historyContext(ImTaskCallbacks.Request request) {
+        if (request == null || request.tenantId() <= 0 || request.callbackId() <= 0) {
+            return null;
+        }
+        return database.read(request.tenantId(),
+                scoped -> mapper.selectHistoryContext(request.tenantId(), request.callbackId()));
     }
 }

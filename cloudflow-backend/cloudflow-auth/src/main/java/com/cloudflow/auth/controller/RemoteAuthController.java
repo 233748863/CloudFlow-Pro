@@ -5,6 +5,7 @@ import com.cloudflow.auth.domain.SysDept;
 import com.cloudflow.auth.domain.SysPost;
 import com.cloudflow.auth.domain.SysTenant;
 import com.cloudflow.auth.domain.SysUser;
+import com.cloudflow.auth.domain.dto.HrUserProfileSyncDTO;
 import com.cloudflow.auth.domain.dto.HrUserProvisionDTO;
 import com.cloudflow.auth.domain.vo.SysTenantStatusVO;
 import com.cloudflow.auth.mapper.SysDeptMapper;
@@ -245,6 +246,37 @@ public class RemoteAuthController {
             existing.setPassword(request.getPassword());
         }
 
+        sysUserService.updateUser(existing);
+        return R.ok();
+    }
+
+    @Inner(allowedServices = {HR_CALLERS})
+    @PutMapping("/users/{userId}/sync-profile")
+    public R<Void> syncUserProfileFromHr(@PathVariable Long userId, @RequestBody HrUserProfileSyncDTO dto) {
+        if (dto == null) {
+            return R.ok();
+        }
+        SysUser existing = sysUserService.selectUserById(userId);
+        if (existing == null) {
+            return R.fail("用户不存在");
+        }
+        // 仅同步人事档案关联字段，清空已加密密码避免误触密码重编码或校验
+        existing.setPassword(null);
+        if (Boolean.TRUE.equals(dto.getForceDeptSync()) || dto.getDeptId() != null) {
+            existing.setDeptId(dto.getDeptId());
+        }
+        if (StringUtils.hasText(dto.getNickName())) {
+            existing.setNickName(dto.getNickName().trim());
+        }
+        if (dto.getEmail() != null) {
+            existing.setEmail(dto.getEmail().trim());
+        }
+        if (dto.getPhonenumber() != null) {
+            existing.setPhonenumber(dto.getPhonenumber().trim());
+        }
+        if (dto.getPostIds() != null) {
+            existing.setPostIds(dto.getPostIds().toArray(new Long[0]));
+        }
         sysUserService.updateUser(existing);
         return R.ok();
     }

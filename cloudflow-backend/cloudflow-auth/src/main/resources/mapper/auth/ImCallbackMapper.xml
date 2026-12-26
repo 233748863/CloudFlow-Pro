@@ -51,4 +51,49 @@
         WHERE tenant_id = #{tenantId} AND callback_id = #{callbackId} AND status = 'PROCESSING'
           AND claim_until = #{claimUntil} AND claim_until &gt; NOW()
     </update>
+    <select id="lockTenantForGuard" resultType="java.lang.Long" useCache="false" flushCache="true">
+        SELECT tenant_id FROM sys_tenant WHERE tenant_id = #{tenantId} AND version = #{tenantVersion} FOR SHARE
+    </select>
+    <select id="lockConfigForGuard" resultType="java.lang.Long" useCache="false" flushCache="true">
+        SELECT config_id FROM sys_im_config WHERE tenant_id = #{tenantId} AND config_id = #{configId}
+          AND version = #{configVersion} FOR SHARE
+    </select>
+    <select id="lockBindingForGuard" resultType="java.lang.Long" useCache="false" flushCache="true">
+        SELECT mapping_id FROM sys_im_user_mapping WHERE tenant_id = #{tenantId} AND mapping_id = #{bindingId}
+          AND version = #{bindingVersion} AND user_id = #{userId} AND config_id = #{configId} FOR SHARE
+    </select>
+    <select id="lockEventForGuard" resultType="java.lang.Long" useCache="false" flushCache="true">
+        SELECT callback_id FROM sys_im_callback_event WHERE tenant_id = #{tenantId} AND callback_id = #{callbackId}
+          AND config_id = #{configId} AND task_mapping_id = #{todoMappingId} AND action_type = #{action}
+          AND status = 'PROCESSING' AND claim_until = #{claimUntil} AND claim_until &gt; NOW() FOR UPDATE
+    </select>
+    <select id="lockTodoForGuard" resultType="java.lang.Long" useCache="false" flushCache="true">
+        SELECT mapping_id FROM sys_im_todo_mapping WHERE tenant_id = #{tenantId} AND mapping_id = #{todoMappingId}
+          AND config_id = #{configId} AND task_id = #{taskId} AND assignment_version = #{assignmentVersion}
+          AND receiver_user_id = #{userId} AND version = #{todoVersion} FOR SHARE
+    </select>
+    <select id="lockBlacklistForGuard" resultType="java.lang.Long" useCache="false" flushCache="true">
+        SELECT id FROM sys_user_blacklist WHERE user_id = #{userId} FOR SHARE
+    </select>
+    <select id="lockMenusForGuard" resultType="java.lang.Long" useCache="false" flushCache="true">
+        SELECT menu_id FROM sys_menu WHERE menu_id IN
+        <foreach collection="menuIds" item="menuId" open="(" separator="," close=")">#{menuId}</foreach>
+        FOR SHARE
+    </select>
+    <select id="selectHistoryContext" resultType="com.cloudflow.auth.domain.vo.ImCallbackHistoryContextVO" useCache="false" flushCache="true">
+        SELECT todo.task_id AS taskId,
+               todo.receiver_user_id AS receiverUserId,
+               event.action_type AS actionType
+        FROM sys_im_callback_event event
+        JOIN sys_im_todo_mapping todo
+          ON todo.tenant_id = event.tenant_id
+         AND todo.mapping_id = event.task_mapping_id
+         AND todo.config_id = event.config_id
+         AND todo.im_type = 'WECOM'
+        WHERE event.tenant_id = #{tenantId}
+          AND event.callback_id = #{callbackId}
+          AND CAST(todo.im_user_id AS BINARY) = CAST(event.im_user_id AS BINARY)
+          AND event.action_type IN ('APPROVE', 'REJECT')
+        LIMIT 1
+    </select>
 </mapper>

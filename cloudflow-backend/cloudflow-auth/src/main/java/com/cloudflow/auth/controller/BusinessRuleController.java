@@ -4,9 +4,11 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.cloudflow.auth.domain.BusinessRule;
 import com.cloudflow.auth.domain.dto.BusinessRuleHitRecordCreateDTO;
 import com.cloudflow.auth.domain.dto.BusinessRuleSaveDTO;
+import com.cloudflow.auth.domain.dto.RuleEvaluateRequestDTO;
 import com.cloudflow.auth.domain.vo.BusinessRuleHitRecordVO;
 import com.cloudflow.auth.domain.vo.BusinessRuleVO;
 import com.cloudflow.auth.domain.vo.BusinessRuleVersionVO;
+import com.cloudflow.auth.domain.vo.RuleEvaluateResultVO;
 import com.cloudflow.auth.service.IBusinessRuleService;
 import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
@@ -132,6 +134,16 @@ public class BusinessRuleController {
         return R.ok();
     }
 
+    @PostMapping("/evaluate")
+    @RepeatSubmit.Disabled
+    @SaCheckPermission("system:rule:list")
+    public R<RuleEvaluateResultVO> evaluate(@Valid @RequestBody RuleEvaluateRequestDTO dto) {
+        if (dto.getRecordHit() == null) {
+            dto.setRecordHit(Boolean.FALSE);
+        }
+        return R.ok(businessRuleService.evaluateRule(dto));
+    }
+
     @PutMapping("/{id}/enabled")
     @SaCheckPermission("system:rule:enabled")
     public R<Void> setEnabled(@PathVariable("id") Long id, @RequestParam("enabled") Integer enabled) {
@@ -153,6 +165,7 @@ public class BusinessRuleController {
         rule.setEnabled(dto.getEnabled());
         rule.setPriority(dto.getPriority());
         rule.setRemark(dto.getRemark());
+        rule.setConditionExpression(dto.getConditionExpression());
         return rule;
     }
 }
