@@ -83,6 +83,12 @@ public class SysVehicle {
     private String currentUsageStatus;
 
     @TableField(exist = false)
+    private Long currentApplicantId;
+
+    @TableField(exist = false)
+    private Long currentDriverId;
+
+    @TableField(exist = false)
     private String currentUserName;
 
     @TableField(exist = false)

@@ -40,11 +40,4 @@
                     OR request.returned_amount &lt;&gt; COALESCE((SELECT SUM(detail.returned_amount) FROM oa_consumable_request_item detail
                         WHERE detail.tenant_id = request.tenant_id AND detail.request_id = request.request_id), 0.00)))
     </select>
-    <select id="permissionCount" resultType="int">
-        SELECT COUNT(*) FROM sys_user_role membership
-        JOIN sys_role role ON role.role_id = membership.role_id AND role.tenant_id = membership.tenant_id AND role.status = '0' AND role.deleted = 0
-        JOIN sys_role_menu permission ON permission.role_id = role.role_id AND permission.tenant_id = role.tenant_id
-        JOIN sys_menu menu ON menu.menu_id = permission.menu_id AND menu.status = '0'
-        WHERE membership.tenant_id = #{tenantId} AND membership.user_id = #{userId} AND menu.perms IN (#{permission}, '*:*:*')
-    </select>
 </mapper>

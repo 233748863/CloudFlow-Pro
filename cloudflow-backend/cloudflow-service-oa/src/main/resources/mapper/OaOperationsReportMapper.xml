@@ -98,17 +98,24 @@
     </select>
     <select id="projectFiling" resultType="com.cloudflow.oa.domain.vo.report.ProjectEffortReportVO$FilingRow">
         SELECT project.project_id AS projectId, project.project_name AS projectName, team.user_id AS userId, team.user_name AS userName,
-               CASE WHEN EXISTS (SELECT 1 FROM oa_timesheet_detail detail JOIN oa_timesheet sheet ON sheet.timesheet_id = detail.timesheet_id AND sheet.tenant_id = detail.tenant_id
-                   JOIN hr_employee employee ON employee.id = sheet.employee_id AND employee.tenant_id = sheet.tenant_id
-                   WHERE detail.project_id = project.project_id AND detail.tenant_id = project.tenant_id AND employee.user_id = team.user_id
-                     AND detail.deleted = 0 AND sheet.deleted = 0 AND sheet.status IN ('SUBMITTED', 'APPROVING', 'APPROVED')
-                     AND detail.work_date BETWEEN #{query.fromDate} AND #{query.toDate}) THEN 1 ELSE 0 END AS submittedFlag
+               0 AS submittedFlag
         FROM oa_project project JOIN (
             SELECT tenant_id, project_id, user_id, user_name FROM oa_project_member WHERE tenant_id = #{query.tenantId} AND deleted = 0
               AND (join_date IS NULL OR join_date &lt;= #{query.toDate}) AND (leave_date IS NULL OR leave_date &gt;= #{query.fromDate})
             UNION SELECT tenant_id, project_id, owner_id, owner_name FROM oa_project WHERE tenant_id = #{query.tenantId} AND deleted = 0
         ) team ON team.tenant_id = project.tenant_id AND team.project_id = project.project_id
         WHERE <include refid="projectAccess"/> ORDER BY projectId, userId
+    </select>
+    <select id="projectTimesheetEmployeePairs" resultType="com.cloudflow.oa.mapper.OaOperationsReportMapper$ProjectEmployeeSubmission">
+        SELECT DISTINCT detail.project_id AS projectId, sheet.employee_id AS employeeId
+        FROM oa_timesheet_detail detail
+        JOIN oa_timesheet sheet ON sheet.timesheet_id = detail.timesheet_id AND sheet.tenant_id = detail.tenant_id
+        JOIN oa_project project ON project.project_id = detail.project_id AND project.tenant_id = detail.tenant_id
+        WHERE <include refid="projectAccess"/>
+          AND detail.deleted = 0 AND sheet.deleted = 0
+          AND sheet.status IN ('SUBMITTED', 'APPROVING', 'APPROVED')
+          AND detail.work_date BETWEEN #{query.fromDate} AND #{query.toDate}
+          AND sheet.employee_id IS NOT NULL
     </select>
     <select id="projectGantt" resultType="com.cloudflow.oa.domain.vo.report.ProjectEffortReportVO$GanttRow">
         SELECT task.task_id AS taskId, project.project_id AS projectId, project.project_name AS projectName, task.parent_task_id AS parentTaskId,
@@ -138,11 +145,11 @@
     </select>
     <select id="contractRates" resultType="com.cloudflow.oa.domain.vo.report.ContractReportVO$RateRow">
         SELECT CASE WHEN #{dimension} = 'TYPE' THEN contract.contract_type WHEN #{dimension} = 'OWNER' THEN CAST(contract.owner_id AS CHAR) ELSE contract.counterparty_name END AS groupKey,
-               MAX(CASE WHEN #{dimension} = 'TYPE' THEN contract.contract_type WHEN #{dimension} = 'OWNER' THEN COALESCE(owner.nick_name, contract.owner_name) ELSE contract.counterparty_name END) AS groupName,
+               MAX(CASE WHEN #{dimension} = 'TYPE' THEN contract.contract_type WHEN #{dimension} = 'OWNER' THEN contract.owner_name ELSE contract.counterparty_name END) AS groupName,
                COUNT(*) AS contractCount, SUM(CASE WHEN contract.fulfilment_status = 'FULFILLED' THEN 1 ELSE 0 END) AS fulfilledContractCount,
                SUM(contract.fulfilled_term_count) AS fulfilledTermCount, SUM(contract.total_term_count) AS totalTermCount,
                ROUND(SUM(contract.fulfilled_term_count) / NULLIF(SUM(contract.total_term_count), 0) * 100, 2) AS fulfilmentRate
-        FROM oa_contract contract LEFT JOIN sys_user owner ON owner.user_id = contract.owner_id AND owner.tenant_id = contract.tenant_id AND owner.deleted = 0
+        FROM oa_contract contract
         WHERE <include refid="contractAccess"/> AND <include refid="contractFulfilmentScope"/>
         GROUP BY groupKey ORDER BY groupName
     </select>

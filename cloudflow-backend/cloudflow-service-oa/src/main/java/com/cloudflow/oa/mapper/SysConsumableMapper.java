@@ -21,8 +21,6 @@ public interface SysConsumableMapper extends BaseMapper<SysConsumable> {
     int updateMaster(@Param("record") SysConsumable record);
     int softDelete(@Param("record") SysConsumable record);
     int referenceCount(@Param("tenantId") Long tenantId, @Param("id") Long id);
-    List<ConsumableResults.Category> categories(@Param("tenantId") Long tenantId);
-    int categoryExists(@Param("tenantId") Long tenantId, @Param("id") Long id);
     Page<ConsumableResults.CatalogItem> catalog(Page<ConsumableResults.CatalogItem> page,
             @Param("tenantId") Long tenantId, @Param("query") ConsumableQuery query);
     List<Long> batchIds(@Param("tenantId") Long tenantId, @Param("afterId") Long afterId);

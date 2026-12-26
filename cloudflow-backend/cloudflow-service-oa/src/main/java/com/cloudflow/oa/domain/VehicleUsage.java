@@ -106,6 +106,9 @@ public class VehicleUsage {
 
     @TableField(exist = false)
     private List<Long> visibleDeptIds;
+
+    @TableField(exist = false)
+    private List<Long> visibleApplicantIds;
     
     @TableField(exist = false)
     private String driverName;

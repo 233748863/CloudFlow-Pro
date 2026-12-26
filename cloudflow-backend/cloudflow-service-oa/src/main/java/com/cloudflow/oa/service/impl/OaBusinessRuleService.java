@@ -1,6 +1,7 @@
 package com.cloudflow.oa.service.impl;
 
 import com.cloudflow.common.core.domain.R;
+import com.cloudflow.common.core.domain.RuleWarningVO;
 import com.cloudflow.oa.domain.dto.BusinessRuleDTO;
 import com.cloudflow.oa.domain.dto.BusinessRuleHitRecordDTO;
 import com.cloudflow.oa.service.remote.RemoteBusinessRuleService;
@@ -60,12 +61,43 @@ public class OaBusinessRuleService {
         if ("WARN".equals(effect)) {
             RequestAttributes request = RequestContextHolder.getRequestAttributes();
             if (request != null) {
-                List<String> warnings = new ArrayList<>();
+                List<RuleWarningVO> warnings = new ArrayList<>();
                 Object previous = request.getAttribute(WARNINGS_ATTRIBUTE, RequestAttributes.SCOPE_REQUEST);
-                if (previous instanceof List<?> values) values.forEach(value -> warnings.add(String.valueOf(value)));
-                if (!warnings.contains(message)) warnings.add(message);
+                if (previous instanceof List<?> values) {
+                    for (Object value : values) {
+                        if (value instanceof RuleWarningVO vo) {
+                            warnings.add(vo);
+                        }
+                    }
+                }
+                boolean exists = warnings.stream().anyMatch(w -> message.equals(w.getMessage()));
+                if (!exists) {
+                    warnings.add(RuleWarningVO.warn(rule.getRuleCode(), rule.getRuleName(), message));
+                }
                 request.setAttribute(WARNINGS_ATTRIBUTE, warnings, RequestAttributes.SCOPE_REQUEST);
             }
         }
+    }
+
+    public static <T> R<T> attachWarnings(R<T> response) {
+        if (response == null || !response.isSuccess()) {
+            return response;
+        }
+        RequestAttributes request = RequestContextHolder.getRequestAttributes();
+        if (request == null) {
+            return response;
+        }
+        Object stored = request.getAttribute(WARNINGS_ATTRIBUTE, RequestAttributes.SCOPE_REQUEST);
+        request.removeAttribute(WARNINGS_ATTRIBUTE, RequestAttributes.SCOPE_REQUEST);
+        if (stored instanceof List<?> values) {
+            for (Object item : values) {
+                if (item instanceof RuleWarningVO warning) {
+                    response.addWarning(warning);
+                } else if (item != null) {
+                    response.addWarning(RuleWarningVO.warn("OA_RULE_WARNING", "OA_BUSINESS_RULE", String.valueOf(item)));
+                }
+            }
+        }
+        return response;
     }
 }

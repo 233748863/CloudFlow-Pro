@@ -19,6 +19,7 @@ import com.cloudflow.oa.mapper.OaMeetingMinutesMapper;
 import com.cloudflow.oa.mapper.OaIdentityReferenceMapper;
 import com.cloudflow.oa.service.IOaMeetingMinutesService;
 import com.cloudflow.oa.service.IWorkTaskService;
+import com.cloudflow.oa.service.remote.dto.OaRemoteModels;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -50,6 +51,7 @@ public class OaMeetingMinutesServiceImpl implements IOaMeetingMinutesService {
     private final ObjectMapper objectMapper;
     private final OaMeetingAccess meetingAccess;
     private final OaIdentityReferenceMapper identities;
+    private final OaRemoteReferenceService remoteReferenceService;
     private final DataScopeHandle dataScopes;
 
     @Override
@@ -59,8 +61,17 @@ public class OaMeetingMinutesServiceImpl implements IOaMeetingMinutesService {
         DataScope scope = new DataScope();
         boolean manager = StpUtil.hasPermission("oa:meeting:manage");
         boolean all = manager && Boolean.TRUE.equals(dataScopes.calcScope(scope));
+        List<Long> managerCreatorIds = List.of();
+        if (manager && !all && scope.getDeptList() != null && !scope.getDeptList().isEmpty()) {
+            managerCreatorIds = remoteReferenceService.listUsersByDepts(OaRecordSupport.tenantId(), scope.getDeptList(), true)
+                    .stream()
+                    .map(OaRemoteModels.UserOptionVO::getUserId)
+                    .filter(Objects::nonNull)
+                    .distinct()
+                    .toList();
+        }
         return minutesMapper.visiblePage(new Page<>(pageNum, pageSize), OaRecordSupport.tenantId(), keyword, status, scheduleEventId,
-                OaMeetingAccess.userId(), all, manager ? scope.getUserId() : null, manager ? scope.getDeptList() : List.of());
+                OaMeetingAccess.userId(), all, manager ? scope.getUserId() : null, managerCreatorIds);
     }
 
     @Override

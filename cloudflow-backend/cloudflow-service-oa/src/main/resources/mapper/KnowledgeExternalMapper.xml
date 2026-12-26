@@ -23,15 +23,4 @@
         WHERE tenant_id = #{document.tenantId} AND document_id = #{document.documentId}
             AND version = #{document.version} AND deleted = 0
     </update>
-    <select id="attachments" resultType="com.cloudflow.common.core.domain.PortalKnowledgeVO$Attachment">
-        SELECT file.file_id, file.file_name, file.file_size FROM sys_file file
-        JOIN oa_knowledge_document document ON document.tenant_id = file.tenant_id AND document.document_id = #{documentId}
-        JOIN sys_user uploader ON uploader.tenant_id = document.tenant_id AND uploader.user_id = document.submitter_id
-            AND CAST(uploader.user_name AS BINARY) = CAST(file.create_by AS BINARY)
-        WHERE file.tenant_id = #{tenantId} AND file.deleted = 0 AND document.deleted = 0 AND uploader.deleted = 0
-            AND file.access_type = 'PRIVATE' AND (file.biz_type IS NULL OR file.biz_type = '')
-            AND file.file_type REGEXP '^[a-z0-9]{1,10}$' AND file.file_size &gt; 0
-            AND file.file_id IN <foreach collection="fileIds" item="fileId" open="(" close=")" separator=",">#{fileId}</foreach>
-        ORDER BY file.file_id
-    </select>
 </mapper>

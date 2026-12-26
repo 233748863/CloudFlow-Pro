@@ -12,7 +12,6 @@ import com.cloudflow.common.security.file.FilePreviewAccess;
 import com.cloudflow.oa.domain.MeetingRoom;
 import com.cloudflow.oa.domain.vo.MeetingRoomPhotoVO;
 import com.cloudflow.oa.mapper.MeetingRoomMapper;
-import com.cloudflow.oa.mapper.OaMeetingMapper;
 import com.cloudflow.oa.service.remote.RemoteMeetingRoomFileService;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -33,7 +32,7 @@ import org.springframework.web.multipart.MultipartFile;
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 public class OaMeetingRoomPhotoService {
     private final MeetingRoomMapper rooms;
-    private final OaMeetingMapper meetings;
+    private final OaRemoteReferenceService remoteReferenceService;
     private final RemoteMeetingRoomFileService storage;
 
     @Audit(name = "上传会议室照片")
@@ -46,7 +45,7 @@ public class OaMeetingRoomPhotoService {
             Map<String, Object> data = result.getData();
             Long fileId = Long.valueOf(String.valueOf(data.get("fileId")));
             room(roomId);
-            if (meetings.photoAllowed(OaRecordSupport.tenantId(), roomId, fileId) != 1) throw unavailable();
+            if (!remoteReferenceService.photoAllowed(OaRecordSupport.tenantId(), roomId, fileId)) throw unavailable();
             String fileName = data.get("fileName") == null ? null : String.valueOf(data.get("fileName"));
             Long size = data.get("size") instanceof Number n ? n.longValue() : null;
             String extension = data.get("extension") == null ? null : String.valueOf(data.get("extension"));
@@ -75,7 +74,7 @@ public class OaMeetingRoomPhotoService {
 
     private MeetingRoom readablePhoto(Long roomId) {
         MeetingRoom room = room(roomId);
-        if (room.getPhotoFileId() == null || meetings.photoAllowed(OaRecordSupport.tenantId(), roomId, room.getPhotoFileId()) != 1) {
+        if (room.getPhotoFileId() == null || !remoteReferenceService.photoAllowed(OaRecordSupport.tenantId(), roomId, room.getPhotoFileId())) {
             throw new ServiceException("会议室尚未设置有效照片", 404);
         }
         return room;

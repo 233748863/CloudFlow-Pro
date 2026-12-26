@@ -32,6 +32,7 @@ import com.cloudflow.oa.service.impl.ConsumablePurchaseService;
 import com.cloudflow.oa.service.impl.OaPrivateFileStorageService;
 import com.cloudflow.oa.service.impl.OaQuotationFileService;
 import com.cloudflow.oa.service.impl.OaQuotationService;
+import com.cloudflow.oa.service.impl.OaBusinessRuleService;
 import com.cloudflow.oa.service.impl.OaRfqAwardService;
 import com.cloudflow.oa.service.impl.OaRfqComparisonService;
 import com.cloudflow.oa.service.impl.OaRfqInvitationService;
@@ -241,7 +242,7 @@ public class ProcurementController {
     @SysLog("登记供应商邀请")
     public R<OaRfqInvitationService.InviteResult> inviteSuppliers(@PathVariable("id") Long id,
                                                                   @RequestBody @Valid RfqInviteDTO request) {
-        return R.ok(rfqs.invite(id, request));
+        return OaBusinessRuleService.attachWarnings(R.ok(rfqs.invite(id, request)));
     }
 
     @GetMapping("/rfq/email-readiness")
@@ -381,7 +382,7 @@ public class ProcurementController {
     @RepeatSubmit
     @SysLog("采购询价定标")
     public R<String> awardRfq(@PathVariable("id") Long id, @RequestBody RfqAwardDTO request) {
-        return R.ok(awards.award(id, request));
+        return OaBusinessRuleService.attachWarnings(R.ok(awards.award(id, request)));
     }
 
     @PostMapping("/rfq/{id}/purchase")

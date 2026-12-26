@@ -64,15 +64,6 @@
              + (EXISTS(SELECT 1 FROM oa_consumable_ledger WHERE tenant_id = #{tenantId} AND consumable_id = #{id}))
              + (EXISTS(SELECT 1 FROM oa_consumable_request_item WHERE tenant_id = #{tenantId} AND consumable_id = #{id}))
     </select>
-    <select id="categories" resultType="com.cloudflow.oa.domain.vo.ConsumableResults$Category">
-        SELECT CAST(dict_code AS CHAR) AS category_id, dict_label AS label, dict_value AS value
-        FROM sys_dict_data WHERE tenant_id = #{tenantId} AND dict_type = 'oa_consumable_category' AND status = '0'
-        ORDER BY dict_sort, dict_code
-    </select>
-    <select id="categoryExists" resultType="int">
-        SELECT COUNT(*) FROM sys_dict_data WHERE tenant_id = #{tenantId} AND dict_type = 'oa_consumable_category'
-            AND status = '0' AND dict_code = #{id}
-    </select>
     <select id="catalog" resultType="com.cloudflow.oa.domain.vo.ConsumableResults$CatalogItem">
         SELECT CAST(consumable_id AS CHAR) AS consumable_id, name, model, unit, quantity, CAST(category_id AS CHAR) AS category_id
         FROM oa_consumable WHERE tenant_id = #{tenantId} AND deleted = 0 AND status = 'ACTIVE'

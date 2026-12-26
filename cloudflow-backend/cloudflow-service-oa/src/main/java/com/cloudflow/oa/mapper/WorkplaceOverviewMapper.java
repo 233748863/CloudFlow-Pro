@@ -30,21 +30,10 @@ public interface WorkplaceOverviewMapper {
     int countUnreadAnnouncements(@Param("tenantId") Long tenantId,
                                  @Param("userId") Long userId);
 
-    List<WorkplaceOverviewVO.MessageItem> selectRecentMessages(@Param("tenantId") Long tenantId,
-                                                               @Param("userId") Long userId,
-                                                               @Param("limit") int limit);
-
-    int countUnreadMessages(@Param("tenantId") Long tenantId,
-                            @Param("userId") Long userId);
-
     List<WorkplaceOverviewVO.RiskAlertItem> selectActiveRiskAlerts(@Param("tenantId") Long tenantId,
                                                                    @Param("limit") int limit);
 
     int countActiveRiskAlerts(@Param("tenantId") Long tenantId);
-
-    List<WorkplaceOverviewVO.DailyTrendItem> selectDailyMessageTrends(@Param("tenantId") Long tenantId,
-                                                                      @Param("startTime") LocalDateTime startTime,
-                                                                      @Param("endTime") LocalDateTime endTime);
 
     List<WorkplaceOverviewVO.DailyTrendItem> selectDailyContractTrends(@Param("tenantId") Long tenantId,
                                                                        @Param("startTime") LocalDateTime startTime,

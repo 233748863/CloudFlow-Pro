@@ -22,6 +22,7 @@ import com.cloudflow.oa.mapper.InnerCrmOaMapper;
 import com.cloudflow.oa.service.IOaBudgetService;
 import com.cloudflow.oa.service.IOaInvoiceService;
 import com.cloudflow.oa.service.IOaProjectService;
+import com.cloudflow.oa.service.impl.OaCrmSupportService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -57,6 +58,7 @@ public class InnerCrmOaController {
     private final IOaInvoiceService oaInvoiceService;
     private final IOaProjectService oaProjectService;
     private final IOaBudgetService oaBudgetService;
+    private final OaCrmSupportService crmSupportService;
 
     @GetMapping("/contracts/{contractId}")
     @Inner(allowedServices = "cloudflow-service-crm")
@@ -164,7 +166,7 @@ public class InnerCrmOaController {
             return R.ok(BigDecimal.ZERO);
         }
         Long tenantId = resolveTenantId();
-        BigDecimal pending = innerCrmOaMapper.selectPendingAmountByReceivable(tenantId, receivableId);
+        BigDecimal pending = crmSupportService.pendingWriteoffAmount(tenantId, receivableId);
         return R.ok(pending == null ? BigDecimal.ZERO : pending);
     }
 

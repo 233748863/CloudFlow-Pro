@@ -23,6 +23,7 @@ import com.cloudflow.oa.mapper.OaIdentityReferenceMapper;
 import com.cloudflow.oa.service.impl.OaActivityCatalogService;
 import com.cloudflow.oa.service.impl.OaProjectAccountingService;
 import com.cloudflow.oa.service.impl.OaRecordSupport;
+import com.cloudflow.oa.service.impl.OaBusinessRuleService;
 import com.cloudflow.oa.service.impl.OaTimesheetService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -96,7 +97,7 @@ public class TimesheetController {
     @RepeatSubmit
     @SysLog("保存本人工时")
     public R<Long> save(@RequestBody TimesheetSaveRequest request) {
-        return R.ok(service.save(request == null ? null : request.toDto()));
+        return OaBusinessRuleService.attachWarnings(R.ok(service.save(request == null ? null : request.toDto())));
     }
 
     @PostMapping("/timesheets/{id}/submit")
@@ -105,7 +106,7 @@ public class TimesheetController {
     @SysLog("提交工时审批")
     public R<Void> submit(@PathVariable("id") Long id) {
         service.submit(id);
-        return R.ok();
+        return OaBusinessRuleService.attachWarnings(R.ok());
     }
 
     @DeleteMapping("/timesheets/{id}")

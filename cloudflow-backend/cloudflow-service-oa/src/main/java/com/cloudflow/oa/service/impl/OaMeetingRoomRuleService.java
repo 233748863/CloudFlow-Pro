@@ -25,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class OaMeetingRoomRuleService {
     private final OaMeetingMapper meetings;
+    private final OaRemoteReferenceService remoteReferenceService;
     private final OaMeetingCalendarService calendars;
     private final OaMeetingQueryService queries;
     private final IOaTraceEventService trace;
@@ -32,7 +33,10 @@ public class OaMeetingRoomRuleService {
 
     public com.cloudflow.common.core.domain.PageResult<MeetingViews.CalendarOption> calendars(int pageNum, int pageSize) {
         OaMeetingRules.require(pageNum > 0 && pageSize > 0 && pageSize <= 50, "MEETING_PAGE_INVALID", "页码须大于0，每页最多50条");
-        return com.cloudflow.common.core.domain.PageResult.build(meetings.calendars(new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(pageNum, pageSize), OaRecordSupport.tenantId()));
+        List<MeetingViews.CalendarOption> all = remoteReferenceService.listEnabledCalendars(OaRecordSupport.tenantId());
+        int from = Math.min((pageNum - 1) * pageSize, all.size());
+        int to = Math.min(from + pageSize, all.size());
+        return new com.cloudflow.common.core.domain.PageResult<>(all.subList(from, to), (long) all.size(), (long) pageNum, (long) pageSize);
     }
 
     @Transactional
@@ -76,11 +80,11 @@ public class OaMeetingRoomRuleService {
         changed.setAdvanceBookingDays(command.getAdvanceBookingDays()); changed.setNeedApprovalFlag(command.getNeedApprovalFlag() == null ? 0 : command.getNeedApprovalFlag());
         changed.setApproverId(command.getApproverId()); changed.setBufferMinutes(command.getBufferMinutes() == null ? 0 : command.getBufferMinutes());
         changed.setPhotoFileId(command.getPhotoFileId()); OaMeetingRules.room(changed);
-        if (changed.getHolidayCalendarId() != null) OaMeetingRules.require(meetings.calendarAllowed(changed.getTenantId(), changed.getHolidayCalendarId()) == 1,
+        if (changed.getHolidayCalendarId() != null) OaMeetingRules.require(remoteReferenceService.calendarAllowed(changed.getTenantId(), changed.getHolidayCalendarId()),
                 "ROOM_CALENDAR_UNAVAILABLE", "须选择本租户启用的节假日日历");
-        if (changed.getPhotoFileId() != null) OaMeetingRules.require(meetings.photoAllowed(changed.getTenantId(), changed.getRoomId(), changed.getPhotoFileId()) == 1,
+        if (changed.getPhotoFileId() != null) OaMeetingRules.require(remoteReferenceService.photoAllowed(changed.getTenantId(), changed.getRoomId(), changed.getPhotoFileId()),
                 "ROOM_PHOTO_INVALID", "须从本会议室照片入口选择有效图片");
-        if (Integer.valueOf(1).equals(changed.getNeedApprovalFlag())) OaMeetingRules.require(meetings.approverAllowed(changed.getTenantId(), changed.getApproverId()) > 0,
+        if (Integer.valueOf(1).equals(changed.getNeedApprovalFlag())) OaMeetingRules.require(remoteReferenceService.meetingApproverAllowed(changed.getTenantId(), changed.getApproverId()),
                 "MEETING_APPROVER_UNAVAILABLE", "审批人不存在、未启用或没有流程办理权限");
         return changed;
     }

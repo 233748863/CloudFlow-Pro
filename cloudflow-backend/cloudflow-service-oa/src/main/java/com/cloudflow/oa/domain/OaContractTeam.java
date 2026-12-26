@@ -1,10 +1,5 @@
 package com.cloudflow.oa.domain;
 
-import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.FieldFill;
-import com.baomidou.mybatisplus.annotation.TableField;
-import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import java.io.Serializable;
 import java.math.BigDecimal;
@@ -12,10 +7,8 @@ import java.time.LocalDateTime;
 import lombok.Data;
 
 @Data
-@TableName("crm_deal_team")
 public class OaContractTeam implements Serializable {
     private static final long serialVersionUID = 1L;
-    @TableId(type = IdType.AUTO)
     private Long teamId;
     private Long tenantId;
     private String bizType;
@@ -31,14 +24,10 @@ public class OaContractTeam implements Serializable {
     private BigDecimal commissionRate;
     private BigDecimal commissionAmount;
     private String remark;
-    @TableField(fill = FieldFill.INSERT)
     private String createBy;
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
-    @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createTime;
-    @TableField(fill = FieldFill.INSERT_UPDATE)
     private String updateBy;
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
-    @TableField(fill = FieldFill.INSERT_UPDATE)
     private LocalDateTime updateTime;
 }

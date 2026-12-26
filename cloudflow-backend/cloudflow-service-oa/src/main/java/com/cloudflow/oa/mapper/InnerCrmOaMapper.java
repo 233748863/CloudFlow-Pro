@@ -8,7 +8,6 @@ import com.cloudflow.oa.domain.vo.inner.InnerCrmWriteoffVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
-import java.math.BigDecimal;
 import java.util.List;
 
 /**
@@ -41,9 +40,6 @@ public interface InnerCrmOaMapper {
 
     InnerCrmWriteoffVO selectWriteoffById(@Param("tenantId") Long tenantId,
                                           @Param("writeoffId") Long writeoffId);
-
-    BigDecimal selectPendingAmountByReceivable(@Param("tenantId") Long tenantId,
-                                               @Param("receivableId") Long receivableId);
 
     List<InnerCrmProjectVO> selectProjectsByCustomer(@Param("tenantId") Long tenantId,
                                                      @Param("customerId") Long customerId);

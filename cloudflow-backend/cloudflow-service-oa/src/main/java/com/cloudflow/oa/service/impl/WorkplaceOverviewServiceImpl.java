@@ -7,7 +7,9 @@ import com.cloudflow.oa.domain.vo.workplace.RemoteWorkflowPendingVO;
 import com.cloudflow.oa.domain.vo.workplace.WorkplaceOverviewVO;
 import com.cloudflow.oa.mapper.WorkplaceOverviewMapper;
 import com.cloudflow.oa.service.WorkplaceOverviewService;
+import com.cloudflow.oa.service.remote.OaAuthReferenceClient;
 import com.cloudflow.oa.service.remote.RemoteWorkflowService;
+import com.cloudflow.oa.service.remote.dto.OaRemoteModels;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -15,6 +17,7 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,6 +37,7 @@ public class WorkplaceOverviewServiceImpl implements WorkplaceOverviewService {
 
     private final WorkplaceOverviewMapper workplaceOverviewMapper;
     private final RemoteWorkflowService remoteWorkflowService;
+    private final OaAuthReferenceClient authReferenceClient;
 
     @Override
     public WorkplaceOverviewVO getOverview() {
@@ -74,9 +78,28 @@ public class WorkplaceOverviewServiceImpl implements WorkplaceOverviewService {
         int unreadAnnouncements = workplaceOverviewMapper.countUnreadAnnouncements(tenantId, userId);
         metrics.setUnreadAnnouncements(unreadAnnouncements);
 
-        List<WorkplaceOverviewVO.MessageItem> recentMessages =
-                workplaceOverviewMapper.selectRecentMessages(tenantId, userId, 8);
-        int unreadMessages = workplaceOverviewMapper.countUnreadMessages(tenantId, userId);
+        List<WorkplaceOverviewVO.MessageItem> recentMessages = Collections.emptyList();
+        int unreadMessages = 0;
+        try {
+            R<List<OaRemoteModels.MessageRecordVO>> msgRes = authReferenceClient.listInternalMessages(tenantId, userId, false, 20);
+            if (msgRes != null && msgRes.isSuccess() && msgRes.getData() != null) {
+                recentMessages = msgRes.getData().stream()
+                        .sorted(Comparator
+                                .comparingInt((OaRemoteModels.MessageRecordVO m) -> m.getReadFlag() != null ? m.getReadFlag() : 0)
+                                .thenComparing(m -> m.getSendTime() != null ? m.getSendTime() : m.getCreateTime(),
+                                        Comparator.nullsLast(Comparator.reverseOrder())))
+                        .limit(8)
+                        .map(this::toMessageItem)
+                        .toList();
+            }
+            R<Long> unreadRes = authReferenceClient.countUnreadInternalMessages(tenantId, userId);
+            if (unreadRes != null && unreadRes.isSuccess() && unreadRes.getData() != null) {
+                unreadMessages = Math.toIntExact(unreadRes.getData());
+            }
+        } catch (RuntimeException ex) {
+            log.warn("聚合工作台站内消息失败，标记 message 降级: {}", ex.getMessage());
+            degradedModules.add("message");
+        }
         metrics.setUnreadMessages(unreadMessages);
 
         List<WorkplaceOverviewVO.RiskAlertItem> riskAlerts =
@@ -117,13 +140,13 @@ public class WorkplaceOverviewServiceImpl implements WorkplaceOverviewService {
                 trendMap.put(dateKey, point);
             }
 
-            List<WorkplaceOverviewVO.DailyTrendItem> messageTrends =
-                    workplaceOverviewMapper.selectDailyMessageTrends(tenantId, rangeStart, rangeEnd);
-            if (messageTrends != null) {
-                for (WorkplaceOverviewVO.DailyTrendItem row : messageTrends) {
-                    WorkplaceOverviewVO.DailyTrendItem target = trendMap.get(row.getDate());
-                    if (target != null) {
-                        target.setMessageCount(row.getMessageCount());
+            R<List<OaRemoteModels.DailyCountVO>> messageTrendsRes =
+                    authReferenceClient.listDailyMessageTrends(tenantId, null, startDay, today);
+            if (messageTrendsRes != null && messageTrendsRes.isSuccess() && messageTrendsRes.getData() != null) {
+                for (OaRemoteModels.DailyCountVO row : messageTrendsRes.getData()) {
+                    WorkplaceOverviewVO.DailyTrendItem target = trendMap.get(row.getStatDate());
+                    if (target != null && row.getCountValue() != null) {
+                        target.setMessageCount(Math.toIntExact(row.getCountValue()));
                     }
                 }
             }
@@ -214,6 +237,19 @@ public class WorkplaceOverviewServiceImpl implements WorkplaceOverviewService {
         list.add(shortcut("expense", "费用报销", "差旅与日常报销申报", "/expense/claim", "receipt", "财务"));
         list.add(shortcut("schedule", "我的日程", "会议预约与日程安排", "/schedule", "calendar", "协同"));
         return list;
+    }
+
+    private WorkplaceOverviewVO.MessageItem toMessageItem(OaRemoteModels.MessageRecordVO row) {
+        WorkplaceOverviewVO.MessageItem item = new WorkplaceOverviewVO.MessageItem();
+        item.setRecordId(row.getRecordId());
+        item.setTitle(row.getTitle());
+        item.setContent(row.getContent());
+        item.setMessageCategory(row.getMessageCategory());
+        item.setBizType(row.getBizType());
+        item.setLinkUrl(row.getLinkUrl());
+        item.setReadFlag(row.getReadFlag() != null ? row.getReadFlag() : 0);
+        item.setSendTime(row.getSendTime() != null ? row.getSendTime() : row.getCreateTime());
+        return item;
     }
 
     private WorkplaceOverviewVO.ShortcutItem shortcut(String id, String label, String description,

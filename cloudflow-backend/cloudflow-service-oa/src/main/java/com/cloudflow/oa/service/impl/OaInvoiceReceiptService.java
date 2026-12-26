@@ -8,8 +8,10 @@ import com.cloudflow.oa.domain.OaContractTeam;
 import com.cloudflow.oa.domain.OaInvoice;
 import com.cloudflow.oa.domain.OaInvoiceWriteoff;
 import com.cloudflow.oa.mapper.OaInvoiceReceiptMapper;
+import com.cloudflow.oa.service.remote.OaCrmQueryClient;
 import com.cloudflow.oa.service.remote.RemoteContractTeamDirectory;
 import com.cloudflow.oa.service.remote.RemoteCrmService;
+import com.cloudflow.oa.service.remote.dto.OaRemoteModels;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -32,6 +34,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @RequiredArgsConstructor
 public class OaInvoiceReceiptService {
     private final OaInvoiceReceiptMapper receipts;
+    private final OaCrmQueryClient crmQueryClient;
+    private final OaCrmSupportService crmSupportService;
     private final RemoteContractTeamDirectory directory;
     private final OutboxPublisher outbox;
     private final ObjectMapper json;
@@ -41,15 +45,14 @@ public class OaInvoiceReceiptService {
     public OaInvoiceReceiptMapper.Receivable lock(Long id) {
         if (id == null) return null;
         if (id <= 0) throw invalid("回款计划ID无效");
-        OaInvoiceReceiptMapper.Receivable record = receipts.lockReceivable(id, OaRecordSupport.tenantId());
-        if (record != null && record.getContractId() != null) record.setCurrency(receipts.lockCurrency(record.getContractId(), OaRecordSupport.tenantId()));
+        OaInvoiceReceiptMapper.Receivable record = fetchReceivable(id, OaRecordSupport.tenantId(), true);
         return verify(record);
     }
 
     public void summarize(OaInvoice invoice) {
         if (invoice.getReceivableId() == null) return;
-        OaInvoiceReceiptMapper.Receivable record = verify(receipts.readReceivable(invoice.getReceivableId(), OaRecordSupport.tenantId()));
-        BigDecimal pending = receipts.pendingAmount(record.getReceivableId(), record.getTenantId());
+        OaInvoiceReceiptMapper.Receivable record = verify(fetchReceivable(invoice.getReceivableId(), OaRecordSupport.tenantId(), false));
+        BigDecimal pending = crmSupportService.pendingWriteoffAmount(record.getTenantId(), record.getReceivableId());
         BigDecimal received = OaRecordSupport.zero(record.getReceivedAmount()).add(pending);
         invoice.setReceivedAmount(received);
         invoice.setPendingReceivedAmount(pending);
@@ -59,7 +62,8 @@ public class OaInvoiceReceiptService {
     }
 
     public BigDecimal projected(OaInvoiceReceiptMapper.Receivable record) {
-        return OaRecordSupport.zero(record.getReceivedAmount()).add(receipts.pendingAmount(record.getReceivableId(), record.getTenantId()));
+        return OaRecordSupport.zero(record.getReceivedAmount()).add(
+                crmSupportService.pendingWriteoffAmount(record.getTenantId(), record.getReceivableId()));
     }
 
     public void bind(OaInvoice invoice, OaInvoice binding, OaInvoiceReceiptMapper.Receivable record) {
@@ -136,7 +140,10 @@ public class OaInvoiceReceiptService {
     }
 
     private void freezeTeam(InvoiceReceiptSource source, OaInvoiceReceiptMapper.Receivable record) {
-        List<OaContractTeam> rows = new ArrayList<>(receipts.currentTeam(record.getReceivableId(), record.getTenantId()));
+        R<List<OaRemoteModels.DealTeamRowVO>> teamRes = crmQueryClient.listDealTeamRows(
+                record.getTenantId(), "RECEIVABLE", record.getReceivableId(), null, true);
+        List<OaContractTeam> rows = new ArrayList<>(crmSupportService.toContractTeams(
+                teamRes != null && teamRes.isSuccess() ? teamRes.getData() : null));
         if (rows.isEmpty()) {
             OaContractTeam owner = new OaContractTeam(); owner.setSalesUserId(record.getOwnerId());
             owner.setRoleType("OWNER"); owner.setAllocatedPercentage(BigDecimal.ONE); rows.add(owner);
@@ -170,6 +177,37 @@ public class OaInvoiceReceiptService {
         source.setMembers(rows.stream().map(member -> new InvoiceReceiptSource.Member(member.getSalesUserId(),
                 people.get(member.getSalesUserId()).employeeId(), member.getSalesUserName(), member.getDeptId(), member.getRoleType(),
                 member.getAllocatedPercentage(), member.getCommissionRate())).toList());
+    }
+
+    private OaInvoiceReceiptMapper.Receivable fetchReceivable(Long id, Long tenantId, boolean lockCurrency) {
+        R<OaRemoteModels.ReceivableVO> res = crmQueryClient.getReceivable(id, tenantId);
+        OaRemoteModels.ReceivableVO vo = res != null && res.isSuccess() ? res.getData() : null;
+        if (vo == null) {
+            return null;
+        }
+        OaInvoiceReceiptMapper.Receivable record = new OaInvoiceReceiptMapper.Receivable();
+        record.setReceivableId(vo.getReceivableId());
+        record.setTenantId(vo.getTenantId());
+        record.setCustomerId(vo.getCustomerId());
+        record.setCustomerName(vo.getCustomerName());
+        record.setContractId(vo.getContractId());
+        record.setContractNo(vo.getContractNo());
+        record.setReceivableNo(vo.getReceivableNo());
+        record.setInvoiceId(vo.getInvoiceId());
+        record.setOwnerId(vo.getOwnerId());
+        record.setPlannedAmount(vo.getPlannedAmount());
+        record.setReceivedAmount(vo.getReceivedAmount());
+        record.setReceivedDate(vo.getReceivedDate());
+        record.setVersion(vo.getVersion());
+        record.setStatus(vo.getStatus());
+        if (vo.getContractId() == null) {
+            record.setCurrency("CNY");
+        } else {
+            record.setCurrency(lockCurrency
+                    ? receipts.lockCurrency(vo.getContractId(), tenantId)
+                    : receipts.readCurrency(vo.getContractId(), tenantId));
+        }
+        return record;
     }
 
     public static String status(BigDecimal received, BigDecimal gross) {

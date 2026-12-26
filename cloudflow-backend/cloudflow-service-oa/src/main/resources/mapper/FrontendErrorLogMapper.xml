@@ -6,4 +6,11 @@
         id, tenant_id, message, stack, component_stack, context, url, user_agent, level, tags, extra, client_ip, user_id, user_name, client_time, create_time, trace_id
     </sql>
 
+    <select id="selectByTraceIdPage" resultType="com.cloudflow.oa.domain.vo.FrontendErrorTraceVO">
+        SELECT id, trace_id, message, stack, component_stack, context, url, level, user_name, create_time
+        FROM oa_frontend_error_log
+        WHERE tenant_id = #{tenantId} AND trace_id = #{traceId}
+        ORDER BY create_time, id
+    </select>
+
 </mapper>

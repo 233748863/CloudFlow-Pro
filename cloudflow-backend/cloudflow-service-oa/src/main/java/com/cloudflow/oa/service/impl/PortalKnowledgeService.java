@@ -3,13 +3,13 @@ package com.cloudflow.oa.service.impl;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.PageResult;
-import com.cloudflow.common.core.domain.PortalKnowledgeVO;
 import com.cloudflow.common.core.domain.PortalKnowledgeFile;
+import com.cloudflow.common.core.domain.PortalKnowledgeVO;
 import com.cloudflow.common.core.exception.ServiceException;
 import com.cloudflow.common.security.portal.PortalIdentity;
 import com.cloudflow.common.security.portal.PortalTokens;
-import com.cloudflow.oa.mapper.PortalKnowledgeMapper;
 import com.cloudflow.oa.domain.vo.knowledge.KnowledgePublication;
+import com.cloudflow.oa.mapper.PortalKnowledgeMapper;
 import java.util.List;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +21,7 @@ public class PortalKnowledgeService {
     private final PortalTokens tokens;
     private final PortalKnowledgeMapper knowledge;
     private final KnowledgeExternalAttachments attachments;
+    private final OaPortalIdentityVerifier portalIdentityVerifier;
 
     public PageResult<PortalKnowledgeVO> list(String token, String keyword, int pageNum, int pageSize) {
         PortalIdentity identity = requireIdentity(token);
@@ -70,7 +71,7 @@ public class PortalKnowledgeService {
     private PortalIdentity requireIdentity(String token) {
         PortalIdentity identity = tokens.verify(token);
         if (identity == null || !Objects.equals(identity.tenantId(), UserContext.getTenantId())
-                || !knowledge.activeIdentity(identity)) {
+                || !portalIdentityVerifier.isActive(identity)) {
             throw new ServiceException("门户登录状态已失效，请重新登录", 401);
         }
         return identity;

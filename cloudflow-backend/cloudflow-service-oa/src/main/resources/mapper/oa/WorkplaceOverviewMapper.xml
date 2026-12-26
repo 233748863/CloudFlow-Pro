@@ -74,34 +74,6 @@
           AND ar.id IS NULL
     </select>
 
-    <select id="selectRecentMessages" resultType="com.cloudflow.oa.domain.vo.workplace.WorkplaceOverviewVO$MessageItem">
-        SELECT record_id AS recordId,
-               title AS title,
-               content AS content,
-               message_category AS messageCategory,
-               biz_type AS bizType,
-               link_url AS linkUrl,
-               COALESCE(read_flag, 0) AS readFlag,
-               COALESCE(send_time, create_time) AS sendTime
-        FROM sys_message_record
-        WHERE tenant_id = #{tenantId}
-          AND receiver_id = #{userId}
-          AND channel_type = 'INTERNAL'
-          AND send_status = 'SUCCESS'
-        ORDER BY COALESCE(read_flag, 0) ASC, COALESCE(send_time, create_time) DESC
-        LIMIT #{limit}
-    </select>
-
-    <select id="countUnreadMessages" resultType="int">
-        SELECT COUNT(1)
-        FROM sys_message_record
-        WHERE tenant_id = #{tenantId}
-          AND receiver_id = #{userId}
-          AND channel_type = 'INTERNAL'
-          AND send_status = 'SUCCESS'
-          AND COALESCE(read_flag, 0) = 0
-    </select>
-
     <select id="selectActiveRiskAlerts" resultType="com.cloudflow.oa.domain.vo.workplace.WorkplaceOverviewVO$RiskAlertItem">
         SELECT id AS id,
                business_type AS businessType,
@@ -124,19 +96,6 @@
         FROM oa_risk_alert
         WHERE tenant_id = #{tenantId}
           AND (risk_status IS NULL OR risk_status NOT IN ('CLOSED', 'RESOLVED', 'IGNORED'))
-    </select>
-
-    <select id="selectDailyMessageTrends" resultType="com.cloudflow.oa.domain.vo.workplace.WorkplaceOverviewVO$DailyTrendItem">
-        SELECT DATE_FORMAT(COALESCE(send_time, create_time), '%Y-%m-%d') AS date,
-               COUNT(1) AS messageCount
-        FROM sys_message_record
-        WHERE tenant_id = #{tenantId}
-          AND channel_type = 'INTERNAL'
-          AND send_status = 'SUCCESS'
-          AND COALESCE(send_time, create_time) &gt;= #{startTime}
-          AND COALESCE(send_time, create_time) &lt;= #{endTime}
-        GROUP BY DATE_FORMAT(COALESCE(send_time, create_time), '%Y-%m-%d')
-        ORDER BY date ASC
     </select>
 
     <select id="selectDailyContractTrends" resultType="com.cloudflow.oa.domain.vo.workplace.WorkplaceOverviewVO$DailyTrendItem">

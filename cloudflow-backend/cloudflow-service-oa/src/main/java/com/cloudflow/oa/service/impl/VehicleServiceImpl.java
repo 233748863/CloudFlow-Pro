@@ -3,6 +3,7 @@ package com.cloudflow.oa.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.oa.domain.OaRiskAlert;
@@ -42,10 +43,12 @@ public class VehicleServiceImpl extends ServiceImpl<SysVehicleMapper, SysVehicle
     private final OaRiskAlertMapper riskAlertMapper;
     private final IVehicleMaintenanceService vehicleMaintenanceService;
     private final IVehicleViolationService vehicleViolationService;
+    private final OaRemoteReferenceService remoteReferenceService;
 
     @Override
     public PageResult<SysVehicle> queryPage(SysVehicle vehicle, PageQuery pageQuery) {
         Page<SysVehicle> page = (Page<SysVehicle>) vehicleMapper.selectVehiclePage(pageQuery.build(), vehicle);
+        remoteReferenceService.hydrateVehicles(UserContext.getTenantId(), page.getRecords());
         return PageResult.build(page);
     }
 
@@ -114,9 +117,16 @@ public class VehicleServiceImpl extends ServiceImpl<SysVehicleMapper, SysVehicle
 
         VehicleProfileVO profile = new VehicleProfileVO();
         profile.setVehicle(vehicle);
-        profile.setCurrentUsage(usageMapper.selectCurrentUsageByVehicleId(vehicleId));
-        profile.setNextUsage(usageMapper.selectNextUsageByVehicleId(vehicleId));
-        profile.setRecentUsages(usageMapper.selectRecentUsagesByVehicleId(vehicleId, 5));
+        Long tenantId = UserContext.getTenantId();
+        VehicleUsage currentUsage = usageMapper.selectCurrentUsageByVehicleId(vehicleId);
+        VehicleUsage nextUsage = usageMapper.selectNextUsageByVehicleId(vehicleId);
+        List<VehicleUsage> recentUsages = usageMapper.selectRecentUsagesByVehicleId(vehicleId, 5);
+        remoteReferenceService.hydrateVehicleUsage(tenantId, currentUsage);
+        remoteReferenceService.hydrateVehicleUsage(tenantId, nextUsage);
+        remoteReferenceService.hydrateVehicleUsages(tenantId, recentUsages);
+        profile.setCurrentUsage(currentUsage);
+        profile.setNextUsage(nextUsage);
+        profile.setRecentUsages(recentUsages);
         profile.setRecentExpenses(expenseMapper.selectRecentExpensesByVehicleId(vehicleId, 10));
 
         List<VehicleMaintenance> maintenances = vehicleMaintenanceService.listByVehicleId(vehicleId, 5);
@@ -145,7 +155,9 @@ public class VehicleServiceImpl extends ServiceImpl<SysVehicleMapper, SysVehicle
 
     @Override
     public List<VehicleScheduleItemVO> getVehicleSchedule(Long vehicleId, LocalDateTime startDate, LocalDateTime endDate) {
-        return usageMapper.selectSchedule(vehicleId, startDate, endDate);
+        List<VehicleScheduleItemVO> schedules = usageMapper.selectSchedule(vehicleId, startDate, endDate);
+        remoteReferenceService.hydrateVehicleSchedules(UserContext.getTenantId(), schedules);
+        return schedules;
     }
 
     private boolean isDateWithinDays(LocalDateTime dateTime, int days) {

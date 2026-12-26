@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.oa.mapper.InnerOaPaymentQueryMapper">
+
+    <select id="selectPaymentSource" resultType="com.cloudflow.oa.domain.vo.InnerOaPaymentSourceVO" flushCache="true" useCache="false">
+        SELECT id AS paymentId,
+               user_id AS userId,
+               payee_name AS payeeName,
+               source_biz_type AS sourceBizType,
+               source_biz_id AS sourceBizId,
+               amount,
+               status,
+               deleted
+        FROM biz_payment_request
+        WHERE tenant_id = #{tenantId}
+          AND id = #{paymentId}
+        LIMIT 1
+    </select>
+
+    <select id="selectPaymentOutboxPayload" resultType="java.lang.String" flushCache="true" useCache="false">
+        SELECT payload_json
+        FROM outbox_event
+        WHERE tenant_id = #{tenantId}
+          AND event_id = #{eventId}
+          AND aggregate_type = 'cloudflow-oa'
+          AND aggregate_id = #{paymentId}
+          AND event_type = #{eventType}
+        LIMIT 1
+    </select>
+
+</mapper>

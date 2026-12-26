@@ -87,6 +87,8 @@ public class SupplierVO {
     @JsonFormat(pattern = "yyyy-MM-dd")
     private LocalDate bypassExpireDate;
 
+    private Boolean canViewPlaintext;
+
     public static SupplierVO from(SysSupplier entity) {
         if (entity == null) {
             return null;

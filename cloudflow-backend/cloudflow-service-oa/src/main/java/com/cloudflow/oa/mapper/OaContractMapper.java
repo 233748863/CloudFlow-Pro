@@ -23,6 +23,8 @@ public interface OaContractMapper extends BaseMapper<OaContract> {
     Page<OaContract> selectPageByDataScope(Page<OaContract> page,
                                            @Param("query") OaContract query,
                                            @Param("dataScope") DataScope dataScope);
+    List<Long> selectOutboxLockedContractIds(@Param("tenantId") Long tenantId, @Param("contractIds") List<Long> contractIds);
+    List<Long> selectWriteoffBusinessIds(@Param("tenantId") Long tenantId, @Param("businessIds") List<Long> businessIds);
     OaContract selectForUpdate(@Param("id") Long id, @Param("tenantId") Long tenantId);
     OaContract selectTeamForUpdate(@Param("id") Long id, @Param("tenantId") Long tenantId, @Param("dataScope") DataScope dataScope);
     int writeTeamOwner(@Param("contract") OaContract contract, @Param("expectedVersion") Integer expectedVersion);

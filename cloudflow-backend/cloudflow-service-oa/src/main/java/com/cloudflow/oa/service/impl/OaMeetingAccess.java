@@ -3,14 +3,17 @@ package com.cloudflow.oa.service.impl;
 import cn.dev33.satoken.stp.StpUtil;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.exception.ServiceException;
-import com.cloudflow.common.datascope.DataScopeUtils;
+import com.cloudflow.common.datascope.DataScope;
+import com.cloudflow.common.datascope.DataScopeHandle;
 import com.cloudflow.oa.domain.MeetingRoom;
 import com.cloudflow.oa.domain.SysScheduleEvent;
 import com.cloudflow.oa.mapper.OaMeetingMapper;
 import com.cloudflow.oa.mapper.SysScheduleEventMapper;
+import com.cloudflow.oa.service.remote.dto.OaRemoteModels;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
@@ -22,6 +25,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 public class OaMeetingAccess {
     private final OaMeetingMapper meetings;
     private final SysScheduleEventMapper events;
+    private final DataScopeHandle dataScopeHandle;
+    private final OaRemoteReferenceService remoteReferenceService;
 
     public SysScheduleEvent get(Long id) {
         SysScheduleEvent event = id == null ? null : events.selectById(id);
@@ -60,8 +65,24 @@ public class OaMeetingAccess {
     }
 
     public boolean manageable(SysScheduleEvent event) {
-        return StpUtil.hasPermission("oa:meeting:manage") && meetings.visibleToManager(OaRecordSupport.tenantId(), event.getEventId(),
-                DataScopeUtils.listScope("dept_id", "creator_id")) != null;
+        if (!StpUtil.hasPermission("oa:meeting:manage") || event == null || event.getCreatorId() == null) {
+            return false;
+        }
+        DataScope scope = new DataScope();
+        if (Boolean.TRUE.equals(dataScopeHandle.calcScope(scope))) {
+            return true;
+        }
+        if (scope.getUserId() != null && Objects.equals(scope.getUserId(), event.getCreatorId())) {
+            return true;
+        }
+        if (scope.getDeptList() != null && !scope.getDeptList().isEmpty()) {
+            List<OaRemoteModels.UserOptionVO> creators = remoteReferenceService.listUsersByIds(
+                    OaRecordSupport.tenantId(), List.of(event.getCreatorId()), true);
+            return !creators.isEmpty()
+                    && creators.get(0).getDeptId() != null
+                    && scope.getDeptList().contains(creators.get(0).getDeptId());
+        }
+        return false;
     }
 
     public void save(SysScheduleEvent event) {

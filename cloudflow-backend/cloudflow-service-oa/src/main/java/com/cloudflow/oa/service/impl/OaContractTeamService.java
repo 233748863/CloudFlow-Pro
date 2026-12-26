@@ -10,7 +10,10 @@ import com.cloudflow.oa.domain.dto.OaContractTeamRequest;
 import com.cloudflow.oa.domain.vo.OaContractTeamView;
 import com.cloudflow.oa.mapper.OaContractMapper;
 import com.cloudflow.oa.mapper.OaContractTeamMapper;
+import com.cloudflow.oa.service.remote.OaCrmQueryClient;
 import com.cloudflow.oa.service.remote.RemoteContractTeamDirectory;
+import com.cloudflow.oa.service.remote.dto.OaRemoteModels;
+import com.cloudflow.common.core.domain.R;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -32,6 +35,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class OaContractTeamService {
     private final OaContractMapper contracts;
     private final OaContractTeamMapper teams;
+    private final OaCrmQueryClient crmQueryClient;
+    private final OaCrmSupportService crmSupportService;
     private final RemoteContractTeamDirectory directory;
     private final OaContractPerformanceService performance;
 
@@ -43,7 +48,7 @@ public class OaContractTeamService {
         if ("CRM_OPPORTUNITY".equals(contract.getSourceType())) {
             if (contract.getSourceId() == null || contract.getSourceId() <= 0 || UserContext.getUserId() == null)
                 throw invalid("商机来源和当前用户不能为空");
-            OaContractTeamMapper.OpportunitySource source = teams.lockOpportunitySource(contract.getSourceId(), OaRecordSupport.tenantId(), DataScopeUtils.listScope("scope_dept_id", "scope_owner_id"));
+            OaContractTeamMapper.OpportunitySource source = lockOpportunitySource(contract.getSourceId(), OaRecordSupport.tenantId());
             if (source == null || !Objects.equals(source.tenantId(), OaRecordSupport.tenantId()) || !Objects.equals(source.customerId(), contract.getCustomerId()))
                 throw invalid("来源商机不存在、无权访问或不属于同一客户");
             if (!"WON".equals(source.stage()) || !"CLOSED".equals(source.status()) || contract.getSourceVersion() == null
@@ -53,11 +58,11 @@ public class OaContractTeamService {
         if (!"CRM_QUOTE".equals(contract.getSourceType())) return null;
         if (contract.getSourceId() == null || contract.getSourceId() <= 0 || UserContext.getUserId() == null)
             throw invalid("报价来源和当前用户不能为空");
-        OaContractTeamMapper.QuoteSource source = teams.lockQuoteSource(contract.getSourceId(), OaRecordSupport.tenantId(), DataScopeUtils.listScope("scope_dept_id", "scope_owner_id"));
+        OaContractTeamMapper.QuoteSource source = lockQuoteSource(contract.getSourceId(), OaRecordSupport.tenantId());
         if (source == null || !Objects.equals(source.tenantId(), OaRecordSupport.tenantId())
                 || !Objects.equals(source.customerId(), contract.getCustomerId())) throw invalid("来源报价不存在、无权访问或不属于同一客户");
         if (contract.getOpportunityVersion() != null) {
-            OaContractTeamMapper.OpportunitySource opportunity = teams.quoteOpportunity(source.quoteId(), source.tenantId());
+            OaContractTeamMapper.OpportunitySource opportunity = quoteOpportunity(source.quoteId(), source.tenantId());
             if (opportunity == null || !"WON".equals(opportunity.stage()) || !"CLOSED".equals(opportunity.status())
                     || !Objects.equals(contract.getOpportunityVersion(), opportunity.version())) throw invalid("报价来源商机已改变或已恢复，不能沿用原赢单请求创建合同");
         }
@@ -74,8 +79,8 @@ public class OaContractTeamService {
         String currency = OaContractTeamPolicy.currency(source.currency());
         if (contract.getCurrency() != null && !contract.getCurrency().isBlank() && !Objects.equals(contract.getCurrency(), currency))
             throw invalid("来源报价与新合同币种必须一致");
-        List<OaContractTeam> current = teams.lockQuoteTeam(source.quoteId(), source.tenantId());
-        List<Integer> versions = teams.quoteVersions(source.quoteId(), source.tenantId());
+        List<OaContractTeam> current = listTeamRows(source.tenantId(), "QUOTE", source.quoteId(), null, true);
+        List<Integer> versions = listTeamVersions(source.tenantId(), "QUOTE", source.quoteId());
         int version = versions.isEmpty() ? 0 : versions.get(0);
         if (current.isEmpty() && version != 0 || !current.isEmpty() && (version <= 0 || current.stream().anyMatch(row ->
                 !Objects.equals(row.getTeamVersion(), version) || !Objects.equals(row.getTenantId(), source.tenantId())
@@ -103,11 +108,15 @@ public class OaContractTeamService {
     }
 
     public boolean hasHistory(Long id) {
-        return teams.hasHistory(id, OaRecordSupport.tenantId());
+        R<Boolean> res = crmQueryClient.hasDealTeamHistory(OaRecordSupport.tenantId(), "CONTRACT", id);
+        return res != null && res.isSuccess() && Boolean.TRUE.equals(res.getData());
     }
 
     public boolean hasCurrencyHistory(Long id) {
-        return teams.hasCurrencyHistory(id, OaRecordSupport.tenantId());
+        if (id == null) {
+            return false;
+        }
+        return crmSupportService.lockedCurrencyContractIds(OaRecordSupport.tenantId(), List.of(id)).contains(id);
     }
 
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
@@ -122,7 +131,7 @@ public class OaContractTeamService {
         OaContract contract = lock(id);
         if (request.businessVersion() == null || !Objects.equals(request.businessVersion(), contract.getVersion()))
             throw invalid("合同已被修改，请刷新后重试");
-        List<OaContractTeam> current = teams.lockCurrent(id, OaRecordSupport.tenantId());
+        List<OaContractTeam> current = listTeamRows(OaRecordSupport.tenantId(), "CONTRACT", id, null, true);
         int currentVersion = currentVersion(id, current);
         if (!Objects.equals(request.teamVersion(), currentVersion)) throw invalid("团队已被修改，请刷新后重试");
         if (!current.isEmpty() && !Objects.equals(owner(current).getSalesUserId(), contract.getOwnerId()))
@@ -172,7 +181,7 @@ public class OaContractTeamService {
     @Audit(name = "同步合同团队及金额预览")
     @Transactional(propagation = Propagation.MANDATORY, rollbackFor = Exception.class)
     public void synchronize(OaContract proposed, OaContract previous) {
-        List<OaContractTeam> current = teams.lockCurrent(previous.getContractId(), OaRecordSupport.tenantId());
+        List<OaContractTeam> current = listTeamRows(OaRecordSupport.tenantId(), "CONTRACT", previous.getContractId(), null, true);
         int version = currentVersion(previous.getContractId(), current);
         if (current.isEmpty()) return;
         if (!Objects.equals(owner(current).getSalesUserId(), previous.getOwnerId())) throw invalid("团队主责与合同负责人不一致");
@@ -187,7 +196,8 @@ public class OaContractTeamService {
             OaContractTeamPolicy.allocate(proposed.getAmount(), current);
             for (OaContractTeam member : current) {
                 OaRecordSupport.touch(member);
-                OaRecordSupport.saved(teams.updatePreview(member));
+                R<Integer> updatedRes = crmQueryClient.updateDealTeamPreview(crmSupportService.toDealTeamRowVO(member));
+                OaRecordSupport.saved(updatedRes != null && updatedRes.isSuccess() && updatedRes.getData() != null ? updatedRes.getData() : 0);
             }
             proposed.setOwnerName(previous.getOwnerName()); proposed.setDeptId(previous.getDeptId()); proposed.setDeptName(previous.getDeptName());
         }
@@ -199,12 +209,12 @@ public class OaContractTeamService {
     }
 
     private OaContractTeamView view(OaContract contract, Integer requestedVersion) {
-        List<Integer> versions = teams.versions(contract.getContractId(), OaRecordSupport.tenantId());
+        List<Integer> versions = listTeamVersions(OaRecordSupport.tenantId(), "CONTRACT", contract.getContractId());
         int currentVersion = versions.isEmpty() ? 0 : versions.get(0);
         int version = requestedVersion == null ? currentVersion : requestedVersion;
         if (version < 0 || version == 0 && currentVersion != 0 || version > 0 && !versions.contains(version))
             throw invalid("团队历史版本不存在");
-        List<OaContractTeam> rows = teams.rows(contract.getContractId(), OaRecordSupport.tenantId(), version);
+        List<OaContractTeam> rows = listTeamRows(OaRecordSupport.tenantId(), "CONTRACT", contract.getContractId(), version, false);
         if (rows.isEmpty() && version > 0) throw invalid("团队成员版本不完整");
         if (version == 0) {
             rows = resolve(List.of(new OaContractTeamRequest.Member(contract.getOwnerId(), "OWNER", BigDecimal.ONE)), List.of()).rows();
@@ -265,12 +275,26 @@ public class OaContractTeamService {
         if (remark != null && remark.length() > 500) throw invalid("团队调整说明最多500字符");
         if (version == Integer.MAX_VALUE || Integer.valueOf(Integer.MAX_VALUE).equals(contract.getVersion())) throw invalid("合同或团队版本已达到上限");
         OaContractTeamPolicy.allocate(contract.getAmount(), next);
-        if (!previous.isEmpty() && teams.retireCurrent(contract.getContractId(), OaRecordSupport.tenantId(), version,
-                OaRecordSupport.userName(), LocalDateTime.now()) != previous.size()) throw invalid("团队已被修改，请刷新后重试");
+        if (!previous.isEmpty()) {
+            OaRemoteModels.DealTeamRetireReq retireReq = new OaRemoteModels.DealTeamRetireReq();
+            retireReq.setTenantId(OaRecordSupport.tenantId());
+            retireReq.setBizType("CONTRACT");
+            retireReq.setBizId(contract.getContractId());
+            retireReq.setVersion(version);
+            retireReq.setActor(OaRecordSupport.userName());
+            retireReq.setNow(LocalDateTime.now());
+            R<Integer> retiredRes = crmQueryClient.retireCurrentDealTeam(retireReq);
+            int retired = retiredRes != null && retiredRes.isSuccess() && retiredRes.getData() != null ? retiredRes.getData() : 0;
+            if (retired != previous.size()) throw invalid("团队已被修改，请刷新后重试");
+        }
         for (OaContractTeam member : next) {
             OaRecordSupport.create(member, "teamId"); member.setBizType("CONTRACT"); member.setBizId(contract.getContractId());
             member.setTeamVersion(version + 1); member.setCurrentFlag(1); member.setRemark(remark == null ? null : remark.trim());
-            OaRecordSupport.saved(teams.insert(member));
+            R<Long> insertedRes = crmQueryClient.insertDealTeam(crmSupportService.toDealTeamRowVO(member));
+            if (insertedRes == null || !insertedRes.isSuccess() || insertedRes.getData() == null) {
+                throw invalid("保存合同团队成员失败");
+            }
+            member.setTeamId(insertedRes.getData());
         }
     }
 
@@ -290,6 +314,46 @@ public class OaContractTeamService {
         List<OaContractTeam> owners = rows.stream().filter(member -> "OWNER".equals(member.getRoleType())).toList();
         if (owners.size() != 1) throw invalid("团队必须有且仅有一名主责");
         return owners.get(0);
+    }
+
+    private OaContractTeamMapper.OpportunitySource lockOpportunitySource(Long id, Long tenantId) {
+        R<OaRemoteModels.OpportunitySourceVO> res = crmQueryClient.getOpportunitySource(id, tenantId);
+        OaRemoteModels.OpportunitySourceVO vo = res != null && res.isSuccess() ? res.getData() : null;
+        if (vo == null || !crmSupportService.matchesDataScope(vo.getScopeDeptId(), vo.getScopeOwnerId())) {
+            return null;
+        }
+        return new OaContractTeamMapper.OpportunitySource(
+                vo.getOpportunityId(), vo.getTenantId(), vo.getCustomerId(), vo.getStage(), vo.getStatus(), vo.getVersion());
+    }
+
+    private OaContractTeamMapper.OpportunitySource quoteOpportunity(Long quoteId, Long tenantId) {
+        R<OaRemoteModels.OpportunitySourceVO> res = crmQueryClient.getQuoteOpportunity(quoteId, tenantId);
+        OaRemoteModels.OpportunitySourceVO vo = res != null && res.isSuccess() ? res.getData() : null;
+        if (vo == null) {
+            return null;
+        }
+        return new OaContractTeamMapper.OpportunitySource(
+                vo.getOpportunityId(), vo.getTenantId(), vo.getCustomerId(), vo.getStage(), vo.getStatus(), vo.getVersion());
+    }
+
+    private OaContractTeamMapper.QuoteSource lockQuoteSource(Long id, Long tenantId) {
+        R<OaRemoteModels.QuoteSourceVO> res = crmQueryClient.getQuoteSource(id, tenantId);
+        OaRemoteModels.QuoteSourceVO vo = res != null && res.isSuccess() ? res.getData() : null;
+        if (vo == null || !crmSupportService.matchesDataScope(vo.getScopeDeptId(), vo.getScopeOwnerId())) {
+            return null;
+        }
+        return new OaContractTeamMapper.QuoteSource(
+                vo.getQuoteId(), vo.getTenantId(), vo.getCustomerId(), vo.getCustomerName(), vo.getOwnerId(), vo.getCurrency(), vo.getVersion());
+    }
+
+    private List<OaContractTeam> listTeamRows(Long tenantId, String bizType, Long bizId, Integer version, boolean currentOnly) {
+        R<List<OaRemoteModels.DealTeamRowVO>> res = crmQueryClient.listDealTeamRows(tenantId, bizType, bizId, version, currentOnly);
+        return crmSupportService.toContractTeams(res != null && res.isSuccess() ? res.getData() : null);
+    }
+
+    private List<Integer> listTeamVersions(Long tenantId, String bizType, Long bizId) {
+        R<List<Integer>> res = crmQueryClient.listDealTeamVersions(tenantId, bizType, bizId);
+        return res != null && res.isSuccess() && res.getData() != null ? res.getData() : List.of();
     }
 
     private boolean terminal(OaContract contract) { return Set.of("CANCELLED", "EXPIRED", "TERMINATED").contains(contract.getStatus()); }

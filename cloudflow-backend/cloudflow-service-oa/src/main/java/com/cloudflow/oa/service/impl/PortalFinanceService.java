@@ -2,11 +2,21 @@ package com.cloudflow.oa.service.impl;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.core.context.UserContext;
-import com.cloudflow.common.core.domain.*;
+import com.cloudflow.common.core.domain.PageResult;
+import com.cloudflow.common.core.domain.PortalFinanceAttachment;
+import com.cloudflow.common.core.domain.PortalFinanceFile;
+import com.cloudflow.common.core.domain.PortalFinanceState;
+import com.cloudflow.common.core.domain.PortalFinanceVO;
+import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.core.exception.ServiceException;
+import com.cloudflow.common.core.utils.PortalFinanceRules;
 import com.cloudflow.common.security.portal.PortalIdentity;
 import com.cloudflow.common.security.portal.PortalTokens;
 import com.cloudflow.oa.mapper.OaFinancePublicationMapper;
+import com.cloudflow.oa.service.remote.OaAuthReferenceClient;
+import com.cloudflow.oa.service.remote.dto.OaRemoteModels;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -18,6 +28,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class PortalFinanceService {
     private final PortalTokens tokens;
     private final OaFinancePublicationMapper records;
+    private final OaPortalIdentityVerifier portalIdentityVerifier;
+    private final OaAuthReferenceClient authClient;
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PageResult<PortalFinanceVO> list(String token, String keyword, int pageNum, int pageSize) {
@@ -32,7 +44,7 @@ public class PortalFinanceService {
         PortalIdentity identity = identity(token);
         PortalFinanceState state = state(identity, id);
         PortalFinanceVO result = state.getRecord();
-        result.setAttachments(records.publicFiles(identity, id));
+        result.setAttachments(publicFiles(identity, state));
         return result;
     }
 
@@ -41,9 +53,38 @@ public class PortalFinanceService {
         PortalIdentity identity = identity(token);
         PortalFinanceState state = state(identity, id);
         if (fileId == null || fileId <= 0) throw unavailable();
-        PortalFinanceAttachment attachment = records.publicFiles(identity, id).stream()
+        PortalFinanceAttachment attachment = publicFiles(identity, state).stream()
                 .filter(file -> Objects.equals(file.getFileId(), fileId)).findFirst().orElseThrow(PortalFinanceService::unavailable);
         return new PortalFinanceFile("INVOICE", id, state.getPublicVersion(), attachment);
+    }
+
+    private List<PortalFinanceAttachment> publicFiles(PortalIdentity identity, PortalFinanceState state) {
+        List<Long> selectedIds = PortalFinanceRules.storedFiles(state.getFileIdsJson());
+        if (selectedIds.isEmpty()) {
+            return List.of();
+        }
+        OaRemoteModels.FileBizQueryReq req = new OaRemoteModels.FileBizQueryReq();
+        req.setTenantId(identity.tenantId());
+        req.setBizType("PORTAL_FINANCE_INVOICE");
+        req.setBizId(String.valueOf(state.getId()));
+        req.setFileIds(selectedIds);
+        req.setRequirePrivate(true);
+        req.setRequireNoPortalOwner(true);
+        R<List<OaRemoteModels.FileDetailVO>> response = authClient.listFilesByBiz(req);
+        if (response == null || !response.isSuccess() || response.getData() == null) {
+            return List.of();
+        }
+        return response.getData().stream()
+                .sorted(Comparator.comparing(OaRemoteModels.FileDetailVO::getFileId))
+                .map(file -> {
+                    PortalFinanceAttachment attachment = new PortalFinanceAttachment();
+                    attachment.setFileId(file.getFileId());
+                    attachment.setFileName(file.getFileName());
+                    attachment.setFileSize(file.getFileSize());
+                    attachment.setExtension(file.getFileType());
+                    return attachment;
+                })
+                .toList();
     }
 
     private PortalFinanceState state(PortalIdentity identity, Long id) {
@@ -55,8 +96,10 @@ public class PortalFinanceService {
 
     private PortalIdentity identity(String token) {
         PortalIdentity identity = tokens.verify(token);
-        if (identity == null || !Objects.equals(identity.tenantId(), UserContext.getTenantId()) || !records.activeIdentity(identity))
+        if (identity == null || !Objects.equals(identity.tenantId(), UserContext.getTenantId())
+                || !portalIdentityVerifier.isActive(identity)) {
             throw new ServiceException("门户登录状态已失效，请重新登录", 401);
+        }
         return identity;
     }
 

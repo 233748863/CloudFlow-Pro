@@ -8,10 +8,9 @@ import com.cloudflow.oa.domain.vo.report.ProjectEffortReportVO;
 import com.cloudflow.oa.domain.vo.report.ProjectReportVO;
 import com.cloudflow.oa.domain.vo.report.RfqReportVO;
 import com.cloudflow.oa.domain.vo.report.SupplierReportVO;
+import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
-
-import java.util.List;
 
 @Mapper
 public interface OaOperationsReportMapper {
@@ -29,6 +28,7 @@ public interface OaOperationsReportMapper {
     List<ProjectReportVO.CostRow> projectCosts(@Param("query") OaReportQuery query);
     List<ProjectEffortReportVO.LaborRow> projectLabor(@Param("query") OaReportQuery query);
     List<ProjectEffortReportVO.FilingRow> projectFiling(@Param("query") OaReportQuery query);
+    List<ProjectEmployeeSubmission> projectTimesheetEmployeePairs(@Param("query") OaReportQuery query);
     List<ProjectEffortReportVO.GanttRow> projectGantt(@Param("query") OaReportQuery query);
 
     List<ContractReportVO.DashboardRow> contractDashboard(@Param("query") OaReportQuery query);
@@ -40,4 +40,6 @@ public interface OaOperationsReportMapper {
     List<RfqReportVO.SavingsRow> rfqSavings(@Param("query") OaReportQuery query);
     List<RfqReportVO.ResponseRow> rfqResponses(@Param("query") OaReportQuery query);
     List<RfqReportVO.NonLowestRow> rfqNonLowest(@Param("query") OaReportQuery query);
+
+    record ProjectEmployeeSubmission(Long projectId, Long employeeId) { }
 }

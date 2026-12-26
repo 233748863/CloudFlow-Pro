@@ -41,6 +41,7 @@ public class ConsumableMaintenanceService {
     private final SysConsumableMapper materials;
     private final OaRiskAlertMapper risks;
     private final OaIdentityReferenceMapper identities;
+    private final OaRemoteReferenceService remoteReferenceService;
     private final SysConfigHelper config;
     private final MessageSender messages;
     private final ObjectMapper json;
@@ -89,7 +90,7 @@ public class ConsumableMaintenanceService {
         if (configured == null || !configured.matches("[1-9][0-9]*")) throw new IllegalStateException("未配置本租户耗材仓管接收人");
         Long receiverId = Long.valueOf(configured);
         OaIdentityReference receiver = OaRecordSupport.active(identities.user(receiverId, OaRecordSupport.tenantId()));
-        if (maintenance.permissionCount(OaRecordSupport.tenantId(), receiverId, "oa:consumable-ledger:list") < 1) {
+        if (!remoteReferenceService.hasPermission(OaRecordSupport.tenantId(), receiverId, "oa:consumable-ledger:list", false, false)) {
             throw new IllegalStateException("耗材预警接收人缺少耗材台账读取权限");
         }
         eachMaterial(id -> transactions.execute(() -> {

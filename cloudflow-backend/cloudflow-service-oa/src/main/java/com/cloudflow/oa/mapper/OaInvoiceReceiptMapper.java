@@ -1,6 +1,5 @@
 package com.cloudflow.oa.mapper;
 
-import com.cloudflow.oa.domain.OaContractTeam;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -29,10 +28,15 @@ public interface OaInvoiceReceiptMapper {
         private String currency;
     }
 
-    Receivable lockReceivable(@Param("id") Long id, @Param("tenantId") Long tenantId);
-    Receivable readReceivable(@Param("id") Long id, @Param("tenantId") Long tenantId);
+    @Data
+    class PendingWriteoffCandidate {
+        private Long invoiceId;
+        private Long writeoffId;
+        private BigDecimal writeoffAmount;
+    }
+
     String lockCurrency(@Param("id") Long id, @Param("tenantId") Long tenantId);
+    String readCurrency(@Param("id") Long id, @Param("tenantId") Long tenantId);
     List<Long> boundInvoices(@Param("id") Long id, @Param("tenantId") Long tenantId);
-    BigDecimal pendingAmount(@Param("id") Long id, @Param("tenantId") Long tenantId);
-    List<OaContractTeam> currentTeam(@Param("id") Long id, @Param("tenantId") Long tenantId);
+    List<PendingWriteoffCandidate> selectPendingWriteoffCandidates(@Param("id") Long id, @Param("tenantId") Long tenantId);
 }

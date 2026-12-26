@@ -21,6 +21,7 @@ import com.cloudflow.oa.mapper.VehicleUsageMapper;
 import com.cloudflow.oa.mapper.VehicleViolationMapper;
 import com.cloudflow.oa.service.IVehicleUsageService;
 import com.cloudflow.oa.service.OaWorkflowBridgeService;
+import com.cloudflow.oa.service.remote.dto.OaRemoteModels;
 import com.cloudflow.oa.util.OaContractConstants;
 import com.cloudflow.oa.util.VehicleConstants;
 import lombok.RequiredArgsConstructor;
@@ -44,11 +45,13 @@ public class VehicleUsageServiceImpl extends ServiceImpl<VehicleUsageMapper, Veh
     private final SysVehicleMapper vehicleMapper;
     private final OaRiskAlertMapper riskAlertMapper;
     private final VehicleViolationMapper violationMapper;
+    private final OaRemoteReferenceService remoteReferenceService;
 
     @Override
     public PageResult<VehicleUsage> queryPage(VehicleUsage usage, PageQuery pageQuery) {
         applyDataScope(usage);
         Page<VehicleUsage> page = (Page<VehicleUsage>) usageMapper.selectUsagePage(pageQuery.build(), usage);
+        remoteReferenceService.hydrateVehicleUsages(UserContext.getTenantId(), page.getRecords());
         return PageResult.build(page);
     }
 
@@ -62,10 +65,22 @@ public class VehicleUsageServiceImpl extends ServiceImpl<VehicleUsageMapper, Veh
             return;
         }
         List<Long> deptIds = UserContext.getDsDeptIds();
-        usage.setVisibleDeptIds(deptIds == null ? List.of() : deptIds.stream()
+        List<Long> distinctDeptIds = deptIds == null ? List.of() : deptIds.stream()
                 .filter(Objects::nonNull)
                 .distinct()
-                .toList());
+                .toList();
+        usage.setVisibleDeptIds(distinctDeptIds);
+        if (distinctDeptIds.isEmpty()) {
+            usage.setVisibleApplicantIds(List.of());
+            return;
+        }
+        List<Long> applicantIds = remoteReferenceService.listUsersByDepts(UserContext.getTenantId(), distinctDeptIds, true)
+                .stream()
+                .map(OaRemoteModels.UserOptionVO::getUserId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        usage.setVisibleApplicantIds(applicantIds);
     }
 
     private boolean isAdmin() {
@@ -107,7 +122,9 @@ public class VehicleUsageServiceImpl extends ServiceImpl<VehicleUsageMapper, Veh
 
     @Override
     public VehicleUsage getUsageDetail(Long usageId) {
-        return usageMapper.selectUsageDetail(usageId);
+        VehicleUsage detail = usageMapper.selectUsageDetail(usageId);
+        remoteReferenceService.hydrateVehicleUsage(UserContext.getTenantId(), detail);
+        return detail;
     }
 
     @Override
@@ -212,6 +229,7 @@ public class VehicleUsageServiceImpl extends ServiceImpl<VehicleUsageMapper, Veh
         }
 
         VehicleUsage currentUsage = usageMapper.selectCurrentUsageByVehicleId(vehicleId);
+        remoteReferenceService.hydrateVehicleUsage(vehicle.getTenantId() != null ? vehicle.getTenantId() : UserContext.getTenantId(), currentUsage);
         if (currentUsage != null && currentUsage.getEndTime() != null
                 && LocalDateTime.now().isAfter(currentUsage.getEndTime().plusMinutes(30))) {
             createOpenRisk(vehicle, currentUsage, VehicleConstants.RISK_CODE_OVERDUE_RETURN, "车辆逾期未归还", OaContractConstants.RISK_LEVEL_HIGH);

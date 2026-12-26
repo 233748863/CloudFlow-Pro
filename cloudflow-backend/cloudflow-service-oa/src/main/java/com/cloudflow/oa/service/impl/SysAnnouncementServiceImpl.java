@@ -49,6 +49,9 @@ public class SysAnnouncementServiceImpl extends ServiceImpl<SysAnnouncementMappe
     @Autowired
     private MessageSender messageSender;
 
+    @Autowired
+    private OaRemoteReferenceService remoteReferenceService;
+
     @Override
     public List<SysAnnouncement> getMyAnnouncements(Long userId) {
         String deptId = String.valueOf(UserContext.getDeptId() != null ? UserContext.getDeptId() : -1L);
@@ -261,16 +264,18 @@ public class SysAnnouncementServiceImpl extends ServiceImpl<SysAnnouncementMappe
 
     private List<Map<String, Object>> selectExpectedReaders(SysAnnouncement announcement) {
         if ("ALL".equalsIgnoreCase(announcement.getScopeType())) {
-            return normalizeUserRows(baseMapper.selectExpectedReaders(announcement.getTenantId(), "ALL", Collections.emptyList()));
+            return normalizeUserRows(remoteReferenceService.selectExpectedReaders(
+                    announcement.getTenantId(), "ALL", Collections.emptyList(), true));
         }
         List<String> scopeValues = parseScopeValues(announcement.getScopeValue());
         if (scopeValues.isEmpty()) {
             return Collections.emptyList();
         }
-        return normalizeUserRows(baseMapper.selectExpectedReaders(
+        return normalizeUserRows(remoteReferenceService.selectExpectedReaders(
                 announcement.getTenantId(),
                 announcement.getScopeType(),
-                scopeValues
+                scopeValues,
+                true
         ));
     }
 

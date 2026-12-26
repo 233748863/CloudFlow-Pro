@@ -2,6 +2,7 @@ package com.cloudflow.oa.service;
 
 import cn.dev33.satoken.stp.StpUtil;
 import com.cloudflow.common.core.context.UserContext;
+import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.core.exception.ServiceException;
 import com.cloudflow.common.event.core.BusinessEventEnvelope;
 import com.cloudflow.common.event.outbox.OutboxPublisher;
@@ -9,16 +10,22 @@ import com.cloudflow.oa.domain.BizPaymentRequest;
 import com.cloudflow.oa.mapper.BizPaymentRequestMapper;
 import com.cloudflow.oa.mapper.OaHrPaymentMapper;
 import com.cloudflow.oa.mapper.OaHrPaymentMapper.AdvanceSource;
+import com.cloudflow.oa.service.impl.OaRemoteReferenceService;
+import com.cloudflow.oa.service.remote.OaHrQueryClient;
+import com.cloudflow.oa.service.remote.OaWorkflowQueryClient;
+import com.cloudflow.oa.service.remote.dto.OaRemoteModels;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 @Service
 @RequiredArgsConstructor
@@ -29,6 +36,9 @@ public class OaHrPaymentService {
     private final OutboxPublisher publisher;
     private final ObjectMapper json;
     private final OaSettlementPaymentService settlementPayments;
+    private final OaHrQueryClient hrQueryClient;
+    private final OaWorkflowQueryClient workflowQueryClient;
+    private final OaRemoteReferenceService remoteReferenceService;
 
     @Transactional(rollbackFor = Exception.class)
     public Long create(String sourceType, Long sourceId) {
@@ -39,7 +49,7 @@ public class OaHrPaymentService {
         if (existing != null) { matches(existing, source); return existing.getId(); }
         requireFundable(source);
         if (!"APPROVED".equals(source.status()) || !"APPROVED".equals(source.approvalStatus()) || source.paymentRequestId() != null
-                || sources.approved(tenant(), sourceId, source.instanceId()) != 1) throw new IllegalArgumentException("借款尚无真实审批通过依据");
+                || !isApproved(tenant(), sourceId, source.instanceId())) throw new IllegalArgumentException("借款尚无真实审批通过依据");
         PaymentSourceGuard.amount(source.amount());
         LocalDateTime now = LocalDateTime.now(ZoneId.of("Asia/Shanghai")).withNano(0);
         BizPaymentRequest payment = new BizPaymentRequest();
@@ -64,12 +74,12 @@ public class OaHrPaymentService {
         BizPaymentRequest payment = sources.lockPayment(tenant(), paymentId); matches(payment, source);
         Long user = UserContext.getUserId();
         if (user == null || user.equals(source.userId()) || !StpUtil.hasPermission("oa:payment:pay")
-                || sources.payableBy(tenant(), user, source.deptId()) != 1) throw new ServiceException("须由有该员工范围的独立财务确认付款", 403);
+                || !isPayableBy(tenant(), user, source.deptId())) throw new ServiceException("须由有该员工范围的独立财务确认付款", 403);
         if (!Objects.equals(source.paymentRequestId(), paymentId)) throw new ServiceException("等待借款绑定唯一付款单后再确认付款", 409);
         if ("PAID".equals(payment.getStatus())) return true;
         requireFundable(source);
         if (!"APPROVED".equals(payment.getStatus()) || !"APPROVED".equals(source.status()) || !"APPROVED".equals(source.approvalStatus())
-                || sources.approved(tenant(), advanceId, source.instanceId()) != 1) throw new ServiceException("借款及付款单须已完成审批", 409);
+                || !isApproved(tenant(), advanceId, source.instanceId())) throw new ServiceException("借款及付款单须已完成审批", 409);
         LocalDateTime paidTime = LocalDateTime.now(ZoneId.of("Asia/Shanghai")).withNano(0);
         payment.setStatus("PAID"); payment.setUpdateBy(UserContext.getUserName()); payment.setUpdateTime(paidTime);
         if (payments.updateById(payment) != 1) throw new IllegalStateException("付款状态已变化，请核对原付款单");
@@ -85,11 +95,64 @@ public class OaHrPaymentService {
 
     private AdvanceSource source(Long advanceId) {
         if (advanceId == null || advanceId <= 0) throw new IllegalArgumentException("借款来源编号无效");
-        Long employeeId = sources.advanceEmployee(tenant(), advanceId);
-        if (employeeId == null || sources.lockEmployee(tenant(), employeeId) == null) throw new IllegalArgumentException("借款员工不存在");
-        AdvanceSource source = sources.lockAdvance(tenant(), advanceId);
-        if (source == null || !employeeId.equals(source.employeeId())) throw new IllegalArgumentException("借款员工归属已变化");
-        return source;
+        Long tenantId = tenant();
+        R<Long> empIdRes = hrQueryClient.advanceEmployee(advanceId, tenantId);
+        Long employeeId = empIdRes != null && empIdRes.isSuccess() ? empIdRes.getData() : null;
+        if (employeeId == null) throw new IllegalArgumentException("借款员工不存在");
+        R<OaRemoteModels.EmployeeRefVO> empRes = hrQueryClient.employeeRecord(employeeId, tenantId);
+        if (empRes == null || !empRes.isSuccess() || empRes.getData() == null) {
+            throw new IllegalArgumentException("借款员工不存在");
+        }
+        R<OaRemoteModels.AdvancePaymentSourceVO> rawRes = hrQueryClient.advancePaymentSource(advanceId, tenantId);
+        OaRemoteModels.AdvancePaymentSourceVO raw = rawRes != null && rawRes.isSuccess() ? rawRes.getData() : null;
+        if (raw == null || !employeeId.equals(raw.getEmployeeId()) || raw.getUserId() == null || raw.getDeptId() == null) {
+            throw new IllegalArgumentException("借款员工归属已变化");
+        }
+        List<OaRemoteModels.UserOptionVO> users = remoteReferenceService.listUsersByIds(tenantId, List.of(raw.getUserId()), true);
+        List<OaRemoteModels.DeptDetailVO> depts = remoteReferenceService.listDepts(tenantId, false, raw.getDeptId(), null);
+        if (users.isEmpty() || depts.isEmpty()) {
+            throw new IllegalArgumentException("借款员工归属已变化");
+        }
+        OaRemoteModels.UserOptionVO user = users.get(0);
+        OaRemoteModels.DeptDetailVO dept = depts.get(0);
+        return new AdvanceSource(
+                raw.getAdvanceId(),
+                raw.getEmployeeId(),
+                raw.getUserId(),
+                user.getUserName(),
+                raw.getEmployeeName(),
+                raw.getDeptId(),
+                dept.getDeptName(),
+                raw.getAdvanceNo(),
+                raw.getAmount(),
+                raw.getPurpose(),
+                raw.getStatus(),
+                raw.getApprovalStatus(),
+                raw.getInstanceId(),
+                raw.getPaymentRequestId()
+        );
+    }
+
+    private boolean isApproved(Long tenantId, Long advanceId, String instanceId) {
+        if (!StringUtils.hasText(instanceId)) {
+            return false;
+        }
+        OaRemoteModels.WfInstanceCheckReq req = new OaRemoteModels.WfInstanceCheckReq();
+        req.setTenantId(tenantId);
+        req.setInstanceId(instanceId);
+        req.setBusinessType("HR_ADVANCE");
+        req.setBusinessId(String.valueOf(advanceId));
+        R<OaRemoteModels.WfInstanceVO> wfRes = workflowQueryClient.getInstance(req);
+        OaRemoteModels.WfInstanceVO instance = wfRes != null && wfRes.isSuccess() ? wfRes.getData() : null;
+        if (instance == null || !"PASSED".equals(instance.getStatus())) {
+            return false;
+        }
+        R<Boolean> effectRes = hrQueryClient.hasCallbackEffect(tenantId, "HR_ADVANCE", advanceId, instanceId, "ADVANCE_DECISION");
+        return effectRes != null && effectRes.isSuccess() && Boolean.TRUE.equals(effectRes.getData());
+    }
+
+    private boolean isPayableBy(Long tenantId, Long userId, Long deptId) {
+        return !remoteReferenceService.listUsersByRoles(tenantId, List.of("admin", "finance"), deptId, userId).isEmpty();
     }
 
     private void matches(BizPaymentRequest payment, AdvanceSource source) {
@@ -100,7 +163,10 @@ public class OaHrPaymentService {
     }
 
     private void requireFundable(AdvanceSource source) {
-        if (sources.fundable(tenant(), source.employeeId()) != 1) {
+        Long tenantId = tenant();
+        R<Boolean> hrFundable = hrQueryClient.isEmployeeFundable(source.employeeId(), tenantId);
+        boolean activeAccount = !remoteReferenceService.listUsersByIds(tenantId, List.of(source.userId()), false).isEmpty();
+        if (hrFundable == null || !hrFundable.isSuccess() || !Boolean.TRUE.equals(hrFundable.getData()) || !activeAccount) {
             throw new ServiceException("员工须仍在职、账号关联有效且未进入离职结算，才能实际放款", 409);
         }
     }

@@ -2,29 +2,8 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.oa.mapper.OaContractMapper">
 
-    <sql id="currencyLocked">
-        (EXISTS(SELECT 1 FROM crm_deal_team team WHERE team.tenant_id = oa_contract.tenant_id
-            AND ((team.biz_type = 'CONTRACT' AND team.biz_id = oa_contract.contract_id)
-                OR (team.biz_type = 'RECEIVABLE' AND team.biz_id IN
-                    (SELECT receivable.receivable_id FROM crm_receivable receivable
-                        WHERE receivable.tenant_id = oa_contract.tenant_id AND receivable.contract_id = oa_contract.contract_id))))
-        OR EXISTS(SELECT 1 FROM crm_deal_event event WHERE event.tenant_id = oa_contract.tenant_id
-            AND ((event.biz_type = 'CONTRACT' AND event.biz_id = oa_contract.contract_id)
-                OR (event.biz_type = 'RECEIVABLE' AND event.biz_id IN
-                    (SELECT receivable.receivable_id FROM crm_receivable receivable
-                        WHERE receivable.tenant_id = oa_contract.tenant_id AND receivable.contract_id = oa_contract.contract_id))))
-        OR EXISTS(SELECT 1 FROM outbox_event source WHERE source.tenant_id = oa_contract.tenant_id
-            AND source.aggregate_id = oa_contract.contract_id AND source.aggregate_type = 'cloudflow-service-oa'
-            AND source.event_type = 'CONTRACT_PERFORMANCE_CHANGED')
-        OR EXISTS(SELECT 1 FROM oa_invoice_writeoff writeoff WHERE writeoff.tenant_id = oa_contract.tenant_id
-            AND writeoff.business_type = 'CRM_RECEIVABLE' AND writeoff.business_id IN
-                (SELECT receivable.receivable_id FROM crm_receivable receivable
-                    WHERE receivable.tenant_id = oa_contract.tenant_id AND receivable.contract_id = oa_contract.contract_id)))
-    </sql>
-
     <select id="selectPageByDataScope" resultType="com.cloudflow.oa.domain.OaContract">
-        SELECT oa_contract.*,
-            <include refid="currencyLocked"/> AS currency_locked
+        SELECT oa_contract.*
         FROM oa_contract
         <where>
             <if test="query != null">
@@ -56,6 +35,29 @@
             AND deleted = '0'
         </where>
         ORDER BY create_time DESC
+    </select>
+
+    <select id="selectOutboxLockedContractIds" resultType="java.lang.Long">
+        SELECT DISTINCT aggregate_id
+        FROM outbox_event
+        WHERE tenant_id = #{tenantId}
+          AND aggregate_type = 'cloudflow-service-oa'
+          AND event_type = 'CONTRACT_PERFORMANCE_CHANGED'
+          AND aggregate_id IN
+          <foreach collection="contractIds" item="contractId" open="(" separator="," close=")">
+              #{contractId}
+          </foreach>
+    </select>
+
+    <select id="selectWriteoffBusinessIds" resultType="java.lang.Long">
+        SELECT DISTINCT business_id
+        FROM oa_invoice_writeoff
+        WHERE tenant_id = #{tenantId}
+          AND business_type = 'CRM_RECEIVABLE'
+          AND business_id IN
+          <foreach collection="businessIds" item="businessId" open="(" separator="," close=")">
+              #{businessId}
+          </foreach>
     </select>
 
     <select id="selectForUpdate" resultType="com.cloudflow.oa.domain.OaContract">

@@ -41,6 +41,7 @@ public class OaMeetingBookingService {
     private final OaMeetingReminderService reminders;
     private final OaMeetingCalendarService calendars;
     private final OaIdentityReferenceMapper identities;
+    private final OaRemoteReferenceService remoteReferenceService;
     private final OaWorkflowBridgeService approvals;
     private final OaMeetingWorkflowService meetingWorkflow;
     private final IOaTraceEventService trace;
@@ -260,7 +261,7 @@ public class OaMeetingBookingService {
 
     public void checkApprover(Long approverId, Long applicantId) {
         OaMeetingRules.require(approverId != null && !Objects.equals(approverId, applicantId), "MEETING_SELF_APPROVAL_FORBIDDEN", "会议室审批人不能是预约发起人，请管理员配置合法替代审批人");
-        OaMeetingRules.require(meetings.approverAllowed(OaRecordSupport.tenantId(), approverId) > 0, "MEETING_APPROVER_UNAVAILABLE", "会议室审批人未启用或没有流程办理权限");
+        OaMeetingRules.require(remoteReferenceService.meetingApproverAllowed(OaRecordSupport.tenantId(), approverId), "MEETING_APPROVER_UNAVAILABLE", "会议室审批人未启用或没有流程办理权限");
     }
 
     private void editable(SysScheduleEvent event) {

@@ -7,6 +7,7 @@ import org.springframework.beans.BeanUtils;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 日程/会议事件视图对象
@@ -29,6 +30,8 @@ public class ScheduleEventVO {
     private Long roomId;
     private Long creatorId;
     private String attendees;
+    private List<AttendeeItem> attendeeUsers;
+    private List<String> attendeeNames;
     private String joinUrl;
     private String meetingPlatform;
     private String reminders;
@@ -64,5 +67,19 @@ public class ScheduleEventVO {
         ScheduleEventVO vo = new ScheduleEventVO();
         BeanUtils.copyProperties(event, vo);
         return vo;
+    }
+
+    @Data
+    public static class AttendeeItem {
+        private Long userId;
+        private String name;
+
+        public AttendeeItem() {
+        }
+
+        public AttendeeItem(Long userId, String name) {
+            this.userId = userId;
+            this.name = name;
+        }
     }
 }

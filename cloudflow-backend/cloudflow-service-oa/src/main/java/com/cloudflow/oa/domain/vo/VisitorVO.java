@@ -57,6 +57,8 @@ public class VisitorVO {
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime updateTime;
 
+    private Boolean canViewPlaintext;
+
     public static VisitorVO from(Visitor entity) {
         if (entity == null) {
             return null;

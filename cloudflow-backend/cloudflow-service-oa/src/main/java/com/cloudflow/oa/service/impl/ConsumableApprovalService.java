@@ -1,6 +1,9 @@
 package com.cloudflow.oa.service.impl;
 
 import com.cloudflow.oa.service.OaWorkflowBridgeService;
+import com.cloudflow.oa.service.remote.OaAuthReferenceClient;
+import com.cloudflow.oa.service.remote.dto.OaRemoteModels;
+import com.cloudflow.common.core.domain.R;
 
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.redis.core.SysConfigHelper;
@@ -42,6 +45,8 @@ public class ConsumableApprovalService {
     private final OaConsumableRequestItemMapper items;
     private final OaConsumableLedgerMapper ledgers;
     private final OaIdentityReferenceMapper identities;
+    private final OaRemoteReferenceService remoteReferenceService;
+    private final OaAuthReferenceClient authReferenceClient;
     private final ConsumableLedgerService ledger;
     private final ConsumableTransactions transactions;
     private final ConsumableOperationSupport operations;
@@ -78,7 +83,7 @@ public class ConsumableApprovalService {
                     ConsumableOperationSupport.version(prepared.materialVersions().get(material.getConsumableId()), material.getVersion());
                     if (!"ACTIVE".equals(material.getStatus())) throw new IllegalArgumentException("停用耗材不能提交新领用");
                 }
-                if (!Objects.equals(policy.revision(), requests.ruleVersion(OaRecordSupport.tenantId(), RULE))) {
+                if (!Objects.equals(policy.revision(), loadRuleVersion(OaRecordSupport.tenantId(), RULE))) {
                     throw new IllegalArgumentException("RULE_CHANGED: 审批规则已变更，请重试");
                 }
                 checkApprover(policy.approverId(), request.getApplicantId());
@@ -183,7 +188,7 @@ public class ConsumableApprovalService {
         if ("QUANTITY".equals(metric) && (rule.getThresholdValue().stripTrailingZeros().scale() > 0
                 || rule.getThresholdValue().compareTo(BigDecimal.valueOf(Integer.MAX_VALUE)) > 0)) throw new IllegalArgumentException("RULE_INVALID: 数量阈值必须为0至2147483647的整数");
         if ("AMOUNT".equals(metric)) ConsumableCostCalculator.price(rule.getThresholdValue());
-        Map<String, Object> revision = OaRecordSupport.require(requests.ruleVersion(OaRecordSupport.tenantId(), RULE), "审批规则缺少已发布版本");
+        Map<String, Object> revision = OaRecordSupport.require(loadRuleVersion(OaRecordSupport.tenantId(), RULE), "审批规则缺少已发布版本");
         if (new BigDecimal(revision.get("thresholdValue").toString()).compareTo(rule.getThresholdValue()) != 0
                 || !Objects.equals(revision.get("effect"), rule.getEffect())
                 || !(Boolean.TRUE.equals(revision.get("enabled")) || "1".equals(String.valueOf(revision.get("enabled"))))) {
@@ -223,11 +228,29 @@ public class ConsumableApprovalService {
         return new Prepared(estimates, versions, total, actual, decision.effect(), decision.approval());
     }
 
+    private Map<String, Object> loadRuleVersion(Long tenantId, String ruleCode) {
+        R<OaRemoteModels.RuleVersionVO> res = authReferenceClient.getPublishedRuleVersion(tenantId, ruleCode);
+        OaRemoteModels.RuleVersionVO vo = res != null && res.isSuccess() ? res.getData() : null;
+        if (vo == null) {
+            return null;
+        }
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("revisionId", vo.getRevisionId());
+        map.put("versionNo", vo.getVersionNo());
+        map.put("thresholdValue", vo.getThresholdValue());
+        map.put("effect", vo.getEffect());
+        map.put("enabled", vo.getEnabled());
+        map.put("priority", vo.getPriority());
+        return map;
+    }
+
     private void checkApprover(Long approver, Long applicant) {
         if (Objects.equals(approver, applicant)) throw new IllegalArgumentException("SELF_APPROVAL_FORBIDDEN: 领用审批人不能是原申请人");
         OaIdentityReference account = OaRecordSupport.active(identities.user(approver, OaRecordSupport.tenantId()));
         OaRecordSupport.active(identities.department(account.getDeptId(), OaRecordSupport.tenantId()));
-        if (requests.approverAllowed(OaRecordSupport.tenantId(), approver) < 1) throw new IllegalArgumentException("领用审批人没有有效任务办理权限");
+        if (!remoteReferenceService.hasPermission(OaRecordSupport.tenantId(), approver, "workflow:task:complete", false, false)) {
+            throw new IllegalArgumentException("领用审批人没有有效任务办理权限");
+        }
     }
 
     private Map<String, Object> snapshot(OaConsumableRequest request, Policy policy, Prepared prepared) {

@@ -12,7 +12,6 @@
         ) att ON att.tenant_id = minutes.tenant_id AND att.minutes_id = minutes.id
         LEFT JOIN oa_schedule_event meeting ON meeting.tenant_id = minutes.tenant_id
             AND meeting.event_id = minutes.schedule_event_id AND meeting.deleted = 0
-        LEFT JOIN sys_user creator ON creator.tenant_id = meeting.tenant_id AND creator.user_id = meeting.creator_id
         WHERE minutes.tenant_id = #{tenantId} AND minutes.deleted = 0
         <if test="keyword != null and keyword != ''">AND minutes.meeting_title LIKE CONCAT('%', #{keyword}, '%')</if>
         <if test="status != null and status != ''">AND minutes.status = #{status}</if>
@@ -23,8 +22,8 @@
                 AND invitation.schedule_event_id = meeting.event_id AND invitation.user_id = #{userId} AND invitation.deleted = 0)
             <if test="managerAll">OR 1 = 1</if>
             <if test="managerUser != null">OR meeting.creator_id = #{managerUser}</if>
-            <if test="managerDepartments != null and !managerDepartments.isEmpty()">
-                OR creator.dept_id IN <foreach collection="managerDepartments" item="departmentId" open="(" close=")" separator=",">#{departmentId}</foreach>
+            <if test="managerCreatorIds != null and !managerCreatorIds.isEmpty()">
+                OR meeting.creator_id IN <foreach collection="managerCreatorIds" item="creatorId" open="(" close=")" separator=",">#{creatorId}</foreach>
             </if>
         ))) ORDER BY minutes.meeting_time DESC, minutes.id DESC
     </select>

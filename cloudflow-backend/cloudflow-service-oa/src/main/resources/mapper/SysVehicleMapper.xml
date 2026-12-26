@@ -14,8 +14,8 @@
             END AS runtime_status,
             cu.usage_id AS current_usage_id,
             cu.status AS current_usage_status,
-            COALESCE(u1.nick_name, u1.user_name) AS current_user_name,
-            COALESCE(u2.nick_name, u2.user_name) AS current_driver_name,
+            cu.applicant_id AS current_applicant_id,
+            cu.driver_id AS current_driver_id,
             cu.destination AS current_destination,
             COALESCE(cu.actual_end_time, cu.end_time) AS planned_return_time,
             nu.start_time AS next_booking_start_time,
@@ -51,8 +51,6 @@
             ) next_one ON next_one.vehicle_id = t.vehicle_id AND next_one.min_start_time = t.start_time
             WHERE t.deleted = '0' AND t.status IN ('APPROVING','APPROVED') AND t.start_time >= NOW()
         ) nu ON nu.vehicle_id = v.vehicle_id
-        LEFT JOIN sys_user u1 ON u1.user_id = cu.applicant_id AND u1.deleted = '0'
-        LEFT JOIN sys_user u2 ON u2.user_id = cu.driver_id AND u2.deleted = '0'
         LEFT JOIN (
             SELECT vehicle_id, SUM(amount) AS expense_amount_30d
             FROM oa_vehicle_expense

@@ -18,6 +18,7 @@ import java.util.Objects;
 @RequiredArgsConstructor
 public class MeetingRoomServiceImpl extends ServiceImpl<MeetingRoomMapper, MeetingRoom> implements IMeetingRoomService {
     private final OaMeetingMapper meetings;
+    private final OaRemoteReferenceService remoteReferenceService;
 
     @Override
     @Transactional
@@ -34,9 +35,9 @@ public class MeetingRoomServiceImpl extends ServiceImpl<MeetingRoomMapper, Meeti
         room.setNeedApprovalFlag(input.getNeedApprovalFlag() == null ? 0 : input.getNeedApprovalFlag()); room.setApproverId(input.getApproverId());
         room.setBufferMinutes(input.getBufferMinutes() == null ? 0 : input.getBufferMinutes());
         OaMeetingRules.room(room);
-        if (room.getHolidayCalendarId() != null) OaMeetingRules.require(meetings.calendarAllowed(OaRecordSupport.tenantId(), room.getHolidayCalendarId()) == 1,
+        if (room.getHolidayCalendarId() != null) OaMeetingRules.require(remoteReferenceService.calendarAllowed(OaRecordSupport.tenantId(), room.getHolidayCalendarId()),
                 "ROOM_CALENDAR_UNAVAILABLE", "须选择本租户启用的节假日日历");
-        if (Integer.valueOf(1).equals(room.getNeedApprovalFlag())) OaMeetingRules.require(meetings.approverAllowed(OaRecordSupport.tenantId(), room.getApproverId()) > 0,
+        if (Integer.valueOf(1).equals(room.getNeedApprovalFlag())) OaMeetingRules.require(remoteReferenceService.meetingApproverAllowed(OaRecordSupport.tenantId(), room.getApproverId()),
                 "MEETING_APPROVER_UNAVAILABLE", "审批人不存在、未启用或没有流程办理权限");
         OaRecordSupport.create(room, "roomId");
         OaRecordSupport.saved(baseMapper.insert(room));

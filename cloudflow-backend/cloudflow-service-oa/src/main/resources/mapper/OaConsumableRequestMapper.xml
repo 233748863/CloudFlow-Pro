@@ -34,23 +34,6 @@
             update_by = #{record.updateBy}, update_time = #{record.updateTime}, version = version + 1
         WHERE tenant_id = #{record.tenantId} AND request_id = #{record.requestId} AND deleted = 0 AND version = #{record.version}
     </update>
-    <select id="approverAllowed" resultType="int">
-        SELECT COUNT(*) FROM sys_user_role membership
-        JOIN sys_role role ON role.role_id = membership.role_id AND role.tenant_id = membership.tenant_id
-            AND role.status = '0' AND role.deleted = 0
-        JOIN sys_role_menu permission ON permission.role_id = role.role_id AND permission.tenant_id = role.tenant_id
-        JOIN sys_menu menu ON menu.menu_id = permission.menu_id AND menu.status = '0'
-        WHERE membership.tenant_id = #{tenantId} AND membership.user_id = #{userId}
-            AND menu.perms IN ('workflow:task:complete', '*:*:*')
-    </select>
-    <select id="ruleVersion" resultType="map">
-        SELECT revision.id AS revisionId, revision.version_no AS versionNo, revision.threshold_value AS thresholdValue,
-            revision.effect, revision.enabled, revision.priority
-        FROM sys_business_rule_version revision JOIN sys_business_rule rule
-            ON rule.id = revision.rule_id AND rule.tenant_id = revision.tenant_id AND rule.rule_code = revision.rule_code
-        WHERE revision.tenant_id = #{tenantId} AND revision.rule_code = #{code} AND revision.status = 'PUBLISHED'
-        ORDER BY revision.version_no DESC LIMIT 1
-    </select>
     <select id="operationTrace" resultType="com.cloudflow.oa.domain.OaTraceEvent">
         SELECT * FROM oa_trace_event WHERE tenant_id = #{tenantId} AND business_type = 'OA_CONSUMABLE_REQUEST'
             AND event_type = #{eventType} AND event_content = #{key}

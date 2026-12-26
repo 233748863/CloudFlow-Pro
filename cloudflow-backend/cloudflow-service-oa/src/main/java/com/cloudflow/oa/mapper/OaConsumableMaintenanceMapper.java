@@ -13,5 +13,4 @@ public interface OaConsumableMaintenanceMapper {
     List<OaRiskAlert> risks(@Param("tenantId") Long tenantId, @Param("id") Long id);
     int sourceDrift(@Param("tenantId") Long tenantId, @Param("id") Long id);
     OaTraceEvent recalculationTrace(@Param("tenantId") Long tenantId, @Param("id") Long id, @Param("key") String key);
-    int permissionCount(@Param("tenantId") Long tenantId, @Param("userId") Long userId, @Param("permission") String permission);
 }

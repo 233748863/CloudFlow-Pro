@@ -14,6 +14,7 @@ import com.cloudflow.oa.domain.dto.SyncUploadDTO;
 import com.cloudflow.oa.domain.vo.ScheduleEventVO;
 import com.cloudflow.oa.service.ISysScheduleService;
 import com.cloudflow.oa.service.ISyncService;
+import com.cloudflow.oa.service.impl.OaScheduleAttendeeEnricher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
@@ -32,13 +33,16 @@ public class ScheduleController {
 
     private final ISysScheduleService sysScheduleService;
     private final ISyncService syncService;
+    private final OaScheduleAttendeeEnricher scheduleAttendeeEnricher;
 
     @GetMapping("/schedule/my-events")
     @SaCheckPermission("oa:schedule:list")
     public R<List<ScheduleEventVO>> getMyEvents(@RequestParam(value = "start", required = false) String start,
             @RequestParam(value = "end", required = false) String end) {
         List<SysScheduleEvent> events = sysScheduleService.getMyEvents(UserContext.getUserId(), start, end);
-        return R.ok(events.stream().map(ScheduleEventVO::from).toList());
+        List<ScheduleEventVO> result = events.stream().map(ScheduleEventVO::from).toList();
+        scheduleAttendeeEnricher.enrich(result);
+        return R.ok(result);
     }
 
     @GetMapping("/schedule/today")
@@ -46,7 +50,9 @@ public class ScheduleController {
     public R<List<ScheduleEventVO>> getTodaySchedule() {
         String today = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE);
         List<SysScheduleEvent> events = sysScheduleService.getMyEvents(UserContext.getUserId(), today, today);
-        return R.ok(events.stream().map(ScheduleEventVO::from).toList());
+        List<ScheduleEventVO> result = events.stream().map(ScheduleEventVO::from).toList();
+        scheduleAttendeeEnricher.enrich(result);
+        return R.ok(result);
     }
 
     @SysLog("新增日程")

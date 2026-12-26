@@ -1,18 +1,21 @@
 package com.cloudflow.oa.service.impl;
 
 import com.cloudflow.common.core.context.UserContext;
+import com.cloudflow.common.core.domain.PortalFinanceAttachment;
 import com.cloudflow.common.core.domain.PortalFinancePublicationVO;
 import com.cloudflow.common.core.domain.PortalFinanceState;
-import com.cloudflow.common.core.domain.PortalFinanceAttachment;
 import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.core.exception.ServiceException;
 import com.cloudflow.common.core.utils.PortalFinanceRules;
 import com.cloudflow.common.security.service.PortalFinanceActor;
 import com.cloudflow.oa.domain.dto.FinancePublicationConfirmRequest;
 import com.cloudflow.oa.mapper.OaFinancePublicationMapper;
+import com.cloudflow.oa.service.remote.OaAuthReferenceClient;
 import com.cloudflow.oa.service.remote.RemoteFinanceFileService;
+import com.cloudflow.oa.service.remote.dto.OaRemoteModels;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -28,6 +31,8 @@ public class OaFinancePublicationService {
     private final OaFinancePublicationMapper records;
     private final OaFinancePublicationWriter writer;
     private final RemoteFinanceFileService files;
+    private final OaCrmSupportService crmSupport;
+    private final OaAuthReferenceClient authClient;
 
     @Transactional(readOnly = true)
     public PortalFinancePublicationVO preview(Long id) {
@@ -48,7 +53,7 @@ public class OaFinancePublicationService {
         PortalFinanceState before = require(id, true);
         if (change.publish()) {
             if (!"ACTIVE".equals(before.getCustomerStatus())) throw new ServiceException("客户已停用，无法确认公开", 409);
-            List<PortalFinanceAttachment> selected = records.availableFiles(UserContext.getTenantId(), id, UserContext.getUserName(), change.fileIds(), true);
+            List<PortalFinanceAttachment> selected = availableFiles(UserContext.getTenantId(), id, UserContext.getUserName(), change.fileIds());
             if (selected.size() != change.fileIds().size()) throw new ServiceException("只能选择本人在本单据下上传的有效票据", 400);
         }
         if (!PortalFinanceRules.unchanged(before, change)) {
@@ -108,15 +113,49 @@ public class OaFinancePublicationService {
     }
 
     private PortalFinancePublicationVO view(PortalFinanceState state) {
-        return PortalFinanceRules.preview(state, records.availableFiles(UserContext.getTenantId(), state.getId(),
-                UserContext.getUserName(), null, false));
+        return PortalFinanceRules.preview(state, availableFiles(UserContext.getTenantId(), state.getId(),
+                UserContext.getUserName(), null));
+    }
+
+    private List<PortalFinanceAttachment> availableFiles(Long tenantId, Long id, String uploader, List<Long> selected) {
+        if (selected != null && selected.isEmpty()) {
+            return List.of();
+        }
+        OaRemoteModels.FileBizQueryReq req = new OaRemoteModels.FileBizQueryReq();
+        req.setTenantId(tenantId);
+        req.setBizType("PORTAL_FINANCE_INVOICE");
+        req.setBizId(String.valueOf(id));
+        req.setCreateBy(uploader);
+        req.setFileIds(selected);
+        req.setRequirePrivate(true);
+        req.setRequireNoPortalOwner(true);
+        R<List<OaRemoteModels.FileDetailVO>> response = authClient.listFilesByBiz(req);
+        if (response == null || !response.isSuccess() || response.getData() == null) {
+            return List.of();
+        }
+        return response.getData().stream()
+                .sorted(Comparator.comparing(OaRemoteModels.FileDetailVO::getFileId))
+                .map(file -> {
+                    PortalFinanceAttachment attachment = new PortalFinanceAttachment();
+                    attachment.setFileId(file.getFileId());
+                    attachment.setFileName(file.getFileName());
+                    attachment.setFileSize(file.getFileSize());
+                    attachment.setExtension(file.getFileType());
+                    return attachment;
+                })
+                .toList();
     }
 
     private PortalFinanceState require(Long id, boolean locked) {
         actor.require();
         if (id == null || id <= 0) throw new ServiceException("单据不存在或无权访问", 404);
-        PortalFinanceState state = records.state(UserContext.getTenantId(), id, locked);
+        Long tenantId = UserContext.getTenantId();
+        PortalFinanceState state = records.state(tenantId, id, locked);
         if (state == null) throw new ServiceException("单据不存在或无权访问", 404);
+        OaRemoteModels.CustomerSummaryVO customer = crmSupport.getCustomerSummary(tenantId, state.getCustomerId());
+        if (customer == null) throw new ServiceException("单据不存在或无权访问", 404);
+        state.setCustomerName(customer.getCustomerName());
+        state.setCustomerStatus(customer.getStatus());
         return state;
     }
 }

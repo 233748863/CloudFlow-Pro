@@ -16,9 +16,11 @@ import com.cloudflow.oa.domain.dto.ContractStartDateDTO;
 import com.cloudflow.oa.domain.vo.OaContractPerformanceView;
 import com.cloudflow.oa.mapper.OaContractMapper;
 import com.cloudflow.oa.mapper.OaContractPerformanceMapper;
-import com.cloudflow.oa.mapper.OaContractTeamMapper;
 import com.cloudflow.oa.service.IOaTraceEventService;
+import com.cloudflow.oa.service.remote.OaCrmQueryClient;
+import com.cloudflow.oa.service.remote.OaWorkflowQueryClient;
 import com.cloudflow.oa.service.remote.RemoteContractTeamDirectory;
+import com.cloudflow.oa.service.remote.dto.OaRemoteModels;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
@@ -47,8 +49,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class OaContractPerformanceService {
     private static final Set<String> APPROVED = Set.of("APPROVED", "SEALING", "SEALED", "ACTIVE");
     private final OaContractMapper contracts;
-    private final OaContractTeamMapper teams;
     private final OaContractPerformanceMapper sources;
+    private final OaCrmQueryClient crmQueryClient;
+    private final OaWorkflowQueryClient workflowQueryClient;
+    private final OaCrmSupportService crmSupportService;
     private final RemoteContractTeamDirectory directory;
     private final OutboxPublisher publisher;
     private final ObjectMapper json;
@@ -113,7 +117,7 @@ public class OaContractPerformanceService {
         if (reversed) return false;
         boolean terminal = Set.of("CANCELLED", "TERMINATED").contains(safe(contract.getStatus()));
         if ("EXPIRED".equals(contract.getStatus())) return false;
-        LocalDateTime approvedTime = previous == null ? sources.approvedTime(contract) : previous.source().getApprovedTime();
+        LocalDateTime approvedTime = previous == null ? approvedTime(contract) : previous.source().getApprovedTime();
         if (!terminal && !"READY".equals(gate(contract, approvedTime))) return false;
         if (previous == null && terminal) return false;
         if (previous != null && !terminal && contract.getAmount().compareTo(previous.source().getAmount()) == 0) return false;
@@ -135,7 +139,7 @@ public class OaContractPerformanceService {
     }
 
     private ContractPerformanceSource initial(OaContract contract, LocalDateTime approvedTime) {
-        if (!sources.customerExists(contract.getCustomerId(), contract.getTenantId())) throw invalid("合同关联客户不存在或不属于本租户，不能确认销售业绩");
+        if (crmSupportService.getCustomerSummary(contract.getTenantId(), contract.getCustomerId()) == null) throw invalid("合同关联客户不存在或不属于本租户，不能确认销售业绩");
         ContractPerformanceSource source = new ContractPerformanceSource();
         source.setTenantId(contract.getTenantId()); source.setContractId(contract.getContractId());
         source.setRevision(1); source.setOperation("CONFIRM"); source.setCustomerId(contract.getCustomerId());
@@ -149,8 +153,14 @@ public class OaContractPerformanceService {
     }
 
     private void snapshot(OaContract contract, ContractPerformanceSource source) {
-        List<OaContractTeam> rows = teams.lockCurrent(contract.getContractId(), contract.getTenantId());
-        List<Integer> versions = teams.versions(contract.getContractId(), contract.getTenantId());
+        R<List<OaRemoteModels.DealTeamRowVO>> currentRes = crmQueryClient.listDealTeamRows(
+                contract.getTenantId(), "CONTRACT", contract.getContractId(), null, true);
+        List<OaContractTeam> rows = crmSupportService.toContractTeams(
+                currentRes != null && currentRes.isSuccess() ? currentRes.getData() : null);
+        R<List<Integer>> versionsRes = crmQueryClient.listDealTeamVersions(
+                contract.getTenantId(), "CONTRACT", contract.getContractId());
+        List<Integer> versions = versionsRes != null && versionsRes.isSuccess() && versionsRes.getData() != null
+                ? versionsRes.getData() : List.of();
         int version = versions.isEmpty() ? 0 : versions.get(0);
         if (rows.isEmpty() && version > 0 || !rows.isEmpty() && (version <= 0 || rows.stream().anyMatch(member ->
                 !Objects.equals(member.getTeamVersion(), version) || !Objects.equals(member.getTenantId(), contract.getTenantId())
@@ -194,14 +204,14 @@ public class OaContractPerformanceService {
 
     private OaContractPerformanceView view(OaContract contract) {
         Decoded latest = latest(contract);
-        LocalDateTime approvedTime = latest == null ? sources.approvedTime(contract) : latest.source().getApprovedTime();
+        LocalDateTime approvedTime = latest == null ? approvedTime(contract) : latest.source().getApprovedTime();
         String state = gate(contract, approvedTime);
         BigDecimal amount = null;
         LocalDateTime confirmedTime = null;
         if (latest != null) {
             assertImmutable(contract, latest.source());
             ContractPerformanceSource source = latest.source();
-            OaContractPerformanceMapper.Confirmation confirmation = sources.confirmation(contract.getContractId(), contract.getTenantId(), source.completionKey());
+            OaContractPerformanceMapper.Confirmation confirmation = confirmation(contract.getContractId(), contract.getTenantId(), source.completionKey());
             state = "PENDING_SYNC";
             if (confirmation != null) {
                 try {
@@ -283,6 +293,34 @@ public class OaContractPerformanceService {
             case "REVERSED" -> "合同业绩已按原冻结分配冲正，历史记录保留";
             default -> "条件已满足，等待后台确认；每60秒扫描一次";
         };
+    }
+
+    private LocalDateTime approvedTime(OaContract contract) {
+        if (contract == null || contract.getInstanceId() == null || contract.getInstanceId().isBlank()) {
+            return null;
+        }
+        OaRemoteModels.WfInstanceCheckReq req = new OaRemoteModels.WfInstanceCheckReq();
+        req.setTenantId(contract.getTenantId());
+        req.setInstanceId(contract.getInstanceId());
+        req.setBusinessKey("CONTRACT:" + contract.getContractId());
+        req.setProcessDefKey("biz_contract");
+        R<OaRemoteModels.WfInstanceVO> res = workflowQueryClient.getInstance(req);
+        OaRemoteModels.WfInstanceVO vo = res != null && res.isSuccess() ? res.getData() : null;
+        if (vo == null || !Set.of("PASSED", "AUTO_PASSED").contains(vo.getStatus())) {
+            return null;
+        }
+        return vo.getEndTime();
+    }
+
+    private OaContractPerformanceMapper.Confirmation confirmation(Long contractId, Long tenantId, String eventKey) {
+        R<OaRemoteModels.DealEventConfirmationVO> res =
+                crmQueryClient.getContractDealEventConfirmation(tenantId, contractId, eventKey);
+        OaRemoteModels.DealEventConfirmationVO vo = res != null && res.isSuccess() ? res.getData() : null;
+        if (vo == null) {
+            return null;
+        }
+        return new OaContractPerformanceMapper.Confirmation(
+                vo.getEventId(), vo.getAmount(), vo.getCurrency(), vo.getTeamVersion(), vo.getSourceSnapshot());
     }
 
     private static String safe(String value) { return value == null ? "" : value; }

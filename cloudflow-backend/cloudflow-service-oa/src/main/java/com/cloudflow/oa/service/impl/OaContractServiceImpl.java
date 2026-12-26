@@ -66,11 +66,23 @@ public class OaContractServiceImpl extends ServiceImpl<OaContractMapper, OaContr
     private final OaProjectAccountingService projectAccounting;
     private final OaContractTeamService contractTeams;
     private final OaContractPerformanceService performance;
+    private final OaCrmSupportService crmSupportService;
 
     @Override
     public PageResult<OaContract> queryPage(OaContract query, PageQuery pageQuery) {
         Page<OaContract> page = baseMapper.selectPageByDataScope(
                 pageQuery.build(), query, DataScopeUtils.listScope("dept_id", "owner_id"));
+        List<OaContract> records = page.getRecords();
+        if (records != null && !records.isEmpty()) {
+            List<Long> contractIds = records.stream()
+                    .map(OaContract::getContractId)
+                    .filter(Objects::nonNull)
+                    .toList();
+            java.util.Set<Long> lockedIds = crmSupportService.lockedCurrencyContractIds(resolveTenantId(), contractIds);
+            for (OaContract record : records) {
+                record.setCurrencyLocked(record.getContractId() != null && lockedIds.contains(record.getContractId()));
+            }
+        }
         return PageResult.build(page);
     }
 

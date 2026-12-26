@@ -42,11 +42,14 @@ public class KnowledgeServiceImpl extends ServiceImpl<KnowledgeDocumentMapper, K
 
     private final KnowledgeReadMapper readMapper;
     private final OaWorkflowBridgeService oaWorkflowBridgeService;
+    private final OaRemoteReferenceService remoteReferenceService;
 
     public KnowledgeServiceImpl(KnowledgeReadMapper readMapper,
-                                OaWorkflowBridgeService oaWorkflowBridgeService) {
+                                OaWorkflowBridgeService oaWorkflowBridgeService,
+                                OaRemoteReferenceService remoteReferenceService) {
         this.readMapper = readMapper;
         this.oaWorkflowBridgeService = oaWorkflowBridgeService;
+        this.remoteReferenceService = remoteReferenceService;
     }
 
     @Override
@@ -460,10 +463,11 @@ public class KnowledgeServiceImpl extends ServiceImpl<KnowledgeDocumentMapper, K
         if (!"ALL".equals(document.getScopeType()) && scopeValues.isEmpty()) {
             return Collections.emptyList();
         }
-        return normalizeUserRows(baseMapper.selectExpectedReaders(
+        return normalizeUserRows(remoteReferenceService.selectExpectedReaders(
                 document.getTenantId(),
                 document.getScopeType(),
-                scopeValues
+                scopeValues,
+                false
         ));
     }
 

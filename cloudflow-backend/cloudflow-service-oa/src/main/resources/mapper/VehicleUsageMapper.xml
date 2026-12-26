@@ -10,9 +10,6 @@
         u.return_remark, u.attachment_url, u.status, u.process_instance_id,
         u.deleted, u.version, u.create_by, u.create_time, u.update_by, u.update_time,
         v.license_plate AS vehicle_plate,
-        app.dept_id AS dept_id,
-        COALESCE(app.nick_name, app.user_name) AS applicant_name,
-        COALESCE(drv.nick_name, drv.user_name) AS driver_name,
         COALESCE(expense_summary.total_expense_amount, 0) AS total_expense_amount,
         CASE
             WHEN u.start_mileage IS NOT NULL AND u.end_mileage IS NOT NULL THEN u.end_mileage - u.start_mileage
@@ -23,8 +20,6 @@
     <sql id="usageFromClause">
         FROM oa_vehicle_usage u
         LEFT JOIN oa_vehicle v ON v.vehicle_id = u.vehicle_id
-        LEFT JOIN sys_user app ON app.user_id = u.applicant_id AND app.deleted = '0'
-        LEFT JOIN sys_user drv ON drv.user_id = u.driver_id AND drv.deleted = '0'
         LEFT JOIN (
             SELECT usage_id, SUM(amount) AS total_expense_amount
             FROM oa_vehicle_expense
@@ -47,12 +42,12 @@
                 <if test="query.status != null and query.status != ''">
                     AND u.status = #{query.status}
                 </if>
-                <if test="query.visibleDeptIds != null">
+                <if test="query.visibleApplicantIds != null">
                     <choose>
-                        <when test="query.visibleDeptIds.size() > 0">
-                            AND app.dept_id IN
-                            <foreach collection="query.visibleDeptIds" item="deptId" open="(" separator="," close=")">
-                                #{deptId}
+                        <when test="query.visibleApplicantIds.size() > 0">
+                            AND u.applicant_id IN
+                            <foreach collection="query.visibleApplicantIds" item="applicantId" open="(" separator="," close=")">
+                                #{applicantId}
                             </foreach>
                         </when>
                         <otherwise>
@@ -119,8 +114,8 @@
                 WHEN u.status IN ('APPROVING', 'APPROVED') THEN '2'
                 ELSE u.status
             END AS runtime_status,
-            COALESCE(app.nick_name, app.user_name) AS applicant_name,
-            COALESCE(drv.nick_name, drv.user_name) AS driver_name,
+            u.applicant_id,
+            u.driver_id,
             u.destination,
             u.start_time,
             u.end_time,
@@ -128,8 +123,6 @@
             u.actual_end_time
         FROM oa_vehicle_usage u
         LEFT JOIN oa_vehicle v ON v.vehicle_id = u.vehicle_id
-        LEFT JOIN sys_user app ON app.user_id = u.applicant_id AND app.deleted = '0'
-        LEFT JOIN sys_user drv ON drv.user_id = u.driver_id AND drv.deleted = '0'
         WHERE u.deleted = '0'
           <if test="vehicleId != null">
             AND u.vehicle_id = #{vehicleId}

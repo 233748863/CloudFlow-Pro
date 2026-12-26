@@ -12,6 +12,9 @@ import com.cloudflow.oa.domain.dto.ConsumableReplenishmentSuggestionDTO;
 import com.cloudflow.oa.mapper.SysConsumableMapper;
 import com.cloudflow.oa.mapper.SysSupplierMapper;
 import com.cloudflow.oa.service.IConsumableService;
+import com.cloudflow.oa.service.remote.OaAuthReferenceClient;
+import com.cloudflow.oa.service.remote.dto.OaRemoteModels;
+import com.cloudflow.common.core.domain.R;
 import java.util.Collection;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -25,6 +28,7 @@ public class ConsumableServiceImpl extends ServiceImpl<SysConsumableMapper, SysC
     private final SysSupplierMapper suppliers;
     private final ConsumableLedgerService ledger;
     private final ConsumableTransactions transactions;
+    private final OaAuthReferenceClient authReferenceClient;
 
     @Override
     public IPage<SysConsumable> queryPage(ConsumableQuery query, int pageNum, int pageSize) {
@@ -109,7 +113,7 @@ public class ConsumableServiceImpl extends ServiceImpl<SysConsumableMapper, SysC
         material.setMaxStock(command.getMaxStock() == null ? null : nonnegative(command.getMaxStock(), 0));
         material.setWarnEnabled(command.getWarnEnabled() == null ? 1 : OaRecordSupport.flag(command.getWarnEnabled()));
         material.setStatus(OaRecordSupport.code(command.getStatus(), material.getStatus(), Set.of("ACTIVE", "INACTIVE")));
-        if (command.getCategoryId() != null && baseMapper.categoryExists(OaRecordSupport.tenantId(), command.getCategoryId()) != 1) {
+        if (command.getCategoryId() != null && !categoryExists(OaRecordSupport.tenantId(), command.getCategoryId())) {
             throw new IllegalArgumentException("耗材分类不存在或已停用");
         }
         material.setCategoryId(command.getCategoryId());
@@ -118,6 +122,15 @@ public class ConsumableServiceImpl extends ServiceImpl<SysConsumableMapper, SysC
             if (!"ACTIVE".equals(supplier.getStatus())) throw new IllegalArgumentException("默认供应商已停用");
         }
         material.setDefaultSupplierId(command.getDefaultSupplierId());
+    }
+
+    private boolean categoryExists(Long tenantId, Long categoryId) {
+        R<List<OaRemoteModels.DictDataVO>> res =
+                authReferenceClient.listDictData(tenantId, "oa_consumable_category", false);
+        if (res == null || !res.isSuccess() || res.getData() == null) {
+            return false;
+        }
+        return res.getData().stream().anyMatch(item -> Objects.equals(item.getDictCode(), categoryId));
     }
 
     private int nonnegative(Integer value, int fallback) {

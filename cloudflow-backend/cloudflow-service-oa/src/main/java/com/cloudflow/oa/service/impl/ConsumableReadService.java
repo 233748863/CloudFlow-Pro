@@ -14,6 +14,9 @@ import com.cloudflow.oa.domain.dto.ConsumableQuery;
 import com.cloudflow.oa.domain.vo.ConsumableResults;
 import com.cloudflow.oa.mapper.OaConsumableLedgerMapper;
 import com.cloudflow.oa.mapper.SysConsumableMapper;
+import com.cloudflow.oa.service.remote.OaAuthReferenceClient;
+import com.cloudflow.oa.service.remote.dto.OaRemoteModels;
+import com.cloudflow.common.core.domain.R;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
@@ -28,6 +31,7 @@ public class ConsumableReadService {
     private final OaConsumableLedgerMapper ledgers;
     private final SysConsumableMapper materials;
     private final DataScopeHandle dataScopeHandle;
+    private final OaAuthReferenceClient authReferenceClient;
 
     public ConsumableResults.MaterialView stock(Long id) { return materialView(ledgerService.material(id)); }
 
@@ -47,7 +51,20 @@ public class ConsumableReadService {
         return PageResult.build(materials.catalog(new Page<>(query.getPageNum(), query.getPageSize()), OaRecordSupport.tenantId(), query));
     }
 
-    public List<ConsumableResults.Category> categories() { return materials.categories(OaRecordSupport.tenantId()); }
+    public List<ConsumableResults.Category> categories() {
+        R<List<OaRemoteModels.DictDataVO>> res =
+                authReferenceClient.listDictData(OaRecordSupport.tenantId(), "oa_consumable_category", false);
+        if (res == null || !res.isSuccess() || res.getData() == null) {
+            return List.of();
+        }
+        return res.getData().stream().map(item -> {
+            ConsumableResults.Category category = new ConsumableResults.Category();
+            category.setCategoryId(item.getDictCode() == null ? null : String.valueOf(item.getDictCode()));
+            category.setLabel(item.getDictLabel());
+            category.setValue(item.getDictValue());
+            return category;
+        }).toList();
+    }
 
     public PageResult<ConsumableResults.LedgerView> ledgerPage(ConsumableQuery query) {
         ConsumableOperationSupport.query(query, false);

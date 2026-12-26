@@ -56,45 +56,4 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         </if>
         ORDER BY is_top DESC, create_time DESC
     </select>
-
-    <select id="selectExpectedReaders" resultType="java.util.HashMap">
-        SELECT DISTINCT
-               u.user_id AS userId,
-               u.user_name AS userName,
-               COALESCE(NULLIF(u.nick_name, ''), u.user_name) AS nickName,
-               d.dept_name AS deptName
-        FROM sys_user u
-        <if test="scopeType == 'ROLE'">
-            INNER JOIN sys_user_role ur
-                ON u.user_id = ur.user_id
-            INNER JOIN sys_role r
-                ON ur.role_id = r.role_id
-        </if>
-        LEFT JOIN sys_dept d
-            ON u.dept_id = d.dept_id
-        WHERE u.deleted = '0'
-          AND u.status = '0'
-          <if test="tenantId != null">
-              AND u.tenant_id = #{tenantId}
-          </if>
-          <if test="scopeType == 'DEPT'">
-              AND u.dept_id IN
-              <foreach item="scopeValue" collection="scopeValues" open="(" separator="," close=")">
-                  #{scopeValue}
-              </foreach>
-          </if>
-          <if test="scopeType == 'ROLE'">
-              AND r.deleted = '0'
-              AND r.status = '0'
-              <if test="tenantId != null">
-                  AND ur.tenant_id = #{tenantId}
-                  AND r.tenant_id = #{tenantId}
-              </if>
-              AND r.role_key IN
-              <foreach item="scopeValue" collection="scopeValues" open="(" separator="," close=")">
-                  #{scopeValue}
-              </foreach>
-          </if>
-        ORDER BY u.user_id ASC
-    </select>
 </mapper>

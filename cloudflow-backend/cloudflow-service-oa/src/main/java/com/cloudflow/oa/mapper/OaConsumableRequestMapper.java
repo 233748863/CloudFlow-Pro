@@ -8,7 +8,6 @@ import com.cloudflow.oa.domain.OaTraceEvent;
 import com.cloudflow.oa.domain.dto.ConsumableQuery;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
-import java.util.Map;
 
 @Mapper
 public interface OaConsumableRequestMapper extends BaseMapper<OaConsumableRequest> {
@@ -20,8 +19,6 @@ public interface OaConsumableRequestMapper extends BaseMapper<OaConsumableReques
             @Param("query") ConsumableQuery query, @Param("applicantId") Long applicantId,
             @Param("dispatch") boolean dispatch, @Param("dataScope") DataScope dataScope);
     int saveState(@Param("record") OaConsumableRequest record);
-    int approverAllowed(@Param("tenantId") Long tenantId, @Param("userId") Long userId);
-    Map<String, Object> ruleVersion(@Param("tenantId") Long tenantId, @Param("code") String code);
     OaTraceEvent operationTrace(@Param("tenantId") Long tenantId, @Param("businessId") Long businessId,
             @Param("eventType") String eventType, @Param("key") String key);
 }

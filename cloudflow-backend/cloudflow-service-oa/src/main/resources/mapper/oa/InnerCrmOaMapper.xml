@@ -144,32 +144,6 @@
         LIMIT 1
     </select>
 
-    <select id="selectPendingAmountByReceivable" resultType="java.math.BigDecimal">
-        SELECT COALESCE(SUM(w.writeoff_amount), 0)
-        FROM oa_invoice_writeoff w
-        JOIN oa_invoice i
-            ON i.invoice_id = w.invoice_id
-           AND i.tenant_id = w.tenant_id
-           AND i.deleted = 0
-        LEFT JOIN crm_deal_event e
-            ON e.tenant_id = w.tenant_id
-           AND e.event_key = CONCAT('OA_INVOICE_RECEIPT:', w.invoice_id, ':', w.writeoff_id)
-        WHERE i.receivable_id = #{receivableId}
-          AND w.tenant_id = #{tenantId}
-          AND w.business_type = 'CRM_RECEIVABLE'
-          AND w.business_id = #{receivableId}
-          AND e.event_id IS NULL
-          AND EXISTS (
-              SELECT 1
-              FROM outbox_event source
-              WHERE source.tenant_id = w.tenant_id
-                AND source.aggregate_type = 'cloudflow-service-oa'
-                AND source.aggregate_id = w.invoice_id
-                AND source.event_type = 'INVOICE_RECEIVABLE_CHANGED'
-                AND JSON_UNQUOTE(JSON_EXTRACT(JSON_UNQUOTE(JSON_EXTRACT(source.payload_json, '$.payload')), '$.writeoffId')) = w.writeoff_id
-          )
-    </select>
-
     <select id="selectProjectsByCustomer" resultType="com.cloudflow.oa.domain.vo.inner.InnerCrmProjectVO">
         SELECT p.project_id AS projectId,
                p.project_no AS projectNo,

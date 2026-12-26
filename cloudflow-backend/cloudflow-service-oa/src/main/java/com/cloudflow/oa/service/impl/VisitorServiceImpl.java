@@ -7,6 +7,8 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.exception.ServiceException;
+import com.cloudflow.common.sensitive.enums.SensitiveType;
+import com.cloudflow.common.sensitive.utils.SensitiveUtils;
 import com.cloudflow.common.workflow.callback.config.WorkflowCallbackConstants;
 import com.cloudflow.oa.config.properties.OaProperties;
 import com.cloudflow.oa.constant.OaBusinessTypes;
@@ -106,6 +108,10 @@ public class VisitorServiceImpl extends ServiceImpl<VisitorMapper, Visitor>
             throw new IllegalArgumentException("仅草稿或待确认预约允许修改");
         }
         DirectoryEmployeeVO host = requireActiveHost(visitor.getHostId());
+        visitor.setVisitorPhone(SensitiveUtils.preserveIfMasked(
+                visitor.getVisitorPhone(), existing.getVisitorPhone(), SensitiveType.PHONE));
+        visitor.setIdCard(SensitiveUtils.preserveIfMasked(
+                visitor.getIdCard(), existing.getIdCard(), SensitiveType.ID_CARD));
         visitor.setTenantId(existing.getTenantId());
         visitor.setHostName(resolveHostName(host));
         visitor.setHostDept(host.getDeptName());

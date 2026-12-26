@@ -10,9 +10,13 @@ import org.apache.ibatis.annotations.Param;
 
 @Mapper
 public interface PortalContractMapper {
-    boolean activeIdentity(@Param("identity") PortalIdentity identity);
-    Page<PortalContractVO> opened(Page<PortalContractVO> page, @Param("identity") PortalIdentity identity,
+    List<ContractApprovalRef> approvalCandidates(@Param("identity") PortalIdentity identity,
             @Param("keyword") String keyword, @Param("now") LocalDateTime now);
+    ContractApprovalRef approvalCandidate(@Param("identity") PortalIdentity identity,
+            @Param("contractId") Long contractId, @Param("now") LocalDateTime now);
+    Page<PortalContractVO> opened(Page<PortalContractVO> page, @Param("identity") PortalIdentity identity,
+            @Param("keyword") String keyword, @Param("now") LocalDateTime now,
+            @Param("approvedIds") List<Long> approvedIds);
     PortalContractVO detail(@Param("identity") PortalIdentity identity, @Param("contractId") Long contractId,
             @Param("now") LocalDateTime now);
     List<PortalContractVO.Term> terms(@Param("identity") PortalIdentity identity, @Param("contractId") Long contractId,
@@ -21,4 +25,6 @@ public interface PortalContractMapper {
             @Param("now") LocalDateTime now);
     List<PortalContractVO.PaymentSchedule> payments(@Param("identity") PortalIdentity identity, @Param("contractId") Long contractId,
             @Param("now") LocalDateTime now);
+
+    record ContractApprovalRef(Long contractId, String instanceId) { }
 }

@@ -1,25 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.oa.mapper.PortalContractMapper">
-    <sql id="activeIdentity">
-        SELECT 1 FROM sys_portal_user portal_user
-        JOIN crm_contact contact ON contact.tenant_id = portal_user.tenant_id
-            AND contact.contact_id = portal_user.ref_biz_id AND contact.customer_id = portal_user.customer_id
-        JOIN crm_customer customer ON customer.tenant_id = contact.tenant_id AND customer.customer_id = contact.customer_id
-        JOIN sys_tenant tenant ON tenant.tenant_id = portal_user.tenant_id
-        WHERE portal_user.tenant_id = #{identity.tenantId} AND portal_user.portal_user_id = #{identity.portalUserId}
-            AND portal_user.customer_id = #{identity.customerId} AND portal_user.ref_biz_id = #{identity.contactId}
-            AND portal_user.user_type = 'CUSTOMER_CONTACT' AND portal_user.ref_biz_type = 'CRM_CONTACT'
-            AND portal_user.status = 'ACTIVE' AND portal_user.deleted = 0
-            AND portal_user.session_version = #{identity.sessionVersion}
-            AND contact.version = #{identity.contactVersion} AND contact.status = 'ACTIVE' AND contact.deleted = 0
-            AND customer.status = 'ACTIVE' AND customer.deleted = 0
-            AND tenant.status = '0' AND tenant.deleted = 0
-            AND (tenant.expire_time IS NULL OR tenant.expire_time &gt; CURRENT_TIMESTAMP)
-    </sql>
-    <select id="activeIdentity" resultType="boolean">
-        SELECT EXISTS(<include refid="activeIdentity" />)
-    </select>
     <sql id="openingConditions">
         contract.deleted = 0 AND contract.customer_id IS NOT NULL
         AND contract.status IN ('APPROVED', 'SEALING', 'SEALED', 'ACTIVE', 'EXPIRED', 'TERMINATED')
@@ -28,16 +9,11 @@
         AND contract.counterparty_sign_time IS NOT NULL AND contract.counterparty_sign_time &lt;= #{now}
         AND contract.counterparty_signee REGEXP '[^[:space:]]'
         AND contract.signed_file_url REGEXP '[^[:space:]]'
-        AND EXISTS(SELECT 1 FROM wf_process_instance approval
-            WHERE approval.tenant_id = contract.tenant_id AND approval.instance_id = contract.instance_id
-                AND approval.business_key = CONCAT('CONTRACT:', contract.contract_id)
-                AND approval.process_def_key = 'biz_contract' AND approval.status IN ('PASSED', 'AUTO_PASSED')
-                AND approval.deleted = 0 AND approval.end_time IS NOT NULL AND approval.end_time &lt;= #{now})
+        AND contract.instance_id IS NOT NULL AND contract.instance_id &lt;&gt; ''
     </sql>
     <sql id="portalScope">
         contract.tenant_id = #{identity.tenantId} AND contract.customer_id = #{identity.customerId}
         AND <include refid="openingConditions" />
-        AND EXISTS(<include refid="activeIdentity" />)
     </sql>
     <sql id="contractColumns">
         contract.contract_id, contract.contract_no, contract.contract_name, contract.counterparty_name,
@@ -61,9 +37,28 @@
         CAST(schedule.amount AS CHAR) AS amount, CAST(schedule.actual_amount AS CHAR) AS actual_amount, schedule.currency,
         CASE WHEN schedule.status IN ('PENDING', 'PAID', 'OVERDUE', 'CANCELLED') THEN schedule.status ELSE 'UNKNOWN' END AS status
     </sql>
+    <select id="approvalCandidates" resultType="com.cloudflow.oa.mapper.PortalContractMapper$ContractApprovalRef">
+        SELECT contract.contract_id, contract.instance_id FROM oa_contract contract
+        WHERE <include refid="portalScope" />
+        <if test="keyword != null and keyword != ''">
+            AND (contract.contract_no LIKE CONCAT('%', #{keyword}, '%') OR contract.contract_name LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        ORDER BY contract.contract_id DESC
+    </select>
+    <select id="approvalCandidate" resultType="com.cloudflow.oa.mapper.PortalContractMapper$ContractApprovalRef">
+        SELECT contract.contract_id, contract.instance_id FROM oa_contract contract
+        WHERE <include refid="portalScope" /> AND contract.contract_id = #{contractId}
+    </select>
     <select id="opened" resultType="com.cloudflow.common.core.domain.PortalContractVO">
         SELECT <include refid="contractColumns" /> FROM oa_contract contract
         WHERE <include refid="portalScope" />
+        <choose>
+            <when test="approvedIds != null and approvedIds.size() &gt; 0">
+                AND contract.contract_id IN
+                <foreach collection="approvedIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+            </when>
+            <otherwise>AND 1 = 0</otherwise>
+        </choose>
         <if test="keyword != null and keyword != ''">
             AND (contract.contract_no LIKE CONCAT('%', #{keyword}, '%') OR contract.contract_name LIKE CONCAT('%', #{keyword}, '%'))
         </if>

@@ -31,6 +31,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class OaMeetingWorkflowService {
     private final OaMeetingAccess access;
     private final OaMeetingMapper meetings;
+    private final OaRemoteReferenceService remoteReferenceService;
     private final OaWorkflowBridgeService approvals;
     private final OaMeetingReminderService reminders;
     private final OutboxPublisher publisher;
@@ -74,7 +75,7 @@ public class OaMeetingWorkflowService {
             Long approver = OaRecordSupport.require(result.getApproverId(), "终审须提供真实审批人");
             if (Objects.equals(approver, event.getCreatorId())
                     || !Objects.equals(submission.getVariables().get("approverIds"), List.of(approver.toString()))
-                    || meetings.approverAllowed(event.getTenantId(), approver) < 1) {
+                    || !remoteReferenceService.meetingApproverAllowed(event.getTenantId(), approver)) {
                 throw new IllegalStateException("MEETING_APPROVER_INVALID: 终审人与提交时冻结的合法审批人不一致");
             }
             if (!event.getEndTime().isAfter(LocalDateTime.now())) {

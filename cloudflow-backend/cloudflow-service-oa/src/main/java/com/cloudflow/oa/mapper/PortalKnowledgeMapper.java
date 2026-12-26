@@ -9,8 +9,6 @@ import org.apache.ibatis.annotations.Param;
 
 @Mapper
 public interface PortalKnowledgeMapper {
-    boolean activeIdentity(@Param("identity") PortalIdentity identity);
-
     Page<PortalKnowledgeVO> published(Page<PortalKnowledgeVO> page,
             @Param("identity") PortalIdentity identity, @Param("keyword") String keyword);
 

@@ -18,6 +18,10 @@ public class VehicleScheduleItemVO {
 
     private String runtimeStatus;
 
+    private Long applicantId;
+
+    private Long driverId;
+
     private String applicantName;
 
     private String driverName;

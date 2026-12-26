@@ -1,11 +1,11 @@
 package com.cloudflow.oa.service.impl;
 
 import com.cloudflow.common.core.context.UserContext;
+import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.core.exception.ServiceException;
 import com.cloudflow.common.core.utils.SecurityUtils;
 import com.cloudflow.oa.config.properties.OaProperties;
 import com.cloudflow.oa.domain.SysAnnouncement;
-import com.cloudflow.oa.domain.OaMessageRecord;
 import com.cloudflow.oa.domain.SysScheduleEvent;
 import com.cloudflow.oa.domain.dto.SyncDeviceRegisterDTO;
 import com.cloudflow.oa.domain.dto.SyncDownloadDTO;
@@ -14,14 +14,9 @@ import com.cloudflow.oa.domain.dto.SyncUploadDTO;
 import com.cloudflow.oa.service.IOaSyncDeviceService;
 import com.cloudflow.oa.service.ISyncService;
 import com.cloudflow.oa.service.ISysAnnouncementService;
-import com.cloudflow.oa.mapper.OaMessageRecordMapper;
 import com.cloudflow.oa.service.ISysScheduleService;
-import com.cloudflow.common.audit.annotation.Audit;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
+import com.cloudflow.oa.service.remote.OaAuthReferenceClient;
+import com.cloudflow.oa.service.remote.dto.OaRemoteModels;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -30,6 +25,10 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 离线同步服务实现
@@ -39,7 +38,7 @@ import java.util.Map;
 public class SyncServiceImpl implements ISyncService {
 
     @Autowired
-    private OaMessageRecordMapper messageRecordMapper;
+    private OaAuthReferenceClient authReferenceClient;
 
     @Autowired
     private ISysScheduleService sysScheduleService;
@@ -121,16 +120,11 @@ public class SyncServiceImpl implements ISyncService {
             case "notice_read":
                 Long noticeId = getLongValue(payload, "noticeId");
                 if (noticeId != null) {
-                    OaMessageRecord update = new OaMessageRecord();
-                    update.setReadFlag(1);
-                    update.setReadTime(LocalDateTime.now());
-                    update.setUpdateTime(LocalDateTime.now());
-                    messageRecordMapper.update(update, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<OaMessageRecord>()
-                            .eq(OaMessageRecord::getRecordId, noticeId)
-                            .eq(OaMessageRecord::getReceiverId, userId)
-                            .eq(OaMessageRecord::getTenantId, UserContext.getTenantId())
-                            .eq(OaMessageRecord::getChannelType, "INTERNAL")
-                            .eq(OaMessageRecord::getSendStatus, "SUCCESS"));
+                    OaRemoteModels.MarkMessageReadReq readReq = new OaRemoteModels.MarkMessageReadReq();
+                    readReq.setTenantId(UserContext.getTenantId());
+                    readReq.setReceiverId(userId);
+                    readReq.setRecordId(noticeId);
+                    authReferenceClient.markInternalMessageRead(readReq);
                     log.debug("消息已标记为已读，ID: {}", noticeId);
                 }
                 break;
@@ -200,13 +194,13 @@ public class SyncServiceImpl implements ISyncService {
             downloadDTO.setTasks(new ArrayList<>());
 
             List<SyncDownloadDTO.MessageData> messages = new ArrayList<>();
-            com.cloudflow.common.core.domain.PageQuery pageQuery = new com.cloudflow.common.core.domain.PageQuery();
-            pageQuery.setPageNum(1);
-            pageQuery.setPageSize(100);
+            R<List<OaRemoteModels.MessageRecordVO>> noticeRes =
+                    authReferenceClient.listInternalMessages(UserContext.getTenantId(), userId, false, 100);
+            List<OaRemoteModels.MessageRecordVO> noticeRows =
+                    noticeRes != null && noticeRes.isSuccess() && noticeRes.getData() != null
+                            ? noticeRes.getData() : List.of();
 
-            List<OaMessageRecord> noticeRows = messageRecordMapper.selectRecentForUser(UserContext.getTenantId(), userId, 100);
-
-            for (OaMessageRecord notice : noticeRows) {
+            for (OaRemoteModels.MessageRecordVO notice : noticeRows) {
                 if (notice.getCreateTime() != null && notice.getCreateTime().isAfter(lastSync)) {
                     SyncDownloadDTO.MessageData messageData = new SyncDownloadDTO.MessageData();
                     messageData.setNoticeId(notice.getRecordId());
@@ -297,13 +291,11 @@ public class SyncServiceImpl implements ISyncService {
                     Map<String, Object> localData = castObjectMap(conflict.getLocalData());
                     Long noticeId = getLongValue(localData, "noticeId");
                     if (noticeId != null) {
-                        OaMessageRecord update = new OaMessageRecord();
-                        update.setReadFlag(1);
-                        update.setReadTime(LocalDateTime.now());
-                        update.setUpdateTime(LocalDateTime.now());
-                        messageRecordMapper.update(update, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<OaMessageRecord>()
-                                .eq(OaMessageRecord::getRecordId, noticeId)
-                                .eq(OaMessageRecord::getReceiverId, userId));
+                        OaRemoteModels.MarkMessageReadReq readReq = new OaRemoteModels.MarkMessageReadReq();
+                        readReq.setTenantId(UserContext.getTenantId());
+                        readReq.setReceiverId(userId);
+                        readReq.setRecordId(noticeId);
+                        authReferenceClient.markInternalMessageRead(readReq);
                         log.info("使用本地状态标记消息已读，ID: {}", noticeId);
                     }
                 }

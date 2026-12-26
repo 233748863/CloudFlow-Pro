@@ -13,6 +13,7 @@ public class DirectoryEmployeeVO implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private Long userId;
+    private String employeeNo;
     private String nickName;
     private String userName;
     private String email;
@@ -24,4 +25,5 @@ public class DirectoryEmployeeVO implements Serializable {
     private Long deptId;
     private String deptName;
     private String postName;
+    private Boolean canViewPlaintext;
 }

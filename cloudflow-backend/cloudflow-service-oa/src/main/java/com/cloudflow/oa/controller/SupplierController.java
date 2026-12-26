@@ -3,12 +3,17 @@ package com.cloudflow.oa.controller;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.cloudflow.common.audit.domain.SysAuditLogEntity;
+import com.cloudflow.common.audit.mapper.SysAuditLogMapper;
+import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.common.core.domain.R;
+import com.cloudflow.common.core.exception.ErrorCodeConstants;
 import com.cloudflow.common.core.exception.ServiceException;
 import com.cloudflow.common.idempotent.annotation.RepeatSubmit;
 import com.cloudflow.common.log.annotation.SysLog;
+import com.cloudflow.common.sensitive.context.SensitiveContext;
 import com.cloudflow.oa.domain.SysSupplier;
 import com.cloudflow.oa.domain.dto.OaDecisionDTO;
 import com.cloudflow.oa.domain.dto.SupplierCategoryRequest;
@@ -21,12 +26,15 @@ import com.cloudflow.oa.domain.vo.SupplierDrawerVO;
 import com.cloudflow.oa.domain.vo.SupplierQualificationVO;
 import com.cloudflow.oa.domain.vo.SupplierScoreCriteriaVO;
 import com.cloudflow.oa.domain.vo.SupplierScorecardVO;
+import com.cloudflow.oa.domain.vo.SupplierSensitiveVO;
 import com.cloudflow.oa.domain.vo.SupplierVO;
 import com.cloudflow.oa.service.ISupplierService;
 import com.cloudflow.oa.service.impl.OaSupplierDecisionService;
 import com.cloudflow.oa.service.impl.OaSupplierGovernanceService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -37,20 +45,29 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 
 /**
  * 供应商台账与治理（分类/资质/评分/黑名单决策）统一控制器
  */
+@Slf4j
 @RestController
 @RequestMapping("/supplier")
 @RequiredArgsConstructor
 public class SupplierController {
 
+    private static final String PERM_SUPPLIER_UNMASK = "oa:supplier:sensitive";
+    private static final Set<String> UNMASK_ROLES = Set.of("admin", "super_admin", "oa_admin", "procurement_admin");
+
     private final ISupplierService supplierService;
     private final OaSupplierGovernanceService governanceService;
     private final OaSupplierDecisionService decisionService;
+    private final SysAuditLogMapper auditLogMapper;
 
     // ==================== 供应商台账 ====================
 
@@ -62,7 +79,15 @@ public class SupplierController {
         SysSupplier entity = query == null ? new SysSupplier() : query.toEntity();
         IPage<SysSupplier> page = supplierService.queryPage(entity, pageNum, pageSize);
         Page<SupplierVO> target = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
-        target.setRecords(page.getRecords().stream().map(SupplierVO::from).toList());
+        boolean allowPlaintext = canRevealSupplier();
+        List<SupplierVO> records = page.getRecords().stream().map(item -> {
+            SupplierVO vo = SupplierVO.from(item);
+            if (vo != null) {
+                vo.setCanViewPlaintext(allowPlaintext);
+            }
+            return vo;
+        }).toList();
+        target.setRecords(records);
         return R.ok(target);
     }
 
@@ -73,13 +98,85 @@ public class SupplierController {
         if (supplier == null || !Integer.valueOf(0).equals(supplier.getDeleted())) {
             throw new ServiceException("供应商不存在", 404);
         }
-        return R.ok(SupplierVO.from(supplier));
+        SupplierVO vo = SupplierVO.from(supplier);
+        if (vo != null) {
+            vo.setCanViewPlaintext(canRevealSupplier());
+        }
+        return R.ok(vo);
     }
 
     @GetMapping("/{id}/drawer")
     @SaCheckPermission("oa:supplier:list")
     public R<SupplierDrawerVO> getDrawer(@PathVariable("id") Long id) {
-        return R.ok(supplierService.getSupplierDrawer(id));
+        SupplierDrawerVO drawer = supplierService.getSupplierDrawer(id);
+        if (drawer != null && drawer.getSupplier() != null) {
+            drawer.getSupplier().setCanViewPlaintext(canRevealSupplier());
+        }
+        return R.ok(drawer);
+    }
+
+    @GetMapping("/{id}/sensitive")
+    @SaCheckPermission("oa:supplier:list")
+    public R<SupplierSensitiveVO> getSensitive(@PathVariable("id") Long id) {
+        SysSupplier supplier = supplierService.getById(id);
+        Long tenantId = UserContext.getTenantId();
+        if (supplier == null || !Integer.valueOf(0).equals(supplier.getDeleted())
+                || (tenantId != null && supplier.getTenantId() != null && !Objects.equals(tenantId, supplier.getTenantId()))) {
+            throw new ServiceException("供应商不存在", ErrorCodeConstants.NOT_FOUND);
+        }
+        if (!canRevealSupplier()) {
+            writeAudit("查看供应商联系方式明文(拒绝)", "OA_SUPPLIER:" + id, "原因=角色或权限不足");
+            throw new ServiceException("无权查看供应商敏感联系方式明文", ErrorCodeConstants.FORBIDDEN);
+        }
+        writeAudit("查看供应商联系方式明文", "OA_SUPPLIER:" + id, "字段=contactPhone,contactEmail,bankAccount,address");
+        SensitiveContext.allowPlaintextForCurrentRequest();
+        SupplierSensitiveVO vo = new SupplierSensitiveVO();
+        vo.setSupplierId(supplier.getSupplierId());
+        vo.setContactPhone(supplier.getContactPhone());
+        vo.setContactEmail(supplier.getContactEmail());
+        vo.setBankAccount(supplier.getBankAccount());
+        vo.setAddress(supplier.getAddress());
+        return R.ok(vo);
+    }
+
+    private boolean canRevealSupplier() {
+        Set<String> permissions = UserContext.getPermissions();
+        if (permissions != null
+                && (permissions.contains("*:*:*")
+                    || permissions.contains("*:*")
+                    || permissions.contains("*")
+                    || permissions.contains(PERM_SUPPLIER_UNMASK)
+                    || permissions.contains("oa:supplier:edit")
+                    || permissions.contains("oa:supplier:govern"))) {
+            return true;
+        }
+        Set<String> roles = UserContext.getRoles();
+        if (roles != null) {
+            for (String role : roles) {
+                if (StringUtils.hasText(role) && UNMASK_ROLES.contains(role.trim().toLowerCase(Locale.ROOT))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private void writeAudit(String action, String businessId, String detail) {
+        try {
+            SysAuditLogEntity entry = new SysAuditLogEntity();
+            entry.setTenantId(UserContext.getTenantId());
+            entry.setBizModule("oa");
+            entry.setAuditName(action);
+            entry.setAuditField(businessId);
+            entry.setAfterVal(detail);
+            entry.setHighRisk(1);
+            entry.setRiskLevel("HIGH");
+            entry.setCreateBy(StringUtils.hasText(UserContext.getUserName()) ? UserContext.getUserName() : "system");
+            entry.setCreateTime(LocalDateTime.now());
+            auditLogMapper.insert(entry);
+        } catch (Exception ex) {
+            log.warn("写入供应商明文查看审计日志失败: target={}, error={}", businessId, ex.getMessage());
+        }
     }
 
     @SysLog("新增供应商")
