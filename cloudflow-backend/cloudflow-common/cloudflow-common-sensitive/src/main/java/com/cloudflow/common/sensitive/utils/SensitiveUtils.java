@@ -1,5 +1,7 @@
 package com.cloudflow.common.sensitive.utils;
 
+import com.cloudflow.common.sensitive.enums.SensitiveType;
+
 import java.lang.reflect.Array;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
@@ -98,6 +100,64 @@ public final class SensitiveUtils {
             || matchesAnyKeyword(fieldName, BANK_CARD_FIELD_KEYWORDS)
             || matchesAnyKeyword(fieldName, ADDRESS_FIELD_KEYWORDS)
             || matchesAnyKeyword(fieldName, extraSensitiveFields);
+    }
+
+    /**
+     * 判断字段名是否属于凭据/机密字段（此类字段对所有角色永久脱敏）。
+     */
+    public static boolean isSecretField(String fieldName, Collection<String> extraSensitiveFields) {
+        if (!hasText(fieldName)) {
+            return false;
+        }
+        return matchesAnyKeyword(fieldName, SECRET_FIELD_KEYWORDS)
+            || matchesAnyKeyword(fieldName, extraSensitiveFields);
+    }
+
+    /**
+     * 按脱敏类型统一执行脱敏，供序列化器与写路径防星号覆盖共用。
+     */
+    public static String maskByType(SensitiveType sensitiveType,
+                                    String fieldName,
+                                    String value,
+                                    Collection<String> extraSensitiveFields) {
+        if (value == null) {
+            return null;
+        }
+        SensitiveType effectiveType = sensitiveType == null ? SensitiveType.AUTO : sensitiveType;
+        return switch (effectiveType) {
+            case NONE -> value;
+            case SECRET -> maskSecret(value);
+            case SECRET_LAST_FOUR -> value.isBlank() ? value
+                : value.length() <= 4 ? "****" : "****" + value.substring(value.length() - 4);
+            case PHONE -> maskPhone(value);
+            case EMAIL -> maskEmail(value);
+            case ID_CARD -> maskIdCard(value);
+            case BANK_CARD -> maskBankCard(value);
+            case ADDRESS -> maskAddress(value);
+            case DEFAULT -> maskDefault(value);
+            case AUTO -> maskByFieldName(fieldName, value, extraSensitiveFields);
+        };
+    }
+
+    /**
+     * 更新写入保护：若提交值与库中原值的脱敏展示串完全一致，则保留原明文，防止表单回传星号覆盖原值。
+     */
+    public static String preserveIfMasked(String incoming, String persisted, SensitiveType type) {
+        return preserveIfMasked(incoming, persisted, type, null);
+    }
+
+    /**
+     * 更新写入保护（支持 AUTO 按字段名比对）：若提交值与库中原值的脱敏展示串完全一致，则保留原明文。
+     */
+    public static String preserveIfMasked(String incoming, String persisted, SensitiveType type, String fieldName) {
+        if (incoming == null || persisted == null) {
+            return incoming;
+        }
+        String maskedPersisted = maskByType(type, fieldName, persisted, Collections.emptyList());
+        if (incoming.equals(maskedPersisted)) {
+            return persisted;
+        }
+        return incoming;
     }
 
     /**

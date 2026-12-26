@@ -16379,3 +16379,44 @@ CROSS JOIN (
 ) m
 WHERE r.tenant_id = 100000 AND r.deleted = 0 AND r.status = '0';
 
+-- 补齐工作流与 HR ESS 缺失的 @SaCheckPermission 菜单权限码及管理员 IM 权限
+INSERT IGNORE INTO cloud_flow_db.sys_menu
+  (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark)
+VALUES
+  (2114, '待办任务列表', 302, 10, '', NULL, NULL, 0, 0, 'F', '1', '0', 'workflow:task:todo', '#', 'seed', NOW(), '', NULL, '补齐流程待办与工作台查询权限'),
+  (2115, '审批通过与加减签', 302, 11, '', NULL, NULL, 0, 0, 'F', '1', '0', 'workflow:task:approve', '#', 'seed', NOW(), '', NULL, '补齐沉浸式审批台通过与加减签权限'),
+  (2116, '任务转办与征询', 302, 12, '', NULL, NULL, 0, 0, 'F', '1', '0', 'workflow:task:delegate', '#', 'seed', NOW(), '', NULL, '补齐沉浸式审批台转办与委派征询权限'),
+  (2117, '流程定义编辑', 400, 10, '', NULL, NULL, 0, 0, 'F', '1', '0', 'workflow:definition:edit', '#', 'seed', NOW(), '', NULL, '补齐流程节点与表单配置编辑权限'),
+  (2118, 'ESS我的申诉列表', 1472, 10, '', NULL, NULL, 0, 0, 'F', '1', '0', 'hr:grievance:ess:list', '#', 'seed', NOW(), '', NULL, '补齐员工自助中心查看本人申诉权限'),
+  (2119, 'ESS提交本人申诉', 1472, 11, '', NULL, NULL, 0, 0, 'F', '1', '0', 'hr:grievance:ess:add', '#', 'seed', NOW(), '', NULL, '补齐员工自助中心提交本人申诉权限');
+
+INSERT IGNORE INTO cloud_flow_db.sys_role_menu (role_id, menu_id, tenant_id)
+SELECT DISTINCT rm.role_id, bridge.target_menu_id, rm.tenant_id
+FROM cloud_flow_db.sys_role_menu rm
+JOIN (
+  SELECT 302 AS src_menu_id, 2114 AS target_menu_id
+  UNION ALL SELECT 1001, 2114
+  UNION ALL SELECT 1002, 2114
+  UNION ALL SELECT 1002, 2115
+  UNION ALL SELECT 1002, 2116
+  UNION ALL SELECT 302, 2115
+  UNION ALL SELECT 302, 2116
+  UNION ALL SELECT 984, 2117
+  UNION ALL SELECT 400, 2117
+  UNION ALL SELECT 1472, 2118
+  UNION ALL SELECT 1473, 2119
+) bridge ON rm.menu_id = bridge.src_menu_id
+WHERE rm.tenant_id = 100000;
+
+INSERT IGNORE INTO cloud_flow_db.sys_role_menu (role_id, menu_id, tenant_id)
+SELECT r.role_id, m.menu_id, r.tenant_id
+FROM cloud_flow_db.sys_role r
+CROSS JOIN (
+  SELECT 1780 AS menu_id UNION ALL SELECT 1781 UNION ALL SELECT 1782
+  UNION ALL SELECT 1783 UNION ALL SELECT 1784 UNION ALL SELECT 1785
+  UNION ALL SELECT 1786 UNION ALL SELECT 1787 UNION ALL SELECT 1791
+  UNION ALL SELECT 2114 UNION ALL SELECT 2115 UNION ALL SELECT 2116
+  UNION ALL SELECT 2117 UNION ALL SELECT 2118 UNION ALL SELECT 2119
+) m
+WHERE r.role_key IN ('admin', 'administrator') AND r.deleted = 0 AND r.status = '0';
+

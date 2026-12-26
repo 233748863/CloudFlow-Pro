@@ -13,5 +13,12 @@ public enum SensitiveType {
     ID_CARD,
     BANK_CARD,
     ADDRESS,
-    DEFAULT
+    DEFAULT;
+
+    /**
+     * 凭据类敏感字段对所有角色永久脱敏，禁止在业务解敏上下文中输出明文。
+     */
+    public boolean isCredential() {
+        return this == SECRET || this == SECRET_LAST_FOUR;
+    }
 }

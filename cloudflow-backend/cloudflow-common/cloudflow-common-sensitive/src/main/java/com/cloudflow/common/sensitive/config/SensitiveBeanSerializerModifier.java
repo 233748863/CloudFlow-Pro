@@ -32,11 +32,12 @@ public class SensitiveBeanSerializerModifier extends BeanSerializerModifier {
                     candidate.assignSerializer(new SensitiveJsonSerializer(
                         sensitive.type(),
                         writer.getName(),
-                        Arrays.asList(sensitive.extraSensitiveFields())
+                        Arrays.asList(sensitive.extraSensitiveFields()),
+                        sensitive.allowPlaintext()
                     ));
                 }
             } else if (supportsAutoMask(writer.getType()) && SensitiveUtils.isSensitiveField(writer.getName())) {
-                candidate.assignSerializer(new SensitiveJsonSerializer(SensitiveType.AUTO, writer.getName(), List.of()));
+                candidate.assignSerializer(new SensitiveJsonSerializer(SensitiveType.AUTO, writer.getName(), List.of(), true));
             }
             result.add(candidate);
         }

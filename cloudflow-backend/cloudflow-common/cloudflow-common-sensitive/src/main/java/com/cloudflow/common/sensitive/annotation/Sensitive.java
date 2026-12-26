@@ -19,4 +19,10 @@ public @interface Sensitive {
     SensitiveType type() default SensitiveType.AUTO;
 
     String[] extraSensitiveFields() default {};
+
+    /**
+     * 是否允许在显式授权并审计的业务解敏上下文中输出明文。
+     * 凭据类（SECRET / SECRET_LAST_FOUR）即使设置为 true 也会永久脱敏。
+     */
+    boolean allowPlaintext() default true;
 }

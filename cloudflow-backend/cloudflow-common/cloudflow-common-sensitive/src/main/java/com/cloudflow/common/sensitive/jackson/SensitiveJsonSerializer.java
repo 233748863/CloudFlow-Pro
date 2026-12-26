@@ -1,6 +1,7 @@
 package com.cloudflow.common.sensitive.jackson;
 
 import com.cloudflow.common.sensitive.annotation.Sensitive;
+import com.cloudflow.common.sensitive.context.SensitiveContext;
 import com.cloudflow.common.sensitive.enums.SensitiveType;
 import com.cloudflow.common.sensitive.utils.SensitiveUtils;
 import com.fasterxml.jackson.core.JsonGenerator;
@@ -18,22 +19,35 @@ import java.util.Collections;
 
 /**
  * 敏感字段序列化器。
+ * <p>
+ * 默认对所有角色统一脱敏；仅在以下两种场景输出明文：
+ * 1. 内部消息负载序列化（cloudflow.message.internal-payload = true）；
+ * 2. 经权限校验与审计留痕开启 {@link SensitiveContext} 且字段非凭据类、允许业务明文展示。
  */
 public class SensitiveJsonSerializer extends StdSerializer<Object> implements ContextualSerializer {
 
     private final SensitiveType sensitiveType;
     private final String fieldName;
     private final Collection<String> extraSensitiveFields;
+    private final boolean allowPlaintext;
 
     public SensitiveJsonSerializer() {
-        this(SensitiveType.AUTO, null, Collections.emptyList());
+        this(SensitiveType.AUTO, null, Collections.emptyList(), true);
     }
 
     public SensitiveJsonSerializer(SensitiveType sensitiveType, String fieldName, Collection<String> extraSensitiveFields) {
+        this(sensitiveType, fieldName, extraSensitiveFields, true);
+    }
+
+    public SensitiveJsonSerializer(SensitiveType sensitiveType,
+                                   String fieldName,
+                                   Collection<String> extraSensitiveFields,
+                                   boolean allowPlaintext) {
         super(Object.class);
         this.sensitiveType = sensitiveType;
         this.fieldName = fieldName;
         this.extraSensitiveFields = extraSensitiveFields == null ? Collections.emptyList() : extraSensitiveFields;
+        this.allowPlaintext = allowPlaintext;
     }
 
     @Override
@@ -42,8 +56,16 @@ public class SensitiveJsonSerializer extends StdSerializer<Object> implements Co
             provider.defaultSerializeNull(gen);
             return;
         }
-        gen.writeString(Boolean.TRUE.equals(provider.getAttribute("cloudflow.message.internal-payload"))
-                ? String.valueOf(value) : maskValue(value));
+        String text = String.valueOf(value);
+        if (Boolean.TRUE.equals(provider.getAttribute("cloudflow.message.internal-payload"))) {
+            gen.writeString(text);
+            return;
+        }
+        if (canUnmaskInBusinessContext() && SensitiveContext.isPlaintextAllowed()) {
+            gen.writeString(text);
+            return;
+        }
+        gen.writeString(SensitiveUtils.maskByType(sensitiveType, fieldName, text, extraSensitiveFields));
     }
 
     @Override
@@ -58,22 +80,21 @@ public class SensitiveJsonSerializer extends StdSerializer<Object> implements Co
         if (sensitive == null) {
             return provider.findValueSerializer(property.getType(), property);
         }
-        return new SensitiveJsonSerializer(sensitive.type(), property.getName(), Arrays.asList(sensitive.extraSensitiveFields()));
+        return new SensitiveJsonSerializer(
+            sensitive.type(),
+            property.getName(),
+            Arrays.asList(sensitive.extraSensitiveFields()),
+            sensitive.allowPlaintext()
+        );
     }
 
-    private String maskValue(Object value) {
-        String text = String.valueOf(value);
-        return switch (sensitiveType) {
-            case NONE -> text;
-            case SECRET -> SensitiveUtils.maskSecret(text);
-            case SECRET_LAST_FOUR -> text.isBlank() ? text : text.length() <= 4 ? "****" : "****" + text.substring(text.length() - 4);
-            case PHONE -> SensitiveUtils.maskPhone(text);
-            case EMAIL -> SensitiveUtils.maskEmail(text);
-            case ID_CARD -> SensitiveUtils.maskIdCard(text);
-            case BANK_CARD -> SensitiveUtils.maskBankCard(text);
-            case ADDRESS -> SensitiveUtils.maskAddress(text);
-            case DEFAULT -> SensitiveUtils.maskDefault(text);
-            case AUTO -> SensitiveUtils.maskByFieldName(fieldName, text, extraSensitiveFields);
-        };
+    private boolean canUnmaskInBusinessContext() {
+        if (!allowPlaintext || sensitiveType == null || sensitiveType.isCredential()) {
+            return false;
+        }
+        if (sensitiveType == SensitiveType.AUTO && SensitiveUtils.isSecretField(fieldName, extraSensitiveFields)) {
+            return false;
+        }
+        return true;
     }
 }
