@@ -36,6 +36,7 @@ public class CrmCustomerViewServiceImpl implements CrmCustomerViewService {
 
     private final CrmCustomerViewMapper customerViewMapper;
     private final ICrmCustomerService crmCustomerService;
+    private final CrmSensitiveAccessService crmSensitiveAccessService;
     private final RemoteOaService remoteOaService;
 
     @Override
@@ -76,6 +77,8 @@ public class CrmCustomerViewServiceImpl implements CrmCustomerViewService {
         if (overview == null) {
             throw new ServiceException("客户不存在或无权访问", ErrorCodeConstants.NOT_FOUND);
         }
+        overview.setCanViewPlaintext(crmSensitiveAccessService.canRevealCustomer(overview.getOwnerId()));
+        overview.setCanViewContactPlaintext(crmSensitiveAccessService.canRevealContact(overview.getOwnerId()));
 
         List<CrmCustomerDrawerVO.ContactItem> contacts = customerViewMapper.selectContacts(tenantId, customerId);
         List<CrmCustomerDrawerVO.ActivityItem> activities = customerViewMapper.selectActivities(tenantId, customerId, 30);

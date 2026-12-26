@@ -53,6 +53,7 @@ public class CrmLeadVO {
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime scoreUpdatedTime;
     private Integer version;
+    private Boolean canViewPlaintext;
     private String createBy;
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime createTime;

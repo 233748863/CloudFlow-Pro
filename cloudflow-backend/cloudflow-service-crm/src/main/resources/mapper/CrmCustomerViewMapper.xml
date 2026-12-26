@@ -205,10 +205,12 @@
                c.territory_id AS territoryId,
                t.territory_name AS territoryName,
                c.phone AS phone,
+               c.email AS email,
                c.website AS website,
                c.province AS province,
                c.city AS city,
                c.address AS address,
+               c.credit_code AS creditCode,
                c.market_segment AS marketSegment,
                c.employee_scale AS employeeScale,
                c.annual_revenue AS annualRevenue,
@@ -240,7 +242,8 @@
                phone AS phone,
                email AS email,
                primary_flag AS primaryFlag,
-               status AS status
+               status AS status,
+               version AS version
         FROM crm_contact
         WHERE tenant_id = #{tenantId}
           AND customer_id = #{customerId}

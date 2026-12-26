@@ -22,12 +22,14 @@ import com.cloudflow.crm.domain.dto.CrmLeadScoreRuleDTO;
 import com.cloudflow.crm.domain.vo.CrmAssignmentRuleVO;
 import com.cloudflow.crm.domain.vo.CrmLeadConvertResultVO;
 import com.cloudflow.crm.domain.vo.CrmLeadScoreRuleVO;
+import com.cloudflow.crm.domain.vo.CrmLeadSensitiveVO;
 import com.cloudflow.crm.domain.vo.CrmLeadVO;
 import com.cloudflow.crm.service.ICrmAssignmentRuleService;
 import com.cloudflow.crm.service.ICrmLeadService;
 import com.cloudflow.crm.service.impl.CrmLeadQualificationService;
 import com.cloudflow.crm.service.impl.CrmLeadScoreService;
 import com.cloudflow.crm.service.impl.CrmReferenceService;
+import com.cloudflow.crm.service.impl.CrmSensitiveAccessService;
 import com.cloudflow.crm.support.CrmControllerConverter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
@@ -58,6 +60,7 @@ public class CrmLeadController {
     private final CrmLeadQualificationService qualificationService;
     private final CrmLeadScoreService leadScoreService;
     private final ICrmAssignmentRuleService crmAssignmentRuleService;
+    private final CrmSensitiveAccessService crmSensitiveAccessService;
     private final ObjectProvider<ImportEngine> importEngineProvider;
 
     @GetMapping("/lead/list")
@@ -65,16 +68,36 @@ public class CrmLeadController {
     public R<PageResult<CrmLeadVO>> list(CrmLeadQueryDTO query, PageQuery pageQuery) {
         return R.ok(CrmControllerConverter.mapPage(
                 crmLeadService.queryPage(query, pageQuery),
-                CrmControllerConverter::toLeadVO));
+                lead -> {
+                    CrmLeadVO vo = CrmControllerConverter.toLeadVO(lead);
+                    if (vo != null) {
+                        vo.setCanViewPlaintext(crmSensitiveAccessService.canRevealLead(vo.getOwnerId()));
+                    }
+                    return vo;
+                }));
     }
 
     @GetMapping("/lead/{id}")
     @SaCheckPermission("crm:lead:list")
     public R<CrmLeadVO> getInfo(@PathVariable("id") Long id) {
         CrmLead lead = references.lead(id);
-        return lead == null || !Integer.valueOf(0).equals(lead.getDeleted())
-                ? R.fail("线索不存在")
-                : R.ok(CrmControllerConverter.toLeadVO(lead));
+        if (lead == null || !Integer.valueOf(0).equals(lead.getDeleted())) {
+            return R.fail("线索不存在");
+        }
+        CrmLeadVO vo = CrmControllerConverter.toLeadVO(lead);
+        vo.setCanViewPlaintext(crmSensitiveAccessService.canRevealLead(vo.getOwnerId()));
+        return R.ok(vo);
+    }
+
+    @GetMapping("/lead/{id}/sensitive")
+    @SaCheckPermission("crm:lead:list")
+    public R<CrmLeadSensitiveVO> getSensitive(@PathVariable("id") Long id,
+                                              @RequestParam(value = "scene", defaultValue = "VIEW") String scene) {
+        try {
+            return R.ok(crmSensitiveAccessService.revealLeadSensitive(id, scene));
+        } catch (IllegalArgumentException e) {
+            return R.fail(400, e.getMessage());
+        }
     }
 
     @SysLog("新增CRM线索")

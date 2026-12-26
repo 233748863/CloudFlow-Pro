@@ -1,0 +1,278 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.crm.mapper.InnerOaCrmQueryMapper">
+
+    <select id="selectCustomerSummary" resultType="com.cloudflow.crm.domain.vo.InnerOaCrmQueryModels$CustomerSummaryVO">
+        SELECT customer_id AS customerId,
+               customer_name AS customerName,
+               status,
+               dept_id AS deptId,
+               owner_id AS ownerId
+        FROM crm_customer
+        WHERE tenant_id = #{tenantId}
+          AND customer_id = #{customerId}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="countActivePortalContact" resultType="int">
+        SELECT COUNT(*)
+        FROM crm_contact contact
+        JOIN crm_customer customer
+          ON customer.tenant_id = contact.tenant_id
+         AND customer.customer_id = contact.customer_id
+        WHERE contact.tenant_id = #{req.tenantId}
+          AND contact.contact_id = #{req.contactId}
+          AND contact.customer_id = #{req.customerId}
+          AND contact.version = #{req.contactVersion}
+          AND contact.status = 'ACTIVE'
+          AND contact.deleted = 0
+          AND customer.status = 'ACTIVE'
+          AND customer.deleted = 0
+    </select>
+
+    <select id="selectOpportunitySource" resultType="com.cloudflow.crm.domain.vo.InnerOaCrmQueryModels$OpportunitySourceVO">
+        SELECT opportunity.opportunity_id AS opportunityId,
+               opportunity.tenant_id AS tenantId,
+               opportunity.customer_id AS customerId,
+               opportunity.stage,
+               opportunity.status,
+               opportunity.version,
+               customer.dept_id AS scopeDeptId,
+               customer.owner_id AS scopeOwnerId
+        FROM crm_opportunity opportunity
+        JOIN crm_customer customer
+          ON customer.customer_id = opportunity.customer_id
+         AND customer.tenant_id = opportunity.tenant_id
+         AND customer.deleted = 0
+        WHERE opportunity.opportunity_id = #{opportunityId}
+          AND opportunity.tenant_id = #{tenantId}
+          AND opportunity.deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectQuoteOpportunity" resultType="com.cloudflow.crm.domain.vo.InnerOaCrmQueryModels$OpportunitySourceVO">
+        SELECT opportunity.opportunity_id AS opportunityId,
+               opportunity.tenant_id AS tenantId,
+               opportunity.customer_id AS customerId,
+               opportunity.stage,
+               opportunity.status,
+               opportunity.version
+        FROM crm_quote quote
+        JOIN crm_opportunity opportunity
+          ON opportunity.opportunity_id = quote.opportunity_id
+         AND opportunity.tenant_id = quote.tenant_id
+         AND opportunity.customer_id = quote.customer_id
+         AND opportunity.deleted = 0
+        WHERE quote.quote_id = #{quoteId}
+          AND quote.tenant_id = #{tenantId}
+          AND quote.deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectQuoteSource" resultType="com.cloudflow.crm.domain.vo.InnerOaCrmQueryModels$QuoteSourceVO">
+        SELECT quote.quote_id AS quoteId,
+               quote.tenant_id AS tenantId,
+               quote.customer_id AS customerId,
+               customer.customer_name AS customerName,
+               quote.owner_id AS ownerId,
+               quote.currency,
+               quote.version,
+               customer.dept_id AS scopeDeptId,
+               customer.owner_id AS scopeOwnerId
+        FROM crm_quote quote
+        JOIN crm_customer customer
+          ON customer.customer_id = quote.customer_id
+         AND customer.tenant_id = quote.tenant_id
+         AND customer.deleted = 0
+        WHERE quote.quote_id = #{quoteId}
+          AND quote.tenant_id = #{tenantId}
+          AND quote.deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectReceivableById" resultType="com.cloudflow.crm.domain.vo.InnerOaCrmQueryModels$ReceivableVO">
+        SELECT receivable_id AS receivableId,
+               tenant_id AS tenantId,
+               customer_id AS customerId,
+               customer_name AS customerName,
+               contract_id AS contractId,
+               contract_no AS contractNo,
+               receivable_no AS receivableNo,
+               invoice_id AS invoiceId,
+               owner_id AS ownerId,
+               planned_amount AS plannedAmount,
+               received_amount AS receivedAmount,
+               received_date AS receivedDate,
+               version,
+               status
+        FROM crm_receivable
+        WHERE receivable_id = #{receivableId}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectCurrencyLockedContractIds" resultType="java.lang.Long">
+        SELECT DISTINCT contract_id FROM (
+            SELECT team.biz_id AS contract_id
+            FROM crm_deal_team team
+            WHERE team.tenant_id = #{tenantId}
+              AND team.biz_type = 'CONTRACT'
+              AND team.biz_id IN
+              <foreach collection="contractIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
+            UNION
+            SELECT receivable.contract_id AS contract_id
+            FROM crm_deal_team team
+            JOIN crm_receivable receivable
+              ON receivable.tenant_id = team.tenant_id
+             AND receivable.receivable_id = team.biz_id
+            WHERE team.tenant_id = #{tenantId}
+              AND team.biz_type = 'RECEIVABLE'
+              AND receivable.contract_id IN
+              <foreach collection="contractIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
+            UNION
+            SELECT event.biz_id AS contract_id
+            FROM crm_deal_event event
+            WHERE event.tenant_id = #{tenantId}
+              AND event.biz_type = 'CONTRACT'
+              AND event.biz_id IN
+              <foreach collection="contractIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
+            UNION
+            SELECT receivable.contract_id AS contract_id
+            FROM crm_deal_event event
+            JOIN crm_receivable receivable
+              ON receivable.tenant_id = event.tenant_id
+             AND receivable.receivable_id = event.biz_id
+            WHERE event.tenant_id = #{tenantId}
+              AND event.biz_type = 'RECEIVABLE'
+              AND receivable.contract_id IN
+              <foreach collection="contractIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
+        ) locked
+    </select>
+
+    <select id="selectReceivablesByContractIds" resultType="com.cloudflow.crm.domain.vo.InnerOaCrmQueryModels$ContractReceivableLinkVO">
+        SELECT receivable_id AS receivableId,
+               contract_id AS contractId
+        FROM crm_receivable
+        WHERE tenant_id = #{tenantId}
+          AND contract_id IN
+          <foreach collection="contractIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
+    </select>
+
+    <select id="selectContractDealEventConfirmation" resultType="com.cloudflow.crm.domain.vo.InnerOaCrmQueryModels$DealEventConfirmationVO">
+        SELECT event_id AS eventId,
+               amount,
+               currency,
+               team_version AS teamVersion,
+               source_snapshot AS sourceSnapshot
+        FROM crm_deal_event
+        WHERE tenant_id = #{tenantId}
+          AND biz_type = 'CONTRACT'
+          AND biz_id = #{contractId}
+          AND event_type = 'CONTRACT'
+          AND event_key = #{eventKey}
+          AND baseline_flag = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectExistingDealEventKeys" resultType="java.lang.String">
+        SELECT DISTINCT event_key
+        FROM crm_deal_event
+        WHERE tenant_id = #{tenantId}
+          AND event_key IN
+          <foreach collection="eventKeys" item="ek" open="(" separator="," close=")">#{ek}</foreach>
+    </select>
+
+    <select id="selectDealTeamRows" resultType="com.cloudflow.crm.domain.vo.InnerOaCrmQueryModels$DealTeamRowVO">
+        SELECT team_id AS teamId,
+               tenant_id AS tenantId,
+               biz_type AS bizType,
+               biz_id AS bizId,
+               team_version AS teamVersion,
+               current_flag AS currentFlag,
+               sales_user_id AS salesUserId,
+               sales_user_name AS salesUserName,
+               dept_id AS deptId,
+               role_type AS roleType,
+               allocated_percentage AS allocatedPercentage,
+               allocated_amount AS allocatedAmount,
+               commission_rate AS commissionRate,
+               commission_amount AS commissionAmount,
+               remark,
+               create_by AS createBy,
+               create_time AS createTime,
+               update_by AS updateBy,
+               update_time AS updateTime
+        FROM crm_deal_team
+        WHERE tenant_id = #{tenantId}
+          AND biz_type = #{bizType}
+          AND biz_id = #{bizId}
+        <if test="version != null">
+          AND team_version = #{version}
+        </if>
+        <if test="currentOnly">
+          AND current_flag = 1
+        </if>
+        ORDER BY sales_user_id ASC
+    </select>
+
+    <select id="selectDealTeamVersions" resultType="java.lang.Integer">
+        SELECT DISTINCT team_version
+        FROM crm_deal_team
+        WHERE tenant_id = #{tenantId}
+          AND biz_type = #{bizType}
+          AND biz_id = #{bizId}
+        ORDER BY team_version DESC
+    </select>
+
+    <select id="hasDealTeamHistory" resultType="boolean">
+        SELECT EXISTS(
+            SELECT 1 FROM crm_deal_team
+            WHERE tenant_id = #{tenantId}
+              AND biz_type = #{bizType}
+              AND biz_id = #{bizId}
+        )
+    </select>
+
+    <insert id="insertDealTeam" useGeneratedKeys="true" keyProperty="teamId">
+        INSERT INTO crm_deal_team (
+            tenant_id, biz_type, biz_id, team_version, current_flag,
+            sales_user_id, sales_user_name, dept_id, role_type,
+            allocated_percentage, allocated_amount, commission_rate, commission_amount,
+            remark, create_by, create_time, update_by, update_time
+        ) VALUES (
+            #{tenantId}, #{bizType}, #{bizId}, #{teamVersion}, #{currentFlag},
+            #{salesUserId}, #{salesUserName}, #{deptId}, #{roleType},
+            #{allocatedPercentage}, #{allocatedAmount}, #{commissionRate}, #{commissionAmount},
+            #{remark}, #{createBy}, #{createTime}, #{updateBy}, #{updateTime}
+        )
+    </insert>
+
+    <update id="retireCurrentDealTeam">
+        UPDATE crm_deal_team
+        SET current_flag = 0,
+            update_by = #{req.actor},
+            update_time = #{req.now}
+        WHERE tenant_id = #{req.tenantId}
+          AND biz_type = #{req.bizType}
+          AND biz_id = #{req.bizId}
+          AND team_version = #{req.version}
+          AND current_flag = 1
+    </update>
+
+    <update id="updateDealTeamPreview">
+        UPDATE crm_deal_team
+        SET allocated_amount = #{row.allocatedAmount},
+            commission_amount = #{row.commissionAmount},
+            update_by = #{row.updateBy},
+            update_time = #{row.updateTime}
+        WHERE tenant_id = #{row.tenantId}
+          AND biz_type = #{row.bizType}
+          AND biz_id = #{row.bizId}
+          AND team_version = #{row.teamVersion}
+          AND team_id = #{row.teamId}
+          AND current_flag = 1
+    </update>
+
+</mapper>

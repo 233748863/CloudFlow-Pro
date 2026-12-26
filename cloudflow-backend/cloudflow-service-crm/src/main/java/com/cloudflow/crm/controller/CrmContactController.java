@@ -10,8 +10,10 @@ import com.cloudflow.common.log.annotation.SysLog;
 import com.cloudflow.crm.domain.CrmContact;
 import com.cloudflow.crm.domain.dto.CrmContactQueryDTO;
 import com.cloudflow.crm.domain.dto.CrmContactSaveDTO;
+import com.cloudflow.crm.domain.vo.CrmContactSensitiveVO;
 import com.cloudflow.crm.domain.vo.CrmContactVO;
 import com.cloudflow.crm.service.ICrmContactService;
+import com.cloudflow.crm.service.impl.CrmSensitiveAccessService;
 import com.cloudflow.crm.support.CrmControllerConverter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -21,6 +23,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.ArrayList;
@@ -33,6 +36,7 @@ import java.util.List;
 public class CrmContactController {
 
     private final ICrmContactService crmContactService;
+    private final CrmSensitiveAccessService crmSensitiveAccessService;
 
     @GetMapping("/list")
     @SaCheckPermission("crm:contact:list")
@@ -49,6 +53,17 @@ public class CrmContactController {
         return contact == null || !Integer.valueOf(0).equals(contact.getDeleted())
                 ? R.fail("联系人不存在")
                 : R.ok(CrmControllerConverter.toContactVO(contact));
+    }
+
+    @GetMapping("/{id}/sensitive")
+    @SaCheckPermission("crm:contact:list")
+    public R<CrmContactSensitiveVO> getSensitive(@PathVariable("id") Long id,
+                                                 @RequestParam(value = "scene", defaultValue = "VIEW") String scene) {
+        try {
+            return R.ok(crmSensitiveAccessService.revealContactSensitive(id, scene));
+        } catch (IllegalArgumentException e) {
+            return R.fail(400, e.getMessage());
+        }
     }
 
     @SysLog("新增CRM联系人")

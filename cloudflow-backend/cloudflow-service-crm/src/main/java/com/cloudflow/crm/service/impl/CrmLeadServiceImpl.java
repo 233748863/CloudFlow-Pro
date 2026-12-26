@@ -7,6 +7,8 @@ import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.common.datascope.DataScopeUtils;
+import com.cloudflow.common.sensitive.enums.SensitiveType;
+import com.cloudflow.common.sensitive.utils.SensitiveUtils;
 import com.cloudflow.common.event.core.BusinessEventEnvelope;
 import com.cloudflow.common.event.outbox.OutboxPublisher;
 import com.cloudflow.common.redis.lock.DistributedLock;
@@ -118,6 +120,15 @@ public class CrmLeadServiceImpl extends CrmServiceSupport<CrmLeadMapper, CrmLead
         lead.setQualifiedByName(persisted.getQualifiedByName());
         lead.setQualifiedTime(persisted.getQualifiedTime());
         lead.setDisqualifyReason(persisted.getDisqualifyReason());
+        lead.setMobile(lead.getMobile() == null
+            ? persisted.getMobile()
+            : SensitiveUtils.preserveIfMasked(lead.getMobile(), persisted.getMobile(), SensitiveType.PHONE));
+        lead.setPhone(lead.getPhone() == null
+            ? persisted.getPhone()
+            : SensitiveUtils.preserveIfMasked(lead.getPhone(), persisted.getPhone(), SensitiveType.PHONE));
+        lead.setEmail(lead.getEmail() == null
+            ? persisted.getEmail()
+            : SensitiveUtils.preserveIfMasked(lead.getEmail(), persisted.getEmail(), SensitiveType.EMAIL));
         if (lead.getOwnerId() == null) {
             lead.setOwnerId(persisted.getOwnerId());
         }

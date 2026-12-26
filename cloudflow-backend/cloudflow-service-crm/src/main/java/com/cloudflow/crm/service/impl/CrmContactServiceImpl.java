@@ -1,12 +1,14 @@
 package com.cloudflow.crm.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
+import com.cloudflow.common.datascope.DataScopeUtils;
+import com.cloudflow.common.sensitive.enums.SensitiveType;
+import com.cloudflow.common.sensitive.utils.SensitiveUtils;
 import com.cloudflow.crm.domain.CrmContact;
 import com.cloudflow.crm.mapper.CrmContactMapper;
 import com.cloudflow.crm.service.ICrmContactService;
-import com.cloudflow.common.audit.annotation.Audit;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -17,7 +19,7 @@ public class CrmContactServiceImpl extends CrmServiceSupport<CrmContactMapper, C
     @Override
     public PageResult<CrmContact> queryPage(CrmContact query, PageQuery pageQuery) {
         return PageResult.build(baseMapper.selectPageByDataScope(pageQuery.build(), query,
-                com.cloudflow.common.datascope.DataScopeUtils.listScope("scope_dept_id", "scope_owner_id")));
+                DataScopeUtils.listScope("scope_dept_id", "scope_owner_id")));
     }
 
     @Override
@@ -35,12 +37,50 @@ public class CrmContactServiceImpl extends CrmServiceSupport<CrmContactMapper, C
         }
         validate(contact);
         CrmContact persisted = requireById(contact.getContactId(), "联系人不存在");
-        // M1-4: 所有权校验 - 联系人归属于客户，通过客户所有者校验
-        // 注意：联系人本身没有 ownerId，需要通过 customerId 关联校验
+        preserveContactSensitiveAndOmittedFields(contact, persisted);
         contact.setTenantId(persisted.getTenantId());
         contact.setUpdateBy(currentUserName());
         contact.setUpdateTime(now());
         return updateById(contact);
+    }
+
+    void preserveContactSensitiveAndOmittedFields(CrmContact contact, CrmContact persisted) {
+        contact.setMobile(contact.getMobile() == null
+            ? persisted.getMobile()
+            : SensitiveUtils.preserveIfMasked(contact.getMobile(), persisted.getMobile(), SensitiveType.PHONE));
+        contact.setPhone(contact.getPhone() == null
+            ? persisted.getPhone()
+            : SensitiveUtils.preserveIfMasked(contact.getPhone(), persisted.getPhone(), SensitiveType.PHONE));
+        contact.setEmail(contact.getEmail() == null
+            ? persisted.getEmail()
+            : SensitiveUtils.preserveIfMasked(contact.getEmail(), persisted.getEmail(), SensitiveType.EMAIL));
+        if (contact.getGender() == null) {
+            contact.setGender(persisted.getGender());
+        }
+        if (contact.getPosition() == null) {
+            contact.setPosition(persisted.getPosition());
+        }
+        if (contact.getDepartment() == null) {
+            contact.setDepartment(persisted.getDepartment());
+        }
+        if (contact.getPrimaryFlag() == null) {
+            contact.setPrimaryFlag(persisted.getPrimaryFlag());
+        }
+        if (contact.getWechat() == null) {
+            contact.setWechat(persisted.getWechat());
+        }
+        if (contact.getQq() == null) {
+            contact.setQq(persisted.getQq());
+        }
+        if (contact.getBirthday() == null) {
+            contact.setBirthday(persisted.getBirthday());
+        }
+        if (contact.getRemark() == null) {
+            contact.setRemark(persisted.getRemark());
+        }
+        if (contact.getVersion() == null) {
+            contact.setVersion(persisted.getVersion());
+        }
     }
 
     private void validate(CrmContact contact) {

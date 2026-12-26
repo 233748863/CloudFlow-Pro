@@ -206,7 +206,7 @@ public class CrmServiceTicketController {
     @SaCheckPermission("crm:sla:list")
     public R<PageResult<CrmSlaPolicyVO>> listSlaPolicies(PageQuery page) {
         PageResult<CrmSlaPolicy> result = slaPolicies.page(page);
-        List<CrmSlaPolicyVO> rows = result.getItems().stream().map(CrmSlaPolicyVO::from).toList();
+        List<CrmSlaPolicyVO> rows = slaPolicies.toPolicyVos(result.getItems());
         return R.ok(new PageResult<>(rows, result.getTotal(), result.getPageNum(), result.getPageSize()));
     }
 
@@ -216,7 +216,7 @@ public class CrmServiceTicketController {
         PageQuery page = new PageQuery();
         page.setPageNum(1);
         page.setPageSize(100);
-        return R.ok(slaPolicies.page(page).getItems().stream().map(CrmSlaPolicyVO::from).toList());
+        return R.ok(slaPolicies.toPolicyVos(slaPolicies.page(page).getItems()));
     }
 
     @GetMapping("/sla/policy/{id}")

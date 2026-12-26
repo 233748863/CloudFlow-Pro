@@ -8,6 +8,8 @@ import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.datascope.DataScopeUtils;
+import com.cloudflow.common.sensitive.enums.SensitiveType;
+import com.cloudflow.common.sensitive.utils.SensitiveUtils;
 import com.cloudflow.crm.config.CrmEventStreamConstants;
 import com.cloudflow.crm.constant.CrmConstants;
 import com.cloudflow.crm.domain.CrmActivity;
@@ -143,6 +145,7 @@ public class CrmCustomerServiceImpl extends CrmServiceSupport<CrmCustomerMapper,
         customer.setPooledTime(persisted.getPooledTime());
         customer.setOriginalOwnerId(persisted.getOriginalOwnerId());
         customer.setOriginalOwnerName(persisted.getOriginalOwnerName());
+        preserveCustomerSensitiveAndOmittedFields(customer, persisted);
         if (!StringUtils.hasText(customer.getLevelCode())) {
             customer.setLevelCode(persisted.getLevelCode());
         }
@@ -160,6 +163,51 @@ public class CrmCustomerServiceImpl extends CrmServiceSupport<CrmCustomerMapper,
         }
         refreshHealth(customer.getCustomerId());
         return true;
+    }
+
+    void preserveCustomerSensitiveAndOmittedFields(CrmCustomer customer, CrmCustomer persisted) {
+        customer.setPhone(customer.getPhone() == null
+            ? persisted.getPhone()
+            : SensitiveUtils.preserveIfMasked(customer.getPhone(), persisted.getPhone(), SensitiveType.PHONE));
+        customer.setEmail(customer.getEmail() == null
+            ? persisted.getEmail()
+            : SensitiveUtils.preserveIfMasked(customer.getEmail(), persisted.getEmail(), SensitiveType.EMAIL));
+        customer.setAddress(customer.getAddress() == null
+            ? persisted.getAddress()
+            : SensitiveUtils.preserveIfMasked(customer.getAddress(), persisted.getAddress(), SensitiveType.ADDRESS));
+        customer.setCreditCode(customer.getCreditCode() == null
+            ? persisted.getCreditCode()
+            : SensitiveUtils.preserveIfMasked(customer.getCreditCode(), persisted.getCreditCode(), SensitiveType.DEFAULT));
+        if (customer.getCustomerType() == null) {
+            customer.setCustomerType(persisted.getCustomerType());
+        }
+        if (customer.getSource() == null) {
+            customer.setSource(persisted.getSource());
+        }
+        if (customer.getWebsite() == null) {
+            customer.setWebsite(persisted.getWebsite());
+        }
+        if (customer.getProvince() == null) {
+            customer.setProvince(persisted.getProvince());
+        }
+        if (customer.getCity() == null) {
+            customer.setCity(persisted.getCity());
+        }
+        if (customer.getTerritoryId() == null) {
+            customer.setTerritoryId(persisted.getTerritoryId());
+        }
+        if (customer.getMarketSegment() == null) {
+            customer.setMarketSegment(persisted.getMarketSegment());
+        }
+        if (customer.getEmployeeScale() == null) {
+            customer.setEmployeeScale(persisted.getEmployeeScale());
+        }
+        if (customer.getAnnualRevenue() == null) {
+            customer.setAnnualRevenue(persisted.getAnnualRevenue());
+        }
+        if (customer.getCampaignId() == null) {
+            customer.setCampaignId(persisted.getCampaignId());
+        }
     }
 
     @Override

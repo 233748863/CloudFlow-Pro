@@ -17,6 +17,7 @@ import com.cloudflow.crm.domain.dto.CrmRemarkDTO;
 import com.cloudflow.crm.domain.dto.CrmTerritoryDTO;
 import com.cloudflow.crm.domain.vo.CrmCreditViewVO;
 import com.cloudflow.crm.domain.vo.CrmCustomerPoolLogVO;
+import com.cloudflow.crm.domain.vo.CrmCustomerSensitiveVO;
 import com.cloudflow.crm.domain.vo.CrmCustomerVO;
 import com.cloudflow.crm.domain.vo.CrmCustomerWorkspaceVO;
 import com.cloudflow.crm.domain.vo.CrmDashboardSummaryVO;
@@ -27,6 +28,7 @@ import com.cloudflow.crm.service.ICrmCustomerPoolService;
 import com.cloudflow.crm.service.ICrmCustomerService;
 import com.cloudflow.crm.service.ICrmCustomerWorkspaceService;
 import com.cloudflow.crm.service.impl.CrmCreditService;
+import com.cloudflow.crm.service.impl.CrmSensitiveAccessService;
 import com.cloudflow.crm.service.impl.CrmTerritoryService;
 import com.cloudflow.crm.service.remote.RemoteOaService;
 import com.cloudflow.crm.support.CrmControllerConverter;
@@ -58,6 +60,7 @@ public class CrmCustomerController {
     private final ICrmApprovalService crmApprovalService;
     private final CrmCreditService creditService;
     private final CrmTerritoryService territoryService;
+    private final CrmSensitiveAccessService crmSensitiveAccessService;
 
     @GetMapping("/customer/list")
     @SaCheckPermission("crm:customer:list")
@@ -74,6 +77,17 @@ public class CrmCustomerController {
             return R.ok(CrmControllerConverter.toCustomerVO(crmCustomerService.getAccessibleCustomer(id)));
         } catch (IllegalArgumentException e) {
             return R.fail(e.getMessage());
+        }
+    }
+
+    @GetMapping("/customer/{id}/sensitive")
+    @SaCheckPermission("crm:customer:list")
+    public R<CrmCustomerSensitiveVO> getSensitive(@PathVariable("id") Long id,
+                                                  @RequestParam(value = "scene", defaultValue = "VIEW") String scene) {
+        try {
+            return R.ok(crmSensitiveAccessService.revealCustomerSensitive(id, scene));
+        } catch (IllegalArgumentException e) {
+            return R.fail(400, e.getMessage());
         }
     }
 

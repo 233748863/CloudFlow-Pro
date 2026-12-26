@@ -8,6 +8,7 @@ import org.springframework.beans.BeanUtils;
 import java.io.Serializable;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Data
 public class CrmSlaPolicyVO implements Serializable {
@@ -37,6 +38,11 @@ public class CrmSlaPolicyVO implements Serializable {
     private String updateBy;
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime updateTime;
+    private String severity;
+    private Integer firstResponseMinutes;
+    private Integer resolutionMinutes;
+    private Integer enabledFlag;
+    private List<CrmSlaPriorityVO> priorities;
 
     public static CrmSlaPolicyVO from(CrmSlaPolicy entity) {
         if (entity == null) {
@@ -44,6 +50,7 @@ public class CrmSlaPolicyVO implements Serializable {
         }
         CrmSlaPolicyVO vo = new CrmSlaPolicyVO();
         BeanUtils.copyProperties(entity, vo);
+        vo.setEnabledFlag("ENABLED".equalsIgnoreCase(entity.getStatus()) ? 1 : 0);
         return vo;
     }
 }

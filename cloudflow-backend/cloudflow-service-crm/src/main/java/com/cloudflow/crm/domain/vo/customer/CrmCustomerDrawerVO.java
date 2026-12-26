@@ -1,5 +1,7 @@
 package com.cloudflow.crm.domain.vo.customer;
 
+import com.cloudflow.common.sensitive.annotation.Sensitive;
+import com.cloudflow.common.sensitive.enums.SensitiveType;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import java.io.Serializable;
 import java.math.BigDecimal;
@@ -44,10 +46,17 @@ public class CrmCustomerDrawerVO implements Serializable {
         private Long territoryId;
         private String territoryName;
         private String phone;
+        @Sensitive(type = SensitiveType.EMAIL)
+        private String email;
         private String website;
         private String province;
         private String city;
+        @Sensitive(type = SensitiveType.ADDRESS)
         private String address;
+        @Sensitive(type = SensitiveType.DEFAULT)
+        private String creditCode;
+        private Boolean canViewPlaintext;
+        private Boolean canViewContactPlaintext;
         private String marketSegment;
         private String employeeScale;
         @JsonFormat(shape = JsonFormat.Shape.STRING)
@@ -100,6 +109,7 @@ public class CrmCustomerDrawerVO implements Serializable {
         private String email;
         private Integer primaryFlag;
         private String status;
+        private Integer version;
     }
 
     @Data

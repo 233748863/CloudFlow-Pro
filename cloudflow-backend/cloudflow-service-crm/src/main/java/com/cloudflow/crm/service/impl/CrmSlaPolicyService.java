@@ -12,6 +12,8 @@ import com.cloudflow.common.holiday.mapper.HolidayCalendarMapper;
 import com.cloudflow.common.redis.lock.DistributedLock;
 import com.cloudflow.crm.domain.*;
 import com.cloudflow.crm.domain.dto.CrmSlaPolicyRequest;
+import com.cloudflow.crm.domain.vo.CrmSlaPolicyVO;
+import com.cloudflow.crm.domain.vo.CrmSlaPriorityVO;
 import com.cloudflow.crm.mapper.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -35,6 +37,43 @@ public class CrmSlaPolicyService {
     public PageResult<CrmSlaPolicy> page(PageQuery page) {
         return PageResult.build(policyMapper.selectPage(page.build(), new LambdaQueryWrapper<CrmSlaPolicy>()
                 .orderByAsc(CrmSlaPolicy::getPriority, CrmSlaPolicy::getPolicyId)));
+    }
+
+    public List<CrmSlaPolicyVO> toPolicyVos(List<CrmSlaPolicy> policies) {
+        if (policies == null || policies.isEmpty()) {
+            return List.of();
+        }
+        List<Long> policyIds = policies.stream()
+                .map(CrmSlaPolicy::getPolicyId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        Map<Long, List<CrmSlaPriorityVO>> grouped = new HashMap<>();
+        if (!policyIds.isEmpty()) {
+            List<CrmSlaPriority> rows = priorityMapper.selectList(new LambdaQueryWrapper<CrmSlaPriority>()
+                    .in(CrmSlaPriority::getPolicyId, policyIds)
+                    .orderByAsc(CrmSlaPriority::getSortNo, CrmSlaPriority::getPriorityId));
+            for (CrmSlaPriority row : rows) {
+                if (row != null && row.getPolicyId() != null) {
+                    grouped.computeIfAbsent(row.getPolicyId(), key -> new ArrayList<>())
+                            .add(CrmSlaPriorityVO.from(row));
+                }
+            }
+        }
+        List<CrmSlaPolicyVO> result = new ArrayList<>(policies.size());
+        for (CrmSlaPolicy policy : policies) {
+            CrmSlaPolicyVO vo = CrmSlaPolicyVO.from(policy);
+            List<CrmSlaPriorityVO> priorities = grouped.getOrDefault(policy.getPolicyId(), List.of());
+            vo.setPriorities(priorities);
+            if (!priorities.isEmpty()) {
+                CrmSlaPriorityVO first = priorities.get(0);
+                vo.setSeverity(first.getPriorityCode());
+                vo.setFirstResponseMinutes(first.getFirstResponseMinutes());
+                vo.setResolutionMinutes(first.getResolutionMinutes());
+            }
+            result.add(vo);
+        }
+        return result;
     }
 
     public List<HolidayCalendar> listEnabledCalendars() {
