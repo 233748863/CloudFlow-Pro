@@ -1,12 +1,12 @@
 package com.cloudflow.hr.service;
 
 import com.cloudflow.common.core.context.UserContext;
+import com.cloudflow.hr.client.dto.HrRemoteModels;
 import com.cloudflow.hr.domain.dto.dispute.HrDisputeEvidenceDTO;
 import com.cloudflow.hr.domain.entity.HrDisputeEvidence;
 import com.cloudflow.hr.domain.entity.HrLaborDispute;
 import com.cloudflow.hr.exception.HrBusinessException;
 import com.cloudflow.hr.mapper.HrDisputeEvidenceMapper;
-import com.cloudflow.hr.mapper.HrFileStorageMapper;
 import com.cloudflow.hr.mapper.HrLaborDisputeMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ContentDisposition;
@@ -32,7 +32,6 @@ public class HrDisputeEvidenceService {
 
     private final HrDisputeEvidenceMapper evidenceMapper;
     private final HrLaborDisputeMapper disputeMapper;
-    private final HrFileStorageMapper files;
     private final HrFileStorage storage;
     private final HrDomainGuardService guardService;
     private final HrGrievanceAccessService grievanceAccess;
@@ -125,11 +124,11 @@ public class HrDisputeEvidenceService {
         if (evidence == null) {
             throw new HrBusinessException("FORBIDDEN", "文件不属于该争议");
         }
-        Map<String, Object> metadata = files.selectFileMetadata(fileId, HrRuleSupport.tenantId());
+        HrRemoteModels.FileDetailVO metadata = storage.metadata(HrRuleSupport.tenantId(), fileId);
         if (metadata == null) {
             throw new HrBusinessException("FORBIDDEN", "证据文件不存在");
         }
-        String purpose = String.valueOf(metadata.get("fileType"));
+        String purpose = String.valueOf(metadata.getFileType());
         if (SOURCE_PURPOSES.contains(purpose)) {
             grievanceAccess.linkedDispute(disputeId);
         } else if (!PURPOSE.equals(purpose)) {

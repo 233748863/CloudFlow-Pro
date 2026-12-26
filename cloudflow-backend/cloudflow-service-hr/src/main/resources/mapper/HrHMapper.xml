@@ -18,55 +18,6 @@
                  CASE WHEN assignment.schedule_date IS NOT NULL THEN 0 ELSE 1 END,
                  assignment.effective_start DESC, assignment.id DESC LIMIT 1
     </select>
-    <select id="calendar" resultType="map">
-        SELECT calendar.calendar_id AS calendarId, calendar.version AS calendarVersion, calendar.status,
-               calendar.weekly_rest_days AS weeklyRestDays, calendar.default_flag AS defaultFlag,
-               date_row.date_id AS dateId, date_row.version AS dateVersion, date_row.date_type AS dateType,
-               date_row.triple_pay_flag AS triplePayFlag, date_row.year_no AS yearNo
-        FROM sys_holiday_calendar calendar
-        LEFT JOIN sys_holiday_date date_row ON date_row.calendar_id = calendar.calendar_id
-          AND date_row.tenant_id = calendar.tenant_id AND date_row.holiday_date = #{date} AND date_row.deleted = 0
-        WHERE calendar.tenant_id = #{tenantId} AND calendar.calendar_id = #{calendarId} AND calendar.deleted = 0
-    </select>
-    <select id="fallbackCalendars" resultType="long">
-        SELECT COALESCE(dept.holiday_calendar_id, calendar.calendar_id)
-        FROM hr_employee employee JOIN sys_dept dept ON dept.dept_id = employee.dept_id
-          AND dept.tenant_id = employee.tenant_id AND dept.deleted = 0
-        LEFT JOIN sys_holiday_calendar calendar ON calendar.tenant_id = employee.tenant_id
-          AND calendar.default_flag = 1 AND calendar.status = 'ENABLED' AND calendar.deleted = 0 AND dept.holiday_calendar_id IS NULL
-        WHERE employee.tenant_id = #{tenantId} AND employee.id = #{employeeId} AND employee.deleted = 0
-    </select>
-    <select id="definition" resultType="map">
-        SELECT definition_id AS definitionId, model_json AS modelJson, version, lock_version AS lockVersion
-        FROM wf_process_definition WHERE tenant_id = #{tenantId} AND process_key = #{processKey}
-          AND deleted = 0 AND status = 'PUBLISHED' AND is_latest = 1 AND is_archived = 0
-    </select>
-    <select id="activeUser" resultType="long">
-        SELECT user_id FROM sys_user WHERE tenant_id = #{tenantId} AND user_id = #{userId} AND status = '0' AND deleted = 0
-    </select>
-    <select id="permissionUsers" resultType="long">
-        SELECT DISTINCT user_row.user_id
-        FROM sys_user user_row
-        JOIN sys_user_role user_role ON user_role.user_id = user_row.user_id
-        JOIN sys_role role_row ON role_row.role_id = user_role.role_id AND role_row.tenant_id = user_row.tenant_id
-        JOIN sys_dept employee_dept ON employee_dept.dept_id = #{deptId} AND employee_dept.tenant_id = user_row.tenant_id AND employee_dept.deleted = 0
-        WHERE user_row.tenant_id = #{tenantId} AND user_row.status = '0' AND user_row.deleted = 0
-          AND role_row.status = '0' AND role_row.deleted = 0
-          AND (role_row.role_key = 'admin' OR EXISTS (
-            SELECT 1 FROM sys_role_menu role_menu JOIN sys_menu menu_row ON menu_row.menu_id = role_menu.menu_id
-            WHERE role_menu.role_id = role_row.role_id AND menu_row.perms = #{permission} AND menu_row.status = '0'))
-          AND (role_row.ds_type = 0 OR (role_row.ds_type = 1 AND FIND_IN_SET(CAST(#{deptId} AS CHAR), role_row.ds_scope) &gt; 0)
-            OR (role_row.ds_type = 3 AND user_row.dept_id = #{deptId})
-            OR (role_row.ds_type = 2 AND (user_row.dept_id = #{deptId} OR FIND_IN_SET(CAST(user_row.dept_id AS CHAR), employee_dept.ancestors) &gt; 0)))
-        ORDER BY user_row.user_id
-    </select>
-    <select id="roleUsers" resultType="long">
-        SELECT DISTINCT user_row.user_id FROM sys_user user_row
-        JOIN sys_user_role relation ON relation.user_id = user_row.user_id
-        JOIN sys_role role_row ON role_row.role_id = relation.role_id AND role_row.tenant_id = user_row.tenant_id
-        WHERE user_row.tenant_id = #{tenantId} AND user_row.status = '0' AND user_row.deleted = 0
-          AND role_row.role_key = #{role} AND role_row.status = '0' AND role_row.deleted = 0 ORDER BY user_row.user_id
-    </select>
     <select id="correctionLocked" resultType="com.cloudflow.hr.domain.entity.HrPayrollCorrection">
         SELECT * FROM hr_payroll_correction WHERE tenant_id = #{tenantId} AND correction_id = #{id} FOR UPDATE
     </select>

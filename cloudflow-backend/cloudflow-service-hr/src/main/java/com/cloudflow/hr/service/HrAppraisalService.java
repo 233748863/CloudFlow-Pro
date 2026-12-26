@@ -5,6 +5,9 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.PageResult;
+import com.cloudflow.common.core.domain.R;
+import com.cloudflow.hr.client.HrAuthReferenceClient;
+import com.cloudflow.hr.client.dto.HrRemoteModels;
 import com.cloudflow.hr.domain.dto.HrAppraisalRequests;
 import com.cloudflow.hr.domain.dto.HrGrievanceRequest;
 import com.cloudflow.hr.domain.dto.performance.HrAppraisalAppealDTO;
@@ -58,10 +61,20 @@ public class HrAppraisalService {
     private final ObjectMapper objectMapper;
     private final HrAppraisalSnapshots snapshots;
     private final HrGrievanceService grievanceService;
+    private final HrAuthReferenceClient authReferenceClient;
 
     public HrAppraisalViews.Options options() {
         access.permission("hr:appraisal:manage");
-        return new HrAppraisalViews.Options(cycles.options(tenantId(), "DEPT"), cycles.options(tenantId(), "POSITION"), cycles.options(tenantId(), "LEVEL"));
+        HrRemoteModels.DeptQueryReq deptReq = new HrRemoteModels.DeptQueryReq();
+        deptReq.setTenantId(tenantId());
+        deptReq.setOnlyActive(true);
+        R<List<HrRemoteModels.DeptDetailVO>> deptResp = authReferenceClient.listDepts(deptReq);
+        List<HrAppraisalViews.Option> deptOptions = deptResp != null && deptResp.isSuccess() && deptResp.getData() != null
+                ? deptResp.getData().stream()
+                .map(d -> new HrAppraisalViews.Option(d.getDeptId(), d.getDeptName()))
+                .toList()
+                : List.of();
+        return new HrAppraisalViews.Options(deptOptions, cycles.options(tenantId(), "POSITION"), cycles.options(tenantId(), "LEVEL"));
     }
 
     public PageResult<HrAppraisalViews.Employee> people(HrAppraisalRequests.Query query) {
@@ -361,7 +374,16 @@ public class HrAppraisalService {
         if (guard.visible(cycleId, false).isEmpty()) throw forbidden();
         if (!input.getParticipantUserIds().contains(input.getFacilitatorUserId())) throw invalid("主持人须包含在参会名单中");
         if (new HashSet<>(input.getParticipantUserIds()).size() != input.getParticipantUserIds().size()) throw invalid("参会人重复");
+        HrRemoteModels.UserIdsReq userCheckReq = new HrRemoteModels.UserIdsReq();
+        userCheckReq.setTenantId(tenantId());
+        userCheckReq.setUserIds(List.copyOf(input.getParticipantUserIds()));
+        userCheckReq.setIncludeInactive(false);
+        R<List<HrRemoteModels.UserOptionVO>> activeUsersResp = authReferenceClient.listUsersByIds(userCheckReq);
+        Set<Long> activeUserIds = activeUsersResp != null && activeUsersResp.isSuccess() && activeUsersResp.getData() != null
+                ? activeUsersResp.getData().stream().map(HrRemoteModels.UserOptionVO::getUserId).filter(Objects::nonNull).collect(Collectors.toSet())
+                : Set.of();
         for (Long userId : input.getParticipantUserIds()) {
+            if (!activeUserIds.contains(userId)) throw invalid("参会账号须关联本租户唯一有效员工");
             List<Long> linked = cycles.employeesForUser(tenantId(), userId);
             if (linked.size() != 1) throw invalid("参会账号须关联本租户唯一有效员工");
             access.scope(linked.get(0));
@@ -472,7 +494,18 @@ public class HrAppraisalService {
 
     private void validateScope(String kind, List<Long> identifiers) {
         if (new HashSet<>(identifiers).size() != identifiers.size()) throw invalid("范围中存在重复项");
-        if (!identifiers.isEmpty() && cycles.validScopeIds(tenantId(), kind, identifiers).size() != identifiers.size()) throw invalid("范围中存在其他租户、无效或已停用项目");
+        if (identifiers.isEmpty()) return;
+        if ("DEPT".equals(kind)) {
+            HrRemoteModels.DeptQueryReq deptReq = new HrRemoteModels.DeptQueryReq();
+            deptReq.setTenantId(tenantId());
+            deptReq.setOnlyActive(true);
+            deptReq.setDeptIds(List.copyOf(identifiers));
+            R<List<HrRemoteModels.DeptDetailVO>> resp = authReferenceClient.listDepts(deptReq);
+            int validCount = resp != null && resp.isSuccess() && resp.getData() != null ? resp.getData().size() : 0;
+            if (validCount != identifiers.size()) throw invalid("范围中存在其他租户、无效或已停用项目");
+            return;
+        }
+        if (cycles.validScopeIds(tenantId(), kind, identifiers).size() != identifiers.size()) throw invalid("范围中存在其他租户、无效或已停用项目");
     }
 
     private List<HrAppraisalViews.Kra> kraViews(Long cycleId) {
@@ -527,9 +560,21 @@ public class HrAppraisalService {
     }
 
     private HrAppraisalViews.Session sessionView(HrTalentCalibrationSession session) {
+        List<HrAppraisalViews.Option> participants = List.of();
+        if (session.getParticipants() != null && !session.getParticipants().isEmpty()) {
+            HrRemoteModels.UserIdsReq req = new HrRemoteModels.UserIdsReq();
+            req.setTenantId(tenantId());
+            req.setUserIds(List.copyOf(session.getParticipants()));
+            req.setIncludeInactive(true);
+            R<List<HrRemoteModels.UserOptionVO>> resp = authReferenceClient.listUsersByIds(req);
+            if (resp != null && resp.isSuccess() && resp.getData() != null) {
+                participants = resp.getData().stream()
+                        .map(u -> new HrAppraisalViews.Option(u.getUserId(), u.getNickName()))
+                        .toList();
+            }
+        }
         return new HrAppraisalViews.Session(session.getId(), session.getSessionName(), session.getScheduledAt(), session.getLocation(), session.getFacilitatorId(),
-                session.getParticipants(), session.getAgenda(), session.getMinutes(), session.getStatus(),
-                session.getParticipants() == null || session.getParticipants().isEmpty() ? List.of() : cycles.meetingPeople(tenantId(), session.getParticipants()));
+                session.getParticipants(), session.getAgenda(), session.getMinutes(), session.getStatus(), participants);
     }
 
     private void update(HrAppraisalCycle cycle) {

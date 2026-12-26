@@ -1,6 +1,7 @@
 package com.cloudflow.hr.service;
 
 import com.cloudflow.common.core.utils.file.FileUploadUtils;
+import com.cloudflow.hr.client.dto.HrRemoteModels;
 import com.cloudflow.hr.domain.entity.HrAdvanceRepayment;
 import com.cloudflow.hr.domain.vo.advance.HrAdvanceViews;
 import com.cloudflow.hr.mapper.HrEmployeeAdvanceMapper;
@@ -47,7 +48,19 @@ public class HrAdvanceProofService {
         }
         Long fileId = storage.save(bytes, validated.originalFileName(), PURPOSE);
         String hash = hash(bytes);
-        if (advances.bindProof(tenantId(), advanceId, fileId, hash, userName()) != 1) {
+        HrRemoteModels.FileBindReq bindReq = new HrRemoteModels.FileBindReq();
+        bindReq.setTenantId(tenantId());
+        bindReq.setFileId(fileId);
+        bindReq.setFileType(PURPOSE);
+        bindReq.setTargetBizType(PURPOSE);
+        bindReq.setTargetBizId(String.valueOf(advanceId));
+        bindReq.setFileHash(hash);
+        bindReq.setOwner(userName());
+        bindReq.setRequirePrivate(true);
+        bindReq.setRequireEmptyUrl(true);
+        bindReq.setRequireNoPortalOwner(true);
+        bindReq.setRequireUnbound(true);
+        if (storage.bind(bindReq) != 1) {
             throw conflict("ADVANCE_PROOF_BIND_FAILED", "还款凭据绑定失败，请重新上传");
         }
         support.audit("HR_ADVANCE", advanceId, uploadOperation(fileId), Map.of("fileId", fileId,
@@ -93,9 +106,14 @@ public class HrAdvanceProofService {
 
     private HrEmployeeAdvanceMapper.ProofFile proof(Long advanceId, Long fileId) {
         if (fileId == null || fileId <= 0) throw invalid("还款凭据编号无效");
-        HrEmployeeAdvanceMapper.ProofFile file = advances.lockProof(tenantId(), advanceId, fileId);
-        if (file == null) throw forbidden();
-        return file;
+        HrRemoteModels.FileDetailVO meta = storage.metadata(tenantId(), fileId);
+        if (meta == null || !PURPOSE.equals(meta.getFileType()) || !PURPOSE.equals(meta.getBizType())
+                || !Objects.equals(String.valueOf(advanceId), meta.getBizId())
+                || !"PRIVATE".equals(meta.getAccessType()) || !"".equals(meta.getUrl())
+                || meta.getPortalOwnerId() != null) {
+            throw forbidden();
+        }
+        return new HrEmployeeAdvanceMapper.ProofFile(meta.getFileId(), meta.getFileName(), meta.getFileHash(), meta.getFileSize());
     }
 
     private Long uploader(Long advanceId, HrEmployeeAdvanceMapper.ProofFile file) {

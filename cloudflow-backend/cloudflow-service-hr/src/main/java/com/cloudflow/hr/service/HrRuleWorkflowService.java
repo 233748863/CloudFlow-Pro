@@ -240,7 +240,7 @@ public class HrRuleWorkflowService {
         for (String field : List.of("candidateId", "candidateName", "positionId", "positionName", "salary", "expectedOnboardDate")) terms.put(field, request.getVariables().get(field));
         if (!Objects.equals(submission.get("offerTermsDigest"), helper.digest(terms))) throw HrHException.conflict("OFFER_START_CONFLICT", "录用审批资料与提交时不一致");
         if (current) {
-            Map<String, Object> definition = hMapper.definition(tenantId(), request.getProcessDefinitionKey());
+            Map<String, Object> definition = helper.latestDefinition(request.getProcessDefinitionKey());
             if (definition == null || !Objects.equals(submission.get("definitionId"), definition.get("definitionId"))
                     || !Objects.equals(String.valueOf(submission.get("definitionVersion")), String.valueOf(definition.get("version")))
                     || !Objects.equals(submission.get("modelDigest"), helper.digest(helper.tree(String.valueOf(definition.get("modelJson")))))) throw HrHException.conflict("OFFER_MODEL_CHANGED", "录用审批模型已变化，请核对冻结的提交依据");

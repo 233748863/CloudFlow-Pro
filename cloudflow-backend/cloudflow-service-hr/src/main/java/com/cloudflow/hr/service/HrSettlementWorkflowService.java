@@ -6,7 +6,9 @@ import com.cloudflow.common.event.core.BusinessEventEnvelope;
 import com.cloudflow.common.event.outbox.OutboxPublisher;
 import com.cloudflow.common.event.workflow.WorkflowFallbackRetryContext;
 import com.cloudflow.common.workflow.callback.domain.ApprovalResultDTO;
+import com.cloudflow.hr.client.HrWorkflowQueryClient;
 import com.cloudflow.hr.client.WorkflowServiceClient;
+import com.cloudflow.hr.client.dto.HrRemoteModels;
 import com.cloudflow.hr.client.dto.ProcessStartDTO;
 import com.cloudflow.hr.domain.dto.HrHRequests;
 import com.cloudflow.hr.domain.entity.HrFinalSettlement;
@@ -49,6 +51,7 @@ public class HrSettlementWorkflowService {
     private final HrSettlementReservationService reservations;
     private final HrSettlementApprovalSupport approvals;
     private final WorkflowServiceClient client;
+    private final HrWorkflowQueryClient workflowQueryClient;
     private final OutboxPublisher publisher;
     private final HrHEventService events;
     private final HrHSupport access;
@@ -60,7 +63,16 @@ public class HrSettlementWorkflowService {
 
     public com.cloudflow.hr.domain.vo.settlement.HrSettlementView approvalDetail(String taskId) {
         access.permission("hr:settlement:list"); access.permission("workflow:task:complete");
-        Long id = workflowRecords.pendingSettlement(tenantId(), taskId, access.user());
+        HrRemoteModels.WfTaskBusinessReq req = new HrRemoteModels.WfTaskBusinessReq();
+        req.setTenantId(tenantId());
+        req.setTaskId(taskId);
+        req.setUserId(access.user());
+        req.setRequireTodo(true);
+        req.setMode("HR_SETTLEMENT_PENDING");
+        R<HrRemoteModels.WfTaskBusinessVO> taskResp = workflowQueryClient.findTaskBusiness(req);
+        HrRemoteModels.WfTaskBusinessVO task = (taskResp != null && taskResp.isSuccess()) ? taskResp.getData() : null;
+        if (task == null || task.getInstanceId() == null || task.getNodeKey() == null) throw forbidden();
+        Long id = workflowRecords.selectPendingSettlementByInstance(tenantId(), task.getInstanceId(), task.getNodeKey());
         if (id == null) throw forbidden();
         HrFinalSettlement record = find(id); ObjectNode current = workflow(record);
         verifySubmitted(current); approvals.verifyRecordedActor(approval(current), access.user());
@@ -221,7 +233,7 @@ public class HrSettlementWorkflowService {
             approvals.verifyRecordedActor(approval, result.getApproverId());
             String expectedStatus = "APPROVED".equals(result.getApprovalResult()) ? "PASSED" : "REJECTED";
             if (!expectedStatus.equals(instanceStatus(record, workflow, result.getProcessInstanceId()))
-                    || workflowRecords.decisionMatches(tenantId(), result.getProcessInstanceId(), expectedStatus, result.getApproverId(), approval.path("financeNodeId").asText()) != 1) throw conflict("SETTLEMENT_DECISION_MISSING", "结算缺少本轮独立财务的实际审批记录");
+                    || !decisionMatches(result.getProcessInstanceId(), expectedStatus, result.getApproverId(), approval.path("financeNodeId").asText())) throw conflict("SETTLEMENT_DECISION_MISSING", "结算缺少本轮独立财务的实际审批记录");
             if (workflow.hasNonNull("decision")) {
                 if (!result.getApprovalResult().equals(workflow.path("decision").asText())) throw conflict("SETTLEMENT_DECISION_CONFLICT", "本轮结算审批结果不一致");
                 return null;
@@ -252,7 +264,7 @@ public class HrSettlementWorkflowService {
         Long actor = HrHSupport.number(workflow.path("decisionActor").asText()); approvals.verifyRecordedActor(approved, actor);
         if (!"APPROVED".equals(workflow.path("decision").asText()) || !workflow.path("remoteClosed").asBoolean(false)
                 || workflow.path("cancelRequested").asBoolean(false) || !"PASSED".equals(instanceStatus(record, workflow, record.getInstanceId()))
-                || workflowRecords.decisionMatches(tenantId(), record.getInstanceId(), "PASSED", actor, approved.path("financeNodeId").asText()) != 1) {
+                || !decisionMatches(record.getInstanceId(), "PASSED", actor, approved.path("financeNodeId").asText())) {
             throw conflict("SETTLEMENT_DECISION_MISSING", "结算缺少本轮独立财务的实际通过记录");
         }
         ObjectNode current = drafts.submissionEvidenceLocked(record);
@@ -288,10 +300,34 @@ public class HrSettlementWorkflowService {
 
     private String instanceStatus(HrFinalSettlement record, ObjectNode workflow, String instanceId) {
         ObjectNode approval = approval(workflow);
-        String status = workflowRecords.instanceStatus(tenantId(), instanceId, record.getSettlementId(), revision(workflow),
-                HrHSupport.number(approval.path("applicantUserId").asText()), approval.path("definitionId").asText());
+        int rev = revision(workflow);
+        HrRemoteModels.WfInstanceCheckReq req = new HrRemoteModels.WfInstanceCheckReq();
+        req.setTenantId(tenantId());
+        req.setInstanceId(instanceId);
+        req.setStartUserId(HrHSupport.number(approval.path("applicantUserId").asText()));
+        req.setDefinitionId(approval.path("definitionId").asText());
+        req.setBusinessKey("HR_SETTLEMENT:" + record.getSettlementId() + ":R" + rev);
+        req.setBusinessType(BUSINESS_TYPE);
+        req.setBusinessId(String.valueOf(record.getSettlementId()));
+        req.setSettlementId(record.getSettlementId());
+        req.setSettlementRevision(rev);
+        req.setForUpdate(false);
+        R<HrRemoteModels.WfInstanceVO> resp = workflowQueryClient.getInstance(req);
+        String status = (resp != null && resp.isSuccess() && resp.getData() != null) ? resp.getData().getStatus() : null;
         if (status == null) throw conflict("SETTLEMENT_BINDING_CONFLICT", "审批实例与本租户结算、提交人、流程或轮次不一致");
         return status;
+    }
+
+    private boolean decisionMatches(String instanceId, String status, Long actor, String nodeId) {
+        HrRemoteModels.WfDecisionCheckReq req = new HrRemoteModels.WfDecisionCheckReq();
+        req.setTenantId(tenantId());
+        req.setInstanceId(instanceId);
+        req.setStatus(status);
+        req.setActor(actor);
+        req.setNodeId(nodeId);
+        req.setMode("HR_SETTLEMENT");
+        R<Boolean> resp = workflowQueryClient.decisionMatches(req);
+        return resp != null && resp.isSuccess() && Boolean.TRUE.equals(resp.getData());
     }
 
     private <T> T basicLocked(Long id, Function<HrFinalSettlement, T> action) {

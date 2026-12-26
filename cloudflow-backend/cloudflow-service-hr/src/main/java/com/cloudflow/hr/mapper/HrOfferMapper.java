@@ -15,10 +15,4 @@ public interface HrOfferMapper extends BaseMapper<HrOffer> {
                                         @Param("query") HrRecruitmentCommonQueryDTO query);
 
     HrOffer selectScopedById(@Param("tenantId") Long tenantId, @Param("id") Long id);
-
-    int decisionMatches(@Param("tenantId") Long tenantId,
-                        @Param("offerId") Long offerId,
-                        @Param("instanceId") String instanceId,
-                        @Param("status") String status,
-                        @Param("actor") Long actor);
 }

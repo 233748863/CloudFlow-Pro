@@ -126,6 +126,16 @@ public interface AuthServiceClient {
      */
     @PutMapping("/user/{id}")
     R<Void> updateUser(@PathVariable("id") Long id, @RequestBody UserUpdateDTO dto);
+
+    /**
+     * HR 员工调岗/档案修改后同步系统用户部门、岗位与基础联系方式
+     *
+     * @param userId 用户ID
+     * @param dto    同步内容
+     * @return 操作结果
+     */
+    @PutMapping("/users/{userId}/sync-profile")
+    R<Void> syncUserProfile(@PathVariable("userId") Long userId, @RequestBody UserUpdateDTO dto);
     
     /**
      * 禁用用户（离职时调用）

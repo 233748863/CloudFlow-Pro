@@ -19,8 +19,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     <select id="findEmployee" resultType="com.cloudflow.hr.domain.vo.HrEmployeeSummaryVO">
         SELECT e.id AS employeeId,
                e.tenant_id AS tenantId,
-               CASE WHEN account.user_id IS NOT NULL THEN 1 ELSE 0 END AS userEnabled,
-               CASE WHEN d.deleted = 0 AND d.status = '0' THEN 1 ELSE 0 END AS departmentEnabled,
+               0 AS userEnabled,
+               0 AS departmentEnabled,
                e.employee_no AS employeeNo,
                e.name AS employeeName,
                e.birth_date AS birthDate,
@@ -28,11 +28,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
                e.position_id AS positionId,
                e.employee_status AS status,
                e.user_id AS userId,
-               d.dept_name AS deptName,
+               NULL AS deptName,
                p.position_name AS positionName
         FROM hr_employee e
-        LEFT JOIN sys_user account ON account.user_id = e.user_id AND account.tenant_id = e.tenant_id AND account.deleted = 0 AND account.status = '0'
-        LEFT JOIN sys_dept d ON d.dept_id = e.dept_id AND d.tenant_id = e.tenant_id
         LEFT JOIN hr_position p ON p.id = e.position_id AND p.tenant_id = e.tenant_id
         WHERE e.deleted = 0
           AND e.tenant_id = #{tenantId}
@@ -43,8 +41,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     <select id="findEmployeeByUserId" resultType="com.cloudflow.hr.domain.vo.HrEmployeeSummaryVO">
         SELECT e.id AS employeeId,
                e.tenant_id AS tenantId,
-               CASE WHEN account.user_id IS NOT NULL THEN 1 ELSE 0 END AS userEnabled,
-               CASE WHEN d.deleted = 0 AND d.status = '0' THEN 1 ELSE 0 END AS departmentEnabled,
+               0 AS userEnabled,
+               0 AS departmentEnabled,
                e.employee_no AS employeeNo,
                e.name AS employeeName,
                e.birth_date AS birthDate,
@@ -52,11 +50,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
                e.position_id AS positionId,
                e.employee_status AS status,
                e.user_id AS userId,
-               d.dept_name AS deptName,
+               NULL AS deptName,
                p.position_name AS positionName
         FROM hr_employee e
-        LEFT JOIN sys_user account ON account.user_id = e.user_id AND account.tenant_id = e.tenant_id AND account.deleted = 0 AND account.status = '0'
-        LEFT JOIN sys_dept d ON d.dept_id = e.dept_id AND d.tenant_id = e.tenant_id
         LEFT JOIN hr_position p ON p.id = e.position_id AND p.tenant_id = e.tenant_id
         WHERE e.deleted = 0
           AND e.tenant_id = #{tenantId}
@@ -67,8 +63,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     <select id="listEmployees" resultType="com.cloudflow.hr.domain.vo.HrEmployeeSummaryVO">
         SELECT e.id AS employeeId,
                e.tenant_id AS tenantId,
-               CASE WHEN account.user_id IS NOT NULL THEN 1 ELSE 0 END AS userEnabled,
-               CASE WHEN d.deleted = 0 AND d.status = '0' THEN 1 ELSE 0 END AS departmentEnabled,
+               0 AS userEnabled,
+               0 AS departmentEnabled,
                e.employee_no AS employeeNo,
                e.name AS employeeName,
                e.birth_date AS birthDate,
@@ -76,11 +72,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
                e.position_id AS positionId,
                e.employee_status AS status,
                e.user_id AS userId,
-               d.dept_name AS deptName,
+               NULL AS deptName,
                p.position_name AS positionName
         FROM hr_employee e
-        LEFT JOIN sys_user account ON account.user_id = e.user_id AND account.tenant_id = e.tenant_id AND account.deleted = 0 AND account.status = '0'
-        LEFT JOIN sys_dept d ON d.dept_id = e.dept_id AND d.tenant_id = e.tenant_id
         LEFT JOIN hr_position p ON p.id = e.position_id AND p.tenant_id = e.tenant_id
         WHERE e.deleted = 0
           AND e.tenant_id = #{tenantId}
@@ -93,8 +87,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     <select id="listEmployeesByUserIds" resultType="com.cloudflow.hr.domain.vo.HrEmployeeSummaryVO">
         SELECT e.id AS employeeId,
                e.tenant_id AS tenantId,
-               CASE WHEN account.user_id IS NOT NULL THEN 1 ELSE 0 END AS userEnabled,
-               CASE WHEN d.deleted = 0 AND d.status = '0' THEN 1 ELSE 0 END AS departmentEnabled,
+               0 AS userEnabled,
+               0 AS departmentEnabled,
                e.employee_no AS employeeNo,
                e.name AS employeeName,
                e.birth_date AS birthDate,
@@ -102,11 +96,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
                e.position_id AS positionId,
                e.employee_status AS status,
                e.user_id AS userId,
-               d.dept_name AS deptName,
+               NULL AS deptName,
                p.position_name AS positionName
         FROM hr_employee e
-        LEFT JOIN sys_user account ON account.user_id = e.user_id AND account.tenant_id = e.tenant_id AND account.deleted = 0 AND account.status = '0'
-        LEFT JOIN sys_dept d ON d.dept_id = e.dept_id AND d.tenant_id = e.tenant_id
         LEFT JOIN hr_position p ON p.id = e.position_id AND p.tenant_id = e.tenant_id
         WHERE e.deleted = 0
           AND e.tenant_id = #{tenantId}
@@ -116,20 +108,41 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
           </foreach>
     </select>
 
-    <select id="listDepartments" resultType="com.cloudflow.hr.domain.vo.HrDeptSummaryVO">
-        SELECT dept_id AS deptId,
-               dept_name AS deptName,
-               parent_id AS parentId,
-               status
-        FROM sys_dept
-        WHERE deleted = 0
-          AND tenant_id = #{tenantId}
-        <if test="deptIds != null and deptIds.size() &gt; 0">
-          AND dept_id IN
-          <foreach collection="deptIds" item="deptId" open="(" separator="," close=")">
-            #{deptId}
-          </foreach>
+    <select id="listReferenceEmployees" resultType="com.cloudflow.hr.domain.vo.HrReferenceEmployeeVO">
+        SELECT e.id,
+               e.name,
+               e.employee_no AS employeeNo,
+               e.dept_id AS deptId,
+               e.post_id AS postId,
+               e.position_id AS positionId,
+               p.position_name AS positionName
+        FROM hr_employee e
+        LEFT JOIN hr_position p ON p.id = e.position_id AND p.tenant_id = e.tenant_id
+        WHERE e.tenant_id = #{tenantId}
+          AND e.deleted = 0
+        <if test="onlyActive">
+          AND e.employee_status NOT IN ('RESIGNED', 'LEFT', 'TERMINATED', 'SUSPENDED')
         </if>
+        <if test="employeeId != null">
+          AND e.id = #{employeeId}
+        </if>
+        ORDER BY e.id ASC
+    </select>
+
+    <select id="listReferencePositions" resultType="com.cloudflow.hr.domain.vo.HrReferencePositionVO">
+        SELECT id,
+               position_name AS positionName,
+               post_id AS postId,
+               status
+        FROM hr_position
+        WHERE tenant_id = #{tenantId}
+        <if test="onlyActive">
+          AND status = 1
+        </if>
+        <if test="positionId != null">
+          AND id = #{positionId}
+        </if>
+        ORDER BY id ASC
     </select>
 
 </mapper>

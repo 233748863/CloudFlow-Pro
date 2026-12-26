@@ -47,7 +47,6 @@
   </select>
   <select id="validScopeIds" resultType="java.lang.Long">
     <choose>
-      <when test="kind == 'DEPT'">SELECT dept_id FROM sys_dept WHERE tenant_id = #{tenantId} AND deleted = 0 AND status = '0' AND dept_id</when>
       <when test="kind == 'POSITION'">SELECT id FROM hr_position WHERE tenant_id = #{tenantId} AND status = 1 AND id</when>
       <when test="kind == 'LEVEL'">SELECT id FROM hr_job_level WHERE tenant_id = #{tenantId} AND status = 1 AND id</when>
       <otherwise>SELECT id FROM hr_employee WHERE 1 = 0 AND id</otherwise>
@@ -68,12 +67,11 @@
     ORDER BY invitation.id, response.id
   </select>
   <select id="employeesForUser" resultType="java.lang.Long">
-    SELECT employee.id FROM hr_employee employee JOIN sys_user account ON account.tenant_id = employee.tenant_id AND account.user_id = employee.user_id
-    WHERE employee.tenant_id = #{tenantId} AND employee.user_id = #{userId} AND employee.deleted = 0 AND account.deleted = 0 AND account.status = '0'
+    SELECT employee.id FROM hr_employee employee
+    WHERE employee.tenant_id = #{tenantId} AND employee.user_id = #{userId} AND employee.deleted = 0
   </select>
   <select id="options" resultType="com.cloudflow.hr.domain.vo.performance.HrAppraisalViews$Option">
     <choose>
-      <when test="kind == 'DEPT'">SELECT dept_id AS identifier, dept_name AS name FROM sys_dept WHERE tenant_id = #{tenantId} AND deleted = 0 AND status = '0' ORDER BY dept_id</when>
       <when test="kind == 'POSITION'">SELECT id AS identifier, position_name AS name FROM hr_position WHERE tenant_id = #{tenantId} AND status = 1 ORDER BY id</when>
       <when test="kind == 'LEVEL'">SELECT id AS identifier, level_name AS name FROM hr_job_level WHERE tenant_id = #{tenantId} AND status = 1 ORDER BY level_rank, id</when>
       <otherwise>SELECT id AS identifier, name FROM hr_employee WHERE 1 = 0</otherwise>
@@ -93,11 +91,5 @@
       AND (employee.name LIKE CONCAT('%', #{query.keyword}, '%') OR employee.employee_no LIKE CONCAT('%', #{query.keyword}, '%'))
     </if>
     ORDER BY employee.id
-  </select>
-  <select id="meetingPeople" resultType="com.cloudflow.hr.domain.vo.performance.HrAppraisalViews$Option">
-    SELECT account.user_id AS identifier, account.nick_name AS name FROM sys_user account
-    WHERE account.tenant_id = #{tenantId} AND account.deleted = 0
-      AND account.user_id IN <foreach collection="userIds" item="identifier" open="(" close=")" separator=",">#{identifier}</foreach>
-    ORDER BY account.user_id
   </select>
 </mapper>

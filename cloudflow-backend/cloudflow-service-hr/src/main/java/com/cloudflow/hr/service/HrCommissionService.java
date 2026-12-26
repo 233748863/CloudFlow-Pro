@@ -2,6 +2,7 @@ package com.cloudflow.hr.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
+import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.event.commission.CommissionEvents;
 import com.cloudflow.common.event.commission.CommissionEvents.Fact;
 import com.cloudflow.common.event.commission.CommissionEvents.Progress;
@@ -11,6 +12,7 @@ import com.cloudflow.common.event.core.BusinessEventEnvelope;
 import com.cloudflow.common.event.outbox.OutboxEvent;
 import com.cloudflow.common.event.outbox.OutboxEventMapper;
 import com.cloudflow.common.event.outbox.OutboxPublisher;
+import com.cloudflow.hr.client.HrCrmCommissionClient;
 import com.cloudflow.hr.domain.entity.HrCompChange;
 import com.cloudflow.hr.domain.entity.HrCompComponent;
 import com.cloudflow.hr.domain.entity.HrEmployee;
@@ -40,6 +42,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @RequiredArgsConstructor
 public class HrCommissionService {
     private final HrCommissionMapper sources;
+    private final HrCrmCommissionClient crmCommissionClient;
     private final HrCompChangeMapper changes;
     private final HrCompComponentMapper components;
     private final HrEmployeeAdvanceMapper employeeLocks;
@@ -142,7 +145,7 @@ public class HrCommissionService {
 
     public void requireReady(Long employeeId, Long periodId) {
         if (periodId == null) return;
-        for (OutboxEvent stored : sources.requests(tenant(), employeeId)) {
+        for (OutboxEvent stored : fetchRequestsByEmployee(employeeId)) {
             Request request = CommissionEvents.request(stored, tenant(), json);
             if (!"POST".equals(request.operation()) || !periodId.equals(request.payrollPeriodId())) continue;
             HrCompChange change = change(request.allocationId());
@@ -184,7 +187,7 @@ public class HrCommissionService {
                 continue;
             }
             if (!"POSTED".equals(progress.state())) throw invalid("提成工资项尚未核定");
-            if (entry.fact().originalAllocationId() == null && !salaryAllocations.containsAll(sources.refunds(tenant(), entry.fact().allocationId())))
+            if (entry.fact().originalAllocationId() == null && !salaryAllocations.containsAll(fetchRefunds(entry.fact().allocationId())))
                 throw invalid("原提成已有退款扣回未包含在本工资单，请先核对原款及全部退款");
             if (entry.fact().originalAllocationId() != null) {
                 HrCompChange original = change(entry.fact().originalAllocationId());
@@ -267,7 +270,7 @@ public class HrCommissionService {
     }
 
     private Fact source(Long allocationId) {
-        Fact fact = sources.source(tenant(), allocationId);
+        Fact fact = fetchSource(allocationId);
         try { CommissionEvents.validateFact(fact); }
         catch (IllegalArgumentException failure) { throw invalid(failure.getMessage()); }
         HrEmployee employee = support.employee(fact.employeeId());
@@ -275,7 +278,7 @@ public class HrCommissionService {
                 || !Set.of("APPROVED", "POSTED", "PAID").contains(fact.commissionStatus())
                     && !(fact.originalAllocationId() != null && "READY".equals(fact.commissionStatus()))) throw invalid("提成缺少已核定原币金额或真实员工映射");
         if (fact.originalAllocationId() != null) {
-            Fact original = sources.source(tenant(), fact.originalAllocationId());
+            Fact original = fetchSource(fact.originalAllocationId());
             try { CommissionEvents.validateFact(original); }
             catch (IllegalArgumentException failure) { throw invalid(failure.getMessage()); }
             if (original.originalAllocationId() != null || !fact.originalEventId().equals(original.eventId())
@@ -345,7 +348,7 @@ public class HrCommissionService {
             if (!actuallyPaid(original) && !assignedTogether(original, periodId, selected))
                 throw invalid("原提成尚未实际发放，请与原提成一同传送到同一工资周期");
         } else if (!actuallyPaid(fact)) {
-            for (Long refundId : sources.refunds(tenant(), fact.allocationId())) {
+            for (Long refundId : fetchRefunds(fact.allocationId())) {
                 if (!assignedTogether(source(refundId), periodId, selected))
                     throw invalid("原提成已有退款，请将原款及全部扣回一同传送到同一工资周期");
             }
@@ -372,12 +375,37 @@ public class HrCommissionService {
             if (change.getPayrollPeriodId() != null) return periodId.equals(change.getPayrollPeriodId()) && "POSTED".equals(progress.state());
         }
         if (selected.contains(fact.allocationId())) return true;
-        for (OutboxEvent stored : sources.selectRequestsByAllocation(tenant(), CommissionEvents.CRM, fact.allocationId(), CommissionEvents.REQUEST)) {
+        for (OutboxEvent stored : fetchRequestsByAllocation(fact.allocationId())) {
             Request request = CommissionEvents.request(stored, tenant(), json);
             if ("POST".equals(request.operation()) && periodId.equals(request.payrollPeriodId())
                     && request.factDigest().equals(CommissionEvents.fingerprint(fact))) return true;
         }
         return false;
+    }
+
+    private Fact fetchSource(Long allocationId) {
+        if (allocationId == null) return null;
+        R<Fact> resp = crmCommissionClient.getSource(allocationId, tenant());
+        return (resp != null && resp.isSuccess()) ? resp.getData() : null;
+    }
+
+    private List<Long> fetchRefunds(Long allocationId) {
+        if (allocationId == null) return List.of();
+        R<List<Long>> resp = crmCommissionClient.getRefunds(allocationId, tenant());
+        return (resp != null && resp.isSuccess() && resp.getData() != null) ? resp.getData() : List.of();
+    }
+
+    private List<OutboxEvent> fetchRequestsByEmployee(Long employeeId) {
+        if (employeeId == null) return List.of();
+        R<List<OutboxEvent>> resp = crmCommissionClient.getRequestsByEmployee(tenant(), employeeId);
+        return (resp != null && resp.isSuccess() && resp.getData() != null) ? resp.getData() : List.of();
+    }
+
+    private List<OutboxEvent> fetchRequestsByAllocation(Long allocationId) {
+        if (allocationId == null) return List.of();
+        R<List<OutboxEvent>> resp = crmCommissionClient.getRequestsByAllocation(
+                tenant(), CommissionEvents.CRM, allocationId, CommissionEvents.REQUEST);
+        return (resp != null && resp.isSuccess() && resp.getData() != null) ? resp.getData() : List.of();
     }
 
     private HrCompChange change(Long allocationId) {

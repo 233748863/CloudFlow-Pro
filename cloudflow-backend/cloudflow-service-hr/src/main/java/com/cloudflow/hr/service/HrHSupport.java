@@ -3,8 +3,12 @@ package com.cloudflow.hr.service;
 import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.core.context.UserContext;
+import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.holiday.api.HolidayCalendarService;
 import com.cloudflow.common.redis.config.RuntimeSysConfigService;
+import com.cloudflow.hr.client.HrAuthReferenceClient;
+import com.cloudflow.hr.client.HrWorkflowQueryClient;
+import com.cloudflow.hr.client.dto.HrRemoteModels;
 import com.cloudflow.hr.domain.dto.HrHRequests.PageQuery;
 import com.cloudflow.hr.domain.entity.*;
 import com.cloudflow.hr.domain.vo.attendance.HrHViews.*;
@@ -40,6 +44,8 @@ public class HrHSupport {
     private final HrLeaveTypeMapper leaveTypes;
     private final HrLeaveDayCalculator leaveDays;
     private final HolidayCalendarService calendars;
+    private final HrAuthReferenceClient authReferenceClient;
+    private final HrWorkflowQueryClient workflowQueryClient;
     private final RuntimeSysConfigService settings;
     private final ObjectMapper objectMapper;
     private final Validator validator;
@@ -64,9 +70,57 @@ public class HrHSupport {
         if (input == null || !validator.validate(input).isEmpty()) throw invalid("请求字段缺失、格式或精度不符合要求");
     }
 
+    public boolean activeUserExists(Long userId) {
+        return userExists(userId, false);
+    }
+
+    public boolean userExistsIncludingInactive(Long userId) {
+        return userExists(userId, true);
+    }
+
+    private boolean userExists(Long userId, boolean includeInactive) {
+        if (userId == null) return false;
+        HrRemoteModels.UserIdsReq req = new HrRemoteModels.UserIdsReq();
+        req.setTenantId(tenantId());
+        req.setUserIds(List.of(userId));
+        req.setIncludeInactive(includeInactive);
+        R<List<HrRemoteModels.UserOptionVO>> resp = authReferenceClient.listUsersByIds(req);
+        return resp != null && resp.isSuccess() && resp.getData() != null && !resp.getData().isEmpty();
+    }
+
+    public List<Long> permissionUserIds(String permission, Long deptId) {
+        HrRemoteModels.PermissionUsersReq req = new HrRemoteModels.PermissionUsersReq();
+        req.setTenantId(tenantId());
+        req.setPermission(permission);
+        req.setDeptId(deptId);
+        req.setIncludeAdmin(true);
+        R<List<HrRemoteModels.UserOptionVO>> resp = authReferenceClient.listUsersByPermission(req);
+        if (resp == null || !resp.isSuccess() || resp.getData() == null) return List.of();
+        return resp.getData().stream().map(HrRemoteModels.UserOptionVO::getUserId).filter(Objects::nonNull).toList();
+    }
+
+    public List<Long> roleUserIds(String roleKey) {
+        R<List<HrRemoteModels.UserOptionVO>> resp = authReferenceClient.listUsersByRole(tenantId(), roleKey);
+        if (resp == null || !resp.isSuccess() || resp.getData() == null) return List.of();
+        return resp.getData().stream().map(HrRemoteModels.UserOptionVO::getUserId).filter(Objects::nonNull).toList();
+    }
+
+    public Map<String, Object> latestDefinition(String processKey) {
+        if (processKey == null || processKey.isBlank()) return null;
+        R<HrRemoteModels.WfDefinitionVO> resp = workflowQueryClient.latestDefinition(tenantId(), processKey);
+        if (resp == null || !resp.isSuccess() || resp.getData() == null) return null;
+        HrRemoteModels.WfDefinitionVO data = resp.getData();
+        Map<String, Object> result = new LinkedHashMap<>();
+        if (data.getDefinitionId() != null) result.put("definitionId", data.getDefinitionId());
+        if (data.getModelJson() != null) result.put("modelJson", data.getModelJson());
+        if (data.getVersion() != null) result.put("version", data.getVersion());
+        if (data.getLockVersion() != null) result.put("lockVersion", data.getLockVersion());
+        return result;
+    }
+
     public Long user() {
         Long userId = UserContext.getUserId();
-        if (userId == null || !Objects.equals(UserContext.getTenantId(), tenantId()) || mapper.activeUser(tenantId(), userId) == null) throw forbidden();
+        if (userId == null || !Objects.equals(UserContext.getTenantId(), tenantId()) || !activeUserExists(userId)) throw forbidden();
         return userId;
     }
 
@@ -95,7 +149,7 @@ public class HrHSupport {
     }
 
     public Long linkedUser(HrEmployee employee) {
-        if (employee.getUserId() == null || mapper.activeUser(tenantId(), employee.getUserId()) == null) {
+        if (employee.getUserId() == null || !activeUserExists(employee.getUserId())) {
             throw conflict("APPLICANT_USER_INVALID", "员工未关联本租户的有效登录用户");
         }
         long count = employees.selectCount(new LambdaQueryWrapper<HrEmployee>().eq(HrEmployee::getTenantId, tenantId())
@@ -244,16 +298,43 @@ public class HrHSupport {
     public Map<String, Object> calendarForShift(Long employeeId, LocalDate date, HrShift shift) {
         Long calendarId = shift.getHolidayCalendarId();
         if (calendarId == null) {
-            List<Long> defaults = mapper.fallbackCalendars(tenantId(), employeeId);
-            if (defaults.size() != 1 || defaults.get(0) == null) throw conflict("CALENDAR_MISSING", "部门及租户没有唯一有效默认日历");
-            calendarId = defaults.get(0);
+            HrEmployee emp = employeeId == null ? null : employees.selectById(employeeId);
+            if (emp == null || !Objects.equals(emp.getTenantId(), tenantId()) || Integer.valueOf(1).equals(emp.getDeleted()) || emp.getDeptId() == null) {
+                throw conflict("CALENDAR_MISSING", "部门及租户没有唯一有效默认日历");
+            }
+            HrRemoteModels.DeptQueryReq deptReq = new HrRemoteModels.DeptQueryReq();
+            deptReq.setTenantId(tenantId());
+            deptReq.setOnlyActive(false);
+            deptReq.setDeptId(emp.getDeptId());
+            R<List<HrRemoteModels.DeptDetailVO>> deptResp = authReferenceClient.listDepts(deptReq);
+            if (deptResp == null || !deptResp.isSuccess() || deptResp.getData() == null || deptResp.getData().size() != 1) {
+                throw conflict("CALENDAR_MISSING", "部门及租户没有唯一有效默认日历");
+            }
+            calendarId = deptResp.getData().get(0).getHolidayCalendarId();
+            if (calendarId == null) {
+                R<Long> defaultResp = authReferenceClient.getDefaultHolidayCalendarId(tenantId());
+                calendarId = (defaultResp != null && defaultResp.isSuccess()) ? defaultResp.getData() : null;
+            }
+            if (calendarId == null) throw conflict("CALENDAR_MISSING", "部门及租户没有唯一有效默认日历");
         }
         return calendarDetails(calendarId, date);
     }
 
     private Map<String, Object> calendarDetails(Long calendarId, LocalDate date) {
-        Map<String, Object> source = mapper.calendar(tenantId(), calendarId, date);
-        if (source == null || !"ENABLED".equals(source.get("status"))) throw conflict("CALENDAR_MISSING", "未配置本租户启用的日历");
+        R<HrRemoteModels.HolidayCalendarFactVO> resp = calendarId == null ? null : authReferenceClient.getHolidayCalendarFact(tenantId(), calendarId, date);
+        HrRemoteModels.HolidayCalendarFactVO fact = (resp != null && resp.isSuccess()) ? resp.getData() : null;
+        if (fact == null || !"ENABLED".equals(fact.getStatus())) throw conflict("CALENDAR_MISSING", "未配置本租户启用的日历");
+        Map<String, Object> source = new TreeMap<>();
+        if (fact.getCalendarId() != null) source.put("calendarId", fact.getCalendarId());
+        if (fact.getCalendarVersion() != null) source.put("calendarVersion", fact.getCalendarVersion());
+        if (fact.getStatus() != null) source.put("status", fact.getStatus());
+        if (fact.getWeeklyRestDays() != null) source.put("weeklyRestDays", fact.getWeeklyRestDays());
+        if (fact.getDefaultFlag() != null) source.put("defaultFlag", fact.getDefaultFlag());
+        if (fact.getDateId() != null) source.put("dateId", fact.getDateId());
+        if (fact.getDateVersion() != null) source.put("dateVersion", fact.getDateVersion());
+        if (fact.getDateType() != null) source.put("dateType", fact.getDateType());
+        if (fact.getTriplePayFlag() != null) source.put("triplePayFlag", fact.getTriplePayFlag());
+        if (fact.getYearNo() != null) source.put("yearNo", fact.getYearNo());
         Map<String, Object> result = new TreeMap<>(source);
         if (source.get("dateType") == null) {
             String restDays = String.valueOf(source.get("weeklyRestDays"));
@@ -312,7 +393,7 @@ public class HrHSupport {
     }
 
     public Map<String, Object> referralApprovals(HrEmployee referrer, Long submitter) {
-        if (submitter == null || mapper.activeUser(tenantId(), submitter) == null) throw forbidden();
+        if (!activeUserExists(submitter)) throw forbidden();
         Long beneficiary = linkedUser(referrer);
         List<String> excluded = java.util.stream.Stream.of(submitter, beneficiary).distinct().map(String::valueOf).toList();
         Map<String, Object> snapshot = approvalContext("sys.hr.referral", referrer, submitter, excluded);
@@ -325,14 +406,14 @@ public class HrHSupport {
         if (approvalUsers.size() != 2 || !approvalUsers.path("responsibleUserId").isTextual() || !approvalUsers.path("hrUserId").isTextual()) throw conflict("APPROVER_MISSING", "须配置已核定的负责人与人事审批人");
         String responsible = approvalUsers.path("responsibleUserId").asText();
         String humanResources = approvalUsers.path("hrUserId").asText();
-        List<String> allowed = mapper.permissionUsers(tenantId(), "workflow:task:complete", applicant.getDeptId()).stream().map(String::valueOf).toList();
+        List<String> allowed = permissionUserIds("workflow:task:complete", applicant.getDeptId()).stream().map(String::valueOf).toList();
         if (!responsible.matches("[1-9][0-9]{0,18}") || !humanResources.matches("[1-9][0-9]{0,18}") || responsible.equals(humanResources)
                 || excluded.contains(responsible) || excluded.contains(humanResources) || !allowed.containsAll(List.of(responsible, humanResources))) {
             throw conflict("APPROVER_INVALID", "审批人须有效、互不重复、有办理资格且排除申请双方");
         }
         String processKey = settings.getString(prefix + ".processKey", "");
         if (processKey == null || processKey.isBlank()) throw conflict("WORKFLOW_NOT_CONFIGURED", "审批流程尚未配置");
-        Map<String, Object> definition = mapper.definition(tenantId(), processKey);
+        Map<String, Object> definition = latestDefinition(processKey);
         if (definition == null) throw conflict("WORKFLOW_NOT_CONFIGURED", "审批流程尚未正式发布");
         validateModel(tree(String.valueOf(definition.get("modelJson"))));
         Map<String, Object> snapshot = new TreeMap<>();
@@ -444,7 +525,7 @@ public class HrHSupport {
     }
 
     public void callbackActor(ObjectNode snapshot, Long approverId, String result) {
-        if (approverId == null || mapper.activeUser(tenantId(), approverId) == null) throw conflict("APPROVER_INVALID", "审批结果缺少有效办理人");
+        if (!activeUserExists(approverId)) throw conflict("APPROVER_INVALID", "审批结果缺少有效办理人");
         String actor = approverId.toString();
         for (JsonNode excluded : snapshot.path(EXCLUDED_USERS)) if (actor.equals(excluded.asText())) throw forbidden();
         boolean allowed = false;
@@ -480,13 +561,13 @@ public class HrHSupport {
     }
 
     public Map<String, Object> advanceCorrectionApprovals(HrEmployee employee, Long applicant) {
-        if (applicant == null || mapper.activeUser(tenantId(), applicant) == null) throw conflict("APPLICANT_USER_INVALID", "借款补正发起人须为本租户有效用户");
+        if (!activeUserExists(applicant)) throw conflict("APPLICANT_USER_INVALID", "借款补正发起人须为本租户有效用户");
         return correctionApprovals(employee, applicant, employee.getUserId());
     }
 
     private Map<String, Object> correctionApprovals(HrEmployee employee, Long applicant, Long beneficiary) {
         String processKey = settings.getString("sys.hr.payroll.correctionProcessKey", "");
-        Map<String, Object> definition = processKey == null || processKey.isBlank() ? null : mapper.definition(tenantId(), processKey);
+        Map<String, Object> definition = latestDefinition(processKey);
         if (definition == null) throw conflict("WORKFLOW_NOT_CONFIGURED", "工资补正审批尚未正式发布");
         ObjectNode model = tree(String.valueOf(definition.get("modelJson"))); JsonNode nodes = model.path("nodes"); JsonNode edges = model.path("edges");
         if (!nodes.isArray() || nodes.size() != 3 || !edges.isArray() || edges.size() != 2) throw conflict("WORKFLOW_MODEL_UNSAFE", "关联补正须使用D财务核验流程");
@@ -504,8 +585,8 @@ public class HrHSupport {
         }
         Set<String> actual = new HashSet<>(); for (JsonNode edge : edges) { unconditional(edge); actual.add(edge.path("source").asText() + ":" + edge.path("target").asText()); }
         if (!actual.equals(Set.of(nodeIds.get("START") + ":" + nodeIds.get("APPROVAL"), nodeIds.get("APPROVAL") + ":" + nodeIds.get("END")))) throw conflict("WORKFLOW_MODEL_UNSAFE", "工资补正模型存在绕过财务的路径");
-        List<Long> qualified = mapper.permissionUsers(tenantId(), "workflow:task:complete", employee.getDeptId());
-        List<String> approvers = mapper.roleUsers(tenantId(), "finance").stream().filter(qualified::contains)
+        List<Long> qualified = permissionUserIds("workflow:task:complete", employee.getDeptId());
+        List<String> approvers = roleUserIds("finance").stream().filter(qualified::contains)
                 .filter(userId -> !userId.equals(applicant) && !userId.equals(beneficiary)).map(String::valueOf).toList();
         if (approvers.isEmpty()) throw conflict("APPROVER_MISSING", "没有排除原申请人后的有效财务审批人");
         Map<String, Object> snapshot = new TreeMap<>(); snapshot.put("applicantUserId", applicant.toString()); snapshot.put(EXCLUDED_USERS, List.of(applicant.toString()));
@@ -515,7 +596,7 @@ public class HrHSupport {
     }
 
     public void correctionActor(ObjectNode snapshot, Long approverId) {
-        if (approverId == null || mapper.activeUser(tenantId(), approverId) == null) throw conflict("APPROVER_INVALID", "补正回调缺少有效办理人");
+        if (!activeUserExists(approverId)) throw conflict("APPROVER_INVALID", "补正回调缺少有效办理人");
         String actor = approverId.toString();
         for (JsonNode excluded : snapshot.path(EXCLUDED_USERS)) if (actor.equals(excluded.asText())) throw forbidden();
         for (JsonNode approved : snapshot.path("hCorrectionApproverIds")) if (actor.equals(approved.asText())) return;

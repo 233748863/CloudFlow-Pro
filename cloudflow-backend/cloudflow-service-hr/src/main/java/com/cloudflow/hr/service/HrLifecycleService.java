@@ -6,6 +6,7 @@ import com.cloudflow.common.redis.config.RuntimeSysConfigService;
 import com.cloudflow.common.redis.config.SysConfigKeys;
 import com.cloudflow.common.tenant.TenantContext;
 import com.cloudflow.hr.client.AuthServiceClient;
+import com.cloudflow.hr.client.dto.UserUpdateDTO;
 import com.cloudflow.hr.domain.dto.HrLifecycleApplicationPayload;
 import com.cloudflow.hr.domain.dto.HrLifecycleStatusChangePayload;
 import com.cloudflow.hr.domain.dto.HrLifecycleTaskPayload;
@@ -474,6 +475,26 @@ public class HrLifecycleService {
             organizationService.adjustHeadcountOnEmployeeChange(tenantId, oldDeptId, oldPositionId, -1);
             organizationService.adjustHeadcountOnEmployeeChange(tenantId, newDeptId, newPositionId, 1);
             guardService.invalidateHolidayAssignments();
+        }
+        syncAuthUserAfterTransfer(employee);
+    }
+
+    private void syncAuthUserAfterTransfer(HrEmployee employee) {
+        if (employee == null || employee.getUserId() == null) {
+            return;
+        }
+        UserUpdateDTO syncDto = new UserUpdateDTO();
+        syncDto.setDeptId(employee.getDeptId());
+        syncDto.setForceDeptSync(Boolean.TRUE);
+        syncDto.setNickName(employee.getName());
+        syncDto.setEmail(employee.getEmail());
+        syncDto.setPhonenumber(employee.getPhone());
+        if (employee.getPostId() != null) {
+            syncDto.setPostIds(List.of(employee.getPostId()));
+        }
+        R<Void> syncResult = authServiceClient.syncUserProfile(employee.getUserId(), syncDto);
+        if (syncResult == null || !syncResult.isSuccess()) {
+            throw new HrBusinessException("调岗生效同步系统账号部门失败，请核对后重试");
         }
     }
 

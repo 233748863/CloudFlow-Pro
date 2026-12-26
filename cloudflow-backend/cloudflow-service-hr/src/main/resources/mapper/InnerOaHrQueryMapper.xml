@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.InnerOaHrQueryMapper">
+
+    <select id="selectApplicantPositionLevels" resultType="java.lang.String">
+        SELECT level_entry.level_code
+        FROM hr_employee employee
+        LEFT JOIN hr_position position_entry ON position_entry.id = employee.position_id
+            AND position_entry.tenant_id = employee.tenant_id AND position_entry.status = 1
+        LEFT JOIN hr_job_level level_entry ON level_entry.id = position_entry.level_id
+            AND level_entry.tenant_id = employee.tenant_id AND level_entry.status = 1
+        WHERE employee.user_id = #{userId} AND employee.tenant_id = #{tenantId} AND employee.deleted = 0
+          AND employee.employee_status NOT IN ('RESIGNED', 'TERMINATED')
+    </select>
+
+    <select id="selectActiveEmployees" resultType="com.cloudflow.hr.domain.vo.InnerOaHrQueryModels$EmployeeRefVO">
+        SELECT employee.id, employee.tenant_id AS tenantId, employee.employee_no AS employeeNo,
+               employee.name, employee.user_id AS userId, employee.dept_id AS deptId,
+               position.level_id AS jobLevelId, employee.employee_status AS employeeStatus
+        FROM hr_employee employee
+        LEFT JOIN hr_position position ON position.id = employee.position_id
+            AND position.tenant_id = employee.tenant_id
+        WHERE employee.tenant_id = #{tenantId}
+          AND employee.deleted = 0
+          AND employee.employee_status NOT IN ('RESIGNED', 'TERMINATED')
+        <if test="userId != null">
+          AND employee.user_id = #{userId}
+        </if>
+        <if test="employeeId != null">
+          AND employee.id = #{employeeId}
+        </if>
+        ORDER BY employee.id ASC
+    </select>
+
+    <select id="selectEmployeeRecord" resultType="com.cloudflow.hr.domain.vo.InnerOaHrQueryModels$EmployeeRefVO">
+        SELECT id, tenant_id AS tenantId, employee_no AS employeeNo, name, user_id AS userId, dept_id AS deptId,
+               employee_status AS employeeStatus
+        FROM hr_employee
+        WHERE tenant_id = #{tenantId} AND id = #{employeeId} AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="countEmployeeLinksByUser" resultType="long">
+        SELECT COUNT(*)
+        FROM hr_employee
+        WHERE tenant_id = #{tenantId} AND user_id = #{userId} AND deleted = 0
+    </select>
+
+    <select id="selectJobLevels" resultType="com.cloudflow.hr.domain.vo.InnerOaHrQueryModels$JobLevelRefVO">
+        SELECT id, tenant_id AS tenantId, level_name AS name
+        FROM hr_job_level
+        WHERE tenant_id = #{tenantId} AND status = 1
+        <if test="id != null">
+          AND id = #{id}
+        </if>
+        ORDER BY level_rank ASC, id ASC
+    </select>
+
+    <select id="selectAdvanceEmployeeId" resultType="java.lang.Long">
+        SELECT employee_id FROM hr_employee_advance WHERE tenant_id = #{tenantId} AND advance_id = #{advanceId}
+    </select>
+
+    <select id="selectAdvancePaymentSource" resultType="com.cloudflow.hr.domain.vo.InnerOaHrQueryModels$AdvancePaymentSourceVO" flushCache="true" useCache="false">
+        SELECT advance.advance_id AS advanceId,
+               advance.employee_id AS employeeId,
+               employee.user_id AS userId,
+               JSON_UNQUOTE(JSON_EXTRACT(advance.rule_snapshot, '$.employeeName')) AS employeeName,
+               employee.dept_id AS deptId,
+               advance.advance_no AS advanceNo,
+               advance.advance_amount AS amount,
+               advance.purpose,
+               advance.status,
+               advance.approval_status AS approvalStatus,
+               advance.instance_id AS instanceId,
+               advance.payment_request_id AS paymentRequestId
+        FROM hr_employee_advance advance
+        JOIN hr_employee employee ON employee.tenant_id = advance.tenant_id AND employee.id = advance.employee_id AND employee.deleted = 0
+        WHERE advance.tenant_id = #{tenantId} AND advance.advance_id = #{advanceId}
+          AND JSON_UNQUOTE(JSON_EXTRACT(advance.rule_snapshot, '$.workflow.applicantUserId')) = CAST(employee.user_id AS CHAR)
+          AND JSON_TYPE(JSON_EXTRACT(advance.rule_snapshot, '$.employeeName')) = 'STRING'
+        LIMIT 1
+    </select>
+
+    <select id="countCallbackSideEffect" resultType="int" flushCache="true" useCache="false">
+        SELECT COUNT(*)
+        FROM wf_callback_side_effect
+        WHERE tenant_id = #{tenantId}
+          AND business_type = #{businessType}
+          AND business_id = #{businessId}
+          AND process_instance_id = #{instanceId}
+          AND effect_key = #{effectKey}
+    </select>
+
+    <select id="countFundableEmployee" resultType="int" flushCache="true" useCache="false">
+        SELECT COUNT(*)
+        FROM hr_employee employee
+        WHERE employee.tenant_id = #{tenantId}
+          AND employee.id = #{employeeId}
+          AND employee.deleted = 0
+          AND employee.user_id IS NOT NULL
+          AND employee.employee_status IN ('ACTIVE', 'REGULAR', 'PROBATION', 'INTERN', 'ON_LEAVE', 'TRANSFERRED')
+          AND employee.hire_date &lt;= CURRENT_DATE
+          AND (employee.resign_date IS NULL OR employee.resign_date &gt; CURRENT_DATE)
+          AND NOT EXISTS (
+            SELECT 1 FROM hr_employee duplicate_employee
+            WHERE duplicate_employee.tenant_id = employee.tenant_id
+              AND duplicate_employee.user_id = employee.user_id
+              AND duplicate_employee.deleted = 0
+              AND duplicate_employee.id != employee.id
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM hr_final_settlement settlement
+            WHERE settlement.tenant_id = employee.tenant_id
+              AND settlement.employee_id = employee.id
+              AND settlement.settlement_kind = 'NORMAL'
+              AND settlement.superseded_flag = 0
+              AND settlement.relieving_date &gt;= employee.hire_date
+              AND (settlement.status IN ('CONFIRMED', 'PAID', 'CLOSED') OR settlement.approval_status = 'SUBMITTED')
+          )
+    </select>
+
+    <select id="selectSettlementEmployeeId" resultType="java.lang.Long">
+        SELECT employee_id FROM hr_final_settlement WHERE tenant_id = #{tenantId} AND settlement_id = #{settlementId}
+    </select>
+
+    <select id="selectSettlementPaymentSource" resultType="com.cloudflow.hr.domain.vo.InnerOaHrQueryModels$SettlementPaymentSourceVO" flushCache="true" useCache="false">
+        SELECT settlement.settlement_id AS settlementId,
+               settlement.employee_id AS employeeId,
+               employee.user_id AS userId,
+               JSON_UNQUOTE(JSON_EXTRACT(settlement.calculation_snapshot, '$.confirmation.employeeName')) AS employeeName,
+               employee.dept_id AS deptId,
+               settlement.settlement_no AS settlementNo,
+               settlement.net_amount AS amount,
+               settlement.status,
+               settlement.approval_status AS approvalStatus,
+               settlement.instance_id AS instanceId,
+               settlement.payment_request_id AS paymentRequestId,
+               CAST(JSON_UNQUOTE(JSON_EXTRACT(settlement.calculation_snapshot, '$.workflow.approval.applicantUserId')) AS UNSIGNED) AS submitterUserId,
+               CAST(JSON_UNQUOTE(JSON_EXTRACT(settlement.calculation_snapshot, '$.workflow.revision')) AS UNSIGNED) AS workflowRevision,
+               JSON_UNQUOTE(JSON_EXTRACT(settlement.calculation_snapshot, '$.workflow.decision')) AS workflowDecision,
+               JSON_UNQUOTE(JSON_EXTRACT(settlement.calculation_snapshot, '$.workflow.approval.financeNodeId')) AS financeNodeId,
+               CAST(JSON_UNQUOTE(JSON_EXTRACT(settlement.calculation_snapshot, '$.workflow.decisionActor')) AS UNSIGNED) AS decisionActor,
+               CAST(JSON_UNQUOTE(JSON_EXTRACT(settlement.calculation_snapshot, '$.workflow.approval.settlementEmployeeUserId')) AS UNSIGNED) AS settlementEmployeeUserId,
+               EXISTS (
+                 SELECT 1 FROM wf_callback_side_effect effect
+                 WHERE effect.tenant_id = settlement.tenant_id
+                   AND effect.business_type = 'HR_SETTLEMENT'
+                   AND effect.business_id = settlement.settlement_id
+                   AND effect.process_instance_id = settlement.instance_id
+                   AND effect.effect_key = 'SETTLEMENT_DECISION'
+               ) AS callbackEffectExists
+        FROM hr_final_settlement settlement
+        JOIN hr_employee employee ON employee.tenant_id = settlement.tenant_id AND employee.id = settlement.employee_id AND employee.deleted = 0
+        WHERE settlement.tenant_id = #{tenantId} AND settlement.settlement_id = #{settlementId}
+          AND ((settlement.settlement_kind = 'NORMAL' AND settlement.reversal_of_id IS NULL
+                AND (settlement.superseded_flag = 0 OR (settlement.superseded_flag = 1 AND settlement.status IN ('PAID','CLOSED')
+                  AND EXISTS (SELECT 1 FROM hr_final_settlement returned WHERE returned.tenant_id = settlement.tenant_id
+                    AND returned.reversal_of_id = settlement.settlement_id AND returned.settlement_kind = 'REVERSAL'
+                    AND returned.employee_id = settlement.employee_id AND returned.lifecycle_application_id = settlement.lifecycle_application_id
+                    AND returned.net_amount = -settlement.net_amount AND returned.status IN ('PAID','CLOSED') AND returned.paid_time IS NOT NULL))))
+            OR (settlement.settlement_kind = 'REVERSAL' AND settlement.superseded_flag = 0
+                AND EXISTS (SELECT 1 FROM hr_final_settlement original WHERE original.tenant_id = settlement.tenant_id
+                  AND original.settlement_id = settlement.reversal_of_id AND original.settlement_kind = 'NORMAL' AND original.reversal_of_id IS NULL
+                  AND original.employee_id = settlement.employee_id AND original.lifecycle_application_id = settlement.lifecycle_application_id
+                  AND original.net_amount = -settlement.net_amount AND original.status IN ('PAID','CLOSED') AND original.paid_time IS NOT NULL
+                  AND (original.superseded_flag = 0 OR (original.superseded_flag = 1 AND settlement.status IN ('PAID','CLOSED'))))))
+          AND settlement.confirmed_time IS NOT NULL AND settlement.confirmed_by IS NOT NULL
+          AND JSON_UNQUOTE(JSON_EXTRACT(settlement.calculation_snapshot, '$.confirmation.employeeUserId')) = CAST(employee.user_id AS CHAR)
+          AND JSON_UNQUOTE(JSON_EXTRACT(settlement.calculation_snapshot, '$.confirmation.deptId')) = CAST(employee.dept_id AS CHAR)
+          AND JSON_UNQUOTE(JSON_EXTRACT(settlement.calculation_snapshot, '$.confirmation.direction')) = 'PAYMENT'
+          AND JSON_TYPE(JSON_EXTRACT(settlement.calculation_snapshot, '$.confirmation.employeeName')) = 'STRING'
+          AND CAST(JSON_UNQUOTE(JSON_EXTRACT(settlement.calculation_snapshot, '$.confirmation.netAmount')) AS DECIMAL(14,2)) = settlement.net_amount
+          AND NOT EXISTS (SELECT 1 FROM hr_employee duplicate_employee WHERE duplicate_employee.tenant_id = employee.tenant_id
+            AND duplicate_employee.user_id = employee.user_id AND duplicate_employee.deleted = 0 AND duplicate_employee.id != employee.id)
+        LIMIT 1
+    </select>
+
+</mapper>

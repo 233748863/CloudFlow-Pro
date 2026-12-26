@@ -1,12 +1,14 @@
 package com.cloudflow.hr.service;
 
 import com.cloudflow.common.audit.annotation.Audit;
+import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.redis.config.RuntimeSysConfigService;
 import com.cloudflow.common.workflow.callback.domain.ApprovalResultDTO;
+import com.cloudflow.hr.client.HrWorkflowQueryClient;
+import com.cloudflow.hr.client.dto.HrRemoteModels;
 import com.cloudflow.hr.domain.entity.HrCandidate;
 import com.cloudflow.hr.domain.entity.HrOffer;
 import com.cloudflow.hr.domain.entity.HrPosition;
-import com.cloudflow.hr.mapper.HrHMapper;
 import com.cloudflow.hr.mapper.HrOfferMapper;
 import com.cloudflow.hr.mapper.HrPositionMapper;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -29,8 +31,8 @@ public class HrRecruitmentApprovalService {
     private final HrRecruitmentIdentityService identities;
     private final HrRuleSupport support;
     private final HrRuleWorkflowService workflow;
+    private final HrWorkflowQueryClient workflowQueryClient;
     private final HrHSupport access;
-    private final HrHMapper lookups;
     private final RuntimeSysConfigService settings;
     private final HrReferralProgressService progress;
 
@@ -52,10 +54,10 @@ public class HrRecruitmentApprovalService {
                     "positionId", position.getId().toString(), "positionName", position.getPositionName(),
                     "salary", offer.getSalary().toPlainString(), "expectedOnboardDate", offer.getExpectedArrivalDate().toString());
             String processKey = settings.getString("sys.hr.offer.processKey", "offer_approval");
-            Map<String, Object> definition = lookups.definition(tenantId(), processKey);
+            Map<String, Object> definition = access.latestDefinition(processKey);
             if (definition == null) throw conflict("WORKFLOW_NOT_CONFIGURED", "录用审批流程尚未发布");
             com.fasterxml.jackson.databind.node.ObjectNode model = access.tree(String.valueOf(definition.get("modelJson")));
-            List<Long> approvers = lookups.roleUsers(tenantId(), "admin").stream()
+            List<Long> approvers = access.roleUserIds("admin").stream()
                     .filter(userId -> !Objects.equals(userId, access.user())).toList();
             if (approvers.isEmpty()) throw conflict("APPROVER_MISSING", "录用审批缺少独立的管理员审批人");
             access.validateOfferModel(model);
@@ -83,9 +85,24 @@ public class HrRecruitmentApprovalService {
         if (actor == null || Objects.equals(actor, HrHSupport.number(submission.get("applicantUserId")))
                 || !(submission.get("offerApproverIds") instanceof List<?> approvers)
                 || approvers.stream().map(HrHSupport::number).noneMatch(actor::equals)
-                || !lookups.roleUsers(tenantId(), "admin").contains(actor)) throw forbidden();
+                || !access.roleUserIds("admin").contains(actor)) throw forbidden();
+        HrOffer offer = offers.selectScopedById(tenantId(), result.getBusinessId());
+        if (offer == null || !Objects.equals(offer.getProcessInstanceId(), result.getProcessInstanceId())) {
+            throw conflict("OFFER_DECISION_MISSING", "录用审批缺少对应流程的真实办理结果");
+        }
         String resultStatus = "APPROVED".equals(result.getApprovalResult()) ? "PASSED" : "REJECTED".equals(result.getApprovalResult()) ? "REJECTED" : "";
-        if (offers.decisionMatches(tenantId(), result.getBusinessId(), result.getProcessInstanceId(), resultStatus, actor) != 1) throw conflict("OFFER_DECISION_MISSING", "录用审批缺少对应流程的真实办理结果");
+        HrRemoteModels.WfDecisionCheckReq decisionReq = new HrRemoteModels.WfDecisionCheckReq();
+        decisionReq.setTenantId(tenantId());
+        decisionReq.setInstanceId(result.getProcessInstanceId());
+        decisionReq.setStatus(resultStatus);
+        decisionReq.setActor(actor);
+        decisionReq.setBusinessType("OFFER");
+        decisionReq.setBusinessId(String.valueOf(result.getBusinessId()));
+        decisionReq.setMode("HR_OFFER");
+        R<Boolean> decisionResp = workflowQueryClient.decisionMatches(decisionReq);
+        if (decisionResp == null || !decisionResp.isSuccess() || !Boolean.TRUE.equals(decisionResp.getData())) {
+            throw conflict("OFFER_DECISION_MISSING", "录用审批缺少对应流程的真实办理结果");
+        }
     }
 
     @Audit(name = "办理录用审批后续状态", spel = "#offerId")

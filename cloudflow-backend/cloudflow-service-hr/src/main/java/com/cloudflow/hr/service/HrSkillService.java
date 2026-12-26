@@ -6,6 +6,9 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.PageResult;
+import com.cloudflow.common.core.domain.R;
+import com.cloudflow.hr.client.HrAuthReferenceClient;
+import com.cloudflow.hr.client.dto.HrRemoteModels;
 import com.cloudflow.hr.domain.dto.HrSkillRequests;
 import com.cloudflow.hr.domain.entity.HrEmployee;
 import com.cloudflow.hr.domain.entity.HrEmployeeSkill;
@@ -70,6 +73,7 @@ public class HrSkillService {
     private final HrTrainingCertificateMapper certificates;
     private final HrHSupport access;
     private final HrRuleSupport support;
+    private final HrAuthReferenceClient authReferenceClient;
 
     public PageResult<HrSkillViews.Definition> definitions(HrSkillRequests.Query query) {
         access.permission("hr:skill:list");
@@ -512,13 +516,28 @@ public class HrSkillService {
         List<HrEmployeeSkill> currentRows = skillIds.isEmpty() ? List.of()
                 : assessments.selectCurrentByEmployeesAndSkills(tenantId(), employeeIds, skillIds);
         Map<EmployeeSkill, Integer> levels = effectiveLevels(currentRows);
+        Set<Long> eligibleUserIds = Set.of();
+        if (recommend) {
+            HrRemoteModels.PermissionUsersReq permReq = new HrRemoteModels.PermissionUsersReq();
+            permReq.setTenantId(tenantId());
+            permReq.setPermission("hr:training:enroll:add");
+            permReq.setIncludeAdmin(false);
+            R<List<HrRemoteModels.UserOptionVO>> permResp = authReferenceClient.listUsersByPermission(permReq);
+            if (permResp != null && permResp.isSuccess() && permResp.getData() != null) {
+                eligibleUserIds = permResp.getData().stream()
+                        .map(HrRemoteModels.UserOptionVO::getUserId)
+                        .filter(Objects::nonNull)
+                        .collect(java.util.stream.Collectors.toSet());
+            }
+        }
         List<HrSkillMapper.RecommendationTarget> targets = new ArrayList<>();
         for (HrEmployee employee : employees) {
+            boolean canEnroll = recommend && employee.getUserId() != null && eligibleUserIds.contains(employee.getUserId());
             for (HrPositionSkill requirement : requiredByPosition.getOrDefault(employee.getPositionId(), List.of())) {
                 HrSkill definition = definitions.get(requirement.getSkillId());
                 if (definition == null) throw new HrHException("SKILL_NOT_FOUND", "技能不存在", 404);
                 int level = levels.getOrDefault(new EmployeeSkill(employee.getId(), requirement.getSkillId()), 0);
-                if (recommend && HrSkillRules.gap(requirement.getRequiredLevel(), level) > 0 && "ACTIVE".equals(definition.getStatus())) {
+                if (canEnroll && HrSkillRules.gap(requirement.getRequiredLevel(), level) > 0 && "ACTIVE".equals(definition.getStatus())) {
                     targets.add(new HrSkillMapper.RecommendationTarget(employee.getId(), requirement.getSkillId(), requirement.getRequiredLevel()));
                 }
             }

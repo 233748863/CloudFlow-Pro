@@ -305,7 +305,7 @@ public class HrOvertimeService {
     }
     private void notifyProcessors(HrOvertimeRequest row, String permission, String action) {
         Long applicant = HrHSupport.number(helper.tree(row.getPolicySnapshot()).path("applicantUserId").asText());
-        List<Long> recipients = mapper.permissionUsers(tenantId(), permission, row.getDeptId()).stream().filter(userId -> !userId.equals(applicant)).toList();
+        List<Long> recipients = helper.permissionUserIds(permission, row.getDeptId()).stream().filter(userId -> !userId.equals(applicant)).toList();
         events.notify("HR_OVERTIME_ACTION_REQUIRED", BUSINESS_TYPE, row.getRequestId(), row.getRequestNo(), row.getStatus(), row.getVersion(), recipients, action, "/hr/overtime?requestId=" + row.getRequestId());
     }
     private void notifyResult(HrOvertimeRequest row) {

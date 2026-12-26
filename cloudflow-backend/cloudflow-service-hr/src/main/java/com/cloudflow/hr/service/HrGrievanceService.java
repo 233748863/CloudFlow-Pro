@@ -12,6 +12,8 @@ import com.cloudflow.common.message.api.MessageSender;
 import com.cloudflow.common.message.constant.MessageCategory;
 import com.cloudflow.common.redis.config.RuntimeSysConfigService;
 import com.cloudflow.hr.client.AuthServiceClient;
+import com.cloudflow.hr.client.HrAuthReferenceClient;
+import com.cloudflow.hr.client.dto.HrRemoteModels;
 import com.cloudflow.hr.client.vo.UserVO;
 import com.cloudflow.hr.domain.dto.HrGrievanceAction;
 import com.cloudflow.hr.domain.dto.HrGrievanceQuery;
@@ -28,7 +30,6 @@ import com.cloudflow.hr.domain.vo.grievance.HrGrievanceStatisticsVO;
 import com.cloudflow.hr.domain.vo.grievance.HrGrievanceUploadVO;
 import com.cloudflow.hr.domain.vo.grievance.HrGrievanceVO;
 import com.cloudflow.hr.exception.HrBusinessException;
-import com.cloudflow.hr.mapper.HrFileStorageMapper;
 import com.cloudflow.hr.mapper.HrGrievanceMapper;
 import com.cloudflow.hr.mapper.HrGrievanceRecordMapper;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -69,8 +70,8 @@ public class HrGrievanceService {
     private final HrRuleSupport support;
     private final HrOrgDirectoryService orgDirectoryService;
     private final AuthServiceClient authServiceClient;
+    private final HrAuthReferenceClient authReferenceClient;
     private final HrFileStorage storage;
-    private final HrFileStorageMapper fileMapper;
     private final HrMessageService employeeMessages;
     private final MessageSender messageSender;
     private final HolidayCalendarService calendars;
@@ -257,14 +258,18 @@ public class HrGrievanceService {
             throw new HrBusinessException("FORBIDDEN", "仅人力资源角色可分派处理人");
         }
         Long applicantUser = support.employee(grievance.getEmployeeId()).getUserId();
-        return grievanceMapper.selectHandlers(HrRuleSupport.tenantId()).stream()
-                .filter(user -> {
-                    Long userId = ((Number) user.get("userId")).longValue();
-                    return !Objects.equals(userId, applicantUser) && !HrGrievanceRules.targeted(grievance, userId);
-                })
-                .map(user -> new HrGrievanceHandlerVO(
-                        ((Number) user.get("userId")).longValue(),
-                        String.valueOf(user.get("userName"))))
+        HrRemoteModels.PermissionUsersReq permReq = new HrRemoteModels.PermissionUsersReq();
+        permReq.setTenantId(HrRuleSupport.tenantId());
+        permReq.setPermission("hr:grievance:manage:handle");
+        permReq.setIncludeAdmin(true);
+        R<List<HrRemoteModels.UserOptionVO>> resp = authReferenceClient.listUsersByPermission(permReq);
+        List<HrRemoteModels.UserOptionVO> users = resp != null && resp.isSuccess() && resp.getData() != null
+                ? resp.getData() : List.of();
+        return users.stream()
+                .filter(user -> user.getUserId() != null
+                        && !Objects.equals(user.getUserId(), applicantUser)
+                        && !HrGrievanceRules.targeted(grievance, user.getUserId()))
+                .map(user -> new HrGrievanceHandlerVO(user.getUserId(), user.getNickName()))
                 .toList();
     }
 
@@ -305,11 +310,15 @@ public class HrGrievanceService {
         if (!allowed.contains(fileId)) {
             throw new HrBusinessException("FORBIDDEN", "无权访问该附件");
         }
-        Map<String, Object> metadata = fileMapper.selectFileMetadata(fileId, HrRuleSupport.tenantId());
-        if (metadata == null || !Set.of("HR_GRIEVANCE", "HR_GRIEVANCE_EVIDENCE").contains(String.valueOf(metadata.get("fileType")))) {
+        HrRemoteModels.FileDetailVO metadata = storage.metadata(HrRuleSupport.tenantId(), fileId);
+        if (metadata == null || !Set.of("HR_GRIEVANCE", "HR_GRIEVANCE_EVIDENCE").contains(String.valueOf(metadata.getFileType()))) {
             throw new HrBusinessException("FORBIDDEN", "申诉附件不存在或用途不匹配");
         }
-        return metadata;
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("fileId", metadata.getFileId());
+        result.put("fileName", metadata.getFileName());
+        result.put("fileType", metadata.getFileType());
+        return result;
     }
 
     public String authorizeDisputeDownload(Long disputeId, Long fileId) {
@@ -463,7 +472,7 @@ public class HrGrievanceService {
             throw new HrBusinessException("INVALID_PARAMETER", "附件清单不合法");
         }
         List<Long> distinct = fileIds.stream().distinct().toList();
-        if (fileMapper.countOwnedGrievanceFiles(HrRuleSupport.tenantId(), HrRuleSupport.userName(), distinct) != distinct.size()) {
+        if (storage.countOwned(HrRuleSupport.tenantId(), HrRuleSupport.userName(), "HR_GRIEVANCE", distinct) != distinct.size()) {
             throw new HrBusinessException("FORBIDDEN", "附件须通过申诉入口由本人上传");
         }
         try {
@@ -498,8 +507,12 @@ public class HrGrievanceService {
 
     private void noticeHr(HrGrievance grievance, String title) {
         Long applicantUser = support.employee(grievance.getEmployeeId()).getUserId();
-        grievanceMapper.selectHrUsers(HrRuleSupport.tenantId()).stream()
-                .map(user -> ((Number) user.get("userId")).longValue())
+        R<List<HrRemoteModels.UserOptionVO>> resp = authReferenceClient.listUsersByRole(HrRuleSupport.tenantId(), "hr");
+        List<HrRemoteModels.UserOptionVO> users = resp != null && resp.isSuccess() && resp.getData() != null
+                ? resp.getData() : List.of();
+        users.stream()
+                .map(HrRemoteModels.UserOptionVO::getUserId)
+                .filter(Objects::nonNull)
                 .filter(userId -> !Objects.equals(userId, applicantUser) && !HrGrievanceRules.targeted(grievance, userId))
                 .forEach(userId -> noticeUser(userId, grievance, title));
     }

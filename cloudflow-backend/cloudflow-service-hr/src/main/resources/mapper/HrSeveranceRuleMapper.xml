@@ -76,19 +76,4 @@
         WHERE tenant_id = #{tenantId} AND id = #{identifier} AND status = 1 AND component_type IN ('FIXED','VARIABLE','EARNING')
         FOR UPDATE
     </select>
-    <select id="policyFile" resultType="com.cloudflow.hr.mapper.HrSeveranceRuleMapper$PolicyFile" flushCache="true" useCache="false">
-        SELECT file_id, file_name, file_size, file_hash FROM sys_file
-        WHERE tenant_id = #{tenantId} AND file_id = #{fileId} AND file_type = 'HR_SEVERANCE_POLICY'
-          AND biz_type = 'HR_SEVERANCE_POLICY' AND biz_id = #{identifier} AND deleted = 0 AND url = ''
-    </select>
-    <update id="bindPolicyFile">
-        UPDATE sys_file SET biz_type = 'HR_SEVERANCE_POLICY', biz_id = #{identifier}, file_hash = #{hash}
-        WHERE tenant_id = #{tenantId} AND file_id = #{fileId} AND file_type = 'HR_SEVERANCE_POLICY'
-          AND deleted = 0 AND biz_type IS NULL AND biz_id IS NULL AND url = '' AND create_by = #{uploader}
-    </update>
-    <update id="retirePolicyFile">
-        UPDATE sys_file SET deleted = 1 WHERE tenant_id = #{tenantId} AND file_id = #{fileId}
-          AND file_type = 'HR_SEVERANCE_POLICY' AND biz_type = 'HR_SEVERANCE_POLICY' AND biz_id = #{identifier}
-          AND deleted = 0 AND url = ''
-    </update>
 </mapper>

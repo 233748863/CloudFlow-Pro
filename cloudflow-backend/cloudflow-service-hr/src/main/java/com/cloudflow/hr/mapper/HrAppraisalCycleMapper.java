@@ -24,7 +24,6 @@ public interface HrAppraisalCycleMapper extends BaseMapper<HrAppraisalCycle> {
             @Param("employeeId") Long employeeId);
     List<Long> employeesForUser(@Param("tenantId") Long tenantId, @Param("userId") Long userId);
     List<HrAppraisalViews.Option> options(@Param("tenantId") Long tenantId, @Param("kind") String kind);
-    List<HrAppraisalViews.Option> meetingPeople(@Param("tenantId") Long tenantId, @Param("userIds") List<Long> userIds);
     Page<HrAppraisalViews.Employee> people(Page<HrAppraisalViews.Employee> page, @Param("tenantId") Long tenantId,
             @Param("query") HrAppraisalRequests.Query query, @Param("scope") HrSkillMapper.EmployeeScope scope,
             @Param("today") LocalDate today);

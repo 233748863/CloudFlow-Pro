@@ -5,8 +5,11 @@ import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
+import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.sensitive.utils.SensitiveUtils;
 import com.cloudflow.common.tenant.TenantContext;
+import com.cloudflow.hr.client.HrAuthReferenceClient;
+import com.cloudflow.hr.client.dto.HrRemoteModels;
 import com.cloudflow.hr.config.HrSalaryJsonTypeHandler;
 import com.cloudflow.hr.domain.dto.HrBankCardPayload;
 import com.cloudflow.hr.domain.dto.HrFamilyMemberPayload;
@@ -25,7 +28,6 @@ import com.cloudflow.hr.domain.entity.HrFamilyMember;
 import com.cloudflow.hr.domain.entity.HrLeavePeriod;
 import com.cloudflow.hr.domain.entity.HrLeaveQuota;
 import com.cloudflow.hr.domain.entity.HrLeaveType;
-import com.cloudflow.hr.domain.entity.HrMessageRecord;
 import com.cloudflow.hr.domain.entity.HrPayrollPeriod;
 import com.cloudflow.hr.domain.entity.HrPointAccount;
 import com.cloudflow.hr.domain.entity.HrSalarySlip;
@@ -59,7 +61,6 @@ import com.cloudflow.hr.mapper.HrGrievanceMapper;
 import com.cloudflow.hr.mapper.HrLeavePeriodMapper;
 import com.cloudflow.hr.mapper.HrLeaveQuotaMapper;
 import com.cloudflow.hr.mapper.HrLeaveTypeMapper;
-import com.cloudflow.hr.mapper.HrMessageRecordMapper;
 import com.cloudflow.hr.mapper.HrPayrollPeriodMapper;
 import com.cloudflow.hr.mapper.HrPointAccountMapper;
 import com.cloudflow.hr.mapper.HrSalarySlipMapper;
@@ -128,7 +129,7 @@ public class HrEssServiceImpl implements IHrEssService {
     private final HrEmployeeContractMapper employeeContractMapper;
     private final HrContractSignatureMapper contractSignatureMapper;
     private final HrCertificateRequestMapper certificateRequestMapper;
-    private final HrMessageRecordMapper messageRecordMapper;
+    private final HrAuthReferenceClient authReferenceClient;
     private final HrPointAccountMapper pointAccountMapper;
     private final HrGrievanceMapper grievanceMapper;
     private final ObjectMapper objectMapper;
@@ -779,8 +780,13 @@ public class HrEssServiceImpl implements IHrEssService {
         if (employee == null || employee.getUserId() == null) {
             return new UnreadMessageBundle(List.of(), 0L);
         }
-        List<HrMessageRecord> messages = messageRecordMapper.selectUnreadInternal(tenantId, employee.getUserId(), 10);
-        long total = messageRecordMapper.countUnreadInternal(tenantId, employee.getUserId());
+        R<List<HrRemoteModels.MessageRecordVO>> listResp =
+                authReferenceClient.listInternalMessages(tenantId, employee.getUserId(), true, 10);
+        List<HrRemoteModels.MessageRecordVO> messages = listResp != null && listResp.isSuccess() && listResp.getData() != null
+                ? listResp.getData() : List.of();
+        R<Long> countResp = authReferenceClient.countUnreadInternalMessages(tenantId, employee.getUserId());
+        long total = countResp != null && countResp.isSuccess() && countResp.getData() != null
+                ? countResp.getData() : 0L;
         List<HrEssUnreadMessageVO> items = messages.stream().map(this::toUnreadMessageVO).toList();
         return new UnreadMessageBundle(items, total);
     }
@@ -1247,7 +1253,7 @@ public class HrEssServiceImpl implements IHrEssService {
         return vo;
     }
 
-    private HrEssUnreadMessageVO toUnreadMessageVO(HrMessageRecord message) {
+    private HrEssUnreadMessageVO toUnreadMessageVO(HrRemoteModels.MessageRecordVO message) {
         HrEssUnreadMessageVO vo = new HrEssUnreadMessageVO();
         vo.setRecordId(message.getRecordId());
         vo.setTitle(message.getTitle());

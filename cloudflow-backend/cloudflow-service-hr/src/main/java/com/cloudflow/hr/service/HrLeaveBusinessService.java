@@ -21,8 +21,8 @@ import com.cloudflow.hr.domain.entity.HrEarnedLeaveSchedule;
 import com.cloudflow.hr.client.BusinessRuleClient;
 import com.cloudflow.hr.client.dto.BusinessRuleDTO;
 import com.cloudflow.hr.client.dto.BusinessRuleHitRecordDTO;
+import com.cloudflow.hr.client.dto.HrRemoteModels;
 import com.cloudflow.common.core.domain.R;
-import com.cloudflow.hr.mapper.HrFileStorageMapper;
 import com.cloudflow.hr.exception.HrBusinessException;
 import com.cloudflow.hr.mapper.HrCompChangeMapper;
 import com.cloudflow.hr.mapper.HrEmployeeMapper;
@@ -85,7 +85,7 @@ public class HrLeaveBusinessService {
     private final RedissonClient redissonClient;
     private final HrRuleSupport support;
     private final BusinessRuleClient businessRuleClient;
-    private final HrFileStorageMapper fileStorageMapper;
+    private final HrFileStorage fileStorage;
     private final HrRuleProofService proofService;
     private final HrLeaveDayCalculator dayCalculator;
     private final com.cloudflow.hr.mapper.HrHMapper hMapper;
@@ -233,7 +233,7 @@ public class HrLeaveBusinessService {
             Map<Long, BigDecimal> quantities = periodQuantities(calculation);
             List<Long> files = payload.getAttachmentFileIds() == null ? List.of()
                     : payload.getAttachmentFileIds().stream().filter(Objects::nonNull).distinct().toList();
-            if (files.size() > 10 || !files.isEmpty() && fileStorageMapper.countOwnedLeaveFiles(tenantId(), currentUserName(), files) != files.size()) {
+            if (files.size() > 10 || !files.isEmpty() && fileStorage.countOwned(tenantId(), currentUserName(), "HR_LEAVE_PROOF", files) != files.size()) {
                 throw new HrBusinessException("INVALID_ATTACHMENT", "请假附件不存在或无权使用");
             }
             checkRule("hr.leave.attachment.required", typeFlag(leaveType.getNeedAttachmentFlag()) && files.isEmpty(),
@@ -298,9 +298,9 @@ public class HrLeaveBusinessService {
         List<Map<String, Object>> result = new ArrayList<>();
         for (Object value : files) {
             Long fileId = Long.valueOf(value.toString());
-            Map<String, Object> metadata = fileStorageMapper.selectFileMetadata(fileId, tenantId());
-            if (metadata != null && "HR_LEAVE_PROOF".equals(metadata.get("fileType"))) {
-                result.add(Map.of("fileId", fileId, "fileName", metadata.get("fileName")));
+            HrRemoteModels.FileDetailVO metadata = fileStorage.metadata(tenantId(), fileId);
+            if (metadata != null && "HR_LEAVE_PROOF".equals(metadata.getFileType())) {
+                result.add(Map.of("fileId", fileId, "fileName", metadata.getFileName()));
             }
         }
         support.audit("TIME_REQUEST", requestId, "VIEW_ATTACHMENTS", Map.of("count", result.size()));

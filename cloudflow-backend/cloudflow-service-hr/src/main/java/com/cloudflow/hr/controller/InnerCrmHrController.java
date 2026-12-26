@@ -5,6 +5,8 @@ import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.idempotent.annotation.RepeatSubmit;
 import com.cloudflow.common.security.annotation.Inner;
 import com.cloudflow.common.tenant.TenantContext;
+import com.cloudflow.hr.client.HrAuthReferenceClient;
+import com.cloudflow.hr.client.dto.HrRemoteModels;
 import com.cloudflow.hr.domain.dto.HrFieldCodec;
 import com.cloudflow.hr.domain.vo.inner.InnerCrmActiveOwnerVO;
 import com.cloudflow.hr.domain.vo.inner.InnerCrmCompChangeVO;
@@ -20,8 +22,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -35,6 +39,7 @@ public class InnerCrmHrController {
     private static final int BATCH_CHUNK_SIZE = 500;
 
     private final InnerCrmHrMapper innerCrmHrMapper;
+    private final HrAuthReferenceClient authReferenceClient;
 
     @GetMapping("/payroll-periods")
     @Inner(allowedServices = "cloudflow-service-crm")
@@ -88,7 +93,59 @@ public class InnerCrmHrController {
     public R<List<InnerCrmActiveOwnerVO>> listActiveOwners() {
         Long tenantId = resolveTenantId();
         List<InnerCrmActiveOwnerVO> owners = innerCrmHrMapper.selectActiveOwners(tenantId);
-        return R.ok(owners == null ? List.of() : owners);
+        if (owners == null || owners.isEmpty()) {
+            return R.ok(List.of());
+        }
+        Set<Long> userIds = new LinkedHashSet<>();
+        Set<Long> deptIds = new LinkedHashSet<>();
+        for (InnerCrmActiveOwnerVO owner : owners) {
+            if (owner.getUserId() != null) {
+                userIds.add(owner.getUserId());
+            }
+            if (owner.getDeptId() != null) {
+                deptIds.add(owner.getDeptId());
+            }
+        }
+        Set<Long> activeUserIds = new LinkedHashSet<>();
+        if (!userIds.isEmpty()) {
+            HrRemoteModels.UserIdsReq userReq = new HrRemoteModels.UserIdsReq();
+            userReq.setTenantId(tenantId);
+            userReq.setUserIds(new ArrayList<>(userIds));
+            userReq.setIncludeInactive(false);
+            R<List<HrRemoteModels.UserOptionVO>> userResp = authReferenceClient.listUsersByIds(userReq);
+            if (userResp != null && userResp.isSuccess() && userResp.getData() != null) {
+                for (HrRemoteModels.UserOptionVO u : userResp.getData()) {
+                    if (u.getUserId() != null) {
+                        activeUserIds.add(u.getUserId());
+                    }
+                }
+            }
+        }
+        Map<Long, String> deptNames = new LinkedHashMap<>();
+        if (!deptIds.isEmpty()) {
+            HrRemoteModels.DeptQueryReq deptReq = new HrRemoteModels.DeptQueryReq();
+            deptReq.setTenantId(tenantId);
+            deptReq.setOnlyActive(false);
+            deptReq.setDeptIds(new ArrayList<>(deptIds));
+            R<List<HrRemoteModels.DeptDetailVO>> deptResp = authReferenceClient.listDepts(deptReq);
+            if (deptResp != null && deptResp.isSuccess() && deptResp.getData() != null) {
+                for (HrRemoteModels.DeptDetailVO d : deptResp.getData()) {
+                    if (d.getDeptId() != null) {
+                        deptNames.put(d.getDeptId(), d.getDeptName());
+                    }
+                }
+            }
+        }
+        List<InnerCrmActiveOwnerVO> result = new ArrayList<>();
+        for (InnerCrmActiveOwnerVO owner : owners) {
+            if (owner.getUserId() != null && activeUserIds.contains(owner.getUserId())) {
+                if (owner.getDeptId() != null) {
+                    owner.setDeptName(deptNames.get(owner.getDeptId()));
+                }
+                result.add(owner);
+            }
+        }
+        return R.ok(result);
     }
 
     private Long resolveTenantId() {

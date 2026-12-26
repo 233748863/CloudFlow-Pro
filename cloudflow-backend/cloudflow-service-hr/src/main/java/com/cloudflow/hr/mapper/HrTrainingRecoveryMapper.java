@@ -16,15 +16,7 @@ public interface HrTrainingRecoveryMapper extends BaseMapper<HrTrainingRecovery>
     Long lockEnrollment(@Param("tenantId") Long tenantId, @Param("identifier") Long identifier);
     Source source(@Param("tenantId") Long tenantId, @Param("identifier") Long identifier);
     List<Source> sources(@Param("tenantId") Long tenantId, @Param("employeeIds") List<Long> employeeIds);
-    int stageAgreement(@Param("tenantId") Long tenantId, @Param("fileId") Long fileId,
-            @Param("enrollmentId") Long enrollmentId, @Param("hash") String hash, @Param("uploader") String uploader);
-    AgreementFile agreement(@Param("tenantId") Long tenantId, @Param("fileId") Long fileId);
-    AgreementFile readAgreement(@Param("tenantId") Long tenantId, @Param("fileId") Long fileId);
-    Long stagedAgreement(@Param("tenantId") Long tenantId, @Param("enrollmentId") Long enrollmentId,
-            @Param("hash") String hash, @Param("uploader") String uploader);
-    Long assessedAgreement(@Param("tenantId") Long tenantId, @Param("enrollmentId") Long enrollmentId, @Param("hash") String hash);
-    int bindAgreement(@Param("tenantId") Long tenantId, @Param("fileId") Long fileId,
-            @Param("enrollmentId") Long enrollmentId, @Param("recoveryId") Long recoveryId, @Param("uploader") String uploader);
+    List<Long> selectAgreementFileIdsByEnrollment(@Param("tenantId") Long tenantId, @Param("enrollmentId") Long enrollmentId);
     int updateDraft(@Param("record") HrTrainingRecovery record, @Param("expectedVersion") Integer expectedVersion);
     int revertClearedForSettlement(@Param("tenantId") Long tenantId,
                                    @Param("recoveryId") Long recoveryId,

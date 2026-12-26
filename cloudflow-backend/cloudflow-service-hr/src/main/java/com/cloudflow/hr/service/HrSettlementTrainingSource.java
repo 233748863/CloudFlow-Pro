@@ -1,6 +1,7 @@
 package com.cloudflow.hr.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.cloudflow.hr.client.dto.HrRemoteModels;
 import com.cloudflow.hr.domain.entity.HrFinalSettlement;
 import com.cloudflow.hr.domain.entity.HrFinalSettlementItem;
 import com.cloudflow.hr.domain.entity.HrTrainingRecovery;
@@ -75,7 +76,18 @@ public class HrSettlementTrainingSource {
                         || enrollment.version() == null || enrollment.version() < 0) {
                     throw conflict("SETTLEMENT_TRAINING_SOURCE_INVALID", "培训报名来源已失效或所属员工不一致");
                 }
-                HrTrainingRecoveryMapper.AgreementFile agreement = recoveries.readAgreement(HrRuleSupport.tenantId(), row.getAgreementFileId());
+                HrRemoteModels.FileDetailVO agreementMeta = storage.metadata(HrRuleSupport.tenantId(), row.getAgreementFileId());
+                Long agreementBizId = null;
+                if (agreementMeta != null && agreementMeta.getBizId() != null && !agreementMeta.getBizId().isBlank()) {
+                    try { agreementBizId = Long.valueOf(agreementMeta.getBizId().trim()); } catch (NumberFormatException ignored) { agreementBizId = null; }
+                }
+                HrTrainingRecoveryMapper.AgreementFile agreement = agreementMeta != null
+                        && "HR_TRAINING_AGREEMENT".equals(agreementMeta.getFileType())
+                        && "".equals(agreementMeta.getUrl())
+                        ? new HrTrainingRecoveryMapper.AgreementFile(agreementMeta.getFileId(), agreementMeta.getFileName(),
+                                agreementMeta.getFileSize(), agreementMeta.getFileHash(), agreementMeta.getBizType(),
+                                agreementBizId, agreementMeta.getCreateBy())
+                        : null;
                 if (agreement == null || !SOURCE.equals(agreement.bizType()) || !Objects.equals(agreement.bizId(), row.getRecoveryId())
                         || agreement.fileSize() == null || agreement.fileSize() <= 0 || agreement.fileSize() > 10L * 1024 * 1024
                         || agreement.fileHash() == null || !agreement.fileHash().matches("[a-f0-9]{64}")) {

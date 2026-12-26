@@ -5,6 +5,8 @@ import com.cloudflow.common.security.annotation.Inner;
 import com.cloudflow.hr.domain.vo.HrApprovalJobLevelVO;
 import com.cloudflow.hr.domain.vo.HrDeptSummaryVO;
 import com.cloudflow.hr.domain.vo.HrEmployeeSummaryVO;
+import com.cloudflow.hr.domain.vo.HrReferenceEmployeeVO;
+import com.cloudflow.hr.domain.vo.HrReferencePositionVO;
 import com.cloudflow.hr.service.IHrIntegrationQueryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -67,5 +69,21 @@ public class HrInnerController {
     @GetMapping("/depts")
     public R<List<HrDeptSummaryVO>> listDepartments(@RequestParam(value = "ids", required = false) List<Long> ids) {
         return R.ok(hrIntegrationQueryService.listDepartments(ids));
+    }
+
+    @Inner(allowedServices = {INTERNAL_CALLERS})
+    @GetMapping("/reference/employees")
+    public R<List<HrReferenceEmployeeVO>> listReferenceEmployees(@RequestParam(value = "tenantId", required = false) Long tenantId,
+                                                                 @RequestParam(value = "onlyActive", defaultValue = "false") boolean onlyActive,
+                                                                 @RequestParam(value = "employeeId", required = false) Long employeeId) {
+        return R.ok(hrIntegrationQueryService.listReferenceEmployees(tenantId, onlyActive, employeeId));
+    }
+
+    @Inner(allowedServices = {INTERNAL_CALLERS})
+    @GetMapping("/reference/positions")
+    public R<List<HrReferencePositionVO>> listReferencePositions(@RequestParam(value = "tenantId", required = false) Long tenantId,
+                                                                 @RequestParam(value = "onlyActive", defaultValue = "false") boolean onlyActive,
+                                                                 @RequestParam(value = "positionId", required = false) Long positionId) {
+        return R.ok(hrIntegrationQueryService.listReferencePositions(tenantId, onlyActive, positionId));
     }
 }

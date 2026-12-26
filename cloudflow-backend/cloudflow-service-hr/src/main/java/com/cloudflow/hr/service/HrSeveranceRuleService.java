@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.common.core.utils.file.FileUploadUtils;
 import com.cloudflow.common.tenant.quota.TenantQuotaService;
+import com.cloudflow.hr.client.dto.HrRemoteModels;
 import com.cloudflow.hr.domain.dto.HrHRequests;
 import com.cloudflow.hr.domain.dto.HrSeveranceRuleRequests;
 import com.cloudflow.hr.domain.entity.HrSeveranceRule;
@@ -148,13 +149,23 @@ public class HrSeveranceRuleService {
             HrSeveranceRuleMapper.PolicyFile previous = policyFile(record);
             if (previous != null && Objects.equals(previous.fileHash(), hash(bytes))) { verifiedBytes(previous); return view(record); }
             if (record.getPolicyFileId() != null) {
-                if (previous == null || rules.retirePolicyFile(tenantId(), identifier, previous.fileId()) != 1) {
+                if (previous == null || storage.retire(tenantId(), previous.fileId(), PURPOSE, PURPOSE, String.valueOf(identifier)) != 1) {
                     throw conflict("SEVERANCE_POLICY_CHANGED", "原政策文件绑定已变化，请重新核实");
                 }
                 quotas.refreshStorage(tenantId());
             }
             Long fileId = storage.save(bytes, validated.originalFileName(), PURPOSE);
-            if (rules.bindPolicyFile(tenantId(), identifier, fileId, hash(bytes), userName()) != 1) {
+            HrRemoteModels.FileBindReq bindReq = new HrRemoteModels.FileBindReq();
+            bindReq.setTenantId(tenantId());
+            bindReq.setFileId(fileId);
+            bindReq.setFileType(PURPOSE);
+            bindReq.setTargetBizType(PURPOSE);
+            bindReq.setTargetBizId(String.valueOf(identifier));
+            bindReq.setFileHash(hash(bytes));
+            bindReq.setOwner(userName());
+            bindReq.setRequireEmptyUrl(true);
+            bindReq.setRequireUnbound(true);
+            if (storage.bind(bindReq) != 1) {
                 throw conflict("SEVERANCE_POLICY_BIND_FAILED", "政策文件未绑定，上传已撤回");
             }
             record.setPolicyFileId(fileId); persist(record); audit(record, "POLICY_UPLOAD"); return view(record);
@@ -312,7 +323,15 @@ public class HrSeveranceRuleService {
     }
 
     private HrSeveranceRuleMapper.PolicyFile policyFile(HrSeveranceRule record) {
-        return record.getPolicyFileId() == null ? null : rules.policyFile(tenantId(), record.getRuleId(), record.getPolicyFileId());
+        if (record.getPolicyFileId() == null) {
+            return null;
+        }
+        HrRemoteModels.FileDetailVO meta = storage.metadata(tenantId(), record.getPolicyFileId());
+        if (meta == null || !PURPOSE.equals(meta.getFileType()) || !PURPOSE.equals(meta.getBizType())
+                || !Objects.equals(String.valueOf(record.getRuleId()), meta.getBizId()) || !"".equals(meta.getUrl())) {
+            return null;
+        }
+        return new HrSeveranceRuleMapper.PolicyFile(meta.getFileId(), meta.getFileName(), meta.getFileSize(), meta.getFileHash());
     }
 
     private byte[] verifiedBytes(HrSeveranceRuleMapper.PolicyFile file) {

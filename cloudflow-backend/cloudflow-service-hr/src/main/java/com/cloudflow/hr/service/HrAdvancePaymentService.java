@@ -4,8 +4,9 @@ import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.event.core.BusinessEventEnvelope;
 import com.cloudflow.common.event.core.BusinessEventEnvelopeCodec;
 import com.cloudflow.hr.client.HrAdvancePaymentClient;
+import com.cloudflow.hr.client.HrOaPaymentQueryClient;
+import com.cloudflow.hr.client.dto.HrRemoteModels;
 import com.cloudflow.hr.domain.entity.HrEmployeeAdvance;
-import com.cloudflow.hr.mapper.HrAdvanceApplicationMapper;
 import com.cloudflow.hr.mapper.HrEmployeeAdvanceMapper;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -28,8 +29,8 @@ import static com.cloudflow.hr.service.HrRuleSupport.tenantId;
 public class HrAdvancePaymentService {
     public static final String PAID_EVENT = "HR_ADVANCE_PAYMENT_PAID";
     private final HrAdvancePaymentClient client;
+    private final HrOaPaymentQueryClient oaPaymentQueryClient;
     private final HrEmployeeAdvanceMapper advances;
-    private final HrAdvanceApplicationMapper sources;
     private final HrAdvanceLedgerService ledger;
     private final HrRuleSupport support;
     private final ObjectMapper json;
@@ -63,8 +64,8 @@ public class HrAdvancePaymentService {
         ledger.withAdvanceLock(input.advanceId(), advance -> {
             matchingPayment(advance, input.paymentId());
             if (!Objects.equals(advance.getPaymentRequestId(), input.paymentId()) || advance.getAdvanceAmount().compareTo(input.amount()) != 0) throw conflict("ADVANCE_PAYMENT_CONFLICT", "放款金额或付款来源不一致");
-            HrAdvanceApplicationMapper.PaymentSource payment = sources.paymentSource(tenantId(), input.paymentId());
-            if (!"PAID".equals(payment.status())) throw conflict("ADVANCE_NOT_PAID", "OA尚未确认实际付款");
+            HrRemoteModels.OaPaymentSourceVO payment = loadPaymentSource(input.paymentId());
+            if (payment == null || !"PAID".equals(payment.getStatus())) throw conflict("ADVANCE_NOT_PAID", "OA尚未确认实际付款");
             Map<String, Object> previous = support.auditDetail("HR_ADVANCE", advance.getAdvanceId(), "FUNDED");
             if (advance.getPaidTime() != null) {
                 if (!input.paidTime().equals(advance.getPaidTime()) || !Objects.equals(input.eventId(), previous.get("eventId"))) throw conflict("ADVANCE_PAYMENT_CONFLICT", "放款事件与原入账事实不一致");
@@ -82,7 +83,8 @@ public class HrAdvancePaymentService {
     }
 
     private void verifyPaidEvent(Paid input) {
-        String persisted = sources.paymentEvent(tenantId(), input.eventId(), input.paymentId());
+        R<String> resp = oaPaymentQueryClient.getPaymentOutboxPayload(tenantId(), input.eventId(), input.paymentId(), PAID_EVENT);
+        String persisted = (resp != null && resp.isSuccess()) ? resp.getData() : null;
         if (persisted == null) throw conflict("ADVANCE_PAYMENT_EVIDENCE_MISSING", "缺少OA实际付款时保存的原始事件");
         try {
             BusinessEventEnvelope envelope = BusinessEventEnvelopeCodec.read(persisted, json);
@@ -94,11 +96,17 @@ public class HrAdvancePaymentService {
     }
 
     private void matchingPayment(HrEmployeeAdvance advance, Long paymentId) {
-        HrAdvanceApplicationMapper.PaymentSource source = sources.paymentSource(tenantId(), paymentId);
+        HrRemoteModels.OaPaymentSourceVO source = loadPaymentSource(paymentId);
         String applicant = advance.getRuleSnapshot() == null ? "" : advance.getRuleSnapshot().path("workflow").path("applicantUserId").asText();
-        if (source == null || !Integer.valueOf(0).equals(source.deleted()) || !"HR_ADVANCE".equals(source.sourceBizType())
-                || !advance.getAdvanceId().toString().equals(source.sourceBizId()) || !Objects.equals(source.userId(), HrHSupport.number(applicant))
-                || source.amount() == null || advance.getAdvanceAmount().compareTo(source.amount()) != 0 || !List.of("APPROVED", "PAID").contains(source.status())) throw conflict("ADVANCE_PAYMENT_CONFLICT", "无法核对同租户真实借款付款单");
+        if (source == null || !Integer.valueOf(0).equals(source.getDeleted()) || !"HR_ADVANCE".equals(source.getSourceBizType())
+                || !Objects.equals(advance.getAdvanceId(), source.getSourceBizId()) || !Objects.equals(source.getUserId(), HrHSupport.number(applicant))
+                || source.getAmount() == null || advance.getAdvanceAmount().compareTo(source.getAmount()) != 0 || !List.of("APPROVED", "PAID").contains(source.getStatus())) throw conflict("ADVANCE_PAYMENT_CONFLICT", "无法核对同租户真实借款付款单");
+    }
+
+    private HrRemoteModels.OaPaymentSourceVO loadPaymentSource(Long paymentId) {
+        if (paymentId == null) return null;
+        R<HrRemoteModels.OaPaymentSourceVO> resp = oaPaymentQueryClient.getPaymentSource(paymentId, tenantId());
+        return (resp != null && resp.isSuccess()) ? resp.getData() : null;
     }
 
     private void save(HrEmployeeAdvance advance) {

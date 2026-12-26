@@ -5,6 +5,8 @@ import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.event.core.BusinessEventEnvelope;
 import com.cloudflow.common.event.core.BusinessEventEnvelopeCodec;
 import com.cloudflow.hr.client.HrAdvancePaymentClient;
+import com.cloudflow.hr.client.HrOaPaymentQueryClient;
+import com.cloudflow.hr.client.dto.HrRemoteModels;
 import com.cloudflow.hr.domain.dto.HrSettlementRequests;
 import com.cloudflow.hr.domain.entity.HrFinalSettlement;
 import com.cloudflow.hr.mapper.HrFinalSettlementMapper;
@@ -41,6 +43,7 @@ public class HrSettlementFundsService {
     private final HrSettlementPostingService posting;
     private final HrSettlementReversalSourceService reversals;
     private final HrAdvancePaymentClient client;
+    private final HrOaPaymentQueryClient paymentQueryClient;
     private final HrSettlementProofService proofs;
     private final HrHSupport access;
     private final HrRuleSupport support;
@@ -202,14 +205,20 @@ public class HrSettlementFundsService {
         support.audit("HR_SETTLEMENT", record.getSettlementId(), "FUNDS_RECOGNIZED", Map.of("eventId", key, "direction", evidence.path("kind").asText(), "amount", evidence.path("amount").asText()));
     }
     private Payment matchingPayment(HrFinalSettlement record, Long paymentId) {
-        Payment source = funds.payment(tenantId(), paymentId); JsonNode confirmed = record.getCalculationSnapshot().path("confirmation");
+        R<HrRemoteModels.OaPaymentSourceVO> resp = paymentId == null ? null : paymentQueryClient.getPaymentSource(paymentId, tenantId());
+        HrRemoteModels.OaPaymentSourceVO remote = resp != null && resp.isSuccess() ? resp.getData() : null;
+        Payment source = remote == null ? null : new Payment(remote.getPaymentId(), remote.getUserId(), remote.getPayeeName(),
+                remote.getAmount(), remote.getStatus(), remote.getDeleted(), remote.getSourceBizType(),
+                remote.getSourceBizId() == null ? null : String.valueOf(remote.getSourceBizId()));
+        JsonNode confirmed = record.getCalculationSnapshot().path("confirmation");
         if (source == null || !Integer.valueOf(0).equals(source.deleted()) || !"HR_SETTLEMENT".equals(source.sourceBizType())
                 || !record.getSettlementId().toString().equals(source.sourceBizId()) || !Objects.equals(source.userId(), HrHSupport.number(confirmed.path("employeeUserId").asText()))
                 || !Objects.equals(source.payeeName(), confirmed.path("employeeName").asText()) || source.amount() == null
                 || record.getNetAmount().compareTo(source.amount()) != 0 || !List.of("APPROVED", "PAID").contains(source.status())) throw conflict("SETTLEMENT_PAYMENT_CONFLICT", "无法核对同租户真实结算付款申请"); return source;
     }
     private void verifyPaidEvent(Paid input) {
-        String persisted = funds.paymentEvent(tenantId(), input.eventId(), input.paymentId());
+        R<String> resp = paymentQueryClient.getPaymentOutboxPayload(tenantId(), input.eventId(), input.paymentId(), PAID_EVENT);
+        String persisted = resp != null && resp.isSuccess() ? resp.getData() : null;
         if (persisted == null) throw conflict("SETTLEMENT_PAYMENT_EVIDENCE_MISSING", "缺少OA实际付款时保存的原始事件");
         try {
             BusinessEventEnvelope envelope = BusinessEventEnvelopeCodec.read(persisted, json); Paid original = json.readValue(envelope.getPayload(), Paid.class);

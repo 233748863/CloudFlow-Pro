@@ -23,9 +23,6 @@ public interface HrEmployeeReferralMapper extends BaseMapper<HrEmployeeReferral>
     long pendingBonus(@Param("tenantId") Long tenantId, @Param("employeeId") Long employeeId, @Param("periodId") Long periodId);
     Page<HrEmployeeReferral> pageReferrals(Page<HrEmployeeReferral> page, @Param("tenantId") Long tenantId,
             @Param("query") HrReferralRequests.Query query, @Param("employeeId") Long employeeId, @Param("scope") Scope scope);
-    int bindResume(@Param("tenantId") Long tenantId, @Param("fileId") Long fileId,
-            @Param("referralId") Long referralId, @Param("hash") String hash);
-    ResumeFile lockResume(@Param("tenantId") Long tenantId, @Param("fileId") Long fileId);
     Long activePosition(@Param("tenantId") Long tenantId, @Param("positionId") Long positionId);
     Page<Option> positionOptions(Page<Option> page, @Param("tenantId") Long tenantId, @Param("query") HrReferralRequests.Query query);
     Page<Option> requisitionOptions(Page<Option> page, @Param("tenantId") Long tenantId, @Param("positionId") Long positionId,

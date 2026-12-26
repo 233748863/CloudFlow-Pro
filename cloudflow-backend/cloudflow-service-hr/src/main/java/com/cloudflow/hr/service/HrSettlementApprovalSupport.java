@@ -2,7 +2,6 @@ package com.cloudflow.hr.service;
 
 import com.cloudflow.common.redis.config.RuntimeSysConfigService;
 import com.cloudflow.hr.domain.entity.HrEmployee;
-import com.cloudflow.hr.mapper.HrHMapper;
 import com.cloudflow.hr.mapper.HrSettlementApprovalMapper;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -21,23 +20,24 @@ import static com.cloudflow.hr.service.HrRuleSupport.tenantId;
 @RequiredArgsConstructor
 public class HrSettlementApprovalSupport {
     private final HrSettlementApprovalMapper settlements;
-    private final HrHMapper lookups;
     private final HrHSupport access;
     private final RuntimeSysConfigService settings;
 
     public Map<String, Object> snapshot(HrEmployee employee, Long submitter) {
         if (employee == null || !Objects.equals(employee.getTenantId(), tenantId()) || employee.getDeptId() == null
-                || submitter == null || lookups.activeUser(tenantId(), submitter) == null) throw forbidden();
+                || !access.activeUserExists(submitter)) throw forbidden();
         Long employeeUser = settlements.employeeUser(tenantId(), employee.getId());
-        if (employeeUser == null || !employeeUser.equals(employee.getUserId())) throw conflict("SETTLEMENT_EMPLOYEE_LINK_INVALID", "离职员工须关联本租户唯一真实账号，停用账号仍可结算");
+        if (employeeUser == null || !employeeUser.equals(employee.getUserId()) || !access.userExistsIncludingInactive(employeeUser)) {
+            throw conflict("SETTLEMENT_EMPLOYEE_LINK_INVALID", "离职员工须关联本租户唯一真实账号，停用账号仍可结算");
+        }
         if (employeeUser.equals(submitter)) throw forbidden();
-        List<Long> handlers = lookups.permissionUsers(tenantId(), "workflow:task:complete", employee.getDeptId());
-        List<Long> readers = lookups.permissionUsers(tenantId(), "hr:settlement:list", employee.getDeptId());
-        List<String> finance = lookups.roleUsers(tenantId(), "finance").stream().filter(handlers::contains).filter(readers::contains)
+        List<Long> handlers = access.permissionUserIds("workflow:task:complete", employee.getDeptId());
+        List<Long> readers = access.permissionUserIds("hr:settlement:list", employee.getDeptId());
+        List<String> finance = access.roleUserIds("finance").stream().filter(handlers::contains).filter(readers::contains)
                 .filter(user -> !submitter.equals(user) && !employeeUser.equals(user)).map(String::valueOf).toList();
         if (finance.isEmpty()) throw conflict("SETTLEMENT_FINANCE_MISSING", "缺少可读取本员工结算并办理审批的独立财务，提交人与离职本人须回避");
         String processKey = settings.getString("sys.hr.settlement.processKey", "");
-        Map<String, Object> definition = processKey == null || processKey.isBlank() ? null : lookups.definition(tenantId(), processKey);
+        Map<String, Object> definition = access.latestDefinition(processKey);
         if (definition == null) throw conflict("WORKFLOW_NOT_CONFIGURED", "离职结算独立财务复核流程尚未发布");
         ObjectNode model = access.tree(String.valueOf(definition.get("modelJson"))); access.validateSettlementModel(model);
         Map<String, Object> result = new TreeMap<>();

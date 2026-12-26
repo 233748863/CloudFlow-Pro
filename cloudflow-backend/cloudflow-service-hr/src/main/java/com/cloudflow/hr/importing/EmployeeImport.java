@@ -1,11 +1,15 @@
 package com.cloudflow.hr.importing;
 
+import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.excel.importing.ImportColumn;
 import com.cloudflow.common.excel.importing.ImportContext;
 import com.cloudflow.common.excel.importing.ImportDefinition;
 import com.cloudflow.common.excel.importing.ImportError;
 import com.cloudflow.common.excel.importing.ImportHandler;
 import com.cloudflow.common.excel.importing.ImportKeys;
+import com.cloudflow.common.excel.importing.ImportReference;
+import com.cloudflow.hr.client.HrAuthReferenceClient;
+import com.cloudflow.hr.client.dto.HrRemoteModels;
 import com.cloudflow.hr.domain.dto.HrEmployeePayload;
 import com.cloudflow.hr.service.HrEmployeeService;
 import com.cloudflow.hr.mapper.HrImportMapper;
@@ -23,6 +27,7 @@ import org.springframework.stereotype.Component;
 public class EmployeeImport implements ImportDefinition<HrEmployeePayload>, ImportHandler<HrEmployeePayload> {
     private final HrImportMapper imports;
     private final HrEmployeeService employeeService;
+    private final HrAuthReferenceClient authReferenceClient;
 
     @Override public String bizType() { return "EMPLOYEE"; }
     @Override public String bizName() { return "员工"; }
@@ -59,11 +64,39 @@ public class EmployeeImport implements ImportDefinition<HrEmployeePayload>, Impo
 
     @Override
     public void prepare(ImportContext context) {
-        context.addReferences("DEPT", imports.departments(context.getTenantId()));
-        context.addReferences("POST", imports.posts(context.getTenantId()));
-        context.addReferences("POSITION", imports.positions(context.getTenantId()));
-        context.addReferences("employee_type", imports.dictionary(context.getTenantId(), "employee_type"));
-        context.addReferences("employee_status", imports.dictionary(context.getTenantId(), "employee_status"));
+        long tenantId = context.getTenantId();
+        HrRemoteModels.DeptQueryReq deptReq = new HrRemoteModels.DeptQueryReq();
+        deptReq.setTenantId(tenantId);
+        deptReq.setOnlyActive(true);
+        R<List<HrRemoteModels.DeptDetailVO>> deptResp = authReferenceClient.listDepts(deptReq);
+        List<ImportReference> deptRefs = deptResp != null && deptResp.isSuccess() && deptResp.getData() != null
+                ? deptResp.getData().stream()
+                .map(d -> new ImportReference(String.valueOf(d.getDeptId()), d.getDeptName(), d.getDeptId()))
+                .toList()
+                : List.of();
+        context.addReferences("DEPT", deptRefs);
+
+        R<List<HrRemoteModels.PostVO>> postResp = authReferenceClient.listPosts(tenantId, true, null, null);
+        List<ImportReference> postRefs = postResp != null && postResp.isSuccess() && postResp.getData() != null
+                ? postResp.getData().stream()
+                .map(p -> new ImportReference(p.getPostCode(), p.getPostName(), p.getPostId()))
+                .toList()
+                : List.of();
+        context.addReferences("POST", postRefs);
+
+        context.addReferences("POSITION", imports.positions(tenantId));
+        context.addReferences("employee_type", loadDictReferences(tenantId, "employee_type"));
+        context.addReferences("employee_status", loadDictReferences(tenantId, "employee_status"));
+    }
+
+    private List<ImportReference> loadDictReferences(long tenantId, String dictType) {
+        R<List<HrRemoteModels.DictDataVO>> resp = authReferenceClient.listDictData(tenantId, dictType, true);
+        if (resp == null || !resp.isSuccess() || resp.getData() == null) {
+            return List.of();
+        }
+        return resp.getData().stream()
+                .map(d -> new ImportReference(d.getDictValue(), d.getDictLabel(), d.getDictValue()))
+                .toList();
     }
 
     @Override

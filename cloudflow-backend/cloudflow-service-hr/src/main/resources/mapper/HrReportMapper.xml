@@ -15,13 +15,12 @@
         SELECT <include refid="com.cloudflow.common.report.ReportSqlMapper.projection"/>
         FROM (
             SELECT record.attendance_date AS business_date, employee.dept_id AS department,
-                department.dept_name AS department_name, employee.id AS employee, employee.name AS employee_name,
+                NULL AS department_name, employee.id AS employee, employee.name AS employee_name,
                 record.status, record.id AS record_count, record.late_minutes, record.early_exit_minutes AS early_minutes,
                 record.overtime_minutes, 0 AS integrity_error
             FROM hr_attendance_record record
             INNER JOIN hr_employee employee ON employee.id = record.employee_id
                 AND employee.tenant_id = record.tenant_id AND employee.deleted = 0
-            LEFT JOIN sys_dept department ON department.dept_id = employee.dept_id AND department.tenant_id = employee.tenant_id
             WHERE record.tenant_id = #{tenantId} AND record.deleted = 0
                 AND record.attendance_date BETWEEN #{query.startDate} AND #{query.endDate}
             <include refid="employeeScope"/>

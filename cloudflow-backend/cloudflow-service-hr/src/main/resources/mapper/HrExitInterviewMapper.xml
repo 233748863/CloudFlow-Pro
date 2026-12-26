@@ -62,29 +62,6 @@
           AND employee_id = #{record.employeeId} AND lifecycle_application_id = #{record.lifecycleApplicationId}
           AND status = 'DRAFT' AND version = #{expectedVersion}
     </update>
-    <update id="bindAttachment">
-        UPDATE sys_file SET biz_type = 'HR_EXIT_INTERVIEW', biz_id = #{interviewId}, file_hash = #{hash}
-        WHERE tenant_id = #{tenantId} AND file_id = #{fileId} AND file_type = 'HR_EXIT_INTERVIEW'
-          AND deleted = 0 AND biz_type IS NULL AND biz_id IS NULL AND url = ''
-    </update>
-    <select id="attachment" resultType="com.cloudflow.hr.mapper.HrExitInterviewMapper$AttachmentFile" useCache="false" flushCache="true">
-        SELECT file_id, file_name, file_size, file_hash FROM sys_file
-        WHERE tenant_id = #{tenantId} AND file_id = #{fileId} AND file_type = 'HR_EXIT_INTERVIEW'
-          AND biz_type = 'HR_EXIT_INTERVIEW' AND biz_id = #{interviewId} AND deleted = 0 AND url = ''
-        FOR UPDATE
-    </select>
-    <select id="userOptions" resultType="com.cloudflow.hr.domain.vo.settlement.HrExitInterviewView$Option">
-        SELECT user_id AS value, COALESCE(NULLIF(nick_name, ''), user_name) AS label
-        FROM sys_user WHERE tenant_id = #{tenantId} AND user_id IN
-        <foreach collection="identifiers" item="identifier" open="(" separator="," close=")">#{identifier}</foreach>
-        ORDER BY nick_name, user_id
-    </select>
-    <select id="fileOptions" resultType="com.cloudflow.hr.domain.vo.settlement.HrExitInterviewView$Option">
-        SELECT file_id AS value, file_name AS label FROM sys_file
-        WHERE tenant_id = #{tenantId} AND file_type = 'HR_EXIT_INTERVIEW' AND biz_type = 'HR_EXIT_INTERVIEW'
-          AND biz_id = #{interviewId} AND deleted = 0 AND url = ''
-        ORDER BY file_id
-    </select>
     <select id="selectLatestIdByApplicationId" resultType="java.lang.Long">
         SELECT interview_id
         FROM hr_exit_interview

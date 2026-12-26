@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.common.core.utils.file.FileUploadUtils;
+import com.cloudflow.hr.client.dto.HrRemoteModels;
 import com.cloudflow.hr.domain.dto.HrTrainingRecoveryRequests;
 import com.cloudflow.hr.domain.entity.HrTrainingRecovery;
 import com.cloudflow.hr.domain.vo.settlement.HrTrainingRecoveryView;
@@ -78,16 +79,26 @@ public class HrTrainingRecoveryService {
                 if (bytes.length == 0 || bytes.length > MAX_FILE_SIZE || bytes.length != file.getSize()) throw invalid("协议大小无效");
             } catch (Exception failure) { throw invalid("请选择内容与扩展名一致且不超过10MiB的PDF、PNG或JPEG协议"); }
             String digest = hash(bytes);
-            if (recoveries.assessedAgreement(tenantId(), enrollmentId, digest) != null) {
+            if (hasAssessedAgreement(enrollmentId, digest)) {
                 throw conflict("TRAINING_AGREEMENT_USED", "该培训协议已有核定记录，请读取原记录");
             }
-            Long stagedId = recoveries.stagedAgreement(tenantId(), enrollmentId, digest, userName());
+            Long stagedId = findStagedAgreement(enrollmentId, digest, userName());
             if (stagedId != null) {
                 HrTrainingRecoveryMapper.AgreementFile staged = agreement(stagedId); verifiedBytes(staged);
                 return new HrTrainingRecoveryView.Agreement(staged.fileId(), staged.fileName(), staged.fileSize());
             }
             Long fileId = storage.save(bytes, validated.originalFileName(), PURPOSE);
-            if (recoveries.stageAgreement(tenantId(), fileId, enrollmentId, digest, userName()) != 1) {
+            HrRemoteModels.FileBindReq stageReq = new HrRemoteModels.FileBindReq();
+            stageReq.setTenantId(tenantId());
+            stageReq.setFileId(fileId);
+            stageReq.setFileType(PURPOSE);
+            stageReq.setTargetBizType(PURPOSE);
+            stageReq.setTargetBizId(String.valueOf(enrollmentId));
+            stageReq.setFileHash(digest);
+            stageReq.setOwner(userName());
+            stageReq.setRequireEmptyUrl(true);
+            stageReq.setRequireUnbound(true);
+            if (storage.bind(stageReq) != 1) {
                 throw conflict("TRAINING_AGREEMENT_BIND_FAILED", "培训协议未绑定，上传已撤回");
             }
             support.audit(BUSINESS, enrollmentId, "AGREEMENT_UPLOAD", Map.of("fileId", fileId, "fileSize", bytes.length));
@@ -113,7 +124,7 @@ public class HrTrainingRecoveryService {
             }
             if (!PURPOSE.equals(agreement.bizType()) || !Objects.equals(agreement.bizId(), input.getEnrollmentId())) throw forbidden();
             verifiedBytes(agreement);
-            if (recoveries.assessedAgreement(tenantId(), input.getEnrollmentId(), agreement.fileHash()) != null) {
+            if (hasAssessedAgreement(input.getEnrollmentId(), agreement.fileHash())) {
                 throw conflict("TRAINING_AGREEMENT_USED", "同一培训协议已建立核定记录，不能重复追偿");
             }
             HrTrainingRecovery record = new HrTrainingRecovery();
@@ -123,7 +134,18 @@ public class HrTrainingRecoveryService {
             record.setStatus("DRAFT"); record.setVersion(0); record.setCreateBy(userName()); record.setUpdateBy(userName());
             record.setCreateTime(HrHSupport.now()); record.setUpdateTime(HrHSupport.now());
             if (recoveries.insert(record) != 1 || record.getRecoveryId() == null) throw conflict("TRAINING_RECOVERY_CREATE_FAILED", "培训追偿未保存");
-            if (recoveries.bindAgreement(tenantId(), record.getAgreementFileId(), record.getEnrollmentId(), record.getRecoveryId(), userName()) != 1) {
+            HrRemoteModels.FileBindReq bindReq = new HrRemoteModels.FileBindReq();
+            bindReq.setTenantId(tenantId());
+            bindReq.setFileId(record.getAgreementFileId());
+            bindReq.setFileType(PURPOSE);
+            bindReq.setTargetBizType(BUSINESS);
+            bindReq.setTargetBizId(String.valueOf(record.getRecoveryId()));
+            bindReq.setExpectedBizType(PURPOSE);
+            bindReq.setExpectedBizId(String.valueOf(record.getEnrollmentId()));
+            bindReq.setOwner(userName());
+            bindReq.setRequireEmptyUrl(true);
+            bindReq.setRequireUnbound(false);
+            if (storage.bind(bindReq) != 1) {
                 throw conflict("TRAINING_AGREEMENT_USED", "协议绑定已变化，请重新读取");
             }
             audit(record, "CREATE"); return record.getRecoveryId();
@@ -219,9 +241,47 @@ public class HrTrainingRecoveryService {
     }
 
     private HrTrainingRecoveryMapper.AgreementFile agreement(Long fileId) {
-        HrTrainingRecoveryMapper.AgreementFile agreement = recoveries.agreement(tenantId(), fileId);
+        HrTrainingRecoveryMapper.AgreementFile agreement = readAgreementFile(fileId);
         if (agreement == null || agreement.fileSize() == null || agreement.fileSize() <= 0 || agreement.fileSize() > MAX_FILE_SIZE) throw forbidden();
         return agreement;
+    }
+
+    private HrTrainingRecoveryMapper.AgreementFile readAgreementFile(Long fileId) {
+        HrRemoteModels.FileDetailVO meta = storage.metadata(tenantId(), fileId);
+        if (meta == null || !PURPOSE.equals(meta.getFileType()) || !"".equals(meta.getUrl())) {
+            return null;
+        }
+        Long bizId = null;
+        if (meta.getBizId() != null && !meta.getBizId().isBlank()) {
+            try {
+                bizId = Long.valueOf(meta.getBizId().trim());
+            } catch (NumberFormatException ignored) {
+                bizId = null;
+            }
+        }
+        return new HrTrainingRecoveryMapper.AgreementFile(meta.getFileId(), meta.getFileName(), meta.getFileSize(),
+                meta.getFileHash(), meta.getBizType(), bizId, meta.getCreateBy());
+    }
+
+    private Long findStagedAgreement(Long enrollmentId, String digest, String uploader) {
+        HrRemoteModels.FileBizQueryReq req = new HrRemoteModels.FileBizQueryReq();
+        req.setTenantId(tenantId());
+        req.setFileType(PURPOSE);
+        req.setBizType(PURPOSE);
+        req.setBizId(String.valueOf(enrollmentId));
+        req.setFileHash(digest);
+        req.setCreateBy(uploader);
+        req.setRequireEmptyUrl(true);
+        List<HrRemoteModels.FileDetailVO> list = storage.listByBiz(req);
+        return list.isEmpty() ? null : list.get(0).getFileId();
+    }
+
+    private boolean hasAssessedAgreement(Long enrollmentId, String digest) {
+        List<Long> fileIds = recoveries.selectAgreementFileIdsByEnrollment(tenantId(), enrollmentId);
+        if (fileIds == null || fileIds.isEmpty()) {
+            return false;
+        }
+        return !storage.matchIdsByHash(tenantId(), PURPOSE, digest, fileIds).isEmpty();
     }
 
     private HrTrainingRecoveryMapper.AgreementFile boundAgreement(HrTrainingRecovery record) {
@@ -256,7 +316,7 @@ public class HrTrainingRecoveryService {
     private HrTrainingRecoveryView view(HrTrainingRecovery record) {
         HrTrainingRecoveryMapper.Source source = recoveries.source(tenantId(), record.getEnrollmentId());
         boolean sourceAvailable = source != null && Objects.equals(source.employeeId(), record.getEmployeeId());
-        HrTrainingRecoveryMapper.AgreementFile agreement = recoveries.agreement(tenantId(), record.getAgreementFileId());
+        HrTrainingRecoveryMapper.AgreementFile agreement = readAgreementFile(record.getAgreementFileId());
         boolean fileAvailable = agreement != null && BUSINESS.equals(agreement.bizType()) && Objects.equals(agreement.bizId(), record.getRecoveryId());
         return new HrTrainingRecoveryView(record.getRecoveryId(), record.getEmployeeId(), access.employee(record.getEmployeeId()).getName(), record.getEnrollmentId(),
                 sourceAvailable ? source.courseName() : "培训来源已失效", sourceAvailable ? source.sessionNo() : "",

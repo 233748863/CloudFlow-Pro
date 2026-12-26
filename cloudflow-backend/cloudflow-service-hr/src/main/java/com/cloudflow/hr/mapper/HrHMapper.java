@@ -11,12 +11,6 @@ import java.util.Map;
 
 public interface HrHMapper {
     Map<String, Object> assignment(@Param("tenantId") Long tenantId, @Param("employeeId") Long employeeId, @Param("date") LocalDate date);
-    Map<String, Object> calendar(@Param("tenantId") Long tenantId, @Param("calendarId") Long calendarId, @Param("date") LocalDate date);
-    List<Long> fallbackCalendars(@Param("tenantId") Long tenantId, @Param("employeeId") Long employeeId);
-    Map<String, Object> definition(@Param("tenantId") Long tenantId, @Param("processKey") String processKey);
-    Long activeUser(@Param("tenantId") Long tenantId, @Param("userId") Long userId);
-    List<Long> permissionUsers(@Param("tenantId") Long tenantId, @Param("permission") String permission, @Param("deptId") Long deptId);
-    List<Long> roleUsers(@Param("tenantId") Long tenantId, @Param("role") String role);
     HrPayrollCorrection correctionLocked(@Param("tenantId") Long tenantId, @Param("id") Long id);
     @InterceptorIgnore(tenantLine = "true")
     List<HrEmployee> lockEmployees(@Param("tenantId") Long tenantId, @Param("employeeIds") List<Long> employeeIds);

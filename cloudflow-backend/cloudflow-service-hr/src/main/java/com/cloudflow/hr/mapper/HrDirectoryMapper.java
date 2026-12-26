@@ -3,6 +3,8 @@ package com.cloudflow.hr.mapper;
 import com.cloudflow.hr.domain.vo.HrApprovalJobLevelVO;
 import com.cloudflow.hr.domain.vo.HrDeptSummaryVO;
 import com.cloudflow.hr.domain.vo.HrEmployeeSummaryVO;
+import com.cloudflow.hr.domain.vo.HrReferenceEmployeeVO;
+import com.cloudflow.hr.domain.vo.HrReferencePositionVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -23,5 +25,11 @@ public interface HrDirectoryMapper {
 
     List<HrEmployeeSummaryVO> listEmployeesByUserIds(@Param("tenantId") long tenantId, @Param("userIds") Collection<Long> userIds);
 
-    List<HrDeptSummaryVO> listDepartments(@Param("tenantId") long tenantId, @Param("deptIds") Collection<Long> deptIds);
+    List<HrReferenceEmployeeVO> listReferenceEmployees(@Param("tenantId") long tenantId,
+                                                       @Param("onlyActive") boolean onlyActive,
+                                                       @Param("employeeId") Long employeeId);
+
+    List<HrReferencePositionVO> listReferencePositions(@Param("tenantId") long tenantId,
+                                                       @Param("onlyActive") boolean onlyActive,
+                                                       @Param("positionId") Long positionId);
 }

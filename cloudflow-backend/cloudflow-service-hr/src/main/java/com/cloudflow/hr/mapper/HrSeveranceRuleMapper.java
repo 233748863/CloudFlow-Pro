@@ -18,9 +18,5 @@ public interface HrSeveranceRuleMapper extends BaseMapper<HrSeveranceRule> {
     int referenced(@Param("tenantId") Long tenantId, @Param("identifier") Long identifier);
     List<HrSeveranceRuleView.Component> components(@Param("tenantId") Long tenantId);
     HrSeveranceRuleView.Component lockComponent(@Param("tenantId") Long tenantId, @Param("identifier") Long identifier);
-    PolicyFile policyFile(@Param("tenantId") Long tenantId, @Param("identifier") Long identifier, @Param("fileId") Long fileId);
-    int bindPolicyFile(@Param("tenantId") Long tenantId, @Param("identifier") Long identifier,
-                       @Param("fileId") Long fileId, @Param("hash") String hash, @Param("uploader") String uploader);
-    int retirePolicyFile(@Param("tenantId") Long tenantId, @Param("identifier") Long identifier, @Param("fileId") Long fileId);
     record PolicyFile(Long fileId, String fileName, Long fileSize, String fileHash) { }
 }

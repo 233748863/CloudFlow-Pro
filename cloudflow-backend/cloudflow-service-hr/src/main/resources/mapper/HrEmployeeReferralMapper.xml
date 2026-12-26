@@ -100,16 +100,4 @@
             </otherwise>
         </choose>
     </select>
-    <select id="lockResume" resultType="com.cloudflow.hr.mapper.HrEmployeeReferralMapper$ResumeFile">
-        SELECT file_id, file_name, file_size, file_hash, biz_id AS business_id FROM sys_file
-        WHERE tenant_id = #{tenantId} AND file_id = #{fileId} AND file_type = 'HR_REFERRAL_RESUME' AND deleted = 0
-          AND access_type = 'PRIVATE' AND url = '' AND portal_owner_id IS NULL
-          AND (biz_type IS NULL OR biz_type = 'HR_REFERRAL_RESUME') FOR UPDATE
-    </select>
-    <update id="bindResume">
-        UPDATE sys_file SET biz_id = #{referralId}, biz_type = 'HR_REFERRAL_RESUME', file_hash = #{hash}
-        WHERE tenant_id = #{tenantId} AND file_id = #{fileId} AND file_type = 'HR_REFERRAL_RESUME'
-          AND deleted = 0 AND biz_id IS NULL AND biz_type IS NULL
-          AND access_type = 'PRIVATE' AND url = '' AND portal_owner_id IS NULL
-    </update>
 </mapper>

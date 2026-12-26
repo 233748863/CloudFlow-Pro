@@ -3,7 +3,6 @@ package com.cloudflow.hr.service;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.utils.file.FileUploadUtils;
 import com.cloudflow.hr.exception.HrBusinessException;
-import com.cloudflow.hr.mapper.HrFileStorageMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -12,6 +11,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.List;
 import java.util.Map;
 
 import static com.cloudflow.hr.service.HrRuleSupport.tenantId;
@@ -22,7 +22,6 @@ public class HrAttendancePhotoService {
     static final String PURPOSE = "HR_ATTENDANCE_PHOTO";
     static final long MAX_SIZE = 5L * 1024 * 1024;
     private final HrFileStorage storage;
-    private final HrFileStorageMapper files;
     private final HrRuleSupport support;
 
     public record Uploaded(Long fileId, String fileName) { }
@@ -49,7 +48,7 @@ public class HrAttendancePhotoService {
     public void assertOwned(Long fileId) {
         if (fileId == null) return;
         String owner = UserContext.getUserName();
-        if (owner == null || owner.isBlank() || files.countOwnedProof(tenantId(), owner, fileId, PURPOSE) != 1) {
+        if (owner == null || owner.isBlank() || storage.countOwned(tenantId(), owner, PURPOSE, List.of(fileId)) != 1) {
             throw new HrBusinessException("ATTENDANCE_PHOTO_FORBIDDEN", "只能使用本人在当前租户上传的考勤照片");
         }
     }

@@ -40,38 +40,10 @@
         <foreach collection="employeeIds" item="employeeId" open="(" separator="," close=")">#{employeeId}</foreach>
         ORDER BY enrollment.id DESC
     </select>
-    <update id="stageAgreement">
-        UPDATE sys_file SET biz_type = 'HR_TRAINING_AGREEMENT', biz_id = #{enrollmentId}, file_hash = #{hash}
-        WHERE tenant_id = #{tenantId} AND file_id = #{fileId} AND file_type = 'HR_TRAINING_AGREEMENT'
-          AND deleted = 0 AND biz_type IS NULL AND biz_id IS NULL AND url = '' AND create_by = #{uploader}
-    </update>
-    <sql id="agreementColumns">
-        SELECT file_id, file_name, file_size, file_hash, biz_type, biz_id, create_by FROM sys_file
-        WHERE tenant_id = #{tenantId} AND file_id = #{fileId} AND file_type = 'HR_TRAINING_AGREEMENT' AND deleted = 0 AND url = ''
-    </sql>
-    <select id="agreement" resultType="com.cloudflow.hr.mapper.HrTrainingRecoveryMapper$AgreementFile" flushCache="true" useCache="false">
-        <include refid="agreementColumns"/> FOR UPDATE
-    </select>
-    <select id="readAgreement" resultType="com.cloudflow.hr.mapper.HrTrainingRecoveryMapper$AgreementFile" flushCache="true" useCache="false">
-        <include refid="agreementColumns"/>
-    </select>
-    <update id="bindAgreement">
-        UPDATE sys_file SET biz_type = 'HR_TRAINING_RECOVERY', biz_id = #{recoveryId}
-        WHERE tenant_id = #{tenantId} AND file_id = #{fileId} AND file_type = 'HR_TRAINING_AGREEMENT'
-          AND biz_type = 'HR_TRAINING_AGREEMENT' AND biz_id = #{enrollmentId} AND create_by = #{uploader}
-          AND deleted = 0 AND url = ''
-    </update>
-    <select id="stagedAgreement" resultType="java.lang.Long" flushCache="true" useCache="false">
-        SELECT file_id FROM sys_file WHERE tenant_id = #{tenantId} AND file_type = 'HR_TRAINING_AGREEMENT'
-          AND biz_type = 'HR_TRAINING_AGREEMENT' AND biz_id = #{enrollmentId} AND file_hash = #{hash}
-          AND create_by = #{uploader} AND deleted = 0 AND url = '' ORDER BY file_id LIMIT 1
-    </select>
-    <select id="assessedAgreement" resultType="java.lang.Long" flushCache="true" useCache="false">
-        SELECT recovery.recovery_id FROM hr_training_recovery recovery
-        JOIN sys_file file ON file.tenant_id = recovery.tenant_id AND file.file_id = recovery.agreement_file_id
-        WHERE recovery.tenant_id = #{tenantId} AND recovery.enrollment_id = #{enrollmentId}
-          AND file.file_type = 'HR_TRAINING_AGREEMENT' AND file.file_hash = #{hash}
-        ORDER BY recovery.recovery_id LIMIT 1
+    <select id="selectAgreementFileIdsByEnrollment" resultType="java.lang.Long" flushCache="true" useCache="false">
+        SELECT agreement_file_id FROM hr_training_recovery
+        WHERE tenant_id = #{tenantId} AND enrollment_id = #{enrollmentId} AND agreement_file_id IS NOT NULL
+        ORDER BY recovery_id ASC
     </select>
     <update id="updateDraft">
         UPDATE hr_training_recovery SET assessed_amount = #{record.assessedAmount}, assessment_reason = #{record.assessmentReason},

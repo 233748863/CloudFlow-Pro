@@ -1,10 +1,12 @@
 package com.cloudflow.hr.service;
 
 import com.cloudflow.common.core.context.UserContext;
+import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.tenant.TenantContext;
 import com.cloudflow.common.tenant.quota.TenantQuotaService;
+import com.cloudflow.hr.client.HrAuthReferenceClient;
+import com.cloudflow.hr.client.dto.HrRemoteModels;
 import com.cloudflow.hr.exception.HrBusinessException;
-import com.cloudflow.hr.mapper.HrFileStorageMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -20,12 +22,13 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
-import java.util.LinkedHashMap;
-import java.util.Map;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 /**
- * 把 PDF/电子件落地到 sys_file。本期采用本地磁盘路径作为存储载体，
+ * 把 PDF/电子件落地到 sys_file（经由 auth 内部文件接口读写）。本期采用本地磁盘路径作为存储载体，
  * 通过配置 {@code cloudflow.hr.storage.local-dir} 切换实际目录。
  */
 @Slf4j
@@ -33,7 +36,12 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class HrFileStorage {
 
-    private final HrFileStorageMapper fileStorageMapper;
+    private static final Set<String> PRIVATE_FILE_TYPES = Set.of(
+            "HR_GRIEVANCE", "HR_GRIEVANCE_EVIDENCE", "HR_DISPUTE_EVIDENCE", "HR_LEAVE_PROOF",
+            "HR_TAX_PROOF", "HR_ADVANCE_PROOF", "HR_REFERRAL_RESUME", "HR_EXIT_INTERVIEW",
+            "HR_TRAINING_AGREEMENT", "HR_SEVERANCE_POLICY", "HR_SETTLEMENT_PROOF", "HR_ATTENDANCE_PHOTO");
+
+    private final HrAuthReferenceClient authReferenceClient;
     private final TenantQuotaService tenantQuotas;
 
     @Value("${cloudflow.hr.storage.local-dir:${user.home}/.cloudflow/hr/files}")
@@ -65,26 +73,29 @@ public class HrFileStorage {
             throw new HrBusinessException("FILE_WRITE_FAILED", "写入文件失败：" + e.getMessage());
         }
 
-        Map<String, Object> record = new LinkedHashMap<>();
-        record.put("tenantId", tenantId);
-        record.put("fileName", safeName);
-        record.put("filePath", target.toString());
+        HrRemoteModels.FileInsertReq req = new HrRemoteModels.FileInsertReq();
+        req.setTenantId(tenantId);
+        req.setFileName(safeName);
+        req.setFilePath(target.toString());
         // HR 本地文件均从授权业务入口读取，PRIVATE 记录不保存访问地址。
-        record.put("url", "");
-        record.put("fileSize", (long) bytes.length);
-        record.put("fileHash", com.cloudflow.common.core.file.FilePreviewContent.digest(bytes));
-        record.put("fileType", fileType);
-        record.put("createBy", currentUserName());
-        if (fileStorageMapper.insertSysFile(record) != 1) throw new HrBusinessException("FILE_WRITE_FAILED", "文件记录保存失败");
-        Object fileId = record.get("fileId");
-        if (fileId == null) {
-            throw new HrBusinessException("FILE_KEY_MISSING", "sys_file 主键回填失败");
+        req.setUrl("");
+        req.setFileSize((long) bytes.length);
+        req.setFileHash(com.cloudflow.common.core.file.FilePreviewContent.digest(bytes));
+        req.setFileType(fileType);
+        req.setCreateBy(currentUserName());
+        req.setRemark("hr-pdf");
+        R<Long> resp = authReferenceClient.insertFile(req);
+        if (resp == null || !resp.isSuccess() || resp.getData() == null) {
+            throw new HrBusinessException("FILE_WRITE_FAILED", "文件记录保存失败");
         }
         tenantQuotas.refreshStorage(tenantId);
-        return ((Number) fileId).longValue();
+        return resp.getData();
     }
 
     private void registerRollbackCleanup(Path target) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            return;
+        }
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCompletion(int status) {
@@ -99,24 +110,26 @@ public class HrFileStorage {
      * 按 file_id 读取本地文件内容；找不到时抛业务异常。
      */
     public byte[] load(Long fileId) {
-        Map<String, Object> metadata = fileStorageMapper.selectFileMetadata(fileId, currentTenantId());
-        if (metadata != null && java.util.Set.of("HR_GRIEVANCE", "HR_GRIEVANCE_EVIDENCE", "HR_DISPUTE_EVIDENCE", "HR_LEAVE_PROOF", "HR_TAX_PROOF", "HR_ADVANCE_PROOF", "HR_REFERRAL_RESUME", "HR_EXIT_INTERVIEW", "HR_TRAINING_AGREEMENT", "HR_SEVERANCE_POLICY", "HR_SETTLEMENT_PROOF", "HR_ATTENDANCE_PHOTO")
-                .contains(String.valueOf(metadata.get("fileType")))) {
+        HrRemoteModels.FileDetailVO meta = metadata(currentTenantId(), fileId);
+        if (meta != null && PRIVATE_FILE_TYPES.contains(String.valueOf(meta.getFileType()))) {
             throw new HrBusinessException("FILE_ACCESS_DENIED", "私密附件须从对应业务入口读取");
         }
-        return readFile(fileId);
+        return readFile(fileId, meta);
     }
 
     public byte[] loadPrivate(Long fileId, String purpose) {
-        fileName(fileId, purpose);
-        return readFile(fileId);
+        HrRemoteModels.FileDetailVO meta = metadata(currentTenantId(), fileId);
+        if (meta == null || !Objects.equals(purpose, meta.getFileType())) {
+            throw new HrBusinessException("FILE_ACCESS_DENIED", "文件不存在或用途不匹配");
+        }
+        return readFile(fileId, meta);
     }
 
-    private byte[] readFile(Long fileId) {
+    private byte[] readFile(Long fileId, HrRemoteModels.FileDetailVO meta) {
         if (fileId == null) {
             throw new HrBusinessException("INVALID_PARAMETER", "file_id 不能为空");
         }
-        String path = fileStorageMapper.selectFilePathById(fileId, currentTenantId());
+        String path = meta == null ? null : meta.getFilePath();
         if (!StringUtils.hasText(path)) {
             throw new HrBusinessException("FILE_NOT_FOUND", "文件不存在：" + fileId);
         }
@@ -131,11 +144,66 @@ public class HrFileStorage {
     }
 
     public String fileName(Long fileId, String fileType) {
-        Map<String, Object> metadata = fileStorageMapper.selectFileMetadata(fileId, currentTenantId());
-        if (metadata == null || !java.util.Objects.equals(fileType, metadata.get("fileType"))) {
+        HrRemoteModels.FileDetailVO meta = metadata(currentTenantId(), fileId);
+        if (meta == null || !Objects.equals(fileType, meta.getFileType())) {
             throw new HrBusinessException("FILE_ACCESS_DENIED", "文件不存在或用途不匹配");
         }
-        return String.valueOf(metadata.get("fileName"));
+        return String.valueOf(meta.getFileName());
+    }
+
+    public HrRemoteModels.FileDetailVO metadata(Long tenantId, Long fileId) {
+        if (tenantId == null || fileId == null) {
+            return null;
+        }
+        R<HrRemoteModels.FileDetailVO> resp = authReferenceClient.getFileMetadata(fileId, tenantId);
+        return resp != null && resp.isSuccess() ? resp.getData() : null;
+    }
+
+    public int countOwned(Long tenantId, String owner, String fileType, List<Long> fileIds) {
+        if (tenantId == null || !StringUtils.hasText(owner) || fileIds == null || fileIds.isEmpty()) {
+            return 0;
+        }
+        HrRemoteModels.FileCountOwnedReq req = new HrRemoteModels.FileCountOwnedReq();
+        req.setTenantId(tenantId);
+        req.setOwner(owner);
+        req.setFileType(fileType);
+        req.setFileIds(fileIds);
+        R<Integer> resp = authReferenceClient.countOwnedFiles(req);
+        return resp != null && resp.isSuccess() && resp.getData() != null ? resp.getData() : 0;
+    }
+
+    public int bind(HrRemoteModels.FileBindReq req) {
+        R<Integer> resp = authReferenceClient.bindFile(req);
+        return resp != null && resp.isSuccess() && resp.getData() != null ? resp.getData() : 0;
+    }
+
+    public int retire(Long tenantId, Long fileId, String fileType, String bizType, String bizId) {
+        HrRemoteModels.FileRetireReq req = new HrRemoteModels.FileRetireReq();
+        req.setTenantId(tenantId);
+        req.setFileId(fileId);
+        req.setFileType(fileType);
+        req.setBizType(bizType);
+        req.setBizId(bizId);
+        R<Integer> resp = authReferenceClient.retireFile(req);
+        return resp != null && resp.isSuccess() && resp.getData() != null ? resp.getData() : 0;
+    }
+
+    public List<HrRemoteModels.FileDetailVO> listByBiz(HrRemoteModels.FileBizQueryReq req) {
+        R<List<HrRemoteModels.FileDetailVO>> resp = authReferenceClient.listFilesByBiz(req);
+        return resp != null && resp.isSuccess() && resp.getData() != null ? resp.getData() : List.of();
+    }
+
+    public List<Long> matchIdsByHash(Long tenantId, String fileType, String fileHash, List<Long> fileIds) {
+        if (tenantId == null || fileIds == null || fileIds.isEmpty()) {
+            return List.of();
+        }
+        HrRemoteModels.FileHashMatchReq req = new HrRemoteModels.FileHashMatchReq();
+        req.setTenantId(tenantId);
+        req.setFileType(fileType);
+        req.setFileHash(fileHash);
+        req.setFileIds(fileIds);
+        R<List<Long>> resp = authReferenceClient.matchFileIdsByHash(req);
+        return resp != null && resp.isSuccess() && resp.getData() != null ? resp.getData() : List.of();
     }
 
     private long currentTenantId() {

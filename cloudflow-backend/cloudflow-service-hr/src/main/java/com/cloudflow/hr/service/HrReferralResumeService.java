@@ -1,6 +1,7 @@
 package com.cloudflow.hr.service;
 
 import com.cloudflow.common.core.utils.file.FileUploadUtils;
+import com.cloudflow.hr.client.dto.HrRemoteModels;
 import com.cloudflow.hr.mapper.HrEmployeeReferralMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ContentDisposition;
@@ -56,7 +57,18 @@ public class HrReferralResumeService {
         if (!Objects.equals(HrHSupport.number(upload.get("uploaderUserId")), access.user())
                 || !Objects.equals(HrHSupport.number(upload.get("employeeId")), employeeId)) throw forbidden();
         byte[] bytes = verifiedBytes(file, upload);
-        if (file.businessId() != null || referrals.bindResume(tenantId(), fileId, referralId, hash(bytes)) != 1) {
+        HrRemoteModels.FileBindReq bindReq = new HrRemoteModels.FileBindReq();
+        bindReq.setTenantId(tenantId());
+        bindReq.setFileId(fileId);
+        bindReq.setFileType(PURPOSE);
+        bindReq.setTargetBizType(PURPOSE);
+        bindReq.setTargetBizId(String.valueOf(referralId));
+        bindReq.setFileHash(hash(bytes));
+        bindReq.setRequirePrivate(true);
+        bindReq.setRequireEmptyUrl(true);
+        bindReq.setRequireNoPortalOwner(true);
+        bindReq.setRequireUnbound(true);
+        if (file.businessId() != null || storage.bind(bindReq) != 1) {
             throw conflict("REFERRAL_RESUME_USED", "该简历已关联推荐，请核对原推荐记录");
         }
     }
@@ -81,9 +93,15 @@ public class HrReferralResumeService {
     }
 
     private HrEmployeeReferralMapper.ResumeFile requireFile(Long fileId) {
-        HrEmployeeReferralMapper.ResumeFile file = fileId == null ? null : referrals.lockResume(tenantId(), fileId);
-        if (file == null || file.fileSize() == null || file.fileSize() <= 0 || file.fileSize() > MAX_SIZE) throw forbidden();
-        storage.fileName(fileId, PURPOSE);
+        HrRemoteModels.FileDetailVO meta = fileId == null ? null : storage.metadata(tenantId(), fileId);
+        if (meta == null || !PURPOSE.equals(meta.getFileType()) || !"PRIVATE".equals(meta.getAccessType())
+                || !"".equals(meta.getUrl()) || meta.getPortalOwnerId() != null
+                || (meta.getBizType() != null && !PURPOSE.equals(meta.getBizType()))) {
+            throw forbidden();
+        }
+        HrEmployeeReferralMapper.ResumeFile file = new HrEmployeeReferralMapper.ResumeFile(
+                meta.getFileId(), meta.getFileName(), meta.getFileSize(), meta.getFileHash(), meta.getBizId());
+        if (file.fileSize() == null || file.fileSize() <= 0 || file.fileSize() > MAX_SIZE) throw forbidden();
         return file;
     }
 

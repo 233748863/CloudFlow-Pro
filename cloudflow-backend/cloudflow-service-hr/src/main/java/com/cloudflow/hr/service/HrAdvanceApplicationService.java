@@ -1,7 +1,10 @@
 package com.cloudflow.hr.service;
 
 import com.cloudflow.common.audit.annotation.Audit;
+import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.workflow.callback.domain.ApprovalResultDTO;
+import com.cloudflow.hr.client.HrWorkflowQueryClient;
+import com.cloudflow.hr.client.dto.HrRemoteModels;
 import com.cloudflow.hr.domain.dto.HrAdvanceRequests;
 import com.cloudflow.hr.domain.dto.HrHRequests;
 import com.cloudflow.hr.domain.entity.HrEmployee;
@@ -35,6 +38,7 @@ public class HrAdvanceApplicationService {
     private final HrAdvancePolicyService policies;
     private final HrAdvanceApprovalSupport approvals;
     private final HrRuleWorkflowService workflow;
+    private final HrWorkflowQueryClient workflowQueryClient;
     private final HrHEventService events;
     private final HrHSupport access;
     private final HrRuleSupport support;
@@ -42,9 +46,27 @@ public class HrAdvanceApplicationService {
     public HrAdvanceViews.Approval approvalDetail(String taskId) {
         access.permission("workflow:task:complete");
         if (taskId == null || !taskId.matches("[A-Za-z0-9_-]{1,64}")) throw forbidden();
-        Long advanceId = applications.approvalTaskAdvance(tenantId(), taskId, access.user());
+        HrRemoteModels.WfTaskBusinessReq taskReq = new HrRemoteModels.WfTaskBusinessReq();
+        taskReq.setTenantId(tenantId());
+        taskReq.setTaskId(taskId);
+        taskReq.setUserId(access.user());
+        taskReq.setBusinessType(BUSINESS_TYPE);
+        R<HrRemoteModels.WfTaskBusinessVO> taskResp = workflowQueryClient.findTaskBusiness(taskReq);
+        HrRemoteModels.WfTaskBusinessVO task = (taskResp != null && taskResp.isSuccess()) ? taskResp.getData() : null;
+        Long advanceId = null;
+        if (task != null && task.getBusinessId() != null) {
+            try {
+                advanceId = Long.valueOf(task.getBusinessId());
+            } catch (NumberFormatException ignored) {
+                advanceId = null;
+            }
+        }
         HrEmployeeAdvance advance = advanceId == null ? null : advances.selectById(advanceId);
-        if (advance == null || !Objects.equals(advance.getTenantId(), tenantId()) || advance.getRuleSnapshot() == null) throw forbidden();
+        if (advance == null || !Objects.equals(advance.getTenantId(), tenantId()) || advance.getRuleSnapshot() == null
+                || !Objects.equals(advance.getInstanceId(), task.getInstanceId())) throw forbidden();
+        if ("RUNNING".equals(task.getInstanceStatus()) && !"SUBMITTED".equals(advance.getApprovalStatus())) {
+            throw forbidden();
+        }
         ObjectNode frozen = access.tree(access.json(advance.getRuleSnapshot().path("workflow")));
         approvals.verifyActor(frozen, access.user(), "REJECTED");
         String employeeName = advance.getRuleSnapshot().path("employeeName").asText();
@@ -107,9 +129,17 @@ public class HrAdvanceApplicationService {
             HrHSupport.version(input.getVersion(), advance.getVersion());
             if (!"APPLYING".equals(advance.getStatus()) || !"SUBMITTED".equals(advance.getApprovalStatus())
                     || advance.getPaymentRequestId() != null || advance.getPaidTime() != null) throw conflict("ADVANCE_WITHDRAW_STATE", "仅尚未审批通过和放款的申请可以撤回");
-            if (advance.getInstanceId() != null && !List.of("RUNNING", "PAUSED", "PENDING", "RESTARTED").contains(
-                    Objects.toString(applications.lockWorkflowStatus(tenantId(), advance.getInstanceId()), ""))) {
-                throw conflict("ADVANCE_WITHDRAW_STATE", "审批流程已经结束，等待结果同步后核对借款");
+            if (advance.getInstanceId() != null) {
+                HrRemoteModels.WfInstanceCheckReq instReq = new HrRemoteModels.WfInstanceCheckReq();
+                instReq.setTenantId(tenantId());
+                instReq.setInstanceId(advance.getInstanceId());
+                instReq.setForUpdate(false);
+                R<HrRemoteModels.WfInstanceVO> instResp = workflowQueryClient.getInstance(instReq);
+                String wfStatus = (instResp != null && instResp.isSuccess() && instResp.getData() != null)
+                        ? Objects.toString(instResp.getData().getStatus(), "") : "";
+                if (!List.of("RUNNING", "PAUSED", "PENDING", "RESTARTED").contains(wfStatus)) {
+                    throw conflict("ADVANCE_WITHDRAW_STATE", "审批流程已经结束，等待结果同步后核对借款");
+                }
             }
             advance.setApprovalStatus("CANCELLED"); save(advance); workflow.cancel(BUSINESS_TYPE, advanceId);
             support.audit(BUSINESS_TYPE, advanceId, "WITHDRAWN", Map.of("withdrawnVersion", input.getVersion(), "reason", reason));
@@ -128,7 +158,16 @@ public class HrAdvanceApplicationService {
             if (snapshot == null || !snapshot.path("workflow").isObject()) throw conflict("ADVANCE_SNAPSHOT_MISSING", "借款缺少提交时的规则及审批依据");
             approvals.verifyRecordedActor(access.tree(access.json(snapshot.path("workflow"))), result.getApproverId(), result.getApprovalResult());
             String expectedStatus = "APPROVED".equals(result.getApprovalResult()) ? "PASSED" : "REJECTED";
-            if (applications.decisionMatches(tenantId(), advance.getAdvanceId(), advance.getInstanceId(), expectedStatus, result.getApproverId()) != 1) {
+            HrRemoteModels.WfDecisionCheckReq decisionReq = new HrRemoteModels.WfDecisionCheckReq();
+            decisionReq.setTenantId(tenantId());
+            decisionReq.setInstanceId(advance.getInstanceId());
+            decisionReq.setStatus(expectedStatus);
+            decisionReq.setActor(result.getApproverId());
+            decisionReq.setBusinessType(BUSINESS_TYPE);
+            decisionReq.setBusinessId(String.valueOf(advance.getAdvanceId()));
+            decisionReq.setMode("HR_ADVANCE");
+            R<Boolean> decisionResp = workflowQueryClient.decisionMatches(decisionReq);
+            if (decisionResp == null || !decisionResp.isSuccess() || !Boolean.TRUE.equals(decisionResp.getData())) {
                 throw conflict("ADVANCE_DECISION_MISSING", "借款审批缺少真实流程办理结果");
             }
             if ("CANCELLED".equals(advance.getApprovalStatus())) return null;

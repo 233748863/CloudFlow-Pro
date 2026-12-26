@@ -3,6 +3,8 @@ package com.cloudflow.hr.service;
 import com.cloudflow.hr.domain.vo.HrApprovalJobLevelVO;
 import com.cloudflow.hr.domain.vo.HrDeptSummaryVO;
 import com.cloudflow.hr.domain.vo.HrEmployeeSummaryVO;
+import com.cloudflow.hr.domain.vo.HrReferenceEmployeeVO;
+import com.cloudflow.hr.domain.vo.HrReferencePositionVO;
 
 import java.util.Collection;
 import java.util.List;
@@ -24,4 +26,8 @@ public interface IHrIntegrationQueryService {
     List<HrEmployeeSummaryVO> listEmployeesByUserIds(Collection<Long> userIds);
 
     List<HrDeptSummaryVO> listDepartments(Collection<Long> deptIds);
+
+    List<HrReferenceEmployeeVO> listReferenceEmployees(Long tenantId, boolean onlyActive, Long employeeId);
+
+    List<HrReferencePositionVO> listReferencePositions(Long tenantId, boolean onlyActive, Long positionId);
 }

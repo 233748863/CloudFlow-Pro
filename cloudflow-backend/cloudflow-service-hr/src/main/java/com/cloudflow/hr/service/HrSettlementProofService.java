@@ -1,7 +1,7 @@
 package com.cloudflow.hr.service;
 
 import com.cloudflow.common.core.utils.file.FileUploadUtils;
-import com.cloudflow.hr.mapper.HrSettlementFundsMapper;
+import com.cloudflow.hr.client.dto.HrRemoteModels;
 import com.cloudflow.hr.mapper.HrSettlementFundsMapper.ProofFile;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -28,7 +28,6 @@ public class HrSettlementProofService {
     public static final String PURPOSE = "HR_SETTLEMENT_PROOF";
     private static final long MAX_SIZE = 10L * 1024 * 1024;
     private final HrFileStorage storage;
-    private final HrSettlementFundsMapper funds;
     private final HrHSupport access;
     private final HrRuleSupport support;
 
@@ -39,7 +38,19 @@ public class HrSettlementProofService {
             if (bytes.length == 0 || bytes.length > MAX_SIZE || bytes.length != file.getSize()) throw invalid("凭据大小无效");
         } catch (Exception failure) { throw invalid("请选择内容与扩展名一致且不超过10MiB的PDF、PNG或JPEG收款凭据"); }
         Long id = storage.save(bytes, validated.originalFileName(), PURPOSE); String hash = hash(bytes);
-        if (funds.bindProof(tenantId(), settlementId, id, hash, HrRuleSupport.userName()) != 1) throw conflict("SETTLEMENT_PROOF_BIND_FAILED", "收款凭据绑定失败，请重新上传");
+        HrRemoteModels.FileBindReq bindReq = new HrRemoteModels.FileBindReq();
+        bindReq.setTenantId(tenantId());
+        bindReq.setFileId(id);
+        bindReq.setFileType(PURPOSE);
+        bindReq.setTargetBizType(PURPOSE);
+        bindReq.setTargetBizId(String.valueOf(settlementId));
+        bindReq.setFileHash(hash);
+        bindReq.setOwner(HrRuleSupport.userName());
+        bindReq.setRequirePrivate(true);
+        bindReq.setRequireEmptyUrl(true);
+        bindReq.setRequireNoPortalOwner(true);
+        bindReq.setRequireUnbound(true);
+        if (storage.bind(bindReq) != 1) throw conflict("SETTLEMENT_PROOF_BIND_FAILED", "收款凭据绑定失败，请重新上传");
         support.audit("HR_SETTLEMENT", settlementId, "PROOF_UPLOAD:" + id, Map.of("fileId", id, "uploaderUserId", access.user(), "fileHash", hash, "fileSize", bytes.length));
         return new Proof(id, validated.originalFileName(), bytes.length);
     }
@@ -75,7 +86,14 @@ public class HrSettlementProofService {
 
     private ProofFile proof(Long settlementId, Long fileId) {
         if (fileId == null || fileId <= 0) throw invalid("收款凭据编号无效");
-        ProofFile file = funds.lockProof(tenantId(), settlementId, fileId); if (file == null) throw forbidden(); return file;
+        HrRemoteModels.FileDetailVO meta = storage.metadata(tenantId(), fileId);
+        if (meta == null || !PURPOSE.equals(meta.getFileType()) || !PURPOSE.equals(meta.getBizType())
+                || !Objects.equals(String.valueOf(settlementId), meta.getBizId())
+                || !"PRIVATE".equals(meta.getAccessType()) || !"".equals(meta.getUrl())
+                || meta.getPortalOwnerId() != null) {
+            throw forbidden();
+        }
+        return new ProofFile(meta.getFileId(), meta.getFileName(), meta.getFileHash(), meta.getFileSize());
     }
     private Long uploader(Long settlementId, ProofFile file) {
         Map<String, Object> original = support.auditDetail("HR_SETTLEMENT", settlementId, "PROOF_UPLOAD:" + file.fileId());

@@ -104,6 +104,12 @@ public class AuthServiceFallback implements AuthServiceClient {
         log.error("Auth服务调用失败：更新用户信息失败，用户ID={}", id);
         return R.fail("Auth服务暂时不可用，无法更新用户信息，请稍后重试");
     }
+
+    @Override
+    public R<Void> syncUserProfile(Long userId, UserUpdateDTO dto) {
+        log.error("Auth服务调用失败：同步用户人事档案失败，用户ID={}", userId);
+        return R.fail("Auth服务暂时不可用，无法同步用户人事档案");
+    }
     
     @Override
     public R<Void> disableUser(Long id) {

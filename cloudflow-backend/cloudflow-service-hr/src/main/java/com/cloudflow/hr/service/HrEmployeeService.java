@@ -5,6 +5,9 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.PageResult;
+import com.cloudflow.common.core.domain.R;
+import com.cloudflow.hr.client.AuthServiceClient;
+import com.cloudflow.hr.client.dto.UserUpdateDTO;
 import com.cloudflow.hr.domain.dto.HrEmergencyContactPayload;
 import com.cloudflow.hr.domain.dto.HrEmployeeContractPayload;
 import com.cloudflow.hr.domain.dto.HrEmployeeDocumentPayload;
@@ -85,6 +88,7 @@ public class HrEmployeeService {
     private final HrOrganizationService organizationService;
     private final HrOrgDirectoryService orgDirectoryService;
     private final HrDomainGuardService guardService;
+    private final AuthServiceClient authServiceClient;
     private final ObjectMapper objectMapper;
 
     public HrEmployeeVO getCurrentEmployee() {
@@ -309,8 +313,36 @@ public class HrEmployeeService {
         existing.setUpdateBy(guardService.currentUserName());
         existing.setUpdateTime(LocalDateTime.now());
         employeeMapper.updateById(existing);
+        syncAuthProfileIfChanged(before, existing);
         guardService.invalidateHolidayAssignments();
         guardService.writeAuditLog("hr_employee", id, "UPDATE", before, existing);
+    }
+
+    private void syncAuthProfileIfChanged(HrEmployee before, HrEmployee after) {
+        if (after == null || after.getUserId() == null) {
+            return;
+        }
+        boolean profileChanged = !Objects.equals(before.getDeptId(), after.getDeptId())
+                || !Objects.equals(before.getPostId(), after.getPostId())
+                || !Objects.equals(before.getName(), after.getName())
+                || !Objects.equals(before.getEmail(), after.getEmail())
+                || !Objects.equals(before.getPhone(), after.getPhone());
+        if (!profileChanged) {
+            return;
+        }
+        UserUpdateDTO dto = new UserUpdateDTO();
+        dto.setDeptId(after.getDeptId());
+        dto.setForceDeptSync(Boolean.TRUE);
+        dto.setNickName(after.getName());
+        dto.setEmail(after.getEmail());
+        dto.setPhonenumber(after.getPhone());
+        if (after.getPostId() != null) {
+            dto.setPostIds(List.of(after.getPostId()));
+        }
+        R<Void> syncResult = authServiceClient.syncUserProfile(after.getUserId(), dto);
+        if (syncResult == null || !syncResult.isSuccess()) {
+            throw new HrBusinessException("员工档案已校验但同步系统账号资料失败，请稍后重试");
+        }
     }
 
     @Audit(name = "删除员工档案", highRisk = true)

@@ -1,7 +1,6 @@
 package com.cloudflow.hr.service;
 
 import com.cloudflow.hr.exception.HrBusinessException;
-import com.cloudflow.hr.mapper.HrFileStorageMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -11,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -18,7 +18,6 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class HrRuleProofService {
     private final HrFileStorage storage;
-    private final HrFileStorageMapper fileMapper;
     private final HrRuleSupport support;
 
     public Map<String, Object> upload(MultipartFile file, String purpose) {
@@ -36,7 +35,7 @@ public class HrRuleProofService {
 
     public void requireOwned(String reference, String purpose) {
         Long fileId = fileId(reference, purpose);
-        if (fileMapper.countOwnedProof(HrRuleSupport.tenantId(), HrRuleSupport.userName(), fileId, purpose) != 1) {
+        if (storage.countOwned(HrRuleSupport.tenantId(), HrRuleSupport.userName(), purpose, List.of(fileId)) != 1) {
             throw new HrBusinessException("FORBIDDEN", "证明文件须通过对应业务入口由本人上传");
         }
     }

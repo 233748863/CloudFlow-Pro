@@ -2,6 +2,9 @@ package com.cloudflow.hr.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
+import com.cloudflow.common.core.domain.R;
+import com.cloudflow.hr.client.HrAuthReferenceClient;
+import com.cloudflow.hr.client.dto.HrRemoteModels;
 import com.cloudflow.hr.domain.dto.HrAppraisalRequests;
 import com.cloudflow.hr.domain.entity.HrAppraisalCycle;
 import com.cloudflow.hr.domain.entity.HrEmployee;
@@ -46,6 +49,7 @@ public class HrAppraisalTargets {
     private final HrHSupport access;
     private final HrRuleSupport support;
     private final HrAppraisalSnapshots snapshots;
+    private final HrAuthReferenceClient authReferenceClient;
 
     @Audit(name = "维护绩效周期目标")
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
@@ -61,6 +65,13 @@ public class HrAppraisalTargets {
         if ("GOAL_BASED".equals(frozen.evaluationMethod()) && input.getKraId() != null) throw invalid("目标评价模式不使用关键成果领域");
         List<HrAppraisalRequests.GoalNode> ordered = ordered(input.getNodes());
         Set<String> parentKeys = input.getNodes().stream().map(HrAppraisalRequests.GoalNode::parentKey).filter(Objects::nonNull).collect(Collectors.toSet());
+        HrRemoteModels.DeptQueryReq allDeptsReq = new HrRemoteModels.DeptQueryReq();
+        allDeptsReq.setTenantId(tenantId());
+        allDeptsReq.setOnlyActive(true);
+        R<List<HrRemoteModels.DeptDetailVO>> allDeptsResp = authReferenceClient.listDepts(allDeptsReq);
+        Map<Long, String> departmentNames = allDeptsResp != null && allDeptsResp.isSuccess() && allDeptsResp.getData() != null
+                ? allDeptsResp.getData().stream().collect(Collectors.toMap(HrRemoteModels.DeptDetailVO::getDeptId, HrRemoteModels.DeptDetailVO::getDeptName, (a, b) -> a))
+                : Map.of();
         for (HrAppraisalRequests.GoalNode node : ordered) {
             HrAppraisalRules.weight(node.weight());
             if ("EMPLOYEE".equals(node.assigneeType())) {
@@ -68,7 +79,7 @@ public class HrAppraisalTargets {
                 access.scope(node.assigneeId());
             } else {
                 if (!parentKeys.contains(node.key())) throw invalid("叶子目标必须分派到员工");
-                if (cycles.validScopeIds(tenantId(), "DEPT", List.of(node.assigneeId())).size() != 1) throw invalid("目标部门无效");
+                if (!departmentNames.containsKey(node.assigneeId())) throw invalid("目标部门无效");
             }
         }
         HrPerformanceObjective objective = input.getObjectiveId() == null ? new HrPerformanceObjective() : requiredObjective(cycleId, input.getObjectiveId());
@@ -94,7 +105,6 @@ public class HrAppraisalTargets {
             objectives.insert(objective);
         } else if (objectives.updateById(objective) != 1) throw conflict("VERSION_CONFLICT", "目标已变化");
         Map<String, Long> identifiers = new LinkedHashMap<>();
-        Map<Long, String> departmentNames = cycles.options(tenantId(), "DEPT").stream().collect(Collectors.toMap(HrAppraisalViews.Option::identifier, HrAppraisalViews.Option::name));
         for (HrAppraisalRequests.GoalNode node : ordered) {
             HrPerformanceAssignment assignment = new HrPerformanceAssignment();
             assignment.setTenantId(tenantId());

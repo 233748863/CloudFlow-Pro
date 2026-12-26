@@ -20,9 +20,6 @@ public interface HrEmployeeAdvanceMapper extends BaseMapper<HrEmployeeAdvance> {
             @Param("query") HrAdvanceRequests.Query query, @Param("scope") EmployeeScope scope);
     int updateDraft(@Param("tenantId") Long tenantId, @Param("advanceId") Long advanceId,
             @Param("plan") HrAdvanceDraftRules.Plan plan, @Param("version") Integer version, @Param("operator") String operator);
-    int bindProof(@Param("tenantId") Long tenantId, @Param("advanceId") Long advanceId,
-            @Param("fileId") Long fileId, @Param("fileHash") String fileHash, @Param("owner") String owner);
-    ProofFile lockProof(@Param("tenantId") Long tenantId, @Param("advanceId") Long advanceId, @Param("fileId") Long fileId);
     HrAdvanceRepayment proofRepayment(@Param("tenantId") Long tenantId, @Param("fileId") Long fileId);
     List<HrEmployeeAdvance> selectSalaryDeductLoans(@Param("tenantId") Long tenantId, @Param("employeeId") Long employeeId);
     List<HrEmployeeAdvance> selectByEmployeeOrderPaidTimeAsc(@Param("tenantId") Long tenantId, @Param("employeeId") Long employeeId);
