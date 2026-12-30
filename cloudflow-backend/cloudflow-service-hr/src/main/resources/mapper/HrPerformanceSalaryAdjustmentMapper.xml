@@ -37,4 +37,11 @@
         ORDER BY update_time DESC, id DESC
     </select>
 
+    <select id="selectByObjectiveIdOrderDesc" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_performance_salary_adjustment
+        WHERE objective_id = #{objectiveId}
+        ORDER BY id DESC
+    </select>
+
 </mapper>

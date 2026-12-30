@@ -1,6 +1,5 @@
 package com.cloudflow.hr.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.hr.domain.entity.HrAdvanceRepayment;
 import com.cloudflow.hr.domain.entity.HrEmployeeAdvance;
 import com.cloudflow.hr.mapper.HrEmployeeAdvanceMapper;

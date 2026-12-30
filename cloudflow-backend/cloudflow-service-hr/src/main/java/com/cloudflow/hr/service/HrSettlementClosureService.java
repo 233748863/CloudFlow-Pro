@@ -1,6 +1,5 @@
 package com.cloudflow.hr.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.hr.domain.dto.HrHRequests;
 import com.cloudflow.hr.domain.entity.HrFinalSettlementItem;
@@ -42,8 +41,7 @@ public class HrSettlementClosureService {
                     || !"POSTED".equals(calculation.path("reservation").path("state").asText())
                     || !calculation.path("funds").hasNonNull("eventId")
                     || !calculation.path("funds").path("eventId").equals(calculation.path("reservation").path("fundsEvent"))) throw incomplete();
-            List<HrFinalSettlementItem> sources = items.selectList(new LambdaQueryWrapper<HrFinalSettlementItem>()
-                    .eq(HrFinalSettlementItem::getTenantId, tenantId()).eq(HrFinalSettlementItem::getSettlementId, id))
+            List<HrFinalSettlementItem> sources = items.selectBySettlementIdOrderItemIdAsc(tenantId(), id)
                     .stream().filter(item -> item.getSourceSnapshot() != null && item.getSourceSnapshot().path("active").asBoolean(false)).toList();
             if (sources.isEmpty() || sources.stream().anyMatch(item -> !Integer.valueOf(1).equals(item.getConfirmedFlag()) || !Integer.valueOf(1).equals(item.getSourcePostedFlag()))) throw incomplete();
             workflow.verifyPostedLocked(record);

@@ -31,14 +31,34 @@
         <result column="update_by" property="updateBy"/>
         <result column="update_time" property="updateTime"/>
     </resultMap>
+    <sql id="Base_Column_List">
+        rule_id, tenant_id, rule_code, rule_name, effective_from, effective_to,
+        salary_component_ids, averaging_months, service_rounding, social_monthly_salary, base_cap_multiplier, max_compensation_months,
+        notice_months, leave_daily_divisor, leave_hours_per_day, leave_cash_multiplier, policy_file_id, confirmed_by,
+        confirmed_time, status, remark, deleted, version, create_by,
+        create_time, update_by, update_time
+    </sql>
     <select id="selectConfirmedEffectivePage" resultMap="SeveranceRuleMap">
-        SELECT *
+        SELECT <include refid="Base_Column_List"/>
         FROM hr_severance_rule
         WHERE tenant_id = #{tenantId}
           AND deleted = 0
           AND status = 'CONFIRMED'
           AND effective_from &lt;= #{asOfDate}
           AND (effective_to IS NULL OR effective_to &gt;= #{asOfDate})
+        <if test="keyword != null and keyword != ''">
+          AND (rule_name LIKE CONCAT('%', #{keyword}, '%') OR rule_code LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        ORDER BY rule_id DESC
+    </select>
+    <select id="selectRulePage" resultMap="SeveranceRuleMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_severance_rule
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="status != null">
+          AND status = #{status}
+        </if>
         <if test="keyword != null and keyword != ''">
           AND (rule_name LIKE CONCAT('%', #{keyword}, '%') OR rule_code LIKE CONCAT('%', #{keyword}, '%'))
         </if>

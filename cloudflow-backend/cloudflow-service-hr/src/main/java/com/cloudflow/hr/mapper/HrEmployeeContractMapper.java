@@ -10,6 +10,9 @@ import java.util.List;
 
 public interface HrEmployeeContractMapper extends BaseMapper<HrEmployeeContract> {
 
+    HrEmployeeContract selectScopedById(@Param("tenantId") Long tenantId,
+                                        @Param("id") Long id);
+
     List<HrEmployeeContract> selectByEmployee(@Param("tenantId") Long tenantId,
                                               @Param("employeeId") Long employeeId);
 
@@ -26,4 +29,21 @@ public interface HrEmployeeContractMapper extends BaseMapper<HrEmployeeContract>
                          @Param("signStatus") String signStatus,
                          @Param("signedAt") LocalDateTime signedAt,
                          @Param("updateTime") LocalDateTime updateTime);
+
+    List<HrEmployeeContract> selectExpiringForJob(@Param("tenantId") Long tenantId,
+                                                  @Param("today") LocalDate today,
+                                                  @Param("threshold") LocalDate threshold);
+
+    int markExpiring(@Param("tenantId") Long tenantId,
+                     @Param("id") Long id,
+                     @Param("updateBy") String updateBy,
+                     @Param("updateTime") LocalDateTime updateTime);
+
+    List<HrEmployeeContract> selectExpiredForJob(@Param("tenantId") Long tenantId,
+                                                 @Param("today") LocalDate today);
+
+    int markExpired(@Param("tenantId") Long tenantId,
+                    @Param("id") Long id,
+                    @Param("updateBy") String updateBy,
+                    @Param("updateTime") LocalDateTime updateTime);
 }

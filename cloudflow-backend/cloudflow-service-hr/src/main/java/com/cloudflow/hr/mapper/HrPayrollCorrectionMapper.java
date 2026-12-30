@@ -15,4 +15,8 @@ public interface HrPayrollCorrectionMapper extends BaseMapper<HrPayrollCorrectio
 
     List<HrPayrollCorrection> selectBySlipIds(@Param("tenantId") Long tenantId,
                                               @Param("slipIds") Collection<Long> slipIds);
+
+    List<HrPayrollCorrection> selectWithCorrectionSlipId(@Param("tenantId") Long tenantId);
+
+    List<HrPayrollCorrection> selectAllActiveOrderCreateDesc(@Param("tenantId") Long tenantId);
 }

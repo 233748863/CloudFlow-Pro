@@ -15,4 +15,12 @@
         WHERE tenant_id = #{tenantId} AND type_id = #{id} AND deleted = 0
     </select>
 
+    <select id="selectActiveByTenant" resultType="com.cloudflow.hr.domain.entity.HrOvertimeType">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_overtime_type
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        ORDER BY type_id ASC
+    </select>
+
 </mapper>

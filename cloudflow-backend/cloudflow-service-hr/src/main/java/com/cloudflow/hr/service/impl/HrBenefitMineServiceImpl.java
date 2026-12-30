@@ -1,6 +1,5 @@
 package com.cloudflow.hr.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.hr.domain.entity.HrBenefitRequest;
 import com.cloudflow.hr.domain.entity.HrEmployeeBenefit;
@@ -50,11 +49,9 @@ public class HrBenefitMineServiceImpl implements IHrBenefitMineService {
 
         result.setPointAccount(pointAccountService.getEmployeeAccount(employeeId));
 
-        QueryWrapper<HrMallOrder> orderQw = new QueryWrapper<>();
-        orderQw.eq("tenant_id", tenantId).eq("employee_id", employeeId).eq("deleted", 0)
-                .in("status", Arrays.asList("PENDING", "APPROVING", "APPROVED", "SHIPPED"))
-                .orderByDesc("create_time");
-        List<HrMallOrder> orders = orderMapper.selectPage(new Page<>(1, 20, false), orderQw).getRecords();
+        List<HrMallOrder> orders = orderMapper.selectInFlightPage(
+                new Page<>(1, 20, false), tenantId, employeeId,
+                Arrays.asList("PENDING", "APPROVING", "APPROVED", "SHIPPED")).getRecords();
         result.setInFlightOrders(toVOList(orders, HrMallOrderVO.class));
 
         List<HrBenefitRequest> requests = requestMapper.selectRequestPage(

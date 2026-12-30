@@ -13,6 +13,10 @@ public interface HrSeveranceRuleMapper extends BaseMapper<HrSeveranceRule> {
                                                        @Param("tenantId") Long tenantId,
                                                        @Param("asOfDate") LocalDate asOfDate,
                                                        @Param("keyword") String keyword);
+    Page<HrSeveranceRule> selectRulePage(Page<HrSeveranceRule> page,
+                                         @Param("tenantId") Long tenantId,
+                                         @Param("status") String status,
+                                         @Param("keyword") String keyword);
     Long lock(@Param("tenantId") Long tenantId, @Param("identifier") Long identifier);
     int updateDraft(@Param("record") HrSeveranceRule record, @Param("expectedVersion") Integer expectedVersion);
     int referenced(@Param("tenantId") Long tenantId, @Param("identifier") Long identifier);

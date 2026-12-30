@@ -1,6 +1,5 @@
 package com.cloudflow.hr.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.audit.annotation.Audit;
@@ -146,11 +145,7 @@ public class HrLaborDisputeServiceImpl implements IHrLaborDisputeService {
                     "状态 " + dispute.getStatus() + " 不允许发起审批");
         }
         String nextStatus = "REGISTERED".equals(dispute.getStatus()) ? "MEDIATING" : "ARBITRATING";
-        UpdateWrapper<HrLaborDispute> uw = new UpdateWrapper<>();
-        uw.eq("id", disputeId).eq("tenant_id", guardService.currentTenantId())
-                .set("status", nextStatus)
-                .set("update_time", LocalDateTime.now());
-        disputeMapper.update(null, uw);
+        disputeMapper.updateStatus(guardService.currentTenantId(), disputeId, nextStatus, LocalDateTime.now());
         HrLaborDisputeSubmittedEvent event = new HrLaborDisputeSubmittedEvent();
         event.setDisputeId(disputeId);
         event.setDisputeNo(dispute.getDisputeNo());
@@ -164,14 +159,8 @@ public class HrLaborDisputeServiceImpl implements IHrLaborDisputeService {
     public void close(Long disputeId, String reason) {
         grievanceAccess.assertDisputeAccess(disputeId);
         requireScopedDispute(disputeId);
-        UpdateWrapper<HrLaborDispute> uw = new UpdateWrapper<>();
-        uw.eq("id", disputeId).eq("tenant_id", guardService.currentTenantId())
-                .set("status", "CLOSED")
-                .set("closed_at", LocalDate.now())
-                .set("close_reason", reason)
-                .set("update_time", LocalDateTime.now())
-                .set("update_by", guardService.currentUserName());
-        disputeMapper.update(null, uw);
+        disputeMapper.closeDispute(guardService.currentTenantId(), disputeId, LocalDate.now(), reason,
+                guardService.currentUserName(), LocalDateTime.now());
     }
 
     @Override
@@ -210,12 +199,8 @@ public class HrLaborDisputeServiceImpl implements IHrLaborDisputeService {
             String msg = response == null ? "Workflow 服务无响应" : response.getMsg();
             throw new HrBusinessException("WORKFLOW_START_FAILED", "劳动争议审批启动失败：" + msg);
         }
-        UpdateWrapper<HrLaborDispute> uw = new UpdateWrapper<>();
-        uw.eq("id", dispute.getId()).eq("tenant_id", dispute.getTenantId())
-                .and(item -> item.isNull("process_instance_id").or().eq("process_instance_id", ""))
-                .set("process_instance_id", response.getData())
-                .set("update_time", LocalDateTime.now());
-        disputeMapper.update(null, uw);
+        disputeMapper.bindProcessInstanceIdIfEmpty(dispute.getTenantId(), dispute.getId(),
+                response.getData(), LocalDateTime.now());
     }
 
     private HrLaborDispute findScopedDispute(Long disputeId) {

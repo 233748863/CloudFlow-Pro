@@ -6,6 +6,9 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.hr.domain.entity.HrTalentDevelopmentAction;
 import org.apache.ibatis.annotations.Param;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
 public interface HrTalentDevelopmentActionMapper extends BaseMapper<HrTalentDevelopmentAction> {
 
     IPage<HrTalentDevelopmentAction> selectActionPage(Page<HrTalentDevelopmentAction> page,
@@ -16,4 +19,11 @@ public interface HrTalentDevelopmentActionMapper extends BaseMapper<HrTalentDeve
                                                       @Param("actionType") String actionType,
                                                       @Param("status") String status,
                                                       @Param("ownerId") Long ownerId);
+
+    int completeAction(@Param("tenantId") Long tenantId,
+                       @Param("id") Long id,
+                       @Param("evaluationScore") BigDecimal evaluationScore,
+                       @Param("evaluationNotes") String evaluationNotes,
+                       @Param("updateBy") String updateBy,
+                       @Param("updateTime") LocalDateTime updateTime);
 }

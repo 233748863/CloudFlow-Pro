@@ -45,4 +45,20 @@
         ORDER BY appraisal_result_id ASC
     </select>
 
+    <select id="selectByCycleOrderEmployeeAsc" resultMap="AppraisalResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_appraisal_result
+        WHERE tenant_id = #{tenantId}
+          AND cycle_id = #{cycleId}
+        ORDER BY employee_id ASC
+    </select>
+
+    <select id="countByCycleAndEmployee" resultType="long">
+        SELECT COUNT(1)
+        FROM hr_appraisal_result
+        WHERE tenant_id = #{tenantId}
+          AND cycle_id = #{cycleId}
+          AND employee_id = #{employeeId}
+    </select>
+
 </mapper>

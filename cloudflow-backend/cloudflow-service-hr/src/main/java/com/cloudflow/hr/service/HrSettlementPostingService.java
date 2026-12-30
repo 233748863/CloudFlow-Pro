@@ -1,6 +1,5 @@
 package com.cloudflow.hr.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.hr.domain.entity.HrEmployeeAdvance;
 import com.cloudflow.hr.domain.entity.HrFinalSettlement;
 import com.cloudflow.hr.domain.entity.HrFinalSettlementItem;
@@ -52,9 +51,8 @@ public class HrSettlementPostingService {
                 || fundsEvent == null || fundsEvent.isBlank()) throw changed();
         ObjectNode calculation = object(record.getCalculationSnapshot()); ObjectNode reservation = object(calculation.path("reservation"));
         if (!"FROZEN".equals(reservation.path("state").asText()) || !reservation.path("sources").isObject()) throw changed();
-        List<HrFinalSettlementItem> active = items.selectList(new LambdaQueryWrapper<HrFinalSettlementItem>()
-                .eq(HrFinalSettlementItem::getTenantId, tenantId()).eq(HrFinalSettlementItem::getSettlementId, record.getSettlementId())
-                .orderByAsc(HrFinalSettlementItem::getItemId)).stream().filter(item -> item.getSourceSnapshot() != null && item.getSourceSnapshot().path("active").asBoolean(false)).toList();
+        List<HrFinalSettlementItem> active = items.selectBySettlementIdOrderItemIdAsc(tenantId(), record.getSettlementId())
+                .stream().filter(item -> item.getSourceSnapshot() != null && item.getSourceSnapshot().path("active").asBoolean(false)).toList();
         if (active.isEmpty() || active.stream().anyMatch(item -> !Integer.valueOf(1).equals(item.getConfirmedFlag()) || !Integer.valueOf(0).equals(item.getSourcePostedFlag()))) throw changed();
         Set<String> matched = new HashSet<>();
         // Payroll deductions were excluded from the settlement loan amount; post those first, then the remaining loan reservation.

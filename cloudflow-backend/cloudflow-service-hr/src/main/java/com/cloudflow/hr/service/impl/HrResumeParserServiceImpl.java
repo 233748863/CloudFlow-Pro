@@ -1,8 +1,5 @@
 package com.cloudflow.hr.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.hr.domain.dto.HrResumeParsedFieldsPayload;
 import com.cloudflow.hr.domain.entity.HrCandidate;
@@ -228,25 +225,15 @@ public class HrResumeParserServiceImpl implements IHrResumeParserService {
     }
 
     private HrResumeParsedFields parsedForWrite(Long parsedId) {
-        HrResumeParsedFields row = parsedFieldsMapper.selectOne(new LambdaQueryWrapper<HrResumeParsedFields>()
-                .eq(HrResumeParsedFields::getId, parsedId).eq(HrResumeParsedFields::getTenantId, tenantId())
-                .eq(HrResumeParsedFields::getDeleted, 0));
+        HrResumeParsedFields row = parsedFieldsMapper.selectScopedById(tenantId(), parsedId);
         if (row == null) throw forbidden();
         identities.requireCandidate(row.getCandidateId());
         if (candidateMapper.lockCandidate(tenantId(), row.getCandidateId()) == null) throw forbidden();
-        return parsedFieldsMapper.selectOne(new LambdaQueryWrapper<HrResumeParsedFields>()
-                .eq(HrResumeParsedFields::getId, parsedId).eq(HrResumeParsedFields::getTenantId, tenantId())
-                .eq(HrResumeParsedFields::getDeleted, 0));
+        return parsedFieldsMapper.selectScopedById(tenantId(), parsedId);
     }
 
     private void saveParsedContacts(HrResumeParsedFields row) {
-        LambdaUpdateWrapper<HrResumeParsedFields> update = new LambdaUpdateWrapper<HrResumeParsedFields>()
-                .eq(HrResumeParsedFields::getId, row.getId())
-                .eq(HrResumeParsedFields::getTenantId, row.getTenantId())
-                .eq(HrResumeParsedFields::getDeleted, 0)
-                .set(row.getParsedPhone() == null, HrResumeParsedFields::getParsedPhone, null)
-                .set(row.getParsedEmail() == null, HrResumeParsedFields::getParsedEmail, null);
-        if (parsedFieldsMapper.update(row, update) != 1) throw new IllegalStateException("简历解析记录已变化，请刷新后重试");
+        if (parsedFieldsMapper.updateParsedContacts(row) != 1) throw new IllegalStateException("简历解析记录已变化，请刷新后重试");
     }
 
     // ============== helpers ==============

@@ -9,6 +9,9 @@ import java.util.List;
 
 public interface HrHeadcountMapper extends BaseMapper<HrHeadcount> {
 
+    HrHeadcount selectScopedById(@Param("tenantId") Long tenantId,
+                                 @Param("id") Long id);
+
     List<HrHeadcount> selectFiltered(@Param("tenantId") Long tenantId,
                                      @Param("keyword") String keyword,
                                      @Param("targetType") String targetType,

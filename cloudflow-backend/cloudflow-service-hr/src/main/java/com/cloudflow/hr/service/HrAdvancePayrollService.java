@@ -1,7 +1,5 @@
 package com.cloudflow.hr.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.hr.domain.entity.HrAdvanceRepayment;
 import com.cloudflow.hr.domain.entity.HrEmployeeAdvance;
@@ -336,13 +334,11 @@ public class HrAdvancePayrollService {
     }
 
     private List<HrAdvanceRepayment> loanEntries(Long advanceId) {
-        return repayments.selectList(new LambdaQueryWrapper<HrAdvanceRepayment>().eq(HrAdvanceRepayment::getTenantId, tenantId())
-                .eq(HrAdvanceRepayment::getAdvanceId, advanceId).orderByAsc(HrAdvanceRepayment::getRepaymentId));
+        return repayments.selectByAdvanceOrderAsc(tenantId(), advanceId);
     }
 
     private List<HrAdvanceRepayment> salaryEntries(Long salarySlipId) {
-        return repayments.selectList(new LambdaQueryWrapper<HrAdvanceRepayment>().eq(HrAdvanceRepayment::getTenantId, tenantId())
-                .eq(HrAdvanceRepayment::getSalarySlipId, salarySlipId).orderByAsc(HrAdvanceRepayment::getAdvanceId));
+        return repayments.selectBySalarySlipOrderAdvanceAsc(tenantId(), salarySlipId);
     }
 
     private static Map<Long, BigDecimal> deductions(HrSalarySlip slip) {

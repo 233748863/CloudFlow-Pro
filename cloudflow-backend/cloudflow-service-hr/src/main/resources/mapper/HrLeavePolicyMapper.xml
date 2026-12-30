@@ -13,4 +13,15 @@
         WHERE tenant_id = #{tenantId} AND policy_id = #{id} AND deleted = 0
     </select>
 
+    <select id="selectPolicyList" resultType="com.cloudflow.hr.domain.entity.HrLeavePolicy">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_leave_policy
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="status != null and status != ''">
+          AND status = #{status}
+        </if>
+        ORDER BY policy_id DESC
+    </select>
+
 </mapper>

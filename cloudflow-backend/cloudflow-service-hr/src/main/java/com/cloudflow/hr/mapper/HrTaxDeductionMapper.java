@@ -18,4 +18,9 @@ public interface HrTaxDeductionMapper extends BaseMapper<HrTaxDeduction> {
                                                 @Param("monthStart") LocalDate monthStart,
                                                 @Param("monthEnd") LocalDate monthEnd,
                                                 @Param("declareStatuses") List<String> declareStatuses);
+
+    int updateDeclaration(@Param("id") Long id,
+                          @Param("tenantId") Long tenantId,
+                          @Param("employeeId") Long employeeId,
+                          @Param("row") HrTaxDeduction row);
 }

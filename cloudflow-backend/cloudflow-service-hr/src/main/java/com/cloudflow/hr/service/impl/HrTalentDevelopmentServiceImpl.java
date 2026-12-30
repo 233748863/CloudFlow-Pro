@@ -1,6 +1,5 @@
 package com.cloudflow.hr.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.audit.annotation.Audit;
@@ -114,14 +113,8 @@ public class HrTalentDevelopmentServiceImpl implements IHrTalentDevelopmentServi
             throw new HrBusinessException("ACTION_STATUS_INVALID",
                     "培养行动状态 " + action.getStatus() + " 不允许完成回填");
         }
-        UpdateWrapper<HrTalentDevelopmentAction> uw = new UpdateWrapper<>();
-        uw.eq("id", actionId).eq("tenant_id", guardService.currentTenantId())
-                .set("status", "COMPLETED")
-                .set("evaluation_score", evaluationScore)
-                .set("evaluation_notes", evaluationNotes)
-                .set("update_by", guardService.currentUserName())
-                .set("update_time", LocalDateTime.now());
-        actionMapper.update(null, uw);
+        actionMapper.completeAction(guardService.currentTenantId(), actionId,
+                evaluationScore, evaluationNotes, guardService.currentUserName(), LocalDateTime.now());
     }
 
     private HrTalentDevelopmentAction findAction(Long actionId) {

@@ -14,4 +14,7 @@ public interface HrCompGradeMapper extends BaseMapper<HrCompGrade> {
 
     HrCompGrade selectFirstActiveByLevelId(@Param("tenantId") Long tenantId,
                                            @Param("levelId") Long levelId);
+
+    HrCompGrade selectActiveById(@Param("tenantId") Long tenantId,
+                                 @Param("id") Long id);
 }

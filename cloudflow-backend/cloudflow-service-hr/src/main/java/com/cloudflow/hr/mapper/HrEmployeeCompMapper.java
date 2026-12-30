@@ -21,4 +21,7 @@ public interface HrEmployeeCompMapper extends BaseMapper<HrEmployeeComp> {
                                                    @Param("limit") int limit);
 
     HrEmployeeComp selectLatestByEmployee(@Param("employeeId") Long employeeId);
+
+    List<HrEmployeeComp> selectByEmployee(@Param("tenantId") Long tenantId,
+                                          @Param("employeeId") Long employeeId);
 }

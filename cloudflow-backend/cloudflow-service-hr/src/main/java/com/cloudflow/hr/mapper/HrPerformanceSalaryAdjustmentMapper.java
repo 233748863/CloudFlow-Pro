@@ -12,4 +12,6 @@ public interface HrPerformanceSalaryAdjustmentMapper extends BaseMapper<HrPerfor
                                                              @Param("objectiveId") Long objectiveId,
                                                              @Param("employeeId") Long employeeId,
                                                              @Param("status") String status);
+
+    List<HrPerformanceSalaryAdjustment> selectByObjectiveIdOrderDesc(@Param("objectiveId") Long objectiveId);
 }

@@ -1,7 +1,5 @@
 package com.cloudflow.hr.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.web.MapConverters;
 import com.cloudflow.hr.domain.dto.HrPerfDistributionCheckPayload;
@@ -45,14 +43,7 @@ public class HrPerformanceDistributionServiceImpl implements IHrPerformanceDistr
 
     @Override
     public List<HrPerfDistributionRuleVO> listRules(Long objectiveId) {
-        LambdaQueryWrapper<HrPerfDistributionRule> qw = new LambdaQueryWrapper<HrPerfDistributionRule>()
-                .eq(HrPerfDistributionRule::getTenantId, tenantId())
-                .eq(HrPerfDistributionRule::getDeleted, 0);
-        if (objectiveId != null) {
-            qw.and(w -> w.isNull(HrPerfDistributionRule::getObjectiveId)
-                    .or().eq(HrPerfDistributionRule::getObjectiveId, objectiveId));
-        }
-        List<HrPerfDistributionRule> rows = distributionRuleMapper.selectList(qw);
+        List<HrPerfDistributionRule> rows = distributionRuleMapper.selectRuleList(tenantId(), objectiveId);
         // 全局规则(objectiveId IS NULL) 排在前；同组按 id DESC
         rows.sort(Comparator
                 .comparing((HrPerfDistributionRule r) -> r.getObjectiveId() != null)
@@ -97,10 +88,7 @@ public class HrPerformanceDistributionServiceImpl implements IHrPerformanceDistr
             distributionRuleMapper.insert(entity);
             return entity.getId();
         }
-        HrPerfDistributionRule entity = distributionRuleMapper.selectOne(
-                new LambdaQueryWrapper<HrPerfDistributionRule>()
-                        .eq(HrPerfDistributionRule::getId, payload.getId())
-                        .eq(HrPerfDistributionRule::getTenantId, tenantId()));
+        HrPerfDistributionRule entity = distributionRuleMapper.selectScopedById(tenantId(), payload.getId());
         if (entity == null) {
             throw new IllegalArgumentException("规则不存在：" + payload.getId());
         }
@@ -120,10 +108,7 @@ public class HrPerformanceDistributionServiceImpl implements IHrPerformanceDistr
     @Transactional
     @Audit(name = "删除分配规则", diff = true, highRisk = true)
     public void deleteRule(Long id) {
-        HrPerfDistributionRule entity = distributionRuleMapper.selectOne(
-                new LambdaQueryWrapper<HrPerfDistributionRule>()
-                        .eq(HrPerfDistributionRule::getId, id)
-                        .eq(HrPerfDistributionRule::getTenantId, tenantId()));
+        HrPerfDistributionRule entity = distributionRuleMapper.selectScopedById(tenantId(), id);
         if (entity == null) {
             return;
         }

@@ -8,6 +8,9 @@ import java.util.List;
 
 public interface HrPositionFamilyMapper extends BaseMapper<HrPositionFamily> {
 
+    HrPositionFamily selectScopedById(@Param("tenantId") Long tenantId,
+                                      @Param("id") Long id);
+
     List<HrPositionFamily> selectFiltered(@Param("tenantId") Long tenantId,
                                           @Param("keyword") String keyword,
                                           @Param("status") Integer status);

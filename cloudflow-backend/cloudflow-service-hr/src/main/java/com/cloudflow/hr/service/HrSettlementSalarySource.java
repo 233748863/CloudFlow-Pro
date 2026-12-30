@@ -1,6 +1,5 @@
 package com.cloudflow.hr.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.hr.domain.entity.HrEmployee;
 import com.cloudflow.hr.domain.entity.HrPayrollCorrection;
 import com.cloudflow.hr.domain.entity.HrSalarySlip;

@@ -27,4 +27,5 @@ public interface HrAppraisalCycleMapper extends BaseMapper<HrAppraisalCycle> {
     Page<HrAppraisalViews.Employee> people(Page<HrAppraisalViews.Employee> page, @Param("tenantId") Long tenantId,
             @Param("query") HrAppraisalRequests.Query query, @Param("scope") HrSkillMapper.EmployeeScope scope,
             @Param("today") LocalDate today);
+    HrAppraisalCycle selectScopedById(@Param("tenantId") Long tenantId, @Param("cycleId") Long cycleId);
 }

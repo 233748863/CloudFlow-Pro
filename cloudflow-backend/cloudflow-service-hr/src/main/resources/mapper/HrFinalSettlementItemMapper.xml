@@ -1,18 +1,35 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.hr.mapper.HrFinalSettlementItemMapper">
+    <resultMap id="BaseResultMap" type="com.cloudflow.hr.domain.entity.HrFinalSettlementItem" autoMapping="true">
+        <id column="item_id" property="itemId"/>
+        <result column="source_snapshot" property="sourceSnapshot"
+                typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+    </resultMap>
+    <sql id="Base_Column_List">
+        item_id, tenant_id, settlement_id, item_type, item_name, source_biz_type,
+        source_biz_id, source_snapshot, amount, confirmed_flag, source_posted_flag, remark,
+        create_by, create_time, update_by, update_time
+    </sql>
     <select id="lock" resultType="java.lang.Long" flushCache="true" useCache="false">
         SELECT item_id FROM hr_final_settlement_item
         WHERE tenant_id = #{tenantId} AND item_id = #{identifier}
         FOR UPDATE
     </select>
-    <select id="selectPostedBySource" resultType="com.cloudflow.hr.domain.entity.HrFinalSettlementItem">
-        SELECT *
+    <select id="selectPostedBySource" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
         FROM hr_final_settlement_item
         WHERE tenant_id = #{tenantId}
           AND source_biz_type = #{sourceBizType}
           AND source_biz_id = #{sourceBizId}
           AND source_posted_flag = 1
+        ORDER BY item_id ASC
+    </select>
+    <select id="selectBySettlementIdOrderItemIdAsc" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_final_settlement_item
+        WHERE tenant_id = #{tenantId}
+          AND settlement_id = #{settlementId}
         ORDER BY item_id ASC
     </select>
 </mapper>

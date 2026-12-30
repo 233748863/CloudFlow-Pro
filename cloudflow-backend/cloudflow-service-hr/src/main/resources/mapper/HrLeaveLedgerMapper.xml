@@ -116,4 +116,46 @@
           AND transaction_type = #{transactionType}
     </select>
 
+    <select id="selectAllByTenant" resultType="com.cloudflow.hr.domain.entity.HrLeaveLedger">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_leave_ledger
+        WHERE tenant_id = #{tenantId}
+    </select>
+
+    <select id="countByReversalOfId" resultType="long">
+        SELECT COUNT(*)
+        FROM hr_leave_ledger
+        WHERE tenant_id = #{tenantId}
+          AND reversal_of_id = #{reversalOfId}
+    </select>
+
+    <select id="selectBySourceEventKey" resultType="com.cloudflow.hr.domain.entity.HrLeaveLedger">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_leave_ledger
+        WHERE tenant_id = #{tenantId}
+          AND source_event_key = #{sourceEventKey}
+    </select>
+
+    <select id="selectByReversalOfId" resultType="com.cloudflow.hr.domain.entity.HrLeaveLedger">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_leave_ledger
+        WHERE tenant_id = #{tenantId}
+          AND reversal_of_id = #{reversalOfId}
+    </select>
+
+    <select id="countByPeriod" resultType="long">
+        SELECT COUNT(*)
+        FROM hr_leave_ledger
+        WHERE tenant_id = #{tenantId}
+          AND leave_period_id = #{leavePeriodId}
+    </select>
+
+    <select id="selectByEmployeeOrderLedgerIdAsc" resultType="com.cloudflow.hr.domain.entity.HrLeaveLedger">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_leave_ledger
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+        ORDER BY ledger_id ASC
+    </select>
+
 </mapper>

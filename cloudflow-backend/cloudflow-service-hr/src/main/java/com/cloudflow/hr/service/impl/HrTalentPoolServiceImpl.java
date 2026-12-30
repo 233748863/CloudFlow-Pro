@@ -1,6 +1,5 @@
 package com.cloudflow.hr.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.audit.annotation.Audit;
@@ -144,16 +143,8 @@ public class HrTalentPoolServiceImpl implements IHrTalentPoolService {
             if ("IN".equals(existing.getStatus())) {
                 return;
             }
-            UpdateWrapper<HrTalentPoolMember> uw = new UpdateWrapper<>();
-            uw.eq("id", existing.getId()).eq("tenant_id", tid)
-                    .set("status", "IN")
-                    .set("joined_at", LocalDateTime.now())
-                    .set("joined_review_id", sourceReviewId)
-                    .set("exit_at", null)
-                    .set("exit_reason", null)
-                    .set("update_by", guardService.currentUserName())
-                    .set("update_time", LocalDateTime.now());
-            memberMapper.update(null, uw);
+            LocalDateTime now = LocalDateTime.now();
+            memberMapper.rejoinPool(tid, existing.getId(), now, sourceReviewId, guardService.currentUserName(), now);
             return;
         }
         HrTalentPoolMember m = new HrTalentPoolMember();

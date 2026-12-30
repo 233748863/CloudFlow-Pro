@@ -3,8 +3,6 @@ package com.cloudflow.hr.job;
 import com.cloudflow.common.job.annotation.JobHandler;
 import com.cloudflow.common.job.model.JobResult;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.common.job.annotation.DistributedJob;
 import com.cloudflow.common.tenant.support.TenantIterator;
 import com.cloudflow.hr.domain.entity.HrEmployeeContract;
@@ -64,24 +62,13 @@ public class EmployeeContractExpireJob {
     }
 
     private int markExpiringContracts(Long tenantId, LocalDate today, LocalDate threshold) {
-        List<HrEmployeeContract> contracts = contractMapper.selectList(new LambdaQueryWrapper<HrEmployeeContract>()
-                .eq(HrEmployeeContract::getTenantId, tenantId)
-                .eq(HrEmployeeContract::getDeleted, 0)
-                .ge(HrEmployeeContract::getEndDate, today)
-                .le(HrEmployeeContract::getEndDate, threshold)
-                .in(HrEmployeeContract::getStatus, "ACTIVE", "EFFECTIVE"));
+        List<HrEmployeeContract> contracts = contractMapper.selectExpiringForJob(tenantId, today, threshold);
         int updated = 0;
         // 每份合同的状态与消息事件共同提交，进程退出或消息登记失败时允许下次扫描重试。
         TransactionTemplate transaction = new TransactionTemplate(transactionManager);
         for (HrEmployeeContract contract : contracts) {
             Integer changed = transaction.execute(transactionStatus -> {
-                int rows = contractMapper.update(null, new LambdaUpdateWrapper<HrEmployeeContract>()
-                        .eq(HrEmployeeContract::getId, contract.getId())
-                        .eq(HrEmployeeContract::getTenantId, tenantId)
-                        .in(HrEmployeeContract::getStatus, "ACTIVE", "EFFECTIVE")
-                        .set(HrEmployeeContract::getStatus, "EXPIRING")
-                        .set(HrEmployeeContract::getUpdateBy, "system")
-                        .set(HrEmployeeContract::getUpdateTime, LocalDateTime.now()));
+                int rows = contractMapper.markExpiring(tenantId, contract.getId(), "system", LocalDateTime.now());
                 if (rows > 0) {
                     messageService.sendToEmployee(tenantId, contract.getEmployeeId(), CATEGORY_CONTRACT_EXPIRING,
                             "合同即将到期",
@@ -96,24 +83,12 @@ public class EmployeeContractExpireJob {
     }
 
     private int markExpiredContracts(Long tenantId, LocalDate today) {
-        List<HrEmployeeContract> contracts = contractMapper.selectList(new LambdaQueryWrapper<HrEmployeeContract>()
-                .eq(HrEmployeeContract::getTenantId, tenantId)
-                .eq(HrEmployeeContract::getDeleted, 0)
-                .lt(HrEmployeeContract::getEndDate, today)
-                .ne(HrEmployeeContract::getStatus, "EXPIRED")
-                .ne(HrEmployeeContract::getStatus, "TERMINATED"));
+        List<HrEmployeeContract> contracts = contractMapper.selectExpiredForJob(tenantId, today);
         int updated = 0;
         TransactionTemplate transaction = new TransactionTemplate(transactionManager);
         for (HrEmployeeContract contract : contracts) {
             Integer changed = transaction.execute(transactionStatus -> {
-                int rows = contractMapper.update(null, new LambdaUpdateWrapper<HrEmployeeContract>()
-                        .eq(HrEmployeeContract::getId, contract.getId())
-                        .eq(HrEmployeeContract::getTenantId, tenantId)
-                        .ne(HrEmployeeContract::getStatus, "EXPIRED")
-                        .ne(HrEmployeeContract::getStatus, "TERMINATED")
-                        .set(HrEmployeeContract::getStatus, "EXPIRED")
-                        .set(HrEmployeeContract::getUpdateBy, "system")
-                        .set(HrEmployeeContract::getUpdateTime, LocalDateTime.now()));
+                int rows = contractMapper.markExpired(tenantId, contract.getId(), "system", LocalDateTime.now());
                 if (rows > 0) {
                     messageService.sendToEmployee(tenantId, contract.getEmployeeId(), CATEGORY_CONTRACT_EXPIRED,
                             "合同已到期",

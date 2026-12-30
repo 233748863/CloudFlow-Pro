@@ -16,4 +16,15 @@
         WHERE tenant_id = #{tenantId} AND id = #{id}
     </select>
 
+    <select id="selectListByKeyword" resultType="com.cloudflow.hr.domain.entity.HrShift">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_shift
+        WHERE tenant_id = #{tenantId}
+        <if test="keyword != null and keyword != ''">
+          AND (shift_name LIKE CONCAT('%', #{keyword}, '%')
+               OR shift_code LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        ORDER BY id DESC
+    </select>
+
 </mapper>

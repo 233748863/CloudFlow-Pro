@@ -4,14 +4,21 @@
 
     <sql id="Base_Column_List">
         id, tenant_id, employee_id, contact_name, relationship, phone,
-        address, priority, create_time, update_time, create_by, update_by,
-        deleted
+        address, priority, deleted, create_time, update_time
     </sql>
 
     <select id="selectScopedById" resultType="com.cloudflow.hr.domain.entity.HrEmergencyContact">
         SELECT <include refid="Base_Column_List"/>
         FROM hr_emergency_contact
         WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+    </select>
+
+    <select id="selectByEmployee" resultType="com.cloudflow.hr.domain.entity.HrEmergencyContact">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_emergency_contact
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND deleted = 0
     </select>
 
 </mapper>

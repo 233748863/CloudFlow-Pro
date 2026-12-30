@@ -1,6 +1,5 @@
 package com.cloudflow.hr.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.audit.annotation.Audit;
@@ -171,12 +170,8 @@ public class HrBenefitRequestServiceImpl implements IHrBenefitRequestService {
         BenefitRequestStatus currentStatus = BenefitRequestStatus.valueOf(request.getStatus());
         BenefitRequestStatus newStatus = stateMachine.fire(currentStatus, BenefitRequestEvent.SUBMIT);
 
-        UpdateWrapper<HrBenefitRequest> uw = new UpdateWrapper<>();
-        uw.eq("id", requestId).eq("tenant_id", guardService.currentTenantId())
-                .set("status", newStatus.name())
-                .set("update_by", guardService.currentUserName())
-                .set("update_time", LocalDateTime.now());
-        requestMapper.update(null, uw);
+        requestMapper.updateStatus(guardService.currentTenantId(), requestId, newStatus.name(),
+                guardService.currentUserName(), LocalDateTime.now());
 
         HrBenefitRequestSubmittedEvent event = new HrBenefitRequestSubmittedEvent();
         event.setRequestId(requestId);
@@ -202,12 +197,8 @@ public class HrBenefitRequestServiceImpl implements IHrBenefitRequestService {
                     request.getProcessInstanceId(), reason);
         }
 
-        UpdateWrapper<HrBenefitRequest> uw = new UpdateWrapper<>();
-        uw.eq("id", requestId).eq("tenant_id", guardService.currentTenantId())
-                .set("status", newStatus.name())
-                .set("update_by", guardService.currentUserName())
-                .set("update_time", LocalDateTime.now());
-        requestMapper.update(null, uw);
+        requestMapper.updateStatus(guardService.currentTenantId(), requestId, newStatus.name(),
+                guardService.currentUserName(), LocalDateTime.now());
     }
 
     public void startBenefitWorkflow(HrBenefitRequest request) {
@@ -233,12 +224,8 @@ public class HrBenefitRequestServiceImpl implements IHrBenefitRequestService {
             String msg = response == null ? "Workflow service unavailable" : response.getMsg();
             throw new HrBusinessException("WORKFLOW_START_FAILED", "福利申领审批启动失败：" + msg);
         }
-        UpdateWrapper<HrBenefitRequest> uw = new UpdateWrapper<>();
-        uw.eq("id", request.getId()).eq("tenant_id", dto.getTenantId())
-                .and(item -> item.isNull("process_instance_id").or().eq("process_instance_id", ""))
-                .set("process_instance_id", response.getData())
-                .set("update_time", LocalDateTime.now());
-        requestMapper.update(null, uw);
+        requestMapper.bindProcessInstanceIdIfEmpty(dto.getTenantId(), request.getId(),
+                response.getData(), LocalDateTime.now());
     }
 
     private HrBenefitRequest requireRequest(Long requestId) {

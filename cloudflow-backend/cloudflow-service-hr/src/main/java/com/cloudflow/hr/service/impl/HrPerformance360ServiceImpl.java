@@ -1,8 +1,5 @@
 package com.cloudflow.hr.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.web.MapConverters;
 import com.cloudflow.hr.domain.dto.Hr360EvaluatorInvitePayload;
@@ -144,19 +141,14 @@ public class HrPerformance360ServiceImpl implements IHrPerformance360Service {
         if (payload == null || payload.getEvaluatorId() == null || payload.getScore() == null) {
             throw new IllegalArgumentException("evaluatorId 与 score 不能为空");
         }
-        HrPerfEvaluator evaluator = evaluatorMapper.selectOne(
-                new LambdaQueryWrapper<HrPerfEvaluator>()
-                        .eq(HrPerfEvaluator::getId, payload.getEvaluatorId())
-                        .eq(HrPerfEvaluator::getTenantId, tenantId())
-                        .eq(HrPerfEvaluator::getDeleted, 0));
+        HrPerfEvaluator evaluator = evaluatorMapper.selectScopedById(tenantId(), payload.getEvaluatorId());
         if (evaluator == null) {
             throw new IllegalArgumentException("评估邀请不存在");
         }
         if ("CUSTOMER".equals(evaluator.getEvaluatorSource())) throw com.cloudflow.hr.service.HrHException.invalid(HrAppraisalRules.CUSTOMER_DISABLED);
         HrAppraisalCycle cycle = appraisalGuard.scoring(evaluator.getObjectiveId(), evaluator.getEvaluateeId());
         if (cycle != null) {
-            evaluator = evaluatorMapper.selectOne(new LambdaQueryWrapper<HrPerfEvaluator>().eq(HrPerfEvaluator::getId, payload.getEvaluatorId())
-                    .eq(HrPerfEvaluator::getTenantId, tenantId()).eq(HrPerfEvaluator::getDeleted, 0));
+            evaluator = evaluatorMapper.selectScopedById(tenantId(), payload.getEvaluatorId());
             if (evaluator == null || !"PENDING".equals(evaluator.getStatus())) throw com.cloudflow.hr.service.HrHException.conflict("APPRAISAL_INVITATION_CHANGED", "评估邀请已提交或取消，请重新读取");
             if (!Objects.equals(appraisalAccess.mine().getId(), evaluator.getEvaluatorId())) throw com.cloudflow.hr.service.HrHException.forbidden();
             if ("CUSTOMER".equals(evaluator.getEvaluatorSource())) throw com.cloudflow.hr.service.HrHException.invalid(HrAppraisalRules.CUSTOMER_DISABLED);
@@ -170,11 +162,7 @@ public class HrPerformance360ServiceImpl implements IHrPerformance360Service {
         List<Map<String, Object>> dimensionScores = payload.getDimensionScores() == null
                 ? List.of() : payload.getDimensionScores();
 
-        HrPerfEvaluatorResponse existingResp = responseMapper.selectOne(
-                new LambdaQueryWrapper<HrPerfEvaluatorResponse>()
-                        .eq(HrPerfEvaluatorResponse::getTenantId, tenantId())
-                        .eq(HrPerfEvaluatorResponse::getEvaluatorId, payload.getEvaluatorId())
-                        .eq(HrPerfEvaluatorResponse::getDeleted, 0));
+        HrPerfEvaluatorResponse existingResp = responseMapper.selectByEvaluatorId(tenantId(), payload.getEvaluatorId());
         if (existingResp == null) {
             HrPerfEvaluatorResponse resp = new HrPerfEvaluatorResponse();
             resp.setTenantId(tenantId());
@@ -209,18 +197,13 @@ public class HrPerformance360ServiceImpl implements IHrPerformance360Service {
     @Transactional(isolation = Isolation.READ_COMMITTED, rollbackFor = Exception.class)
     @Audit(name = "取消360评估人", highRisk = true)
     public void cancelEvaluator(Long evaluatorId) {
-        HrPerfEvaluator existing = evaluatorMapper.selectOne(new LambdaQueryWrapper<HrPerfEvaluator>()
-                .eq(HrPerfEvaluator::getTenantId, tenantId()).eq(HrPerfEvaluator::getId, evaluatorId).eq(HrPerfEvaluator::getDeleted, 0));
+        HrPerfEvaluator existing = evaluatorMapper.selectScopedById(tenantId(), evaluatorId);
         if (existing == null) throw new IllegalArgumentException("评估邀请不存在");
         if (appraisalGuard.scoring(existing.getObjectiveId(), existing.getEvaluateeId()) != null) {
             appraisalAccess.permission("hr:appraisal:score");
             appraisalAccess.scope(existing.getEvaluateeId());
         }
-        evaluatorMapper.update(null, new LambdaUpdateWrapper<HrPerfEvaluator>()
-                .eq(HrPerfEvaluator::getId, evaluatorId)
-                .eq(HrPerfEvaluator::getTenantId, tenantId())
-                .set(HrPerfEvaluator::getStatus, "CANCELLED")
-                .set(HrPerfEvaluator::getUpdateBy, defaultOperator()));
+        evaluatorMapper.cancelById(tenantId(), evaluatorId, defaultOperator());
     }
 
     @Override
@@ -302,11 +285,7 @@ public class HrPerformance360ServiceImpl implements IHrPerformance360Service {
             performanceResultMapper.updateById(existingResult);
             resultId = existingResult.getId();
         }
-        evaluatorMapper.update(null, new LambdaUpdateWrapper<HrPerfEvaluator>()
-                .eq(HrPerfEvaluator::getTenantId, tenantId())
-                .eq(HrPerfEvaluator::getObjectiveId, objectiveId)
-                .eq(HrPerfEvaluator::getEvaluateeId, evaluateeId)
-                .set(HrPerfEvaluator::getResultId, resultId));
+        evaluatorMapper.updateResultIdByObjectiveAndEvaluatee(tenantId(), objectiveId, evaluateeId, resultId);
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("resultId", resultId);

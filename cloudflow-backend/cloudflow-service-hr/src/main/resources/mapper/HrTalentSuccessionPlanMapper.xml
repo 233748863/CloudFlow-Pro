@@ -45,4 +45,24 @@
           AND deleted = 0
     </update>
 
+    <update id="markInProgressFromDraft">
+        UPDATE hr_talent_succession_plan
+        SET status = 'IN_PROGRESS',
+            update_time = #{updateTime}
+        WHERE id = #{id}
+          AND tenant_id = #{tenantId}
+          AND status = 'DRAFT'
+          AND deleted = 0
+    </update>
+
+    <update id="bindProcessInstanceIdIfEmpty">
+        UPDATE hr_talent_succession_plan
+        SET process_instance_id = #{processInstanceId},
+            update_time = #{updateTime}
+        WHERE id = #{id}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+          AND (process_instance_id IS NULL OR process_instance_id = '')
+    </update>
+
 </mapper>

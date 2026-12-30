@@ -1,6 +1,5 @@
 package com.cloudflow.hr.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
@@ -75,8 +74,7 @@ public class HrAdvanceService {
         return support.transaction(() -> {
             lockEmployee(employee.getId());
             if (!Objects.equals(access.mine().getId(), employee.getId())) throw forbidden();
-            HrEmployeeAdvance previous = advances.selectOne(new LambdaQueryWrapper<HrEmployeeAdvance>()
-                    .eq(HrEmployeeAdvance::getTenantId, tenantId()).eq(HrEmployeeAdvance::getAdvanceNo, advanceNo));
+            HrEmployeeAdvance previous = advances.selectByAdvanceNo(tenantId(), advanceNo);
             LocalDate applicationDate = previous == null ? HrHSupport.today() : previous.getApplyDate();
             HrAdvanceDraftRules.Plan plan = HrAdvanceDraftRules.plan(input, applicationDate);
             String digest = access.digest(plan);
@@ -184,8 +182,7 @@ public class HrAdvanceService {
     private void finance(HrEmployeeAdvance advance, String permission) { access.operator(advance.getEmployeeId(), permission); }
 
     private HrEmployeeAdvance advance(Long advanceId) {
-        HrEmployeeAdvance advance = advanceId == null || advanceId <= 0 ? null : advances.selectOne(new LambdaQueryWrapper<HrEmployeeAdvance>()
-                .eq(HrEmployeeAdvance::getTenantId, tenantId()).eq(HrEmployeeAdvance::getAdvanceId, advanceId));
+        HrEmployeeAdvance advance = advanceId == null || advanceId <= 0 ? null : advances.selectScopedById(tenantId(), advanceId);
         if (advance == null) throw new HrHException("ADVANCE_NOT_FOUND", "借款不存在", 404);
         return advance;
     }
@@ -211,9 +208,8 @@ public class HrAdvanceService {
     }
 
     private PageResult<HrAdvanceViews.Repayment> repaymentPage(Long advanceId, HrAdvanceRequests.Query query, boolean mine) {
-        Page<HrAdvanceRepayment> page = repayments.selectPage(new Page<>(query.getPageNum(), query.getPageSize()),
-                new LambdaQueryWrapper<HrAdvanceRepayment>().eq(HrAdvanceRepayment::getTenantId, tenantId())
-                        .eq(HrAdvanceRepayment::getAdvanceId, advanceId).orderByDesc(HrAdvanceRepayment::getRepaymentId));
+        Page<HrAdvanceRepayment> page = repayments.selectPageByAdvanceOrderDesc(
+                new Page<>(query.getPageNum(), query.getPageSize()), tenantId(), advanceId);
         List<HrAdvanceViews.Repayment> rows = page.getRecords().stream().map(entry -> new HrAdvanceViews.Repayment(entry.getRepaymentId(),
                 amount(entry.getRepayAmount()), entry.getRepayMonth(), entry.getRepayType(), entry.getStatus(), entry.getReversalOfId(),
                 entry.getRepayDate(), entry.getPostedTime(), entry.getProofFileId(), mine ? null : entry.getRemark(),

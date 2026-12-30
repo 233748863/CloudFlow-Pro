@@ -74,4 +74,14 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
           AND deleted = 0
     </update>
 
+    <update id="updateShelfStatus">
+        UPDATE hr_mall_item
+        SET status = #{status},
+            update_time = #{updateTime},
+            update_by = #{updateBy}
+        WHERE id = #{id}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+    </update>
+
 </mapper>

@@ -41,4 +41,25 @@ public interface HrAttendanceRecordMapper extends BaseMapper<HrAttendanceRecord>
 
     long countByShiftId(@Param("tenantId") Long tenantId, @Param("shiftId") Long shiftId);
 
+    int updateManualAdjust(@Param("tenantId") Long tenantId,
+                           @Param("id") Long id,
+                           @Param("status") String status,
+                           @Param("absentFlag") Integer absentFlag,
+                           @Param("halfDayFlag") Integer halfDayFlag,
+                           @Param("remark") String remark,
+                           @Param("updateBy") String updateBy,
+                           @Param("workMinutes") Integer workMinutes,
+                           @Param("expectedMinutes") Integer expectedMinutes,
+                           @Param("lateMinutes") Integer lateMinutes,
+                           @Param("earlyExitMinutes") Integer earlyExitMinutes);
+
+    int resetNormalByAppeal(@Param("tenantId") Long tenantId,
+                            @Param("id") Long id,
+                            @Param("workMinutes") Integer workMinutes);
+
+    int markAppealAdjusted(@Param("tenantId") Long tenantId,
+                           @Param("id") Long id,
+                           @Param("appealId") Long appealId,
+                           @Param("remark") String remark);
+
 }

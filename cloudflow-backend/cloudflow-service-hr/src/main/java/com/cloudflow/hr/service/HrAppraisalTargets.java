@@ -1,6 +1,5 @@
 package com.cloudflow.hr.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.domain.R;
 import com.cloudflow.hr.client.HrAuthReferenceClient;
@@ -85,8 +84,7 @@ public class HrAppraisalTargets {
         HrPerformanceObjective objective = input.getObjectiveId() == null ? new HrPerformanceObjective() : requiredObjective(cycleId, input.getObjectiveId());
         if (input.getObjectiveId() != null) {
             assertNoEvidence(objective.getId());
-            assignments.delete(new LambdaQueryWrapper<HrPerformanceAssignment>().eq(HrPerformanceAssignment::getTenantId, tenantId())
-                    .eq(HrPerformanceAssignment::getCycleId, cycleId).eq(HrPerformanceAssignment::getObjectiveId, objective.getId()));
+            assignments.deleteByCycleAndObjective(tenantId(), cycleId, objective.getId());
         }
         objective.setTenantId(tenantId());
         objective.setCycleId(cycleId);
@@ -139,8 +137,7 @@ public class HrAppraisalTargets {
         objective.setDeleted(1);
         objective.setUpdateBy(HrRuleSupport.userName());
         if (objectives.updateById(objective) != 1) throw conflict("VERSION_CONFLICT", "目标已变化");
-        assignments.delete(new LambdaQueryWrapper<HrPerformanceAssignment>().eq(HrPerformanceAssignment::getTenantId, tenantId())
-                .eq(HrPerformanceAssignment::getCycleId, cycleId).eq(HrPerformanceAssignment::getObjectiveId, objectiveId));
+        assignments.deleteByCycleAndObjective(tenantId(), cycleId, objectiveId);
         advance(cycle);
         support.audit("HR_APPRAISAL", cycleId, "GOAL_REMOVED", Map.of("objectiveId", objectiveId));
     }
@@ -180,8 +177,7 @@ public class HrAppraisalTargets {
         Map<Long, HrPerformanceObjective> indexed = objectives.selectByCycleOrderAsc(tenantId(), cycleId).stream()
                 .collect(Collectors.toMap(HrPerformanceObjective::getId, objective -> objective));
         List<HrAppraisalViews.Goal> goals = new ArrayList<>();
-        for (HrPerformanceAssignment assignment : assignments.selectList(new LambdaQueryWrapper<HrPerformanceAssignment>()
-                .eq(HrPerformanceAssignment::getTenantId, tenantId()).eq(HrPerformanceAssignment::getCycleId, cycleId).orderByAsc(HrPerformanceAssignment::getId))) {
+        for (HrPerformanceAssignment assignment : assignments.selectByCycleOrderAsc(tenantId(), cycleId)) {
             HrPerformanceObjective objective = indexed.get(assignment.getObjectiveId());
             if (objective == null || !"ACTIVE".equals(assignment.getStatus())) throw invalid("周期目标或分派状态不一致");
             goals.add(new HrAppraisalViews.Goal(assignment.getId(), objective.getId(), objective.getObjectiveName(), assignment.getParentId(),
@@ -287,8 +283,7 @@ public class HrAppraisalTargets {
     }
 
     private void assertNoEvidence(Long objectiveId) {
-        if (scores.selectCount(new LambdaQueryWrapper<HrPerformanceResult>().eq(HrPerformanceResult::getTenantId, tenantId())
-                .eq(HrPerformanceResult::getObjectiveId, objectiveId)) != 0) throw conflict("APPRAISAL_EVIDENCE_EXISTS", "目标已有评分证据，不能替换或移除");
+        if (scores.countByObjectiveId(tenantId(), objectiveId) != 0) throw conflict("APPRAISAL_EVIDENCE_EXISTS", "目标已有评分证据，不能替换或移除");
     }
 
     private void advance(HrAppraisalCycle cycle) {

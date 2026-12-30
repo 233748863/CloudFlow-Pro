@@ -22,4 +22,10 @@ public interface HrPointTransactionMapper extends BaseMapper<HrPointTransaction>
                                   @Param("sourceType") String sourceType,
                                   @Param("sourceId") Long sourceId,
                                   @Param("direction") String direction);
+
+    int updateBalanceAfter(@Param("tenantId") Long tenantId,
+                           @Param("id") Long id,
+                           @Param("balanceAfter") Integer balanceAfter,
+                           @Param("updateBy") String updateBy,
+                           @Param("updateTime") LocalDateTime updateTime);
 }

@@ -15,8 +15,8 @@ import com.cloudflow.hr.domain.dto.HrGrievanceQuery;
 import com.cloudflow.hr.domain.dto.HrGrievanceRequest;
 import com.cloudflow.hr.domain.dto.HrTaxDeductionPayload;
 import com.cloudflow.hr.domain.dto.ess.HrEssCommonQueryDTO;
-import com.cloudflow.hr.domain.entity.HrTaxDeduction;
 import com.cloudflow.hr.domain.vo.compensation.HrTaxDeductionVO;
+import com.cloudflow.hr.domain.vo.employee.HrEmployeeProfileSensitiveVO;
 import com.cloudflow.hr.domain.vo.ess.HrBankCardVO;
 import com.cloudflow.hr.domain.vo.ess.HrBenefitPaymentVO;
 import com.cloudflow.hr.domain.vo.ess.HrCertificateRequestVO;
@@ -34,6 +34,7 @@ import com.cloudflow.hr.domain.vo.grievance.HrGrievanceVO;
 import com.cloudflow.hr.exception.HrBusinessException;
 import com.cloudflow.hr.service.HrAttendanceBusinessService;
 import com.cloudflow.hr.service.HrAttendancePhotoService;
+import com.cloudflow.hr.service.HrEmployeeService;
 import com.cloudflow.hr.service.HrEssSupport;
 import com.cloudflow.hr.service.HrGrievanceService;
 import com.cloudflow.hr.service.HrPayrollConfigurationService;
@@ -65,7 +66,6 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Map;
 
 /**
  * HR 员工自助中心统一工作台 Controller（单类单文件，100% 强类型 VO）。
@@ -85,6 +85,7 @@ public class HrEssWorkspaceController {
     private final HrEssSupport essSupport;
     private final HrAttendanceBusinessService attendanceBusinessService;
     private final HrAttendancePhotoService attendancePhotoService;
+    private final HrEmployeeService employeeService;
 
     // ==================== 门户总览 BFF ====================
 
@@ -125,6 +126,12 @@ public class HrEssWorkspaceController {
     @SaCheckPermission("hr:ess:view")
     public R<HrEssPortalSummaryVO> portalSummary() {
         return R.ok(hrEssService.portalSummary());
+    }
+
+    @GetMapping("/profile-sensitive")
+    @SaCheckPermission("hr:ess:view")
+    public R<HrEmployeeProfileSensitiveVO> myProfileSensitive() {
+        return R.ok(employeeService.getEmployeeSensitive(essSupport.currentEmployeeId()));
     }
 
     // ==================== 工资条 ====================
@@ -361,22 +368,13 @@ public class HrEssWorkspaceController {
     @PostMapping("/tax-deductions/proof")
     @SaCheckPermission("hr:ess:view")
     public R<HrTaxProofUploadVO> uploadTaxProof(@RequestParam("file") MultipartFile file) {
-        Map<String, Object> uploaded = ruleProofService.upload(file, "HR_TAX_PROOF");
-        Long fileId = uploaded.get("fileId") instanceof Number num ? num.longValue() : null;
-        String fileName = uploaded.get("fileName") == null ? null : String.valueOf(uploaded.get("fileName"));
-        String reference = uploaded.get("reference") == null ? null : String.valueOf(uploaded.get("reference"));
-        return R.ok(new HrTaxProofUploadVO(fileId, fileName, reference));
+        return R.ok(ruleProofService.uploadTaxProof(file));
     }
 
     @GetMapping("/tax-deductions/{id}/proof")
     @SaCheckPermission("hr:ess:view")
     public ResponseEntity<byte[]> downloadMyTaxProof(@PathVariable Long id) {
-        HrTaxDeduction row = payrollConfigurationService.deduction(id);
-        essSupport.assertOwner(row.getEmployeeId());
-        if (!StringUtils.hasText(row.getProofFileUrl())) {
-            throw new HrBusinessException("PROOF_NOT_FOUND", "该专项扣除未上传证明材料");
-        }
-        return ruleProofService.download(row.getProofFileUrl(), "HR_TAX_PROOF");
+        return payrollConfigurationService.downloadMyTaxProof(id, essSupport::assertOwner);
     }
 
     // ==================== 员工申诉自助 ====================

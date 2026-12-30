@@ -30,4 +30,10 @@
         ORDER BY mandatory_flag DESC, skill_id ASC
     </select>
 
+    <delete id="deleteByPositionId">
+        DELETE FROM hr_position_skill
+        WHERE tenant_id = #{tenantId}
+          AND position_id = #{positionId}
+    </delete>
+
 </mapper>

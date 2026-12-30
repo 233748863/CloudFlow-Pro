@@ -59,4 +59,14 @@
         ORDER BY id ASC
     </select>
 
+    <select id="selectActiveByIds" resultMap="CourseResultMap">
+        SELECT id, tenant_id, course_code, course_name, category_id, instructor_id,
+               mode, duration_hours, credit_hours, cover_url, materials, description, status,
+               create_time, update_time, create_by, update_by, deleted, version, skill_id, target_level
+        FROM hr_training_course
+        WHERE deleted = 0
+          AND id IN
+          <foreach collection="ids" item="cId" open="(" separator="," close=")">#{cId}</foreach>
+    </select>
+
 </mapper>

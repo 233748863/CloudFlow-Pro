@@ -25,4 +25,15 @@ public interface HrLeavePolicyAssignmentMapper extends BaseMapper<HrLeavePolicyA
                                                             @Param("leavePeriodId") Long leavePeriodId,
                                                             @Param("requestFrom") LocalDate requestFrom,
                                                             @Param("requestTo") LocalDate requestTo);
+
+    int markAllocated(@Param("tenantId") Long tenantId,
+                      @Param("assignmentId") Long assignmentId);
+
+    List<HrLeavePolicyAssignment> selectAssignmentList(@Param("tenantId") Long tenantId,
+                                                       @Param("employeeId") Long employeeId,
+                                                       @Param("policyId") Long policyId,
+                                                       @Param("leavePeriodId") Long leavePeriodId);
+
+    long countByPolicy(@Param("tenantId") Long tenantId,
+                       @Param("policyId") Long policyId);
 }

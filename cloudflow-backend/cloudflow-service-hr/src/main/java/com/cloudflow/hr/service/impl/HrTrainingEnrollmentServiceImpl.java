@@ -1,6 +1,5 @@
 package com.cloudflow.hr.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.R;
@@ -122,14 +121,7 @@ public class HrTrainingEnrollmentServiceImpl implements IHrTrainingEnrollmentSer
             return;
         }
         LocalDateTime now = LocalDateTime.now();
-        UpdateWrapper<HrTrainingEnrollment> wrapper = new UpdateWrapper<>();
-        wrapper.eq("id", enrollmentId)
-                .eq("tenant_id", currentTenantId())
-                .set("attended", true)
-                .set("check_in_time", now)
-                .set("update_time", now)
-                .set("update_by", currentUserName());
-        enrollmentMapper.update(null, wrapper);
+        enrollmentMapper.markCheckedIn(currentTenantId(), enrollmentId, now, currentUserName(), now);
     }
 
     @Override
@@ -146,15 +138,8 @@ public class HrTrainingEnrollmentServiceImpl implements IHrTrainingEnrollmentSer
             throw new HrBusinessException("INVALID_PARAMETER",
                     "completionStatus 仅支持 PASSED/FAILED/PENDING，当前：" + completionStatus);
         }
-        UpdateWrapper<HrTrainingEnrollment> wrapper = new UpdateWrapper<>();
-        wrapper.eq("id", enrollmentId)
-                .eq("tenant_id", currentTenantId())
-                .set("completion_status", target)
-                .set("score", score)
-                .set("comment", comment)
-                .set("update_time", LocalDateTime.now())
-                .set("update_by", currentUserName());
-        enrollmentMapper.update(null, wrapper);
+        enrollmentMapper.markCompleted(currentTenantId(), enrollmentId, target, score, comment,
+                currentUserName(), LocalDateTime.now());
         archiveService.incrementOnEnrollmentChange(enrollment.getEmployeeId());
         applicationEvents.publishEvent(new HrSkillEvidenceChangedEvent(currentTenantId(), "TRAINING", enrollmentId));
     }
@@ -186,13 +171,7 @@ public class HrTrainingEnrollmentServiceImpl implements IHrTrainingEnrollmentSer
 
     @Transactional(rollbackFor = Exception.class)
     protected void markWithdrawn(HrTrainingEnrollment enrollment) {
-        UpdateWrapper<HrTrainingEnrollment> wrapper = new UpdateWrapper<>();
-        wrapper.eq("id", enrollment.getId())
-                .eq("tenant_id", currentTenantId())
-                .set("status", "WITHDRAWN")
-                .set("update_time", LocalDateTime.now())
-                .set("update_by", currentUserName());
-        enrollmentMapper.update(null, wrapper);
+        enrollmentMapper.markWithdrawn(currentTenantId(), enrollment.getId(), currentUserName(), LocalDateTime.now());
         archiveService.incrementOnEnrollmentChange(enrollment.getEmployeeId());
     }
 
@@ -227,13 +206,8 @@ public class HrTrainingEnrollmentServiceImpl implements IHrTrainingEnrollmentSer
             String msg = response == null ? "Workflow 服务无响应" : response.getMsg();
             throw new HrBusinessException("WORKFLOW_START_FAILED", "培训报名流程启动失败：" + msg);
         }
-        UpdateWrapper<HrTrainingEnrollment> wrapper = new UpdateWrapper<>();
-        wrapper.eq("id", enrollment.getId())
-                .eq("tenant_id", enrollment.getTenantId())
-                .and(item -> item.isNull("process_instance_id").or().eq("process_instance_id", ""))
-                .set("process_instance_id", response.getData())
-                .set("update_time", LocalDateTime.now());
-        enrollmentMapper.update(null, wrapper);
+        enrollmentMapper.bindProcessInstanceIdIfEmpty(enrollment.getTenantId(), enrollment.getId(),
+                response.getData(), LocalDateTime.now());
         log.info("培训报名已提交，enrollmentId: {}, sessionId: {}, employeeId: {}, processInstanceId: {}",
                 enrollment.getId(), enrollment.getSessionId(), enrollment.getEmployeeId(), response.getData());
     }

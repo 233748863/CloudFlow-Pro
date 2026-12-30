@@ -1,6 +1,5 @@
 package com.cloudflow.hr.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.redis.config.RuntimeSysConfigService;
 import com.cloudflow.common.redis.config.SysConfigKeys;
@@ -92,13 +91,7 @@ public class HrTrainingCertificateServiceImpl implements IHrTrainingCertificateS
         certificateMapper.insert(cert);
 
         Long fileId = renderAndStorePdf(cert);
-        UpdateWrapper<HrTrainingCertificate> wrapper = new UpdateWrapper<>();
-        wrapper.eq("id", cert.getId())
-                .eq("tenant_id", tenantId)
-                .set("pdf_file_id", fileId)
-                .set("update_time", LocalDateTime.now())
-                .set("update_by", currentUserName());
-        certificateMapper.update(null, wrapper);
+        certificateMapper.updatePdfFileId(tenantId, cert.getId(), fileId, currentUserName(), LocalDateTime.now());
         log.info("培训证书已颁发，certNo: {}, employeeId: {}, courseId: {}, pdfFileId: {}",
                 cert.getCertNo(), employeeId, courseId, fileId);
         // HR-P0-1 触发培训档案异步增量刷新(证书数量变更)
@@ -115,14 +108,8 @@ public class HrTrainingCertificateServiceImpl implements IHrTrainingCertificateS
         if ("REVOKED".equalsIgnoreCase(cert.getStatus())) {
             return;
         }
-        UpdateWrapper<HrTrainingCertificate> wrapper = new UpdateWrapper<>();
-        wrapper.eq("id", id)
-                .eq("tenant_id", currentTenantId())
-                .set("status", "REVOKED")
-                .set("revoked_reason", StringUtils.hasText(reason) ? reason : null)
-                .set("update_time", LocalDateTime.now())
-                .set("update_by", currentUserName());
-        certificateMapper.update(null, wrapper);
+        certificateMapper.revokeCertificate(currentTenantId(), id,
+                StringUtils.hasText(reason) ? reason : null, currentUserName(), LocalDateTime.now());
         log.info("培训证书已撤销，certNo: {}, reason: {}", cert.getCertNo(), reason);
         // HR-P0-1 触发培训档案异步增量刷新(撤销影响有效证书数)
         archiveService.incrementOnCertificateChange(cert.getEmployeeId());
@@ -138,13 +125,7 @@ public class HrTrainingCertificateServiceImpl implements IHrTrainingCertificateS
                     "仅 VALID 证书可重新渲染 PDF，当前状态：" + cert.getStatus());
         }
         Long fileId = renderAndStorePdf(cert);
-        UpdateWrapper<HrTrainingCertificate> wrapper = new UpdateWrapper<>();
-        wrapper.eq("id", id)
-                .eq("tenant_id", currentTenantId())
-                .set("pdf_file_id", fileId)
-                .set("update_time", LocalDateTime.now())
-                .set("update_by", currentUserName());
-        certificateMapper.update(null, wrapper);
+        certificateMapper.updatePdfFileId(currentTenantId(), id, fileId, currentUserName(), LocalDateTime.now());
     }
 
     private Long renderAndStorePdf(HrTrainingCertificate cert) {

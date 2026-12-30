@@ -8,5 +8,11 @@ import java.util.List;
 
 public interface HrLeaveTypeMapper extends BaseMapper<HrLeaveType> {
 
+    HrLeaveType selectScopedById(@Param("tenantId") Long tenantId,
+                                 @Param("id") Long id);
+
     List<HrLeaveType> selectByTenant(@Param("tenantId") Long tenantId);
+
+    List<HrLeaveType> selectLeaveTypesByKeyword(@Param("tenantId") Long tenantId,
+                                                @Param("keyword") String keyword);
 }

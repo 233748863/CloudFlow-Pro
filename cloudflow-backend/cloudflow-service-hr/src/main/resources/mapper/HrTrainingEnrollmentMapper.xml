@@ -54,4 +54,58 @@
         ORDER BY update_time DESC
     </select>
 
+    <select id="selectActiveByIds" resultType="com.cloudflow.hr.domain.entity.HrTrainingEnrollment">
+        SELECT id, tenant_id, session_id, employee_id, enroll_type, status, process_instance_id,
+               attended, check_in_time, completion_status, score, comment,
+               create_time, update_time, create_by, update_by, deleted, version
+        FROM hr_training_enrollment
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND id IN
+          <foreach collection="ids" item="enId" open="(" separator="," close=")">#{enId}</foreach>
+    </select>
+
+    <update id="markCheckedIn">
+        UPDATE hr_training_enrollment
+        SET attended = 1,
+            check_in_time = #{checkInTime},
+            update_time = #{updateTime},
+            update_by = #{updateBy}
+        WHERE id = #{id}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+    </update>
+
+    <update id="markCompleted">
+        UPDATE hr_training_enrollment
+        SET completion_status = #{completionStatus},
+            score = #{score},
+            comment = #{comment},
+            update_time = #{updateTime},
+            update_by = #{updateBy}
+        WHERE id = #{id}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+    </update>
+
+    <update id="markWithdrawn">
+        UPDATE hr_training_enrollment
+        SET status = 'WITHDRAWN',
+            update_time = #{updateTime},
+            update_by = #{updateBy}
+        WHERE id = #{id}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+    </update>
+
+    <update id="bindProcessInstanceIdIfEmpty">
+        UPDATE hr_training_enrollment
+        SET process_instance_id = #{processInstanceId},
+            update_time = #{updateTime}
+        WHERE id = #{id}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+          AND (process_instance_id IS NULL OR process_instance_id = '')
+    </update>
+
 </mapper>

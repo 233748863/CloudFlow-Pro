@@ -197,4 +197,20 @@
         ORDER BY id ASC
     </select>
 
+    <update id="softDeleteByBatchId">
+        UPDATE hr_salary_slip
+        SET deleted = 1
+        WHERE tenant_id = #{tenantId}
+          AND batch_id = #{batchId}
+          AND deleted = 0
+    </update>
+
+    <select id="selectActiveByBatchId" resultMap="SalarySlipMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_salary_slip
+        WHERE tenant_id = #{tenantId}
+          AND batch_id = #{batchId}
+          AND deleted = 0
+    </select>
+
 </mapper>

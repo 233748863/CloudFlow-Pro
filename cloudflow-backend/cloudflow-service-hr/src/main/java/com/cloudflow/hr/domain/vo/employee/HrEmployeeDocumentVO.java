@@ -1,5 +1,7 @@
 package com.cloudflow.hr.domain.vo.employee;
 
+import com.cloudflow.common.sensitive.annotation.Sensitive;
+import com.cloudflow.common.sensitive.enums.SensitiveType;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
@@ -24,7 +26,8 @@ public class HrEmployeeDocumentVO {
     @Schema(description = "证件类型")
     private String documentType;
 
-    @Schema(description = "证件号（按权限掩码）")
+    @Schema(description = "证件号（默认脱敏，授权审计后可查看明文）")
+    @Sensitive(type = SensitiveType.ID_CARD)
     private String documentNo;
 
     @Schema(description = "签发日期")

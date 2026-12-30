@@ -58,4 +58,31 @@
           <foreach collection="declareStatuses" item="ds" open="(" separator="," close=")">#{ds}</foreach>
     </select>
 
+    <update id="updateDeclaration">
+        UPDATE hr_tax_deduction
+        SET deduction_type = #{row.deductionType},
+            amount = #{row.amountText},
+            start_date = #{row.startDate},
+            end_date = #{row.endDate},
+            status = #{row.status},
+            declare_status = #{row.declareStatus},
+            proof_file_url = #{row.proofFileUrl},
+            verify_by = NULL,
+            verify_time = NULL,
+            reject_reason = NULL,
+            remark = #{row.remark},
+            update_by = #{row.updateBy},
+            update_time = #{row.updateTime}
+        <if test="row.version != null">
+            , version = version + 1
+        </if>
+        WHERE id = #{id}
+          AND tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND deleted = 0
+        <if test="row.version != null">
+          AND version = #{row.version}
+        </if>
+    </update>
+
 </mapper>

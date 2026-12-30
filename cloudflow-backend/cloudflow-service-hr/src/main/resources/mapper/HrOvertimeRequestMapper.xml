@@ -21,6 +21,14 @@
         WHERE tenant_id = #{tenantId} AND request_id = #{id} AND deleted = 0
     </select>
 
+    <select id="countByOvertimeTypeId" resultType="long">
+        SELECT COUNT(1)
+        FROM hr_overtime_request
+        WHERE tenant_id = #{tenantId}
+          AND overtime_type_id = #{overtimeTypeId}
+          AND deleted = 0
+    </select>
+
     <select id="selectScopedPage" resultType="com.cloudflow.hr.domain.entity.HrOvertimeRequest">
         SELECT <include refid="Base_Column_List"/>
         FROM hr_overtime_request

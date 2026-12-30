@@ -6,6 +6,10 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.hr.domain.entity.HrTrainingSession;
 import org.apache.ibatis.annotations.Param;
 
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
+
 public interface HrTrainingSessionMapper extends BaseMapper<HrTrainingSession> {
 
     /**
@@ -19,4 +23,12 @@ public interface HrTrainingSessionMapper extends BaseMapper<HrTrainingSession> {
                                                @Param("courseId") Long courseId,
                                                @Param("status") String status,
                                                @Param("keyword") String keyword);
+
+    List<HrTrainingSession> selectActiveByIds(@Param("ids") Collection<Long> ids);
+
+    int updateStatus(@Param("tenantId") Long tenantId,
+                     @Param("id") Long id,
+                     @Param("status") String status,
+                     @Param("updateBy") String updateBy,
+                     @Param("updateTime") LocalDateTime updateTime);
 }

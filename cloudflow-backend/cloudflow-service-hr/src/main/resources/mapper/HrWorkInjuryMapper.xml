@@ -9,6 +9,14 @@
         create_by, update_by, deleted, version
     </sql>
 
+    <select id="selectScopedById" resultType="com.cloudflow.hr.domain.entity.HrWorkInjury">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_work_injury
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND id = #{id}
+    </select>
+
     <select id="selectForUpdate" resultType="com.cloudflow.hr.domain.entity.HrWorkInjury">
         SELECT <include refid="Base_Column_List"/>
         FROM hr_work_injury

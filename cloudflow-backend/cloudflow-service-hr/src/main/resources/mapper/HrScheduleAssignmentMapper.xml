@@ -14,4 +14,29 @@
         WHERE tenant_id = #{tenantId} AND id = #{id}
     </select>
 
+    <select id="selectListByCondition" resultType="com.cloudflow.hr.domain.entity.HrScheduleAssignment">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_schedule_assignment
+        WHERE tenant_id = #{tenantId}
+        <if test="shiftId != null">
+          AND shift_id = #{shiftId}
+        </if>
+        <if test="ruleId != null">
+          AND rule_id = #{ruleId}
+        </if>
+        ORDER BY id DESC
+    </select>
+
+    <select id="countByShiftOrRule" resultType="long">
+        SELECT COUNT(1)
+        FROM hr_schedule_assignment
+        WHERE tenant_id = #{tenantId}
+        <if test="shiftId != null">
+          AND shift_id = #{shiftId}
+        </if>
+        <if test="ruleId != null">
+          AND rule_id = #{ruleId}
+        </if>
+    </select>
+
 </mapper>

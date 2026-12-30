@@ -71,4 +71,10 @@ public interface HrSalarySlipMapper extends BaseMapper<HrSalarySlip> {
 
     List<HrSalarySlip> selectAllActiveByEmployeeOrderIdAsc(@Param("tenantId") Long tenantId,
                                                            @Param("employeeId") Long employeeId);
+
+    int softDeleteByBatchId(@Param("tenantId") Long tenantId,
+                            @Param("batchId") Long batchId);
+
+    List<HrSalarySlip> selectActiveByBatchId(@Param("tenantId") Long tenantId,
+                                             @Param("batchId") Long batchId);
 }

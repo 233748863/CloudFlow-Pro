@@ -1,6 +1,5 @@
 package com.cloudflow.hr.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.audit.annotation.Audit;
@@ -201,11 +200,7 @@ public class HrTalentSuccessionServiceImpl implements IHrTalentSuccessionService
             throw new HrBusinessException("NO_SUCCESSOR", "继任计划必须至少提名一名继任人后才能发布");
         }
 
-        UpdateWrapper<HrTalentSuccessionPlan> uw = new UpdateWrapper<>();
-        uw.eq("id", planId).eq("tenant_id", tenantId).eq("status", "DRAFT")
-                .set("status", "IN_PROGRESS")
-                .set("update_time", LocalDateTime.now());
-        if (planMapper.update(null, uw) != 1) {
+        if (planMapper.markInProgressFromDraft(tenantId, planId, LocalDateTime.now()) != 1) {
             throw new HrBusinessException("PLAN_STATUS_INVALID", "继任计划已提交，请刷新后重试");
         }
         HrTalentSuccessionSubmittedEvent event = new HrTalentSuccessionSubmittedEvent();
@@ -238,12 +233,8 @@ public class HrTalentSuccessionServiceImpl implements IHrTalentSuccessionService
             String msg = response == null ? "Workflow 服务无响应" : response.getMsg();
             throw new HrBusinessException("WORKFLOW_START_FAILED", "继任计划发布流程启动失败：" + msg);
         }
-        UpdateWrapper<HrTalentSuccessionPlan> uw = new UpdateWrapper<>();
-        uw.eq("id", plan.getId()).eq("tenant_id", plan.getTenantId())
-                .and(item -> item.isNull("process_instance_id").or().eq("process_instance_id", ""))
-                .set("process_instance_id", response.getData())
-                .set("update_time", LocalDateTime.now());
-        planMapper.update(null, uw);
+        planMapper.bindProcessInstanceIdIfEmpty(plan.getTenantId(), plan.getId(),
+                response.getData(), LocalDateTime.now());
         log.info("继任计划发布已提交，planId={}, processInstanceId={}", plan.getId(), response.getData());
     }
 

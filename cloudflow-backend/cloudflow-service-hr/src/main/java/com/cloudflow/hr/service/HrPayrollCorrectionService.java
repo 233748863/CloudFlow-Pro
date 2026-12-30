@@ -1,6 +1,5 @@
 package com.cloudflow.hr.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.hr.domain.dto.HrPayrollCorrectionRequest;
 import com.cloudflow.hr.domain.entity.HrPayrollCorrection;
@@ -241,8 +240,7 @@ public class HrPayrollCorrectionService {
     }
 
     public List<HrPayrollCorrection> list() {
-        List<HrPayrollCorrection> rows = correctionMapper.selectList(new LambdaQueryWrapper<HrPayrollCorrection>()
-                .eq(HrPayrollCorrection::getTenantId, tenantId()).eq(HrPayrollCorrection::getDeleted, 0).orderByDesc(HrPayrollCorrection::getCreateTime));
+        List<HrPayrollCorrection> rows = correctionMapper.selectAllActiveOrderCreateDesc(tenantId());
         List<HrPayrollCorrection> allowed = rows.stream().filter(row -> {
             HrSalarySlip slip = slipMapper.selectById(row.getOriginalSlipId());
             if (slip == null) return false;

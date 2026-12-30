@@ -1,6 +1,5 @@
 package com.cloudflow.hr.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.audit.annotation.Audit;
@@ -19,6 +18,7 @@ import com.cloudflow.hr.domain.dto.talent.HrTalentReviewDTO;
 import com.cloudflow.hr.domain.dto.talent.HrTalentReviewQueryDTO;
 import com.cloudflow.hr.domain.entity.HrAppraisalCycle;
 import com.cloudflow.hr.domain.entity.HrAppraisalResult;
+import com.cloudflow.hr.domain.entity.HrEmployee;
 import com.cloudflow.hr.domain.entity.HrTalentCalibrationSession;
 import com.cloudflow.hr.domain.entity.HrTalentReview;
 import com.cloudflow.hr.domain.entity.HrTalentReviewParticipant;
@@ -30,12 +30,14 @@ import com.cloudflow.hr.event.HrTalentReviewSubmittedEvent;
 import com.cloudflow.hr.exception.HrBusinessException;
 import com.cloudflow.hr.mapper.HrAppraisalCycleMapper;
 import com.cloudflow.hr.mapper.HrAppraisalResultMapper;
+import com.cloudflow.hr.mapper.HrEmployeeMapper;
 import com.cloudflow.hr.mapper.HrTalentCalibrationSessionMapper;
 import com.cloudflow.hr.mapper.HrTalentReviewMapper;
 import com.cloudflow.hr.mapper.HrTalentReviewParticipantMapper;
 import com.cloudflow.hr.service.HrDomainGuardService;
 import com.cloudflow.hr.service.HrHException;
 import com.cloudflow.hr.service.HrHSupport;
+import com.cloudflow.hr.service.HrOrgDirectoryService;
 import com.cloudflow.hr.service.IHrTalentReviewService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -65,6 +67,8 @@ public class HrTalentReviewServiceImpl implements IHrTalentReviewService {
     private final HrTalentCalibrationSessionMapper calibrationSessionMapper;
     private final HrAppraisalCycleMapper appraisalCycleMapper;
     private final HrAppraisalResultMapper appraisalResultMapper;
+    private final HrEmployeeMapper employeeMapper;
+    private final HrOrgDirectoryService orgDirectoryService;
     private final HrDomainGuardService guardService;
     private final HrHSupport hrSupport;
     private final ObjectMapper objectMapper;
@@ -184,12 +188,7 @@ public class HrTalentReviewServiceImpl implements IHrTalentReviewService {
             participantMapper.insert(p);
             inserted++;
         }
-        UpdateWrapper<HrTalentReview> uw = new UpdateWrapper<>();
-        uw.eq("id", reviewId).eq("tenant_id", tenantId)
-                .set("performance_source_objective_id", cycleId)
-                .set("status", "IN_PROGRESS")
-                .set("update_time", now);
-        reviewMapper.update(null, uw);
+        reviewMapper.updatePerformanceSnapshot(tenantId, reviewId, cycleId, now);
         log.info("拉取统一绩效快照完成，reviewId={}, cycleId={}, inserted={}", reviewId, cycleId, inserted);
         return inserted;
     }
@@ -253,11 +252,7 @@ public class HrTalentReviewServiceImpl implements IHrTalentReviewService {
             throw new HrBusinessException("REVIEW_STATUS_INVALID",
                     "盘点状态 " + review.getStatus() + " 不允许发起发布审批");
         }
-        UpdateWrapper<HrTalentReview> uw = new UpdateWrapper<>();
-        uw.eq("id", reviewId).eq("tenant_id", guardService.currentTenantId())
-                .set("status", "CALIBRATING")
-                .set("update_time", LocalDateTime.now());
-        reviewMapper.update(null, uw);
+        reviewMapper.updateStatus(guardService.currentTenantId(), reviewId, "CALIBRATING", LocalDateTime.now());
         HrTalentReviewSubmittedEvent event = new HrTalentReviewSubmittedEvent();
         event.setReviewId(reviewId);
         event.setReviewNo(review.getReviewNo());
@@ -269,11 +264,33 @@ public class HrTalentReviewServiceImpl implements IHrTalentReviewService {
 
     @Override
     public Map<Integer, List<HrTalentParticipantVO>> loadNineBox(Long reviewId) {
-        List<HrTalentReviewParticipant> participants = participantMapper.selectByReview(
-                guardService.currentTenantId(), reviewId);
+        long tenantId = guardService.currentTenantId();
+        List<HrTalentReviewParticipant> participants = participantMapper.selectByReview(tenantId, reviewId);
         Map<Integer, List<HrTalentParticipantVO>> result = new TreeMap<>();
         for (int i = 1; i <= 9; i++) {
             result.put(i, new ArrayList<>());
+        }
+        List<Long> employeeIds = participants.stream()
+                .map(HrTalentReviewParticipant::getEmployeeId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        Map<Long, HrEmployee> employeeMap = new LinkedHashMap<>();
+        Map<Long, String> deptNameMap = new LinkedHashMap<>();
+        if (!employeeIds.isEmpty()) {
+            List<HrEmployee> employeeList = employeeMapper.selectByIdsOrDepts(tenantId, employeeIds, null);
+            List<Long> deptIds = new ArrayList<>();
+            for (HrEmployee emp : employeeList) {
+                if (emp != null && emp.getId() != null) {
+                    employeeMap.put(emp.getId(), emp);
+                    if (emp.getDeptId() != null) {
+                        deptIds.add(emp.getDeptId());
+                    }
+                }
+            }
+            if (!deptIds.isEmpty()) {
+                deptNameMap.putAll(orgDirectoryService.findDeptNames(tenantId, deptIds));
+            }
         }
         for (HrTalentReviewParticipant p : participants) {
             Integer cell = p.getGridCell();
@@ -282,6 +299,14 @@ public class HrTalentReviewServiceImpl implements IHrTalentReviewService {
             }
             HrTalentParticipantVO vo = new HrTalentParticipantVO();
             BeanUtils.copyProperties(p, vo);
+            HrEmployee emp = employeeMap.get(p.getEmployeeId());
+            if (emp != null) {
+                vo.setEmployeeName(emp.getName());
+                vo.setEmployeeNo(emp.getEmployeeNo());
+                if (emp.getDeptId() != null) {
+                    vo.setDeptName(deptNameMap.get(emp.getDeptId()));
+                }
+            }
             result.get(cell).add(vo);
         }
         return result;
@@ -366,12 +391,8 @@ public class HrTalentReviewServiceImpl implements IHrTalentReviewService {
             String msg = response == null ? "Workflow 服务无响应" : response.getMsg();
             throw new HrBusinessException("WORKFLOW_START_FAILED", "盘点发布流程启动失败：" + msg);
         }
-        UpdateWrapper<HrTalentReview> uw = new UpdateWrapper<>();
-        uw.eq("id", review.getId()).eq("tenant_id", review.getTenantId())
-                .and(item -> item.isNull("process_instance_id").or().eq("process_instance_id", ""))
-                .set("process_instance_id", response.getData())
-                .set("update_time", LocalDateTime.now());
-        reviewMapper.update(null, uw);
+        reviewMapper.bindProcessInstanceIdIfEmpty(review.getTenantId(), review.getId(),
+                response.getData(), LocalDateTime.now());
         log.info("人才盘点发布已提交，reviewId={}, processInstanceId={}", review.getId(), response.getData());
     }
 

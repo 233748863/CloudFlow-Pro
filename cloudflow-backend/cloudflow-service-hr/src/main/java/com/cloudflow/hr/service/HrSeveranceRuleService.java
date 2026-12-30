@@ -1,6 +1,5 @@
 package com.cloudflow.hr.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.common.core.utils.file.FileUploadUtils;
@@ -63,14 +62,9 @@ public class HrSeveranceRuleService {
     public PageResult<HrSeveranceRuleView> list(HrSeveranceRuleRequests.Query query) {
         access.permission(PERMISSION); access.validate(query);
         if (query.getPageNum() == null || query.getPageSize() == null) throw invalid("分页参数不能为空");
-        LambdaQueryWrapper<HrSeveranceRule> filter = new LambdaQueryWrapper<HrSeveranceRule>()
-                .eq(HrSeveranceRule::getTenantId, tenantId()).eq(HrSeveranceRule::getDeleted, 0)
-                .eq(query.getStatus() != null, HrSeveranceRule::getStatus, query.getStatus());
-        if (query.getKeyword() != null && !query.getKeyword().isBlank()) {
-            filter.and(nested -> nested.like(HrSeveranceRule::getRuleName, query.getKeyword().trim())
-                    .or().like(HrSeveranceRule::getRuleCode, query.getKeyword().trim()));
-        }
-        Page<HrSeveranceRule> page = rules.selectPage(new Page<>(query.getPageNum(), query.getPageSize()), filter.orderByDesc(HrSeveranceRule::getRuleId));
+        String keyword = query.getKeyword() != null && !query.getKeyword().isBlank() ? query.getKeyword().trim() : null;
+        Page<HrSeveranceRule> page = rules.selectRulePage(
+                new Page<>(query.getPageNum(), query.getPageSize()), tenantId(), query.getStatus(), keyword);
         return new PageResult<>(page.getRecords().stream().map(this::view).toList(), page.getTotal(), page.getCurrent(), page.getSize());
     }
 
@@ -238,7 +232,7 @@ public class HrSeveranceRuleService {
     }
 
     private void replaceSlabs(Long identifier, List<HrSeveranceRuleRequests.Slab> values) {
-        slabs.delete(new LambdaQueryWrapper<HrSeveranceRuleSlab>().eq(HrSeveranceRuleSlab::getTenantId, tenantId()).eq(HrSeveranceRuleSlab::getRuleId, identifier));
+        slabs.deleteByRuleId(tenantId(), identifier);
         for (HrSeveranceRuleRequests.Slab value : values.stream().sorted(Comparator.comparing(HrSeveranceRuleRequests.Slab::getSortNo)).toList()) {
             HrSeveranceRuleSlab slab = new HrSeveranceRuleSlab(); BeanUtils.copyProperties(value, slab);
             slab.setTenantId(tenantId()); slab.setRuleId(identifier); slab.setCreateBy(userName()); slab.setUpdateBy(userName());
@@ -285,8 +279,7 @@ public class HrSeveranceRuleService {
             identifiers.add(node.longValue());
         }
         result.setSalaryComponentIds(identifiers);
-        result.setSlabs(slabs.selectList(new LambdaQueryWrapper<HrSeveranceRuleSlab>().eq(HrSeveranceRuleSlab::getTenantId, tenantId())
-                .eq(HrSeveranceRuleSlab::getRuleId, record.getRuleId()).orderByAsc(HrSeveranceRuleSlab::getSortNo)).stream().map(slab -> {
+        result.setSlabs(slabs.selectByRuleIdOrderSortAsc(tenantId(), record.getRuleId()).stream().map(slab -> {
                     HrSeveranceRuleRequests.Slab value = new HrSeveranceRuleRequests.Slab(); BeanUtils.copyProperties(slab, value); return value;
                 }).toList());
         return result;

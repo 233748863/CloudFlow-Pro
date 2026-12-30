@@ -1,7 +1,5 @@
 package com.cloudflow.hr.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.audit.annotation.Audit;
@@ -138,22 +136,14 @@ public class HrMallOrderServiceImpl implements IHrMallOrderService {
                 ? item.getApprovalThreshold()
                 : runtimeSysConfigService.getInt(SysConfigKeys.HR_MALL_APPROVAL_THRESHOLD, 5000);
         if (totalPoints >= threshold) {
-            UpdateWrapper<HrMallOrder> uw = new UpdateWrapper<>();
-            uw.eq("id", order.getId()).eq("tenant_id", tenantId)
-                    .set("status", "APPROVING")
-                    .set("update_time", LocalDateTime.now());
-            orderMapper.update(null, uw);
+            orderMapper.updateStatus(tenantId, order.getId(), "APPROVING", LocalDateTime.now());
             HrMallOrderSubmittedEvent event = new HrMallOrderSubmittedEvent();
             event.setOrderId(order.getId());
             event.setOrderNo(order.getOrderNo());
             event.setSubmittedAt(LocalDateTime.now());
             publishMallOrderSubmittedEvent(order, event);
         } else {
-            UpdateWrapper<HrMallOrder> uw = new UpdateWrapper<>();
-            uw.eq("id", order.getId()).eq("tenant_id", tenantId)
-                    .set("status", "APPROVED")
-                    .set("update_time", LocalDateTime.now());
-            orderMapper.update(null, uw);
+            orderMapper.updateStatus(tenantId, order.getId(), "APPROVED", LocalDateTime.now());
         }
 
         return order.getId();
@@ -198,9 +188,7 @@ public class HrMallOrderServiceImpl implements IHrMallOrderService {
         HrMallOrder order = requireOrder(orderId);
         HrMallOrderVO vo = objectMapper.convertValue(order, HrMallOrderVO.class);
         vo = guardService.maskIfNotPrivileged(vo, HrMallOrderVO.class);
-        QueryWrapper<HrMallOrderItem> qw = new QueryWrapper<>();
-        qw.eq("order_id", orderId).eq("tenant_id", guardService.currentTenantId()).eq("deleted", 0);
-        List<HrMallOrderItem> items = orderItemMapper.selectList(qw);
+        List<HrMallOrderItem> items = orderItemMapper.selectByOrderId(guardService.currentTenantId(), orderId);
         List<HrMallOrderItemVO> itemVOs = new ArrayList<>(items == null ? 0 : items.size());
         if (items != null) {
             for (HrMallOrderItem oi : items) {
@@ -223,15 +211,9 @@ public class HrMallOrderServiceImpl implements IHrMallOrderService {
             throw new HrBusinessException("MALL_ORDER_STATUS_INVALID",
                     "订单状态 " + order.getStatus() + " 不允许发货");
         }
-        UpdateWrapper<HrMallOrder> uw = new UpdateWrapper<>();
-        uw.eq("id", orderId).eq("tenant_id", guardService.currentTenantId()).eq("status", "APPROVED")
-                .set("status", "SHIPPED")
-                .set("express_company", expressCompany.trim())
-                .set("express_no", expressNo.trim())
-                .set("shipped_at", LocalDateTime.now())
-                .set("update_time", LocalDateTime.now())
-                .set("update_by", guardService.currentUserName());
-        if (orderMapper.update(null, uw) != 1) {
+        LocalDateTime now = LocalDateTime.now();
+        if (orderMapper.markShipped(guardService.currentTenantId(), orderId,
+                expressCompany.trim(), expressNo.trim(), now, guardService.currentUserName(), now) != 1) {
             throw new HrBusinessException("MALL_ORDER_STATUS_INVALID", "订单状态已变更，请刷新后重试");
         }
     }
@@ -251,14 +233,8 @@ public class HrMallOrderServiceImpl implements IHrMallOrderService {
             throw new HrBusinessException("MALL_ORDER_STATUS_INVALID",
                     "订单状态 " + existing.getStatus() + " 不允许取消");
         }
-        UpdateWrapper<HrMallOrder> uw = new UpdateWrapper<>();
-        uw.eq("id", orderId).eq("tenant_id", guardService.currentTenantId())
-                .notIn("status", List.of("SHIPPED", "COMPLETED", "CANCELLED"))
-                .set("status", "CANCELLED")
-                .set("cancel_reason", reason)
-                .set("update_time", LocalDateTime.now())
-                .set("update_by", guardService.currentUserName());
-        int updated = orderMapper.update(null, uw);
+        int updated = orderMapper.cancelOrder(guardService.currentTenantId(), orderId, reason,
+                guardService.currentUserName(), LocalDateTime.now());
         if (updated <= 0) {
             throw new HrBusinessException("MALL_ORDER_STATUS_INVALID", "订单状态已变更，请刷新后重试");
         }
@@ -277,13 +253,8 @@ public class HrMallOrderServiceImpl implements IHrMallOrderService {
             throw new HrBusinessException("MALL_ORDER_STATUS_INVALID",
                     "订单状态 " + order.getStatus() + " 不允许确认收货");
         }
-        UpdateWrapper<HrMallOrder> uw = new UpdateWrapper<>();
-        uw.eq("id", orderId).eq("tenant_id", guardService.currentTenantId())
-                .set("status", "COMPLETED")
-                .set("completed_at", LocalDateTime.now())
-                .set("update_time", LocalDateTime.now())
-                .set("update_by", guardService.currentUserName());
-        orderMapper.update(null, uw);
+        LocalDateTime now = LocalDateTime.now();
+        orderMapper.markCompleted(guardService.currentTenantId(), orderId, now, guardService.currentUserName(), now);
     }
 
     public void startMallOrderWorkflow(HrMallOrder order) {
@@ -307,12 +278,8 @@ public class HrMallOrderServiceImpl implements IHrMallOrderService {
             String msg = response == null ? "Workflow 服务无响应" : response.getMsg();
             throw new HrBusinessException("WORKFLOW_START_FAILED", "积分商城订单审批启动失败：" + msg);
         }
-        UpdateWrapper<HrMallOrder> uw = new UpdateWrapper<>();
-        uw.eq("id", order.getId()).eq("tenant_id", order.getTenantId())
-                .and(wrapper -> wrapper.isNull("process_instance_id").or().eq("process_instance_id", ""))
-                .set("process_instance_id", response.getData())
-                .set("update_time", LocalDateTime.now());
-        orderMapper.update(null, uw);
+        orderMapper.bindProcessInstanceIdIfEmpty(order.getTenantId(), order.getId(),
+                response.getData(), LocalDateTime.now());
     }
 
     private HrMallOrder requireOrder(Long orderId) {
@@ -339,9 +306,7 @@ public class HrMallOrderServiceImpl implements IHrMallOrderService {
         pointAccountService.credit(account.getId(), order.getTotalPoints(),
                 "MALL_ORDER", order.getId(), "订单退回-" + order.getOrderNo()
                         + (StringUtils.hasText(reason) ? "-" + reason : ""));
-        QueryWrapper<HrMallOrderItem> qw = new QueryWrapper<>();
-        qw.eq("order_id", order.getId()).eq("deleted", 0);
-        List<HrMallOrderItem> items = orderItemMapper.selectList(qw);
+        List<HrMallOrderItem> items = orderItemMapper.selectByOrderId(order.getTenantId(), order.getId());
         for (HrMallOrderItem oi : items) {
             mallItemService.restoreStock(oi.getItemId(), oi.getQuantity());
         }

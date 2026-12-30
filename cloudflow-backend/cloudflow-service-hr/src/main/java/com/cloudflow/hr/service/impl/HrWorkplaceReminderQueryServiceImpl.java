@@ -1,7 +1,5 @@
 package com.cloudflow.hr.service.impl;
 
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.hr.domain.entity.HrEmployee;
 import com.cloudflow.hr.domain.entity.HrEmployeeContract;
 import com.cloudflow.hr.domain.entity.HrLifecycleTask;
@@ -10,7 +8,6 @@ import com.cloudflow.hr.mapper.HrEmployeeMapper;
 import com.cloudflow.hr.mapper.HrEmployeeContractMapper;
 import com.cloudflow.hr.mapper.HrLifecycleTaskMapper;
 import com.cloudflow.hr.service.IHrWorkplaceReminderQueryService;
-import com.cloudflow.common.audit.annotation.Audit;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -89,9 +86,7 @@ public class HrWorkplaceReminderQueryServiceImpl implements IHrWorkplaceReminder
             return List.of();
         }
         try {
-            List<HrLifecycleTask> tasks = lifecycleTaskMapper.selectList(Wrappers.<HrLifecycleTask>lambdaQuery()
-                    .eq(HrLifecycleTask::getOwnerId, userId)
-                    .eq(HrLifecycleTask::getStatus, "PENDING"));
+            List<HrLifecycleTask> tasks = lifecycleTaskMapper.selectByOwnerAndStatus(userId, "PENDING");
             LocalDate today = LocalDate.now();
             List<HrWorkplaceReminderVO> result = new ArrayList<>(tasks.size());
             for (HrLifecycleTask task : tasks) {
@@ -141,10 +136,7 @@ public class HrWorkplaceReminderQueryServiceImpl implements IHrWorkplaceReminder
         if (userId == null) {
             return null;
         }
-        HrEmployee employee = employeeMapper.selectPage(new Page<>(1, 1, false), Wrappers.<HrEmployee>lambdaQuery()
-                .eq(HrEmployee::getUserId, userId)
-                .eq(HrEmployee::getDeleted, 0))
-                .getRecords().stream().findFirst().orElse(null);
+        HrEmployee employee = employeeMapper.selectFirstActiveByUserId(userId);
         return employee == null ? null : employee.getId();
     }
 

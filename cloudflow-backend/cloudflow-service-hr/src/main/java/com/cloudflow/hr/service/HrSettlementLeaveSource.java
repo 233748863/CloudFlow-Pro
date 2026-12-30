@@ -1,6 +1,5 @@
 package com.cloudflow.hr.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.hr.domain.entity.HrEarnedLeaveSchedule;
 import com.cloudflow.hr.domain.entity.HrLeaveLedger;
 import com.cloudflow.hr.domain.entity.HrLeavePeriod;
@@ -50,9 +49,7 @@ public class HrSettlementLeaveSource {
         access.permission("hr:settlement:calculate"); access.scope(employeeId);
         if (relievingDate == null || relievingDate.getYear() < 1000 || relievingDate.getYear() > 9999
                 || settlementId != null && settlementId <= 0) throw HrHException.invalid("离职日期或结算单编号无效");
-        List<HrLeaveLedger> entries = ledger.selectList(new LambdaQueryWrapper<HrLeaveLedger>()
-                .eq(HrLeaveLedger::getTenantId, HrRuleSupport.tenantId()).eq(HrLeaveLedger::getEmployeeId, employeeId)
-                .orderByAsc(HrLeaveLedger::getLedgerId));
+        List<HrLeaveLedger> entries = ledger.selectByEmployeeOrderLedgerIdAsc(HrRuleSupport.tenantId(), employeeId);
         List<HrLeaveQuota> balances = quotas.selectActiveByEmployee(HrRuleSupport.tenantId(), employeeId);
         List<HrEarnedLeaveSchedule> pending = schedules.selectPendingUntilDate(HrRuleSupport.tenantId(), employeeId, relievingDate);
         Map<Key, List<HrLeaveLedger>> grouped = new LinkedHashMap<>(); Map<Key, HrLeaveQuota> cached = new LinkedHashMap<>();
@@ -65,16 +62,14 @@ public class HrSettlementLeaveSource {
         for (Map.Entry<Key, List<HrLeaveLedger>> group : grouped.entrySet()) {
             Key key = group.getKey(); List<HrLeaveLedger> rows = group.getValue();
             try {
-                HrLeaveType type = key.typeId() == null ? null : types.selectOne(new LambdaQueryWrapper<HrLeaveType>()
-                        .eq(HrLeaveType::getTenantId, HrRuleSupport.tenantId()).eq(HrLeaveType::getId, key.typeId()));
+                HrLeaveType type = key.typeId() == null ? null : types.selectScopedById(HrRuleSupport.tenantId(), key.typeId());
                 if (type == null) throw conflict("SETTLEMENT_LEAVE_TYPE_MISSING", "假期台账对应的本租户假期类型不存在");
                 if (!Integer.valueOf(1).equals(type.getEncashmentFlag())) continue;
                 if (!Integer.valueOf(1).equals(type.getStatus()) || !Integer.valueOf(1).equals(type.getNeedQuota())
                         || !List.of("DAY", "HOUR").contains(String.valueOf(type.getUnit())) || type.getVersion() == null || type.getVersion() < 0) {
                     throw conflict("SETTLEMENT_LEAVE_TYPE_INVALID", "可折现假期的额度、单位或启用状态尚未核定");
                 }
-                HrLeavePeriod period = key.periodId() == null ? null : periods.selectOne(new LambdaQueryWrapper<HrLeavePeriod>()
-                        .eq(HrLeavePeriod::getTenantId, HrRuleSupport.tenantId()).eq(HrLeavePeriod::getPeriodId, key.periodId()).eq(HrLeavePeriod::getDeleted, 0));
+                HrLeavePeriod period = key.periodId() == null ? null : periods.selectActiveById(HrRuleSupport.tenantId(), key.periodId());
                 if (period == null || period.getVersion() == null || period.getVersion() < 0 || period.getStartDate() == null
                         || period.getEndDate() == null || period.getStartDate().isAfter(period.getEndDate())) {
                     throw conflict("SETTLEMENT_LEAVE_PERIOD_MISSING", "假期缺少有效所属周期");

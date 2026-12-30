@@ -15,4 +15,42 @@
         WHERE tenant_id = #{tenantId} AND repayment_id = #{id}
     </select>
 
+    <select id="selectBySourceEventKey" resultType="com.cloudflow.hr.domain.entity.HrAdvanceRepayment">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_advance_repayment
+        WHERE tenant_id = #{tenantId}
+          AND source_event_key = #{sourceEventKey}
+    </select>
+
+    <select id="selectByReversalOfId" resultType="com.cloudflow.hr.domain.entity.HrAdvanceRepayment">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_advance_repayment
+        WHERE tenant_id = #{tenantId}
+          AND reversal_of_id = #{reversalOfId}
+    </select>
+
+    <select id="selectByAdvanceOrderAsc" resultType="com.cloudflow.hr.domain.entity.HrAdvanceRepayment">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_advance_repayment
+        WHERE tenant_id = #{tenantId}
+          AND advance_id = #{advanceId}
+        ORDER BY repayment_id ASC
+    </select>
+
+    <select id="selectBySalarySlipOrderAdvanceAsc" resultType="com.cloudflow.hr.domain.entity.HrAdvanceRepayment">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_advance_repayment
+        WHERE tenant_id = #{tenantId}
+          AND salary_slip_id = #{salarySlipId}
+        ORDER BY advance_id ASC
+    </select>
+
+    <select id="selectPageByAdvanceOrderDesc" resultType="com.cloudflow.hr.domain.entity.HrAdvanceRepayment">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_advance_repayment
+        WHERE tenant_id = #{tenantId}
+          AND advance_id = #{advanceId}
+        ORDER BY repayment_id DESC
+    </select>
+
 </mapper>

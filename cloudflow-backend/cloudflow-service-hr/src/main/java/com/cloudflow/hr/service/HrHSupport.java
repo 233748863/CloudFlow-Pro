@@ -1,7 +1,6 @@
 package com.cloudflow.hr.service;
 
 import cn.dev33.satoken.stp.StpUtil;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.holiday.api.HolidayCalendarService;
@@ -152,16 +151,14 @@ public class HrHSupport {
         if (employee.getUserId() == null || !activeUserExists(employee.getUserId())) {
             throw conflict("APPLICANT_USER_INVALID", "员工未关联本租户的有效登录用户");
         }
-        long count = employees.selectCount(new LambdaQueryWrapper<HrEmployee>().eq(HrEmployee::getTenantId, tenantId())
-                .eq(HrEmployee::getDeleted, 0).eq(HrEmployee::getUserId, employee.getUserId()));
+        long count = employees.countActiveByUserId(tenantId(), employee.getUserId());
         if (count != 1) throw conflict("APPLICANT_USER_INVALID", "登录用户与员工的关联不唯一");
         return employee.getUserId();
     }
 
     public HrEmployee mine() {
         Long userId = user();
-        List<HrEmployee> matches = employees.selectList(new LambdaQueryWrapper<HrEmployee>().eq(HrEmployee::getTenantId, tenantId())
-                .eq(HrEmployee::getDeleted, 0).eq(HrEmployee::getUserId, userId));
+        List<HrEmployee> matches = employees.selectAllActiveByUserId(tenantId(), userId);
         if (matches.size() != 1) throw conflict("EMPLOYEE_LINK_REQUIRED", "当前用户须关联唯一员工档案");
         activeEmployee(matches.get(0).getId(), today());
         return matches.get(0);

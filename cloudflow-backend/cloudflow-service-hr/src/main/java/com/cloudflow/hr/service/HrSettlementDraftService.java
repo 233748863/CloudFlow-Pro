@@ -1,6 +1,5 @@
 package com.cloudflow.hr.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.hr.client.vo.HrEmployeeAssetRecovery;
@@ -67,20 +66,15 @@ public class HrSettlementDraftService {
         if (query.getPageNum() == null || query.getPageSize() == null) throw invalid("分页参数不能为空");
         List<Long> employeeIds = access.scopedEmployees(query, false);
         if (employeeIds.isEmpty()) return new PageResult<>(List.of(), 0L, query.getPageNum(), query.getPageSize());
-        LambdaQueryWrapper<HrFinalSettlement> filter = new LambdaQueryWrapper<HrFinalSettlement>()
-                .eq(HrFinalSettlement::getTenantId, tenantId()).in(HrFinalSettlement::getEmployeeId, employeeIds)
-                .eq(query.getStatus() != null, HrFinalSettlement::getStatus, query.getStatus());
-        if (query.getKeyword() != null && !query.getKeyword().isBlank()) filter.like(HrFinalSettlement::getSettlementNo, query.getKeyword().trim());
+        String keyword = query.getKeyword() != null && !query.getKeyword().isBlank() ? query.getKeyword().trim() : null;
         // Keep potentially large source/approval histories out of MySQL's filesort buffer.
-        Page<HrFinalSettlement> page = settlements.selectPage(new Page<>(query.getPageNum(), query.getPageSize()),
-                filter.select(HrFinalSettlement::getSettlementId).orderByDesc(HrFinalSettlement::getSettlementId));
+        Page<HrFinalSettlement> page = settlements.selectIdPage(
+                new Page<>(query.getPageNum(), query.getPageSize()), tenantId(), employeeIds, query.getStatus(), keyword);
         List<Long> identifiers = page.getRecords().stream().map(HrFinalSettlement::getSettlementId).toList();
         Map<Long, HrFinalSettlement> records = new LinkedHashMap<>();
         if (!identifiers.isEmpty()) {
             // Reapply tenant and employee scope while hydrating, without sorting the JSON columns.
-            List<HrFinalSettlement> fetched = settlements.selectList(new LambdaQueryWrapper<HrFinalSettlement>()
-                    .eq(HrFinalSettlement::getTenantId, tenantId()).in(HrFinalSettlement::getEmployeeId, employeeIds)
-                    .in(HrFinalSettlement::getSettlementId, identifiers));
+            List<HrFinalSettlement> fetched = settlements.selectByIdsAndScope(tenantId(), employeeIds, identifiers);
             for (HrFinalSettlement record : fetched) records.put(record.getSettlementId(), record);
         }
         List<HrSettlementView> result = identifiers.stream().map(records::get).filter(Objects::nonNull).map(this::view).toList();
@@ -404,7 +398,7 @@ public class HrSettlementDraftService {
     }
 
     private BigDecimal total(List<HrFinalSettlementItem> values, String type) { return HrSettlementCalculation.postedTotal(values.stream().filter(item -> type.equals(item.getItemType())).map(HrFinalSettlementItem::getAmount).toList()); }
-    private List<HrFinalSettlementItem> rows(Long id) { return items.selectList(new LambdaQueryWrapper<HrFinalSettlementItem>().eq(HrFinalSettlementItem::getTenantId, tenantId()).eq(HrFinalSettlementItem::getSettlementId, id).orderByAsc(HrFinalSettlementItem::getItemId)); }
+    private List<HrFinalSettlementItem> rows(Long id) { return items.selectBySettlementIdOrderItemIdAsc(tenantId(), id); }
     private void clearCalculation(HrFinalSettlement record) {
         ObjectNode snapshot = snapshot(record); snapshot.put("calculated", false); snapshot.remove("compensation"); snapshot.set("missingRequirements", json.valueToTree(List.of("草稿已保存，请核定政策及取样并重新计算")));
         BigDecimal zeroMoney = new BigDecimal("0.00");
@@ -443,8 +437,7 @@ public class HrSettlementDraftService {
                 fundsEligible && "CONFIRMED".equals(record.getStatus()) && record.getNetAmount().signum() < 0 && record.getPaidTime() == null && access.permitted("hr:settlement:receipt"),
                 fundsEligible && "PAID".equals(record.getStatus()) && record.getPaidTime() != null && access.permitted("hr:settlement:confirm"));
         boolean reverse = "REVERSAL".equals(record.getSettlementKind());
-        HrFinalSettlement linked = reverse ? null : settlements.selectOne(new LambdaQueryWrapper<HrFinalSettlement>()
-                .eq(HrFinalSettlement::getTenantId, tenantId()).eq(HrFinalSettlement::getReversalOfId, record.getSettlementId()));
+        HrFinalSettlement linked = reverse ? null : settlements.selectByReversalOfId(tenantId(), record.getSettlementId());
         boolean canSubmit = !access.owner(record.getEmployeeId()) && Integer.valueOf(0).equals(record.getSupersededFlag())
                 && "DRAFT".equals(record.getStatus()) && Set.of("DRAFT", "REJECTED", "CANCELLED").contains(String.valueOf(record.getApprovalStatus()))
                 && calculated && missing.isEmpty() && access.permitted(HrSettlementReversalSourceService.submissionPermission(record));

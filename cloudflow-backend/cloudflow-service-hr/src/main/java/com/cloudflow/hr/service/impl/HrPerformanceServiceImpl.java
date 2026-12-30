@@ -1,7 +1,5 @@
 package com.cloudflow.hr.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.core.context.UserContext;
@@ -92,34 +90,28 @@ public class HrPerformanceServiceImpl implements IHrPerformanceService {
         int pageNum = Math.max(1, toInt(query.get("pageNum"), toInt(query.get("current"), 1)));
         int pageSize = Math.min(500, Math.max(1, toInt(query.get("pageSize"), toInt(query.get("size"), 50))));
 
-        LambdaQueryWrapper<HrPerformanceObjective> wrapper = new LambdaQueryWrapper<HrPerformanceObjective>()
-                .eq(HrPerformanceObjective::getTenantId, tenantId())
-                .eq(HrPerformanceObjective::getDeleted, 0);
-        if (StringUtils.hasText(keyword)) {
-            String like = keyword.trim();
-            wrapper.and(w -> w.like(HrPerformanceObjective::getObjectiveNo, like)
-                    .or().like(HrPerformanceObjective::getObjectiveName, like)
-                    .or().like(HrPerformanceObjective::getCycleName, like));
-        }
-        if (StringUtils.hasText(status)) {
-            wrapper.eq(HrPerformanceObjective::getStatus, status.trim());
-        }
+        String trimmedKeyword = StringUtils.hasText(keyword) ? keyword.trim() : null;
+        String trimmedStatus = StringUtils.hasText(status) ? status.trim() : null;
         List<Long> visibleDeptIds = currentVisibleDeptIds();
+        List<Long> ownerEmployeeIds = null;
         if (visibleDeptIds != null) {
-            List<Long> visibleEmployeeIds = visibleDeptIds.isEmpty()
+            ownerEmployeeIds = visibleDeptIds.isEmpty()
                     ? List.of()
-                    : employeeMapper.selectList(new LambdaQueryWrapper<HrEmployee>()
-                            .select(HrEmployee::getId)
-                            .eq(HrEmployee::getTenantId, tenantId())
-                            .eq(HrEmployee::getDeleted, 0)
-                            .in(HrEmployee::getDeptId, visibleDeptIds))
+                    : employeeMapper.selectByIdsOrDepts(tenantId(), null, visibleDeptIds)
                     .stream().map(HrEmployee::getId).toList();
-            wrapper.in(HrPerformanceObjective::getOwnerEmployeeId,
-                    visibleEmployeeIds.isEmpty() ? List.of(-1L) : visibleEmployeeIds);
+            if (ownerEmployeeIds.isEmpty()) {
+                Map<String, Object> empty = new LinkedHashMap<>();
+                empty.put("records", List.of());
+                empty.put("rows", List.of());
+                empty.put("total", 0L);
+                empty.put("current", pageNum);
+                empty.put("size", pageSize);
+                return MapConverters.toPageResult(empty, HrPerformanceObjectiveVO.class, objectMapper);
+            }
         }
-        wrapper.orderByDesc(HrPerformanceObjective::getUpdateTime).orderByDesc(HrPerformanceObjective::getId);
 
-        IPage<HrPerformanceObjective> page = objectiveMapper.selectPage(new Page<>(pageNum, pageSize), wrapper);
+        IPage<HrPerformanceObjective> page = objectiveMapper.selectObjectivePage(
+                new Page<>(pageNum, pageSize), tenantId(), trimmedKeyword, trimmedStatus, ownerEmployeeIds);
         List<Map<String, Object>> records = page.getRecords().stream()
                 .map(this::toMap)
                 .map(this::normalizeObjectiveRow)
@@ -140,10 +132,8 @@ public class HrPerformanceServiceImpl implements IHrPerformanceService {
         if (objective.isEmpty()) {
             return new HrPerformanceObjectiveTreeVO();
         }
-        List<Map<String, Object>> salaryAdjustments = performanceSalaryAdjustmentMapper.selectList(
-                        new LambdaQueryWrapper<HrPerformanceSalaryAdjustment>()
-                                .eq(HrPerformanceSalaryAdjustment::getObjectiveId, id)
-                                .orderByDesc(HrPerformanceSalaryAdjustment::getId))
+        List<Map<String, Object>> salaryAdjustments = performanceSalaryAdjustmentMapper
+                .selectByObjectiveIdOrderDesc(id)
                 .stream()
                 .map(this::toMap)
                 .toList();
@@ -155,18 +145,14 @@ public class HrPerformanceServiceImpl implements IHrPerformanceService {
 
     @Override
     public HrPerformanceOverviewVO getOverview() {
-        List<HrPerformanceObjective> rows = objectiveMapper.selectList(
-                new LambdaQueryWrapper<HrPerformanceObjective>()
-                        .select(HrPerformanceObjective::getStatus)
-                        .eq(HrPerformanceObjective::getTenantId, tenantId())
-                        .eq(HrPerformanceObjective::getDeleted, 0));
+        List<String> rows = objectiveMapper.selectStatusesByTenant(tenantId());
         int draftCount = 0;
         int planApprovingCount = 0;
         int runningCount = 0;
         int resultApprovingCount = 0;
         int completedCount = 0;
-        for (HrPerformanceObjective row : rows) {
-            String status = text(row.getStatus()).toUpperCase(Locale.ROOT);
+        for (String rawStatus : rows) {
+            String status = text(rawStatus).toUpperCase(Locale.ROOT);
             switch (status) {
                 case "DRAFT", "REJECTED" -> draftCount++;
                 case "PLAN_APPROVING" -> planApprovingCount++;
@@ -315,21 +301,11 @@ public class HrPerformanceServiceImpl implements IHrPerformanceService {
         Map<String, Object> metricConfig = parseJsonObject(objective.get("metricConfig"));
         Map<String, Object> assignmentMeta = mutableMap(parseJsonObject(metricConfig.get("assignmentMeta")));
 
-        List<HrPerformanceAssignment> existed = assignmentMapper.selectList(
-                new LambdaQueryWrapper<HrPerformanceAssignment>()
-                        .eq(HrPerformanceAssignment::getTenantId, tenantId())
-                        .eq(HrPerformanceAssignment::getParentId, parentId)
-                        .orderByAsc(HrPerformanceAssignment::getId));
+        List<HrPerformanceAssignment> existed = assignmentMapper.selectByParentIdOrderAsc(tenantId(), parentId);
         if (!existed.isEmpty()) {
             List<Long> existingIds = existed.stream().map(HrPerformanceAssignment::getId).toList();
-            performanceResultMapper.delete(
-                    new LambdaQueryWrapper<HrPerformanceResult>()
-                            .eq(HrPerformanceResult::getTenantId, tenantId())
-                            .in(HrPerformanceResult::getAssignmentId, existingIds));
-            assignmentMapper.delete(
-                    new LambdaQueryWrapper<HrPerformanceAssignment>()
-                        .eq(HrPerformanceAssignment::getTenantId, tenantId())
-                            .eq(HrPerformanceAssignment::getParentId, parentId));
+            performanceResultMapper.deleteByAssignmentIds(tenantId(), existingIds);
+            assignmentMapper.deleteByParentId(tenantId(), parentId);
             existingIds.forEach(id -> assignmentMeta.remove(String.valueOf(id)));
         }
 
@@ -389,12 +365,7 @@ public class HrPerformanceServiceImpl implements IHrPerformanceService {
             throw new IllegalArgumentException("绩效分解节点不存在");
         }
         Map<String, Object> before = new LinkedHashMap<>(assignment);
-        assignmentMapper.update(null,
-                new LambdaUpdateWrapper<HrPerformanceAssignment>()
-                        .eq(HrPerformanceAssignment::getTenantId, tenantId())
-                        .eq(HrPerformanceAssignment::getId, assignmentId)
-                        .set(HrPerformanceAssignment::getActualValue, actualAmount)
-                        .set(HrPerformanceAssignment::getUpdateTime, LocalDateTime.now()));
+        assignmentMapper.updateActualValue(tenantId(), assignmentId, actualAmount, LocalDateTime.now());
 
         Long objectiveId = toLong(assignment.get("objectiveId"));
         Map<String, Object> objective = loadObjective(objectiveId);
@@ -430,14 +401,8 @@ public class HrPerformanceServiceImpl implements IHrPerformanceService {
                 "绩效计划审批-" + entity.getObjectiveName(),
                 startUserId,
                 variables);
-        objectiveMapper.update(null,
-                new LambdaUpdateWrapper<HrPerformanceObjective>()
-                        .eq(HrPerformanceObjective::getTenantId, tenantId())
-                        .eq(HrPerformanceObjective::getId, objectiveId)
-                        .set(HrPerformanceObjective::getStatus, "PLAN_APPROVING")
-                        .set(HrPerformanceObjective::getPlanProcessInstanceId, token)
-                        .set(HrPerformanceObjective::getUpdateBy, guardService.currentUserName())
-                        .set(HrPerformanceObjective::getUpdateTime, LocalDateTime.now()));
+        objectiveMapper.updatePlanSubmission(
+                tenantId(), objectiveId, token, guardService.currentUserName(), LocalDateTime.now());
         writeAuditLog("hr_performance_objective", objectiveId, "SUBMIT_PLAN", before, loadObjective(objectiveId));
     }
 
@@ -464,14 +429,8 @@ public class HrPerformanceServiceImpl implements IHrPerformanceService {
                 "绩效结果审批-" + entity.getObjectiveName(),
                 startUserId,
                 variables);
-        objectiveMapper.update(null,
-                new LambdaUpdateWrapper<HrPerformanceObjective>()
-                        .eq(HrPerformanceObjective::getTenantId, tenantId())
-                        .eq(HrPerformanceObjective::getId, objectiveId)
-                        .set(HrPerformanceObjective::getStatus, "RESULT_APPROVING")
-                        .set(HrPerformanceObjective::getResultProcessInstanceId, token)
-                        .set(HrPerformanceObjective::getUpdateBy, guardService.currentUserName())
-                        .set(HrPerformanceObjective::getUpdateTime, LocalDateTime.now()));
+        objectiveMapper.updateResultSubmission(
+                tenantId(), objectiveId, token, guardService.currentUserName(), LocalDateTime.now());
         writeAuditLog("hr_performance_objective", objectiveId, "SUBMIT_RESULT", before, loadObjective(objectiveId));
     }
 
@@ -679,18 +638,12 @@ public class HrPerformanceServiceImpl implements IHrPerformanceService {
         enrichObjectiveOwnerFields(result);
 
         Long objectiveId = toLong(result.get("id"));
-        List<Map<String, Object>> assignments = assignmentMapper.selectList(
-                        new LambdaQueryWrapper<HrPerformanceAssignment>()
-                            .eq(HrPerformanceAssignment::getTenantId, tenantId())
-                                .eq(HrPerformanceAssignment::getObjectiveId, objectiveId))
+        List<Map<String, Object>> assignments = assignmentMapper.selectByObjectiveId(tenantId(), objectiveId)
                 .stream()
                 .map(this::toMap)
                 .toList();
         Map<String, Object> assignmentMeta = parseJsonObject(metricConfig.get("assignmentMeta"));
-        List<Map<String, Object>> results = performanceResultMapper.selectList(
-                        new LambdaQueryWrapper<HrPerformanceResult>()
-                                .eq(HrPerformanceResult::getTenantId, tenantId())
-                                .eq(HrPerformanceResult::getObjectiveId, objectiveId))
+        List<Map<String, Object>> results = performanceResultMapper.selectByObjectiveId(tenantId(), objectiveId)
                 .stream()
                 .map(this::toMap)
                 .toList();
@@ -867,12 +820,7 @@ public class HrPerformanceServiceImpl implements IHrPerformanceService {
     }
 
     private Map<String, Object> loadObjective(Long id) {
-        HrPerformanceObjective entity = objectiveMapper.selectPage(new Page<>(1, 1, false),
-                new LambdaQueryWrapper<HrPerformanceObjective>()
-                        .eq(HrPerformanceObjective::getTenantId, tenantId())
-                        .eq(HrPerformanceObjective::getId, id)
-                        .eq(HrPerformanceObjective::getDeleted, 0))
-                .getRecords().stream().findFirst().orElse(null);
+        HrPerformanceObjective entity = objectiveMapper.selectScopedById(tenantId(), id);
         return entity == null ? Map.of() : toMap(entity);
     }
 
@@ -891,20 +839,12 @@ public class HrPerformanceServiceImpl implements IHrPerformanceService {
         if (id == null) {
             return Map.of();
         }
-        HrPerformanceAssignment entity = assignmentMapper.selectPage(new Page<>(1, 1, false),
-                new LambdaQueryWrapper<HrPerformanceAssignment>()
-                        .eq(HrPerformanceAssignment::getTenantId, tenantId())
-                        .eq(HrPerformanceAssignment::getId, id))
-                .getRecords().stream().findFirst().orElse(null);
+        HrPerformanceAssignment entity = assignmentMapper.selectScopedById(tenantId(), id);
         return entity == null ? Map.of() : toMap(entity);
     }
 
     private List<Map<String, Object>> loadAssignmentsByParent(Long parentId) {
-        return assignmentMapper.selectList(
-                        new LambdaQueryWrapper<HrPerformanceAssignment>()
-                                .eq(HrPerformanceAssignment::getTenantId, tenantId())
-                                .eq(HrPerformanceAssignment::getParentId, parentId)
-                                .orderByAsc(HrPerformanceAssignment::getId))
+        return assignmentMapper.selectByParentIdOrderAsc(tenantId(), parentId)
                 .stream()
                 .map(this::toMap)
                 .toList();
@@ -951,10 +891,7 @@ public class HrPerformanceServiceImpl implements IHrPerformanceService {
             if (userId == null) {
                 return List.of();
             }
-            return employeeMapper.selectList(new LambdaQueryWrapper<HrEmployee>()
-                            .eq(HrEmployee::getTenantId, tenantId())
-                            .eq(HrEmployee::getDeleted, 0)
-                            .eq(HrEmployee::getUserId, userId))
+            return employeeMapper.selectAllActiveByUserId(tenantId(), userId)
                     .stream()
                     .map(HrEmployee::getDeptId)
                     .filter(java.util.Objects::nonNull)

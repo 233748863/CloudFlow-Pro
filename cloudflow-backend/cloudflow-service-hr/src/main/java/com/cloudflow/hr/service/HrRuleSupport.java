@@ -1,6 +1,5 @@
 package com.cloudflow.hr.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.tenant.TenantContext;
 import com.cloudflow.hr.domain.entity.HrEmployee;
@@ -139,10 +138,8 @@ public class HrRuleSupport {
         List<Long> ids = employeeIds.stream().filter(Objects::nonNull).distinct().toList();
         Set<Long> allowed = new LinkedHashSet<>();
         for (int offset = 0; offset < ids.size(); offset += 500) {
-            List<HrEmployee> employees = employeeMapper.selectList(new LambdaQueryWrapper<HrEmployee>()
-                    .select(HrEmployee::getId, HrEmployee::getTenantId, HrEmployee::getDeleted, HrEmployee::getDeptId, HrEmployee::getUserId)
-                    .eq(HrEmployee::getTenantId, tenantId()).eq(HrEmployee::getDeleted, 0)
-                    .in(HrEmployee::getId, ids.subList(offset, Math.min(offset + 500, ids.size()))));
+            List<HrEmployee> employees = employeeMapper.selectScopeFieldsByIds(
+                    tenantId(), ids.subList(offset, Math.min(offset + 500, ids.size())));
             for (HrEmployee employee : employees) {
                 if (canAccessEmployee(employee)) allowed.add(employee.getId());
             }
@@ -215,8 +212,7 @@ public class HrRuleSupport {
         List<HrEmployee> employees = employees(selection.getEmployeeIds(), selection.getDeptIds(), attendanceOnly);
         java.util.Set<Long> positions = new java.util.HashSet<>();
         if (selection.getJobLevelIds() != null && !selection.getJobLevelIds().isEmpty()) {
-            for (HrPosition position : positionMapper.selectList(new LambdaQueryWrapper<HrPosition>()
-                    .eq(HrPosition::getTenantId, tenantId()).in(HrPosition::getLevelId, selection.getJobLevelIds()))) {
+            for (HrPosition position : positionMapper.selectByLevelIds(tenantId(), selection.getJobLevelIds())) {
                 positions.add(position.getId());
             }
         }

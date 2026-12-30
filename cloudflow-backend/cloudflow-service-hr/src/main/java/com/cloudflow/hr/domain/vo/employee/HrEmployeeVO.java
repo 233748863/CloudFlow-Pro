@@ -84,4 +84,7 @@ public class HrEmployeeVO {
     @Schema(description = "更新时间")
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime updateTime;
+
+    @Schema(description = "当前用户是否允许点击查看该员工敏感明文（记入审计日志）")
+    private Boolean canViewPlaintext;
 }

@@ -1,7 +1,6 @@
 package com.cloudflow.hr.controller;
 
 import cn.dev33.satoken.stp.StpUtil;
-import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.core.file.FilePreviewBinding;
 import com.cloudflow.common.core.file.FilePreviewReferences;
@@ -11,8 +10,6 @@ import com.cloudflow.common.idempotent.annotation.RepeatSubmit;
 import com.cloudflow.common.log.annotation.SysLog;
 import com.cloudflow.common.security.annotation.Inner;
 import com.cloudflow.common.security.file.FilePreviewAccess;
-import com.cloudflow.hr.domain.entity.HrTimeRequest;
-import com.cloudflow.hr.mapper.HrTimeRequestMapper;
 import com.cloudflow.hr.service.HrAdvanceService;
 import com.cloudflow.hr.service.HrAttendancePhotoService;
 import com.cloudflow.hr.service.HrDisputeEvidenceService;
@@ -48,7 +45,6 @@ public class HrFileDownloadController {
     private final HrGrievanceService grievances;
     private final HrLeaveBusinessService leaves;
     private final HrFileStorage storage;
-    private final HrTimeRequestMapper timeRequestMapper;
     private final HrAdvanceService advances;
     private final HrSettlementFundsService settlements;
     private final HrExitInterviewService interviews;
@@ -135,14 +131,11 @@ public class HrFileDownloadController {
                 boolean mine = "HR_LEAVE_PROOF_MINE".equals(request.bizType());
                 StpUtil.checkPermission(mine ? "hr:leave:mine" : "hr:attendance:list");
                 if (mine) {
-                    HrTimeRequest timeRequest = timeRequestMapper.selectById(request.businessId());
-                    if (timeRequest == null
-                            || !Objects.equals(UserContext.getTenantId(), timeRequest.getTenantId())
-                            || !Integer.valueOf(0).equals(timeRequest.getDeleted())
-                            || timeRequest.getEmployeeId() == null) {
+                    Long ownerEmployeeId = leaves.findActiveTimeRequestEmployeeId(request.businessId());
+                    if (ownerEmployeeId == null) {
                         throw FilePreviewReferences.denied();
                     }
-                    employees.assertOwner(timeRequest.getEmployeeId());
+                    employees.assertOwner(ownerEmployeeId);
                 }
                 if (leaves.attachments(request.businessId()).stream().noneMatch(
                         file -> Objects.equals(file.get("fileId"), request.fileId()))) {

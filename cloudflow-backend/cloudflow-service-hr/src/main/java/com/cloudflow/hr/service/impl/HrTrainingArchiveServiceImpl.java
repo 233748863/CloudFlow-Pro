@@ -1,8 +1,5 @@
 package com.cloudflow.hr.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.tenant.TenantContext;
 import com.cloudflow.hr.domain.entity.HrEmployee;
@@ -146,25 +143,22 @@ public class HrTrainingArchiveServiceImpl implements IHrTrainingArchiveService {
     public int rebuildAll() {
         Long tenantId = currentTenantId();
         // 取该租户下所有员工 ID(只取 id 单列, 避免大对象内存压力)
-        LambdaQueryWrapper<HrEmployee> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(HrEmployee::getTenantId, tenantId).eq(HrEmployee::getDeleted, 0)
-                .select(HrEmployee::getId);
-        List<HrEmployee> employees = employeeMapper.selectList(wrapper);
+        List<Long> employeeIds = employeeMapper.selectAllActiveIdsByTenant(tenantId);
         int count = 0;
         List<RuntimeException> failures = new ArrayList<>();
-        for (HrEmployee e : employees) {
-            if (e.getId() == null) {
+        for (Long empId : employeeIds) {
+            if (empId == null) {
                 continue;
             }
             try {
-                rebuildOne(e.getId());
+                rebuildOne(empId);
                 count++;
             } catch (RuntimeException ex) {
-                log.warn("培训档案全量重建失败, employeeId={}", e.getId(), ex);
-                failures.add(new IllegalStateException("培训档案重建失败，员工：" + e.getId(), ex));
+                log.warn("培训档案全量重建失败, employeeId={}", empId, ex);
+                failures.add(new IllegalStateException("培训档案重建失败，员工：" + empId, ex));
             }
         }
-        log.info("HR-P0-1 hr_training_archive 全量重建完成, tenantId={}, 处理={}/{} ", tenantId, count, employees.size());
+        log.info("HR-P0-1 hr_training_archive 全量重建完成, tenantId={}, 处理={}/{} ", tenantId, count, employeeIds.size());
         if (!failures.isEmpty()) {
             IllegalStateException failure = new IllegalStateException("培训档案重建存在失败员工："
                     + failures.size() + "名");
@@ -175,11 +169,7 @@ public class HrTrainingArchiveServiceImpl implements IHrTrainingArchiveService {
     }
 
     private HrTrainingArchive findArchive(Long employeeId) {
-        LambdaQueryWrapper<HrTrainingArchive> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(HrTrainingArchive::getTenantId, currentTenantId())
-                .eq(HrTrainingArchive::getEmployeeId, employeeId);
-        return archiveMapper.selectPage(new Page<>(1, 1, false), wrapper)
-                .getRecords().stream().findFirst().orElse(null);
+        return archiveMapper.selectByEmployee(currentTenantId(), employeeId);
     }
 
     private Map<String, Object> buildArchiveRealtime(Long employeeId) {
@@ -309,10 +299,8 @@ public class HrTrainingArchiveServiceImpl implements IHrTrainingArchiveService {
         if (ids == null || ids.isEmpty()) {
             return Collections.emptyMap();
         }
-        QueryWrapper<HrTrainingSession> wrapper = new QueryWrapper<>();
-        wrapper.in("id", ids);
         Map<Long, HrTrainingSession> map = new HashMap<>(ids.size() * 2);
-        for (HrTrainingSession s : sessionMapper.selectList(wrapper)) {
+        for (HrTrainingSession s : sessionMapper.selectActiveByIds(ids)) {
             map.put(s.getId(), s);
         }
         return map;
@@ -322,10 +310,8 @@ public class HrTrainingArchiveServiceImpl implements IHrTrainingArchiveService {
         if (ids == null || ids.isEmpty()) {
             return Collections.emptyMap();
         }
-        QueryWrapper<HrTrainingCourse> wrapper = new QueryWrapper<>();
-        wrapper.in("id", ids);
         Map<Long, HrTrainingCourse> map = new HashMap<>(ids.size() * 2);
-        for (HrTrainingCourse c : courseMapper.selectList(wrapper)) {
+        for (HrTrainingCourse c : courseMapper.selectActiveByIds(ids)) {
             map.put(c.getId(), c);
         }
         return map;

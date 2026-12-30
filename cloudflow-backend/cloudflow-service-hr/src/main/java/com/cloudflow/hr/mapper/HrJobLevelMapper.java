@@ -8,6 +8,9 @@ import java.util.List;
 
 public interface HrJobLevelMapper extends BaseMapper<HrJobLevel> {
 
+    HrJobLevel selectScopedById(@Param("tenantId") Long tenantId,
+                                @Param("id") Long id);
+
     List<HrJobLevel> selectFiltered(@Param("tenantId") Long tenantId,
                                     @Param("keyword") String keyword,
                                     @Param("levelSeries") String levelSeries,

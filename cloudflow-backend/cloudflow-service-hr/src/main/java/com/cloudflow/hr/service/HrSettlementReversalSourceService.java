@@ -1,7 +1,5 @@
 package com.cloudflow.hr.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.hr.domain.entity.HrEmployeeAdvance;
 import com.cloudflow.hr.domain.entity.HrFinalSettlement;
 import com.cloudflow.hr.domain.entity.HrFinalSettlementItem;
@@ -258,8 +256,7 @@ public class HrSettlementReversalSourceService {
     }
 
     private List<HrFinalSettlementItem> details(Long settlementId) {
-        return items.selectList(new LambdaQueryWrapper<HrFinalSettlementItem>().eq(HrFinalSettlementItem::getTenantId, tenantId())
-                .eq(HrFinalSettlementItem::getSettlementId, settlementId).orderByAsc(HrFinalSettlementItem::getItemId));
+        return items.selectBySettlementIdOrderItemIdAsc(tenantId(), settlementId);
     }
     private static JsonNode facts(Sources source, HrFinalSettlementItem item) { return source.reservation().path("sources").path(key(item)).path("evidence"); }
     private static String key(HrFinalSettlementItem item) { return item.getSourceBizType() + ":" + item.getSourceBizId(); }

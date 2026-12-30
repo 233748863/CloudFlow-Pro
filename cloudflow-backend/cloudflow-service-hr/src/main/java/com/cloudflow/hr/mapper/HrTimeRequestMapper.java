@@ -36,4 +36,15 @@ public interface HrTimeRequestMapper extends BaseMapper<HrTimeRequest> {
                                                        @Param("leaveTypeId") Long leaveTypeId,
                                                        @Param("from") LocalDateTime from,
                                                        @Param("to") LocalDateTime to);
+
+    List<HrTimeRequest> selectTimeRequestList(@Param("tenantId") Long tenantId,
+                                              @Param("employeeId") Long employeeId,
+                                              @Param("leaveTypeId") Long leaveTypeId,
+                                              @Param("requestType") String requestType,
+                                              @Param("status") String status);
+
+    int updateStatusCancelled(@Param("tenantId") Long tenantId,
+                              @Param("id") Long id,
+                              @Param("updateBy") String updateBy,
+                              @Param("updateTime") LocalDateTime updateTime);
 }

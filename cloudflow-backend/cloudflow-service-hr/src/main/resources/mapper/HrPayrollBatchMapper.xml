@@ -2,6 +2,14 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.hr.mapper.HrPayrollBatchMapper">
 
+    <resultMap id="BaseResultMap" type="com.cloudflow.hr.domain.entity.HrPayrollBatch" autoMapping="true">
+        <id column="batch_id" property="batchId"/>
+        <result column="filter_dept_ids" property="filterDeptIds" typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+        <result column="filter_position_ids" property="filterPositionIds" typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+        <result column="filter_job_level_ids" property="filterJobLevelIds" typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+        <result column="filter_employee_ids" property="filterEmployeeIds" typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+    </resultMap>
+
     <sql id="Base_Column_List">
         batch_id, tenant_id, batch_no, payroll_period_id, posting_date, filter_dept_ids,
         filter_position_ids, filter_job_level_ids, filter_employee_type, filter_employee_ids, employee_count, validate_attendance_flag,
@@ -10,7 +18,7 @@
         deleted, version, create_by, create_time, update_by, update_time
     </sql>
 
-    <select id="selectScopedById" resultType="com.cloudflow.hr.domain.entity.HrPayrollBatch">
+    <select id="selectScopedById" resultMap="BaseResultMap">
         SELECT <include refid="Base_Column_List"/>
         FROM hr_payroll_batch
         WHERE tenant_id = #{tenantId} AND batch_id = #{id} AND deleted = 0
@@ -41,6 +49,25 @@
           AND payroll_period_id = #{payrollPeriodId}
           AND deleted = 0
           AND status NOT IN ('PAID', 'CANCELLED')
+    </select>
+
+    <select id="selectAllActiveOrderCreateDesc" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_payroll_batch
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        ORDER BY create_time DESC
+    </select>
+
+    <select id="selectByBatchIds" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_payroll_batch
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND batch_id IN
+          <foreach collection="batchIds" item="batchId" open="(" separator="," close=")">
+              #{batchId}
+          </foreach>
     </select>
 
 </mapper>

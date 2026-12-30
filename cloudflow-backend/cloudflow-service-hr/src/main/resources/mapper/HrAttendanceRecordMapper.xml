@@ -136,4 +136,44 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
           AND deleted = 0
     </select>
 
+    <update id="updateManualAdjust">
+        UPDATE hr_attendance_record
+        SET status = #{status},
+            manual_adjusted_flag = 1,
+            absent_flag = #{absentFlag},
+            half_day_flag = #{halfDayFlag},
+            remark = #{remark},
+            update_by = #{updateBy}
+            <if test="workMinutes != null">, work_minutes = #{workMinutes}</if>
+            <if test="expectedMinutes != null">, expected_minutes = #{expectedMinutes}</if>
+            <if test="lateMinutes != null">, late_minutes = #{lateMinutes}</if>
+            <if test="earlyExitMinutes != null">, early_exit_minutes = #{earlyExitMinutes}</if>
+        WHERE tenant_id = #{tenantId}
+          AND id = #{id}
+          AND deleted = 0
+    </update>
+
+    <update id="resetNormalByAppeal">
+        UPDATE hr_attendance_record
+        SET status = 'NORMAL',
+            absent_flag = 0,
+            half_day_flag = 0,
+            late_minutes = 0,
+            early_exit_minutes = 0,
+            work_minutes = #{workMinutes}
+        WHERE id = #{id}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+    </update>
+
+    <update id="markAppealAdjusted">
+        UPDATE hr_attendance_record
+        SET manual_adjusted_flag = 1,
+            appeal_id = #{appealId},
+            remark = #{remark}
+        WHERE tenant_id = #{tenantId}
+          AND id = #{id}
+          AND deleted = 0
+    </update>
+
 </mapper>

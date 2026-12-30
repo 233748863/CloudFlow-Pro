@@ -1,6 +1,5 @@
 package com.cloudflow.hr.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.message.api.MessageReceiver;
 import com.cloudflow.common.message.api.MessageSendRequest;
 import com.cloudflow.common.message.api.MessageSender;
@@ -39,10 +38,7 @@ public class HrMessageService {
         if (employeeId == null || !StringUtils.hasText(title)) {
             return;
         }
-        HrEmployee employee = employeeMapper.selectOne(new LambdaQueryWrapper<HrEmployee>()
-                .eq(HrEmployee::getTenantId, tenantId)
-                .eq(HrEmployee::getId, employeeId)
-                .eq(HrEmployee::getDeleted, 0));
+        HrEmployee employee = employeeMapper.selectActiveByTenantAndId(tenantId, employeeId);
         if (employee == null || employee.getUserId() == null) {
             log.warn("HR 消息未发送：员工未绑定用户，employeeId={}", employeeId);
             return;

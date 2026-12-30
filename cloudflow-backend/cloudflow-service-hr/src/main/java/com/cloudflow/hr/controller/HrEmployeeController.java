@@ -15,6 +15,7 @@ import com.cloudflow.hr.domain.vo.employee.HrEmployeeContractVO;
 import com.cloudflow.hr.domain.vo.employee.HrEmployeeDocumentVO;
 import com.cloudflow.hr.domain.vo.employee.HrEmployeeOnboardingResultVO;
 import com.cloudflow.hr.domain.vo.employee.HrEmployeeProfileDrawerVO;
+import com.cloudflow.hr.domain.vo.employee.HrEmployeeProfileSensitiveVO;
 import com.cloudflow.hr.domain.vo.employee.HrEmployeeVO;
 import com.cloudflow.hr.service.HrEmployeeOnboardingService;
 import com.cloudflow.hr.service.HrEmployeeService;
@@ -73,6 +74,12 @@ public class HrEmployeeController {
     @SaCheckPermission("hr:employees:view")
     public R<HrEmployeeProfileDrawerVO> getEmployeeProfileDrawer(@PathVariable Long id) {
         return R.ok(employeeService.getProfileDrawer(id));
+    }
+
+    @GetMapping("/{id}/sensitive")
+    @SaCheckPermission("hr:employees:view")
+    public R<HrEmployeeProfileSensitiveVO> getEmployeeSensitive(@PathVariable Long id) {
+        return R.ok(employeeService.getEmployeeSensitive(id));
     }
 
     @SysLog("修改HR员工")

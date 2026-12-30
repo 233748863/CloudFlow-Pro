@@ -29,4 +29,18 @@
         LIMIT 1
     </select>
 
+    <update id="rejoinPool">
+        UPDATE hr_talent_pool_member
+        SET status = 'IN',
+            joined_at = #{joinedAt},
+            joined_review_id = #{joinedReviewId},
+            exit_at = NULL,
+            exit_reason = NULL,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE id = #{id}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+    </update>
+
 </mapper>

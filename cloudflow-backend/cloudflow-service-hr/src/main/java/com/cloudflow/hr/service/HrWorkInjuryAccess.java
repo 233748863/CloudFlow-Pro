@@ -1,6 +1,5 @@
 package com.cloudflow.hr.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.hr.domain.entity.HrWorkInjury;
@@ -32,11 +31,7 @@ public class HrWorkInjuryAccess {
         if (forUpdate) {
             injury = injuries.selectForUpdate(HrRuleSupport.tenantId(), injuryId);
         } else {
-            LambdaQueryWrapper<HrWorkInjury> query = new LambdaQueryWrapper<HrWorkInjury>()
-                    .eq(HrWorkInjury::getTenantId, HrRuleSupport.tenantId())
-                    .eq(HrWorkInjury::getDeleted, 0)
-                    .eq(HrWorkInjury::getId, injuryId);
-            injury = injuries.selectOne(query);
+            injury = injuries.selectScopedById(HrRuleSupport.tenantId(), injuryId);
         }
         if (injury == null) {
             throw new HrBusinessException("WORK_INJURY_NOT_FOUND", "工伤记录不存在");

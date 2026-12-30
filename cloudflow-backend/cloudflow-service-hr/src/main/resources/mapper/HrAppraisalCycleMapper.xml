@@ -1,6 +1,22 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.hr.mapper.HrAppraisalCycleMapper">
+  <resultMap id="AutoEntityResultMap" type="com.cloudflow.hr.domain.entity.HrAppraisalCycle" autoMapping="true">
+    <id column="cycle_id" property="cycleId"/>
+    <result column="scope_dept_ids" property="scopeDeptIds" typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+    <result column="scope_position_ids" property="scopePositionIds" typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+    <result column="scope_job_level_ids" property="scopeJobLevelIds" typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+    <result column="score_config" property="scoreConfig" typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+    <result column="frozen_config" property="frozenConfig" typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    cycle_id, tenant_id, cycle_name, cycle_type, start_date, end_date,
+    scope_dept_ids, scope_position_ids, scope_job_level_ids, evaluation_method, final_score_mode, final_score_formula,
+    score_config, frozen_config, status, completed_time, remark, deleted,
+    version, create_by, create_time, update_by, update_time
+  </sql>
+
   <select id="lockCycle" resultType="java.lang.Long">
     SELECT cycle_id FROM hr_appraisal_cycle WHERE tenant_id = #{tenantId} AND cycle_id = #{cycleId} AND deleted = 0 FOR UPDATE
   </select>
@@ -91,5 +107,12 @@
       AND (employee.name LIKE CONCAT('%', #{query.keyword}, '%') OR employee.employee_no LIKE CONCAT('%', #{query.keyword}, '%'))
     </if>
     ORDER BY employee.id
+  </select>
+  <select id="selectScopedById" resultMap="AutoEntityResultMap">
+    SELECT <include refid="Base_Column_List"/>
+    FROM hr_appraisal_cycle
+    WHERE tenant_id = #{tenantId}
+      AND cycle_id = #{cycleId}
+      AND deleted = 0
   </select>
 </mapper>

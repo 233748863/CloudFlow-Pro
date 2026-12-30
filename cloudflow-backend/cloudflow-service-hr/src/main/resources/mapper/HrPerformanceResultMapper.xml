@@ -32,4 +32,25 @@
         LIMIT 1
     </select>
 
+    <select id="countByObjectiveId" resultType="long">
+        SELECT COUNT(1)
+        FROM hr_performance_result
+        WHERE tenant_id = #{tenantId}
+          AND objective_id = #{objectiveId}
+    </select>
+
+    <delete id="deleteByAssignmentIds">
+        DELETE FROM hr_performance_result
+        WHERE tenant_id = #{tenantId}
+          AND assignment_id IN
+          <foreach collection="assignmentIds" item="aId" open="(" separator="," close=")">#{aId}</foreach>
+    </delete>
+
+    <select id="selectByObjectiveId" resultType="com.cloudflow.hr.domain.entity.HrPerformanceResult">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_performance_result
+        WHERE tenant_id = #{tenantId}
+          AND objective_id = #{objectiveId}
+    </select>
+
 </mapper>

@@ -29,4 +29,12 @@
         WHERE tenant_id = #{tenantId}
           AND shift_id = #{shiftId}
     </select>
+
+    <update id="updateAttendanceRecordId">
+        UPDATE hr_attendance_checkin
+        SET attendance_record_id = #{attendanceRecordId}
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND attendance_date = #{attendanceDate}
+    </update>
 </mapper>

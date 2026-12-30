@@ -6,6 +6,9 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.hr.domain.entity.HrTrainingCourse;
 import org.apache.ibatis.annotations.Param;
 
+import java.util.Collection;
+import java.util.List;
+
 public interface HrTrainingCourseMapper extends BaseMapper<HrTrainingCourse> {
 
     IPage<HrTrainingCourse> selectCoursePage(Page<HrTrainingCourse> page,
@@ -16,4 +19,6 @@ public interface HrTrainingCourseMapper extends BaseMapper<HrTrainingCourse> {
     Page<HrTrainingCourse> selectSkillCoursesPage(Page<HrTrainingCourse> page,
                                                   @Param("tenantId") Long tenantId,
                                                   @Param("keyword") String keyword);
+
+    List<HrTrainingCourse> selectActiveByIds(@Param("ids") Collection<Long> ids);
 }

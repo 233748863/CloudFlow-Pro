@@ -32,4 +32,16 @@
         ORDER BY id DESC
     </select>
 
+    <update id="completeAction">
+        UPDATE hr_talent_development_action
+        SET status = 'COMPLETED',
+            evaluation_score = #{evaluationScore},
+            evaluation_notes = #{evaluationNotes},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE id = #{id}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+    </update>
+
 </mapper>

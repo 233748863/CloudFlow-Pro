@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.hr.mapper.HrAttendanceMonthlyMapper">
+    <sql id="Base_Column_List">
+        id, tenant_id, employee_id, year, month, work_days,
+        actual_days, late_times, early_times, absent_days, leave_days, overtime_hours,
+        attendance_rate, status, create_time, version, update_time
+    </sql>
+
     <select id="selectEmployeeMonth" resultType="com.cloudflow.hr.domain.entity.HrAttendanceMonthly">
         SELECT * FROM hr_attendance_monthly
         WHERE tenant_id = #{tenantId} AND employee_id = #{employeeId}
@@ -14,5 +20,24 @@
           AND year = #{year}
           AND month = #{month}
           AND status = 'CONFIRMED'
+    </select>
+
+    <select id="selectListByCondition" resultType="com.cloudflow.hr.domain.entity.HrAttendanceMonthly">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_attendance_monthly
+        WHERE tenant_id = #{tenantId}
+        <if test="employeeId != null">
+          AND employee_id = #{employeeId}
+        </if>
+        <if test="year != null">
+          AND year = #{year}
+        </if>
+        <if test="month != null">
+          AND month = #{month}
+        </if>
+        <if test="status != null and status != ''">
+          AND status = #{status}
+        </if>
+        ORDER BY id DESC
     </select>
 </mapper>

@@ -24,4 +24,9 @@ public interface HrAttendanceCheckinMapper extends BaseMapper<HrAttendanceChecki
                                                                 @Param("to") LocalDate to);
 
     long countByShiftId(@Param("tenantId") Long tenantId, @Param("shiftId") Long shiftId);
+
+    int updateAttendanceRecordId(@Param("tenantId") Long tenantId,
+                                 @Param("employeeId") Long employeeId,
+                                 @Param("attendanceDate") LocalDate attendanceDate,
+                                 @Param("attendanceRecordId") Long attendanceRecordId);
 }

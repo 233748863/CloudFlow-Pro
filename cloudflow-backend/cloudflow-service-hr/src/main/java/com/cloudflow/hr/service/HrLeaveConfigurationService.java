@@ -1,7 +1,5 @@
 package com.cloudflow.hr.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.hr.domain.dto.HrLeavePolicyAssignRequest;
 import com.cloudflow.hr.domain.dto.HrLeaveTypePayload;
 import com.cloudflow.hr.domain.dto.attendance.HrAttendanceCommonQueryDTO;
@@ -72,74 +70,33 @@ public class HrLeaveConfigurationService {
     private final ObjectMapper objectMapper;
 
     public List<HrLeavePeriodVO> listPeriods(HrAttendanceCommonQueryDTO query) {
-        LambdaQueryWrapper<HrLeavePeriod> wrapper = new LambdaQueryWrapper<HrLeavePeriod>()
-                .eq(HrLeavePeriod::getTenantId, tenantId())
-                .eq(HrLeavePeriod::getDeleted, 0)
-                .orderByDesc(HrLeavePeriod::getStartDate);
-        if (query != null && StringUtils.hasText(query.getStatus())) {
-            wrapper.eq(HrLeavePeriod::getStatus, query.getStatus().trim());
-        }
-        return periodMapper.selectList(wrapper).stream()
+        String status = query != null && StringUtils.hasText(query.getStatus()) ? query.getStatus().trim() : null;
+        return periodMapper.selectPeriodList(tenantId(), status).stream()
                 .map(row -> objectMapper.convertValue(row, HrLeavePeriodVO.class))
                 .toList();
     }
 
     public List<HrLeavePolicyVO> listPolicies(HrAttendanceCommonQueryDTO query) {
-        LambdaQueryWrapper<HrLeavePolicy> wrapper = new LambdaQueryWrapper<HrLeavePolicy>()
-                .eq(HrLeavePolicy::getTenantId, tenantId())
-                .eq(HrLeavePolicy::getDeleted, 0)
-                .orderByDesc(HrLeavePolicy::getPolicyId);
-        if (query != null && StringUtils.hasText(query.getStatus())) {
-            wrapper.eq(HrLeavePolicy::getStatus, query.getStatus().trim());
-        }
-        return policyMapper.selectList(wrapper).stream()
+        String status = query != null && StringUtils.hasText(query.getStatus()) ? query.getStatus().trim() : null;
+        return policyMapper.selectPolicyList(tenantId(), status).stream()
                 .map(row -> objectMapper.convertValue(row, HrLeavePolicyVO.class))
                 .toList();
     }
 
     public List<HrLeavePolicyDetailVO> listPolicyDetails(Long policyId) {
-        LambdaQueryWrapper<HrLeavePolicyDetail> wrapper = new LambdaQueryWrapper<HrLeavePolicyDetail>()
-                .eq(HrLeavePolicyDetail::getTenantId, tenantId())
-                .eq(HrLeavePolicyDetail::getDeleted, 0)
-                .orderByAsc(HrLeavePolicyDetail::getDetailId);
-        if (policyId != null) {
-            wrapper.eq(HrLeavePolicyDetail::getPolicyId, policyId);
-        }
-        return detailMapper.selectList(wrapper).stream()
+        return detailMapper.selectDetailList(tenantId(), policyId).stream()
                 .map(row -> objectMapper.convertValue(row, HrLeavePolicyDetailVO.class))
                 .toList();
     }
 
     public List<HrLeavePolicyAssignmentVO> listPolicyAssignments(Long employeeId, Long policyId, Long periodId) {
-        LambdaQueryWrapper<HrLeavePolicyAssignment> wrapper = new LambdaQueryWrapper<HrLeavePolicyAssignment>()
-                .eq(HrLeavePolicyAssignment::getTenantId, tenantId())
-                .eq(HrLeavePolicyAssignment::getDeleted, 0)
-                .orderByDesc(HrLeavePolicyAssignment::getAssignmentId);
-        if (employeeId != null) {
-            wrapper.eq(HrLeavePolicyAssignment::getEmployeeId, employeeId);
-        }
-        if (policyId != null) {
-            wrapper.eq(HrLeavePolicyAssignment::getPolicyId, policyId);
-        }
-        if (periodId != null) {
-            wrapper.eq(HrLeavePolicyAssignment::getLeavePeriodId, periodId);
-        }
-        return assignmentMapper.selectList(wrapper).stream()
+        return assignmentMapper.selectAssignmentList(tenantId(), employeeId, policyId, periodId).stream()
                 .map(row -> objectMapper.convertValue(row, HrLeavePolicyAssignmentVO.class))
                 .toList();
     }
 
     public List<HrEarnedLeaveScheduleVO> listEarnedSchedules(Long employeeId, Long leaveTypeId) {
-        LambdaQueryWrapper<HrEarnedLeaveSchedule> wrapper = new LambdaQueryWrapper<HrEarnedLeaveSchedule>()
-                .eq(HrEarnedLeaveSchedule::getTenantId, tenantId())
-                .orderByDesc(HrEarnedLeaveSchedule::getScheduleDate);
-        if (employeeId != null) {
-            wrapper.eq(HrEarnedLeaveSchedule::getEmployeeId, employeeId);
-        }
-        if (leaveTypeId != null) {
-            wrapper.eq(HrEarnedLeaveSchedule::getLeaveTypeId, leaveTypeId);
-        }
-        return earnedScheduleMapper.selectList(wrapper).stream()
+        return earnedScheduleMapper.selectScheduleList(tenantId(), employeeId, leaveTypeId).stream()
                 .map(row -> objectMapper.convertValue(row, HrEarnedLeaveScheduleVO.class))
                 .toList();
     }
@@ -167,9 +124,7 @@ public class HrLeaveConfigurationService {
             }
             LocalDateTime now = LocalDateTime.now();
             if (flag(payload.getDefaultFlag())) {
-                periodMapper.update(null, new LambdaUpdateWrapper<HrLeavePeriod>()
-                        .eq(HrLeavePeriod::getTenantId, tenantId())
-                        .set(HrLeavePeriod::getDefaultFlag, 0));
+                periodMapper.clearDefaultFlag(tenantId());
             }
             if (periodId == null) {
                 payload.setPeriodId(null);
@@ -190,9 +145,7 @@ public class HrLeaveConfigurationService {
                 throw new HrBusinessException("PERIOD_NOT_FOUND", "假期周期不存在");
             }
             assertPeriodMutable(current, payload, hMapper.pendingLeave(tenantId(), periodId),
-                    ledgerMapper.selectCount(new LambdaQueryWrapper<HrLeaveLedger>()
-                            .eq(HrLeaveLedger::getTenantId, tenantId())
-                            .eq(HrLeaveLedger::getLeavePeriodId, periodId)));
+                    ledgerMapper.countByPeriod(tenantId(), periodId));
             HrLeavePeriod before = objectMapper.convertValue(current, HrLeavePeriod.class);
             current.setPeriodName(payload.getPeriodName());
             current.setStartDate(payload.getStartDate());
@@ -271,10 +224,7 @@ public class HrLeaveConfigurationService {
         if (details == null || details.isEmpty()) throw new HrBusinessException("EMPTY_POLICY", "政策至少需要一种假期额度");
         support.locked("leave-configuration", () -> {
             requirePolicy(policyId);
-            if (assignmentMapper.selectCount(new LambdaQueryWrapper<HrLeavePolicyAssignment>()
-                    .eq(HrLeavePolicyAssignment::getTenantId, tenantId())
-                    .eq(HrLeavePolicyAssignment::getPolicyId, policyId)
-                    .eq(HrLeavePolicyAssignment::getDeleted, 0)) > 0) {
+            if (assignmentMapper.countByPolicy(tenantId(), policyId) > 0) {
                 throw new HrBusinessException("POLICY_IN_USE", "已分配的政策请保留历史明细，并新建政策调整");
             }
             Set<Long> types = new HashSet<>();
@@ -286,10 +236,7 @@ public class HrLeaveConfigurationService {
                         && detail.getAnnualDays().compareTo(type.getMaxDaysPerYear()) > 0)) {
                     throw new HrBusinessException("INVALID_POLICY_DETAIL", "政策假期不可重复，额度须在允许范围内");
                 }
-                List<HrLeavePolicyDetail> current = detailMapper.selectList(new LambdaQueryWrapper<HrLeavePolicyDetail>()
-                        .eq(HrLeavePolicyDetail::getTenantId, tenantId())
-                        .eq(HrLeavePolicyDetail::getPolicyId, policyId)
-                        .eq(HrLeavePolicyDetail::getLeaveTypeId, type.getId()));
+                List<HrLeavePolicyDetail> current = detailMapper.selectByPolicyAndType(tenantId(), policyId, type.getId());
                 if (current.isEmpty()) {
                     HrLeavePolicyDetail row = new HrLeavePolicyDetail();
                     row.setTenantId(tenantId());
@@ -312,11 +259,9 @@ public class HrLeaveConfigurationService {
                     detailMapper.updateById(existing);
                 }
             }
-            detailMapper.update(null, new LambdaUpdateWrapper<HrLeavePolicyDetail>()
-                    .eq(HrLeavePolicyDetail::getTenantId, tenantId())
-                    .eq(HrLeavePolicyDetail::getPolicyId, policyId)
-                    .notIn(HrLeavePolicyDetail::getLeaveTypeId, types)
-                    .set(HrLeavePolicyDetail::getDeleted, 1));
+            if (!types.isEmpty()) {
+                detailMapper.softDeleteExcludedTypes(tenantId(), policyId, types);
+            }
             return null;
         });
     }

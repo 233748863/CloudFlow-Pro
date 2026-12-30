@@ -48,4 +48,12 @@
         LIMIT 1
     </select>
 
+    <select id="selectActiveById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_comp_grade
+        WHERE tenant_id = #{tenantId}
+          AND id = #{id}
+          AND status = 1
+    </select>
+
 </mapper>

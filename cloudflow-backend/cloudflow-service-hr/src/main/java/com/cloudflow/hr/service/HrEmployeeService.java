@@ -1,11 +1,17 @@
 package com.cloudflow.hr.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.audit.annotation.Audit;
+import com.cloudflow.common.audit.domain.SysAuditLogEntity;
+import com.cloudflow.common.audit.mapper.SysAuditLogMapper;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.common.core.domain.R;
+import com.cloudflow.common.core.exception.ErrorCodeConstants;
+import com.cloudflow.common.core.exception.ServiceException;
+import com.cloudflow.common.sensitive.context.SensitiveContext;
+import com.cloudflow.common.sensitive.enums.SensitiveType;
+import com.cloudflow.common.sensitive.utils.SensitiveUtils;
 import com.cloudflow.hr.client.AuthServiceClient;
 import com.cloudflow.hr.client.dto.UserUpdateDTO;
 import com.cloudflow.hr.domain.dto.HrEmergencyContactPayload;
@@ -30,6 +36,7 @@ import com.cloudflow.hr.domain.vo.employee.HrEmergencyContactVO;
 import com.cloudflow.hr.domain.vo.employee.HrEmployeeContractVO;
 import com.cloudflow.hr.domain.vo.employee.HrEmployeeDocumentVO;
 import com.cloudflow.hr.domain.vo.employee.HrEmployeeProfileDrawerVO;
+import com.cloudflow.hr.domain.vo.employee.HrEmployeeProfileSensitiveVO;
 import com.cloudflow.hr.domain.vo.employee.HrEmployeeVO;
 import com.cloudflow.hr.domain.vo.ess.HrBankCardVO;
 import com.cloudflow.hr.domain.vo.ess.HrFamilyMemberVO;
@@ -49,6 +56,8 @@ import com.cloudflow.hr.mapper.HrPositionMapper;
 import com.cloudflow.hr.mapper.HrSkillMapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -68,9 +77,12 @@ import java.util.Set;
 /**
  * HR 员工档案与 360 详情聚合服务（纯强类型实现，消除 N+1 列表查与万能反射）。
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class HrEmployeeService {
+
+    private static final String PERM_EMPLOYEE_SENSITIVE = "hr:employees:sensitive";
 
     private final HrEmployeeMapper employeeMapper;
     private final HrEmployeeContractMapper contractMapper;
@@ -90,6 +102,7 @@ public class HrEmployeeService {
     private final HrDomainGuardService guardService;
     private final AuthServiceClient authServiceClient;
     private final ObjectMapper objectMapper;
+    private final ObjectProvider<SysAuditLogMapper> sysAuditLogMapperProvider;
 
     public HrEmployeeVO getCurrentEmployee() {
         Long userId = UserContext.getUserId();
@@ -128,6 +141,7 @@ public class HrEmployeeService {
         long tenantId = guardService.currentTenantId();
         HrEmployeeProfileDrawerVO drawer = new HrEmployeeProfileDrawerVO();
         drawer.setEmployee(enrichSingle(employee));
+        drawer.setCanViewPlaintext(canRevealEmployeeSensitive(employee));
 
         if (employee.getPositionId() != null) {
             HrPosition position = positionMapper.selectById(employee.getPositionId());
@@ -151,10 +165,7 @@ public class HrEmployeeService {
         drawer.setDocuments(listDocuments(employeeId));
         drawer.setEmergencyContacts(listEmergencyContacts(employeeId));
 
-        List<HrBankCard> cards = bankCardMapper.selectList(new LambdaQueryWrapper<HrBankCard>()
-                .eq(HrBankCard::getTenantId, tenantId)
-                .eq(HrBankCard::getEmployeeId, employeeId)
-                .eq(HrBankCard::getDeleted, 0));
+        List<HrBankCard> cards = bankCardMapper.selectByEmployee(tenantId, employeeId);
         List<HrBankCardVO> cardVos = new ArrayList<>(cards.size());
         for (HrBankCard card : cards) {
             HrBankCardVO vo = objectMapper.convertValue(card, HrBankCardVO.class);
@@ -162,10 +173,7 @@ public class HrEmployeeService {
         }
         drawer.setBankCards(cardVos);
 
-        List<HrFamilyMember> members = familyMemberMapper.selectList(new LambdaQueryWrapper<HrFamilyMember>()
-                .eq(HrFamilyMember::getTenantId, tenantId)
-                .eq(HrFamilyMember::getEmployeeId, employeeId)
-                .eq(HrFamilyMember::getDeleted, 0));
+        List<HrFamilyMember> members = familyMemberMapper.selectByEmployee(tenantId, employeeId);
         List<HrFamilyMemberVO> memberVos = new ArrayList<>(members.size());
         for (HrFamilyMember member : members) {
             HrFamilyMemberVO vo = objectMapper.convertValue(member, HrFamilyMemberVO.class);
@@ -174,10 +182,7 @@ public class HrEmployeeService {
         drawer.setFamilyMembers(memberVos);
 
         if (guardService.isPrivilegedUser()) {
-            HrEmployeeComp comp = employeeCompMapper.selectList(new LambdaQueryWrapper<HrEmployeeComp>()
-                            .eq(HrEmployeeComp::getTenantId, tenantId)
-                            .eq(HrEmployeeComp::getEmployeeId, employeeId)
-                            .eq(HrEmployeeComp::getDeleted, 0))
+            HrEmployeeComp comp = employeeCompMapper.selectByEmployee(tenantId, employeeId)
                     .stream()
                     .filter(c -> "ACTIVE".equals(c.getStatus()) || "EFFECTIVE".equals(c.getStatus()))
                     .findFirst()
@@ -194,10 +199,7 @@ public class HrEmployeeService {
             }
         }
 
-        List<HrEmployeeSkill> empSkills = employeeSkillMapper.selectList(new LambdaQueryWrapper<HrEmployeeSkill>()
-                .eq(HrEmployeeSkill::getTenantId, tenantId)
-                .eq(HrEmployeeSkill::getEmployeeId, employeeId)
-                .eq(HrEmployeeSkill::getCurrentFlag, 1));
+        List<HrEmployeeSkill> empSkills = employeeSkillMapper.selectCurrentByEmployee(tenantId, employeeId);
         List<HrEmployeeProfileDrawerVO.SkillSummary> skillSummaries = new ArrayList<>(empSkills.size());
         if (!empSkills.isEmpty()) {
             Set<Long> skillIds = new LinkedHashSet<>();
@@ -227,6 +229,115 @@ public class HrEmployeeService {
         }
         drawer.setSkills(skillSummaries);
         return drawer;
+    }
+
+    /**
+     * 受控查看员工档案敏感明文（基础联系方式、证件号、银行卡号、紧急联系人及家庭成员联系方式）。
+     * 仅限本人或具备 HR 敏感档案查看权限的角色，无论成功还是拒绝均同步写入 HR 审计日志与系统高危审计日志。
+     */
+    public HrEmployeeProfileSensitiveVO getEmployeeSensitive(Long employeeId) {
+        HrEmployee employee = requireVisibleEmployee(employeeId);
+        if (!canRevealEmployeeSensitive(employee)) {
+            guardService.writeAuditLog("hr_employee", employeeId, "VIEW_SENSITIVE_DENY",
+                    null, Map.of("reason", "角色或权限不足"));
+            writeSysAuditLog("查看员工档案敏感明文(拒绝)", "HR_EMPLOYEE:" + employeeId, "原因=角色或权限不足");
+            throw new ServiceException("无权查看员工档案敏感明文", ErrorCodeConstants.FORBIDDEN);
+        }
+
+        String fields = "phone,email,documents.documentNo,bankCards.accountNo,emergencyContacts.phone,familyMembers.phone";
+        guardService.writeAuditLog("hr_employee", employeeId, "VIEW_SENSITIVE",
+                null, Map.of("fields", fields));
+        writeSysAuditLog("查看员工档案敏感明文", "HR_EMPLOYEE:" + employeeId, "字段=" + fields);
+
+        long tenantId = guardService.currentTenantId();
+        SensitiveContext.allowPlaintextForCurrentRequest();
+
+        HrEmployeeProfileSensitiveVO vo = new HrEmployeeProfileSensitiveVO();
+        vo.setEmployeeId(employee.getId());
+        vo.setPhone(employee.getPhone());
+        vo.setEmail(employee.getEmail());
+
+        List<HrEmployeeDocument> docs = documentMapper.selectByEmployee(tenantId, employeeId);
+        List<HrEmployeeProfileSensitiveVO.DocumentSensitiveItem> docItems = new ArrayList<>(docs.size());
+        for (HrEmployeeDocument doc : docs) {
+            HrEmployeeProfileSensitiveVO.DocumentSensitiveItem item = new HrEmployeeProfileSensitiveVO.DocumentSensitiveItem();
+            item.setId(doc.getId());
+            item.setDocumentNo(doc.getDocumentNo());
+            docItems.add(item);
+        }
+        vo.setDocuments(docItems);
+
+        List<HrBankCard> cards = bankCardMapper.selectByEmployee(tenantId, employeeId);
+        List<HrEmployeeProfileSensitiveVO.BankCardSensitiveItem> cardItems = new ArrayList<>(cards.size());
+        for (HrBankCard card : cards) {
+            HrEmployeeProfileSensitiveVO.BankCardSensitiveItem item = new HrEmployeeProfileSensitiveVO.BankCardSensitiveItem();
+            item.setId(card.getId());
+            item.setAccountNo(card.getAccountNo());
+            cardItems.add(item);
+        }
+        vo.setBankCards(cardItems);
+
+        List<HrEmergencyContact> contacts = emergencyContactMapper.selectByEmployee(tenantId, employeeId);
+        List<HrEmployeeProfileSensitiveVO.EmergencyContactSensitiveItem> contactItems = new ArrayList<>(contacts.size());
+        for (HrEmergencyContact contact : contacts) {
+            HrEmployeeProfileSensitiveVO.EmergencyContactSensitiveItem item = new HrEmployeeProfileSensitiveVO.EmergencyContactSensitiveItem();
+            item.setId(contact.getId());
+            item.setPhone(contact.getPhone());
+            item.setAddress(contact.getAddress());
+            contactItems.add(item);
+        }
+        vo.setEmergencyContacts(contactItems);
+
+        List<HrFamilyMember> members = familyMemberMapper.selectByEmployee(tenantId, employeeId);
+        List<HrEmployeeProfileSensitiveVO.FamilyMemberSensitiveItem> memberItems = new ArrayList<>(members.size());
+        for (HrFamilyMember member : members) {
+            HrEmployeeProfileSensitiveVO.FamilyMemberSensitiveItem item = new HrEmployeeProfileSensitiveVO.FamilyMemberSensitiveItem();
+            item.setId(member.getId());
+            item.setPhone(member.getPhone());
+            item.setIdCardNo(member.getIdCardNo());
+            memberItems.add(item);
+        }
+        vo.setFamilyMembers(memberItems);
+        return vo;
+    }
+
+    public boolean canRevealEmployeeSensitive(HrEmployee employee) {
+        Long currentUserId = UserContext.getUserId();
+        if (employee != null && currentUserId != null && Objects.equals(currentUserId, employee.getUserId())) {
+            return true;
+        }
+        if (guardService.isPrivilegedUser()) {
+            return true;
+        }
+        Set<String> permissions = UserContext.getPermissions();
+        return permissions != null
+                && (permissions.contains("*:*:*")
+                || permissions.contains("*:*")
+                || permissions.contains("*")
+                || permissions.contains(PERM_EMPLOYEE_SENSITIVE)
+                || permissions.contains("hr:employees:edit"));
+    }
+
+    private void writeSysAuditLog(String action, String businessId, String detail) {
+        SysAuditLogMapper auditLogMapper = sysAuditLogMapperProvider.getIfAvailable();
+        if (auditLogMapper == null) {
+            return;
+        }
+        try {
+            SysAuditLogEntity entry = new SysAuditLogEntity();
+            entry.setTenantId(guardService.currentTenantId());
+            entry.setBizModule("hr");
+            entry.setAuditName(action);
+            entry.setAuditField(businessId);
+            entry.setAfterVal(detail);
+            entry.setHighRisk(1);
+            entry.setRiskLevel("HIGH");
+            entry.setCreateBy(guardService.currentUserName());
+            entry.setCreateTime(LocalDateTime.now());
+            auditLogMapper.insert(entry);
+        } catch (Exception ex) {
+            log.warn("写入员工敏感明文查看系统审计日志失败: target={}, error={}", businessId, ex.getMessage());
+        }
     }
 
     /**
@@ -281,10 +392,10 @@ public class HrEmployeeService {
             existing.setBirthDate(payload.getBirthDate());
         }
         if (payload.getPhone() != null) {
-            existing.setPhone(payload.getPhone());
+            existing.setPhone(SensitiveUtils.preserveIfMasked(payload.getPhone(), existing.getPhone(), SensitiveType.PHONE));
         }
         if (payload.getEmail() != null) {
-            existing.setEmail(payload.getEmail());
+            existing.setEmail(SensitiveUtils.preserveIfMasked(payload.getEmail(), existing.getEmail(), SensitiveType.EMAIL));
         }
         if (payload.getDeptId() != null) {
             existing.setDeptId(payload.getDeptId());
@@ -358,10 +469,7 @@ public class HrEmployeeService {
 
     public List<HrEmployeeContractVO> listContracts(Long employeeId) {
         requireVisibleEmployee(employeeId);
-        List<HrEmployeeContract> rows = contractMapper.selectList(new LambdaQueryWrapper<HrEmployeeContract>()
-                .eq(HrEmployeeContract::getTenantId, guardService.currentTenantId())
-                .eq(HrEmployeeContract::getEmployeeId, employeeId)
-                .eq(HrEmployeeContract::getDeleted, 0));
+        List<HrEmployeeContract> rows = contractMapper.selectByEmployee(guardService.currentTenantId(), employeeId);
         List<HrEmployeeContractVO> result = new ArrayList<>(rows.size());
         for (HrEmployeeContract row : rows) {
             result.add(objectMapper.convertValue(row, HrEmployeeContractVO.class));
@@ -423,10 +531,7 @@ public class HrEmployeeService {
 
     public List<HrEmployeeDocumentVO> listDocuments(Long employeeId) {
         requireVisibleEmployee(employeeId);
-        List<HrEmployeeDocument> rows = documentMapper.selectList(new LambdaQueryWrapper<HrEmployeeDocument>()
-                .eq(HrEmployeeDocument::getTenantId, guardService.currentTenantId())
-                .eq(HrEmployeeDocument::getEmployeeId, employeeId)
-                .eq(HrEmployeeDocument::getDeleted, 0));
+        List<HrEmployeeDocument> rows = documentMapper.selectByEmployee(guardService.currentTenantId(), employeeId);
         List<HrEmployeeDocumentVO> result = new ArrayList<>(rows.size());
         for (HrEmployeeDocument row : rows) {
             HrEmployeeDocumentVO vo = objectMapper.convertValue(row, HrEmployeeDocumentVO.class);
@@ -461,6 +566,7 @@ public class HrEmployeeService {
         updated.setId(existing.getId());
         updated.setTenantId(existing.getTenantId());
         updated.setEmployeeId(existing.getEmployeeId());
+        updated.setDocumentNo(SensitiveUtils.preserveIfMasked(updated.getDocumentNo(), existing.getDocumentNo(), SensitiveType.ID_CARD));
         updated.setDeleted(existing.getDeleted());
         updated.setCreateTime(existing.getCreateTime());
         updated.setUpdateTime(LocalDateTime.now());
@@ -484,9 +590,7 @@ public class HrEmployeeService {
 
     public List<HrEmergencyContactVO> listEmergencyContacts(Long employeeId) {
         requireVisibleEmployee(employeeId);
-        List<HrEmergencyContact> rows = emergencyContactMapper.selectList(new LambdaQueryWrapper<HrEmergencyContact>()
-                .eq(HrEmergencyContact::getTenantId, guardService.currentTenantId())
-                .eq(HrEmergencyContact::getEmployeeId, employeeId));
+        List<HrEmergencyContact> rows = emergencyContactMapper.selectByEmployee(guardService.currentTenantId(), employeeId);
         List<HrEmergencyContactVO> result = new ArrayList<>(rows.size());
         for (HrEmergencyContact row : rows) {
             HrEmergencyContactVO vo = objectMapper.convertValue(row, HrEmergencyContactVO.class);
@@ -521,6 +625,8 @@ public class HrEmployeeService {
         updated.setId(existing.getId());
         updated.setTenantId(existing.getTenantId());
         updated.setEmployeeId(existing.getEmployeeId());
+        updated.setPhone(SensitiveUtils.preserveIfMasked(updated.getPhone(), existing.getPhone(), SensitiveType.PHONE));
+        updated.setAddress(SensitiveUtils.preserveIfMasked(updated.getAddress(), existing.getAddress(), SensitiveType.ADDRESS));
         updated.setDeleted(existing.getDeleted());
         updated.setCreateTime(existing.getCreateTime());
         updated.setUpdateTime(LocalDateTime.now());
@@ -551,10 +657,7 @@ public class HrEmployeeService {
     }
 
     private HrEmployeeContract requireContract(Long id) {
-        HrEmployeeContract existing = contractMapper.selectOne(new LambdaQueryWrapper<HrEmployeeContract>()
-                .eq(HrEmployeeContract::getTenantId, guardService.currentTenantId())
-                .eq(HrEmployeeContract::getId, id)
-                .eq(HrEmployeeContract::getDeleted, 0));
+        HrEmployeeContract existing = contractMapper.selectScopedById(guardService.currentTenantId(), id);
         if (existing == null) {
             throw new HrBusinessException("CONTRACT_NOT_FOUND", "员工合同不存在：" + id);
         }
@@ -563,10 +666,7 @@ public class HrEmployeeService {
     }
 
     private HrEmployeeDocument requireDocument(Long id) {
-        HrEmployeeDocument existing = documentMapper.selectOne(new LambdaQueryWrapper<HrEmployeeDocument>()
-                .eq(HrEmployeeDocument::getTenantId, guardService.currentTenantId())
-                .eq(HrEmployeeDocument::getId, id)
-                .eq(HrEmployeeDocument::getDeleted, 0));
+        HrEmployeeDocument existing = documentMapper.selectScopedById(guardService.currentTenantId(), id);
         if (existing == null) {
             throw new HrBusinessException("DOCUMENT_NOT_FOUND", "员工证件不存在：" + id);
         }
@@ -575,9 +675,7 @@ public class HrEmployeeService {
     }
 
     private HrEmergencyContact requireEmergencyContact(Long id) {
-        HrEmergencyContact existing = emergencyContactMapper.selectOne(new LambdaQueryWrapper<HrEmergencyContact>()
-                .eq(HrEmergencyContact::getTenantId, guardService.currentTenantId())
-                .eq(HrEmergencyContact::getId, id));
+        HrEmergencyContact existing = emergencyContactMapper.selectScopedById(guardService.currentTenantId(), id);
         if (existing == null) {
             throw new HrBusinessException("CONTACT_NOT_FOUND", "紧急联系人不存在：" + id);
         }
@@ -629,6 +727,7 @@ public class HrEmployeeService {
             vo.setDeptName(deptNames.get(row.getDeptId()));
             vo.setPostName(postNames.get(row.getPostId()));
             vo.setPositionName(positionNames.get(row.getPositionId()));
+            vo.setCanViewPlaintext(canRevealEmployeeSensitive(row));
             result.add(guardService.maskIfNotPrivileged(vo, HrEmployeeVO.class));
         }
         return result;

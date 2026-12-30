@@ -6,6 +6,8 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.hr.domain.entity.HrMallItem;
 import org.apache.ibatis.annotations.Param;
 
+import java.time.LocalDateTime;
+
 public interface HrMallItemMapper extends BaseMapper<HrMallItem> {
 
     int deductStock(@Param("itemId") Long itemId,
@@ -21,4 +23,10 @@ public interface HrMallItemMapper extends BaseMapper<HrMallItem> {
                                      @Param("itemName") String itemName,
                                      @Param("category") String category,
                                      @Param("status") String status);
+
+    int updateShelfStatus(@Param("tenantId") Long tenantId,
+                          @Param("id") Long id,
+                          @Param("status") String status,
+                          @Param("updateBy") String updateBy,
+                          @Param("updateTime") LocalDateTime updateTime);
 }

@@ -14,6 +14,22 @@
         WHERE tenant_id = #{tenantId} AND id = #{id}
     </select>
 
+    <select id="selectByIds" resultType="com.cloudflow.hr.domain.entity.HrPosition">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_position
+        WHERE tenant_id = #{tenantId}
+          AND id IN
+          <foreach collection="ids" item="posId" open="(" separator="," close=")">#{posId}</foreach>
+    </select>
+
+    <select id="selectByLevelIds" resultType="com.cloudflow.hr.domain.entity.HrPosition">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_position
+        WHERE tenant_id = #{tenantId}
+          AND level_id IN
+          <foreach collection="levelIds" item="lvlId" open="(" separator="," close=")">#{lvlId}</foreach>
+    </select>
+
     <select id="selectFiltered" resultType="com.cloudflow.hr.domain.entity.HrPosition">
         SELECT <include refid="Base_Column_List"/>
         FROM hr_position

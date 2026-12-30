@@ -1,6 +1,5 @@
 package com.cloudflow.hr.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.event.core.BusinessEventEnvelope;
@@ -405,10 +404,7 @@ public class HrEmployeeOnboardingService {
 
     private void assertEmployeeNoAvailable(String employeeNo, Long currentApplicationId) {
         Long tenantId = currentTenantId();
-        long employeeCount = employeeMapper.selectCount(new LambdaQueryWrapper<HrEmployee>()
-                .eq(HrEmployee::getTenantId, tenantId)
-                .eq(HrEmployee::getEmployeeNo, employeeNo)
-                .eq(HrEmployee::getDeleted, 0));
+        long employeeCount = employeeMapper.countActiveByEmployeeNo(tenantId, employeeNo);
         if (employeeCount > 0) {
             throw HrBusinessException.duplicateEmployeeNo(employeeNo);
         }

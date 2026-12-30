@@ -12,4 +12,7 @@ public interface HrFinalSettlementItemMapper extends BaseMapper<HrFinalSettlemen
     List<HrFinalSettlementItem> selectPostedBySource(@Param("tenantId") Long tenantId,
                                                      @Param("sourceBizType") String sourceBizType,
                                                      @Param("sourceBizId") String sourceBizId);
+
+    List<HrFinalSettlementItem> selectBySettlementIdOrderItemIdAsc(@Param("tenantId") Long tenantId,
+                                                                   @Param("settlementId") Long settlementId);
 }

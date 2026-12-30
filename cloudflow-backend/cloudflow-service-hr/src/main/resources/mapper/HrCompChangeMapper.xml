@@ -95,4 +95,13 @@
           )
     </select>
 
+    <select id="selectBySourceBiz" resultMap="BaseResultMap">
+        SELECT <include refid="Alias_Column_List"/>
+        FROM hr_comp_change c
+        WHERE c.tenant_id = #{tenantId}
+          AND c.source_biz_type = #{sourceBizType}
+          AND c.source_biz_id = #{sourceBizId}
+          AND c.deleted = 0
+    </select>
+
 </mapper>

@@ -24,4 +24,13 @@ public interface HrTalentSuccessionPlanMapper extends BaseMapper<HrTalentSuccess
                         @Param("id") Long id,
                         @Param("publishTime") LocalDateTime publishTime,
                         @Param("updateTime") LocalDateTime updateTime);
+
+    int markInProgressFromDraft(@Param("tenantId") Long tenantId,
+                                @Param("id") Long id,
+                                @Param("updateTime") LocalDateTime updateTime);
+
+    int bindProcessInstanceIdIfEmpty(@Param("tenantId") Long tenantId,
+                                     @Param("id") Long id,
+                                     @Param("processInstanceId") String processInstanceId,
+                                     @Param("updateTime") LocalDateTime updateTime);
 }

@@ -1,6 +1,5 @@
 package com.cloudflow.hr.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.hr.domain.dto.HrExamPaperPayload;
 import com.cloudflow.hr.domain.dto.training.HrExamAnswerDTO;
@@ -147,16 +146,10 @@ public class HrExamServiceImpl implements IHrExamService {
                 ? result.totalScore().compareTo(paper.getPassScore()) >= 0
                 : null;
 
-        UpdateWrapper<HrExamAttempt> wrapper = new UpdateWrapper<>();
-        wrapper.eq("id", attemptId)
-                .eq("tenant_id", guardService.currentTenantId())
-                .set("submit_time", LocalDateTime.now())
-                .set("score", result.totalScore())
-                .set("pass_flag", passFlag)
-                .set("status", finalStatus)
-                .set("update_time", LocalDateTime.now());
+        LocalDateTime now = LocalDateTime.now();
         attempt.setAnswers(result.gradedAnswers());
-        attemptMapper.update(attempt, wrapper);
+        attemptMapper.submitAttempt(guardService.currentTenantId(), attemptId, attempt,
+                now, result.totalScore(), passFlag, finalStatus, now);
         applicationEvents.publishEvent(new HrSkillEvidenceChangedEvent(guardService.currentTenantId(), "EXAM", attemptId));
 
         return new HrExamAttemptSubmitVO(attemptId, finalStatus, result.totalScore(), passFlag, result.hasSubjective());
@@ -169,14 +162,7 @@ public class HrExamServiceImpl implements IHrExamService {
         if ("GRADED".equalsIgnoreCase(attempt.getStatus())) {
             return;
         }
-        UpdateWrapper<HrExamAttempt> wrapper = new UpdateWrapper<>();
-        wrapper.eq("id", attemptId)
-                .eq("tenant_id", guardService.currentTenantId())
-                .set("score", score)
-                .set("pass_flag", passFlag)
-                .set("status", "GRADED")
-                .set("update_time", LocalDateTime.now());
-        attemptMapper.update(null, wrapper);
+        attemptMapper.gradeAttempt(guardService.currentTenantId(), attemptId, score, passFlag, LocalDateTime.now());
         applicationEvents.publishEvent(new HrSkillEvidenceChangedEvent(guardService.currentTenantId(), "EXAM", attemptId));
         log.info("考试批改完成，attemptId: {}, score: {}, passFlag: {}", attemptId, score, passFlag);
     }

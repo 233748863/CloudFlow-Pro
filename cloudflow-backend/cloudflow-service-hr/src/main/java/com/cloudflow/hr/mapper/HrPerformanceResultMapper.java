@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.cloudflow.hr.domain.entity.HrPerformanceResult;
 import org.apache.ibatis.annotations.Param;
 
+import java.util.Collection;
 import java.util.List;
 
 public interface HrPerformanceResultMapper extends BaseMapper<HrPerformanceResult> {
@@ -16,4 +17,13 @@ public interface HrPerformanceResultMapper extends BaseMapper<HrPerformanceResul
     HrPerformanceResult selectLatestByObjectiveAndEmployee(@Param("tenantId") Long tenantId,
                                                            @Param("objectiveId") Long objectiveId,
                                                            @Param("employeeId") Long employeeId);
+
+    long countByObjectiveId(@Param("tenantId") Long tenantId,
+                            @Param("objectiveId") Long objectiveId);
+
+    int deleteByAssignmentIds(@Param("tenantId") Long tenantId,
+                              @Param("assignmentIds") Collection<Long> assignmentIds);
+
+    List<HrPerformanceResult> selectByObjectiveId(@Param("tenantId") Long tenantId,
+                                                  @Param("objectiveId") Long objectiveId);
 }

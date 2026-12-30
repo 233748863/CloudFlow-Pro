@@ -1,6 +1,5 @@
 package com.cloudflow.hr.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.hr.domain.dto.HrCompensationSimulateRequest;
 import com.cloudflow.hr.domain.entity.HrCompComponent;
 import com.cloudflow.hr.domain.entity.HrCompGrade;
@@ -157,10 +156,7 @@ public class HrCompensationSimulationServiceImpl implements IHrCompensationSimul
         Map<String, BigDecimal> values = baselineValues(baseline, components);
         BigDecimal gradeMid = null;
         if (request.getGradeId() != null) {
-            HrCompGrade grade = compGradeMapper.selectOne(
-                    new LambdaQueryWrapper<HrCompGrade>()
-                            .eq(HrCompGrade::getId, request.getGradeId())
-                            .eq(HrCompGrade::getTenantId, tenantId()).eq(HrCompGrade::getStatus, 1));
+            HrCompGrade grade = compGradeMapper.selectActiveById(tenantId(), request.getGradeId());
             if (grade == null || !"CNY".equals(grade.getCurrency())) throw invalid("请选择本租户已启用的人民币薪级");
             gradeMid = money(grade.getMidSalary(), "薪级中位工资");
         }

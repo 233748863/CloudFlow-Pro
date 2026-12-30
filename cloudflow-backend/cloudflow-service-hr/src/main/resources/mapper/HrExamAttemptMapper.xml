@@ -42,4 +42,42 @@
         ORDER BY id DESC
     </select>
 
+    <select id="selectByIds" resultMap="AttemptResultMap">
+        SELECT id, tenant_id, paper_id, employee_id, session_id,
+               start_time, submit_time, score, pass_flag, answers, status,
+               create_time, version, update_time
+        FROM hr_exam_attempt
+        WHERE tenant_id = #{tenantId}
+          AND id IN
+          <foreach collection="ids" item="attId" open="(" separator="," close=")">#{attId}</foreach>
+    </select>
+
+    <update id="submitAttempt">
+        UPDATE hr_exam_attempt
+        SET answers = #{attempt.answers,typeHandler=com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler},
+            submit_time = #{submitTime},
+            score = #{score},
+            pass_flag = #{passFlag},
+            status = #{status},
+            update_time = #{updateTime}
+        <if test="attempt.version != null">
+            , version = version + 1
+        </if>
+        WHERE id = #{id}
+          AND tenant_id = #{tenantId}
+        <if test="attempt.version != null">
+          AND version = #{attempt.version}
+        </if>
+    </update>
+
+    <update id="gradeAttempt">
+        UPDATE hr_exam_attempt
+        SET score = #{score},
+            pass_flag = #{passFlag},
+            status = 'GRADED',
+            update_time = #{updateTime}
+        WHERE id = #{id}
+          AND tenant_id = #{tenantId}
+    </update>
+
 </mapper>

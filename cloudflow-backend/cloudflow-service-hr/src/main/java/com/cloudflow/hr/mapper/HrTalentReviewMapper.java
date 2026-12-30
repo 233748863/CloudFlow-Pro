@@ -23,4 +23,19 @@ public interface HrTalentReviewMapper extends BaseMapper<HrTalentReview> {
                         @Param("id") Long id,
                         @Param("publishTime") LocalDateTime publishTime,
                         @Param("updateTime") LocalDateTime updateTime);
+
+    int updatePerformanceSnapshot(@Param("tenantId") Long tenantId,
+                                  @Param("id") Long id,
+                                  @Param("sourceObjectiveId") Long sourceObjectiveId,
+                                  @Param("updateTime") LocalDateTime updateTime);
+
+    int updateStatus(@Param("tenantId") Long tenantId,
+                     @Param("id") Long id,
+                     @Param("status") String status,
+                     @Param("updateTime") LocalDateTime updateTime);
+
+    int bindProcessInstanceIdIfEmpty(@Param("tenantId") Long tenantId,
+                                     @Param("id") Long id,
+                                     @Param("processInstanceId") String processInstanceId,
+                                     @Param("updateTime") LocalDateTime updateTime);
 }

@@ -12,4 +12,7 @@ public interface HrLifecycleTaskMapper extends BaseMapper<HrLifecycleTask> {
 
     List<HrLifecycleTask> selectByApplicationId(@Param("tenantId") Long tenantId,
                                                 @Param("applicationId") Long applicationId);
+
+    List<HrLifecycleTask> selectByOwnerAndStatus(@Param("ownerId") Long ownerId,
+                                                 @Param("status") String status);
 }

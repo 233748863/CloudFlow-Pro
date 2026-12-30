@@ -71,4 +71,25 @@
         LIMIT 1
     </select>
 
+    <select id="selectQuotaList" resultType="com.cloudflow.hr.domain.entity.HrLeaveQuota">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_leave_quota
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="employeeId != null">
+          AND employee_id = #{employeeId}
+        </if>
+        <if test="leaveTypeId != null">
+          AND leave_type_id = #{leaveTypeId}
+        </if>
+        ORDER BY id DESC
+    </select>
+
+    <select id="selectAllActiveByTenant" resultType="com.cloudflow.hr.domain.entity.HrLeaveQuota">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_leave_quota
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+    </select>
+
 </mapper>

@@ -1,7 +1,5 @@
 package com.cloudflow.hr.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
@@ -133,8 +131,7 @@ public class HrSkillService {
         HrHSupport.version(input.version(), position.getVersion());
         for (HrSkillRequests.Requirement requirement : input.requirements()) skill(requirement.skillId(), true);
         HrSkillViews.Position before = positionView(position);
-        requirements.delete(new LambdaQueryWrapper<HrPositionSkill>().eq(HrPositionSkill::getTenantId, tenantId())
-                .eq(HrPositionSkill::getPositionId, positionId));
+        requirements.deleteByPositionId(tenantId(), positionId);
         for (HrSkillRequests.Requirement inputRow : input.requirements()) {
             HrPositionSkill requirement = new HrPositionSkill();
             requirement.setTenantId(tenantId());
@@ -363,18 +360,8 @@ public class HrSkillService {
     }
 
     private void updateAssessment(HrEmployeeSkill assessment) {
-        int updated = assessments.update(null, new LambdaUpdateWrapper<HrEmployeeSkill>()
-                .eq(HrEmployeeSkill::getTenantId, tenantId()).eq(HrEmployeeSkill::getEmployeeSkillId, assessment.getEmployeeSkillId())
-                .eq(HrEmployeeSkill::getVersion, assessment.getVersion())
-                .set(HrEmployeeSkill::getCurrentFlag, assessment.getCurrentFlag())
-                .set(HrEmployeeSkill::getAssessmentStatus, assessment.getAssessmentStatus())
-                .set(HrEmployeeSkill::getCurrentLevel, assessment.getCurrentLevel())
-                .set(HrEmployeeSkill::getAssessedBy, assessment.getAssessedBy())
-                .set(HrEmployeeSkill::getAssessTime, assessment.getAssessTime())
-                .set(HrEmployeeSkill::getExpireDate, assessment.getExpireDate())
-                .set(HrEmployeeSkill::getRemark, assessment.getRemark())
-                .set(HrEmployeeSkill::getVersion, assessment.getVersion() + 1)
-                .set(HrEmployeeSkill::getUpdateBy, HrRuleSupport.userName()).set(HrEmployeeSkill::getUpdateTime, HrHSupport.now()));
+        int updated = assessments.updateAssessmentOptimistic(
+                tenantId(), assessment, assessment.getVersion(), HrRuleSupport.userName(), HrHSupport.now());
         if (updated != 1) throw conflict("VERSION_CONFLICT", "技能证据已变化，请重新读取");
         assessment.setVersion(assessment.getVersion() + 1);
     }
@@ -503,16 +490,15 @@ public class HrSkillService {
         if (employees.isEmpty()) return List.of();
         List<Long> employeeIds = employees.stream().map(HrEmployee::getId).toList();
         List<Long> positionIds = employees.stream().map(HrEmployee::getPositionId).filter(Objects::nonNull).distinct().toList();
-        Map<Long, HrPosition> positionRows = positionIds.isEmpty() ? Map.of() : indexed(positions.selectList(
-                new LambdaQueryWrapper<HrPosition>().eq(HrPosition::getTenantId, tenantId()).in(HrPosition::getId, positionIds)), HrPosition::getId);
+        Map<Long, HrPosition> positionRows = positionIds.isEmpty() ? Map.of()
+                : indexed(positions.selectByIds(tenantId(), positionIds), HrPosition::getId);
         List<HrPositionSkill> required = positionRows.isEmpty() ? List.of()
                 : requirements.selectByPositionIds(tenantId(), positionRows.keySet());
         Map<Long, List<HrPositionSkill>> requiredByPosition = new LinkedHashMap<>();
         for (HrPositionSkill requirement : required) requiredByPosition.computeIfAbsent(requirement.getPositionId(), key -> new ArrayList<>()).add(requirement);
         List<Long> skillIds = required.stream().map(HrPositionSkill::getSkillId).distinct().toList();
-        Map<Long, HrSkill> definitions = skillIds.isEmpty() ? Map.of() : indexed(skills.selectList(
-                new LambdaQueryWrapper<HrSkill>().eq(HrSkill::getTenantId, tenantId()).eq(HrSkill::getDeleted, 0)
-                        .in(HrSkill::getSkillId, skillIds)), HrSkill::getSkillId);
+        Map<Long, HrSkill> definitions = skillIds.isEmpty() ? Map.of()
+                : indexed(skills.selectActiveByIds(tenantId(), skillIds), HrSkill::getSkillId);
         List<HrEmployeeSkill> currentRows = skillIds.isEmpty() ? List.of()
                 : assessments.selectCurrentByEmployeesAndSkills(tenantId(), employeeIds, skillIds);
         Map<EmployeeSkill, Integer> levels = effectiveLevels(currentRows);
@@ -583,16 +569,14 @@ public class HrSkillService {
             }
         }
         Set<Long> trainingIds = evidenceIds.getOrDefault("TRAINING", Set.of());
-        Map<Long, HrTrainingEnrollment> training = trainingIds.isEmpty() ? Map.of() : indexed(enrollments.selectList(
-                new LambdaQueryWrapper<HrTrainingEnrollment>().eq(HrTrainingEnrollment::getTenantId, tenantId())
-                        .in(HrTrainingEnrollment::getId, trainingIds)), HrTrainingEnrollment::getId);
+        Map<Long, HrTrainingEnrollment> training = trainingIds.isEmpty() ? Map.of()
+                : indexed(enrollments.selectActiveByIds(tenantId(), trainingIds), HrTrainingEnrollment::getId);
         Set<Long> examIds = evidenceIds.getOrDefault("EXAM", Set.of());
-        Map<Long, HrExamAttempt> exams = examIds.isEmpty() ? Map.of() : indexed(attempts.selectList(
-                new LambdaQueryWrapper<HrExamAttempt>().eq(HrExamAttempt::getTenantId, tenantId()).in(HrExamAttempt::getId, examIds)), HrExamAttempt::getId);
+        Map<Long, HrExamAttempt> exams = examIds.isEmpty() ? Map.of()
+                : indexed(attempts.selectByIds(tenantId(), examIds), HrExamAttempt::getId);
         Set<Long> certificateIds = evidenceIds.getOrDefault("CERTIFICATE", Set.of());
-        Map<Long, HrTrainingCertificate> certificateRows = certificateIds.isEmpty() ? Map.of() : indexed(certificates.selectList(
-                new LambdaQueryWrapper<HrTrainingCertificate>().eq(HrTrainingCertificate::getTenantId, tenantId())
-                        .in(HrTrainingCertificate::getId, certificateIds)), HrTrainingCertificate::getId);
+        Map<Long, HrTrainingCertificate> certificateRows = certificateIds.isEmpty() ? Map.of()
+                : indexed(certificates.selectActiveByIds(tenantId(), certificateIds), HrTrainingCertificate::getId);
         Map<EmployeeSkill, Integer> levels = new LinkedHashMap<>();
         LocalDate date = today();
         for (HrEmployeeSkill row : rows) {
@@ -669,8 +653,7 @@ public class HrSkillService {
     }
 
     private HrEmployeeSkill byKey(Long employeeId, String key) {
-        return assessments.selectOne(new LambdaQueryWrapper<HrEmployeeSkill>().eq(HrEmployeeSkill::getTenantId, tenantId())
-                .eq(HrEmployeeSkill::getEmployeeId, employeeId).eq(HrEmployeeSkill::getEvidenceKey, key));
+        return assessments.selectByEmployeeAndEvidenceKey(tenantId(), employeeId, key);
     }
 
     private HrEmployeeSkill current(Long employeeId, Long skillId) {

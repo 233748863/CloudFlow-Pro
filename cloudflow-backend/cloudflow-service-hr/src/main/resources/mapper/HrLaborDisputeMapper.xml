@@ -130,4 +130,35 @@
         LIMIT 1
     </select>
 
+    <update id="updateStatus">
+        UPDATE hr_labor_dispute
+        SET status = #{status},
+            update_time = #{updateTime}
+        WHERE id = #{id}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+    </update>
+
+    <update id="closeDispute">
+        UPDATE hr_labor_dispute
+        SET status = 'CLOSED',
+            closed_at = #{closedAt},
+            close_reason = #{closeReason},
+            update_time = #{updateTime},
+            update_by = #{updateBy}
+        WHERE id = #{id}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+    </update>
+
+    <update id="bindProcessInstanceIdIfEmpty">
+        UPDATE hr_labor_dispute
+        SET process_instance_id = #{processInstanceId},
+            update_time = #{updateTime}
+        WHERE id = #{id}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+          AND (process_instance_id IS NULL OR process_instance_id = '')
+    </update>
+
 </mapper>

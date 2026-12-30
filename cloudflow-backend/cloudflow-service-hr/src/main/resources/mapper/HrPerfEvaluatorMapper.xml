@@ -122,8 +122,15 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
           AND e.status       = 'SUBMITTED'
     </select>
 
+    <sql id="Base_Column_List">
+        id, tenant_id, objective_id, assignment_id, result_id, evaluatee_id,
+        evaluatee_name, evaluator_id, evaluator_name, evaluator_source, weight, status,
+        invite_time, remind_count, create_by, update_by, deleted, version,
+        create_time, update_time
+    </sql>
+
     <select id="selectOwnedInvitation" resultType="com.cloudflow.hr.domain.entity.HrPerfEvaluator">
-        SELECT *
+        SELECT <include refid="Base_Column_List"/>
         FROM hr_perf_evaluator
         WHERE id = #{id}
           AND tenant_id = #{tenantId}
@@ -133,7 +140,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     </select>
 
     <select id="selectByUniqueEvaluator" resultType="com.cloudflow.hr.domain.entity.HrPerfEvaluator">
-        SELECT *
+        SELECT <include refid="Base_Column_List"/>
         FROM hr_perf_evaluator
         WHERE tenant_id = #{tenantId}
           AND objective_id = #{objectiveId}
@@ -143,5 +150,31 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
           AND deleted = 0
         LIMIT 1
     </select>
+
+    <select id="selectScopedById" resultType="com.cloudflow.hr.domain.entity.HrPerfEvaluator">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_perf_evaluator
+        WHERE tenant_id = #{tenantId}
+          AND id = #{id}
+          AND deleted = 0
+    </select>
+
+    <update id="cancelById">
+        UPDATE hr_perf_evaluator
+        SET status = 'CANCELLED',
+            update_by = #{updateBy}
+        WHERE id = #{id}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+    </update>
+
+    <update id="updateResultIdByObjectiveAndEvaluatee">
+        UPDATE hr_perf_evaluator
+        SET result_id = #{resultId}
+        WHERE tenant_id = #{tenantId}
+          AND objective_id = #{objectiveId}
+          AND evaluatee_id = #{evaluateeId}
+          AND deleted = 0
+    </update>
 
 </mapper>

@@ -55,4 +55,37 @@
           AND (effective_to IS NULL OR effective_to &gt;= #{requestTo})
     </select>
 
+    <update id="markAllocated">
+        UPDATE hr_leave_policy_assignment
+        SET allocated_flag = 1
+        WHERE assignment_id = #{assignmentId}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+    </update>
+
+    <select id="selectAssignmentList" resultType="com.cloudflow.hr.domain.entity.HrLeavePolicyAssignment">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_leave_policy_assignment
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="employeeId != null">
+          AND employee_id = #{employeeId}
+        </if>
+        <if test="policyId != null">
+          AND policy_id = #{policyId}
+        </if>
+        <if test="leavePeriodId != null">
+          AND leave_period_id = #{leavePeriodId}
+        </if>
+        ORDER BY assignment_id DESC
+    </select>
+
+    <select id="countByPolicy" resultType="long">
+        SELECT COUNT(*)
+        FROM hr_leave_policy_assignment
+        WHERE tenant_id = #{tenantId}
+          AND policy_id = #{policyId}
+          AND deleted = 0
+    </select>
+
 </mapper>

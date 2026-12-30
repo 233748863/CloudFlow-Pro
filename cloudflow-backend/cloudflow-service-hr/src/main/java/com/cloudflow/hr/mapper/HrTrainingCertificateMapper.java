@@ -7,6 +7,8 @@ import com.cloudflow.hr.domain.entity.HrTrainingCertificate;
 import com.cloudflow.hr.domain.vo.training.HrTrainingCertificateVO;
 import org.apache.ibatis.annotations.Param;
 
+import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 
 public interface HrTrainingCertificateMapper extends BaseMapper<HrTrainingCertificate> {
@@ -29,4 +31,19 @@ public interface HrTrainingCertificateMapper extends BaseMapper<HrTrainingCertif
 
     List<HrTrainingCertificate> selectByEmployee(@Param("tenantId") Long tenantId,
                                                  @Param("employeeId") Long employeeId);
+
+    List<HrTrainingCertificate> selectActiveByIds(@Param("tenantId") Long tenantId,
+                                                  @Param("ids") Collection<Long> ids);
+
+    int updatePdfFileId(@Param("tenantId") Long tenantId,
+                        @Param("id") Long id,
+                        @Param("pdfFileId") Long pdfFileId,
+                        @Param("updateBy") String updateBy,
+                        @Param("updateTime") LocalDateTime updateTime);
+
+    int revokeCertificate(@Param("tenantId") Long tenantId,
+                          @Param("id") Long id,
+                          @Param("revokedReason") String revokedReason,
+                          @Param("updateBy") String updateBy,
+                          @Param("updateTime") LocalDateTime updateTime);
 }

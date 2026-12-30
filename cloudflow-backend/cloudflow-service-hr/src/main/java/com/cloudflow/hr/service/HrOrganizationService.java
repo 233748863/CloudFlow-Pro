@@ -1,6 +1,5 @@
 package com.cloudflow.hr.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.hr.domain.dto.HrHeadcountPayload;
 import com.cloudflow.hr.domain.dto.HrJobLevelPayload;
@@ -379,9 +378,7 @@ public class HrOrganizationService {
     }
 
     private HrPositionFamily requireFamily(Long id) {
-        HrPositionFamily entity = familyMapper.selectOne(new LambdaQueryWrapper<HrPositionFamily>()
-                .eq(HrPositionFamily::getTenantId, guardService.currentTenantId())
-                .eq(HrPositionFamily::getId, id));
+        HrPositionFamily entity = familyMapper.selectScopedById(guardService.currentTenantId(), id);
         if (entity == null) {
             throw new HrBusinessException("FAMILY_NOT_FOUND", "职族不存在：" + id);
         }
@@ -389,9 +386,7 @@ public class HrOrganizationService {
     }
 
     private HrJobLevel requireLevel(Long id) {
-        HrJobLevel entity = levelMapper.selectOne(new LambdaQueryWrapper<HrJobLevel>()
-                .eq(HrJobLevel::getTenantId, guardService.currentTenantId())
-                .eq(HrJobLevel::getId, id));
+        HrJobLevel entity = levelMapper.selectScopedById(guardService.currentTenantId(), id);
         if (entity == null) {
             throw new HrBusinessException("LEVEL_NOT_FOUND", "职级不存在：" + id);
         }
@@ -399,9 +394,7 @@ public class HrOrganizationService {
     }
 
     private HrPosition requirePosition(Long id) {
-        HrPosition entity = positionMapper.selectOne(new LambdaQueryWrapper<HrPosition>()
-                .eq(HrPosition::getTenantId, guardService.currentTenantId())
-                .eq(HrPosition::getId, id));
+        HrPosition entity = positionMapper.selectScopedById(guardService.currentTenantId(), id);
         if (entity == null) {
             throw new HrBusinessException("POSITION_NOT_FOUND", "职位不存在：" + id);
         }
@@ -409,9 +402,7 @@ public class HrOrganizationService {
     }
 
     private HrHeadcount requireHeadcount(Long id) {
-        HrHeadcount entity = headcountMapper.selectOne(new LambdaQueryWrapper<HrHeadcount>()
-                .eq(HrHeadcount::getTenantId, guardService.currentTenantId())
-                .eq(HrHeadcount::getId, id));
+        HrHeadcount entity = headcountMapper.selectScopedById(guardService.currentTenantId(), id);
         if (entity == null) {
             throw new HrBusinessException("HEADCOUNT_NOT_FOUND", "编制记录不存在：" + id);
         }

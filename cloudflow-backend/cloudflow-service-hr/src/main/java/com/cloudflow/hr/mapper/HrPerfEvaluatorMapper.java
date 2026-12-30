@@ -48,4 +48,16 @@ public interface HrPerfEvaluatorMapper extends BaseMapper<HrPerfEvaluator> {
                                             @Param("evaluateeId") Long evaluateeId,
                                             @Param("evaluatorId") Long evaluatorId,
                                             @Param("evaluatorSource") String evaluatorSource);
+
+    HrPerfEvaluator selectScopedById(@Param("tenantId") Long tenantId,
+                                     @Param("id") Long id);
+
+    int cancelById(@Param("tenantId") Long tenantId,
+                   @Param("id") Long id,
+                   @Param("updateBy") String updateBy);
+
+    int updateResultIdByObjectiveAndEvaluatee(@Param("tenantId") Long tenantId,
+                                              @Param("objectiveId") Long objectiveId,
+                                              @Param("evaluateeId") Long evaluateeId,
+                                              @Param("resultId") Long resultId);
 }

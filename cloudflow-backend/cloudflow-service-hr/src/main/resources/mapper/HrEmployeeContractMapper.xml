@@ -30,6 +30,14 @@
         create_by, update_by, deleted, version, create_time, update_time
     </sql>
 
+    <select id="selectScopedById" resultMap="EmployeeContractMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_employee_contract
+        WHERE tenant_id = #{tenantId}
+          AND id = #{id}
+          AND deleted = 0
+    </select>
+
     <select id="selectByEmployee" resultMap="EmployeeContractMap">
         SELECT <include refid="Base_Column_List"/>
         FROM hr_employee_contract
@@ -70,6 +78,49 @@
         WHERE tenant_id = #{tenantId}
           AND id = #{id}
           AND deleted = 0
+    </update>
+
+    <select id="selectExpiringForJob" resultMap="EmployeeContractMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_employee_contract
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND end_date &gt;= #{today}
+          AND end_date &lt;= #{threshold}
+          AND status IN ('ACTIVE', 'EFFECTIVE')
+    </select>
+
+    <update id="markExpiring">
+        UPDATE hr_employee_contract
+        SET status = 'EXPIRING',
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE id = #{id}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+          AND status IN ('ACTIVE', 'EFFECTIVE')
+    </update>
+
+    <select id="selectExpiredForJob" resultMap="EmployeeContractMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_employee_contract
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND end_date &lt; #{today}
+          AND status &lt;&gt; 'EXPIRED'
+          AND status &lt;&gt; 'TERMINATED'
+    </select>
+
+    <update id="markExpired">
+        UPDATE hr_employee_contract
+        SET status = 'EXPIRED',
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE id = #{id}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+          AND status &lt;&gt; 'EXPIRED'
+          AND status &lt;&gt; 'TERMINATED'
     </update>
 
 </mapper>

@@ -14,4 +14,13 @@
         WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
     </select>
 
+    <select id="selectByEmployee" resultType="com.cloudflow.hr.domain.entity.HrTrainingArchive">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_training_archive
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
 </mapper>

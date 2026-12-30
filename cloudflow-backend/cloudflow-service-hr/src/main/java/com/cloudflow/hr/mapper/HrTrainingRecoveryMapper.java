@@ -12,6 +12,8 @@ public interface HrTrainingRecoveryMapper extends BaseMapper<HrTrainingRecovery>
                                               @Param("employeeIds") List<Long> employeeIds,
                                               @Param("enrollmentId") Long enrollmentId,
                                               @Param("status") String status);
+    List<HrTrainingRecovery> selectByEmployeeOrderIdAsc(@Param("tenantId") Long tenantId,
+                                                        @Param("employeeId") Long employeeId);
     Long lock(@Param("tenantId") Long tenantId, @Param("identifier") Long identifier);
     Long lockEnrollment(@Param("tenantId") Long tenantId, @Param("identifier") Long identifier);
     Source source(@Param("tenantId") Long tenantId, @Param("identifier") Long identifier);

@@ -143,4 +143,67 @@
         ORDER BY e.id ASC
     </select>
 
+    <select id="countActiveByEmployeeNo" resultType="long">
+        SELECT COUNT(1)
+        FROM hr_employee
+        WHERE tenant_id = #{tenantId}
+          AND employee_no = #{employeeNo}
+          AND deleted = 0
+    </select>
+
+    <select id="countActiveByUserId" resultType="long">
+        SELECT COUNT(1)
+        FROM hr_employee
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND user_id = #{userId}
+    </select>
+
+    <select id="selectAllActiveByUserId" resultType="com.cloudflow.hr.domain.entity.HrEmployee">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_employee e
+        WHERE e.tenant_id = #{tenantId}
+          AND e.deleted = 0
+          AND e.user_id = #{userId}
+    </select>
+
+    <select id="selectActiveByTenantAndId" resultType="com.cloudflow.hr.domain.entity.HrEmployee">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_employee e
+        WHERE e.tenant_id = #{tenantId}
+          AND e.id = #{id}
+          AND e.deleted = 0
+    </select>
+
+    <select id="selectScopeFieldsByIds" resultType="com.cloudflow.hr.domain.entity.HrEmployee">
+        SELECT id, tenant_id, deleted, dept_id, user_id
+        FROM hr_employee
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND id IN
+          <foreach collection="ids" item="empId" open="(" separator="," close=")">#{empId}</foreach>
+    </select>
+
+    <select id="countByUserId" resultType="long">
+        SELECT COUNT(1)
+        FROM hr_employee
+        WHERE user_id = #{userId}
+          AND deleted = 0
+    </select>
+
+    <select id="selectFirstActiveByUserId" resultType="com.cloudflow.hr.domain.entity.HrEmployee">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_employee e
+        WHERE e.user_id = #{userId}
+          AND e.deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectAllActiveIdsByTenant" resultType="java.lang.Long">
+        SELECT id
+        FROM hr_employee
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+    </select>
+
 </mapper>

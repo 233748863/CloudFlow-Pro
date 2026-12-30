@@ -14,4 +14,28 @@
         WHERE tenant_id = #{tenantId} AND batch_employee_id = #{id}
     </select>
 
+    <delete id="deleteByBatchId">
+        DELETE FROM hr_payroll_batch_employee
+        WHERE tenant_id = #{tenantId}
+          AND batch_id = #{batchId}
+    </delete>
+
+    <select id="selectByBatchIds" resultType="com.cloudflow.hr.domain.entity.HrPayrollBatchEmployee">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_payroll_batch_employee
+        WHERE tenant_id = #{tenantId}
+          AND batch_id IN
+          <foreach collection="batchIds" item="batchId" open="(" separator="," close=")">
+              #{batchId}
+          </foreach>
+    </select>
+
+    <select id="selectByBatchIdOrderEmployeeAsc" resultType="com.cloudflow.hr.domain.entity.HrPayrollBatchEmployee">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_payroll_batch_employee
+        WHERE tenant_id = #{tenantId}
+          AND batch_id = #{batchId}
+        ORDER BY employee_id ASC
+    </select>
+
 </mapper>

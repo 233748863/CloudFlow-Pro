@@ -13,4 +13,18 @@
         WHERE tenant_id = #{tenantId} AND kra_id = #{id}
     </select>
 
+    <delete id="deleteByCycle">
+        DELETE FROM hr_appraisal_kra
+        WHERE tenant_id = #{tenantId}
+          AND cycle_id = #{cycleId}
+    </delete>
+
+    <select id="selectByCycleOrderAsc" resultType="com.cloudflow.hr.domain.entity.HrAppraisalKra">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_appraisal_kra
+        WHERE tenant_id = #{tenantId}
+          AND cycle_id = #{cycleId}
+        ORDER BY sort_no ASC, kra_id ASC
+    </select>
+
 </mapper>

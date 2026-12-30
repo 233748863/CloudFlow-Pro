@@ -1,11 +1,24 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.hr.mapper.HrFinalSettlementMapper">
+    <resultMap id="BaseResultMap" type="com.cloudflow.hr.domain.entity.HrFinalSettlement" autoMapping="true">
+        <id column="settlement_id" property="settlementId"/>
+        <result column="calculation_snapshot" property="calculationSnapshot"
+                typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+    </resultMap>
+    <sql id="Base_Column_List">
+        settlement_id, tenant_id, settlement_no, employee_id, lifecycle_application_id, settlement_kind,
+        reversal_of_id, superseded_flag, active_lifecycle_id, join_date, relieving_date, work_years,
+        rule_id, calculation_snapshot, total_payable, total_receivable, asset_recovery_cost, severance_amount,
+        net_amount, status, approval_status, instance_id, payment_request_id, settlement_proof_file_id,
+        confirmed_by, confirmed_time, paid_time, remark, version, create_by,
+        create_time, update_by, update_time
+    </sql>
     <select id="lock" resultType="java.lang.Long" flushCache="true" useCache="false">
         SELECT settlement_id FROM hr_final_settlement
         WHERE tenant_id = #{tenantId} AND settlement_id = #{identifier}
         FOR UPDATE
-</select>
+    </select>
     <update id="updateDraft">
         UPDATE hr_final_settlement SET rule_id = #{record.ruleId}, join_date = #{record.joinDate}, relieving_date = #{record.relievingDate},
             calculation_snapshot = #{record.calculationSnapshot,typeHandler=com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler},
@@ -37,4 +50,39 @@
           AND ((settlement_kind = 'NORMAL' AND reversal_of_id IS NULL) OR (settlement_kind = 'REVERSAL' AND reversal_of_id IS NOT NULL))
           AND confirmed_time IS NULL AND payment_request_id IS NULL AND version = #{expectedVersion}
     </update>
+    <select id="selectIdPage" resultType="com.cloudflow.hr.domain.entity.HrFinalSettlement">
+        SELECT settlement_id
+        FROM hr_final_settlement
+        WHERE tenant_id = #{tenantId}
+          AND employee_id IN
+          <foreach collection="employeeIds" item="empId" open="(" separator="," close=")">#{empId}</foreach>
+        <if test="status != null">
+          AND status = #{status}
+        </if>
+        <if test="keyword != null and keyword != ''">
+          AND settlement_no LIKE CONCAT('%', #{keyword}, '%')
+        </if>
+        ORDER BY settlement_id DESC
+    </select>
+    <select id="selectByIdsAndScope" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_final_settlement
+        WHERE tenant_id = #{tenantId}
+          AND employee_id IN
+          <foreach collection="employeeIds" item="empId" open="(" separator="," close=")">#{empId}</foreach>
+          AND settlement_id IN
+          <foreach collection="settlementIds" item="sId" open="(" separator="," close=")">#{sId}</foreach>
+    </select>
+    <select id="selectByReversalOfId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_final_settlement
+        WHERE tenant_id = #{tenantId}
+          AND reversal_of_id = #{reversalOfId}
+    </select>
+    <select id="selectByTenantAndId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_final_settlement
+        WHERE tenant_id = #{tenantId}
+          AND settlement_id = #{settlementId}
+    </select>
 </mapper>

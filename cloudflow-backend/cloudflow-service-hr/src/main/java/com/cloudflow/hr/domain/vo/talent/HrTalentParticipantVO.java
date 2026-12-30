@@ -24,6 +24,15 @@ public class HrTalentParticipantVO {
     @Schema(description = "参与员工 ID")
     private Long employeeId;
 
+    @Schema(description = "参与员工姓名")
+    private String employeeName;
+
+    @Schema(description = "参与员工工号")
+    private String employeeNo;
+
+    @Schema(description = "所属部门名称")
+    private String deptName;
+
     @Schema(description = "业绩分（0-100）")
     private BigDecimal performanceScore;
 

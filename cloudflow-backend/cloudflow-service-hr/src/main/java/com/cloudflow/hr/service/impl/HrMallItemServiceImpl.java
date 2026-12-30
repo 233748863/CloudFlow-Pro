@@ -1,6 +1,5 @@
 package com.cloudflow.hr.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.audit.annotation.Audit;
@@ -130,12 +129,8 @@ public class HrMallItemServiceImpl implements IHrMallItemService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void onShelf(Long itemId) {
-        UpdateWrapper<HrMallItem> uw = new UpdateWrapper<>();
-        uw.eq("id", itemId).eq("tenant_id", guardService.currentTenantId()).eq("deleted", 0)
-                .set("status", "ON_SHELF")
-                .set("update_time", LocalDateTime.now())
-                .set("update_by", guardService.currentUserName());
-        int rows = itemMapper.update(null, uw);
+        int rows = itemMapper.updateShelfStatus(guardService.currentTenantId(), itemId, "ON_SHELF",
+                guardService.currentUserName(), LocalDateTime.now());
         if (rows == 0) {
             throw new HrBusinessException("MALL_ITEM_NOT_FOUND", "商品不存在：" + itemId);
         }
@@ -144,12 +139,8 @@ public class HrMallItemServiceImpl implements IHrMallItemService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void offShelf(Long itemId) {
-        UpdateWrapper<HrMallItem> uw = new UpdateWrapper<>();
-        uw.eq("id", itemId).eq("tenant_id", guardService.currentTenantId()).eq("deleted", 0)
-                .set("status", "OFF_SHELF")
-                .set("update_time", LocalDateTime.now())
-                .set("update_by", guardService.currentUserName());
-        int rows = itemMapper.update(null, uw);
+        int rows = itemMapper.updateShelfStatus(guardService.currentTenantId(), itemId, "OFF_SHELF",
+                guardService.currentUserName(), LocalDateTime.now());
         if (rows == 0) {
             throw new HrBusinessException("MALL_ITEM_NOT_FOUND", "商品不存在：" + itemId);
         }

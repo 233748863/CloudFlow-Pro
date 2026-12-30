@@ -1,6 +1,5 @@
 package com.cloudflow.hr.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.holiday.api.HolidayCalendarService;
 import com.cloudflow.hr.domain.entity.*;
@@ -82,8 +81,7 @@ public class HrPayrollCalculationService {
     }
 
     public HrTaxSlab taxSlab(Long employeeId, LocalDate date) {
-        List<HrTaxProfile> profiles = profileMapper.selectList(new LambdaQueryWrapper<HrTaxProfile>()
-                .eq(HrTaxProfile::getTenantId, tenantId()).eq(HrTaxProfile::getEmployeeId, employeeId).eq(HrTaxProfile::getStatus, "ACTIVE"));
+        List<HrTaxProfile> profiles = profileMapper.selectTaxProfileList(tenantId(), employeeId, "ACTIVE");
         if (profiles.size() != 1) throw new HrBusinessException("TAX_PROFILE_MISSING", "须配置唯一的生效个税档案");
         HrTaxSlab slab = configuration.slab(profiles.get(0).getTaxSlabId());
         if (!"ACTIVE".equals(slab.getStatus()) || date.isBefore(slab.getEffectiveFrom())
@@ -368,7 +366,7 @@ public class HrPayrollCalculationService {
     private static Map<String, Object> missingSnapshot() { throw new HrBusinessException("TAX_SNAPSHOT_MISSING", "历史工资单缺少累计计税快照，须先由财务核对"); }
     public static BigDecimal decimal(Object value) { return value == null ? BigDecimal.ZERO : new BigDecimal(String.valueOf(value)); }
     private List<HrPayrollTaxCalculator.Bracket> brackets(List<HrTaxSlabDetail> details) { return details.stream().map(detail -> new HrPayrollTaxCalculator.Bracket(detail.getFromAmount(), detail.getToAmount(), detail.getTaxRate(), detail.getQuickDeduction())).toList(); }
-    private Set<Long> correctionSlipIds() { return correctionMapper.selectList(new LambdaQueryWrapper<HrPayrollCorrection>().eq(HrPayrollCorrection::getTenantId, tenantId()).isNotNull(HrPayrollCorrection::getCorrectionSlipId)).stream().map(HrPayrollCorrection::getCorrectionSlipId).collect(Collectors.toSet()); }
+    private Set<Long> correctionSlipIds() { return correctionMapper.selectWithCorrectionSlipId(tenantId()).stream().map(HrPayrollCorrection::getCorrectionSlipId).collect(Collectors.toSet()); }
     public boolean hasCoverage(Long employeeId, LocalDate start, LocalDate end) {
         return employeeSlips(employeeId).stream().anyMatch(slip -> {
             DateRange covered = range(slip);

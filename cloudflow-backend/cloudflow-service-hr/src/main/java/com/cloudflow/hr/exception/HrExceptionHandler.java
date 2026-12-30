@@ -1,6 +1,7 @@
 package com.cloudflow.hr.exception;
 
 import com.cloudflow.common.core.exception.SafeErrorResponse;
+import com.cloudflow.hr.domain.vo.HrErrorResponseVO;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -12,7 +13,6 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.time.LocalDateTime;
-import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -29,13 +29,13 @@ public class HrExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(HrExceptionHandler.class);
 
     @ExceptionHandler(com.cloudflow.hr.service.HrHException.class)
-    public ResponseEntity<Map<String, Object>> handleHException(com.cloudflow.hr.service.HrHException exception, HttpServletRequest request) {
+    public ResponseEntity<HrErrorResponseVO> handleHException(com.cloudflow.hr.service.HrHException exception, HttpServletRequest request) {
         log.warn("HR09业务操作未完成 code={}", exception.getCode());
         return ResponseEntity.status(exception.getStatus()).body(buildBody(exception.getCode(), exception.getMessage(), null, request));
     }
 
     @ExceptionHandler(com.cloudflow.hr.service.HrAppraisalRules.ValidationException.class)
-    public ResponseEntity<Map<String, Object>> handleAppraisalValidation(com.cloudflow.hr.service.HrAppraisalRules.ValidationException exception, HttpServletRequest request) {
+    public ResponseEntity<HrErrorResponseVO> handleAppraisalValidation(com.cloudflow.hr.service.HrAppraisalRules.ValidationException exception, HttpServletRequest request) {
         log.warn("绩效周期校验未通过");
         return ResponseEntity.badRequest().body(buildBody("APPRAISAL_INVALID_PARAMETER", exception.getMessage(), null, request));
     }
@@ -45,7 +45,7 @@ public class HrExceptionHandler {
      * 处理所有业务逻辑错误，如假期额度不足、编制超额、工号重复等
      */
     @ExceptionHandler(HrBusinessException.class)
-    public ResponseEntity<Map<String, Object>> handleHrBusinessException(HrBusinessException e, HttpServletRequest request) {
+    public ResponseEntity<HrErrorResponseVO> handleHrBusinessException(HrBusinessException e, HttpServletRequest request) {
         if (request.getRequestURI().contains("/attendance/overtime-") || request.getRequestURI().contains("/attendance/shift-requests")) {
             log.warn("HR09依赖业务操作未完成 code={}", e.getCode());
             HttpStatus status = "FORBIDDEN".equals(e.getCode()) ? HttpStatus.FORBIDDEN : "HR_RESOURCE_BUSY".equals(e.getCode()) ? HttpStatus.SERVICE_UNAVAILABLE : HttpStatus.CONFLICT;
@@ -62,7 +62,7 @@ public class HrExceptionHandler {
      * 处理所有系统级错误，如服务调用失败、数据同步失败等
      */
     @ExceptionHandler(HrSystemException.class)
-    public ResponseEntity<Map<String, Object>> handleHrSystemException(HrSystemException e, HttpServletRequest request) {
+    public ResponseEntity<HrErrorResponseVO> handleHrSystemException(HrSystemException e, HttpServletRequest request) {
         log.error("HR系统异常 - 请求地址: {}, 错误代码: {}, 错误信息: {}, 附加数据: {}",
                 request.getRequestURI(), e.getCode(), e.getMessage(), e.getData(), e);
         HttpStatus status = "SERVICE_CALL_FAILED".equals(e.getCode())
@@ -85,13 +85,7 @@ public class HrExceptionHandler {
         };
     }
 
-    private Map<String, Object> buildBody(String code, String message, Map<String, Object> data, HttpServletRequest request) {
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("code", code);
-        body.put("message", message);
-        body.put("data", data);
-        body.put("timestamp", LocalDateTime.now());
-        body.put("path", request.getRequestURI());
-        return body;
+    private HrErrorResponseVO buildBody(String code, String message, Map<String, ?> data, HttpServletRequest request) {
+        return new HrErrorResponseVO(code, message, data, LocalDateTime.now(), request.getRequestURI());
     }
 }

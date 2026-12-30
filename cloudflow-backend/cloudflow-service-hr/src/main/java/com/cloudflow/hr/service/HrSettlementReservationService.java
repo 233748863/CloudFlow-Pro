@@ -1,6 +1,5 @@
 package com.cloudflow.hr.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.hr.domain.entity.HrEmployeeAdvance;
 import com.cloudflow.hr.domain.entity.HrFinalSettlement;
 import com.cloudflow.hr.domain.entity.HrFinalSettlementItem;
@@ -187,8 +186,7 @@ public class HrSettlementReservationService {
         return value;
     }
     private List<HrFinalSettlementItem> activeItems(HrFinalSettlement record) {
-        return items.selectList(new LambdaQueryWrapper<HrFinalSettlementItem>().eq(HrFinalSettlementItem::getTenantId, tenantId())
-                .eq(HrFinalSettlementItem::getSettlementId, record.getSettlementId()).orderByAsc(HrFinalSettlementItem::getItemId)).stream()
+        return items.selectBySettlementIdOrderItemIdAsc(tenantId(), record.getSettlementId()).stream()
                 .filter(item -> item.getSourceSnapshot() != null && item.getSourceSnapshot().path("active").asBoolean(false)).toList();
     }
     private HrFinalSettlement find(Long id) {

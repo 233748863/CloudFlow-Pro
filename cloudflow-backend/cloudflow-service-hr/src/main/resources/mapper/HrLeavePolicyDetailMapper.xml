@@ -31,4 +31,36 @@
           AND deleted = 0
     </select>
 
+    <select id="selectDetailList" resultType="com.cloudflow.hr.domain.entity.HrLeavePolicyDetail">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_leave_policy_detail
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="policyId != null">
+          AND policy_id = #{policyId}
+        </if>
+        ORDER BY detail_id ASC
+    </select>
+
+    <select id="selectByPolicyAndType" resultType="com.cloudflow.hr.domain.entity.HrLeavePolicyDetail">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_leave_policy_detail
+        WHERE tenant_id = #{tenantId}
+          AND policy_id = #{policyId}
+          AND leave_type_id = #{leaveTypeId}
+          AND deleted = 0
+    </select>
+
+    <update id="softDeleteExcludedTypes">
+        UPDATE hr_leave_policy_detail
+        SET deleted = 1
+        WHERE tenant_id = #{tenantId}
+          AND policy_id = #{policyId}
+          AND deleted = 0
+          AND leave_type_id NOT IN
+          <foreach collection="keepLeaveTypeIds" item="leaveTypeId" open="(" separator="," close=")">
+              #{leaveTypeId}
+          </foreach>
+    </update>
+
 </mapper>

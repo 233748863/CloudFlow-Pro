@@ -14,4 +14,7 @@ public interface HrPositionSkillMapper extends BaseMapper<HrPositionSkill> {
 
     List<HrPositionSkill> selectByPositionId(@Param("tenantId") Long tenantId,
                                              @Param("positionId") Long positionId);
+
+    int deleteByPositionId(@Param("tenantId") Long tenantId,
+                           @Param("positionId") Long positionId);
 }

@@ -1,7 +1,5 @@
 package com.cloudflow.hr.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.core.domain.PageResult;
@@ -41,9 +39,7 @@ public class HrPointAccountServiceImpl implements IHrPointAccountService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public HrPointAccount findOrCreateAccount(Long employeeId) {
-        QueryWrapper<HrPointAccount> qw = new QueryWrapper<>();
-        qw.eq("tenant_id", guardService.currentTenantId()).eq("employee_id", employeeId).eq("deleted", 0);
-        HrPointAccount account = accountMapper.selectOne(qw);
+        HrPointAccount account = accountMapper.selectByEmployee(guardService.currentTenantId(), employeeId);
         if (account != null) {
             return account;
         }
@@ -69,9 +65,7 @@ public class HrPointAccountServiceImpl implements IHrPointAccountService {
 
     @Override
     public HrPointAccountVO getEmployeeAccount(Long employeeId) {
-        QueryWrapper<HrPointAccount> qw = new QueryWrapper<>();
-        qw.eq("tenant_id", guardService.currentTenantId()).eq("employee_id", employeeId).eq("deleted", 0);
-        HrPointAccount account = accountMapper.selectOne(qw);
+        HrPointAccount account = accountMapper.selectByEmployee(guardService.currentTenantId(), employeeId);
         if (account == null) {
             account = findOrCreateAccount(employeeId);
         }
@@ -226,13 +220,8 @@ public class HrPointAccountServiceImpl implements IHrPointAccountService {
         if (latest == null) {
             throw new HrBusinessException("ACCOUNT_NOT_FOUND", "积分账户不存在：" + accountId);
         }
-        UpdateWrapper<HrPointTransaction> uw = new UpdateWrapper<>();
-        uw.eq("id", transactionId)
-                .eq("tenant_id", guardService.currentTenantId())
-                .set("balance_after", latest.getAvailablePoints())
-                .set("update_by", guardService.currentUserName())
-                .set("update_time", LocalDateTime.now());
-        transactionMapper.update(null, uw);
+        transactionMapper.updateBalanceAfter(guardService.currentTenantId(), transactionId,
+                latest.getAvailablePoints(), guardService.currentUserName(), LocalDateTime.now());
     }
 
     private Long findExistingTransactionId(String sourceType, Long sourceId, String direction) {
@@ -244,11 +233,7 @@ public class HrPointAccountServiceImpl implements IHrPointAccountService {
     }
 
     private HrPointAccount selectCurrentTenantAccount(Long accountId) {
-        QueryWrapper<HrPointAccount> qw = new QueryWrapper<>();
-        qw.eq("id", accountId)
-                .eq("tenant_id", guardService.currentTenantId())
-                .eq("deleted", 0);
-        return accountMapper.selectOne(qw);
+        return accountMapper.selectScopedById(guardService.currentTenantId(), accountId);
     }
 
     private record TransactionClaim(Long transactionId, boolean existing) {

@@ -1,8 +1,5 @@
 package com.cloudflow.hr.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.holiday.api.HolidayCalendarService;
@@ -106,56 +103,40 @@ public class HrLeaveBusinessService {
         return loadRequest(requestId).getEmployeeId();
     }
 
+    public Long findActiveTimeRequestEmployeeId(Long requestId) {
+        HrTimeRequest timeRequest = timeRequestMapper.selectById(requestId);
+        if (timeRequest == null
+                || !Objects.equals(UserContext.getTenantId(), timeRequest.getTenantId())
+                || !Integer.valueOf(0).equals(timeRequest.getDeleted())) {
+            return null;
+        }
+        return timeRequest.getEmployeeId();
+    }
+
     public List<com.cloudflow.hr.domain.vo.attendance.HrLeaveTypeVO> listLeaveTypes(
             com.cloudflow.hr.domain.dto.attendance.HrAttendanceCommonQueryDTO query) {
-        LambdaQueryWrapper<HrLeaveType> wrapper = new LambdaQueryWrapper<HrLeaveType>()
-                .eq(HrLeaveType::getTenantId, tenantId())
-                .orderByAsc(HrLeaveType::getId);
-        if (query != null && StringUtils.hasText(query.getKeyword())) {
-            String kw = query.getKeyword().trim();
-            wrapper.and(w -> w.like(HrLeaveType::getLeaveName, kw).or().like(HrLeaveType::getLeaveCode, kw));
-        }
-        return leaveTypeMapper.selectList(wrapper).stream()
+        String kw = query != null && StringUtils.hasText(query.getKeyword()) ? query.getKeyword().trim() : null;
+        return leaveTypeMapper.selectLeaveTypesByKeyword(tenantId(), kw).stream()
                 .map(r -> objectMapper.convertValue(r, com.cloudflow.hr.domain.vo.attendance.HrLeaveTypeVO.class))
                 .toList();
     }
 
     public List<com.cloudflow.hr.domain.vo.attendance.HrLeaveQuotaVO> listLeaveQuotas(
             com.cloudflow.hr.domain.dto.attendance.HrAttendanceCommonQueryDTO query) {
-        LambdaQueryWrapper<HrLeaveQuota> wrapper = new LambdaQueryWrapper<HrLeaveQuota>()
-                .eq(HrLeaveQuota::getTenantId, tenantId())
-                .eq(HrLeaveQuota::getDeleted, 0)
-                .orderByDesc(HrLeaveQuota::getId);
-        if (query != null && query.getEmployeeId() != null) {
-            wrapper.eq(HrLeaveQuota::getEmployeeId, query.getEmployeeId());
-        }
-        if (query != null && query.getLeaveTypeId() != null) {
-            wrapper.eq(HrLeaveQuota::getLeaveTypeId, query.getLeaveTypeId());
-        }
-        return leaveQuotaMapper.selectList(wrapper).stream()
+        Long employeeId = query != null ? query.getEmployeeId() : null;
+        Long leaveTypeId = query != null ? query.getLeaveTypeId() : null;
+        return leaveQuotaMapper.selectQuotaList(tenantId(), employeeId, leaveTypeId).stream()
                 .map(r -> objectMapper.convertValue(r, com.cloudflow.hr.domain.vo.attendance.HrLeaveQuotaVO.class))
                 .toList();
     }
 
     public List<com.cloudflow.hr.domain.vo.attendance.HrTimeRequestVO> listTimeRequests(
             com.cloudflow.hr.domain.dto.attendance.HrAttendanceCommonQueryDTO query) {
-        LambdaQueryWrapper<HrTimeRequest> wrapper = new LambdaQueryWrapper<HrTimeRequest>()
-                .eq(HrTimeRequest::getTenantId, tenantId())
-                .eq(HrTimeRequest::getDeleted, 0)
-                .orderByDesc(HrTimeRequest::getId);
-        if (query != null && query.getEmployeeId() != null) {
-            wrapper.eq(HrTimeRequest::getEmployeeId, query.getEmployeeId());
-        }
-        if (query != null && query.getLeaveTypeId() != null) {
-            wrapper.eq(HrTimeRequest::getLeaveTypeId, query.getLeaveTypeId());
-        }
-        if (query != null && StringUtils.hasText(query.getRequestType())) {
-            wrapper.eq(HrTimeRequest::getRequestType, query.getRequestType().trim());
-        }
-        if (query != null && StringUtils.hasText(query.getStatus())) {
-            wrapper.eq(HrTimeRequest::getStatus, query.getStatus().trim());
-        }
-        return timeRequestMapper.selectList(wrapper).stream()
+        Long employeeId = query != null ? query.getEmployeeId() : null;
+        Long leaveTypeId = query != null ? query.getLeaveTypeId() : null;
+        String requestType = query != null && StringUtils.hasText(query.getRequestType()) ? query.getRequestType().trim() : null;
+        String status = query != null && StringUtils.hasText(query.getStatus()) ? query.getStatus().trim() : null;
+        return timeRequestMapper.selectTimeRequestList(tenantId(), employeeId, leaveTypeId, requestType, status).stream()
                 .map(r -> objectMapper.convertValue(r, com.cloudflow.hr.domain.vo.attendance.HrTimeRequestVO.class))
                 .toList();
     }
@@ -371,12 +352,7 @@ public class HrLeaveBusinessService {
         }
         if ("LEAVE".equalsIgnoreCase(latest.getRequestType())) onApproval(requestId, "REJECTED");
         workflowService.cancel("HR_TIME_REQUEST", requestId);
-        timeRequestMapper.update(null, new LambdaUpdateWrapper<HrTimeRequest>()
-                .eq(HrTimeRequest::getId, requestId)
-                .eq(HrTimeRequest::getTenantId, tenantId())
-                .set(HrTimeRequest::getStatus, "CANCELLED")
-                .set(HrTimeRequest::getUpdateBy, currentUserName())
-                .set(HrTimeRequest::getUpdateTime, LocalDateTime.now()));
+        timeRequestMapper.updateStatusCancelled(tenantId(), requestId, currentUserName(), LocalDateTime.now());
         support.audit("TIME_REQUEST", requestId, "LEAVE_REVOKE", Map.of());
         });
     }
@@ -461,9 +437,7 @@ public class HrLeaveBusinessService {
                     else if (quantity.signum() > 0) allocateLocked(current.getEmployeeId(), type, period.getPeriodId(), quantity,
                             current.getAssignmentId(), "POLICY_ASSIGNMENT", current.getEffectiveFrom(), current.getEffectiveTo(), "政策分配");
                 }
-                policyAssignmentMapper.update(null, new LambdaUpdateWrapper<HrLeavePolicyAssignment>()
-                        .eq(HrLeavePolicyAssignment::getAssignmentId, current.getAssignmentId())
-                        .eq(HrLeavePolicyAssignment::getTenantId, tenantId()).set(HrLeavePolicyAssignment::getAllocatedFlag, 1));
+                policyAssignmentMapper.markAllocated(tenantId(), current.getAssignmentId());
                 support.audit("LEAVE_POLICY", current.getAssignmentId(), "ALLOCATE", Map.of("employeeId", current.getEmployeeId()));
                 return details.size();
             });
@@ -532,10 +506,8 @@ public class HrLeaveBusinessService {
                 List<HrLeaveLedger> entries = leaveLedgerMapper.selectBySourceAndEmployeeType(
                         tenantId(), "HR_EARNED_LEAVE", current.getScheduleId().toString(),
                         current.getEmployeeId(), current.getLeaveTypeId());
-                earnedLeaveScheduleMapper.update(null, new LambdaUpdateWrapper<HrEarnedLeaveSchedule>()
-                        .eq(HrEarnedLeaveSchedule::getScheduleId, current.getScheduleId()).eq(HrEarnedLeaveSchedule::getTenantId, tenantId())
-                        .set(HrEarnedLeaveSchedule::getExecutedFlag, 1).set(HrEarnedLeaveSchedule::getLedgerId, entries.get(0).getLedgerId())
-                        .set(HrEarnedLeaveSchedule::getUpdateTime, LocalDateTime.now()));
+                earnedLeaveScheduleMapper.markExecuted(tenantId(), current.getScheduleId(),
+                        entries.get(0).getLedgerId(), LocalDateTime.now());
                 return 1;
             });
         }
@@ -594,17 +566,13 @@ public class HrLeaveBusinessService {
             support.transaction(() -> {
                 HrLeavePeriod locked = leavePeriodMapper.selectLocked(period.getPeriodId(), tenantId());
                 if (hMapper.pendingLeave(tenantId(), period.getPeriodId()) > 0) throw new HrBusinessException("OVERTIME_SETTLEMENT_PENDING", "假期周期存在未结算加班调休，不能关闭");
-                List<HrLeaveQuota> balances = leaveQuotaMapper.selectList(new LambdaQueryWrapper<HrLeaveQuota>()
-                        .eq(HrLeaveQuota::getTenantId, tenantId()).eq(HrLeaveQuota::getPeriodId, period.getPeriodId())
-                        .eq(HrLeaveQuota::getDeleted, 0));
+                List<HrLeaveQuota> balances = leaveQuotaMapper.selectByPeriodOrderAsc(tenantId(), period.getPeriodId());
                 boolean pending = balances.stream().anyMatch(balance -> scale(balance.getFrozenQuota()).signum() > 0
                         || scale(balance.getAvailableQuota()).signum() > 0);
-                long scheduled = earnedLeaveScheduleMapper.selectCount(new LambdaQueryWrapper<HrEarnedLeaveSchedule>()
-                        .eq(HrEarnedLeaveSchedule::getTenantId, tenantId()).eq(HrEarnedLeaveSchedule::getLeavePeriodId, period.getPeriodId())
-                        .eq(HrEarnedLeaveSchedule::getExecutedFlag, 0));
-                if (locked != null && !pending && scheduled == 0) leavePeriodMapper.update(null, new LambdaUpdateWrapper<HrLeavePeriod>()
-                        .eq(HrLeavePeriod::getTenantId, tenantId()).eq(HrLeavePeriod::getPeriodId, period.getPeriodId())
-                        .set(HrLeavePeriod::getStatus, "CLOSED"));
+                long scheduled = earnedLeaveScheduleMapper.countPendingByPeriod(tenantId(), period.getPeriodId());
+                if (locked != null && !pending && scheduled == 0) {
+                    leavePeriodMapper.updateStatus(tenantId(), period.getPeriodId(), "CLOSED");
+                }
                 return null;
             });
         }
@@ -704,12 +672,10 @@ public class HrLeaveBusinessService {
 
     private java.util.Set<QuotaKey> quotaKeys() {
         java.util.Set<QuotaKey> keys = new java.util.LinkedHashSet<>();
-        for (HrLeaveQuota row : leaveQuotaMapper.selectList(new LambdaQueryWrapper<HrLeaveQuota>()
-                .eq(HrLeaveQuota::getTenantId, tenantId()).eq(HrLeaveQuota::getDeleted, 0))) {
+        for (HrLeaveQuota row : leaveQuotaMapper.selectAllActiveByTenant(tenantId())) {
             keys.add(new QuotaKey(row.getEmployeeId(), row.getLeaveTypeId(), row.getPeriodId()));
         }
-        for (HrLeaveLedger row : leaveLedgerMapper.selectList(new LambdaQueryWrapper<HrLeaveLedger>()
-                .eq(HrLeaveLedger::getTenantId, tenantId()))) {
+        for (HrLeaveLedger row : leaveLedgerMapper.selectAllByTenant(tenantId())) {
             keys.add(new QuotaKey(row.getEmployeeId(), row.getLeaveTypeId(), row.getLeavePeriodId()));
         }
         return keys;
@@ -818,8 +784,7 @@ public class HrLeaveBusinessService {
             throw new HrBusinessException("REVERSAL_NOT_ALLOWED", "请填写冲正原因；冻结、折现及跨周期结转须从原业务处理");
         }
         return support.locked("leave:" + original.getEmployeeId() + ":" + original.getLeaveTypeId(), () -> {
-            if (leaveLedgerMapper.selectCount(new LambdaQueryWrapper<HrLeaveLedger>().eq(HrLeaveLedger::getTenantId, tenantId())
-                    .eq(HrLeaveLedger::getReversalOfId, ledgerId)) > 0) throw new HrBusinessException("ALREADY_REVERSED", "该记录已冲正");
+            if (leaveLedgerMapper.countByReversalOfId(tenantId(), ledgerId) > 0) throw new HrBusinessException("ALREADY_REVERSED", "该记录已冲正");
             HrLeaveType type = getLeaveType(original.getLeaveTypeId());
             if (!"OPEN".equals(getPeriod(original.getLeavePeriodId()).getStatus())) throw new HrBusinessException("PERIOD_CLOSED", "已关闭周期不能冲正");
             BigDecimal quantity = original.getLeaveDays().negate();
@@ -1134,7 +1099,7 @@ public class HrLeaveBusinessService {
     }
 
     private HrLeaveLedger settlementLeaveEvent(String key) {
-        return leaveLedgerMapper.selectOne(new LambdaQueryWrapper<HrLeaveLedger>().eq(HrLeaveLedger::getTenantId, tenantId()).eq(HrLeaveLedger::getSourceEventKey, key));
+        return leaveLedgerMapper.selectBySourceEventKey(tenantId(), key);
     }
 
     /** The enclosing settlement transaction verifies original and reverse money before restoring recorded quantities. */
@@ -1156,8 +1121,7 @@ public class HrLeaveBusinessService {
         if (!Objects.equals(getLeaveType(leaveTypeId).getUnit(), unit)) throw settlementLeaveReversalChanged();
         getPeriod(periodId);
         String key = "HR_SETTLEMENT_REVERSAL:" + reversalId + ":LEAVE:" + original.getLedgerId();
-        List<HrLeaveLedger> previous = leaveLedgerMapper.selectList(new LambdaQueryWrapper<HrLeaveLedger>()
-                .eq(HrLeaveLedger::getTenantId, tenantId()).eq(HrLeaveLedger::getReversalOfId, original.getLedgerId()));
+        List<HrLeaveLedger> previous = leaveLedgerMapper.selectByReversalOfId(tenantId(), original.getLedgerId());
         if (!previous.isEmpty()) {
             if (previous.size() != 1) throw settlementLeaveReversalChanged();
             HrLeaveLedger refund = previous.get(0);

@@ -10,4 +10,11 @@ public interface HrAppraisalResultMapper extends BaseMapper<HrAppraisalResult> {
 
     List<HrAppraisalResult> selectByCycle(@Param("tenantId") Long tenantId,
                                           @Param("cycleId") Long cycleId);
+
+    List<HrAppraisalResult> selectByCycleOrderEmployeeAsc(@Param("tenantId") Long tenantId,
+                                                          @Param("cycleId") Long cycleId);
+
+    long countByCycleAndEmployee(@Param("tenantId") Long tenantId,
+                                 @Param("cycleId") Long cycleId,
+                                 @Param("employeeId") Long employeeId);
 }

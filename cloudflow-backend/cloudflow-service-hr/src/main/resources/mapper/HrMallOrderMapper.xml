@@ -25,4 +25,71 @@
         ORDER BY update_time DESC, id DESC
     </select>
 
+    <select id="selectInFlightPage" resultType="com.cloudflow.hr.domain.entity.HrMallOrder">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_mall_order
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND deleted = 0
+          AND status IN
+          <foreach collection="statuses" item="st" open="(" separator="," close=")">#{st}</foreach>
+        ORDER BY create_time DESC
+    </select>
+
+    <update id="updateStatus">
+        UPDATE hr_mall_order
+        SET status = #{status},
+            update_time = #{updateTime}
+        WHERE id = #{id}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+    </update>
+
+    <update id="markShipped">
+        UPDATE hr_mall_order
+        SET status = 'SHIPPED',
+            express_company = #{expressCompany},
+            express_no = #{expressNo},
+            shipped_at = #{shippedAt},
+            update_time = #{updateTime},
+            update_by = #{updateBy}
+        WHERE id = #{id}
+          AND tenant_id = #{tenantId}
+          AND status = 'APPROVED'
+          AND deleted = 0
+    </update>
+
+    <update id="cancelOrder">
+        UPDATE hr_mall_order
+        SET status = 'CANCELLED',
+            cancel_reason = #{cancelReason},
+            update_time = #{updateTime},
+            update_by = #{updateBy}
+        WHERE id = #{id}
+          AND tenant_id = #{tenantId}
+          AND status NOT IN ('SHIPPED', 'COMPLETED', 'CANCELLED')
+          AND deleted = 0
+    </update>
+
+    <update id="markCompleted">
+        UPDATE hr_mall_order
+        SET status = 'COMPLETED',
+            completed_at = #{completedAt},
+            update_time = #{updateTime},
+            update_by = #{updateBy}
+        WHERE id = #{id}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+    </update>
+
+    <update id="bindProcessInstanceIdIfEmpty">
+        UPDATE hr_mall_order
+        SET process_instance_id = #{processInstanceId},
+            update_time = #{updateTime}
+        WHERE id = #{id}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+          AND (process_instance_id IS NULL OR process_instance_id = '')
+    </update>
+
 </mapper>

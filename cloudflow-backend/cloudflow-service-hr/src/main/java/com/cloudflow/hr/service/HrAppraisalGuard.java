@@ -1,6 +1,5 @@
 package com.cloudflow.hr.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.hr.domain.entity.HrAppraisalCycle;
 import com.cloudflow.hr.domain.entity.HrAppraisalResult;
@@ -51,10 +50,7 @@ public class HrAppraisalGuard {
     }
 
     public List<HrAppraisalResult> participants(Long cycleId) {
-        return results.selectList(new LambdaQueryWrapper<HrAppraisalResult>()
-                .eq(HrAppraisalResult::getTenantId, tenantId())
-                .eq(HrAppraisalResult::getCycleId, cycleId)
-                .orderByAsc(HrAppraisalResult::getEmployeeId));
+        return results.selectByCycleOrderEmployeeAsc(tenantId(), cycleId);
     }
 
     public List<Long> visible(Long cycleId, boolean mine) {
@@ -73,10 +69,7 @@ public class HrAppraisalGuard {
     }
 
     public HrAppraisalCycle cycle(Long cycleId) {
-        HrAppraisalCycle cycle = cycleId == null ? null : cycles.selectOne(new LambdaQueryWrapper<HrAppraisalCycle>()
-                .eq(HrAppraisalCycle::getTenantId, tenantId())
-                .eq(HrAppraisalCycle::getCycleId, cycleId)
-                .eq(HrAppraisalCycle::getDeleted, 0));
+        HrAppraisalCycle cycle = cycleId == null ? null : cycles.selectScopedById(tenantId(), cycleId);
         if (cycle == null) {
             throw new HrHException("APPRAISAL_NOT_FOUND", "绩效周期不存在", 404);
         }
@@ -98,10 +91,7 @@ public class HrAppraisalGuard {
     }
 
     public HrPerformanceObjective objective(Long objectiveId) {
-        return objectiveId == null ? null : objectives.selectOne(new LambdaQueryWrapper<HrPerformanceObjective>()
-                .eq(HrPerformanceObjective::getTenantId, tenantId())
-                .eq(HrPerformanceObjective::getId, objectiveId)
-                .eq(HrPerformanceObjective::getDeleted, 0));
+        return objectiveId == null ? null : objectives.selectScopedById(tenantId(), objectiveId);
     }
 
     public HrAppraisalCycle scoring(Long objectiveId, Long employeeId) {
@@ -118,18 +108,13 @@ public class HrAppraisalGuard {
     }
 
     public void member(Long cycleId, Long employeeId) {
-        if (employeeId == null || results.selectCount(new LambdaQueryWrapper<HrAppraisalResult>()
-                .eq(HrAppraisalResult::getTenantId, tenantId())
-                .eq(HrAppraisalResult::getCycleId, cycleId)
-                .eq(HrAppraisalResult::getEmployeeId, employeeId)) != 1) {
+        if (employeeId == null || results.countByCycleAndEmployee(tenantId(), cycleId, employeeId) != 1) {
             throw invalid("员工不在该周期冻结参评名单中");
         }
     }
 
     public void evaluationTarget(Long objectiveId, Long assignmentId, Long employeeId) {
-        List<HrPerformanceAssignment> nodes = assignments.selectList(new LambdaQueryWrapper<HrPerformanceAssignment>()
-                .eq(HrPerformanceAssignment::getTenantId, tenantId())
-                .eq(HrPerformanceAssignment::getObjectiveId, objectiveId));
+        List<HrPerformanceAssignment> nodes = assignments.selectByObjectiveId(tenantId(), objectiveId);
         Set<Long> parents = nodes.stream()
                 .map(HrPerformanceAssignment::getParentId)
                 .filter(Objects::nonNull)

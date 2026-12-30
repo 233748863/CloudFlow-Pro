@@ -34,6 +34,16 @@
         WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
     </select>
 
+    <select id="selectRuleList" resultMap="PerfDistributionRuleMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_perf_distribution_rule
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="objectiveId != null">
+          AND (objective_id IS NULL OR objective_id = #{objectiveId})
+        </if>
+    </select>
+
     <select id="selectLatestActiveStandalone" resultMap="PerfDistributionRuleMap">
         SELECT <include refid="Base_Column_List"/>
         FROM hr_perf_distribution_rule
@@ -51,6 +61,15 @@
         </choose>
         ORDER BY id DESC
         LIMIT 1
+    </select>
+
+    <select id="selectActiveByCycle" resultMap="PerfDistributionRuleMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_perf_distribution_rule
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND status = 'ACTIVE'
+          AND cycle_id = #{cycleId}
     </select>
 
 </mapper>

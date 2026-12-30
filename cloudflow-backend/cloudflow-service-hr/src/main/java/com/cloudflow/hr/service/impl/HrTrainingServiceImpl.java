@@ -1,6 +1,5 @@
 package com.cloudflow.hr.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.hr.domain.dto.HrTrainingSessionPayload;
 import com.cloudflow.hr.domain.entity.HrTrainingSession;
@@ -90,13 +89,8 @@ public class HrTrainingServiceImpl implements IHrTrainingService {
             throw new HrBusinessException("INVALID_STATUS_ACTION",
                     "不支持的状态切换：" + action + "，当前状态：" + current);
         }
-        UpdateWrapper<HrTrainingSession> wrapper = new UpdateWrapper<>();
-        wrapper.eq("id", sessionId)
-                .eq("tenant_id", guardService.currentTenantId())
-                .set("status", target)
-                .set("update_time", LocalDateTime.now())
-                .set("update_by", guardService.currentUserName());
-        trainingSessionMapper.update(null, wrapper);
+        trainingSessionMapper.updateStatus(guardService.currentTenantId(), sessionId, target,
+                guardService.currentUserName(), LocalDateTime.now());
         log.info("培训班次状态变更，sessionId: {}, {} → {}", sessionId, current, target);
         return target;
     }

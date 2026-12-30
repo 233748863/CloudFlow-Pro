@@ -66,4 +66,12 @@
         LIMIT 1
     </select>
 
+    <select id="selectByEmployee" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_employee_comp
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND deleted = 0
+    </select>
+
 </mapper>

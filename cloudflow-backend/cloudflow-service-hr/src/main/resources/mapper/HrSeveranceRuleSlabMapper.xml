@@ -1,9 +1,25 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.hr.mapper.HrSeveranceRuleSlabMapper">
+    <sql id="Base_Column_List">
+        slab_id, tenant_id, rule_id, sort_no, min_service_years, max_service_years,
+        calculation_mode, compensation_months, create_by, create_time, update_by, update_time
+    </sql>
     <select id="lock" resultType="java.lang.Long" flushCache="true" useCache="false">
         SELECT slab_id FROM hr_severance_rule_slab
         WHERE tenant_id = #{tenantId} AND slab_id = #{identifier}
         FOR UPDATE
+    </select>
+    <delete id="deleteByRuleId">
+        DELETE FROM hr_severance_rule_slab
+        WHERE tenant_id = #{tenantId}
+          AND rule_id = #{ruleId}
+    </delete>
+    <select id="selectByRuleIdOrderSortAsc" resultType="com.cloudflow.hr.domain.entity.HrSeveranceRuleSlab">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_severance_rule_slab
+        WHERE tenant_id = #{tenantId}
+          AND rule_id = #{ruleId}
+        ORDER BY sort_no ASC
     </select>
 </mapper>

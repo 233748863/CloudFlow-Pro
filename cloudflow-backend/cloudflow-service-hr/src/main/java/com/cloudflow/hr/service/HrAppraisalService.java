@@ -1,6 +1,5 @@
 package com.cloudflow.hr.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
@@ -197,7 +196,7 @@ public class HrAppraisalService {
             weights.add(new HrAppraisalRules.Kra((long) index + 1, row.weight()));
         }
         HrAppraisalRules.kras(weights, !"GOAL_BASED".equals(cycle.getEvaluationMethod()));
-        kras.delete(new LambdaQueryWrapper<HrAppraisalKra>().eq(HrAppraisalKra::getTenantId, tenantId()).eq(HrAppraisalKra::getCycleId, cycleId));
+        kras.deleteByCycle(tenantId(), cycleId);
         for (int index = 0; index < input.getKras().size(); index++) {
             HrAppraisalRequests.Kra row = input.getKras().get(index);
             HrAppraisalKra kra = new HrAppraisalKra();
@@ -225,7 +224,7 @@ public class HrAppraisalService {
         HrAppraisalCycle cycle = guard.lock(cycleId, "DRAFT", "ONGOING");
         guard.fullScope(cycle);
         HrHSupport.version(input.getVersion(), cycle.getVersion());
-        List<HrPerfDistributionRule> existing = rules.selectList(ruleQuery().eq(HrPerfDistributionRule::getCycleId, cycleId));
+        List<HrPerfDistributionRule> existing = rules.selectActiveByCycle(tenantId(), cycleId);
         if (existing.size() > 1) throw invalid("周期存在多条分布规则，须核对原始配置");
         HrPerfDistributionRule rule = existing.isEmpty() ? new HrPerfDistributionRule() : existing.get(0);
         rule.setTenantId(tenantId());
@@ -509,23 +508,15 @@ public class HrAppraisalService {
     }
 
     private List<HrAppraisalViews.Kra> kraViews(Long cycleId) {
-        return kras.selectList(new LambdaQueryWrapper<HrAppraisalKra>().eq(HrAppraisalKra::getTenantId, tenantId())
-                .eq(HrAppraisalKra::getCycleId, cycleId).orderByAsc(HrAppraisalKra::getSortNo, HrAppraisalKra::getKraId)).stream()
+        return kras.selectByCycleOrderAsc(tenantId(), cycleId).stream()
                 .map(kra -> new HrAppraisalViews.Kra(kra.getKraId(), kra.getKraName(), kra.getWeight(), kra.getSortNo(), kra.getDescription())).toList();
     }
 
-    private LambdaQueryWrapper<HrPerfDistributionRule> ruleQuery() {
-        return new LambdaQueryWrapper<HrPerfDistributionRule>().eq(HrPerfDistributionRule::getTenantId, tenantId())
-                .eq(HrPerfDistributionRule::getDeleted, 0).eq(HrPerfDistributionRule::getStatus, "ACTIVE");
-    }
-
     private HrAppraisalViews.Rule currentRule(Long cycleId) {
-        List<HrPerfDistributionRule> choices = rules.selectList(ruleQuery().eq(HrPerfDistributionRule::getCycleId, cycleId));
+        List<HrPerfDistributionRule> choices = rules.selectActiveByCycle(tenantId(), cycleId);
         if (choices.size() > 1) throw invalid("周期存在多条启用分布规则");
-        if (choices.isEmpty()) choices = rules.selectPage(new Page<>(1, 1, false), ruleQuery().isNull(HrPerfDistributionRule::getCycleId)
-                .isNull(HrPerfDistributionRule::getObjectiveId).orderByDesc(HrPerfDistributionRule::getId)).getRecords();
-        if (choices.isEmpty()) return null;
-        HrPerfDistributionRule rule = choices.get(0);
+        HrPerfDistributionRule rule = choices.isEmpty() ? rules.selectLatestActiveStandalone(tenantId(), null) : choices.get(0);
+        if (rule == null) return null;
         List<HrAppraisalRules.GradeQuota> distribution = objectMapper.convertValue(rule.getDistribution(), new TypeReference<List<HrAppraisalRules.GradeQuota>>() { });
         return new HrAppraisalViews.Rule(rule.getId(), rule.getVersion(), rule.getRuleName(), rule.getEnforceMode(), distribution);
     }

@@ -1,6 +1,5 @@
 package com.cloudflow.hr.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.hr.domain.dto.HrAdvanceRequests;
 import com.cloudflow.hr.domain.entity.HrAdvanceRepayment;
@@ -45,8 +44,7 @@ public class HrAdvanceLedgerService {
         return withAdvanceLock(advanceId, advance -> {
             verifyLedger(advance);
             if (input.getRepayDate().isBefore(advance.getPaidTime().toLocalDate())) throw invalid("还款日期不能早于实际放款");
-            HrAdvanceRepayment existing = repayments.selectOne(new LambdaQueryWrapper<HrAdvanceRepayment>()
-                    .eq(HrAdvanceRepayment::getTenantId, tenantId()).eq(HrAdvanceRepayment::getSourceEventKey, sourceKey));
+            HrAdvanceRepayment existing = repayments.selectBySourceEventKey(tenantId(), sourceKey);
             if (existing != null) {
                 if (!Objects.equals(existing.getAdvanceId(), advanceId) || !"MANUAL".equals(existing.getRepayType())
                         || !"POSTED".equals(existing.getStatus()) || existing.getReversalOfId() != null
@@ -203,8 +201,7 @@ public class HrAdvanceLedgerService {
                 throw conflict("ADVANCE_REVERSAL_SOURCE_INVALID", "原工资单未实际发放或与原款不匹配");
             }
             String sourceKey = "SALARY_CORRECTION:" + correctionSlipId + ":REPAYMENT:" + repaymentId;
-            HrAdvanceRepayment existing = repayments.selectOne(new LambdaQueryWrapper<HrAdvanceRepayment>()
-                    .eq(HrAdvanceRepayment::getTenantId, tenantId()).eq(HrAdvanceRepayment::getReversalOfId, repaymentId));
+            HrAdvanceRepayment existing = repayments.selectByReversalOfId(tenantId(), repaymentId);
             if (existing != null) {
                 if (!"REVERSED".equals(original.getStatus()) || !"POSTED".equals(existing.getStatus())
                         || !"SALARY".equals(existing.getRepayType()) || !Objects.equals(existing.getAdvanceId(), advance.getAdvanceId())
@@ -240,8 +237,7 @@ public class HrAdvanceLedgerService {
     }
 
     private HrAdvanceRepayment repayment(Long identifier) {
-        HrAdvanceRepayment row = identifier == null ? null : repayments.selectOne(new LambdaQueryWrapper<HrAdvanceRepayment>()
-                .eq(HrAdvanceRepayment::getTenantId, tenantId()).eq(HrAdvanceRepayment::getRepaymentId, identifier));
+        HrAdvanceRepayment row = identifier == null ? null : repayments.selectScopedById(tenantId(), identifier);
         if (row == null) throw new HrHException("ADVANCE_REPAYMENT_NOT_FOUND", "原还款记录不存在", 404);
         return row;
     }
@@ -413,9 +409,8 @@ public class HrAdvanceLedgerService {
     }
 
     private HrAdvanceRepayment settlementEntry(HrEmployeeAdvance advance, Long settlementId) {
-        HrAdvanceRepayment entry = repayments.selectOne(new LambdaQueryWrapper<HrAdvanceRepayment>()
-                .eq(HrAdvanceRepayment::getTenantId, tenantId())
-                .eq(HrAdvanceRepayment::getSourceEventKey, "SETTLEMENT:" + settlementId + ":ADVANCE:" + advance.getAdvanceId()));
+        HrAdvanceRepayment entry = repayments.selectBySourceEventKey(tenantId(),
+                "SETTLEMENT:" + settlementId + ":ADVANCE:" + advance.getAdvanceId());
         if (entry != null && (!Objects.equals(entry.getAdvanceId(), advance.getAdvanceId()) || !Objects.equals(entry.getSettlementId(), settlementId)
                 || !"SETTLEMENT".equals(entry.getRepayType()) || entry.getSalarySlipId() != null || entry.getReversalOfId() != null
                 || List.of("RESERVED", "RELEASED").contains(entry.getStatus()) && (entry.getRepayDate() != null || entry.getPostedTime() != null)
@@ -458,16 +453,13 @@ public class HrAdvanceLedgerService {
     }
 
     private HrEmployeeAdvance advance(Long identifier) {
-        HrEmployeeAdvance row = advances.selectOne(new LambdaQueryWrapper<HrEmployeeAdvance>()
-                .eq(HrEmployeeAdvance::getTenantId, tenantId()).eq(HrEmployeeAdvance::getAdvanceId, identifier));
+        HrEmployeeAdvance row = advances.selectScopedById(tenantId(), identifier);
         if (row == null) throw missing();
         return row;
     }
 
     private List<HrAdvanceRepayment> entries(Long advanceId) {
-        return repayments.selectList(new LambdaQueryWrapper<HrAdvanceRepayment>()
-                .eq(HrAdvanceRepayment::getTenantId, tenantId()).eq(HrAdvanceRepayment::getAdvanceId, advanceId)
-                .orderByAsc(HrAdvanceRepayment::getRepaymentId));
+        return repayments.selectByAdvanceOrderAsc(tenantId(), advanceId);
     }
 
     private HrAdvanceRepayment salaryEntry(Long advanceId, SalarySource salary) {

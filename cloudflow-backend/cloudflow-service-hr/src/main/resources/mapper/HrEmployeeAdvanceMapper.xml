@@ -1,6 +1,19 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.hr.mapper.HrEmployeeAdvanceMapper">
+    <resultMap id="AutoEntityResultMap" type="com.cloudflow.hr.domain.entity.HrEmployeeAdvance" autoMapping="true">
+        <id column="advance_id" property="advanceId"/>
+        <result column="rule_snapshot" property="ruleSnapshot" typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        advance_id, tenant_id, advance_no, employee_id, advance_amount, purpose,
+        apply_date, repay_mode, repay_start_month, repay_months, monthly_deduct_amount, repaid_amount,
+        outstanding_amount, reserved_amount, written_off_amount, status, approval_status, instance_id,
+        payment_request_id, paid_time, rule_snapshot, version, create_by, create_time,
+        update_by, update_time
+    </sql>
+
     <select id="pageAdvances" resultMap="mybatis-plus_HrEmployeeAdvance">
         SELECT advance.* FROM hr_employee_advance advance
         JOIN hr_employee employee ON employee.id = advance.employee_id
@@ -74,5 +87,19 @@
         WHERE tenant_id = #{tenantId}
           AND employee_id = #{employeeId}
         ORDER BY paid_time ASC, advance_id ASC
+    </select>
+
+    <select id="selectScopedById" resultMap="AutoEntityResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_employee_advance
+        WHERE tenant_id = #{tenantId}
+          AND advance_id = #{advanceId}
+    </select>
+
+    <select id="selectByAdvanceNo" resultMap="AutoEntityResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_employee_advance
+        WHERE tenant_id = #{tenantId}
+          AND advance_no = #{advanceNo}
     </select>
 </mapper>

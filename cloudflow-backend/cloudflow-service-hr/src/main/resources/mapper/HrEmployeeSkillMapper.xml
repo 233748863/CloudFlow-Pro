@@ -45,4 +45,37 @@
         ORDER BY employee_skill_id ASC
     </select>
 
+    <select id="selectCurrentByEmployee" resultType="com.cloudflow.hr.domain.entity.HrEmployeeSkill">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_employee_skill
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND current_flag = 1
+    </select>
+
+    <select id="selectByEmployeeAndEvidenceKey" resultType="com.cloudflow.hr.domain.entity.HrEmployeeSkill">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_employee_skill
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND evidence_key = #{evidenceKey}
+    </select>
+
+    <update id="updateAssessmentOptimistic">
+        UPDATE hr_employee_skill
+        SET current_flag = #{row.currentFlag},
+            assessment_status = #{row.assessmentStatus},
+            current_level = #{row.currentLevel},
+            assessed_by = #{row.assessedBy},
+            assess_time = #{row.assessTime},
+            expire_date = #{row.expireDate},
+            remark = #{row.remark},
+            version = #{expectedVersion} + 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND employee_skill_id = #{row.employeeSkillId}
+          AND version = #{expectedVersion}
+    </update>
+
 </mapper>

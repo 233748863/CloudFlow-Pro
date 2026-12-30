@@ -28,4 +28,16 @@ public interface HrLeavePeriodMapper extends BaseMapper<HrLeavePeriod> {
 
     List<HrLeavePeriod> selectOpenStartingOn(@Param("tenantId") Long tenantId,
                                              @Param("startDate") LocalDate startDate);
+
+    int updateStatus(@Param("tenantId") Long tenantId,
+                     @Param("periodId") Long periodId,
+                     @Param("status") String status);
+
+    List<HrLeavePeriod> selectPeriodList(@Param("tenantId") Long tenantId,
+                                         @Param("status") String status);
+
+    int clearDefaultFlag(@Param("tenantId") Long tenantId);
+
+    HrLeavePeriod selectActiveById(@Param("tenantId") Long tenantId,
+                                   @Param("periodId") Long periodId);
 }

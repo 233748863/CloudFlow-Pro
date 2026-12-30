@@ -22,4 +22,11 @@
         ORDER BY id ASC
     </select>
 
+    <select id="selectByOwnerAndStatus" resultType="com.cloudflow.hr.domain.entity.HrLifecycleTask">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_lifecycle_task
+        WHERE owner_id = #{ownerId}
+          AND status = #{status}
+    </select>
+
 </mapper>

@@ -1,7 +1,5 @@
 package com.cloudflow.hr.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.hr.domain.dto.HrPayrollBasisRequest;
@@ -74,6 +72,16 @@ public class HrPayrollConfigurationService {
                 .toList();
         support.audit("PAYROLL_CONFIG", null, "READ", Map.of("resource", "periods"));
         return rows;
+    }
+
+    public org.springframework.http.ResponseEntity<byte[]> downloadMyTaxProof(
+            Long id, java.util.function.Consumer<Long> ownerValidator) {
+        HrTaxDeduction row = deduction(id);
+        ownerValidator.accept(row.getEmployeeId());
+        if (!StringUtils.hasText(row.getProofFileUrl())) {
+            throw new HrBusinessException("PROOF_NOT_FOUND", "该专项扣除未上传证明材料");
+        }
+        return proofService.download(row.getProofFileUrl(), "HR_TAX_PROOF");
     }
 
     public List<HrTaxSlabVO> listTaxSlabs(String status, String region) {
@@ -390,10 +398,7 @@ public class HrPayrollConfigurationService {
                     throw new HrBusinessException("INVALID_TAX_PROFILE", "税档不属于该员工");
                 }
             }
-            if (profileMapper.selectCount(new LambdaQueryWrapper<HrTaxProfile>()
-                    .eq(HrTaxProfile::getTenantId, tenantId())
-                    .eq(HrTaxProfile::getEmployeeId, payload.getEmployeeId())
-                    .ne(id != null, HrTaxProfile::getId, id)) > 0) {
+            if (profileMapper.countByEmployeeExcluding(tenantId(), payload.getEmployeeId(), id) > 0) {
                 throw new HrBusinessException("TAX_PROFILE_EXISTS", "该员工已有税档，请修改现有税档");
             }
             LocalDateTime now = LocalDateTime.now();
@@ -494,18 +499,7 @@ public class HrPayrollConfigurationService {
         if (id == null) {
             deductionMapper.insert(row);
         } else {
-            UpdateWrapper<HrTaxDeduction> update = new UpdateWrapper<>();
-            update.eq("id", id)
-                    .eq("tenant_id", tenantId())
-                    .eq("employee_id", payload.getEmployeeId())
-                    .eq("deleted", 0)
-                    .set("verify_by", null)
-                    .set("verify_time", null)
-                    .set("reject_reason", null)
-                    .set(row.getEndDate() == null, "end_date", null)
-                    .set(row.getProofFileUrl() == null, "proof_file_url", null)
-                    .set(row.getRemark() == null, "remark", null);
-            if (deductionMapper.update(row, update) != 1) {
+            if (deductionMapper.updateDeclaration(id, tenantId(), payload.getEmployeeId(), row) != 1) {
                 throw new HrBusinessException("DEDUCTION_UPDATE_CONFLICT", "专项扣除已变更，请刷新后重试");
             }
         }

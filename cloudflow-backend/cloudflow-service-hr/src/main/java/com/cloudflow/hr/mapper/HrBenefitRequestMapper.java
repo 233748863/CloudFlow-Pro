@@ -22,4 +22,15 @@ public interface HrBenefitRequestMapper extends BaseMapper<HrBenefitRequest> {
                    @Param("id") Long id,
                    @Param("paidAt") LocalDateTime paidAt,
                    @Param("updateTime") LocalDateTime updateTime);
+
+    int updateStatus(@Param("tenantId") Long tenantId,
+                     @Param("id") Long id,
+                     @Param("status") String status,
+                     @Param("updateBy") String updateBy,
+                     @Param("updateTime") LocalDateTime updateTime);
+
+    int bindProcessInstanceIdIfEmpty(@Param("tenantId") Long tenantId,
+                                     @Param("id") Long id,
+                                     @Param("processInstanceId") String processInstanceId,
+                                     @Param("updateTime") LocalDateTime updateTime);
 }

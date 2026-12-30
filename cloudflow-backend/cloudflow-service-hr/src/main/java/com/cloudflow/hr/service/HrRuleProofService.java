@@ -1,5 +1,6 @@
 package com.cloudflow.hr.service;
 
+import com.cloudflow.hr.domain.vo.ess.HrTaxProofUploadVO;
 import com.cloudflow.hr.exception.HrBusinessException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ContentDisposition;
@@ -19,6 +20,14 @@ import java.util.Set;
 public class HrRuleProofService {
     private final HrFileStorage storage;
     private final HrRuleSupport support;
+
+    public HrTaxProofUploadVO uploadTaxProof(MultipartFile file) {
+        Map<String, Object> uploaded = upload(file, "HR_TAX_PROOF");
+        Long fileId = uploaded.get("fileId") instanceof Number num ? num.longValue() : null;
+        String fileName = uploaded.get("fileName") == null ? null : String.valueOf(uploaded.get("fileName"));
+        String reference = uploaded.get("reference") == null ? null : String.valueOf(uploaded.get("reference"));
+        return new HrTaxProofUploadVO(fileId, fileName, reference);
+    }
 
     public Map<String, Object> upload(MultipartFile file, String purpose) {
         if (!Set.of("HR_LEAVE_PROOF", "HR_TAX_PROOF").contains(String.valueOf(purpose))) throw new HrBusinessException("INVALID_PROOF", "不支持该附件类别");

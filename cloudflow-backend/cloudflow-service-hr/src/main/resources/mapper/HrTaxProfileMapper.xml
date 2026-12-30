@@ -34,4 +34,14 @@
         ORDER BY update_time DESC, id DESC
     </select>
 
+    <select id="countByEmployeeExcluding" resultType="long">
+        SELECT COUNT(*)
+        FROM hr_tax_profile
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+        <if test="excludeId != null">
+          AND id &lt;&gt; #{excludeId}
+        </if>
+    </select>
+
 </mapper>

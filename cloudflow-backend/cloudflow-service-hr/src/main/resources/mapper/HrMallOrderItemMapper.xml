@@ -14,4 +14,12 @@
         WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
     </select>
 
+    <select id="selectByOrderId" resultType="com.cloudflow.hr.domain.entity.HrMallOrderItem">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_mall_order_item
+        WHERE order_id = #{orderId}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+    </select>
+
 </mapper>

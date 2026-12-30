@@ -44,4 +44,25 @@ public interface HrEmployeeMapper extends BaseMapper<HrEmployee> {
     List<HrEmployee> selectByIdsOrDepts(@Param("tenantId") Long tenantId,
                                         @Param("employeeIds") List<Long> employeeIds,
                                         @Param("deptIds") List<Long> deptIds);
+
+    long countActiveByEmployeeNo(@Param("tenantId") Long tenantId,
+                                 @Param("employeeNo") String employeeNo);
+
+    long countActiveByUserId(@Param("tenantId") Long tenantId,
+                             @Param("userId") Long userId);
+
+    List<HrEmployee> selectAllActiveByUserId(@Param("tenantId") Long tenantId,
+                                             @Param("userId") Long userId);
+
+    HrEmployee selectActiveByTenantAndId(@Param("tenantId") Long tenantId,
+                                         @Param("id") Long id);
+
+    List<HrEmployee> selectScopeFieldsByIds(@Param("tenantId") Long tenantId,
+                                            @Param("ids") List<Long> ids);
+
+    long countByUserId(@Param("userId") Long userId);
+
+    HrEmployee selectFirstActiveByUserId(@Param("userId") Long userId);
+
+    List<Long> selectAllActiveIdsByTenant(@Param("tenantId") Long tenantId);
 }

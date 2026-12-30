@@ -42,4 +42,34 @@
         ORDER BY schedule_date ASC, employee_id ASC
     </select>
 
+    <update id="markExecuted">
+        UPDATE hr_earned_leave_schedule
+        SET executed_flag = 1,
+            ledger_id = #{ledgerId},
+            update_time = #{updateTime}
+        WHERE schedule_id = #{scheduleId}
+          AND tenant_id = #{tenantId}
+    </update>
+
+    <select id="countPendingByPeriod" resultType="long">
+        SELECT COUNT(*)
+        FROM hr_earned_leave_schedule
+        WHERE tenant_id = #{tenantId}
+          AND leave_period_id = #{leavePeriodId}
+          AND executed_flag = 0
+    </select>
+
+    <select id="selectScheduleList" resultType="com.cloudflow.hr.domain.entity.HrEarnedLeaveSchedule">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_earned_leave_schedule
+        WHERE tenant_id = #{tenantId}
+        <if test="employeeId != null">
+          AND employee_id = #{employeeId}
+        </if>
+        <if test="leaveTypeId != null">
+          AND leave_type_id = #{leaveTypeId}
+        </if>
+        ORDER BY schedule_date DESC
+    </select>
+
 </mapper>

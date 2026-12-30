@@ -1,6 +1,5 @@
 package com.cloudflow.hr.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.event.commission.CommissionEvents;
@@ -409,8 +408,7 @@ public class HrCommissionService {
     }
 
     private HrCompChange change(Long allocationId) {
-        return changes.selectOne(new LambdaQueryWrapper<HrCompChange>().eq(HrCompChange::getTenantId, tenant())
-                .eq(HrCompChange::getSourceBizType, CommissionEvents.SOURCE).eq(HrCompChange::getSourceBizId, allocationId.toString()));
+        return changes.selectBySourceBiz(tenant(), CommissionEvents.SOURCE, allocationId.toString());
     }
     private Request request(String eventId) {
         try { return CommissionEvents.request(stored(eventId), tenant(), json); }
@@ -418,7 +416,7 @@ public class HrCommissionService {
     }
     private OutboxEvent stored(String eventId) {
         if (eventId == null || !eventId.matches("[0-9a-f-]{36}")) throw invalid("提成来源编号无效");
-        return events.selectOne(new LambdaQueryWrapper<OutboxEvent>().eq(OutboxEvent::getTenantId, tenant()).eq(OutboxEvent::getEventId, eventId));
+        return sources.selectOutboxEventByTenantAndEventId(tenant(), eventId);
     }
     private static void requireTransaction() { if (!TransactionSynchronizationManager.isActualTransactionActive()) throw new IllegalStateException("提成发薪状态必须与本地工资共同提交"); }
     private static Long identifier(Object value) { Long result = optionalIdentifier(value); if (result == null) throw invalid("提成来源编号无效"); return result; }

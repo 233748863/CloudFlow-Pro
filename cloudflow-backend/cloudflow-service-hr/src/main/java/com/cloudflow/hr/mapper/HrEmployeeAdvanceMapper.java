@@ -23,6 +23,8 @@ public interface HrEmployeeAdvanceMapper extends BaseMapper<HrEmployeeAdvance> {
     HrAdvanceRepayment proofRepayment(@Param("tenantId") Long tenantId, @Param("fileId") Long fileId);
     List<HrEmployeeAdvance> selectSalaryDeductLoans(@Param("tenantId") Long tenantId, @Param("employeeId") Long employeeId);
     List<HrEmployeeAdvance> selectByEmployeeOrderPaidTimeAsc(@Param("tenantId") Long tenantId, @Param("employeeId") Long employeeId);
+    HrEmployeeAdvance selectScopedById(@Param("tenantId") Long tenantId, @Param("advanceId") Long advanceId);
+    HrEmployeeAdvance selectByAdvanceNo(@Param("tenantId") Long tenantId, @Param("advanceNo") String advanceNo);
 
     record SalarySource(Long salarySlipId, Long employeeId, String periodMonth, String status, Long reservedSettlementId) { }
     record EmployeeScope(int type, Long userId, Long deptId, List<Long> deptIds) { }

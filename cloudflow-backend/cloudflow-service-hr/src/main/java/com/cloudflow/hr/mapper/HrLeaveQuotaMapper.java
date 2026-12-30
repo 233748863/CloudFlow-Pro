@@ -29,4 +29,10 @@ public interface HrLeaveQuotaMapper extends BaseMapper<HrLeaveQuota> {
                                             @Param("employeeId") Long employeeId,
                                             @Param("leaveTypeId") Long leaveTypeId,
                                             @Param("periodId") Long periodId);
+
+    List<HrLeaveQuota> selectQuotaList(@Param("tenantId") Long tenantId,
+                                       @Param("employeeId") Long employeeId,
+                                       @Param("leaveTypeId") Long leaveTypeId);
+
+    List<HrLeaveQuota> selectAllActiveByTenant(@Param("tenantId") Long tenantId);
 }

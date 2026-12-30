@@ -331,6 +331,42 @@ public class HrEssServiceImpl implements IHrEssService {
     }
 
     @Override
+    public com.cloudflow.common.core.printing.PrintData getMySalarySlipPrintData(Long slipId) {
+        HrSalarySlip slip = getMySalarySlip(slipId);
+        Set<String> displayTypes = Set.of("EARNING", "DEDUCTION");
+        Set<String> displayFields = Set.of("type", "name", "salaryComponentName", "amount");
+        Map<String, Object> values = new LinkedHashMap<>();
+        values.put("id", slip.getId());
+        values.put("employeeId", slip.getEmployeeId());
+        values.put("batchId", slip.getBatchId());
+        values.put("periodMonth", slip.getPeriodMonth());
+        values.put("grossTotal", slip.getGrossTotal());
+        values.put("deductionTotal", slip.getDeductionTotal());
+        values.put("netTotal", slip.getNetTotal());
+        values.put("taxAmount", slip.getTaxAmount());
+        values.put("benefitAmount", slip.getBenefitAmount());
+        values.put("payDate", slip.getPayDate());
+        values.put("status", slip.getStatus());
+        values.put("employeeConfirmed", slip.getEmployeeConfirmed());
+        values.put("confirmedTime", slip.getConfirmedTime());
+
+        List<Map<String, Object>> components = new ArrayList<>();
+        if (slip.getComponents() != null) {
+            for (Map<String, Object> item : slip.getComponents()) {
+                if (!displayTypes.contains(String.valueOf(item.get("type")))) {
+                    continue;
+                }
+                Map<String, Object> display = new LinkedHashMap<>(item);
+                display.keySet().retainAll(displayFields);
+                components.add(display);
+            }
+        }
+        values.put("components", components);
+        return new com.cloudflow.common.core.printing.PrintData(
+                UserContext.getTenantId(), "SALARY_SLIP", slipId.toString(), null, null, values);
+    }
+
+    @Override
     public List<HrSalarySlip> listMySlips(int limit) {
         Long employeeId = essSupport.currentEmployeeId();
         int safeLimit = Math.max(1, Math.min(limit, 36));

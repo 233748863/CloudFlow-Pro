@@ -1,6 +1,5 @@
 package com.cloudflow.hr.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.hr.domain.entity.HrRecruitmentChannel;
 import com.cloudflow.hr.domain.vo.recruitment.HrChannelStatVO;
 import com.cloudflow.hr.mapper.HrCandidateMapper;
@@ -28,11 +27,7 @@ public class HrRecruitmentChannelServiceImpl implements IHrRecruitmentChannelSer
 
     @Override
     public List<HrChannelStatVO> channelStats() {
-        List<HrRecruitmentChannel> channels = channelMapper.selectList(
-                new LambdaQueryWrapper<HrRecruitmentChannel>()
-                        .eq(HrRecruitmentChannel::getTenantId, TENANT_ID)
-                        .eq(HrRecruitmentChannel::getDeleted, 0)
-                        .orderByDesc(HrRecruitmentChannel::getId));
+        List<HrRecruitmentChannel> channels = channelMapper.selectListByCondition(TENANT_ID, null);
         if (channels.isEmpty()) {
             return List.of();
         }

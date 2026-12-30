@@ -2,6 +2,7 @@ package com.cloudflow.hr.service;
 
 import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
+import com.cloudflow.common.core.printing.PrintData;
 import com.cloudflow.hr.domain.dto.HrBankCardPayload;
 import com.cloudflow.hr.domain.dto.HrFamilyMemberPayload;
 import com.cloudflow.hr.domain.dto.ess.HrEssCommonQueryDTO;
@@ -43,6 +44,8 @@ public interface IHrEssService {
     HrSalarySlip getMySalarySlip(Long slipId);
 
     HrSalarySlipVO getMySalarySlipVO(Long slipId);
+
+    PrintData getMySalarySlipPrintData(Long slipId);
 
     List<HrSalarySlip> listMySlips(int limit);
 

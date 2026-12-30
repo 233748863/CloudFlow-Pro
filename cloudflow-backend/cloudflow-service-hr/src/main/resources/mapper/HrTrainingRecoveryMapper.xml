@@ -1,8 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.hr.mapper.HrTrainingRecoveryMapper">
+    <sql id="Base_Column_List">
+        recovery_id, tenant_id, employee_id, enrollment_id, agreement_file_id, assessed_amount,
+        collected_amount, assessment_reason, status, confirmed_by, confirmed_time, settlement_id,
+        version, create_by, create_time, update_by, update_time
+    </sql>
     <select id="selectScopedPage" resultType="com.cloudflow.hr.domain.entity.HrTrainingRecovery">
-        SELECT *
+        SELECT <include refid="Base_Column_List"/>
         FROM hr_training_recovery
         WHERE tenant_id = #{tenantId}
           AND employee_id IN
@@ -14,6 +19,13 @@
             AND status = #{status}
         </if>
         ORDER BY recovery_id DESC
+    </select>
+    <select id="selectByEmployeeOrderIdAsc" resultType="com.cloudflow.hr.domain.entity.HrTrainingRecovery">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_training_recovery
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+        ORDER BY recovery_id ASC
     </select>
     <select id="lock" resultType="java.lang.Long" flushCache="true" useCache="false">
         SELECT recovery_id FROM hr_training_recovery

@@ -42,4 +42,14 @@
         LIMIT 1
     </select>
 
+    <update id="updateBalanceAfter">
+        UPDATE hr_point_transaction
+        SET balance_after = #{balanceAfter},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE id = #{id}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+    </update>
+
 </mapper>

@@ -1,6 +1,5 @@
 package com.cloudflow.hr.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.hr.domain.dto.HrSettlementRequests;
 import com.cloudflow.hr.domain.entity.HrFinalSettlement;
@@ -36,12 +35,9 @@ public class HrSettlementReversalDraftService {
             access.operator(original.getEmployeeId(), "hr:settlement:reverse");
             HrHSupport.version(input.getVersion(), original.getVersion());
             funds.verifyRecognizedLocked(original);
-            HrFinalSettlement existing = settlements.selectOne(new LambdaQueryWrapper<HrFinalSettlement>()
-                    .eq(HrFinalSettlement::getTenantId, tenantId()).eq(HrFinalSettlement::getReversalOfId, id));
+            HrFinalSettlement existing = settlements.selectByReversalOfId(tenantId(), id);
             if (existing != null) throw conflict("SETTLEMENT_REVERSAL_EXISTS", "原结算已有冲正单，请读取原冲正记录");
-            List<HrFinalSettlementItem> originals = items.selectList(new LambdaQueryWrapper<HrFinalSettlementItem>()
-                    .eq(HrFinalSettlementItem::getTenantId, tenantId()).eq(HrFinalSettlementItem::getSettlementId, id)
-                    .orderByAsc(HrFinalSettlementItem::getItemId));
+            List<HrFinalSettlementItem> originals = items.selectBySettlementIdOrderItemIdAsc(tenantId(), id);
             HrSettlementReversalPlan.Plan plan = HrSettlementReversalPlan.create(original, originals, input.getReason(), json);
             HrFinalSettlement reverse = plan.settlement(); reverse.setSettlementNo("HRSR" + UUID.randomUUID().toString().replace("-", ""));
             reverse.setCreateBy(HrRuleSupport.userName()); reverse.setUpdateBy(HrRuleSupport.userName());

@@ -62,4 +62,30 @@
         ORDER BY id DESC
     </select>
 
+    <update id="updateParsedContacts">
+        UPDATE hr_resume_parsed_fields
+        <set>
+            <if test="row.resumeUrl != null">resume_url = #{row.resumeUrl},</if>
+            <if test="row.parsedName != null">parsed_name = #{row.parsedName},</if>
+            parsed_phone = #{row.parsedPhone},
+            parsed_email = #{row.parsedEmail},
+            <if test="row.parsedEducation != null">parsed_education = #{row.parsedEducation},</if>
+            <if test="row.parsedSchool != null">parsed_school = #{row.parsedSchool},</if>
+            <if test="row.parsedSkills != null">parsed_skills = #{row.parsedSkills,typeHandler=com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler},</if>
+            <if test="row.parsedExperiences != null">parsed_experiences = #{row.parsedExperiences,typeHandler=com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler},</if>
+            <if test="row.rawText != null">raw_text = #{row.rawText},</if>
+            <if test="row.confidence != null">confidence = #{row.confidence},</if>
+            <if test="row.reviewStatus != null">review_status = #{row.reviewStatus},</if>
+            <if test="row.reviewerId != null">reviewer_id = #{row.reviewerId},</if>
+            <if test="row.reviewerName != null">reviewer_name = #{row.reviewerName},</if>
+            <if test="row.reviewTime != null">review_time = #{row.reviewTime},</if>
+            <if test="row.parseError != null">parse_error = #{row.parseError},</if>
+            <if test="row.updateBy != null">update_by = #{row.updateBy},</if>
+            <if test="row.updateTime != null">update_time = #{row.updateTime},</if>
+        </set>
+        WHERE id = #{row.id}
+          AND tenant_id = #{row.tenantId}
+          AND deleted = 0
+    </update>
+
 </mapper>

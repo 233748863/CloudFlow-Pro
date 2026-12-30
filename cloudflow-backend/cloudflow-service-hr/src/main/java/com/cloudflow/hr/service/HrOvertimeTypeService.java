@@ -1,6 +1,5 @@
 package com.cloudflow.hr.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.hr.domain.dto.HrHRequests.*;
 import com.cloudflow.hr.domain.entity.*;
@@ -41,8 +40,7 @@ public class HrOvertimeTypeService {
     }
 
     public List<HrOvertimeType> all() {
-        return mapper.selectList(new LambdaQueryWrapper<HrOvertimeType>().eq(HrOvertimeType::getTenantId, tenantId())
-                .eq(HrOvertimeType::getDeleted, 0).orderByAsc(HrOvertimeType::getTypeId));
+        return mapper.selectActiveByTenant(tenantId());
     }
 
     public HrOvertimeType match(String dayType) {
@@ -61,7 +59,7 @@ public class HrOvertimeTypeService {
             if (id != null) {
                 HrHSupport.version(input.getVersion(), type.getVersion());
                 if ((!type.getTypeCode().equals(input.getTypeCode().trim()) || !type.getApplicableDayType().equals(input.getApplicableDayType()))
-                        && requests.selectCount(new LambdaQueryWrapper<HrOvertimeRequest>().eq(HrOvertimeRequest::getTenantId, tenantId()).eq(HrOvertimeRequest::getOvertimeTypeId, id)) > 0) {
+                        && requests.countByOvertimeTypeId(tenantId(), id) > 0) {
                     throw conflict("OVERTIME_TYPE_REFERENCED", "已引用类型不能更换编码或日类型");
                 }
             }

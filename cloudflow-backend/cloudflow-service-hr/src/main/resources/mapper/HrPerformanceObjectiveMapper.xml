@@ -28,6 +28,14 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result column="kra_id" property="kraId"/>
     </resultMap>
 
+    <sql id="Base_Column_List">
+        id, tenant_id, objective_no, cycle_name, cycle_start_date, cycle_end_date,
+        objective_name, owner_employee_id, metric_config, status,
+        plan_process_instance_id, result_process_instance_id,
+        create_by, update_by, deleted, version, create_time, update_time,
+        cycle_id, kra_id
+    </sql>
+
     <update id="updateMetricConfig">
         UPDATE hr_performance_objective
         SET metric_config = #{metricConfig,typeHandler=com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler},
@@ -49,5 +57,62 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
           AND deleted = 0
         ORDER BY id ASC
     </select>
+
+    <select id="selectScopedById" resultMap="PerformanceObjectiveMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_performance_objective
+        WHERE tenant_id = #{tenantId}
+          AND id = #{id}
+          AND deleted = 0
+    </select>
+
+    <select id="selectObjectivePage" resultMap="PerformanceObjectiveMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_performance_objective
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="keyword != null and keyword != ''">
+          AND (objective_no LIKE CONCAT('%', #{keyword}, '%')
+               OR objective_name LIKE CONCAT('%', #{keyword}, '%')
+               OR cycle_name LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="status != null and status != ''">
+          AND status = #{status}
+        </if>
+        <if test="ownerEmployeeIds != null and !ownerEmployeeIds.isEmpty()">
+          AND owner_employee_id IN
+          <foreach collection="ownerEmployeeIds" item="empId" open="(" separator="," close=")">#{empId}</foreach>
+        </if>
+        ORDER BY update_time DESC, id DESC
+    </select>
+
+    <select id="selectStatusesByTenant" resultType="java.lang.String">
+        SELECT status
+        FROM hr_performance_objective
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+    </select>
+
+    <update id="updatePlanSubmission">
+        UPDATE hr_performance_objective
+        SET status = 'PLAN_APPROVING',
+            plan_process_instance_id = #{planProcessInstanceId},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND id = #{id}
+          AND deleted = 0
+    </update>
+
+    <update id="updateResultSubmission">
+        UPDATE hr_performance_objective
+        SET status = 'RESULT_APPROVING',
+            result_process_instance_id = #{resultProcessInstanceId},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND id = #{id}
+          AND deleted = 0
+    </update>
 
 </mapper>

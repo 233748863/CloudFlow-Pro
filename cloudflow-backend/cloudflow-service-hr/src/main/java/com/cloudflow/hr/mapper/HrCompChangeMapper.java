@@ -29,4 +29,8 @@ public interface HrCompChangeMapper extends BaseMapper<HrCompChange> {
                                                       @Param("payrollPeriodId") Long payrollPeriodId,
                                                       @Param("startDate") LocalDate startDate,
                                                       @Param("endDate") LocalDate endDate);
+
+    HrCompChange selectBySourceBiz(@Param("tenantId") Long tenantId,
+                                   @Param("sourceBizType") String sourceBizType,
+                                   @Param("sourceBizId") String sourceBizId);
 }

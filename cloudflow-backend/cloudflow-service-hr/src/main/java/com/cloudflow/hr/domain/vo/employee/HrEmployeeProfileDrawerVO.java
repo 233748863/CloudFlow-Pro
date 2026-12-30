@@ -18,6 +18,8 @@ public class HrEmployeeProfileDrawerVO {
 
     private HrEmployeeVO employee;
 
+    private Boolean canViewPlaintext;
+
     private String familyName;
 
     private String levelName;

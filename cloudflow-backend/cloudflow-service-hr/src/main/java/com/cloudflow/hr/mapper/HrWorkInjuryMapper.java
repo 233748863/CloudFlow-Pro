@@ -10,6 +10,8 @@ import java.util.List;
 
 public interface HrWorkInjuryMapper extends BaseMapper<HrWorkInjury> {
 
+    HrWorkInjury selectScopedById(@Param("tenantId") Long tenantId, @Param("id") Long id);
+
     HrWorkInjury selectForUpdate(@Param("tenantId") Long tenantId, @Param("id") Long id);
 
     int markDetermining(@Param("tenantId") Long tenantId,

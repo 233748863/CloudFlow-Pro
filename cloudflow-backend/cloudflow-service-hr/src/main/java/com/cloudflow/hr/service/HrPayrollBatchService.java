@@ -1,6 +1,5 @@
 package com.cloudflow.hr.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.hr.domain.dto.HrPayrollBatchCreateRequest;
 import com.cloudflow.hr.domain.entity.*;
@@ -88,7 +87,7 @@ public class HrPayrollBatchService {
             request.setValidateAttendanceFlag(batch.getValidateAttendanceFlag());
             List<HrPayrollBatchEmployee> employees = preview(request);
             if (employees.isEmpty()) throw new HrBusinessException("PAYROLL_EMPTY", "批次员工清单不能为空");
-            employeeMapper.delete(new LambdaQueryWrapper<HrPayrollBatchEmployee>().eq(HrPayrollBatchEmployee::getTenantId, tenantId()).eq(HrPayrollBatchEmployee::getBatchId, id));
+            employeeMapper.deleteByBatchId(tenantId(), id);
             for (HrPayrollBatchEmployee employee : employees) { employee.setBatchId(id); employeeMapper.insert(employee); }
             // Keep the saved criteria consistent with the replaced employee rows.
             // Empty values must be written explicitly because updateById skips nulls.
@@ -237,22 +236,22 @@ public class HrPayrollBatchService {
             if (slips(id).stream().anyMatch(slip -> !"DRAFT".equals(slip.getStatus()) || Boolean.TRUE.equals(slip.getEmployeeConfirmed()))) throw new HrBusinessException("SALARY_SLIP_FINAL", "批次包含已确定工资单，不能取消");
             support.audit("PAYROLL_BATCH", id, "CANCEL", Map.of("employeeCount", batch.getEmployeeCount(), "status", batch.getStatus()));
             for (HrSalarySlip slip : slips(id)) advancePayroll.releaseSalary(slip.getId());
-            slipMapper.delete(new LambdaQueryWrapper<HrSalarySlip>().eq(HrSalarySlip::getTenantId, tenantId()).eq(HrSalarySlip::getBatchId, id));
-            employeeMapper.delete(new LambdaQueryWrapper<HrPayrollBatchEmployee>().eq(HrPayrollBatchEmployee::getTenantId, tenantId()).eq(HrPayrollBatchEmployee::getBatchId, id));
+            slipMapper.softDeleteByBatchId(tenantId(), id);
+            employeeMapper.deleteByBatchId(tenantId(), id);
             batch.setStatus("CANCELLED"); update(batch); refreshPeriod(batch.getPayrollPeriodId());
             return null;
         });
     }
 
     public List<HrPayrollBatch> list() {
-        List<HrPayrollBatch> rows = batchMapper.selectList(new LambdaQueryWrapper<HrPayrollBatch>().eq(HrPayrollBatch::getTenantId, tenantId())
-                .eq(HrPayrollBatch::getDeleted, 0).orderByDesc(HrPayrollBatch::getCreateTime));
+        List<HrPayrollBatch> rows = batchMapper.selectAllActiveOrderCreateDesc(tenantId());
         List<HrPayrollBatchEmployee> members = new ArrayList<>();
         List<Long> batchIds = rows.stream().map(HrPayrollBatch::getBatchId).toList();
         for (int offset = 0; offset < batchIds.size(); offset += 500) {
-            members.addAll(employeeMapper.selectList(new LambdaQueryWrapper<HrPayrollBatchEmployee>()
-                    .eq(HrPayrollBatchEmployee::getTenantId, tenantId())
-                    .in(HrPayrollBatchEmployee::getBatchId, batchIds.subList(offset, Math.min(offset + 500, batchIds.size())))));
+            List<Long> chunk = batchIds.subList(offset, Math.min(offset + 500, batchIds.size()));
+            if (!chunk.isEmpty()) {
+                members.addAll(employeeMapper.selectByBatchIds(tenantId(), chunk));
+            }
         }
         Set<Long> allowedEmployees = support.accessibleEmployeeIds(members.stream().map(HrPayrollBatchEmployee::getEmployeeId).toList());
         Map<Long, List<HrPayrollBatchEmployee>> byBatch = members.stream().collect(Collectors.groupingBy(HrPayrollBatchEmployee::getBatchId));
@@ -281,8 +280,7 @@ public class HrPayrollBatchService {
         List<Long> batchIds = paid.stream().map(HrSalarySlip::getBatchId).filter(Objects::nonNull).distinct().toList();
         Map<Long, HrPayrollBatch> paidBatches = new HashMap<>();
         if (!batchIds.isEmpty()) {
-            for (HrPayrollBatch batch : batchMapper.selectList(new LambdaQueryWrapper<HrPayrollBatch>()
-                    .eq(HrPayrollBatch::getTenantId, tenantId()).in(HrPayrollBatch::getBatchId, batchIds))) {
+            for (HrPayrollBatch batch : batchMapper.selectByBatchIds(tenantId(), batchIds)) {
                 paidBatches.put(batch.getBatchId(), batch);
             }
         }
@@ -346,8 +344,8 @@ public class HrPayrollBatchService {
     }
 
     private record BatchAccess(HrPayrollBatch batch, List<HrPayrollBatchEmployee> employees) { }
-    private List<HrPayrollBatchEmployee> employees(Long id) { return employeeMapper.selectList(new LambdaQueryWrapper<HrPayrollBatchEmployee>().eq(HrPayrollBatchEmployee::getTenantId, tenantId()).eq(HrPayrollBatchEmployee::getBatchId, id).orderByAsc(HrPayrollBatchEmployee::getEmployeeId)); }
-    private List<HrSalarySlip> slips(Long id) { return slipMapper.selectList(new LambdaQueryWrapper<HrSalarySlip>().eq(HrSalarySlip::getTenantId, tenantId()).eq(HrSalarySlip::getBatchId, id).eq(HrSalarySlip::getDeleted, 0)); }
+    private List<HrPayrollBatchEmployee> employees(Long id) { return employeeMapper.selectByBatchIdOrderEmployeeAsc(tenantId(), id); }
+    private List<HrSalarySlip> slips(Long id) { return slipMapper.selectActiveByBatchId(tenantId(), id); }
     private void requireState(HrPayrollBatch batch, String... allowed) { if (!List.of(allowed).contains(batch.getStatus())) throw new HrBusinessException("INVALID_PAYROLL_STATE", "当前批次状态不允许此操作：" + batch.getStatus()); }
     private void update(HrPayrollBatch batch) { batch.setUpdateBy(userName()); batch.setUpdateTime(LocalDateTime.now()); batchMapper.updateById(batch); }
     private <T> T withBatch(Long id, Function<HrPayrollBatch, T> action) {

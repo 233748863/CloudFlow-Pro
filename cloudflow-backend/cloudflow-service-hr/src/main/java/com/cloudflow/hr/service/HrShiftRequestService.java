@@ -1,6 +1,5 @@
 package com.cloudflow.hr.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.domain.PageResult;
@@ -78,7 +77,7 @@ public class HrShiftRequestService {
         HrEmployee employee = helper.mine(); HrHSupport.Slot own = helper.slot(employee.getId(), date); workSlot(own);
         ShiftOptionsVO view = new ShiftOptionsVO(); view.setAttendanceDate(date); view.setOwnSlot(helper.slotView(own));
         List<EligibleShiftVO> shifts = new ArrayList<>();
-        for (HrAttendanceRule rule : rules.selectList(new LambdaQueryWrapper<HrAttendanceRule>().eq(HrAttendanceRule::getTenantId, tenantId()).eq(HrAttendanceRule::getStatus, 1))) {
+        for (HrAttendanceRule rule : rules.selectByTenantAndStatus(tenantId(), 1)) {
             if (!rule.hasValidCheckMethods()) continue;
             if (Objects.equals(rule.getShiftId(), own.shift().getId())) continue;
             try {

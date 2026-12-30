@@ -1,7 +1,5 @@
 package com.cloudflow.hr.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.domain.PageResult;
@@ -277,8 +275,7 @@ public class HrReferralBonusService {
     }
 
     private HrCompChange sourceChange(Long id) {
-        return changes.selectOne(new LambdaQueryWrapper<HrCompChange>().eq(HrCompChange::getTenantId, tenantId())
-                .eq(HrCompChange::getSourceBizType, TYPE).eq(HrCompChange::getSourceBizId, id.toString()));
+        return changes.selectBySourceBiz(tenantId(), TYPE, id.toString());
     }
 
     private boolean matches(HrEmployeeReferral row, HrReferralRequests.Bonus request, BigDecimal amount) {

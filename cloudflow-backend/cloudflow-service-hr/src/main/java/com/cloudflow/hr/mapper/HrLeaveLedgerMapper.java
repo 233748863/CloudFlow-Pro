@@ -56,4 +56,21 @@ public interface HrLeaveLedgerMapper extends BaseMapper<HrLeaveLedger> {
                                      @Param("sourceBizId") String sourceBizId,
                                      @Param("leavePeriodId") Long leavePeriodId,
                                      @Param("transactionType") String transactionType);
+
+    List<HrLeaveLedger> selectAllByTenant(@Param("tenantId") Long tenantId);
+
+    long countByReversalOfId(@Param("tenantId") Long tenantId,
+                             @Param("reversalOfId") Long reversalOfId);
+
+    HrLeaveLedger selectBySourceEventKey(@Param("tenantId") Long tenantId,
+                                         @Param("sourceEventKey") String sourceEventKey);
+
+    List<HrLeaveLedger> selectByReversalOfId(@Param("tenantId") Long tenantId,
+                                             @Param("reversalOfId") Long reversalOfId);
+
+    long countByPeriod(@Param("tenantId") Long tenantId,
+                       @Param("leavePeriodId") Long leavePeriodId);
+
+    List<HrLeaveLedger> selectByEmployeeOrderLedgerIdAsc(@Param("tenantId") Long tenantId,
+                                                         @Param("employeeId") Long employeeId);
 }

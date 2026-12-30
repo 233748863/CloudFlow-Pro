@@ -42,4 +42,33 @@
           AND deleted = 0
     </update>
 
+    <update id="updatePerformanceSnapshot">
+        UPDATE hr_talent_review
+        SET performance_source_objective_id = #{sourceObjectiveId},
+            status = 'IN_PROGRESS',
+            update_time = #{updateTime}
+        WHERE id = #{id}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+    </update>
+
+    <update id="updateStatus">
+        UPDATE hr_talent_review
+        SET status = #{status},
+            update_time = #{updateTime}
+        WHERE id = #{id}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+    </update>
+
+    <update id="bindProcessInstanceIdIfEmpty">
+        UPDATE hr_talent_review
+        SET process_instance_id = #{processInstanceId},
+            update_time = #{updateTime}
+        WHERE id = #{id}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+          AND (process_instance_id IS NULL OR process_instance_id = '')
+    </update>
+
 </mapper>

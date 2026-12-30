@@ -10,6 +10,9 @@ import java.util.List;
 
 public interface HrOvertimeRequestMapper extends BaseMapper<HrOvertimeRequest> {
 
+    long countByOvertimeTypeId(@Param("tenantId") Long tenantId,
+                               @Param("overtimeTypeId") Long overtimeTypeId);
+
     Page<HrOvertimeRequest> selectScopedPage(Page<HrOvertimeRequest> page,
                                              @Param("tenantId") Long tenantId,
                                              @Param("employeeIds") List<Long> employeeIds,

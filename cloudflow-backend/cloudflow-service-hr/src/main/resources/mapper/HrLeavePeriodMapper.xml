@@ -2,14 +2,20 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.hr.mapper.HrLeavePeriodMapper">
 
+    <sql id="Base_Column_List">
+        period_id, tenant_id, period_name, start_date, end_date, default_flag,
+        status, remark, deleted, version, create_by, create_time,
+        update_by, update_time
+    </sql>
+
     <select id="selectLocked" resultType="com.cloudflow.hr.domain.entity.HrLeavePeriod">
-        SELECT * FROM hr_leave_period
+        SELECT <include refid="Base_Column_List"/> FROM hr_leave_period
         WHERE period_id = #{periodId} AND tenant_id = #{tenantId} AND deleted = 0
         FOR UPDATE
     </select>
 
     <select id="selectOpenForDate" resultType="com.cloudflow.hr.domain.entity.HrLeavePeriod">
-        SELECT *
+        SELECT <include refid="Base_Column_List"/>
         FROM hr_leave_period
         WHERE tenant_id = #{tenantId}
           AND deleted = 0
@@ -20,7 +26,7 @@
     </select>
 
     <select id="selectUnclosedEndingBefore" resultType="com.cloudflow.hr.domain.entity.HrLeavePeriod">
-        SELECT *
+        SELECT <include refid="Base_Column_List"/>
         FROM hr_leave_period
         WHERE tenant_id = #{tenantId}
           AND deleted = 0
@@ -41,7 +47,7 @@
     </select>
 
     <select id="selectOpenEndingBefore" resultType="com.cloudflow.hr.domain.entity.HrLeavePeriod">
-        SELECT *
+        SELECT <include refid="Base_Column_List"/>
         FROM hr_leave_period
         WHERE tenant_id = #{tenantId}
           AND deleted = 0
@@ -51,12 +57,46 @@
     </select>
 
     <select id="selectOpenStartingOn" resultType="com.cloudflow.hr.domain.entity.HrLeavePeriod">
-        SELECT *
+        SELECT <include refid="Base_Column_List"/>
         FROM hr_leave_period
         WHERE tenant_id = #{tenantId}
           AND deleted = 0
           AND status = 'OPEN'
           AND start_date = #{startDate}
+    </select>
+
+    <update id="updateStatus">
+        UPDATE hr_leave_period
+        SET status = #{status}
+        WHERE tenant_id = #{tenantId}
+          AND period_id = #{periodId}
+          AND deleted = 0
+    </update>
+
+    <select id="selectPeriodList" resultType="com.cloudflow.hr.domain.entity.HrLeavePeriod">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_leave_period
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="status != null and status != ''">
+          AND status = #{status}
+        </if>
+        ORDER BY start_date DESC
+    </select>
+
+    <update id="clearDefaultFlag">
+        UPDATE hr_leave_period
+        SET default_flag = 0
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+    </update>
+
+    <select id="selectActiveById" resultType="com.cloudflow.hr.domain.entity.HrLeavePeriod">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_leave_period
+        WHERE tenant_id = #{tenantId}
+          AND period_id = #{periodId}
+          AND deleted = 0
     </select>
 
 </mapper>

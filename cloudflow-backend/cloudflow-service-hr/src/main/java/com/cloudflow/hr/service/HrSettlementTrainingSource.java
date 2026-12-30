@@ -1,6 +1,5 @@
 package com.cloudflow.hr.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.hr.client.dto.HrRemoteModels;
 import com.cloudflow.hr.domain.entity.HrFinalSettlement;
 import com.cloudflow.hr.domain.entity.HrFinalSettlementItem;
@@ -47,9 +46,7 @@ public class HrSettlementTrainingSource {
         access.permission("hr:settlement:calculate"); access.scope(employeeId);
         if (settlementId != null && settlementId <= 0) throw HrHException.invalid("结算单编号无效");
         List<Recovery> sources = new ArrayList<>(); List<Issue> issues = new ArrayList<>();
-        List<HrTrainingRecovery> rows = recoveries.selectList(new LambdaQueryWrapper<HrTrainingRecovery>()
-                .eq(HrTrainingRecovery::getTenantId, HrRuleSupport.tenantId()).eq(HrTrainingRecovery::getEmployeeId, employeeId)
-                .orderByAsc(HrTrainingRecovery::getRecoveryId));
+        List<HrTrainingRecovery> rows = recoveries.selectByEmployeeOrderIdAsc(HrRuleSupport.tenantId(), employeeId);
         for (HrTrainingRecovery row : rows) {
             try {
                 BigDecimal assessed = HrAdvanceAmounts.nonnegative(row.getAssessedAmount());
@@ -125,8 +122,7 @@ public class HrSettlementTrainingSource {
         Map<Long, HrFinalSettlementItem> bySettlement = new LinkedHashMap<>();
         Map<Long, HrFinalSettlement> parents = new LinkedHashMap<>();
         for (HrFinalSettlementItem item : posted) {
-            HrFinalSettlement parent = settlements.selectOne(new LambdaQueryWrapper<HrFinalSettlement>()
-                    .eq(HrFinalSettlement::getTenantId, HrRuleSupport.tenantId()).eq(HrFinalSettlement::getSettlementId, item.getSettlementId()));
+            HrFinalSettlement parent = settlements.selectByTenantAndId(HrRuleSupport.tenantId(), item.getSettlementId());
             if (parent == null || !Objects.equals(parent.getEmployeeId(), row.getEmployeeId())
                     || !List.of("PAID", "CLOSED").contains(String.valueOf(parent.getStatus())) || !"APPROVED".equals(parent.getApprovalStatus())
                     || parent.getPaidTime() == null || parent.getPaidTime().isAfter(HrHSupport.now())

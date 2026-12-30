@@ -14,4 +14,48 @@
         WHERE tenant_id = #{tenantId} AND id = #{id}
     </select>
 
+    <select id="selectByObjectiveId" resultType="com.cloudflow.hr.domain.entity.HrPerformanceAssignment">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_performance_assignment
+        WHERE tenant_id = #{tenantId}
+          AND objective_id = #{objectiveId}
+    </select>
+
+    <delete id="deleteByCycleAndObjective">
+        DELETE FROM hr_performance_assignment
+        WHERE tenant_id = #{tenantId}
+          AND cycle_id = #{cycleId}
+          AND objective_id = #{objectiveId}
+    </delete>
+
+    <select id="selectByCycleOrderAsc" resultType="com.cloudflow.hr.domain.entity.HrPerformanceAssignment">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_performance_assignment
+        WHERE tenant_id = #{tenantId}
+          AND cycle_id = #{cycleId}
+        ORDER BY id ASC
+    </select>
+
+    <select id="selectByParentIdOrderAsc" resultType="com.cloudflow.hr.domain.entity.HrPerformanceAssignment">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_performance_assignment
+        WHERE tenant_id = #{tenantId}
+          AND parent_id = #{parentId}
+        ORDER BY id ASC
+    </select>
+
+    <delete id="deleteByParentId">
+        DELETE FROM hr_performance_assignment
+        WHERE tenant_id = #{tenantId}
+          AND parent_id = #{parentId}
+    </delete>
+
+    <update id="updateActualValue">
+        UPDATE hr_performance_assignment
+        SET actual_value = #{actualValue},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND id = #{id}
+    </update>
+
 </mapper>

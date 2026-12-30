@@ -7,6 +7,7 @@ import com.cloudflow.hr.domain.entity.HrLaborDispute;
 import org.apache.ibatis.annotations.Param;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 public interface HrLaborDisputeMapper extends BaseMapper<HrLaborDispute> {
@@ -35,4 +36,21 @@ public interface HrLaborDisputeMapper extends BaseMapper<HrLaborDispute> {
                                     @Param("deptIds") List<Long> deptIds,
                                     @Param("allowedDisputeIds") List<Long> allowedDisputeIds,
                                     @Param("excludedDisputeIds") List<Long> excludedDisputeIds);
+
+    int updateStatus(@Param("tenantId") Long tenantId,
+                     @Param("id") Long id,
+                     @Param("status") String status,
+                     @Param("updateTime") LocalDateTime updateTime);
+
+    int closeDispute(@Param("tenantId") Long tenantId,
+                     @Param("id") Long id,
+                     @Param("closedAt") LocalDate closedAt,
+                     @Param("closeReason") String closeReason,
+                     @Param("updateBy") String updateBy,
+                     @Param("updateTime") LocalDateTime updateTime);
+
+    int bindProcessInstanceIdIfEmpty(@Param("tenantId") Long tenantId,
+                                     @Param("id") Long id,
+                                     @Param("processInstanceId") String processInstanceId,
+                                     @Param("updateTime") LocalDateTime updateTime);
 }

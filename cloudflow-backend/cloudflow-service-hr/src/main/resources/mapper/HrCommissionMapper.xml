@@ -4,4 +4,13 @@
     <select id="lockPeriod" resultType="com.cloudflow.hr.domain.entity.HrPayrollPeriod">
         SELECT * FROM hr_payroll_period WHERE tenant_id = #{tenantId} AND period_id = #{periodId} AND deleted = 0 FOR UPDATE
     </select>
+
+    <select id="selectOutboxEventByTenantAndEventId" resultType="com.cloudflow.common.event.outbox.OutboxEvent">
+        SELECT id, aggregate_type, aggregate_id, event_type, payload_json, status,
+               event_id, retry_count, next_retry_at, created_at, published_at, last_error,
+               tenant_id, locked_by, locked_until
+        FROM outbox_event
+        WHERE tenant_id = #{tenantId}
+          AND event_id = #{eventId}
+    </select>
 </mapper>
