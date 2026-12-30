@@ -3,8 +3,6 @@ package com.cloudflow.crm.service.impl;
 import com.cloudflow.common.core.domain.R;
 import com.cloudflow.crm.exception.CrmBusinessException;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.redis.core.SysConfigHelper;
 import com.cloudflow.crm.domain.*;
@@ -52,18 +50,14 @@ public class CrmCampaignRevenueService {
         LocalDateTime endExclusive = campaign.getEndDate().plusDays(windowDays + 1L).atStartOfDay();
         List<CrmLead> campaignLeads = leads.selectByCampaignAndCreateTimeRange(tenantId, id, from, endExclusive);
         Set<Long> customerIds = campaignLeads.stream().map(CrmLead::getConvertedCustomerId).filter(Objects::nonNull).collect(Collectors.toSet());
-        List<CrmOpportunity> attributed = customerIds.isEmpty() ? List.of() : opportunities.selectList(new LambdaQueryWrapper<CrmOpportunity>()
-                .eq(CrmOpportunity::getCampaignId, id).eq(CrmOpportunity::getDeleted, 0).in(CrmOpportunity::getCustomerId, customerIds));
+        List<CrmOpportunity> attributed = customerIds.isEmpty() ? List.of() : opportunities.selectByCampaignAndCustomerIds(id, customerIds);
         Map<Long, CrmOpportunity> won = attributed.stream().filter(opportunity -> "WON".equals(opportunity.getStage()))
                 .collect(Collectors.toMap(CrmOpportunity::getOpportunityId, Function.identity()));
         BigDecimal revenue = received(tenantId, won);
         CrmRecordSupport.money(revenue, "活动归因收入");
         BigDecimal roi = roi(revenue, campaign.getActualCost());
-        CrmRecordSupport.saved(campaigns.update(null, new LambdaUpdateWrapper<CrmCampaign>().eq(CrmCampaign::getCampaignId, id)
-                .eq(CrmCampaign::getVersion, campaign.getVersion()).set(CrmCampaign::getLeadCreatedCount, campaignLeads.size())
-                .set(CrmCampaign::getOpportunityCreatedCount, attributed.size()).set(CrmCampaign::getWonOpportunityCount, won.size())
-                .set(CrmCampaign::getRevenue, revenue).set(CrmCampaign::getRoi, roi).set(CrmCampaign::getVersion, campaign.getVersion() + 1)
-                .set(CrmCampaign::getUpdateBy, CrmRecordSupport.userName()).set(CrmCampaign::getUpdateTime, LocalDateTime.now())));
+        CrmRecordSupport.saved(campaigns.updateAttributionStats(id, campaign.getVersion(), campaignLeads.size(),
+                attributed.size(), won.size(), revenue, roi, CrmRecordSupport.userName(), LocalDateTime.now()));
         return campaigns.selectById(id);
     }
 
@@ -73,7 +67,7 @@ public class CrmCampaignRevenueService {
         if (customerIds.isEmpty()) return BigDecimal.ZERO;
         List<CrmReceivable> rows = receivables.selectAttributedReceivedByCustomerIds(tenantId, customerIds);
         if (rows.isEmpty()) return BigDecimal.ZERO;
-        List<CrmQuote> linkedQuotes = quotes.selectList(new LambdaQueryWrapper<CrmQuote>().eq(CrmQuote::getDeleted, 0).in(CrmQuote::getOpportunityId, won.keySet()));
+        List<CrmQuote> linkedQuotes = quotes.selectByOpportunityIds(won.keySet());
         Set<Long> quoteIds = linkedQuotes.stream().map(CrmQuote::getQuoteId).collect(Collectors.toSet());
         Set<Long> quoteContractIds = linkedQuotes.stream().map(CrmQuote::getContractId).filter(Objects::nonNull).collect(Collectors.toSet());
         List<Long> ids = rows.stream().map(CrmReceivable::getContractId).distinct().toList();
@@ -102,7 +96,7 @@ public class CrmCampaignRevenueService {
     }
 
     public int recalculateAll() {
-        List<CrmCampaign> rows = campaigns.selectList(new LambdaQueryWrapper<CrmCampaign>().eq(CrmCampaign::getDeleted, 0).ne(CrmCampaign::getStatus, "CANCELLED"));
+        List<CrmCampaign> rows = campaigns.selectNonCancelled();
         List<Long> failed = new ArrayList<>();
         for (CrmCampaign campaign : rows) {
             try { transactions.execute(status -> recalculate(campaign.getCampaignId())); }

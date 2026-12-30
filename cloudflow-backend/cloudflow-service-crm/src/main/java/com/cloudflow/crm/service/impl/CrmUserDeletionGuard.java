@@ -1,14 +1,6 @@
 package com.cloudflow.crm.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.core.security.UserDeletionGuard;
-import com.cloudflow.crm.domain.CrmCustomer;
-import com.cloudflow.crm.domain.CrmLead;
-import com.cloudflow.crm.domain.CrmOpportunity;
-import com.cloudflow.crm.domain.CrmQuote;
-import com.cloudflow.crm.domain.CrmReceivable;
-import com.cloudflow.crm.domain.CrmRenewal;
-import com.cloudflow.crm.domain.CrmServiceTicket;
 import com.cloudflow.crm.mapper.CrmCustomerMapper;
 import com.cloudflow.crm.mapper.CrmLeadMapper;
 import com.cloudflow.crm.mapper.CrmOpportunityMapper;
@@ -37,20 +29,13 @@ public class CrmUserDeletionGuard implements UserDeletionGuard {
     @Override
     public List<String> findBlockingReferences(Long userId) {
         List<String> result = new ArrayList<>();
-        addIfPresent(result, "CRM线索", crmLeadMapper.selectCount(
-                new LambdaQueryWrapper<CrmLead>().eq(CrmLead::getOwnerId, userId)));
-        addIfPresent(result, "CRM客户", crmCustomerMapper.selectCount(
-                new LambdaQueryWrapper<CrmCustomer>().eq(CrmCustomer::getOwnerId, userId)));
-        addIfPresent(result, "CRM商机", crmOpportunityMapper.selectCount(
-                new LambdaQueryWrapper<CrmOpportunity>().eq(CrmOpportunity::getOwnerId, userId)));
-        addIfPresent(result, "CRM报价", crmQuoteMapper.selectCount(
-                new LambdaQueryWrapper<CrmQuote>().eq(CrmQuote::getOwnerId, userId)));
-        addIfPresent(result, "CRM回款", crmReceivableMapper.selectCount(
-                new LambdaQueryWrapper<CrmReceivable>().eq(CrmReceivable::getOwnerId, userId)));
-        addIfPresent(result, "CRM续约", crmRenewalMapper.selectCount(
-                new LambdaQueryWrapper<CrmRenewal>().eq(CrmRenewal::getOwnerId, userId)));
-        addIfPresent(result, "CRM工单", crmServiceTicketMapper.selectCount(
-                new LambdaQueryWrapper<CrmServiceTicket>().eq(CrmServiceTicket::getOwnerId, userId)));
+        addIfPresent(result, "CRM线索", crmLeadMapper.countByOwnerId(userId));
+        addIfPresent(result, "CRM客户", crmCustomerMapper.countByOwnerId(userId));
+        addIfPresent(result, "CRM商机", crmOpportunityMapper.countByOwnerId(userId));
+        addIfPresent(result, "CRM报价", crmQuoteMapper.countByOwnerId(userId));
+        addIfPresent(result, "CRM回款", crmReceivableMapper.countByOwnerId(userId));
+        addIfPresent(result, "CRM续约", crmRenewalMapper.countByOwnerId(userId));
+        addIfPresent(result, "CRM工单", crmServiceTicketMapper.countByOwnerId(userId));
         return result;
     }
 

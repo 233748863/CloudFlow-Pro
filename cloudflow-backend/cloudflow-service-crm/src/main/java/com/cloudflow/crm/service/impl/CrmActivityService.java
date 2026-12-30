@@ -5,8 +5,6 @@ import com.cloudflow.crm.domain.vo.HrEmployeeSummaryVO;
 import com.cloudflow.crm.exception.CrmBusinessException;
 
 import cn.dev33.satoken.stp.StpUtil;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.PageQuery;
@@ -139,13 +137,10 @@ public class CrmActivityService {
         List<CrmActivityReminder> requestedReminders = request.getReminders();
         if (rescheduled && requestedReminders == null) requestedReminders = previousReminders;
         if (TERMINAL_STATUSES.contains(activity.getStatus())) {
-            reminderMapper.delete(new LambdaQueryWrapper<CrmActivityReminder>()
-                    .eq(CrmActivityReminder::getActivityId, activity.getActivityId())
-                    .eq(CrmActivityReminder::getSentFlag, 0));
+            reminderMapper.deleteUnsentByActivityId(activity.getActivityId());
         } else if (rescheduled || requestedReminders != null) {
             if (rescheduled) {
-                reminderMapper.delete(new LambdaQueryWrapper<CrmActivityReminder>()
-                        .eq(CrmActivityReminder::getActivityId, activity.getActivityId()));
+                reminderMapper.deleteByActivityId(activity.getActivityId());
             }
             saveReminders(activity, requestedReminders, rescheduled ? List.of() : previousReminders);
         }
@@ -246,37 +241,27 @@ public class CrmActivityService {
         }
         List<Long> removed = previous.stream().filter(reminder -> !seen.contains(reminder.getChannelType() + ":" + reminder.getRemindMinutesBefore()))
                 .map(CrmActivityReminder::getReminderId).toList();
-        if (!removed.isEmpty()) reminderMapper.delete(new LambdaQueryWrapper<CrmActivityReminder>()
-                .eq(CrmActivityReminder::getActivityId, activity.getActivityId()).in(CrmActivityReminder::getReminderId, removed));
+        if (!removed.isEmpty()) reminderMapper.deleteByActivityIdAndIds(activity.getActivityId(), removed);
     }
 
     private void completeLinks(CrmActivity activity) {
         if ("OPPORTUNITY".equals(activity.getBizType())) {
-            opportunityMapper.update(null, new LambdaUpdateWrapper<com.cloudflow.crm.domain.CrmOpportunity>()
-                    .eq(com.cloudflow.crm.domain.CrmOpportunity::getOpportunityId, activity.getBizId())
-                    .and(condition -> condition.isNull(com.cloudflow.crm.domain.CrmOpportunity::getLatestFollowUpTime)
-                            .or().lt(com.cloudflow.crm.domain.CrmOpportunity::getLatestFollowUpTime, activity.getCompleteTime()))
-                    .set(com.cloudflow.crm.domain.CrmOpportunity::getLatestFollowUpTime, activity.getCompleteTime()));
+            opportunityMapper.updateLatestFollowUpTimeIfLater(activity.getBizId(), activity.getCompleteTime());
         }
         if (activity.getCustomerId() != null) {
-            customerMapper.update(null, new LambdaUpdateWrapper<CrmCustomer>().eq(CrmCustomer::getCustomerId, activity.getCustomerId())
-                    .and(condition -> condition.isNull(CrmCustomer::getLastFollowUpTime).or().lt(CrmCustomer::getLastFollowUpTime, activity.getCompleteTime()))
-                    .set(CrmCustomer::getLastFollowUpTime, activity.getCompleteTime()));
+            customerMapper.updateLastFollowUpTimeIfLater(activity.getCustomerId(), activity.getCompleteTime());
         }
         if ("LEAD".equals(activity.getBizType())) {
-            leadMapper.update(null, new LambdaUpdateWrapper<CrmLead>().eq(CrmLead::getLeadId, activity.getBizId())
-                    .set(CrmLead::getLastFollowUpTime, activity.getCompleteTime()));
+            leadMapper.updateLastFollowUpTime(activity.getBizId(), activity.getCompleteTime());
         }
     }
 
     public List<CrmActivityParticipant> participants(Long id) {
-        return participantMapper.selectList(new LambdaQueryWrapper<CrmActivityParticipant>().eq(CrmActivityParticipant::getActivityId, id)
-                .orderByAsc(CrmActivityParticipant::getParticipantId));
+        return participantMapper.selectByActivityId(id);
     }
 
     public List<CrmActivityReminder> reminders(Long id) {
-        return reminderMapper.selectList(new LambdaQueryWrapper<CrmActivityReminder>().eq(CrmActivityReminder::getActivityId, id)
-                .orderByAsc(CrmActivityReminder::getReminderId));
+        return reminderMapper.selectByActivityIdOrderById(id);
     }
 
     private CrmActivity writable(Long id) {
@@ -352,7 +337,7 @@ public class CrmActivityService {
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
         writable(id); assertWritable(CrmRecordSupport.require(activityMapper.lockById(id), "活动不存在"));
-        reminderMapper.delete(new LambdaQueryWrapper<CrmActivityReminder>().eq(CrmActivityReminder::getActivityId, id).eq(CrmActivityReminder::getSentFlag, 0));
+        reminderMapper.deleteUnsentByActivityId(id);
         participantMapper.deactivateByActivity(id);
         CrmRecordSupport.saved(activityMapper.deleteById(id));
     }
@@ -366,10 +351,8 @@ public class CrmActivityService {
                 .filter(participant -> "USER".equals(participant.getParticipantType())
                         && Objects.equals(participant.getParticipantRefId(), UserContext.getUserId()))
                 .findFirst().orElse(null), "您已不在活动参与人中");
-        int updated = participantMapper.update(null, new LambdaUpdateWrapper<CrmActivityParticipant>()
-                .eq(CrmActivityParticipant::getParticipantId, member.getParticipantId())
-                .set(CrmActivityParticipant::getAcceptanceStatus, value)
-                .set(CrmActivityParticipant::getResponseTime, "NONE".equals(value) ? null : LocalDateTime.now()));
+        int updated = participantMapper.updateAcceptanceStatus(
+                member.getParticipantId(), value, "NONE".equals(value) ? null : LocalDateTime.now());
         CrmRecordSupport.saved(updated);
     }
 

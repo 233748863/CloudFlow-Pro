@@ -1,7 +1,5 @@
 package com.cloudflow.crm.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.common.message.api.MessageReceiver;
 import com.cloudflow.common.message.api.MessageSender;
 import com.cloudflow.common.message.api.MessageSendRequest;
@@ -45,13 +43,10 @@ public class CrmActivityReminderService {
         if (activity == null || !Set.of("PLANNED", "IN_PROGRESS").contains(activity.getStatus())) return 0;
         Set<Long> userIds = new LinkedHashSet<>();
         if (activity.getOwnerId() != null) userIds.add(activity.getOwnerId());
-        participantMapper.selectList(new LambdaQueryWrapper<CrmActivityParticipant>()
-                .eq(CrmActivityParticipant::getActivityId, id).eq(CrmActivityParticipant::getParticipantType, "USER")
-                .ne(CrmActivityParticipant::getAcceptanceStatus, "DECLINED"))
+        participantMapper.selectActiveUserParticipantsByActivityId(id)
                 .forEach(participant -> userIds.add(participant.getParticipantRefId()));
         if (userIds.isEmpty()) return 0;
-        List<CrmActivityReminder> reminders = reminderMapper.selectList(new LambdaQueryWrapper<CrmActivityReminder>()
-                .eq(CrmActivityReminder::getActivityId, id).eq(CrmActivityReminder::getSentFlag, 0));
+        List<CrmActivityReminder> reminders = reminderMapper.selectUnsentByActivityId(id);
         int count = 0;
         LocalDateTime now = LocalDateTime.now();
         for (CrmActivityReminder reminder : reminders) {
@@ -74,10 +69,6 @@ public class CrmActivityReminderService {
     }
 
     public int markOverdue() {
-        return activityMapper.update(null, new LambdaUpdateWrapper<CrmActivity>()
-                .eq(CrmActivity::getActivityType, "TASK").in(CrmActivity::getStatus, "PLANNED", "IN_PROGRESS")
-                .lt(CrmActivity::getEndTime, LocalDateTime.now()).eq(CrmActivity::getOverdueFlag, 0)
-                .set(CrmActivity::getOverdueFlag, 1).set(CrmActivity::getUpdateBy, "system")
-                .set(CrmActivity::getUpdateTime, LocalDateTime.now()));
+        return activityMapper.markOverdueTasks(LocalDateTime.now(), "system");
     }
 }

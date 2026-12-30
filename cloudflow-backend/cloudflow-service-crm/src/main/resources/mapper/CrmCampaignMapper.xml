@@ -29,4 +29,55 @@
             version = version + 1, update_by = #{actor}, update_time = #{now}
         WHERE campaign_id = #{id} AND tenant_id = #{tenantId} AND deleted = 0 AND version = #{version}
     </update>
+    <update id="updateEmailStatistics">
+        UPDATE crm_campaign
+        SET sent_count = #{sentCount},
+            delivered_count = #{deliveredCount},
+            opened_count = #{openedCount},
+            clicked_count = #{clickedCount},
+            bounced_count = #{bouncedCount},
+            unsubscribed_count = #{unsubscribedCount},
+            open_rate = #{openRate},
+            click_rate = #{clickRate},
+            bounce_rate = #{bounceRate},
+            unsubscribe_rate = #{unsubscribeRate},
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE campaign_id = #{campaignId}
+          AND version = #{version}
+          AND deleted = 0
+    </update>
+    <select id="selectActiveCampaignIds" resultType="java.lang.Long">
+        SELECT campaign_id
+        FROM crm_campaign
+        WHERE deleted = 0
+    </select>
+    <sql id="Base_Column_List">
+        campaign_id, tenant_id, campaign_code, campaign_name, campaign_type, status, start_date,
+        end_date, owner_id, owner_name, dept_id, description, budget, actual_cost, revenue,
+        sent_count, delivered_count, opened_count, clicked_count, bounced_count, unsubscribed_count,
+        lead_created_count, opportunity_created_count, won_opportunity_count, open_rate, click_rate,
+        bounce_rate, unsubscribe_rate, roi, deleted, version, create_by, create_time, update_by, update_time
+    </sql>
+    <update id="updateAttributionStats">
+        UPDATE crm_campaign
+        SET lead_created_count = #{leadCreatedCount},
+            opportunity_created_count = #{opportunityCreatedCount},
+            won_opportunity_count = #{wonOpportunityCount},
+            revenue = #{revenue},
+            roi = #{roi},
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE campaign_id = #{campaignId}
+          AND version = #{version}
+          AND deleted = 0
+    </update>
+    <select id="selectNonCancelled" resultType="com.cloudflow.crm.domain.CrmCampaign">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_campaign
+        WHERE deleted = 0
+          AND status &lt;&gt; 'CANCELLED'
+    </select>
 </mapper>

@@ -3,7 +3,6 @@ package com.cloudflow.crm.service.impl;
 import com.cloudflow.crm.exception.CrmBusinessException;
 
 import cn.dev33.satoken.stp.StpUtil;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.datascope.DataScopeUtils;
@@ -72,7 +71,7 @@ public class CrmTargetListService {
         } else {
             list.setQueryCondition(null);
             List<CrmTargetListMember> requested = request.getMembers() == null ? previous == null ? List.of()
-                    : members.selectList(new LambdaQueryWrapper<CrmTargetListMember>().eq(CrmTargetListMember::getListId, list.getListId()).eq(CrmTargetListMember::getDeleted, 0)) : request.getMembers();
+                    : members.selectByListId(list.getListId()) : request.getMembers();
             if (requested.size() > 10000) throw new CrmBusinessException("单个手工名单最多10000名成员");
             Map<String, CrmTargetListMember> index = audience.index(audience.candidates());
             current = requested.stream().map(member -> CrmRecordSupport.require(index.get(CrmAudienceService.key(member)), "名单成员不存在或无权访问"))
@@ -94,7 +93,7 @@ public class CrmTargetListService {
     public List<CrmTargetListMember> currentMembers(CrmTargetList list, List<CrmAudienceService.Candidate> candidates) {
         if ("QUERY".equals(list.getSourceType())) return audience.query(condition(list.getQueryCondition()), candidates);
         Map<String, CrmTargetListMember> index = audience.index(candidates);
-        return members.selectList(new LambdaQueryWrapper<CrmTargetListMember>().eq(CrmTargetListMember::getListId, list.getListId()).eq(CrmTargetListMember::getDeleted, 0))
+        return members.selectByListId(list.getListId())
                 .stream().map(member -> index.get(CrmAudienceService.key(member))).filter(Objects::nonNull).toList();
     }
 
@@ -112,7 +111,7 @@ public class CrmTargetListService {
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
         accessible(id); assertWritable(mapper.lockById(id));
-        if (relations.selectCount(new LambdaQueryWrapper<CrmCampaignTargetList>().eq(CrmCampaignTargetList::getListId, id).eq(CrmCampaignTargetList::getDeleted, 0)) > 0) throw new CrmBusinessException("名单已被营销活动使用，请停用或先取消关联");
+        if (relations.countByListId(id) > 0) throw new CrmBusinessException("名单已被营销活动使用，请停用或先取消关联");
         members.deactivateChildren(id); CrmRecordSupport.saved(mapper.deleteById(id));
     }
 

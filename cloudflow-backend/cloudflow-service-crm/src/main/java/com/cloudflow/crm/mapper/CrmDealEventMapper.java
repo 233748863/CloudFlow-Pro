@@ -10,6 +10,7 @@ import org.apache.ibatis.annotations.Param;
 public interface CrmDealEventMapper extends BaseMapper<CrmDealEvent> {
     CrmDealEvent lockById(@Param("id") Long id);
     CrmDealEvent lockByKey(@Param("eventKey") String eventKey);
+    CrmDealEvent selectByEventKey(@Param("eventKey") String eventKey);
     List<CrmDealEvent> lockReversals(@Param("eventId") Long eventId);
     long countByBiz(@Param("tenantId") Long tenantId,
                     @Param("bizType") String bizType,

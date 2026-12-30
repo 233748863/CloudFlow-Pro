@@ -1,6 +1,5 @@
 package com.cloudflow.crm.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.crm.constant.CrmConstants;
 import com.cloudflow.crm.domain.CrmActivity;
@@ -47,17 +46,15 @@ public class CrmCustomerHealthService {
         CrmHealthCalculator.HealthSnapshot snapshot = CrmHealthCalculator.calculate(
                 customer.getCustomerId(), activities, renewals, receivables, tickets, now);
         String operator = StringUtils.hasText(UserContext.getUserName()) ? UserContext.getUserName() : "system";
-        LambdaUpdateWrapper<CrmCustomer> update = new LambdaUpdateWrapper<CrmCustomer>()
-                .eq(CrmCustomer::getCustomerId, customer.getCustomerId())
-                .eq(CrmCustomer::getTenantId, customer.getTenantId())
-                .eq(CrmCustomer::getDeleted, CrmConstants.DelFlag.NORMAL)
-                .set(CrmCustomer::getHealthLevel, snapshot.level())
-                .set(CrmCustomer::getHealthReason, snapshot.summary())
-                .set(CrmCustomer::getLastFollowUpTime, snapshot.lastFollowUp())
-                .set(CrmCustomer::getNextFollowUpTime, snapshot.nextFollowUp())
-                .set(CrmCustomer::getUpdateBy, operator)
-                .set(CrmCustomer::getUpdateTime, now);
-        CrmRecordSupport.saved(customerMapper.update(null, update));
+        CrmRecordSupport.saved(customerMapper.updateHealthSnapshot(
+                customer.getCustomerId(),
+                customer.getTenantId(),
+                snapshot.level(),
+                snapshot.summary(),
+                snapshot.lastFollowUp(),
+                snapshot.nextFollowUp(),
+                operator,
+                now));
         customer.setHealthLevel(snapshot.level());
         customer.setHealthReason(snapshot.summary());
         customer.setLastFollowUpTime(snapshot.lastFollowUp());

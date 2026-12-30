@@ -13,5 +13,17 @@
           update_by = VALUES(update_by),
           update_time = VALUES(update_time)
     </insert>
+
+    <sql id="Base_Column_List">
+        rule_id, tenant_id, policy_id, rule_type, ticket_status,
+        deleted, create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectByPolicyId" resultType="com.cloudflow.crm.domain.CrmSlaStatusRule">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_sla_status_rule
+        WHERE policy_id = #{policyId}
+          AND deleted = 0
+    </select>
 </mapper>
 

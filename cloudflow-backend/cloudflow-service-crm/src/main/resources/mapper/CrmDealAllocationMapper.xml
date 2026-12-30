@@ -1,7 +1,19 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.crm.mapper.CrmDealAllocationMapper">
+    <sql id="Base_Column_List">
+        allocation_id, tenant_id, event_id, sales_user_id, employee_id, dept_id, role_type,
+        allocated_percentage, allocated_amount, commission_rate, commission_amount,
+        commission_status, comp_change_id, reversal_of_id, create_by, create_time,
+        update_by, update_time
+    </sql>
     <select id="lockByEvent" resultType="com.cloudflow.crm.domain.CrmDealAllocation">
         SELECT * FROM crm_deal_allocation WHERE event_id = #{eventId} FOR UPDATE
+    </select>
+    <select id="selectByEventIdOrderBySalesUserId" resultType="com.cloudflow.crm.domain.CrmDealAllocation">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_deal_allocation
+        WHERE event_id = #{eventId}
+        ORDER BY sales_user_id ASC
     </select>
 </mapper>

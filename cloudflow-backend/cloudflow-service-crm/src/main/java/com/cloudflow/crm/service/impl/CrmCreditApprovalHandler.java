@@ -1,6 +1,5 @@
 package com.cloudflow.crm.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.common.workflow.callback.domain.ApprovalResultDTO;
 import com.cloudflow.common.workflow.callback.handler.ApprovalResultHandler;
 import com.cloudflow.crm.constant.CrmBusinessTypes;
@@ -35,14 +34,9 @@ public class CrmCreditApprovalHandler extends AbstractCrmApprovalHandler impleme
         CrmCustomerCredit proposed = objectMapper.convertValue(parsePayload(approval), CrmCustomerCredit.class);
         CrmCustomerCredit current = CrmRecordSupport.require(creditMapper.lockByCustomer(approval.getBusinessRefId()), "客户额度记录不存在");
         if (!current.getCreditId().equals(proposed.getCreditId())) throw new IllegalStateException("额度审批对象不一致");
-        CrmRecordSupport.saved(creditMapper.update(null, new LambdaUpdateWrapper<CrmCustomerCredit>()
-                .eq(CrmCustomerCredit::getCreditId, current.getCreditId()).eq(CrmCustomerCredit::getVersion, current.getVersion())
-                .set(CrmCustomerCredit::getCreditLimit, proposed.getCreditLimit()).set(CrmCustomerCredit::getOverdueThreshold, proposed.getOverdueThreshold())
-                .set(CrmCustomerCredit::getCurrency, proposed.getCurrency()).set(CrmCustomerCredit::getStatus, proposed.getStatus())
-                .set(CrmCustomerCredit::getEffectiveStart, proposed.getEffectiveStart()).set(CrmCustomerCredit::getEffectiveEnd, proposed.getEffectiveEnd())
-                .set(CrmCustomerCredit::getRemark, proposed.getRemark()).set(CrmCustomerCredit::getInstanceId, dto.getProcessInstanceId())
-                .set(CrmCustomerCredit::getVersion, current.getVersion() + 1).set(CrmCustomerCredit::getUpdateBy, "workflow")
-                .set(CrmCustomerCredit::getUpdateTime, LocalDateTime.now())));
+        CrmRecordSupport.saved(creditMapper.applyApprovedCreditOptimistic(
+                current.getCreditId(), current.getVersion(), proposed,
+                dto.getProcessInstanceId(), "workflow", LocalDateTime.now()));
         auditTrail.record("CRM_CREDIT_APPROVED", "CRM_CUSTOMER:" + current.getCustomerId(),
                 "审批单=" + approval.getApprovalId() + ",原额度=" + current.getCreditLimit() + ",新额度=" + proposed.getCreditLimit(), true);
     }

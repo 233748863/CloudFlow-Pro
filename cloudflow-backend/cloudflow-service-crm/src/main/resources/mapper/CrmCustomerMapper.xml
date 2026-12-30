@@ -228,4 +228,88 @@
           AND territory_id = #{territoryId}
           AND deleted = 0
     </select>
+
+    <update id="updateLevelCode">
+        UPDATE crm_customer
+        SET level_code = #{levelCode},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE customer_id = #{customerId}
+          AND deleted = 0
+    </update>
+
+    <update id="updateLastFollowUpTimeIfLater">
+        UPDATE crm_customer
+        SET last_follow_up_time = #{followUpTime}
+        WHERE customer_id = #{customerId}
+          AND deleted = 0
+          AND (last_follow_up_time IS NULL OR last_follow_up_time &lt; #{followUpTime})
+    </update>
+
+    <update id="updateHealthSnapshot">
+        UPDATE crm_customer
+        SET health_level = #{healthLevel},
+            health_reason = #{healthReason},
+            last_follow_up_time = #{lastFollowUpTime},
+            next_follow_up_time = #{nextFollowUpTime},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE customer_id = #{customerId}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+    </update>
+
+    <update id="softDeleteByIdAndTenant">
+        UPDATE crm_customer
+        SET deleted = 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE customer_id = #{customerId}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+    </update>
+
+    <select id="selectByTenantAndCustomerCode" resultType="com.cloudflow.crm.domain.CrmCustomer">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_customer
+        WHERE tenant_id = #{tenantId}
+          AND customer_code = #{customerCode}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectByOwnerId" resultType="com.cloudflow.crm.domain.CrmCustomer">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_customer
+        WHERE owner_id = #{ownerId}
+          AND deleted = 0
+    </select>
+
+    <update id="reassignOwnerBatch">
+        UPDATE crm_customer
+        SET owner_id = #{toOwnerId},
+            owner_name = #{toOwnerName},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE owner_id = #{fromOwnerId}
+          AND deleted = 0
+    </update>
+
+    <update id="reassignOwnerById">
+        UPDATE crm_customer
+        SET owner_id = #{toOwnerId},
+            owner_name = #{toOwnerName},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE customer_id = #{customerId}
+          AND owner_id = #{fromOwnerId}
+          AND deleted = 0
+    </update>
+
+    <select id="countByOwnerId" resultType="long">
+        SELECT COUNT(1)
+        FROM crm_customer
+        WHERE owner_id = #{ownerId}
+          AND deleted = 0
+    </select>
 </mapper>

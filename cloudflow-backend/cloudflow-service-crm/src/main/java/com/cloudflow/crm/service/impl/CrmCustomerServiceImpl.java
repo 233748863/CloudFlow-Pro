@@ -1,7 +1,5 @@
 package com.cloudflow.crm.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.domain.PageQuery;
@@ -221,13 +219,7 @@ public class CrmCustomerServiceImpl extends CrmServiceSupport<CrmCustomerMapper,
         for (Long id : ids) {
             CrmCustomer customer = getAccessibleCustomer(id);
             assertCustomerDeletable(customer);
-            boolean updated = update(new LambdaUpdateWrapper<CrmCustomer>()
-                    .eq(CrmCustomer::getCustomerId, id)
-                    .eq(CrmCustomer::getTenantId, tenantId)
-                    .eq(CrmCustomer::getDeleted, CrmConstants.DelFlag.NORMAL)
-                    .set(CrmCustomer::getDeleted, CrmConstants.DelFlag.DELETED)
-                    .set(CrmCustomer::getUpdateBy, currentUserName())
-                    .set(CrmCustomer::getUpdateTime, now()));
+            boolean updated = baseMapper.softDeleteByIdAndTenant(id, tenantId, currentUserName(), now()) > 0;
             if (!updated) {
                 throw new IllegalStateException("客户删除失败: " + id);
             }
@@ -272,18 +264,10 @@ public class CrmCustomerServiceImpl extends CrmServiceSupport<CrmCustomerMapper,
         if (customer == null || !CrmConstants.DelFlag.NORMAL.equals(customer.getDeleted())) {
             return;
         }
-        List<CrmActivity> activities = activityMapper.selectList(new LambdaQueryWrapper<CrmActivity>()
-                .eq(CrmActivity::getCustomerId, customerId)
-                .eq(CrmActivity::getDeleted, CrmConstants.DelFlag.NORMAL));
-        List<CrmRenewal> renewals = renewalMapper.selectList(new LambdaQueryWrapper<CrmRenewal>()
-                .eq(CrmRenewal::getCustomerId, customerId)
-                .eq(CrmRenewal::getDeleted, CrmConstants.DelFlag.NORMAL));
-        List<CrmReceivable> receivables = receivableMapper.selectList(new LambdaQueryWrapper<CrmReceivable>()
-                .eq(CrmReceivable::getCustomerId, customerId)
-                .eq(CrmReceivable::getDeleted, CrmConstants.DelFlag.NORMAL));
-        List<CrmServiceTicket> tickets = serviceTicketMapper.selectList(new LambdaQueryWrapper<CrmServiceTicket>()
-                .eq(CrmServiceTicket::getCustomerId, customerId)
-                .eq(CrmServiceTicket::getDeleted, CrmConstants.DelFlag.NORMAL));
+        List<CrmActivity> activities = activityMapper.selectByCustomerId(customerId);
+        List<CrmRenewal> renewals = renewalMapper.selectByCustomerIdOrderByExpireAsc(customerId);
+        List<CrmReceivable> receivables = receivableMapper.selectByCustomerIdOrderByDueAsc(customerId);
+        List<CrmServiceTicket> tickets = serviceTicketMapper.selectByCustomerIdOrderByUpdateDesc(customerId);
         healthService.refresh(customer, activities, renewals, receivables, tickets);
     }
 
@@ -328,33 +312,21 @@ public class CrmCustomerServiceImpl extends CrmServiceSupport<CrmCustomerMapper,
             throw new IllegalArgumentException("客户不存在");
         }
         Long customerId = customer.getCustomerId();
-        Long wonOpportunities = opportunityMapper.selectCount(new LambdaQueryWrapper<CrmOpportunity>()
-                .eq(CrmOpportunity::getCustomerId, customerId)
-                .eq(CrmOpportunity::getDeleted, CrmConstants.DelFlag.NORMAL)
-                .eq(CrmOpportunity::getStage, CrmConstants.OpportunityStage.WON));
-        if (wonOpportunities != null && wonOpportunities > 0) {
+        long wonOpportunities = opportunityMapper.countByCustomerIdAndStage(
+                customerId, CrmConstants.OpportunityStage.WON);
+        if (wonOpportunities > 0) {
             throw new IllegalArgumentException("客户存在赢单商机，禁止删除");
         }
-        Long activeOpportunities = opportunityMapper.selectCount(new LambdaQueryWrapper<CrmOpportunity>()
-                .eq(CrmOpportunity::getCustomerId, customerId)
-                .eq(CrmOpportunity::getDeleted, CrmConstants.DelFlag.NORMAL)
-                .notIn(CrmOpportunity::getStage,
-                        CrmConstants.OpportunityStage.WON,
-                        CrmConstants.OpportunityStage.LOST));
-        if (activeOpportunities != null && activeOpportunities > 0) {
+        long activeOpportunities = opportunityMapper.countActiveByCustomerId(customerId);
+        if (activeOpportunities > 0) {
             throw new IllegalArgumentException("客户存在有效商机，禁止删除");
         }
-        Long quotes = quoteMapper.selectCount(new LambdaQueryWrapper<CrmQuote>()
-                .eq(CrmQuote::getCustomerId, customerId)
-                .eq(CrmQuote::getDeleted, CrmConstants.DelFlag.NORMAL));
-        if (quotes != null && quotes > 0) {
+        long quotes = quoteMapper.countByCustomerId(customerId);
+        if (quotes > 0) {
             throw new IllegalArgumentException("客户存在报价记录，禁止删除");
         }
-        Long unpaidReceivables = receivableMapper.selectCount(new LambdaQueryWrapper<CrmReceivable>()
-                .eq(CrmReceivable::getCustomerId, customerId)
-                .eq(CrmReceivable::getDeleted, CrmConstants.DelFlag.NORMAL)
-                .ne(CrmReceivable::getStatus, CrmConstants.ReceivableStatus.RECEIVED));
-        if (unpaidReceivables != null && unpaidReceivables > 0) {
+        long unpaidReceivables = receivableMapper.countUnpaidByCustomerId(customerId);
+        if (unpaidReceivables > 0) {
             throw new IllegalArgumentException("客户存在未结清回款，禁止删除");
         }
     }

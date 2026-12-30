@@ -4,6 +4,25 @@
     <select id="lockById" resultType="com.cloudflow.crm.domain.CrmApproval">
         SELECT * FROM crm_approval WHERE approval_id = #{id} AND deleted = 0 FOR UPDATE
     </select>
+    <update id="updateStatusByInstanceId">
+        UPDATE crm_approval
+        SET status = #{status},
+            approval_comment = #{approvalComment},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE approval_id = #{approvalId}
+          AND instance_id = #{instanceId}
+          AND deleted = 0
+    </update>
+    <update id="bindInstanceIdIfPending">
+        UPDATE crm_approval
+        SET instance_id = #{instanceId},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE approval_id = #{approvalId}
+          AND status = 'PENDING'
+          AND deleted = 0
+    </update>
     <select id="countPendingByBusinessRef" resultType="long">
         SELECT COUNT(1)
         FROM crm_approval

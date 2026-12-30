@@ -22,4 +22,45 @@
           AND sent_flag = 0
         ORDER BY reminder_id ASC
     </select>
+
+    <select id="selectByActivityIdOrderById" resultType="com.cloudflow.crm.domain.CrmActivityReminder">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_activity_reminder
+        WHERE activity_id = #{activityId}
+        ORDER BY reminder_id ASC
+    </select>
+
+    <select id="selectUnsentByActivityId" resultType="com.cloudflow.crm.domain.CrmActivityReminder">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_activity_reminder
+        WHERE activity_id = #{activityId}
+          AND sent_flag = 0
+    </select>
+
+    <delete id="deleteByActivityId">
+        DELETE FROM crm_activity_reminder
+        WHERE activity_id = #{activityId}
+    </delete>
+
+    <delete id="deleteUnsentByActivityId">
+        DELETE FROM crm_activity_reminder
+        WHERE activity_id = #{activityId}
+          AND sent_flag = 0
+    </delete>
+
+    <delete id="deleteByActivityIdAndIds">
+        DELETE FROM crm_activity_reminder
+        WHERE activity_id = #{activityId}
+          <choose>
+              <when test="reminderIds != null and !reminderIds.isEmpty()">
+                  AND reminder_id IN
+                  <foreach collection="reminderIds" item="reminderId" open="(" separator="," close=")">
+                      #{reminderId}
+                  </foreach>
+              </when>
+              <otherwise>
+                  AND 1 = 0
+              </otherwise>
+          </choose>
+    </delete>
 </mapper>

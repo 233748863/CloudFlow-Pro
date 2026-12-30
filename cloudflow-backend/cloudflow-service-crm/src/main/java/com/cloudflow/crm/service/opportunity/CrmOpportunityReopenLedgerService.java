@@ -1,6 +1,5 @@
 package com.cloudflow.crm.service.opportunity;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.crm.domain.CrmDealAllocation;
 import com.cloudflow.crm.domain.CrmDealEvent;
 import com.cloudflow.crm.domain.CrmOpportunity;
@@ -113,8 +112,7 @@ public class CrmOpportunityReopenLedgerService {
     }
 
     private List<CrmDealAllocation> entries(CrmDealEvent event) {
-        List<CrmDealAllocation> rows = allocations.selectList(new LambdaQueryWrapper<CrmDealAllocation>()
-                .eq(CrmDealAllocation::getEventId, event.getEventId()).orderByAsc(CrmDealAllocation::getSalesUserId));
+        List<CrmDealAllocation> rows = allocations.selectByEventIdOrderBySalesUserId(event.getEventId());
         if (rows.isEmpty() || rows.stream().anyMatch(entry -> !Objects.equals(entry.getTenantId(), event.getTenantId())
                 || entry.getAllocatedAmount() == null || entry.getAllocatedPercentage() == null)
                 || rows.stream().map(CrmDealAllocation::getSalesUserId).distinct().count() != rows.size()

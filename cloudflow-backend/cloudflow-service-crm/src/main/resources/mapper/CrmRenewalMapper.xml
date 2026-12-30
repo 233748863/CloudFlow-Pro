@@ -4,6 +4,16 @@
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.crm.mapper.CrmRenewalMapper">
 
+    <update id="updateStatusByInstanceId">
+        UPDATE crm_renewal
+        SET status = #{status},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE renewal_id = #{renewalId}
+          AND instance_id = #{instanceId}
+          AND deleted = 0
+    </update>
+
     <select id="selectPageByDataScope" resultType="com.cloudflow.crm.domain.CrmRenewal">
         SELECT t.renewal_id,
                t.tenant_id,
@@ -92,5 +102,68 @@
           AND current_expire_date BETWEEN #{startDate} AND #{endDate}
         ORDER BY current_expire_date ASC
         LIMIT #{limit}
+    </select>
+
+    <sql id="Base_Column_List">
+        renewal_id, tenant_id, instance_id, renewal_no, customer_id, customer_name, contract_id,
+        contract_no, renewal_name, renewal_amount, expected_sign_date, current_expire_date,
+        next_expire_date, owner_id, owner_name, renewed_opportunity_id, renewed_contract_id,
+        summary, remark, status, deleted, version, create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectByCustomerIdOrderByExpireAsc" resultType="com.cloudflow.crm.domain.CrmRenewal">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_renewal
+        WHERE customer_id = #{customerId}
+          AND deleted = 0
+        ORDER BY current_expire_date ASC
+    </select>
+
+    <select id="selectOpenByOwnerId" resultType="com.cloudflow.crm.domain.CrmRenewal">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_renewal
+        WHERE owner_id = #{ownerId}
+          AND deleted = 0
+          AND status NOT IN ('WON', 'LOST', 'CLOSED')
+    </select>
+
+    <update id="reassignOwnerBatch">
+        UPDATE crm_renewal
+        SET owner_id = #{toOwnerId},
+            owner_name = #{toOwnerName},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE owner_id = #{fromOwnerId}
+          AND deleted = 0
+          AND status NOT IN ('WON', 'LOST', 'CLOSED')
+    </update>
+
+    <update id="reassignOwnerById">
+        UPDATE crm_renewal
+        SET owner_id = #{toOwnerId},
+            owner_name = #{toOwnerName},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE renewal_id = #{renewalId}
+          AND owner_id = #{fromOwnerId}
+          AND deleted = 0
+          AND status NOT IN ('WON', 'LOST', 'CLOSED')
+    </update>
+
+    <update id="bindInstanceIdIfBlank">
+        UPDATE crm_renewal
+        SET instance_id = #{instanceId},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE renewal_id = #{renewalId}
+          AND deleted = 0
+          AND (instance_id IS NULL OR instance_id = '')
+    </update>
+
+    <select id="countByOwnerId" resultType="long">
+        SELECT COUNT(1)
+        FROM crm_renewal
+        WHERE owner_id = #{ownerId}
+          AND deleted = 0
     </select>
 </mapper>

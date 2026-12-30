@@ -1,7 +1,6 @@
 package com.cloudflow.crm.service.deal;
 
 import cn.dev33.satoken.stp.StpUtil;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.audit.domain.SysAuditLogEntity;
@@ -15,7 +14,6 @@ import com.cloudflow.common.event.commission.CommissionEvents.Progress;
 import com.cloudflow.common.event.commission.CommissionEvents.Reference;
 import com.cloudflow.common.event.core.BusinessEventEnvelope;
 import com.cloudflow.common.event.outbox.OutboxEvent;
-import com.cloudflow.common.event.outbox.OutboxEventMapper;
 import com.cloudflow.crm.domain.CrmDealAllocation;
 import com.cloudflow.crm.domain.CrmDealEvent;
 import com.cloudflow.crm.exception.CrmBusinessException;
@@ -25,6 +23,7 @@ import com.cloudflow.crm.mapper.CrmCommissionMapper.Filters;
 import com.cloudflow.crm.mapper.CrmCommissionMapper.Row;
 import com.cloudflow.crm.mapper.CrmDealAllocationMapper;
 import com.cloudflow.crm.mapper.CrmDealEventMapper;
+import com.cloudflow.crm.mapper.CrmOutboxEventMapper;
 import com.cloudflow.crm.service.impl.CrmAuditTrail;
 import com.cloudflow.crm.service.impl.CrmRecordSupport;
 import com.cloudflow.crm.service.receivable.CrmReceivableAccessService;
@@ -71,7 +70,7 @@ public class CrmCommissionService {
     private final CrmOaSupportHelper oaSupport;
     private final CrmAuthSupportHelper authSupport;
     private final SysAuditLogMapper auditLogMapper;
-    private final OutboxEventMapper outbox;
+    private final CrmOutboxEventMapper outbox;
     private final CrmAuditTrail audit;
     private final PlatformTransactionManager transactions;
     private final ObjectMapper json;
@@ -449,9 +448,7 @@ public class CrmCommissionService {
         if (eventId == null || !eventId.matches("[0-9a-f-]{36}")) {
             throw invalid("提成来源编号无效");
         }
-        return outbox.selectOne(new LambdaQueryWrapper<OutboxEvent>()
-                .eq(OutboxEvent::getTenantId, tenant())
-                .eq(OutboxEvent::getEventId, eventId));
+        return outbox.selectByTenantAndEventId(tenant(), eventId);
     }
 
     private JsonNode tree(String text) {

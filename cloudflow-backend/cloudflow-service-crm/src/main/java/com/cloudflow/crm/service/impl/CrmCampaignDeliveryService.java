@@ -1,6 +1,5 @@
 package com.cloudflow.crm.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.domain.PageQuery;
@@ -64,8 +63,7 @@ public class CrmCampaignDeliveryService {
 
     public List<CrmMassEmail> list(Long campaignId) {
         campaign(campaignId, access.current(), false);
-        return tasks.selectList(new LambdaQueryWrapper<CrmMassEmail>().eq(CrmMassEmail::getCampaignId, campaignId)
-                .eq(CrmMassEmail::getDeleted, 0).orderByDesc(CrmMassEmail::getMassEmailId));
+        return tasks.selectByCampaignId(campaignId);
     }
 
     public List<com.cloudflow.common.message.api.MessageEmailTemplateChoice> templates() {
@@ -77,8 +75,7 @@ public class CrmCampaignDeliveryService {
 
     public Map<String, Object> detail(Long id, PageQuery page) {
         CrmMassEmail task = accessible(id, access.current(), false);
-        Page<CrmMassEmailRecipient> selected = recipients.selectPage(page.build(), new LambdaQueryWrapper<CrmMassEmailRecipient>()
-                .eq(CrmMassEmailRecipient::getMassEmailId, id).orderByAsc(CrmMassEmailRecipient::getRecipientId));
+        Page<CrmMassEmailRecipient> selected = recipients.selectPageByMassEmailId(page.build(), id);
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("task", task); result.put("recipients", PageResult.build(selected));
         result.put("policy", policyView(policies.get(task.getTenantId())));
@@ -191,9 +188,7 @@ public class CrmCampaignDeliveryService {
             verifyPreview(command, digest(task, campaign, actor, audience, template, policy), audience.recipients().size(), policy, false);
             String address = CrmEmailSecurity.address(command.testAddress());
             if (suppressions.exists(task.getTenantId(), CrmEmailSecurity.emailHash(address))) throw new CrmBusinessException("指定测试邮箱已退订，未发送邮件");
-            CrmMassEmailRecipient existing = recipients.selectOne(new LambdaQueryWrapper<CrmMassEmailRecipient>()
-                    .eq(CrmMassEmailRecipient::getMassEmailId, id).eq(CrmMassEmailRecipient::getTestFlag, 1)
-                    .eq(CrmMassEmailRecipient::getEmailHash, CrmEmailSecurity.emailHash(address)));
+            CrmMassEmailRecipient existing = recipients.selectTestRecipient(id, CrmEmailSecurity.emailHash(address));
             if (existing != null) {
                 JsonNode frozen = snapshots.document(existing);
                 if (!frozen.path("taskVersion").isInt() || frozen.path("taskVersion").intValue() != task.getVersion()
@@ -280,7 +275,7 @@ public class CrmCampaignDeliveryService {
     }
 
     public void aggregate() {
-        for (CrmMassEmail task : tasks.selectList(new LambdaQueryWrapper<CrmMassEmail>().eq(CrmMassEmail::getDeleted, 0).isNotNull(CrmMassEmail::getRecipientSnapshotTime))) {
+        for (CrmMassEmail task : tasks.selectWithRecipientSnapshot()) {
             transactions.execute(status -> { statistics.refreshTask(tasks.selectForUpdate(CrmRecordSupport.tenantId(), task.getMassEmailId())); return null; });
         }
         for (Long campaignId : statistics.campaignIds()) statistics.refreshCampaign(campaignId);

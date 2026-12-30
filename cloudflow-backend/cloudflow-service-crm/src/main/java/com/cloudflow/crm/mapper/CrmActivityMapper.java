@@ -29,4 +29,22 @@ public interface CrmActivityMapper extends BaseMapper<CrmActivity> {
     int migrateLeadActivitiesToCustomer(@Param("tenantId") Long tenantId, @Param("leadId") Long leadId,
             @Param("customerId") Long customerId, @Param("customerName") String customerName,
             @Param("opportunityId") Long opportunityId, @Param("updateBy") String updateBy);
+    int markOverdueTasks(@Param("now") LocalDateTime now, @Param("updateBy") String updateBy);
+
+    List<CrmActivity> selectRecentByCustomerIds(@Param("customerIds") List<Long> customerIds, @Param("limit") int limit);
+
+    List<CrmActivity> selectActiveByOwnerId(@Param("ownerId") Long ownerId);
+
+    int reassignOwnerBatch(@Param("fromOwnerId") Long fromOwnerId,
+                           @Param("toOwnerId") Long toOwnerId,
+                           @Param("toOwnerName") String toOwnerName,
+                           @Param("updateBy") String updateBy,
+                           @Param("updateTime") LocalDateTime updateTime);
+
+    int reassignOwnerById(@Param("activityId") Long activityId,
+                          @Param("fromOwnerId") Long fromOwnerId,
+                          @Param("toOwnerId") Long toOwnerId,
+                          @Param("toOwnerName") String toOwnerName,
+                          @Param("updateBy") String updateBy,
+                          @Param("updateTime") LocalDateTime updateTime);
 }

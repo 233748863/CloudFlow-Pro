@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.crm.mapper.CrmMassEmailMapper">
+    <sql id="Base_Column_List">
+        mass_email_id, tenant_id, campaign_id, subject, template_code, from_address,
+        from_name, reply_to, scheduled_time, status, total_count, sent_count, failed_count,
+        start_time, end_time, delivery_summary, recipient_snapshot_time,
+        deleted, version, create_by, create_time, update_by, update_time
+    </sql>
     <select id="selectForUpdate" resultType="com.cloudflow.crm.domain.CrmMassEmail">
         SELECT * FROM crm_mass_email WHERE tenant_id = #{tenantId} AND mass_email_id = #{massEmailId} AND deleted = 0 FOR UPDATE
     </select>
@@ -10,5 +16,24 @@
             AND EXISTS(SELECT 1 FROM crm_mass_email_recipient recipient WHERE recipient.tenant_id = #{tenantId}
                 AND recipient.mass_email_id = crm_mass_email.mass_email_id AND recipient.test_flag = 0 AND recipient.status = 'PENDING')
         ORDER BY scheduled_time, mass_email_id LIMIT #{limit}
+    </select>
+    <select id="selectByCampaignId" resultType="com.cloudflow.crm.domain.CrmMassEmail">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_mass_email
+        WHERE campaign_id = #{campaignId}
+          AND deleted = 0
+        ORDER BY mass_email_id DESC
+    </select>
+    <select id="selectWithRecipientSnapshot" resultType="com.cloudflow.crm.domain.CrmMassEmail">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_mass_email
+        WHERE deleted = 0
+          AND recipient_snapshot_time IS NOT NULL
+    </select>
+    <select id="countByCampaignId" resultType="long">
+        SELECT COUNT(1)
+        FROM crm_mass_email
+        WHERE campaign_id = #{campaignId}
+          AND deleted = 0
     </select>
 </mapper>

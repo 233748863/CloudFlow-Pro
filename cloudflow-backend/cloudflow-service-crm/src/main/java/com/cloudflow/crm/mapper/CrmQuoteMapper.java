@@ -10,6 +10,7 @@ import org.apache.ibatis.annotations.Param;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 
 @Mapper
@@ -22,6 +23,12 @@ public interface CrmQuoteMapper extends BaseMapper<CrmQuote> {
                               @Param("instanceId") String instanceId,
                               @Param("updateBy") String updateBy,
                               @Param("updateTime") LocalDateTime updateTime);
+
+    int updateStatusByInstanceId(@Param("quoteId") Long quoteId,
+                                 @Param("instanceId") String instanceId,
+                                 @Param("status") String status,
+                                 @Param("updateBy") String updateBy,
+                                 @Param("updateTime") LocalDateTime updateTime);
 
     List<CrmQuote> selectDueQuotesForExpire(@Param("today") LocalDate today);
 
@@ -53,4 +60,14 @@ public interface CrmQuoteMapper extends BaseMapper<CrmQuote> {
 
     List<CrmQuote> selectActiveByOwnerId(@Param("tenantId") Long tenantId,
                                          @Param("ownerId") Long ownerId);
+
+    List<CrmQuote> selectByOpportunityIds(@Param("opportunityIds") Collection<Long> opportunityIds);
+
+    long countByCustomerId(@Param("customerId") Long customerId);
+
+    List<CrmQuote> selectByCustomerIdOrderByUpdateDesc(@Param("customerId") Long customerId);
+
+    List<CrmQuote> selectRecentByCustomerIds(@Param("customerIds") List<Long> customerIds, @Param("limit") int limit);
+
+    long countByOwnerId(@Param("ownerId") Long ownerId);
 }

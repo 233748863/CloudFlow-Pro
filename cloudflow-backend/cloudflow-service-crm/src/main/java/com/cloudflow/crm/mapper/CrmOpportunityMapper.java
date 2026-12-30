@@ -8,6 +8,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 
 @Mapper
@@ -41,4 +42,19 @@ public interface CrmOpportunityMapper extends BaseMapper<CrmOpportunity> {
 
     List<CrmOpportunity> selectStalledOpenByFollowUp(@Param("tenantId") Long tenantId,
                                                      @Param("threshold") LocalDateTime threshold);
+
+    int updateLatestFollowUpTimeIfLater(@Param("opportunityId") Long opportunityId,
+                                        @Param("followUpTime") LocalDateTime followUpTime);
+
+    List<CrmOpportunity> selectByCampaignAndCustomerIds(@Param("campaignId") Long campaignId,
+                                                        @Param("customerIds") Collection<Long> customerIds);
+
+    long countByCustomerIdAndStage(@Param("customerId") Long customerId,
+                                   @Param("stage") String stage);
+
+    long countActiveByCustomerId(@Param("customerId") Long customerId);
+
+    List<CrmOpportunity> selectByCustomerIdOrderByUpdateDesc(@Param("customerId") Long customerId);
+
+    long countByOwnerId(@Param("ownerId") Long ownerId);
 }

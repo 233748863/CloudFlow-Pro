@@ -22,4 +22,17 @@
         </if>
         ORDER BY competitor_id DESC
     </select>
+
+    <select id="selectCompetitorPage" resultType="com.cloudflow.crm.domain.CrmCompetitor">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_competitor
+        WHERE deleted = 0
+        ORDER BY competitor_id ASC
+    </select>
+
+    <select id="selectAllActive" resultType="com.cloudflow.crm.domain.CrmCompetitor">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_competitor
+        WHERE deleted = 0
+    </select>
 </mapper>

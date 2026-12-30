@@ -1,6 +1,5 @@
 package com.cloudflow.crm.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.event.core.BusinessEventEnvelope;
 import com.cloudflow.common.event.outbox.OutboxEvent;
 import com.cloudflow.common.event.outbox.OutboxEventMapper;
@@ -52,8 +51,7 @@ public class CrmActivityMessageSourceService {
             MessageReceiver receiver = request.safeReceivers().get(0);
             if (!"USER".equals(receiver.getReceiverType()) || receiver.getReceiverId() == null) return denied("SOURCE_INVALID");
             Long tenantId = CrmRecordSupport.tenantId();
-            OutboxEvent stored = events.selectOne(new LambdaQueryWrapper<OutboxEvent>()
-                    .eq(OutboxEvent::getTenantId, tenantId).eq(OutboxEvent::getEventId, check.eventId()));
+            OutboxEvent stored = events.selectByEventIdAndTenantId(check.eventId(), tenantId);
             if (stored == null || !SOURCE.equals(stored.getAggregateType()) || !MessageEventType.SEND.equals(stored.getEventType())) return denied("SOURCE_INVALID");
             BusinessEventEnvelope envelope = json.readValue(stored.getPayloadJson(), BusinessEventEnvelope.class);
             if (!SOURCE.equals(envelope.getSourceModule()) || !Objects.equals(tenantId, envelope.getTenantId())

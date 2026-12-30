@@ -2,7 +2,6 @@ package com.cloudflow.crm.service.impl;
 
 import com.cloudflow.crm.exception.CrmBusinessException;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.domain.PageQuery;
@@ -30,13 +29,11 @@ public class CrmLostAnalysisService {
     private final CrmReferenceService references;
 
     public PageResult<CrmLostReason> reasons(PageQuery page) {
-        return PageResult.build(reasonMapper.selectPage(page.build(), new LambdaQueryWrapper<CrmLostReason>()
-                .orderByAsc(CrmLostReason::getSortNo, CrmLostReason::getReasonId)));
+        return PageResult.build(reasonMapper.selectReasonPage(page.build()));
     }
 
     public PageResult<CrmCompetitor> competitors(PageQuery page) {
-        return PageResult.build(competitorMapper.selectPage(page.build(), new LambdaQueryWrapper<CrmCompetitor>()
-                .orderByAsc(CrmCompetitor::getCompetitorId)));
+        return PageResult.build(competitorMapper.selectCompetitorPage(page.build()));
     }
 
     @Audit(name = "维护丢单原因", spel = "#reason", diff = true)
@@ -95,7 +92,7 @@ public class CrmLostAnalysisService {
     @Transactional(rollbackFor = Exception.class)
     public void applyApproved(CrmOpportunity opportunity, List<CrmOpportunityLossDTO.Reason> reasons) {
         validateShape(reasons);
-        detailMapper.delete(new LambdaQueryWrapper<CrmOpportunityLostDetail>().eq(CrmOpportunityLostDetail::getOpportunityId, opportunity.getOpportunityId()));
+        detailMapper.softDeleteByOpportunityId(opportunity.getOpportunityId());
         for (CrmOpportunityLossDTO.Reason input : reasons) {
             CrmRecordSupport.require(reasonMapper.selectById(input.getReasonId()), "审批中的丢单原因已删除，请恢复配置后重试");
             if (input.getCompetitorId() != null) CrmRecordSupport.require(competitorMapper.selectById(input.getCompetitorId()), "审批中的竞争对手已删除");
@@ -110,7 +107,7 @@ public class CrmLostAnalysisService {
 
     public List<CrmOpportunityLostDetail> details(Long opportunityId) {
         references.opportunity(opportunityId);
-        return detailMapper.selectList(new LambdaQueryWrapper<CrmOpportunityLostDetail>().eq(CrmOpportunityLostDetail::getOpportunityId, opportunityId));
+        return detailMapper.selectByOpportunityIdSimple(opportunityId);
     }
 
     public Report report(LocalDate start, LocalDate end) {
@@ -124,16 +121,15 @@ public class CrmLostAnalysisService {
         List<Long> lostIds = opportunities.stream().filter(opportunity -> "LOST".equals(opportunity.getStage())).map(CrmOpportunity::getOpportunityId).toList();
         List<CrmOpportunityLostDetail> details = new ArrayList<>();
         for (int offset = 0; offset < lostIds.size(); offset += 500) {
-            details.addAll(detailMapper.selectList(new LambdaQueryWrapper<CrmOpportunityLostDetail>()
-                    .in(CrmOpportunityLostDetail::getOpportunityId, lostIds.subList(offset, Math.min(offset + 500, lostIds.size())))));
+            details.addAll(detailMapper.selectByOpportunityIds(lostIds.subList(offset, Math.min(offset + 500, lostIds.size()))));
         }
-        Map<Long, CrmLostReason> reasons = reasonMapper.selectList(new LambdaQueryWrapper<>()).stream().collect(Collectors.toMap(CrmLostReason::getReasonId, Function.identity()));
+        Map<Long, CrmLostReason> reasons = reasonMapper.selectAllActive().stream().collect(Collectors.toMap(CrmLostReason::getReasonId, Function.identity()));
         List<ReasonTotal> byReason = details.stream().collect(Collectors.groupingBy(CrmOpportunityLostDetail::getLostReasonId)).entrySet().stream()
                 .map(entry -> new ReasonTotal(entry.getKey(), reasons.containsKey(entry.getKey()) ? reasons.get(entry.getKey()).getReasonName() : "已停用原因",
                         entry.getValue().stream().map(CrmOpportunityLostDetail::getOpportunityId).distinct().count(),
                         entry.getValue().stream().map(CrmOpportunityLostDetail::getAmountLost).filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add)))
                 .sorted(Comparator.comparingLong(ReasonTotal::count).reversed().thenComparing(ReasonTotal::reasonId)).toList();
-        List<CompetitorTotal> byCompetitor = competitorMapper.selectList(new LambdaQueryWrapper<>()).stream().map(competitor -> new CompetitorTotal(
+        List<CompetitorTotal> byCompetitor = competitorMapper.selectAllActive().stream().map(competitor -> new CompetitorTotal(
                 competitor.getCompetitorId(), competitor.getCompetitorName(), opportunities.stream()
                 .filter(opportunity -> "WON".equals(opportunity.getStage()) && competitor.getCompetitorId().equals(opportunity.getCompetitorId())).count(),
                 details.stream().filter(detail -> competitor.getCompetitorId().equals(detail.getCompetitorId()))

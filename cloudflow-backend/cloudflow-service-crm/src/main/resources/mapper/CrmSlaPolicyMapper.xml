@@ -28,4 +28,33 @@
         </if>
         ORDER BY priority ASC, policy_id DESC
     </select>
+
+    <select id="selectPolicyPage" resultType="com.cloudflow.crm.domain.CrmSlaPolicy">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_sla_policy
+        WHERE deleted = 0
+        ORDER BY priority ASC, policy_id ASC
+    </select>
+
+    <update id="clearOtherDefaults">
+        UPDATE crm_sla_policy
+        SET default_flag = 0
+        WHERE policy_id &lt;&gt; #{excludePolicyId}
+          AND default_flag = 1
+          AND deleted = 0
+    </update>
+
+    <update id="disablePolicy">
+        UPDATE crm_sla_policy
+        SET status = 'DISABLED'
+        WHERE policy_id = #{policyId}
+          AND deleted = 0
+    </update>
+
+    <select id="selectEnabledCurrentTenant" resultType="com.cloudflow.crm.domain.CrmSlaPolicy">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_sla_policy
+        WHERE status = 'ENABLED'
+          AND deleted = 0
+    </select>
 </mapper>

@@ -4,4 +4,20 @@
     <select id="lockTree" resultType="com.cloudflow.crm.domain.CrmTerritory">
         SELECT * FROM crm_territory WHERE deleted = 0 FOR UPDATE
     </select>
+
+    <sql id="Base_Column_List">
+        territory_id, tenant_id, territory_code, territory_name, parent_id, level_path,
+        sort_no, owner_id, status, remark, deleted, version, create_by, create_time,
+        update_by, update_time
+    </sql>
+
+    <select id="selectByLevelPathPrefix" resultType="com.cloudflow.crm.domain.CrmTerritory">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_territory
+        WHERE deleted = 0
+        <if test="levelPathPrefix != null and levelPathPrefix != ''">
+            AND level_path LIKE CONCAT(#{levelPathPrefix}, '%')
+        </if>
+        ORDER BY sort_no ASC, territory_id ASC
+    </select>
 </mapper>

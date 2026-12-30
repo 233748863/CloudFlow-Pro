@@ -1,6 +1,5 @@
 package com.cloudflow.crm.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.workflow.callback.config.WorkflowCallbackConstants;
 import com.cloudflow.common.workflow.callback.domain.ApprovalResultDTO;
@@ -86,13 +85,12 @@ public class RenewalApprovalHandler implements ApprovalResultHandler {
         if (renewal == null) {
             throw new IllegalStateException("未找到续约记录，businessId=" + dto.getBusinessId());
         }
-        LambdaUpdateWrapper<CrmRenewal> wrapper = new LambdaUpdateWrapper<>();
-        wrapper.eq(CrmRenewal::getRenewalId, dto.getBusinessId())
-                .eq(CrmRenewal::getInstanceId, dto.getProcessInstanceId())
-                .set(CrmRenewal::getStatus, status)
-                .set(CrmRenewal::getUpdateBy, WorkflowCallbackConstants.WORKFLOW_UPDATE_BY)
-                .set(CrmRenewal::getUpdateTime, LocalDateTime.now());
-        int updated = renewalMapper.update(null, wrapper);
+        int updated = renewalMapper.updateStatusByInstanceId(
+                dto.getBusinessId(),
+                dto.getProcessInstanceId(),
+                status,
+                WorkflowCallbackConstants.WORKFLOW_UPDATE_BY,
+                LocalDateTime.now());
         if (updated <= 0) {
             if (WorkflowCallbackInstanceGuard.shouldSkipStaleCallback(
                     "CRM续约", dto.getBusinessId(), renewal.getInstanceId(), dto.getProcessInstanceId())) {

@@ -1,11 +1,21 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.crm.mapper.CrmDealEventMapper">
+    <sql id="Base_Column_List">
+        event_id, tenant_id, event_key, event_type, biz_type, biz_id, customer_id,
+        amount, currency, occurred_time, team_version, source_snapshot,
+        reversal_of_id, baseline_flag, create_by, create_time
+    </sql>
     <select id="lockById" resultType="com.cloudflow.crm.domain.CrmDealEvent">
         SELECT * FROM crm_deal_event WHERE event_id = #{id} FOR UPDATE
     </select>
     <select id="lockByKey" resultType="com.cloudflow.crm.domain.CrmDealEvent">
         SELECT * FROM crm_deal_event WHERE event_key = #{eventKey} FOR UPDATE
+    </select>
+    <select id="selectByEventKey" resultType="com.cloudflow.crm.domain.CrmDealEvent">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_deal_event
+        WHERE event_key = #{eventKey}
     </select>
     <select id="lockReversals" resultType="com.cloudflow.crm.domain.CrmDealEvent">
         SELECT * FROM crm_deal_event WHERE reversal_of_id = #{eventId} FOR UPDATE

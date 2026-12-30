@@ -15,4 +15,28 @@
           AND deleted = 0
         ORDER BY is_primary_flag DESC, detail_id ASC
     </select>
+
+    <update id="softDeleteByOpportunityId">
+        UPDATE crm_opportunity_lost_detail
+        SET deleted = 1
+        WHERE opportunity_id = #{opportunityId}
+          AND deleted = 0
+    </update>
+
+    <select id="selectByOpportunityIdSimple" resultType="com.cloudflow.crm.domain.CrmOpportunityLostDetail">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_opportunity_lost_detail
+        WHERE opportunity_id = #{opportunityId}
+          AND deleted = 0
+    </select>
+
+    <select id="selectByOpportunityIds" resultType="com.cloudflow.crm.domain.CrmOpportunityLostDetail">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_opportunity_lost_detail
+        WHERE deleted = 0
+          AND opportunity_id IN
+          <foreach collection="opportunityIds" item="opportunityId" open="(" separator="," close=")">
+              #{opportunityId}
+          </foreach>
+    </select>
 </mapper>

@@ -17,4 +17,17 @@
         </if>
         ORDER BY sort_no ASC, reason_id ASC
     </select>
+
+    <select id="selectReasonPage" resultType="com.cloudflow.crm.domain.CrmLostReason">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_lost_reason
+        WHERE deleted = 0
+        ORDER BY sort_no ASC, reason_id ASC
+    </select>
+
+    <select id="selectAllActive" resultType="com.cloudflow.crm.domain.CrmLostReason">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_lost_reason
+        WHERE deleted = 0
+    </select>
 </mapper>

@@ -1,6 +1,5 @@
 package com.cloudflow.crm.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.common.workflow.callback.config.WorkflowCallbackConstants;
 import com.cloudflow.common.workflow.callback.domain.ApprovalResultDTO;
 import com.cloudflow.common.workflow.callback.util.WorkflowCallbackInstanceGuard;
@@ -36,14 +35,15 @@ abstract class AbstractCrmApprovalHandler {
     }
 
     protected boolean updateApprovalStatus(CrmApproval approval, ApprovalResultDTO dto, boolean approved) {
-        LambdaUpdateWrapper<CrmApproval> wrapper = new LambdaUpdateWrapper<>();
-        wrapper.eq(CrmApproval::getApprovalId, approval.getApprovalId())
-                .eq(CrmApproval::getInstanceId, dto.getProcessInstanceId())
-                .set(CrmApproval::getStatus, approved ? "APPROVED" : "REJECTED")
-                .set(CrmApproval::getApprovalComment, dto.getApprovalComment())
-                .set(CrmApproval::getUpdateBy, WorkflowCallbackConstants.WORKFLOW_UPDATE_BY)
-                .set(CrmApproval::getUpdateTime, LocalDateTime.now());
-        int updated = approvalMapper.update(null, wrapper);
+        String targetStatus = approved ? "APPROVED" : "REJECTED";
+        LocalDateTime now = LocalDateTime.now();
+        int updated = approvalMapper.updateStatusByInstanceId(
+                approval.getApprovalId(),
+                dto.getProcessInstanceId(),
+                targetStatus,
+                dto.getApprovalComment(),
+                WorkflowCallbackConstants.WORKFLOW_UPDATE_BY,
+                now);
         if (updated <= 0) {
             if (WorkflowCallbackInstanceGuard.shouldSkipStaleCallback(
                     "CRM审批流水", approval.getApprovalId(), approval.getInstanceId(), dto.getProcessInstanceId())) {
@@ -51,10 +51,10 @@ abstract class AbstractCrmApprovalHandler {
             }
             throw new IllegalStateException("CRM审批流水回写失败: " + approval.getApprovalId());
         }
-        approval.setStatus(approved ? "APPROVED" : "REJECTED");
+        approval.setStatus(targetStatus);
         approval.setApprovalComment(dto.getApprovalComment());
         approval.setUpdateBy(WorkflowCallbackConstants.WORKFLOW_UPDATE_BY);
-        approval.setUpdateTime(LocalDateTime.now());
+        approval.setUpdateTime(now);
         return true;
     }
 

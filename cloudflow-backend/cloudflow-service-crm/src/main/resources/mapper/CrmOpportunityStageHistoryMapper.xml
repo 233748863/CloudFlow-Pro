@@ -15,4 +15,11 @@
           AND opportunity_id = #{opportunityId}
         ORDER BY changed_time DESC, history_id DESC
     </select>
+
+    <select id="selectPageByOpportunityId" resultType="com.cloudflow.crm.domain.CrmOpportunityStageHistory">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_opportunity_stage_history
+        WHERE opportunity_id = #{opportunityId}
+        ORDER BY history_id DESC
+    </select>
 </mapper>

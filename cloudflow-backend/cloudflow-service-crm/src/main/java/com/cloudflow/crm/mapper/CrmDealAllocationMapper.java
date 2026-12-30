@@ -9,4 +9,5 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface CrmDealAllocationMapper extends BaseMapper<CrmDealAllocation> {
     List<CrmDealAllocation> lockByEvent(@Param("eventId") Long eventId);
+    List<CrmDealAllocation> selectByEventIdOrderBySalesUserId(@Param("eventId") Long eventId);
 }

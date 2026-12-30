@@ -1,6 +1,5 @@
 package com.cloudflow.crm.service.opportunity;
 
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.crm.domain.CrmOpportunity;
 import com.cloudflow.crm.domain.CrmOpportunityItem;
@@ -13,7 +12,6 @@ import com.cloudflow.crm.mapper.CrmProductMapper;
 import com.cloudflow.crm.service.impl.CrmRecordSupport;
 import com.cloudflow.crm.service.deal.CrmOpportunityTeamService;
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -53,9 +51,7 @@ public class CrmOpportunityItemService {
         teams.synchronize(opportunity);
         CrmRecordSupport.touch(opportunity);
         CrmRecordSupport.saved(opportunities.updateById(opportunity));
-        items.update(null, new LambdaUpdateWrapper<CrmOpportunityItem>().eq(CrmOpportunityItem::getOpportunityId, id)
-                .eq(CrmOpportunityItem::getDeleted, 0).set(CrmOpportunityItem::getDeleted, 1)
-                .set(CrmOpportunityItem::getUpdateBy, CrmRecordSupport.userName()).set(CrmOpportunityItem::getUpdateTime, LocalDateTime.now()));
+        items.softDeleteByOpportunityId(CrmRecordSupport.tenantId(), id, CrmRecordSupport.userName());
         for (CrmOpportunityItem item : normalized) CrmRecordSupport.saved(items.insert(item));
         return view(opportunity, normalized);
     }

@@ -1,12 +1,65 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.crm.mapper.CrmCustomerCreditMapper">
+    <sql id="Base_Column_List">
+        credit_id, tenant_id, customer_id, credit_limit, overdue_threshold, currency,
+        bypass_flag, bypass_reason, bypass_by, bypass_time, bypass_expire_date,
+        effective_start, effective_end, status, remark, instance_id,
+        deleted, version, create_by, create_time, update_by, update_time
+    </sql>
     <select id="lockCustomer" resultType="java.lang.Long">
         SELECT customer_id FROM crm_customer WHERE customer_id = #{customerId} AND deleted = 0 FOR UPDATE
     </select>
     <select id="lockByCustomer" resultType="com.cloudflow.crm.domain.CrmCustomerCredit">
         SELECT * FROM crm_customer_credit WHERE customer_id = #{customerId} AND deleted = 0 FOR UPDATE
     </select>
+    <select id="selectByCustomerId" resultType="com.cloudflow.crm.domain.CrmCustomerCredit">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_customer_credit
+        WHERE customer_id = #{customerId}
+          AND deleted = 0
+    </select>
+    <update id="bindInstanceIdOptimistic">
+        UPDATE crm_customer_credit
+        SET instance_id = #{instanceId},
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE credit_id = #{creditId}
+          AND version = #{version}
+          AND deleted = 0
+    </update>
+    <update id="applyApprovedCreditOptimistic">
+        UPDATE crm_customer_credit
+        SET credit_limit = #{proposed.creditLimit},
+            overdue_threshold = #{proposed.overdueThreshold},
+            currency = #{proposed.currency},
+            status = #{proposed.status},
+            effective_start = #{proposed.effectiveStart},
+            effective_end = #{proposed.effectiveEnd},
+            remark = #{proposed.remark},
+            instance_id = #{instanceId},
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE credit_id = #{creditId}
+          AND version = #{version}
+          AND deleted = 0
+    </update>
+    <update id="updateBypassOptimistic">
+        UPDATE crm_customer_credit
+        SET bypass_flag = #{bypassFlag},
+            bypass_reason = #{bypassReason},
+            bypass_by = #{bypassBy},
+            bypass_time = #{bypassTime},
+            bypass_expire_date = #{bypassExpireDate},
+            update_by = #{updateBy},
+            update_time = #{updateTime},
+            version = version + 1
+        WHERE credit_id = #{creditId}
+          AND version = #{version}
+          AND deleted = 0
+    </update>
     <select id="exposure" resultType="java.util.HashMap">
         SELECT COALESCE(SUM(GREATEST(planned_amount - COALESCE(received_amount, 0), 0)), 0) AS occupied,
                COALESCE(SUM(CASE WHEN due_date &lt; #{today} THEN GREATEST(planned_amount - COALESCE(received_amount, 0), 0) ELSE 0 END), 0) AS overdue

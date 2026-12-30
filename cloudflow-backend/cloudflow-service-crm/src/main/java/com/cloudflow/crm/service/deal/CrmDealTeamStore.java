@@ -1,6 +1,5 @@
 package com.cloudflow.crm.service.deal;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.crm.domain.CrmDealTeam;
 import com.cloudflow.crm.exception.CrmBusinessException;
@@ -25,10 +24,7 @@ public class CrmDealTeamStore {
     public record Current(int version, List<CrmDealTeam> rows) { }
 
     public List<CrmDealTeam> rows(String type, Long id, Integer version) {
-        LambdaQueryWrapper<CrmDealTeam> query = new LambdaQueryWrapper<CrmDealTeam>().eq(CrmDealTeam::getBizType, CrmDealPolicy.business(type)).eq(CrmDealTeam::getBizId, id);
-        if (version == null) query.eq(CrmDealTeam::getCurrentFlag, 1);
-        else query.eq(CrmDealTeam::getTeamVersion, version);
-        return teams.selectList(query.orderByAsc(CrmDealTeam::getSalesUserId));
+        return teams.selectByBizAndVersion(CrmDealPolicy.business(type), id, version);
     }
 
     public List<Integer> versions(String type, Long id) { return teams.versions(CrmDealPolicy.business(type), id); }

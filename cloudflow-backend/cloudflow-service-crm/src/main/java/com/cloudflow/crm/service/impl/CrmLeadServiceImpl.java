@@ -1,7 +1,5 @@
 package com.cloudflow.crm.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.PageQuery;
@@ -217,11 +215,8 @@ public class CrmLeadServiceImpl extends CrmServiceSupport<CrmLeadMapper, CrmLead
         CrmProfileService.mapLeadToCustomer(lead, customer);
         crmCustomerService.createCustomer(customer);
 
-        CrmCustomer persistedCustomer = customerMapper.selectPage(new Page<>(1, 1, false),
-                new LambdaQueryWrapper<CrmCustomer>()
-                        .eq(CrmCustomer::getTenantId, currentTenantId())
-                        .eq(CrmCustomer::getCustomerCode, customer.getCustomerCode()))
-                .getRecords().stream().findFirst().orElse(null);
+        CrmCustomer persistedCustomer = customerMapper.selectByTenantAndCustomerCode(
+                currentTenantId(), customer.getCustomerCode());
         if (persistedCustomer == null || persistedCustomer.getCustomerId() == null) {
             throw new IllegalStateException("线索转客户失败");
         }

@@ -53,4 +53,12 @@ public interface CrmReceivableMapper extends BaseMapper<CrmReceivable> {
 
     List<CrmReceivable> selectDueBeforeOrOn(@Param("tenantId") Long tenantId,
                                             @Param("windowEnd") LocalDate windowEnd);
+
+    List<CrmReceivable> selectByCustomerIdOrderByDueAsc(@Param("customerId") Long customerId);
+
+    long countUnpaidByCustomerId(@Param("customerId") Long customerId);
+
+    List<CrmReceivable> selectPositiveOutstandingByCustomerIds(@Param("customerIds") Collection<Long> customerIds);
+
+    long countByOwnerId(@Param("ownerId") Long ownerId);
 }

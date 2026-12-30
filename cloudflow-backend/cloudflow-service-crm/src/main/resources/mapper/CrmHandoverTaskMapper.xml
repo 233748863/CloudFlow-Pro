@@ -58,4 +58,21 @@
           AND status = 'PENDING'
           AND deleted = 0
     </select>
+
+    <sql id="Base_Column_List">
+        handover_id, tenant_id, from_owner_id, from_owner_name, from_dept_id, business_type,
+        business_id, business_name, status, to_owner_id, to_owner_name, trigger_source,
+        trigger_event_id, remark, deleted, version, create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectPendingTasks" resultType="com.cloudflow.crm.domain.CrmHandoverTask">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_handover_task
+        WHERE deleted = 0
+          AND status = 'PENDING'
+        <if test="fromOwnerId != null">
+            AND from_owner_id = #{fromOwnerId}
+        </if>
+        ORDER BY create_time DESC
+    </select>
 </mapper>

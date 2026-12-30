@@ -1,9 +1,7 @@
 package com.cloudflow.crm.service.opportunity;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.event.core.BusinessEventEnvelope;
 import com.cloudflow.common.event.outbox.OutboxEvent;
-import com.cloudflow.common.event.outbox.OutboxEventMapper;
 import com.cloudflow.common.message.api.MessageReceiver;
 import com.cloudflow.common.message.api.MessageSendRequest;
 import com.cloudflow.common.message.api.MessageSender;
@@ -18,6 +16,7 @@ import com.cloudflow.crm.domain.CrmOpportunityStageHistory;
 import com.cloudflow.crm.domain.CrmSalesStage;
 import com.cloudflow.crm.exception.CrmBusinessException;
 import com.cloudflow.crm.mapper.CrmOpportunityMapper;
+import com.cloudflow.crm.mapper.CrmOutboxEventMapper;
 import com.cloudflow.crm.mapper.CrmSalesStageMapper;
 import com.cloudflow.crm.service.email.CrmEmailAccessService;
 import com.cloudflow.crm.service.impl.CrmRecordSupport;
@@ -45,7 +44,7 @@ public class CrmOpportunityReminderService {
     private final CrmSalesStageService catalog;
     private final CrmEmailAccessService identities;
     private final CrmAuthSupportHelper authSupport;
-    private final OutboxEventMapper events;
+    private final CrmOutboxEventMapper events;
     private final MessageSender messages;
     private final ObjectMapper json;
     private final TransactionTemplate transactions;
@@ -130,7 +129,7 @@ public class CrmOpportunityReminderService {
     }
 
     private OutboxEvent event(String id) {
-        return events.selectOne(new LambdaQueryWrapper<OutboxEvent>().eq(OutboxEvent::getTenantId, CrmRecordSupport.tenantId()).eq(OutboxEvent::getEventId, id));
+        return events.selectByTenantAndEventId(CrmRecordSupport.tenantId(), id);
     }
 
     private String key(CrmOpportunity opportunity, CrmOpportunityStageHistory history, int threshold) {

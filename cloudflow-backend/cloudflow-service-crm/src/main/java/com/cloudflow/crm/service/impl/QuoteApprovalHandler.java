@@ -1,6 +1,5 @@
 package com.cloudflow.crm.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.common.workflow.callback.config.WorkflowCallbackConstants;
 import com.cloudflow.common.workflow.callback.domain.ApprovalResultDTO;
 import com.cloudflow.common.workflow.callback.handler.ApprovalResultHandler;
@@ -37,13 +36,12 @@ public class QuoteApprovalHandler implements ApprovalResultHandler {
     }
 
     private void updateStatus(ApprovalResultDTO dto, String status) {
-        LambdaUpdateWrapper<CrmQuote> wrapper = new LambdaUpdateWrapper<>();
-        wrapper.eq(CrmQuote::getQuoteId, dto.getBusinessId())
-                .eq(CrmQuote::getInstanceId, dto.getProcessInstanceId())
-                .set(CrmQuote::getStatus, status)
-                .set(CrmQuote::getUpdateBy, WorkflowCallbackConstants.WORKFLOW_UPDATE_BY)
-                .set(CrmQuote::getUpdateTime, LocalDateTime.now());
-        int updated = quoteMapper.update(null, wrapper);
+        int updated = quoteMapper.updateStatusByInstanceId(
+                dto.getBusinessId(),
+                dto.getProcessInstanceId(),
+                status,
+                WorkflowCallbackConstants.WORKFLOW_UPDATE_BY,
+                LocalDateTime.now());
         if (updated <= 0) {
             CrmQuote quote = quoteMapper.selectById(dto.getBusinessId());
             if (quote == null) {

@@ -120,4 +120,61 @@
             update_time = NOW()
         WHERE tenant_id = #{tenantId} AND biz_type = 'LEAD' AND biz_id = #{leadId} AND deleted = 0
     </update>
+    <update id="markOverdueTasks">
+        UPDATE crm_activity
+        SET overdue_flag = 1,
+            update_by = #{updateBy},
+            update_time = #{now}
+        WHERE activity_type = 'TASK'
+          AND status IN ('PLANNED', 'IN_PROGRESS')
+          AND end_time &lt; #{now}
+          AND overdue_flag = 0
+          AND deleted = 0
+    </update>
+    <sql id="Base_Column_List">
+        activity_id, tenant_id, activity_no, activity_type, subject, description, status, priority,
+        direction, start_time, end_time, all_day_flag, duration_minutes, biz_type, biz_id,
+        customer_id, customer_name, owner_id, owner_name, dept_id, location, join_url,
+        meeting_platform, result_summary, next_action, complete_time, overdue_flag,
+        attachment_url, deleted, version, create_by, create_time, update_by, update_time
+    </sql>
+    <select id="selectRecentByCustomerIds" resultType="com.cloudflow.crm.domain.CrmActivity">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_activity
+        WHERE deleted = 0
+          AND customer_id IN
+          <foreach collection="customerIds" item="customerId" open="(" separator="," close=")">
+              #{customerId}
+          </foreach>
+        ORDER BY update_time DESC
+        LIMIT #{limit}
+    </select>
+    <select id="selectActiveByOwnerId" resultType="com.cloudflow.crm.domain.CrmActivity">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_activity
+        WHERE deleted = 0
+          AND owner_id = #{ownerId}
+          AND status IN ('PLANNED', 'IN_PROGRESS')
+    </select>
+    <update id="reassignOwnerBatch">
+        UPDATE crm_activity
+        SET owner_id = #{toOwnerId},
+            owner_name = #{toOwnerName},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE owner_id = #{fromOwnerId}
+          AND deleted = 0
+          AND status IN ('PLANNED', 'IN_PROGRESS')
+    </update>
+    <update id="reassignOwnerById">
+        UPDATE crm_activity
+        SET owner_id = #{toOwnerId},
+            owner_name = #{toOwnerName},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE activity_id = #{activityId}
+          AND owner_id = #{fromOwnerId}
+          AND deleted = 0
+          AND status IN ('PLANNED', 'IN_PROGRESS')
+    </update>
 </mapper>

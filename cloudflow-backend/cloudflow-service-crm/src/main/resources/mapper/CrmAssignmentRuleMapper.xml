@@ -43,4 +43,23 @@
           AND rule_id = #{ruleId}
           AND deleted = 0
     </update>
+
+    <select id="selectAssignmentRulePage" resultType="com.cloudflow.crm.domain.CrmAssignmentRule">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_assignment_rule
+        WHERE deleted = 0
+        <if test="ruleName != null and ruleName != ''">
+            AND rule_name LIKE CONCAT('%', #{ruleName}, '%')
+        </if>
+        <if test="ruleType != null and ruleType != ''">
+            AND rule_type = #{ruleType}
+        </if>
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+        <if test="deptId != null">
+            AND dept_id = #{deptId}
+        </if>
+        ORDER BY priority ASC, update_time DESC
+    </select>
 </mapper>

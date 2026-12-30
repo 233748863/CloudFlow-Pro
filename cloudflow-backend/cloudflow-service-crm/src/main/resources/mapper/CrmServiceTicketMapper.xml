@@ -175,4 +175,67 @@
         ORDER BY due_time ASC
         LIMIT #{limit}
     </select>
+
+    <sql id="Base_Column_List">
+        ticket_id, tenant_id, customer_id, customer_name, ticket_no, ticket_title, severity,
+        issue_type, owner_id, owner_name, opened_time, resolved_time, due_time, description,
+        solution, portal_contact_id, portal_solution, portal_solution_time, attachment_url, status,
+        sla_policy_id, first_response_due, resolution_due, first_response_time,
+        first_response_minutes, resolution_minutes, sla_paused_minutes, pause_start_time,
+        sla_status, response_breached_flag, resolution_breached_flag, deleted, version,
+        create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectByCustomerIdOrderByUpdateDesc" resultType="com.cloudflow.crm.domain.CrmServiceTicket">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_service_ticket
+        WHERE customer_id = #{customerId}
+          AND deleted = 0
+        ORDER BY update_time DESC
+    </select>
+
+    <select id="selectOpenByOwnerId" resultType="com.cloudflow.crm.domain.CrmServiceTicket">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_service_ticket
+        WHERE owner_id = #{ownerId}
+          AND deleted = 0
+          AND status NOT IN ('RESOLVED', 'CLOSED')
+    </select>
+
+    <update id="reassignOwnerBatch">
+        UPDATE crm_service_ticket
+        SET owner_id = #{toOwnerId},
+            owner_name = #{toOwnerName},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE owner_id = #{fromOwnerId}
+          AND deleted = 0
+          AND status NOT IN ('RESOLVED', 'CLOSED')
+    </update>
+
+    <update id="reassignOwnerById">
+        UPDATE crm_service_ticket
+        SET owner_id = #{toOwnerId},
+            owner_name = #{toOwnerName},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE ticket_id = #{ticketId}
+          AND owner_id = #{fromOwnerId}
+          AND deleted = 0
+          AND status NOT IN ('RESOLVED', 'CLOSED')
+    </update>
+
+    <select id="countBySlaPolicyId" resultType="long">
+        SELECT COUNT(1)
+        FROM crm_service_ticket
+        WHERE sla_policy_id = #{slaPolicyId}
+          AND deleted = 0
+    </select>
+
+    <select id="countByOwnerId" resultType="long">
+        SELECT COUNT(1)
+        FROM crm_service_ticket
+        WHERE owner_id = #{ownerId}
+          AND deleted = 0
+    </select>
 </mapper>

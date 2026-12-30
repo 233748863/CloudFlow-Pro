@@ -2,7 +2,6 @@ package com.cloudflow.crm.service.impl;
 
 import com.cloudflow.common.core.domain.ProcessStartResult;
 
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.crm.constant.CrmBusinessTypes;
 import com.cloudflow.crm.domain.CrmApproval;
 import com.cloudflow.crm.domain.CrmCustomerCredit;
@@ -71,16 +70,12 @@ public class CrmApprovalInstanceBinder {
             return;
         }
         if (!"PENDING".equals(approval.getStatus())) throw new IllegalStateException("审批已结束，不能绑定新流程");
-        CrmRecordSupport.saved(approvalMapper.update(null, new LambdaUpdateWrapper<CrmApproval>()
-                .eq(CrmApproval::getApprovalId, approvalId).eq(CrmApproval::getStatus, "PENDING")
-                .set(CrmApproval::getInstanceId, instanceId).set(CrmApproval::getUpdateBy, approval.getApplicantName())
-                .set(CrmApproval::getUpdateTime, LocalDateTime.now())));
+        CrmRecordSupport.saved(approvalMapper.bindInstanceIdIfPending(
+                approvalId, instanceId, approval.getApplicantName(), LocalDateTime.now()));
         if (CrmBusinessTypes.CRM_CUSTOMER_CREDIT.equals(approval.getBusinessType())) {
             CrmCustomerCredit current = CrmRecordSupport.require(creditMapper.lockByCustomer(approval.getBusinessRefId()), "客户额度不存在");
-            CrmRecordSupport.saved(creditMapper.update(null, new LambdaUpdateWrapper<CrmCustomerCredit>()
-                    .eq(CrmCustomerCredit::getCreditId, current.getCreditId()).eq(CrmCustomerCredit::getVersion, current.getVersion())
-                    .set(CrmCustomerCredit::getInstanceId, instanceId).set(CrmCustomerCredit::getVersion, current.getVersion() + 1)
-                    .set(CrmCustomerCredit::getUpdateTime, LocalDateTime.now()).set(CrmCustomerCredit::getUpdateBy, "workflow")));
+            CrmRecordSupport.saved(creditMapper.bindInstanceIdOptimistic(
+                    current.getCreditId(), current.getVersion(), instanceId, "workflow", LocalDateTime.now()));
         }
     }
 }

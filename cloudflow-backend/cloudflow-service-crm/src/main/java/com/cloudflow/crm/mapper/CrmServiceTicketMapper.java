@@ -36,4 +36,25 @@ public interface CrmServiceTicketMapper extends BaseMapper<CrmServiceTicket> {
                                                           @Param("customerIds") List<Long> customerIds,
                                                           @Param("now") LocalDateTime now,
                                                           @Param("limit") int limit);
+
+    List<CrmServiceTicket> selectByCustomerIdOrderByUpdateDesc(@Param("customerId") Long customerId);
+
+    List<CrmServiceTicket> selectOpenByOwnerId(@Param("ownerId") Long ownerId);
+
+    int reassignOwnerBatch(@Param("fromOwnerId") Long fromOwnerId,
+                           @Param("toOwnerId") Long toOwnerId,
+                           @Param("toOwnerName") String toOwnerName,
+                           @Param("updateBy") String updateBy,
+                           @Param("updateTime") LocalDateTime updateTime);
+
+    int reassignOwnerById(@Param("ticketId") Long ticketId,
+                          @Param("fromOwnerId") Long fromOwnerId,
+                          @Param("toOwnerId") Long toOwnerId,
+                          @Param("toOwnerName") String toOwnerName,
+                          @Param("updateBy") String updateBy,
+                          @Param("updateTime") LocalDateTime updateTime);
+
+    long countBySlaPolicyId(@Param("slaPolicyId") Long slaPolicyId);
+
+    long countByOwnerId(@Param("ownerId") Long ownerId);
 }

@@ -16,5 +16,38 @@
           update_by = VALUES(update_by),
           update_time = VALUES(update_time)
     </insert>
+
+    <sql id="Base_Column_List">
+        priority_id, tenant_id, policy_id, priority_code, priority_name, first_response_minutes,
+        resolution_minutes, sort_no, deleted, create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectByPolicyIds" resultType="com.cloudflow.crm.domain.CrmSlaPriority">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_sla_priority
+        WHERE deleted = 0
+          AND policy_id IN
+          <foreach collection="policyIds" item="policyId" open="(" separator="," close=")">
+              #{policyId}
+          </foreach>
+        ORDER BY sort_no ASC, priority_id ASC
+    </select>
+
+    <select id="selectByPolicyId" resultType="com.cloudflow.crm.domain.CrmSlaPriority">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_sla_priority
+        WHERE policy_id = #{policyId}
+          AND deleted = 0
+        ORDER BY sort_no ASC
+    </select>
+
+    <select id="selectByPolicyIdAndCode" resultType="com.cloudflow.crm.domain.CrmSlaPriority">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_sla_priority
+        WHERE policy_id = #{policyId}
+          AND priority_code = #{priorityCode}
+          AND deleted = 0
+        LIMIT 1
+    </select>
 </mapper>
 

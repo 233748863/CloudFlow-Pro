@@ -3,8 +3,6 @@ package com.cloudflow.crm.service.impl;
 import com.cloudflow.common.holiday.domain.HolidayCalendar;
 import com.cloudflow.crm.exception.CrmBusinessException;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
@@ -35,8 +33,7 @@ public class CrmSlaPolicyService {
     private final CrmReferenceService references;
 
     public PageResult<CrmSlaPolicy> page(PageQuery page) {
-        return PageResult.build(policyMapper.selectPage(page.build(), new LambdaQueryWrapper<CrmSlaPolicy>()
-                .orderByAsc(CrmSlaPolicy::getPriority, CrmSlaPolicy::getPolicyId)));
+        return PageResult.build(policyMapper.selectPolicyPage(page.build()));
     }
 
     public List<CrmSlaPolicyVO> toPolicyVos(List<CrmSlaPolicy> policies) {
@@ -50,9 +47,7 @@ public class CrmSlaPolicyService {
                 .toList();
         Map<Long, List<CrmSlaPriorityVO>> grouped = new HashMap<>();
         if (!policyIds.isEmpty()) {
-            List<CrmSlaPriority> rows = priorityMapper.selectList(new LambdaQueryWrapper<CrmSlaPriority>()
-                    .in(CrmSlaPriority::getPolicyId, policyIds)
-                    .orderByAsc(CrmSlaPriority::getSortNo, CrmSlaPriority::getPriorityId));
+            List<CrmSlaPriority> rows = priorityMapper.selectByPolicyIds(policyIds);
             for (CrmSlaPriority row : rows) {
                 if (row != null && row.getPolicyId() != null) {
                     grouped.computeIfAbsent(row.getPolicyId(), key -> new ArrayList<>())
@@ -77,15 +72,13 @@ public class CrmSlaPolicyService {
     }
 
     public List<HolidayCalendar> listEnabledCalendars() {
-        return calendarMapper.selectList(new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<HolidayCalendar>()
-                .eq("status", "ENABLED").eq("deleted", 0).orderByDesc("default_flag"));
+        return calendarMapper.selectEnabledOrderedByDefault();
     }
 
     public CrmSlaPolicyRequest detail(Long id) {
         CrmSlaPolicyRequest result = new CrmSlaPolicyRequest();
         result.setPolicy(CrmRecordSupport.require(policyMapper.selectById(id), "SLA策略不存在"));
-        result.setPriorities(priorityMapper.selectList(new LambdaQueryWrapper<CrmSlaPriority>()
-                .eq(CrmSlaPriority::getPolicyId, id).orderByAsc(CrmSlaPriority::getSortNo)));
+        result.setPriorities(priorityMapper.selectByPolicyId(id));
         result.setRules(rules(id));
         return result;
     }
@@ -121,15 +114,14 @@ public class CrmSlaPolicyService {
             policyMapper.insert(policy);
         } else {
             CrmSlaPolicy original = CrmRecordSupport.require(policyMapper.selectById(policy.getPolicyId()), "SLA策略不存在");
-            if (ticketMapper.selectCount(new LambdaQueryWrapper<CrmServiceTicket>().eq(CrmServiceTicket::getSlaPolicyId, policy.getPolicyId())) > 0) {
+            if (ticketMapper.countBySlaPolicyId(policy.getPolicyId()) > 0) {
                 throw new CrmBusinessException("此策略已有工单引用；可停用原策略，复制为新策略后修改计时规则");
             }
             CrmRecordSupport.update(policy, original);
             CrmRecordSupport.saved(policyMapper.updateById(policy));
         }
         if (policy.getDefaultFlag() == 1) {
-            policyMapper.update(null, new LambdaUpdateWrapper<CrmSlaPolicy>().ne(CrmSlaPolicy::getPolicyId, policy.getPolicyId())
-                    .eq(CrmSlaPolicy::getDefaultFlag, 1).set(CrmSlaPolicy::getDefaultFlag, 0));
+            policyMapper.clearOtherDefaults(policy.getPolicyId());
         }
         List<CrmSlaPriority> priorities = request.getPriorities().isEmpty() ? catalog.defaults() : request.getPriorities();
         Set<String> codes = new HashSet<>();
@@ -166,13 +158,13 @@ public class CrmSlaPolicyService {
     @Audit(name = "停用SLA策略", highRisk = true)
     public void disable(Long id) {
         detail(id);
-        policyMapper.update(null, new LambdaUpdateWrapper<CrmSlaPolicy>().eq(CrmSlaPolicy::getPolicyId, id).set(CrmSlaPolicy::getStatus, "DISABLED"));
+        policyMapper.disablePolicy(id);
     }
 
     public CrmSlaPolicy match(CrmServiceTicket ticket) {
         CrmCustomer customer = customerMapper.selectById(ticket.getCustomerId());
         LocalDate date = ticket.getOpenedTime().toLocalDate();
-        return policyMapper.selectList(new LambdaQueryWrapper<CrmSlaPolicy>().eq(CrmSlaPolicy::getStatus, "ENABLED")).stream()
+        return policyMapper.selectEnabledCurrentTenant().stream()
                 .filter(policy -> policy.getEffectiveStart() == null || !date.isBefore(policy.getEffectiveStart()))
                 .filter(policy -> policy.getEffectiveEnd() == null || !date.isAfter(policy.getEffectiveEnd()))
                 .filter(policy -> rank(policy, customer) < 4)
@@ -189,12 +181,11 @@ public class CrmSlaPolicyService {
     }
 
     public CrmSlaPriority priority(Long policyId, String code) {
-        CrmSlaPriority configured = priorityMapper.selectOne(new LambdaQueryWrapper<CrmSlaPriority>()
-                .eq(CrmSlaPriority::getPolicyId, policyId).eq(CrmSlaPriority::getPriorityCode, code));
+        CrmSlaPriority configured = priorityMapper.selectByPolicyIdAndCode(policyId, code);
         return configured == null ? catalog.fallback(code) : configured;
     }
 
     public List<CrmSlaStatusRule> rules(Long policyId) {
-        return ruleMapper.selectList(new LambdaQueryWrapper<CrmSlaStatusRule>().eq(CrmSlaStatusRule::getPolicyId, policyId));
+        return ruleMapper.selectByPolicyId(policyId);
     }
 }

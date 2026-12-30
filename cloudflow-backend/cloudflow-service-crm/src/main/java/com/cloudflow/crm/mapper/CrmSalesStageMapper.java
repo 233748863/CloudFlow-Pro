@@ -11,6 +11,7 @@ import org.apache.ibatis.annotations.Param;
 
 @Mapper
 public interface CrmSalesStageMapper extends BaseMapper<CrmSalesStage> {
+    List<CrmSalesStage> selectAllOrdered();
     List<CrmSalesStage> lockCatalog(@Param("tenantId") Long tenantId);
     CrmContact lockContact(@Param("tenantId") Long tenantId, @Param("contactId") Long contactId, @Param("customerId") Long customerId);
     int referenced(@Param("tenantId") Long tenantId, @Param("stageCode") String stageCode);

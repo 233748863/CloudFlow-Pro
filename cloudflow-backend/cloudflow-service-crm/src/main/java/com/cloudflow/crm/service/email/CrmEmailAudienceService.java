@@ -1,6 +1,5 @@
 package com.cloudflow.crm.service.email;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.crm.domain.CrmCampaignTargetList;
 import com.cloudflow.crm.domain.CrmTargetList;
 import com.cloudflow.crm.domain.CrmTargetListMember;
@@ -51,9 +50,7 @@ public class CrmEmailAudienceService {
                 actor.scope("scope_dept_id", "scope_owner_id"));
         Map<String, CrmTargetListMember> included = new LinkedHashMap<>();
         Map<String, CrmTargetListMember> excluded = new LinkedHashMap<>();
-        for (CrmCampaignTargetList relation : relations.selectList(new LambdaQueryWrapper<CrmCampaignTargetList>()
-                .eq(CrmCampaignTargetList::getCampaignId, campaignId).eq(CrmCampaignTargetList::getDeleted, 0)
-                .orderByAsc(CrmCampaignTargetList::getListId))) {
+        for (CrmCampaignTargetList relation : relations.selectByCampaignId(campaignId)) {
             CrmTargetList list = lists.selectAccessible(relation.getListId(), actor.scope("scope_dept_id", "owner_id"));
             if (list == null) throw new CrmBusinessException("MAIL_AUDIENCE_FORBIDDEN: 活动关联名单不存在或已无权访问");
             if (!"ACTIVE".equals(list.getStatus())) continue;

@@ -3,7 +3,6 @@ package com.cloudflow.crm.service.impl;
 import com.cloudflow.crm.exception.CrmBusinessException;
 
 import cn.dev33.satoken.stp.StpUtil;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.PageQuery;
@@ -51,8 +50,7 @@ public class CrmCampaignService {
     }
     public Map<String, Object> detail(Long id) { return Map.of("campaign", accessible(id), "targetLists", linked(id)); }
     private List<CrmCampaignTargetList> linked(Long id) {
-        return relations.selectList(new LambdaQueryWrapper<CrmCampaignTargetList>().eq(CrmCampaignTargetList::getCampaignId, id)
-                .eq(CrmCampaignTargetList::getDeleted, 0).orderByAsc(CrmCampaignTargetList::getListId));
+        return relations.selectByCampaignId(id);
     }
 
     @Audit(name = "维护CRM营销活动", diff = true)
@@ -121,7 +119,7 @@ public class CrmCampaignService {
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
         accessible(id); assertWritable(mapper.lockById(id));
-        if (mailTasks.selectCount(new LambdaQueryWrapper<CrmMassEmail>().eq(CrmMassEmail::getCampaignId, id).eq(CrmMassEmail::getDeleted, 0)) > 0) {
+        if (mailTasks.countByCampaignId(id) > 0) {
             throw new CrmBusinessException("活动已有邮件任务，请保留投递与退订记录并取消活动");
         }
         Long tenantId = CrmRecordSupport.tenantId();

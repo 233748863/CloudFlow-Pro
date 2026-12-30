@@ -75,4 +75,46 @@ public interface CrmCustomerMapper extends BaseMapper<CrmCustomer> {
 
     long countByTerritoryId(@Param("tenantId") Long tenantId,
                             @Param("territoryId") Long territoryId);
+
+    int updateLevelCode(@Param("customerId") Long customerId,
+                        @Param("levelCode") String levelCode,
+                        @Param("updateBy") String updateBy,
+                        @Param("updateTime") LocalDateTime updateTime);
+
+    int updateLastFollowUpTimeIfLater(@Param("customerId") Long customerId,
+                                      @Param("followUpTime") LocalDateTime followUpTime);
+
+    int updateHealthSnapshot(@Param("customerId") Long customerId,
+                             @Param("tenantId") Long tenantId,
+                             @Param("healthLevel") String healthLevel,
+                             @Param("healthReason") String healthReason,
+                             @Param("lastFollowUpTime") LocalDateTime lastFollowUpTime,
+                             @Param("nextFollowUpTime") LocalDateTime nextFollowUpTime,
+                             @Param("updateBy") String updateBy,
+                             @Param("updateTime") LocalDateTime updateTime);
+
+    int softDeleteByIdAndTenant(@Param("customerId") Long customerId,
+                                @Param("tenantId") Long tenantId,
+                                @Param("updateBy") String updateBy,
+                                @Param("updateTime") LocalDateTime updateTime);
+
+    CrmCustomer selectByTenantAndCustomerCode(@Param("tenantId") Long tenantId,
+                                              @Param("customerCode") String customerCode);
+
+    List<CrmCustomer> selectByOwnerId(@Param("ownerId") Long ownerId);
+
+    int reassignOwnerBatch(@Param("fromOwnerId") Long fromOwnerId,
+                           @Param("toOwnerId") Long toOwnerId,
+                           @Param("toOwnerName") String toOwnerName,
+                           @Param("updateBy") String updateBy,
+                           @Param("updateTime") LocalDateTime updateTime);
+
+    int reassignOwnerById(@Param("customerId") Long customerId,
+                          @Param("fromOwnerId") Long fromOwnerId,
+                          @Param("toOwnerId") Long toOwnerId,
+                          @Param("toOwnerName") String toOwnerName,
+                          @Param("updateBy") String updateBy,
+                          @Param("updateTime") LocalDateTime updateTime);
+
+    long countByOwnerId(@Param("ownerId") Long ownerId);
 }

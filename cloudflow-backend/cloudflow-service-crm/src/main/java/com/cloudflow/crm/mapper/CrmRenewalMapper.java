@@ -8,10 +8,17 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Mapper
 public interface CrmRenewalMapper extends BaseMapper<CrmRenewal> {
+
+    int updateStatusByInstanceId(@Param("renewalId") Long renewalId,
+                                 @Param("instanceId") String instanceId,
+                                 @Param("status") String status,
+                                 @Param("updateBy") String updateBy,
+                                 @Param("updateTime") LocalDateTime updateTime);
 
     Page<CrmRenewal> selectPageByDataScope(Page<CrmRenewal> page,
                                            @Param("query") CrmRenewal query,
@@ -25,4 +32,28 @@ public interface CrmRenewalMapper extends BaseMapper<CrmRenewal> {
                                                  @Param("startDate") LocalDate startDate,
                                                  @Param("endDate") LocalDate endDate,
                                                  @Param("limit") int limit);
+
+    List<CrmRenewal> selectByCustomerIdOrderByExpireAsc(@Param("customerId") Long customerId);
+
+    List<CrmRenewal> selectOpenByOwnerId(@Param("ownerId") Long ownerId);
+
+    int reassignOwnerBatch(@Param("fromOwnerId") Long fromOwnerId,
+                           @Param("toOwnerId") Long toOwnerId,
+                           @Param("toOwnerName") String toOwnerName,
+                           @Param("updateBy") String updateBy,
+                           @Param("updateTime") LocalDateTime updateTime);
+
+    int reassignOwnerById(@Param("renewalId") Long renewalId,
+                          @Param("fromOwnerId") Long fromOwnerId,
+                          @Param("toOwnerId") Long toOwnerId,
+                          @Param("toOwnerName") String toOwnerName,
+                          @Param("updateBy") String updateBy,
+                          @Param("updateTime") LocalDateTime updateTime);
+
+    int bindInstanceIdIfBlank(@Param("renewalId") Long renewalId,
+                              @Param("instanceId") String instanceId,
+                              @Param("updateBy") String updateBy,
+                              @Param("updateTime") LocalDateTime updateTime);
+
+    long countByOwnerId(@Param("ownerId") Long ownerId);
 }

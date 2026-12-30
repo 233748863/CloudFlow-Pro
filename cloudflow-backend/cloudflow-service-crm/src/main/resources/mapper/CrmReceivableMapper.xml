@@ -274,4 +274,45 @@
           AND due_date IS NOT NULL
           AND due_date &lt;= #{windowEnd}
     </select>
+
+    <sql id="Base_Column_List">
+        receivable_id, tenant_id, customer_id, customer_name, contract_id, contract_no,
+        receivable_no, receivable_name, planned_amount, received_amount, outstanding_amount,
+        due_date, received_date, invoice_status, invoice_id, owner_id, owner_name, remark,
+        status, deleted, version, create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectByCustomerIdOrderByDueAsc" resultType="com.cloudflow.crm.domain.CrmReceivable">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_receivable
+        WHERE customer_id = #{customerId}
+          AND deleted = 0
+        ORDER BY due_date ASC
+    </select>
+
+    <select id="countUnpaidByCustomerId" resultType="long">
+        SELECT COUNT(1)
+        FROM crm_receivable
+        WHERE customer_id = #{customerId}
+          AND deleted = 0
+          AND status &lt;&gt; 'RECEIVED'
+    </select>
+
+    <select id="selectPositiveOutstandingByCustomerIds" resultType="com.cloudflow.crm.domain.CrmReceivable">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_receivable
+        WHERE deleted = 0
+          AND outstanding_amount &gt; 0
+          AND customer_id IN
+          <foreach collection="customerIds" item="customerId" open="(" separator="," close=")">
+              #{customerId}
+          </foreach>
+    </select>
+
+    <select id="countByOwnerId" resultType="long">
+        SELECT COUNT(1)
+        FROM crm_receivable
+        WHERE owner_id = #{ownerId}
+          AND deleted = 0
+    </select>
 </mapper>

@@ -1,6 +1,5 @@
 package com.cloudflow.crm.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.datascope.DataScope;
@@ -98,33 +97,15 @@ public class CrmCustomerWorkspaceServiceImpl implements ICrmCustomerWorkspaceSer
         List<String> degradedModules = new ArrayList<>();
         workspace.setCustomer(customer);
         workspace.setContacts(contactMapper.selectByCustomerId(tenantId, customerId));
-        workspace.setActivities(activityMapper.selectList(new LambdaQueryWrapper<CrmActivity>()
-                .eq(CrmActivity::getCustomerId, customerId)
-                .eq(CrmActivity::getDeleted, CrmConstants.DelFlag.NORMAL)
-                .orderByDesc(CrmActivity::getStartTime)));
-        workspace.setOpportunities(opportunityMapper.selectList(new LambdaQueryWrapper<CrmOpportunity>()
-                .eq(CrmOpportunity::getCustomerId, customerId)
-                .eq(CrmOpportunity::getDeleted, CrmConstants.DelFlag.NORMAL)
-                .orderByDesc(CrmOpportunity::getUpdateTime)));
-        workspace.setQuotes(quoteMapper.selectList(new LambdaQueryWrapper<CrmQuote>()
-                .eq(CrmQuote::getCustomerId, customerId)
-                .eq(CrmQuote::getDeleted, CrmConstants.DelFlag.NORMAL)
-                .orderByDesc(CrmQuote::getUpdateTime)));
-        workspace.setReceivables(receivableMapper.selectList(new LambdaQueryWrapper<CrmReceivable>()
-                .eq(CrmReceivable::getCustomerId, customerId)
-                .eq(CrmReceivable::getDeleted, CrmConstants.DelFlag.NORMAL)
-                .orderByAsc(CrmReceivable::getDueDate)));
-        List<CrmRenewal> renewals = renewalMapper.selectList(new LambdaQueryWrapper<CrmRenewal>()
-                .eq(CrmRenewal::getCustomerId, customerId)
-                .eq(CrmRenewal::getDeleted, CrmConstants.DelFlag.NORMAL)
-                .orderByAsc(CrmRenewal::getCurrentExpireDate));
+        workspace.setActivities(activityMapper.selectByCustomerId(customerId));
+        workspace.setOpportunities(opportunityMapper.selectByCustomerIdOrderByUpdateDesc(customerId));
+        workspace.setQuotes(quoteMapper.selectByCustomerIdOrderByUpdateDesc(customerId));
+        workspace.setReceivables(receivableMapper.selectByCustomerIdOrderByDueAsc(customerId));
+        List<CrmRenewal> renewals = renewalMapper.selectByCustomerIdOrderByExpireAsc(customerId);
         List<CrmRenewalVO> renewalVos = renewals.stream().map(CrmRenewalVO::from).toList();
         CrmRenewalRiskEvaluator.enrichAll(renewalVos, sysDictHelper);
         workspace.setRenewals(renewalVos);
-        workspace.setTickets(serviceTicketMapper.selectList(new LambdaQueryWrapper<CrmServiceTicket>()
-                .eq(CrmServiceTicket::getCustomerId, customerId)
-                .eq(CrmServiceTicket::getDeleted, CrmConstants.DelFlag.NORMAL)
-                .orderByDesc(CrmServiceTicket::getUpdateTime)));
+        workspace.setTickets(serviceTicketMapper.selectByCustomerIdOrderByUpdateDesc(customerId));
         // 纯只读计算，零写库副作用
         workspace.setHealthReasons(healthService.evaluate(customer, workspace.getActivities(), renewals,
                 workspace.getReceivables(), workspace.getTickets()));
@@ -363,10 +344,7 @@ public class CrmCustomerWorkspaceServiceImpl implements ICrmCustomerWorkspaceSer
     private List<CrmReceivableAgingBucketVO> buildAgingBuckets(List<Long> accessibleCustomerIds) {
         List<CrmReceivableAging.Tier> tiers = CrmReceivableAging.loadTiers(sysDictHelper);
         List<CrmReceivable> receivables = accessibleCustomerIds.isEmpty() ? List.of()
-                : receivableMapper.selectList(new LambdaQueryWrapper<CrmReceivable>()
-                        .eq(CrmReceivable::getDeleted, CrmConstants.DelFlag.NORMAL)
-                        .in(CrmReceivable::getCustomerId, accessibleCustomerIds)
-                        .gt(CrmReceivable::getOutstandingAmount, BigDecimal.ZERO));
+                : receivableMapper.selectPositiveOutstandingByCustomerIds(accessibleCustomerIds);
         return CrmReceivableAging.summarize(receivables, tiers, LocalDate.now());
     }
 
@@ -566,11 +544,7 @@ public class CrmCustomerWorkspaceServiceImpl implements ICrmCustomerWorkspaceSer
             return List.of();
         }
         List<CrmWorkspaceActivityItemVO> activities = new ArrayList<>();
-        activityMapper.selectPage(new Page<>(1, 4, false), new LambdaQueryWrapper<CrmActivity>()
-                        .eq(CrmActivity::getDeleted, CrmConstants.DelFlag.NORMAL)
-                        .in(CrmActivity::getCustomerId, accessibleCustomerIds)
-                        .orderByDesc(CrmActivity::getUpdateTime))
-                .getRecords()
+        activityMapper.selectRecentByCustomerIds(accessibleCustomerIds, 4)
                 .forEach(item -> activities.add(activity(
                         "activity-crm-" + item.getActivityId(),
                         "CRM", "客户活动",
@@ -581,11 +555,7 @@ public class CrmCustomerWorkspaceServiceImpl implements ICrmCustomerWorkspaceSer
                         "/crm/service",
                         item.getActivityId(),
                         "CRM_ACTIVITY")));
-        quoteMapper.selectPage(new Page<>(1, 4, false), new LambdaQueryWrapper<CrmQuote>()
-                        .eq(CrmQuote::getDeleted, CrmConstants.DelFlag.NORMAL)
-                        .in(CrmQuote::getCustomerId, accessibleCustomerIds)
-                        .orderByDesc(CrmQuote::getUpdateTime))
-                .getRecords()
+        quoteMapper.selectRecentByCustomerIds(accessibleCustomerIds, 4)
                 .forEach(item -> activities.add(activity(
                         "activity-quote-" + item.getQuoteId(),
                         "CRM", "CRM 报价",

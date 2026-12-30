@@ -2,8 +2,6 @@ package com.cloudflow.crm.service.impl;
 
 import com.cloudflow.crm.exception.CrmBusinessException;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.crm.constant.CrmBusinessTypes;
 import com.cloudflow.crm.domain.CrmApproval;
@@ -89,13 +87,11 @@ public class CrmCreditService {
         if (flag == 1 && request.getBypassExpireDate() != null && request.getBypassExpireDate().isBefore(LocalDate.now())) {
             throw new CrmBusinessException("临时放行有效期不能早于今天");
         }
-        CrmRecordSupport.saved(creditMapper.update(null, new LambdaUpdateWrapper<CrmCustomerCredit>()
-                .eq(CrmCustomerCredit::getCreditId, current.getCreditId()).eq(CrmCustomerCredit::getVersion, current.getVersion())
-                .set(CrmCustomerCredit::getBypassFlag, flag).set(CrmCustomerCredit::getBypassReason, reason)
-                .set(CrmCustomerCredit::getBypassBy, UserContext.getUserId()).set(CrmCustomerCredit::getBypassTime, LocalDateTime.now())
-                .set(CrmCustomerCredit::getBypassExpireDate, flag == 1 ? request.getBypassExpireDate() : null)
-                .set(CrmCustomerCredit::getUpdateBy, CrmRecordSupport.userName()).set(CrmCustomerCredit::getUpdateTime, LocalDateTime.now())
-                .set(CrmCustomerCredit::getVersion, current.getVersion() + 1)));
+        LocalDateTime now = LocalDateTime.now();
+        CrmRecordSupport.saved(creditMapper.updateBypassOptimistic(
+                current.getCreditId(), current.getVersion(), flag, reason,
+                UserContext.getUserId(), now, flag == 1 ? request.getBypassExpireDate() : null,
+                CrmRecordSupport.userName(), now));
         auditTrail.record("CRM_CREDIT_BYPASS", "CRM_CUSTOMER:" + customerId, "放行=" + flag + ",原因=" + reason + ",截止=" + request.getBypassExpireDate(), true);
     }
 
@@ -128,8 +124,7 @@ public class CrmCreditService {
     }
 
     private CrmCustomerCredit find(Long customerId) {
-        return creditMapper.selectOne(new LambdaQueryWrapper<CrmCustomerCredit>()
-                .eq(CrmCustomerCredit::getCustomerId, customerId).eq(CrmCustomerCredit::getDeleted, 0));
+        return creditMapper.selectByCustomerId(customerId);
     }
 
     private CrmApproval pending(Long customerId) {

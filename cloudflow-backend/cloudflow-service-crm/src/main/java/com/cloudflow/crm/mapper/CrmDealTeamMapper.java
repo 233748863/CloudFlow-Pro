@@ -11,6 +11,9 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface CrmDealTeamMapper extends BaseMapper<CrmDealTeam> {
     List<CrmDealTeam> lockCurrent(@Param("bizType") String bizType, @Param("bizId") Long bizId);
+    List<CrmDealTeam> selectByBizAndVersion(@Param("bizType") String bizType,
+                                            @Param("bizId") Long bizId,
+                                            @Param("version") Integer version);
     List<Integer> lockVersions(@Param("bizType") String bizType, @Param("bizId") Long bizId);
     List<Integer> versions(@Param("bizType") String bizType, @Param("bizId") Long bizId);
     int retireCurrent(@Param("bizType") String bizType, @Param("bizId") Long bizId, @Param("version") int version,

@@ -1,6 +1,5 @@
 package com.cloudflow.crm.service.deal;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.utils.IdUtils;
 import com.cloudflow.common.event.contract.ContractPerformanceSource;
@@ -8,7 +7,7 @@ import com.cloudflow.common.event.contract.ContractPerformanceSourceCodec;
 import com.cloudflow.common.event.contract.ContractPerformanceSourceCodec.Decoded;
 import com.cloudflow.common.event.core.BusinessEventEnvelope;
 import com.cloudflow.common.event.outbox.OutboxEvent;
-import com.cloudflow.common.event.outbox.OutboxEventMapper;
+import com.cloudflow.crm.mapper.CrmOutboxEventMapper;
 import com.cloudflow.crm.constant.CrmConstants;
 import com.cloudflow.crm.domain.CrmCustomer;
 import com.cloudflow.crm.domain.CrmDealEvent;
@@ -37,7 +36,7 @@ import org.springframework.util.StringUtils;
 @Service
 @RequiredArgsConstructor
 public class CrmContractPerformanceService {
-    private final OutboxEventMapper outbox;
+    private final CrmOutboxEventMapper outbox;
     private final CrmContractPerformanceMapper contracts;
     private final CrmOaSupportHelper oaSupport;
     private final CrmReceivableMapper receivableMapper;
@@ -197,9 +196,7 @@ public class CrmContractPerformanceService {
         if (eventId == null || !eventId.matches("[0-9a-f-]{36}")) {
             throw invalid("合同同步须提供真实持久来源编号");
         }
-        OutboxEvent stored = outbox.selectOne(new LambdaQueryWrapper<OutboxEvent>()
-                .eq(OutboxEvent::getTenantId, CrmRecordSupport.tenantId())
-                .eq(OutboxEvent::getEventId, eventId));
+        OutboxEvent stored = outbox.selectByTenantAndEventId(CrmRecordSupport.tenantId(), eventId);
         try {
             return ContractPerformanceSourceCodec.decode(stored, CrmRecordSupport.tenantId(), json);
         } catch (IllegalArgumentException failure) {

@@ -156,4 +156,71 @@
           AND territory_id = #{territoryId}
           AND deleted = 0
     </select>
+
+    <sql id="Base_Column_List">
+        lead_id, tenant_id, lead_no, lead_name, company_name, contact_name, mobile, phone, email,
+        source, industry, status, owner_id, owner_name, dept_id, dept_name, next_follow_up_time,
+        last_follow_up_time, converted_customer_id, converted_time, remark, qualified_by,
+        qualified_by_name, qualified_time, disqualify_reason, annual_revenue, employee_scale,
+        market_segment, territory_id, job_title, website, campaign_id, unsubscribe_flag,
+        unsubscribe_time, lead_score, score_updated_time, deleted, version, create_by,
+        create_time, update_by, update_time
+    </sql>
+
+    <update id="updateLastFollowUpTime">
+        UPDATE crm_lead
+        SET last_follow_up_time = #{followUpTime}
+        WHERE lead_id = #{leadId}
+          AND deleted = 0
+    </update>
+
+    <update id="updateLeadScoreOptimistic">
+        UPDATE crm_lead
+        SET lead_score = #{leadScore},
+            score_updated_time = #{scoreUpdatedTime},
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE lead_id = #{leadId}
+          AND version = #{version}
+          AND deleted = 0
+    </update>
+
+    <select id="selectOpenByOwnerId" resultType="com.cloudflow.crm.domain.CrmLead">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_lead
+        WHERE owner_id = #{ownerId}
+          AND deleted = 0
+          AND status NOT IN ('CONVERTED', 'DISQUALIFIED')
+    </select>
+
+    <update id="reassignOwnerBatch">
+        UPDATE crm_lead
+        SET owner_id = #{toOwnerId},
+            owner_name = #{toOwnerName},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE owner_id = #{fromOwnerId}
+          AND deleted = 0
+          AND status NOT IN ('CONVERTED', 'DISQUALIFIED')
+    </update>
+
+    <update id="reassignOwnerById">
+        UPDATE crm_lead
+        SET owner_id = #{toOwnerId},
+            owner_name = #{toOwnerName},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE lead_id = #{leadId}
+          AND owner_id = #{fromOwnerId}
+          AND deleted = 0
+          AND status NOT IN ('CONVERTED', 'DISQUALIFIED')
+    </update>
+
+    <select id="countByOwnerId" resultType="long">
+        SELECT COUNT(1)
+        FROM crm_lead
+        WHERE owner_id = #{ownerId}
+          AND deleted = 0
+    </select>
 </mapper>

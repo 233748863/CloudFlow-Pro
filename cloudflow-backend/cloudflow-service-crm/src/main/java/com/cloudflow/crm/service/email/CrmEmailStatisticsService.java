@@ -1,7 +1,5 @@
 package com.cloudflow.crm.service.email;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.crm.domain.CrmCampaign;
 import com.cloudflow.crm.domain.CrmCampaignLog;
 import com.cloudflow.crm.domain.CrmMassEmail;
@@ -82,20 +80,16 @@ public class CrmEmailStatisticsService {
                 && Objects.equals(campaign.getBouncedCount(), bounced) && Objects.equals(campaign.getUnsubscribedCount(), unsubscribed)
                 && sameRate(campaign.getOpenRate(), rate(opened, delivered)) && sameRate(campaign.getClickRate(), rate(clicked, delivered))
                 && sameRate(campaign.getBounceRate(), rate(bounced, sent + bounced)) && sameRate(campaign.getUnsubscribeRate(), rate(unsubscribed, delivered))) return;
-        CrmRecordSupport.saved(campaigns.update(null, new LambdaUpdateWrapper<CrmCampaign>()
-                .eq(CrmCampaign::getCampaignId, campaignId).eq(CrmCampaign::getVersion, campaign.getVersion())
-                .set(CrmCampaign::getSentCount, sent).set(CrmCampaign::getDeliveredCount, delivered)
-                .set(CrmCampaign::getOpenedCount, opened).set(CrmCampaign::getClickedCount, clicked)
-                .set(CrmCampaign::getBouncedCount, bounced).set(CrmCampaign::getUnsubscribedCount, unsubscribed)
-                .set(CrmCampaign::getOpenRate, rate(opened, delivered)).set(CrmCampaign::getClickRate, rate(clicked, delivered))
-                .set(CrmCampaign::getBounceRate, rate(bounced, sent + bounced)).set(CrmCampaign::getUnsubscribeRate, rate(unsubscribed, delivered))
-                .set(CrmCampaign::getVersion, campaign.getVersion() + 1).set(CrmCampaign::getUpdateBy, "mail-statistics")
-                .set(CrmCampaign::getUpdateTime, LocalDateTime.now())));
+        CrmRecordSupport.saved(campaigns.updateEmailStatistics(
+                campaignId, campaign.getVersion(),
+                sent, delivered, opened, clicked, bounced, unsubscribed,
+                rate(opened, delivered), rate(clicked, delivered),
+                rate(bounced, sent + bounced), rate(unsubscribed, delivered),
+                "mail-statistics", LocalDateTime.now()));
     }
 
     public List<Long> campaignIds() {
-        return campaigns.selectList(new LambdaQueryWrapper<CrmCampaign>().eq(CrmCampaign::getDeleted, 0))
-                .stream().map(CrmCampaign::getCampaignId).toList();
+        return campaigns.selectActiveCampaignIds();
     }
 
     private Map<String, Integer> counts(List<Map<String, Object>> rows, String key) {

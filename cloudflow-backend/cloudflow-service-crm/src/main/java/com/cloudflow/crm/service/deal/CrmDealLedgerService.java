@@ -1,6 +1,5 @@
 package com.cloudflow.crm.service.deal;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.crm.domain.CrmDealAllocation;
 import com.cloudflow.crm.domain.CrmDealEvent;
@@ -149,7 +148,7 @@ public class CrmDealLedgerService {
     }
 
     public CrmDealEvent find(String eventKey) {
-        return events.selectOne(new LambdaQueryWrapper<CrmDealEvent>().eq(CrmDealEvent::getEventKey, key(eventKey)));
+        return events.selectByEventKey(key(eventKey));
     }
 
     private CrmDealEvent persist(CrmDealEvent proposed, List<CrmDealAllocation> entries) {

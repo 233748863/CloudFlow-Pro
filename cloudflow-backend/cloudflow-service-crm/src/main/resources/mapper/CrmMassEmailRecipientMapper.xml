@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.crm.mapper.CrmMassEmailRecipientMapper">
+    <sql id="Base_Column_List">
+        recipient_id, tenant_id, mass_email_id, campaign_id, crm_email_id, target_type,
+        target_id, email_hash, email_encrypted, email_mask, variable_snapshot_encrypted,
+        open_token_hash, unsubscribe_token_hash, message_record_id, delivery_id, test_flag,
+        status, first_open_time, first_click_time, unsubscribed_time,
+        create_by, create_time, update_by, update_time
+    </sql>
     <select id="selectForUpdate" resultType="com.cloudflow.crm.domain.CrmMassEmailRecipient">
         SELECT * FROM crm_mass_email_recipient WHERE tenant_id = #{tenantId} AND recipient_id = #{recipientId} FOR UPDATE
     </select>
@@ -26,5 +33,18 @@
     <select id="counts" resultType="java.util.LinkedHashMap">
         SELECT status, COUNT(*) AS amount FROM crm_mass_email_recipient
         WHERE tenant_id = #{tenantId} AND mass_email_id = #{massEmailId} AND test_flag = 0 GROUP BY status
+    </select>
+    <select id="selectPageByMassEmailId" resultType="com.cloudflow.crm.domain.CrmMassEmailRecipient">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_mass_email_recipient
+        WHERE mass_email_id = #{massEmailId}
+        ORDER BY recipient_id ASC
+    </select>
+    <select id="selectTestRecipient" resultType="com.cloudflow.crm.domain.CrmMassEmailRecipient">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_mass_email_recipient
+        WHERE mass_email_id = #{massEmailId}
+          AND test_flag = 1
+          AND email_hash = #{emailHash}
     </select>
 </mapper>

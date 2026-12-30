@@ -190,4 +190,62 @@
           AND stage NOT IN ('WON', 'LOST')
           AND (latest_follow_up_time &lt; #{threshold} OR latest_follow_up_time IS NULL)
     </select>
+
+    <sql id="Base_Column_List">
+        opportunity_id, tenant_id, customer_id, customer_name, opportunity_name, stage, source,
+        expected_amount, win_rate, last_stage, weighted_amount, stage_duration_days, team_version,
+        expected_sign_date, owner_id, owner_name, dept_id, dept_name, contact_id, contact_name,
+        latest_follow_up_time, stage_changed_time, lost_reason, remark, status, campaign_id,
+        competitor_id, deleted, version, create_by, create_time, update_by, update_time
+    </sql>
+
+    <update id="updateLatestFollowUpTimeIfLater">
+        UPDATE crm_opportunity
+        SET latest_follow_up_time = #{followUpTime}
+        WHERE opportunity_id = #{opportunityId}
+          AND deleted = 0
+          AND (latest_follow_up_time IS NULL OR latest_follow_up_time &lt; #{followUpTime})
+    </update>
+
+    <select id="selectByCampaignAndCustomerIds" resultType="com.cloudflow.crm.domain.CrmOpportunity">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_opportunity
+        WHERE campaign_id = #{campaignId}
+          AND deleted = 0
+          AND customer_id IN
+          <foreach collection="customerIds" item="customerId" open="(" separator="," close=")">
+              #{customerId}
+          </foreach>
+    </select>
+
+    <select id="countByCustomerIdAndStage" resultType="long">
+        SELECT COUNT(1)
+        FROM crm_opportunity
+        WHERE customer_id = #{customerId}
+          AND deleted = 0
+          AND stage = #{stage}
+    </select>
+
+    <select id="countActiveByCustomerId" resultType="long">
+        SELECT COUNT(1)
+        FROM crm_opportunity
+        WHERE customer_id = #{customerId}
+          AND deleted = 0
+          AND stage NOT IN ('WON', 'LOST')
+    </select>
+
+    <select id="selectByCustomerIdOrderByUpdateDesc" resultType="com.cloudflow.crm.domain.CrmOpportunity">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_opportunity
+        WHERE customer_id = #{customerId}
+          AND deleted = 0
+        ORDER BY update_time DESC
+    </select>
+
+    <select id="countByOwnerId" resultType="long">
+        SELECT COUNT(1)
+        FROM crm_opportunity
+        WHERE owner_id = #{ownerId}
+          AND deleted = 0
+    </select>
 </mapper>

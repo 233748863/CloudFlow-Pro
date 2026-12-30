@@ -54,4 +54,31 @@ public interface CrmLeadMapper extends BaseMapper<CrmLead> {
 
     long countByTerritoryId(@Param("tenantId") Long tenantId,
                             @Param("territoryId") Long territoryId);
+
+    int updateLastFollowUpTime(@Param("leadId") Long leadId,
+                               @Param("followUpTime") LocalDateTime followUpTime);
+
+    int updateLeadScoreOptimistic(@Param("leadId") Long leadId,
+                                  @Param("version") Integer version,
+                                  @Param("leadScore") Integer leadScore,
+                                  @Param("scoreUpdatedTime") LocalDateTime scoreUpdatedTime,
+                                  @Param("updateBy") String updateBy,
+                                  @Param("updateTime") LocalDateTime updateTime);
+
+    List<CrmLead> selectOpenByOwnerId(@Param("ownerId") Long ownerId);
+
+    int reassignOwnerBatch(@Param("fromOwnerId") Long fromOwnerId,
+                           @Param("toOwnerId") Long toOwnerId,
+                           @Param("toOwnerName") String toOwnerName,
+                           @Param("updateBy") String updateBy,
+                           @Param("updateTime") LocalDateTime updateTime);
+
+    int reassignOwnerById(@Param("leadId") Long leadId,
+                          @Param("fromOwnerId") Long fromOwnerId,
+                          @Param("toOwnerId") Long toOwnerId,
+                          @Param("toOwnerName") String toOwnerName,
+                          @Param("updateBy") String updateBy,
+                          @Param("updateTime") LocalDateTime updateTime);
+
+    long countByOwnerId(@Param("ownerId") Long ownerId);
 }

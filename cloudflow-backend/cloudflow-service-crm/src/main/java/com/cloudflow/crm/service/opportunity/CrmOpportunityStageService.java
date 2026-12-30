@@ -1,6 +1,5 @@
 package com.cloudflow.crm.service.opportunity;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.crm.domain.CrmContact;
@@ -68,7 +67,6 @@ public class CrmOpportunityStageService {
 
     public PageResult<CrmOpportunityStageHistory> history(Long id, PageQuery page) {
         access.read(id);
-        return PageResult.build(histories.selectPage(page.build(), new LambdaQueryWrapper<CrmOpportunityStageHistory>()
-                .eq(CrmOpportunityStageHistory::getOpportunityId, id).orderByDesc(CrmOpportunityStageHistory::getHistoryId)));
+        return PageResult.build(histories.selectPageByOpportunityId(page.build(), id));
     }
 }

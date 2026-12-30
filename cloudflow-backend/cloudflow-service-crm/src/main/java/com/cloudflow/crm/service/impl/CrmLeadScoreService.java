@@ -2,8 +2,6 @@ package com.cloudflow.crm.service.impl;
 
 import com.cloudflow.crm.exception.CrmBusinessException;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.datascope.DataScopeUtils;
 import com.cloudflow.common.event.core.BusinessEventEnvelope;
@@ -30,8 +28,7 @@ public class CrmLeadScoreService {
     private final ObjectMapper json;
 
     public List<CrmLeadScoreRule> rules() {
-        return mapper.selectList(new LambdaQueryWrapper<CrmLeadScoreRule>().eq(CrmLeadScoreRule::getDeleted, 0)
-                .orderByAsc(CrmLeadScoreRule::getSortNo).orderByAsc(CrmLeadScoreRule::getRuleId));
+        return mapper.selectAllRules(CrmRecordSupport.tenantId());
     }
 
     @Audit(name = "维护线索评分规则", diff = true)
@@ -83,9 +80,8 @@ public class CrmLeadScoreService {
     }
 
     private void persistScore(CrmLead lead) {
-        CrmRecordSupport.saved(leads.update(null, new LambdaUpdateWrapper<CrmLead>().eq(CrmLead::getLeadId, lead.getLeadId())
-                .eq(CrmLead::getVersion, lead.getVersion()).set(CrmLead::getLeadScore, lead.getLeadScore())
-                .set(CrmLead::getScoreUpdatedTime, lead.getScoreUpdatedTime()).set(CrmLead::getVersion, lead.getVersion() + 1)
-                .set(CrmLead::getUpdateBy, CrmRecordSupport.userName()).set(CrmLead::getUpdateTime, LocalDateTime.now())));
+        CrmRecordSupport.saved(leads.updateLeadScoreOptimistic(
+                lead.getLeadId(), lead.getVersion(), lead.getLeadScore(),
+                lead.getScoreUpdatedTime(), CrmRecordSupport.userName(), LocalDateTime.now()));
     }
 }

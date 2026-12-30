@@ -1,12 +1,39 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.crm.mapper.CrmActivityParticipantMapper">
+    <sql id="Base_Column_List">
+        participant_id, tenant_id, activity_id, participant_type, participant_ref_id,
+        participant_name, is_organizer_flag, acceptance_status, response_time,
+        attend_flag, remark, deleted, create_by, create_time, update_by, update_time
+    </sql>
     <select id="lockActiveByActivity" resultType="com.cloudflow.crm.domain.CrmActivityParticipant">
         SELECT * FROM crm_activity_participant
         WHERE activity_id = #{activityId} AND deleted = 0
         <!-- The caller already holds the activity lock. Sorting is unnecessary and the tenant parser reorders it after FOR UPDATE. -->
         FOR UPDATE
     </select>
+    <select id="selectByActivityId" resultType="com.cloudflow.crm.domain.CrmActivityParticipant">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_activity_participant
+        WHERE activity_id = #{activityId}
+          AND deleted = 0
+        ORDER BY participant_id ASC
+    </select>
+    <select id="selectActiveUserParticipantsByActivityId" resultType="com.cloudflow.crm.domain.CrmActivityParticipant">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_activity_participant
+        WHERE activity_id = #{activityId}
+          AND participant_type = 'USER'
+          AND acceptance_status &lt;&gt; 'DECLINED'
+          AND deleted = 0
+    </select>
+    <update id="updateAcceptanceStatus">
+        UPDATE crm_activity_participant
+        SET acceptance_status = #{acceptanceStatus},
+            response_time = #{responseTime}
+        WHERE participant_id = #{participantId}
+          AND deleted = 0
+    </update>
     <update id="deactivateByActivity">
         UPDATE crm_activity_participant SET deleted = 1 WHERE activity_id = #{activityId}
     </update>

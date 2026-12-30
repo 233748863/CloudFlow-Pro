@@ -1,6 +1,5 @@
 package com.cloudflow.crm.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.common.workflow.callback.config.WorkflowCallbackConstants;
 import com.cloudflow.common.workflow.callback.domain.ApprovalResultDTO;
 import com.cloudflow.common.workflow.callback.handler.ApprovalResultHandler;
@@ -57,12 +56,11 @@ public class CrmCustomerLevelApprovalHandler extends AbstractCrmApprovalHandler 
         if (existing == null) {
             return;
         }
-        LambdaUpdateWrapper<CrmCustomer> wrapper = new LambdaUpdateWrapper<CrmCustomer>()
-                .eq(CrmCustomer::getCustomerId, customerId)
-                .set(CrmCustomer::getLevelCode, targetLevel)
-                .set(CrmCustomer::getUpdateBy, WorkflowCallbackConstants.WORKFLOW_UPDATE_BY)
-                .set(CrmCustomer::getUpdateTime, LocalDateTime.now());
-        customerMapper.update(null, wrapper);
+        customerMapper.updateLevelCode(
+                customerId,
+                targetLevel,
+                WorkflowCallbackConstants.WORKFLOW_UPDATE_BY,
+                LocalDateTime.now());
         crmCustomerService.refreshHealth(customerId);
     }
 

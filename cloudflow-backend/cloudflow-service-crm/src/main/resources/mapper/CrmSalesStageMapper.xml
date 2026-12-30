@@ -22,10 +22,21 @@
         WHERE tenant_id = #{tenantId} AND deleted = 0 AND stage_changed_time IS NOT NULL
             AND stage_duration_days != GREATEST(0, TIMESTAMPDIFF(DAY, stage_changed_time, #{now}))
     </update>
+    <sql id="Base_Column_List">
+        stage_id, tenant_id, stage_code, stage_name, sort_no, default_win_rate, allow_skip_flag,
+        required_fields, required_activity_flag, overdue_days, is_won_flag, is_lost_flag,
+        status, deleted, version, create_by, create_time, update_by, update_time
+    </sql>
     <resultMap id="StageResult" type="com.cloudflow.crm.domain.CrmSalesStage" autoMapping="true">
         <id column="stage_id" property="stageId" />
         <result column="required_fields" property="requiredFields" typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler" />
     </resultMap>
+    <select id="selectAllOrdered" resultMap="StageResult">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_sales_stage
+        WHERE deleted = 0
+        ORDER BY sort_no ASC, stage_id ASC
+    </select>
     <select id="lockCatalog" resultMap="StageResult">
         SELECT * FROM crm_sales_stage WHERE tenant_id = #{tenantId} AND deleted = 0 FOR UPDATE
     </select>

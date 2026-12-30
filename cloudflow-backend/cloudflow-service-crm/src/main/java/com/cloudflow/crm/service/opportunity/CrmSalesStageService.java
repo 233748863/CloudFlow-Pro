@@ -1,6 +1,5 @@
 package com.cloudflow.crm.service.opportunity;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.crm.domain.CrmSalesStage;
 import com.cloudflow.crm.domain.dto.CrmSalesStageRequest;
@@ -24,8 +23,7 @@ public class CrmSalesStageService {
     private final CrmAuthSupportHelper authSupport;
 
     public List<CrmSalesStage> list() {
-        return stages.selectList(new LambdaQueryWrapper<CrmSalesStage>().eq(CrmSalesStage::getDeleted, 0)
-                .orderByAsc(CrmSalesStage::getSortNo).orderByAsc(CrmSalesStage::getStageId));
+        return stages.selectAllOrdered();
     }
 
     public List<CrmSalesStage> lockCatalog() {

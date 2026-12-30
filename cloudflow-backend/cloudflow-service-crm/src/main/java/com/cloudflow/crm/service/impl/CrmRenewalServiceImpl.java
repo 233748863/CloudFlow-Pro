@@ -2,7 +2,6 @@ package com.cloudflow.crm.service.impl;
 
 import com.cloudflow.common.core.domain.ProcessStartResult;
 
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.common.core.domain.R;
@@ -205,13 +204,11 @@ public class CrmRenewalServiceImpl extends CrmServiceSupport<CrmRenewalMapper, C
         if (!StringUtils.hasText(instanceId)) {
             throw new IllegalStateException("启动 CRM 续约流程未返回实例ID: renewalId=" + current.getRenewalId());
         }
-        LambdaUpdateWrapper<CrmRenewal> wrapper = new LambdaUpdateWrapper<>();
-        wrapper.eq(CrmRenewal::getRenewalId, current.getRenewalId())
-                .and(w -> w.isNull(CrmRenewal::getInstanceId).or().eq(CrmRenewal::getInstanceId, ""))
-                .set(CrmRenewal::getInstanceId, instanceId)
-                .set(CrmRenewal::getUpdateBy, StringUtils.hasText(current.getOwnerName()) ? current.getOwnerName() : "event-consumer")
-                .set(CrmRenewal::getUpdateTime, now());
-        update(null, wrapper);
+        baseMapper.bindInstanceIdIfBlank(
+                current.getRenewalId(),
+                instanceId,
+                StringUtils.hasText(current.getOwnerName()) ? current.getOwnerName() : "event-consumer",
+                now());
     }
 
     private void startRenewalWorkflowAfterCommit(Long renewalId) {

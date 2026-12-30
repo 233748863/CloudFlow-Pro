@@ -1,9 +1,30 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.crm.mapper.CrmDealTeamMapper">
+    <sql id="Base_Column_List">
+        team_id, tenant_id, biz_type, biz_id, team_version, current_flag,
+        sales_user_id, sales_user_name, dept_id, role_type,
+        allocated_percentage, allocated_amount, commission_rate, commission_amount,
+        current_member_id, remark, create_by, create_time, update_by, update_time
+    </sql>
     <select id="lockCurrent" resultType="com.cloudflow.crm.domain.CrmDealTeam">
         SELECT * FROM crm_deal_team WHERE biz_type = #{bizType} AND biz_id = #{bizId} AND current_flag = 1
         FOR UPDATE
+    </select>
+    <select id="selectByBizAndVersion" resultType="com.cloudflow.crm.domain.CrmDealTeam">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_deal_team
+        WHERE biz_type = #{bizType}
+          AND biz_id = #{bizId}
+        <choose>
+            <when test="version == null">
+                AND current_flag = 1
+            </when>
+            <otherwise>
+                AND team_version = #{version}
+            </otherwise>
+        </choose>
+        ORDER BY sales_user_id ASC
     </select>
     <select id="versions" resultType="java.lang.Integer">
         SELECT DISTINCT team_version FROM crm_deal_team WHERE biz_type = #{bizType} AND biz_id = #{bizId}

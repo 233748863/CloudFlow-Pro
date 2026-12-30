@@ -1,6 +1,5 @@
 package com.cloudflow.crm.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.crm.constant.CrmConstants;
@@ -17,17 +16,12 @@ public class CrmAssignmentRuleServiceImpl extends CrmServiceSupport<CrmAssignmen
 
     @Override
     public PageResult<CrmAssignmentRule> queryPage(CrmAssignmentRule query, PageQuery pageQuery) {
-        LambdaQueryWrapper<CrmAssignmentRule> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(CrmAssignmentRule::getDeleted, CrmConstants.DelFlag.NORMAL)
-                .orderByAsc(CrmAssignmentRule::getPriority)
-                .orderByDesc(CrmAssignmentRule::getUpdateTime);
-        likeIfPresent(wrapper, CrmAssignmentRule::getRuleName, query.getRuleName());
-        eqIfPresent(wrapper, CrmAssignmentRule::getRuleType, query.getRuleType());
-        eqIfPresent(wrapper, CrmAssignmentRule::getStatus, query.getStatus());
-        if (query.getDeptId() != null) {
-            wrapper.eq(CrmAssignmentRule::getDeptId, query.getDeptId());
-        }
-        return pageResult(pageQuery, wrapper);
+        return PageResult.build(baseMapper.selectAssignmentRulePage(
+                pageQuery.build(),
+                query != null && StringUtils.hasText(query.getRuleName()) ? query.getRuleName() : null,
+                query != null && StringUtils.hasText(query.getRuleType()) ? query.getRuleType() : null,
+                query != null && StringUtils.hasText(query.getStatus()) ? query.getStatus() : null,
+                query == null ? null : query.getDeptId()));
     }
 
     @Override

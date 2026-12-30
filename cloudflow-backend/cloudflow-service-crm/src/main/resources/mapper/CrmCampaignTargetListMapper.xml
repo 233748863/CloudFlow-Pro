@@ -1,6 +1,17 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.crm.mapper.CrmCampaignTargetListMapper">
+    <sql id="Base_Column_List">
+        relation_id, tenant_id, campaign_id, list_id, is_excluding_flag,
+        deleted, create_by, create_time, update_by, update_time
+    </sql>
+    <select id="selectByCampaignId" resultType="com.cloudflow.crm.domain.CrmCampaignTargetList">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_campaign_target_list
+        WHERE campaign_id = #{campaignId}
+          AND deleted = 0
+        ORDER BY list_id ASC
+    </select>
     <update id="deactivateChildren">
         UPDATE crm_campaign_target_list SET deleted = 1 WHERE campaign_id = #{parentId}
     </update>
@@ -13,5 +24,11 @@
           update_by = VALUES(update_by),
           update_time = VALUES(update_time)
     </insert>
+    <select id="countByListId" resultType="long">
+        SELECT COUNT(1)
+        FROM crm_campaign_target_list
+        WHERE list_id = #{listId}
+          AND deleted = 0
+    </select>
 </mapper>
 

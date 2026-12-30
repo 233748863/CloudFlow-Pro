@@ -31,6 +31,16 @@
           AND deleted = 0
     </update>
 
+    <update id="updateStatusByInstanceId">
+        UPDATE crm_quote
+        SET status = #{status},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE quote_id = #{quoteId}
+          AND instance_id = #{instanceId}
+          AND deleted = 0
+    </update>
+
     <select id="selectDueQuotesForExpire" resultType="com.cloudflow.crm.domain.CrmQuote">
         SELECT *
         FROM crm_quote
@@ -256,5 +266,56 @@
           AND deleted = 0
           AND status NOT IN ('ACCEPTED', 'EXPIRED')
         ORDER BY quote_id ASC
+    </select>
+
+    <sql id="Base_Column_List">
+        quote_id, tenant_id, instance_id, quote_no, customer_id, customer_name, opportunity_id,
+        opportunity_name, price_book_id, quote_name, total_amount, tax_amount, currency, valid_until,
+        owner_id, owner_name, contract_id, contract_no, attachment_url, remark, status,
+        deleted, version, create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectByOpportunityIds" resultType="com.cloudflow.crm.domain.CrmQuote">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_quote
+        WHERE deleted = 0
+          AND opportunity_id IN
+          <foreach collection="opportunityIds" item="opportunityId" open="(" separator="," close=")">
+              #{opportunityId}
+          </foreach>
+    </select>
+
+    <select id="countByCustomerId" resultType="long">
+        SELECT COUNT(1)
+        FROM crm_quote
+        WHERE customer_id = #{customerId}
+          AND deleted = 0
+    </select>
+
+    <select id="selectByCustomerIdOrderByUpdateDesc" resultType="com.cloudflow.crm.domain.CrmQuote">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_quote
+        WHERE customer_id = #{customerId}
+          AND deleted = 0
+        ORDER BY update_time DESC
+    </select>
+
+    <select id="selectRecentByCustomerIds" resultType="com.cloudflow.crm.domain.CrmQuote">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_quote
+        WHERE deleted = 0
+          AND customer_id IN
+          <foreach collection="customerIds" item="customerId" open="(" separator="," close=")">
+              #{customerId}
+          </foreach>
+        ORDER BY update_time DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="countByOwnerId" resultType="long">
+        SELECT COUNT(1)
+        FROM crm_quote
+        WHERE owner_id = #{ownerId}
+          AND deleted = 0
     </select>
 </mapper>

@@ -15,4 +15,10 @@ public interface CrmAssignmentRuleMapper extends BaseMapper<CrmAssignmentRule> {
                                            @Param("ruleType") String ruleType, @Param("status") String status,
                                            @Param("keyword") String keyword);
     int updateLastAssignedUser(@Param("tenantId") Long tenantId, @Param("ruleId") Long ruleId, @Param("userId") Long userId);
+
+    Page<CrmAssignmentRule> selectAssignmentRulePage(Page<CrmAssignmentRule> page,
+                                                     @Param("ruleName") String ruleName,
+                                                     @Param("ruleType") String ruleType,
+                                                     @Param("status") String status,
+                                                     @Param("deptId") Long deptId);
 }

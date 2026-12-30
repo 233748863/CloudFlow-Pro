@@ -2,7 +2,6 @@ package com.cloudflow.crm.service.impl;
 
 import com.cloudflow.crm.exception.CrmBusinessException;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.redis.lock.DistributedLock;
 import com.cloudflow.crm.domain.CrmCustomer;
@@ -27,11 +26,9 @@ public class CrmTerritoryService {
     private final CrmReferenceService references;
 
     public List<CrmTerritory> list(Long parentId) {
-        LambdaQueryWrapper<CrmTerritory> query = new LambdaQueryWrapper<CrmTerritory>().eq(CrmTerritory::getDeleted, 0)
-                .orderByAsc(CrmTerritory::getSortNo).orderByAsc(CrmTerritory::getTerritoryId);
-        if (parentId != null) query.likeRight(CrmTerritory::getLevelPath,
-                CrmRecordSupport.require(mapper.selectById(parentId), "区域不存在").getLevelPath());
-        return mapper.selectList(query);
+        String levelPathPrefix = parentId == null ? null
+                : CrmRecordSupport.require(mapper.selectById(parentId), "区域不存在").getLevelPath();
+        return mapper.selectByLevelPathPrefix(levelPathPrefix);
     }
 
     @Audit(name = "维护CRM销售区域", diff = true)

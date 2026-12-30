@@ -1,14 +1,13 @@
 package com.cloudflow.crm.service.receivable;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.event.core.BusinessEventEnvelope;
 import com.cloudflow.common.event.core.BusinessEventEnvelopeCodec;
 import com.cloudflow.common.event.invoice.InvoiceReceiptSource;
 import com.cloudflow.common.event.outbox.OutboxEvent;
-import com.cloudflow.common.event.outbox.OutboxEventMapper;
 import com.cloudflow.crm.domain.CrmReceivable;
 import com.cloudflow.crm.exception.CrmBusinessException;
+import com.cloudflow.crm.mapper.CrmOutboxEventMapper;
 import com.cloudflow.crm.mapper.CrmReceivableMapper;
 import com.cloudflow.crm.service.ICrmCustomerService;
 import com.cloudflow.crm.service.deal.CrmDealLedgerService;
@@ -33,7 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class CrmInvoiceReceiptService {
-    private final OutboxEventMapper outbox;
+    private final CrmOutboxEventMapper outbox;
     private final ObjectMapper json;
     private final CrmOaSupportHelper oaSupport;
     private final CrmReceivableAccessService access;
@@ -115,8 +114,7 @@ public class CrmInvoiceReceiptService {
 
     private BusinessEventEnvelope persisted(String eventId) {
         if (eventId == null || !eventId.matches("[0-9a-f-]{36}")) throw invalid("发票同步必须提供真实持久来源编号");
-        OutboxEvent stored = outbox.selectOne(new LambdaQueryWrapper<OutboxEvent>().eq(OutboxEvent::getEventId, eventId)
-                .eq(OutboxEvent::getTenantId, CrmRecordSupport.tenantId()));
+        OutboxEvent stored = outbox.selectByTenantAndEventId(CrmRecordSupport.tenantId(), eventId);
         if (stored == null || !InvoiceReceiptSource.EVENT.equals(stored.getEventType())
                 || !InvoiceReceiptSource.SERVICE.equals(stored.getAggregateType())) throw invalid("发票持久来源不存在或不可访问");
         try {
