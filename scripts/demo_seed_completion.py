@@ -380,6 +380,8 @@ WHERE history.action IN ('APPROVE','REJECT') AND urge.create_time<=history.creat
       AND (later.create_time>urge.create_time OR (later.create_time=urge.create_time AND later.id>urge.id)));""")
     from demo_seed_retirement import sql as retirement_sql
     out.append(retirement_sql())
+    from demo_seed_tenant0_enrichment import sql as tenant0_enrichment_sql
+    out.append(tenant0_enrichment_sql())
     for source in ('sys_log','sys_api_error_log'):
         out.append(f'CREATE TABLE IF NOT EXISTS {source}_archive LIKE {source};')
         out.append(f'INSERT INTO {source}_archive SELECT * FROM {source} ORDER BY {MODEL[source]["primary"][0]} LIMIT 1;')

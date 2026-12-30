@@ -17,9 +17,6 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
-import java.util.HashMap;
-import java.util.Map;
-
 /**
  * Gateway 全局异常处理器（Reactive）
  * 基于 WebFlux 的 ErrorWebExceptionHandler，适用于响应式网关环境
@@ -62,10 +59,7 @@ public class GatewayExceptionHandler implements ErrorWebExceptionHandler {
         return response.writeWith(Mono.fromSupplier(() -> {
             DataBufferFactory bufferFactory = response.bufferFactory();
             try {
-                Map<String, Object> result = new HashMap<>();
-                result.put("code", code);
-                result.put("msg", message);
-                result.put("data", null);
+                GatewayErrorBody result = new GatewayErrorBody(code, message, null);
                 return bufferFactory.wrap(objectMapper.writeValueAsBytes(result));
             } catch (JsonProcessingException e) {
                 log.error("序列化异常响应失败: {}", e.getClass().getSimpleName());
@@ -73,6 +67,9 @@ public class GatewayExceptionHandler implements ErrorWebExceptionHandler {
                 return bufferFactory.wrap(fallback.getBytes());
             }
         }));
+    }
+
+    private record GatewayErrorBody(int code, String msg, Object data) {
     }
 
     /**

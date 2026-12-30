@@ -16,6 +16,8 @@ public interface OutboxEventMapper extends BaseMapper<OutboxEvent> {
 
     OutboxEvent lockExistingPayload(@Param("eventId") String eventId, @Param("tenantId") Long tenantId);
 
+    OutboxEvent selectByEventIdAndTenantId(@Param("eventId") String eventId, @Param("tenantId") Long tenantId);
+
     int claimBatch(@Param("owner") String owner,
                    @Param("now") LocalDateTime now,
                    @Param("lockedUntil") LocalDateTime lockedUntil,

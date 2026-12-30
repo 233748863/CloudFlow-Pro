@@ -1,6 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.common.event.outbox.OutboxEventMapper">
+    <sql id="Base_Column_List">
+        id, aggregate_type, aggregate_id, event_type, payload_json, status, event_id,
+        retry_count, next_retry_at, created_at, published_at, last_error, tenant_id,
+        locked_by, locked_until
+    </sql>
+
+    <select id="selectByEventIdAndTenantId" resultType="com.cloudflow.common.event.outbox.OutboxEvent">
+        SELECT <include refid="Base_Column_List"/>
+        FROM outbox_event
+        WHERE event_id = #{eventId}
+          AND tenant_id = #{tenantId}
+    </select>
+
     <select id="lockExistingPayload" resultType="com.cloudflow.common.event.outbox.OutboxEvent">
         SELECT * FROM outbox_event WHERE event_id = #{eventId} AND tenant_id = #{tenantId} FOR UPDATE
     </select>

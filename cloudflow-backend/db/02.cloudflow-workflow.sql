@@ -676,7 +676,7 @@ CREATE TABLE wf_process_copy (
   KEY `idx_user_id`     (`user_id`, `is_read`),
   KEY `idx_instance_id` (`instance_id`),
   KEY `idx_create_time` (`create_time`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='流程抄送表';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='流程抄送表';
 
 SET FOREIGN_KEY_CHECKS = 1;
 DROP TABLE IF EXISTS wf_deploy_rollback_history;

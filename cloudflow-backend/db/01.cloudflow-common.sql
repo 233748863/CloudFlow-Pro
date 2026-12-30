@@ -572,7 +572,7 @@ CREATE TABLE sys_dict_orphan_alert (
     PRIMARY KEY (id),
     UNIQUE KEY uk_sys_dict_orphan_alert_tenant_type (tenant_id, dict_type),
     KEY idx_sys_dict_orphan_alert_tenant (tenant_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='字典隐式引用告警表';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='字典隐式引用告警表';
 
 -- =========================================================
 -- 八、系统参数配置

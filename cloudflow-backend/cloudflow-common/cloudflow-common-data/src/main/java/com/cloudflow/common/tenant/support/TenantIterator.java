@@ -1,6 +1,5 @@
 package com.cloudflow.common.tenant.support;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.tenant.TenantBroker;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -35,17 +34,8 @@ public class TenantIterator {
      * <p>调用方一般不直接使用，推荐用 {@link #forEachActiveTenant(Consumer)} 一次性遍历。</p>
      */
     public List<Long> listActiveTenantIds() {
-        return TenantBroker.applyWithoutTenant(v -> {
-            LambdaQueryWrapper<SysTenantLite> wrapper = new LambdaQueryWrapper<SysTenantLite>()
-                    .select(SysTenantLite::getTenantId)
-                    .eq(SysTenantLite::getStatus, "0")
-                    .and(w -> w.isNull(SysTenantLite::getExpireTime)
-                            .or().gt(SysTenantLite::getExpireTime, LocalDateTime.now()));
-            return sysTenantLiteMapper.selectList(wrapper)
-                    .stream()
-                    .map(SysTenantLite::getTenantId)
-                    .toList();
-        });
+        return TenantBroker.applyWithoutTenant(v ->
+                sysTenantLiteMapper.selectActiveTenantIds(LocalDateTime.now()));
     }
 
     /**

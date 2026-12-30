@@ -2,6 +2,10 @@ package com.cloudflow.common.tenant.support;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+
+import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * sys_tenant 精简视图 Mapper。
@@ -14,4 +18,6 @@ import org.apache.ibatis.annotations.Mapper;
  */
 @Mapper
 public interface SysTenantLiteMapper extends BaseMapper<SysTenantLite> {
+
+    List<Long> selectActiveTenantIds(@Param("now") LocalDateTime now);
 }

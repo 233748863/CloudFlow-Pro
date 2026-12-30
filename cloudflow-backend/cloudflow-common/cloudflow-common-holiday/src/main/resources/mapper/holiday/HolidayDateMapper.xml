@@ -1,8 +1,36 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.common.holiday.mapper.HolidayDateMapper">
+    <sql id="Base_Column_List">
+        date_id, tenant_id, calendar_id, holiday_date, date_type, holiday_name, triple_pay_flag,
+        year_no, remark, deleted, version, create_by, create_time, update_by, update_time
+    </sql>
     <select id="selectCalendarYear" resultType="com.cloudflow.common.holiday.domain.HolidayDate">
-        SELECT * FROM sys_holiday_date
+        SELECT <include refid="Base_Column_List"/> FROM sys_holiday_date
         WHERE tenant_id = #{tenantId} AND calendar_id = #{calendarId} AND year_no = #{year} AND deleted = 0
     </select>
+    <select id="countActiveByCalendar" resultType="long">
+        SELECT COUNT(1) FROM sys_holiday_date
+        WHERE tenant_id = #{tenantId} AND calendar_id = #{calendarId} AND deleted = 0
+    </select>
+    <update id="softDeleteByCalendarAndYear">
+        UPDATE sys_holiday_date
+        SET deleted = 1
+        WHERE tenant_id = #{tenantId} AND calendar_id = #{calendarId} AND year_no = #{yearNo} AND deleted = 0
+    </update>
+    <select id="selectActiveByIdsAndTenant" resultType="com.cloudflow.common.holiday.domain.HolidayDate">
+        SELECT <include refid="Base_Column_List"/> FROM sys_holiday_date
+        WHERE tenant_id = #{tenantId} AND deleted = 0 AND date_id IN
+        <foreach collection="dateIds" item="dateId" open="(" separator="," close=")">
+            #{dateId}
+        </foreach>
+    </select>
+    <update id="softDeleteByIdsAndTenant">
+        UPDATE sys_holiday_date
+        SET deleted = 1
+        WHERE tenant_id = #{tenantId} AND deleted = 0 AND date_id IN
+        <foreach collection="dateIds" item="dateId" open="(" separator="," close=")">
+            #{dateId}
+        </foreach>
+    </update>
 </mapper>

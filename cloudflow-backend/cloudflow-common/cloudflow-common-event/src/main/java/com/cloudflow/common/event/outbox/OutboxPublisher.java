@@ -12,7 +12,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import org.springframework.dao.DuplicateKeyException;
 
 /**
@@ -34,9 +33,8 @@ public class OutboxPublisher {
         if (envelope.getEventId() == null || envelope.getTenantId() == null) {
             throw new IllegalArgumentException("幂等事件必须提供事件ID与租户ID");
         }
-        LambdaQueryWrapper<OutboxEvent> existing = new LambdaQueryWrapper<OutboxEvent>()
-                .eq(OutboxEvent::getEventId, envelope.getEventId()).eq(OutboxEvent::getTenantId, envelope.getTenantId());
-        OutboxEvent existingEvent = outboxEventMapper.selectOne(existing);
+        OutboxEvent existingEvent = outboxEventMapper.selectByEventIdAndTenantId(
+                envelope.getEventId(), envelope.getTenantId());
         if (existingEvent != null) {
             verifyIdentity(envelope, existingEvent);
             return;

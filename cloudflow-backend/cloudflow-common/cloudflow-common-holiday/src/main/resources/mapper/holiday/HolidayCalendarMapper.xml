@@ -1,12 +1,39 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.common.holiday.mapper.HolidayCalendarMapper">
+    <sql id="Base_Column_List">
+        calendar_id, tenant_id, calendar_code, calendar_name, region, default_flag, weekly_rest_days,
+        work_start_time, work_end_time, lunch_start_time, lunch_end_time, status, deleted, version,
+        remark, create_by, create_time, update_by, update_time
+    </sql>
     <select id="selectEnabledById" resultType="com.cloudflow.common.holiday.domain.HolidayCalendar">
-        SELECT * FROM sys_holiday_calendar
+        SELECT <include refid="Base_Column_List"/> FROM sys_holiday_calendar
         WHERE tenant_id = #{tenantId} AND calendar_id = #{calendarId} AND status = 'ENABLED' AND deleted = 0
     </select>
     <select id="selectDefaultEnabled" resultType="com.cloudflow.common.holiday.domain.HolidayCalendar">
-        SELECT * FROM sys_holiday_calendar
+        SELECT <include refid="Base_Column_List"/> FROM sys_holiday_calendar
         WHERE tenant_id = #{tenantId} AND default_flag = 1 AND status = 'ENABLED' AND deleted = 0
     </select>
+    <select id="selectEnabledByTenant" resultType="com.cloudflow.common.holiday.domain.HolidayCalendar">
+        SELECT <include refid="Base_Column_List"/> FROM sys_holiday_calendar
+        WHERE tenant_id = #{tenantId} AND deleted = 0 AND status = 'ENABLED'
+    </select>
+    <select id="selectEnabledOrderedByDefault" resultType="com.cloudflow.common.holiday.domain.HolidayCalendar">
+        SELECT <include refid="Base_Column_List"/> FROM sys_holiday_calendar
+        WHERE status = 'ENABLED' AND deleted = 0
+        ORDER BY default_flag DESC
+    </select>
+    <select id="selectActiveByIdAndTenant" resultType="com.cloudflow.common.holiday.domain.HolidayCalendar">
+        SELECT <include refid="Base_Column_List"/> FROM sys_holiday_calendar
+        WHERE calendar_id = #{calendarId} AND tenant_id = #{tenantId} AND deleted = 0
+        LIMIT 1
+    </select>
+    <update id="softDeleteByIdTenantVersion">
+        UPDATE sys_holiday_calendar
+        SET deleted = 1
+        WHERE calendar_id = #{calendarId}
+          AND tenant_id = #{tenantId}
+          AND version = #{version}
+          AND deleted = 0
+    </update>
 </mapper>

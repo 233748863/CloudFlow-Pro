@@ -1,6 +1,5 @@
 package com.cloudflow.common.event.outbox;
 
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.common.event.config.OutboxProperties;
 import com.cloudflow.common.event.core.DeadLetterPublisher;
 import com.cloudflow.common.redis.core.RedisStreamUtil;
