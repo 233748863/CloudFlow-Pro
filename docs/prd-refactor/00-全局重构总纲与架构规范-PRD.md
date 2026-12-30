@@ -1,16 +1,7 @@
-> **【阶段 0 首次投喂 Neon 提示词 — 直接复制下方这一句】**
-> ```text
-> 请先完整阅读 D:\CloudFlowPro\docs\prd-refactor\00-全局重构总纲与架构规范-PRD.md（含第 2、3、6 节及关联的 01/02/03/05 模块样板章节），当前处于 UI/UX 未定稿的阶段 0，严禁铺开修改全站其余页面：请先解除旧 UI 脚本与样式约束，连接开发机 192.168.1.173 拉取 /opt/ui-vault（启动 affectui 8787 服务并按 kobra 规范接入组件基座），严格按飞书/钉钉级高密度规范仅推倒重写第 3.3 节指定的 4 类核心样板页（登录页、全局导航壳层 AppShell 与工作台首页、CRM 客户高密度列表与 360 详情抽屉、流程审批中心与沉浸式办理抽屉）并同步实现这 4 页所需的强类型 DTO/VO + 100% XML 单接口聚合后端端点，在本地启动前后端服务（http://localhost:3000）跑通后立即停手汇报，等待我检视拍板。
-> ```
->
-> **【阶段 1 样板拍板后投喂 Neon 提示词 — 定稿后直接复制下方这一句】**
-> ```text
-> 阶段 0 的 UI/UX 样板已检视定稿，请完整阅读 D:\CloudFlowPro\docs\prd-refactor\00-全局重构总纲与架构规范-PRD.md 第 4、5、6 节及 01 号 PRD 网关与公共模块章节，立即执行阶段 1 全仓底座净身：清理仓库根目录空壳与历史临时垃圾、规范前后端标准目录结构与单一响应式路由树、按第 5 节逐项裁剪 28 份 Maven pom.xml 与前端 package.json 重复及幽灵依赖（含解除网关阻塞依赖污染与修正过滤器顺序）、落地全站唯一 PageResult 分页结构与强类型 Redis 会话并升级静态扫描规则，确保 mvn -DskipTests clean install 与前端 npm run type-check && npm run build 零错误通过。
-> ```
-
 # CloudFlow Pro 全栈推倒重做与架构净身总纲 PRD（00-总纲）
 
-> 文档版本：v1.0（2026-12-21 全仓源码实测审阅版）
+> 文档版本：v1.1（原 2026-12-21 全仓源码实测审阅版；2026-12-30 脱敏并同步最新状态）
+> **2026-12-30 执行状态更新**：原阶段 0~6 全栈重构、[06-全站业务闭环与耦合治理收口-PRD.md](06-全站业务闭环与耦合治理收口-PRD.md)、2026-12-30 PRD 缺口与预留能力补齐（含短信通道、钉钉/飞书 IM、工作流多入边自由汇聚、4 套默认业务套打模板）及全仓底层架构尾项清零均已完成落地并完成全仓重启部署与线上回归。当前全仓实测基线：后端主源码 `4,029` 个 Java 文件、`234` 个 `@RestController`、`439` 个 MyBatis XML 映射文件、`377` 张核心建表 SQL（`cloudflow-backend/db/01..05*.sql`）；前端 `182` 个 `.tsx` 文件（含 `76` 个 `*Page.tsx`）。底层架构尾项清零复核结果：后端主源码 MyBatis-Plus `Wrapper`（除 `StaticRuleScanner.java` 规则定义外）`0` 处、`@TableField(exist=false)` `0` 处、Java 局部变量 `var` `0` 处、Controller 与 ExceptionHandler 中 `Map<String, Object>`/`R<Object>`/`DynamicMapVO` `0` 处、HR 控制器 Entity 引用 `0` 处、Mapper↔XML 缺失方法 `0` 处；前端 `src` 中 TypeScript `any` `0` 处、`src/pages/**` 原生 `<table>` `0` 处；另核实 HR 两份 XML 引用的 `wf_callback_side_effect` 为 HR 独立本地事务幂等表（`cloudflow-service-workflow` 零引用），不属跨库直连。本轮全仓 31 模块 `mvn -T 1C test` / `package`、前端构建及 `192.168.1.173:18080` 全部 7 个服务重启部署、最新 `01..07*.sql` 全库重导（379 张表、938,581 行、1,342/1,342 完整性审计 0 失败、379/379 表统一 `utf8mb4_0900_ai_ci`）与重导后全量线上回归（417 个 GET 接口扫描、4/4 默认打印模板、13/13 定向参数接口、69 条重构路由 + 141 个 Tab 浏览器 E2E、5/5 微服务增删改回滚及 4 项现场暴露缺陷闭环修复）均已通过，详见 [底层XML迁移全仓部署与回归验证记录-20261230.md](../design/底层XML迁移全仓部署与回归验证记录-20261230.md)（此前历史验收见 [PRD缺口补齐迭代测试PRD与验收记录-20261230.md](../design/PRD缺口补齐迭代测试PRD与验收记录-20261230.md) 与 [重构后测试服部署与回归验证记录-20261224.md](../design/重构后测试服部署与回归验证记录-20261224.md)）。下文第 1~6 节保留重构前诊断基线与全站长期架构红线供对照。
 > 适用范围：`cloudflow-frontend`、`cloudflow-backend`（`gateway` / `common` / `auth` / `workflow` / `oa` / `hr` / `crm`）、全仓目录与依赖体系
 > 核心策略：**放开历史约束 → UI/UX 基于 `ui-vault` 推倒重做 → 4 类样板页先行本地预览拍板 → 前端驱动后端彻底净身（零兼容代码、零叠加接口、零越界 SQL、零弱类型 `Object/Map`）**
 
@@ -53,7 +44,7 @@
 | `cloudflow-frontend/scripts/check-charts.mjs` | 仅绑定旧 `src/components/charts/Chart.tsx` 路径 | **保留禁硬编码色值精神，更新组件路径**至新设计系统图表封装组件 `src/components/patterns/chart/` |
 | `cloudflow-frontend/src/utils/menuRouteFixes.ts` | 在前端硬编码拦截修补 `sys_menu` 中 `menuId=400/404/502/503/504` 的错误路由 | **彻底删除前端补丁文件**，直接修正 `DB/06.cloudflow-business-seed.sql` 菜单种子数据 |
 | `cloudflow-backend/.../static-rules-whitelist.txt` | 按物理行号精确豁免 `AuthController.java:46`、`CaptchaController.java:33/44` 等 14 处违规 | **清空行号白名单**。重构对应类使其原生满足安全规则；同时升级 `StaticRuleScanner` 新增 3 条编译阻断规则：① 禁止 `DynamicMapVO` 与业务 Controller 返回 `Map<String,Object>`/`R<Object>`；② 禁止 Controller 方法出入参出现 `@TableName` Entity；③ 禁止 Service/Controller 出现 `QueryWrapper`/`LambdaQueryWrapper` 多条件拼接（一律进 XML） |
-| `docs/design/04-编码任务通用约束.md` §3.4 | 允许复用 `HrTypedCrudService` 泛型反射 Map CRUD | **彻底废止并删除 `HrTypedCrudService`**。HR 所有模块必须遵循标准 `Controller -> Service -> Mapper + XML` 与严格 `DTO / Entity / VO` 三层架构 |
+| `docs/design/04-编码任务通用约束.md`（已于 2026-12-30 删除归档于 Git 历史）§3.4 | 允许复用 `HrTypedCrudService` 泛型反射 Map CRUD | **彻底废止并删除 `HrTypedCrudService`**。HR 所有模块必须遵循标准 `Controller -> Service -> Mapper + XML` 与严格 `DTO / Entity / VO` 三层架构 |
 
 > **保留并继续严守的安全与代码底线**：
 > 1. Java 变量必须显式声明真实类型（严禁 `var`，保留完整泛型）；
@@ -80,11 +71,11 @@ flowchart LR
 
 ### 3.1 开发服务器与 `ui-vault` 组件源码获取规约
 
-- **开发服务器环境信息**（已部署基础设施与 `/opt/ui-vault` 源码仓库）：
-  - SSH：`192.168.1.173`（用户：`root` / 密码：`admin123`）
-  - Nacos：`192.168.1.173:8848`（账号：`nacos` / 密码：`3f983162dff6489f4079318a0aa246a6`）
-  - MySQL：`192.168.1.173:3306`（账号：`root` / 密码：`Juwangkeji@2025`）
-  - Redis：`192.168.1.173:6379`（密码：`4pO0FbIIXMcFH5E1fBLFTTjqJwyhXNNt`）
+- **开发服务器环境信息**（已部署基础设施与 `/opt/ui-vault` 源码仓库；所有口令统一由运维凭据库或本地环境变量提供，文档严禁留存明文密码）：
+  - SSH：`192.168.1.173`（账号：`root` / 口令：`<由运维凭据库提供>`）
+  - Nacos：`192.168.1.173:8848`（账号：`nacos` / 口令：`<由运维凭据库提供>`）
+  - MySQL：`192.168.1.173:3306`（账号：`root` / 口令：`<由运维凭据库提供>`）
+  - Redis：`192.168.1.173:6379`（口令：`<由运维凭据库提供>`）
   - `ui-vault` 部署绝对路径：**`/opt/ui-vault`**（内含 `/opt/ui-vault/affectui` 与 `/opt/ui-vault/kobra`）
 - **`affectui`（339 个组件）标准启用方式**：
   - 注意 `/opt/ui-vault/affectui/serve.mjs` 默认监听 `HOST = process.env.HOST || "127.0.0.1"`、端口 `8787`。
@@ -380,3 +371,4 @@ public class PageResult<T> implements Serializable {
 | **[03-协同办公OA重构-PRD.md](03-协同办公OA重构-PRD.md)** | `cloudflow-service-oa`；前端会议日程、行政证章车访耗材、固定资产、采购询价、项目工时、合同、预算报销付款发票 | 统一 OA 4 套工作流轨道、修复 GET 写库与预算假回滚、补齐固定资产盘点、合并两代会议与四页耗材、合同详情 9 请求合 1 抽屉 |
 | **[04-人力资源HR重构-PRD.md](04-人力资源HR重构-PRD.md)** | `cloudflow-service-hr`；前端组织花名册、入转调离结算、招聘内推、假勤排班休假、薪酬个税借款、绩效申诉争议、员工自助 | **彻底废除 `HrTypedCrudService`** 与 40 个多类混装 Controller 文件、补齐 92 个 XML、砍掉 200KB 死代码与手输 `parentId` 的 7 个子表页、56 菜单收口为 8+1 工作台 |
 | **[05-客户关系CRM重构-PRD.md](05-客户关系CRM重构-PRD.md)** | `cloudflow-service-crm`；前端营销线索、客户公海区域信用、商机阶段分成报价、回款续约目标、活动邮件工单 SLA、客户门户 | 修复公海池审批漏改 `pool_flag` 与报价单绕过审批漏洞、补齐自动派单与价目表明细、解耦 22 个跨库锁表 XML、消灭 15 并发请求风暴与空壳孤岛页 |
+| **[06-全站业务闭环与耦合治理收口-PRD.md](06-全站业务闭环与耦合治理收口-PRD.md)** | 全站工作台页面、`auth` / `workflow` / `oa` / `hr` / `crm` 及 `db/06.cloudflow-business-seed.sql` | 路径-页签双向同步、员工自助与管理台隔离、消除手填数字主键 ID、补齐 5 类公共组件与业务写闭环 |
