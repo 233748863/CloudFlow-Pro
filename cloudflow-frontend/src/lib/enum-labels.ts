@@ -77,15 +77,19 @@ export const FORM_FIELD_TYPE_LABELS: Record<string, string> = {
 };
 
 export const WORKFLOW_REJECT_STRATEGY_LABELS: Record<string, string> = {
+  TO_INITIATOR: '退回发起人',
   TO_START: '退回发起人',
   START: '退回发起人',
   RETURN_TO_START: '退回发起人',
+  TO_PREVIOUS_NODE: '退回上一审批节点',
   TO_PREVIOUS: '退回上一审批节点',
   PREVIOUS: '退回上一审批节点',
   PREV_NODE: '退回上一审批节点',
+  TO_SPECIFIED_NODE: '退回指定历史节点',
   TO_ANY: '退回指定历史节点',
   ANY_NODE: '退回指定历史节点',
   SPECIFIED_NODE: '退回指定历史节点',
+  TO_PARENT_NODE: '退回父流程节点',
   TERMINATE: '直接终止流程',
   END: '直接结束流程',
 };
@@ -566,11 +570,40 @@ export const RULE_EFFECT_LABELS: Record<string, string> = {
   INFO: '提示',
   WARN: '预警',
   WARNING: '预警',
+  ALERT: '告警',
   BLOCK: '拦截',
+  BLOCKED: '拦截',
   DENY: '拦截',
   REJECT: '驳回',
+  REJECTED: '拦截',
+  PASS: '放行',
+  PASSED: '放行',
   ALLOW: '放行',
+  HIT: '命中',
   APPROVAL: '触发审批',
+};
+
+export const OBSERVABILITY_ERROR_STATUS_LABELS: Record<string, string> = {
+  TODO: '待处理',
+  PROCESSING: '处理中',
+  DONE: '已处理',
+  RESOLVED: '已处理',
+  IGNORED: '已忽略',
+};
+
+export const ROLE_NAME_LABELS: Record<string, string> = {
+  ADMIN: '系统管理员',
+  SUPER_ADMIN: '超级管理员',
+  MANAGER: '部门经理',
+  FINANCE: '财务专员',
+  HR: '人事专员',
+  EMPLOYEE: '普通员工',
+  LEGAL: '法务专员',
+  OA_CLERK: '行政专员',
+  SALES_MANAGER: '销售经理',
+  SALES_REP: '销售代表',
+  CRM_OPS: '客户运营',
+  COMMON: '基础成员',
 };
 
 export const OA_BIZ_TYPE_LABELS: Record<string, string> = {
@@ -588,6 +621,9 @@ export const OA_BIZ_TYPE_LABELS: Record<string, string> = {
   BORROW: '借款申请',
   CONTRACT: '合同单据',
   OA_CONTRACT: '合同单据',
+  CRM_CONTRACT: '销售合同',
+  BUDGET: '预算单据',
+  OA_BUDGET: '预算单据',
   BUDGET_ADJUST: '预算调整',
   ADJUST: '预算调整',
   BUDGET_FREEZE: '预算冻结',

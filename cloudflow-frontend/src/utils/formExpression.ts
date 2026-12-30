@@ -179,3 +179,73 @@ export const evaluateFormExpression = (
 export const evaluateNumericExpression = (
   expression: string, data: Readonly<Record<string, unknown>>, declaredFields: ReadonlySet<string>,
 ): string => numeric(evaluate(new Parser(expression, declaredFields, true).parse(), data)).toFixed();
+
+const SummaryDecimal = Decimal.clone({ precision: 40, rounding: Decimal.ROUND_HALF_UP });
+
+export function parseDecimalValue(raw: unknown): Decimal | null {
+  if (raw === null || raw === undefined || raw === '') return null;
+  if (raw instanceof Decimal) return raw.isFinite() ? new SummaryDecimal(raw) : null;
+  const text = String(raw).trim();
+  if (!/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(text)) return null;
+  try {
+    return new SummaryDecimal(text);
+  } catch {
+    return null;
+  }
+}
+
+export function computeSubtableSummary(
+  rows: ReadonlyArray<Record<string, unknown>>,
+  columnId: string,
+  aggregation: 'SUM' | 'COUNT' | 'AVG',
+  precision?: number,
+): string {
+  if (aggregation === 'COUNT') {
+    const nonEmpty = rows.filter((r) => {
+      const v = r[columnId];
+      return v !== undefined && v !== null && String(v).trim() !== '';
+    }).length;
+    return String(nonEmpty);
+  }
+  const decimals: Decimal[] = [];
+  for (const row of rows) {
+    const parsed = parseDecimalValue(row[columnId]);
+    if (parsed !== null) decimals.push(parsed);
+  }
+  if (decimals.length === 0) {
+    return precision !== undefined ? new SummaryDecimal(0).toFixed(precision) : '0';
+  }
+  const sum = decimals.reduce((acc, item) => acc.plus(item), new SummaryDecimal(0));
+  const result = aggregation === 'AVG' ? sum.div(decimals.length) : sum;
+  return precision !== undefined ? result.toFixed(precision) : result.toFixed();
+}
+
+export function evaluateSchemaFormula(
+  formula: string,
+  data: Readonly<Record<string, unknown>>,
+  declaredFields: ReadonlySet<string>,
+  precision?: number,
+): string | null {
+  const trimmed = formula.trim();
+  if (!trimmed) return null;
+  try {
+    const expanded = trimmed.replace(
+      /\b(SUM|AVG|COUNT)\(\s*([A-Za-z_][A-Za-z0-9_]*)(?:\.([A-Za-z_][A-Za-z0-9_]*))?\s*\)/gi,
+      (_match, fn: string, tableId: string, colId?: string) => {
+        const rawRows = data[tableId];
+        const rows = Array.isArray(rawRows) ? (rawRows as Array<Record<string, unknown>>) : [];
+        const agg = fn.toUpperCase() as 'SUM' | 'AVG' | 'COUNT';
+        if (agg === 'COUNT' && !colId) return String(rows.length);
+        if (!colId) return '0';
+        return computeSubtableSummary(rows, colId, agg);
+      },
+    );
+    const rawResult = evaluateNumericExpression(expanded, data, declaredFields);
+    if (precision !== undefined && Number.isInteger(precision) && precision >= 0 && precision <= 18) {
+      return new SummaryDecimal(rawResult).toFixed(precision);
+    }
+    return rawResult;
+  } catch {
+    return null;
+  }
+}

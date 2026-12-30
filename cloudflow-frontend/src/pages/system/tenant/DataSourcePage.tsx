@@ -10,6 +10,7 @@ import {
 } from '@tabler/icons-react';
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
+import { PlatformAccessGate, usePlatformAccess } from '@/components/patterns/platform-access/PlatformAccessGate';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
@@ -67,9 +68,12 @@ export default function DataSourcePage() {
   const [actionTarget, setActionTarget] = React.useState<{ row: DataSourceVO; mode: 'register' | 'disable' } | null>(null);
   const [confirmationText, setConfirmationText] = React.useState('');
 
+  const platformAccess = usePlatformAccess();
+
   const query = useQuery({
     queryKey: ['tenant', 'data-sources', pageNum, pageSize],
     queryFn: () => getDataSourceOverview({ pageNum, pageSize }),
+    enabled: platformAccess.isVerified,
   });
 
   const allRows = query.data?.page?.items ?? [];
@@ -250,48 +254,60 @@ export default function DataSourcePage() {
       <PageHeader
         title="多数据源管理"
         actions={
-          <>
-            <Button size="sm" variant="outline" onClick={() => void query.refetch()}>
-              <IconRefresh className="size-3.5" />
-              刷新
-            </Button>
-            <Button size="sm" onClick={openCreate}>
-              <IconPlus className="size-3.5" />
-              新建数据源
-            </Button>
-          </>
+          platformAccess.isVerified ? (
+            <>
+              <Button size="sm" variant="outline" onClick={() => void query.refetch()}>
+                <IconRefresh className="size-3.5" />
+                刷新
+              </Button>
+              <Button size="sm" onClick={openCreate}>
+                <IconPlus className="size-3.5" />
+                新建数据源
+              </Button>
+            </>
+          ) : undefined
         }
         filterBar={
-          <Input
-            value={keyword}
-            onChange={(e) => { setKeyword(e.target.value); setPageNum(1); }}
-            placeholder="搜索数据源名称、标识或地址…"
-            className="w-72"
-          />
+          platformAccess.isVerified ? (
+            <Input
+              value={keyword}
+              onChange={(e) => { setKeyword(e.target.value); setPageNum(1); }}
+              placeholder="搜索数据源名称、标识或地址…"
+              className="w-72"
+            />
+          ) : undefined
         }
       />
 
-      <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
-        {query.data?.message ? (
-          <Card className="px-3 py-2 text-xs text-muted-foreground">
-            平台数据源状态：{query.data.message}
-            {query.data.allowedServices?.length ? `（允许下发服务：${query.data.allowedServices.join(', ')}）` : ''}
-          </Card>
-        ) : null}
+      <PlatformAccessGate
+        title="多数据源管理"
+        state={platformAccess.state}
+        loading={platformAccess.isLoading}
+        error={platformAccess.error}
+        onVerified={() => void queryClient.invalidateQueries({ queryKey: ['tenant', 'data-sources'] })}
+      >
+        <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
+          {query.data?.message ? (
+            <Card className="px-3 py-2 text-xs text-muted-foreground">
+              平台数据源状态：{query.data.message}
+              {query.data.allowedServices?.length ? `（允许下发服务：${query.data.allowedServices.join(', ')}）` : ''}
+            </Card>
+          ) : null}
 
-        <DataTablePro
-          className="min-h-0 flex-1"
-          columns={columns}
-          data={rows}
-          rowKey={(row) => row.configId}
-          loading={query.isLoading}
-          pageNum={pageNum}
-          pageSize={pageSize}
-          total={total}
-          onPageChange={setPageNum}
-          onPageSizeChange={(size) => { setPageSize(size); setPageNum(1); }}
-        />
-      </div>
+          <DataTablePro
+            className="min-h-0 flex-1"
+            columns={columns}
+            data={rows}
+            rowKey={(row) => row.configId}
+            loading={query.isLoading}
+            pageNum={pageNum}
+            pageSize={pageSize}
+            total={total}
+            onPageChange={setPageNum}
+            onPageSizeChange={(size) => { setPageSize(size); setPageNum(1); }}
+          />
+        </div>
+      </PlatformAccessGate>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-w-xl">

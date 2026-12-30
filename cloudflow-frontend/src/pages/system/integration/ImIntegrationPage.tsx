@@ -59,6 +59,50 @@ interface ImConfigFormState {
   status: string;
 }
 
+const IM_PLATFORM_LABELS: Record<string, string> = {
+  WECOM: '企业微信',
+  DINGTALK: '钉钉',
+  FEISHU: '飞书',
+};
+
+const IM_PLATFORM_FIELD_META: Record<string, {
+  corpLabel: string;
+  corpPlaceholder: string;
+  agentLabel: string;
+  agentPlaceholder: string;
+  appKeyLabel: string;
+  appKeyRequired: boolean;
+  appSecretLabel: string;
+}> = {
+  WECOM: {
+    corpLabel: '企业 CorpId *',
+    corpPlaceholder: '例如 ww1234567890abcdef',
+    agentLabel: '应用 AgentId *',
+    agentPlaceholder: '纯数字，如 1000002',
+    appKeyLabel: 'AppKey（可选，编辑留空保持不变）',
+    appKeyRequired: false,
+    appSecretLabel: '应用 Secret *（编辑留空保持不变）',
+  },
+  DINGTALK: {
+    corpLabel: '企业 CorpId *',
+    corpPlaceholder: '例如 ding1234567890abcdef',
+    agentLabel: '应用 AgentId *',
+    agentPlaceholder: '纯数字，如 280000001',
+    appKeyLabel: '应用 AppKey *（编辑留空保持不变）',
+    appKeyRequired: true,
+    appSecretLabel: '应用 AppSecret *（编辑留空保持不变）',
+  },
+  FEISHU: {
+    corpLabel: '企业标识 Tenant Key *',
+    corpPlaceholder: '例如 tenant_xxx 或企业标识',
+    agentLabel: '应用标识 App ID *',
+    agentPlaceholder: '例如 cli_a1b2c3d4e5f6',
+    appKeyLabel: '应用 App ID *（编辑留空保持不变）',
+    appKeyRequired: true,
+    appSecretLabel: '应用 App Secret *（编辑留空保持不变）',
+  },
+};
+
 const DEFAULT_IM_FORM: ImConfigFormState = {
   imType: 'WECOM',
   corpId: '',
@@ -70,10 +114,10 @@ const DEFAULT_IM_FORM: ImConfigFormState = {
   callbackUrl: '',
   syncEnabled: false,
   syncCron: '0 0 2 * * ?',
-  loginEnabled: true,
+  loginEnabled: false,
   messageEnabled: true,
   todoEnabled: false,
-  status: 'ENABLED',
+  status: 'DISABLED',
 };
 
 export default function ImIntegrationPage({ defaultTab = 'config' }: { defaultTab?: string } = {}) {
@@ -117,10 +161,21 @@ export default function ImIntegrationPage({ defaultTab = 'config' }: { defaultTa
     enabled: activeTab === 'bindings',
   });
 
+  const currentFieldMeta = IM_PLATFORM_FIELD_META[configForm.imType] ?? IM_PLATFORM_FIELD_META.WECOM;
+
   const saveConfigMutation = useMutation({
     mutationFn: () => {
       if (!configForm.corpId.trim() || !configForm.agentId.trim()) {
-        throw new Error('请填写企业 CorpId 与应用 AgentId');
+        throw new Error(`请填写${currentFieldMeta.corpLabel.replace(' *', '')}与${currentFieldMeta.agentLabel.replace(' *', '')}`);
+      }
+      const effectiveAppKey = configForm.imType === 'FEISHU' && !configForm.appKey.trim() && !isEditConfig
+        ? configForm.agentId.trim()
+        : configForm.appKey.trim();
+      if (!isEditConfig && currentFieldMeta.appKeyRequired && !effectiveAppKey) {
+        throw new Error('请填写应用 AppKey / App ID');
+      }
+      if (!isEditConfig && !configForm.appSecret.trim()) {
+        throw new Error('新建配置必须填写应用密钥 AppSecret');
       }
       const makeSecret = (val: string) =>
         val.trim()
@@ -133,17 +188,17 @@ export default function ImIntegrationPage({ defaultTab = 'config' }: { defaultTa
           imType: configForm.imType,
           corpId: configForm.corpId.trim(),
           agentId: configForm.agentId.trim(),
-          appKey: makeSecret(configForm.appKey),
+          appKey: makeSecret(effectiveAppKey),
           appSecret: makeSecret(configForm.appSecret),
           token: makeSecret(configForm.token),
           aesKey: makeSecret(configForm.aesKey),
-          callbackUrl: configForm.callbackUrl.trim() || undefined,
+          callbackUrl: isEditConfig ? (configForm.callbackUrl.trim() || undefined) : undefined,
           syncEnabled: configForm.syncEnabled,
-          syncCron: configForm.syncCron.trim() || undefined,
-          loginEnabled: configForm.loginEnabled,
+          syncCron: configForm.syncEnabled ? (configForm.syncCron.trim() || undefined) : undefined,
+          loginEnabled: isEditConfig ? configForm.loginEnabled : false,
           messageEnabled: configForm.messageEnabled,
-          todoEnabled: configForm.todoEnabled,
-          status: configForm.status,
+          todoEnabled: isEditConfig ? configForm.todoEnabled : false,
+          status: isEditConfig ? configForm.status : 'DISABLED',
         },
         isEditConfig,
       );
@@ -258,8 +313,16 @@ export default function ImIntegrationPage({ defaultTab = 'config' }: { defaultTa
   };
 
   const configColumns: DataTableColumn<ImConfigVO>[] = [
-    { key: 'platform', title: '平台', width: 100, render: (row) => <Badge tone="info">{row.imType || row.platform || 'WECOM'}</Badge> },
-    { key: 'corpId', title: 'CorpId / AgentId', render: (row) => <span className="font-mono text-xs">{row.corpId || '-'} / {row.agentId || '-'}</span> },
+    {
+      key: 'platform',
+      title: '平台',
+      width: 110,
+      render: (row) => {
+        const code = row.imType || row.platform || 'WECOM';
+        return <Badge tone="info">{labelOf(code, IM_PLATFORM_LABELS)}</Badge>;
+      },
+    },
+    { key: 'corpId', title: '企业标识 / 应用标识', render: (row) => <span className="font-mono text-xs">{row.corpId || '-'} / {row.agentId || '-'}</span> },
     {
       key: 'features',
       title: '已开启能力',
@@ -401,9 +464,18 @@ const SYNC_ENTRY_ACTION_LABELS: Record<string, string> = {
       />
 
       <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
-        {configsQuery.data?.reason ? (
-          <Card className="px-3 py-2 text-xs text-muted-foreground">
-            集成状态说明：{configsQuery.data.reason}
+        {configsQuery.data?.reason || (configsQuery.data?.providers && configsQuery.data.providers.length > 0) ? (
+          <Card className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs text-muted-foreground">
+            <span>{configsQuery.data?.reason ? `集成状态说明：${configsQuery.data.reason}` : '支持多平台企业通信接入'}</span>
+            {configsQuery.data?.providers && configsQuery.data.providers.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {configsQuery.data.providers.map((provider) => (
+                  <Badge key={provider.type} tone={provider.implemented ? 'success' : 'neutral'}>
+                    {provider.name}：{provider.implemented ? '已支持' : '未启用'}
+                  </Badge>
+                ))}
+              </div>
+            ) : null}
           </Card>
         ) : null}
 
@@ -467,16 +539,26 @@ const SYNC_ENTRY_ACTION_LABELS: Record<string, string> = {
           <div className="grid grid-cols-2 gap-3 py-2 text-xs">
             <div className="space-y-1">
               <label className="font-medium text-muted-foreground">平台类型</label>
-              <Select value={configForm.imType} onValueChange={(v) => setConfigForm((p) => ({ ...p, imType: String(v ?? 'WECOM') }))}>
+              <Select
+                disabled={isEditConfig}
+                value={configForm.imType}
+                onValueChange={(v) => setConfigForm((p) => ({ ...p, imType: String(v ?? 'WECOM') }))}
+              >
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="WECOM">企业微信 (WECOM)</SelectItem>
+                  <SelectItem value="DINGTALK">钉钉 (DINGTALK)</SelectItem>
+                  <SelectItem value="FEISHU">飞书 (FEISHU)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-1">
               <label className="font-medium text-muted-foreground">状态</label>
-              <Select value={configForm.status} onValueChange={(v) => setConfigForm((p) => ({ ...p, status: String(v ?? 'ENABLED') }))}>
+              <Select
+                disabled={!isEditConfig}
+                value={configForm.status}
+                onValueChange={(v) => setConfigForm((p) => ({ ...p, status: String(v ?? 'DISABLED') }))}
+              >
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="ENABLED">启用</SelectItem>
@@ -484,20 +566,33 @@ const SYNC_ENTRY_ACTION_LABELS: Record<string, string> = {
                 </SelectContent>
               </Select>
             </div>
+            {!isEditConfig ? (
+              <div className="col-span-2 rounded border border-border bg-muted/30 px-2.5 py-1.5 text-muted-foreground">
+                安全策略要求新建配置先以「停用」状态保存，点击「测试」校验凭据通过后再编辑启用并开启登录/待办回调。
+              </div>
+            ) : null}
             <div className="space-y-1">
-              <label className="font-medium text-muted-foreground">企业 CorpId *</label>
-              <Input value={configForm.corpId} onChange={(e) => setConfigForm((p) => ({ ...p, corpId: e.target.value }))} />
+              <label className="font-medium text-muted-foreground">{currentFieldMeta.corpLabel}</label>
+              <Input
+                placeholder={currentFieldMeta.corpPlaceholder}
+                value={configForm.corpId}
+                onChange={(e) => setConfigForm((p) => ({ ...p, corpId: e.target.value }))}
+              />
             </div>
             <div className="space-y-1">
-              <label className="font-medium text-muted-foreground">应用 AgentId *</label>
-              <Input value={configForm.agentId} onChange={(e) => setConfigForm((p) => ({ ...p, agentId: e.target.value }))} />
+              <label className="font-medium text-muted-foreground">{currentFieldMeta.agentLabel}</label>
+              <Input
+                placeholder={currentFieldMeta.agentPlaceholder}
+                value={configForm.agentId}
+                onChange={(e) => setConfigForm((p) => ({ ...p, agentId: e.target.value }))}
+              />
             </div>
             <div className="space-y-1">
-              <label className="font-medium text-muted-foreground">AppKey（编辑留空保持不变）</label>
+              <label className="font-medium text-muted-foreground">{currentFieldMeta.appKeyLabel}</label>
               <Input value={configForm.appKey} onChange={(e) => setConfigForm((p) => ({ ...p, appKey: e.target.value }))} />
             </div>
             <div className="space-y-1">
-              <label className="font-medium text-muted-foreground">AppSecret（编辑留空保持不变）</label>
+              <label className="font-medium text-muted-foreground">{currentFieldMeta.appSecretLabel}</label>
               <Input type="password" value={configForm.appSecret} onChange={(e) => setConfigForm((p) => ({ ...p, appSecret: e.target.value }))} />
             </div>
             <div className="space-y-1">
@@ -505,17 +600,17 @@ const SYNC_ENTRY_ACTION_LABELS: Record<string, string> = {
               <Input value={configForm.token} onChange={(e) => setConfigForm((p) => ({ ...p, token: e.target.value }))} />
             </div>
             <div className="space-y-1">
-              <label className="font-medium text-muted-foreground">回调 EncodingAESKey</label>
+              <label className="font-medium text-muted-foreground">回调 EncodingAESKey / Encrypt Key</label>
               <Input value={configForm.aesKey} onChange={(e) => setConfigForm((p) => ({ ...p, aesKey: e.target.value }))} />
             </div>
             <div className="col-span-2 space-y-1">
-              <label className="font-medium text-muted-foreground">回调地址 URL</label>
-              <Input value={configForm.callbackUrl} onChange={(e) => setConfigForm((p) => ({ ...p, callbackUrl: e.target.value }))} />
+              <label className="font-medium text-muted-foreground">回调地址 URL（编辑启用回调时填写）</label>
+              <Input disabled={!isEditConfig} value={configForm.callbackUrl} onChange={(e) => setConfigForm((p) => ({ ...p, callbackUrl: e.target.value }))} />
             </div>
             <div className="col-span-2 grid grid-cols-2 gap-2 rounded border border-border p-2.5">
               <label className="flex items-center justify-between">
                 <span>启用 SSO 登录</span>
-                <Switch checked={configForm.loginEnabled} onCheckedChange={(v) => setConfigForm((p) => ({ ...p, loginEnabled: v }))} />
+                <Switch disabled={!isEditConfig} checked={configForm.loginEnabled} onCheckedChange={(v) => setConfigForm((p) => ({ ...p, loginEnabled: v }))} />
               </label>
               <label className="flex items-center justify-between">
                 <span>启用消息推送</span>
@@ -527,7 +622,7 @@ const SYNC_ENTRY_ACTION_LABELS: Record<string, string> = {
               </label>
               <label className="flex items-center justify-between">
                 <span>启用待办卡片</span>
-                <Switch checked={configForm.todoEnabled} onCheckedChange={(v) => setConfigForm((p) => ({ ...p, todoEnabled: v }))} />
+                <Switch disabled={!isEditConfig} checked={configForm.todoEnabled} onCheckedChange={(v) => setConfigForm((p) => ({ ...p, todoEnabled: v }))} />
               </label>
             </div>
           </div>

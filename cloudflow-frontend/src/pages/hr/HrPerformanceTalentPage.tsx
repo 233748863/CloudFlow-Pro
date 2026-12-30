@@ -34,7 +34,31 @@ import type {
   HrTrainingSessionVO,
 } from '@/services/hr/types';
 import { getErrorMessage } from '@/utils/errorMessage';
-import { formatDateText, formatMoney, statusMeta } from './_components/hrFormat';
+import {
+  formatCycleTypeLabel,
+  formatDateText,
+  formatDateTimeText,
+  formatMoney,
+  formatTalentPoolTypeLabel,
+  formatTrainingModeLabel,
+  riskLevelMeta,
+  statusMeta,
+} from './_components/hrFormat';
+
+const ACTIVE_AS_ENABLED = { ACTIVE: { label: '启用中', tone: 'success' as const } };
+const ACTIVE_AS_ONGOING = { ACTIVE: { label: '进行中', tone: 'info' as const } };
+
+const NINE_BOX_DEFS: Array<{ cell: number; label: string; desc: string }> = [
+  { cell: 7, label: '7 · 潜力待发（高潜 / 低绩）', desc: '高潜力 · 低绩效' },
+  { cell: 8, label: '8 · 成长之星（高潜 / 中绩）', desc: '高潜力 · 中绩效' },
+  { cell: 9, label: '9 · 明星人才（高潜 / 高绩）', desc: '高潜力 · 高绩效' },
+  { cell: 4, label: '4 · 待辅导员工（中潜 / 低绩）', desc: '中潜力 · 低绩效' },
+  { cell: 5, label: '5 · 核心中坚（中潜 / 中绩）', desc: '中潜力 · 中绩效' },
+  { cell: 6, label: '6 · 绩优骨干（中潜 / 高绩）', desc: '中潜力 · 高绩效' },
+  { cell: 1, label: '1 · 观察改进（低潜 / 低绩）', desc: '低潜力 · 低绩效' },
+  { cell: 2, label: '2 · 熟练执行（低潜 / 中绩）', desc: '低潜力 · 中绩效' },
+  { cell: 3, label: '3 · 专业专家（低潜 / 高绩）', desc: '低潜力 · 高绩效' },
+];
 
 const NEXT_CYCLE_STATUS: Record<string, { target: string; label: string }> = {
   DRAFT: { target: 'ONGOING', label: '启动周期' },
@@ -96,9 +120,17 @@ export default function HrPerformanceTalentPage({ defaultTab = 'appraisal' }: { 
 
   const coursesQuery = useQuery({
     queryKey: ['hr', 'training', 'courses'],
-    queryFn: () => hrPerformanceApi.listTrainingCourses({ pageNum: 1, pageSize: 50 }),
-    enabled: activeTab === 'training' || sessionOpen,
+    queryFn: () => hrPerformanceApi.listTrainingCourses({ pageNum: 1, pageSize: 100 }),
+    enabled: activeTab === 'training' || activeTab === 'sessions' || sessionOpen,
   });
+
+  const courseNameMap = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const c of coursesQuery.data?.items ?? []) {
+      map.set(c.id, c.courseName);
+    }
+    return map;
+  }, [coursesQuery.data]);
 
   const sessionsQuery = useQuery({
     queryKey: ['hr', 'training', 'sessions'],
@@ -309,10 +341,10 @@ export default function HrPerformanceTalentPage({ defaultTab = 'appraisal' }: { 
     () => [
       { key: 'code', title: '周期编码', width: 130, render: (r) => r.cycleCode || `#${r.cycleId}` },
       { key: 'name', title: '绩效周期名称', render: (r) => <span className="font-medium">{r.cycleName}</span> },
-      { key: 'type', title: '类型', width: 100, render: (r) => r.cycleType || '—' },
+      { key: 'type', title: '类型', width: 100, render: (r) => formatCycleTypeLabel(r.cycleType) },
       { key: 'period', title: '考核时段', render: (r) => `${formatDateText(r.startDate)} ~ ${formatDateText(r.endDate)}` },
       { key: 'cnt', title: '参评人数', width: 95, align: 'right', render: (r) => r.participantCount ?? 0 },
-      { key: 'status', title: '状态', width: 100, render: (r) => <Badge tone={statusMeta(r.status).tone} dot>{statusMeta(r.status).label}</Badge> },
+      { key: 'status', title: '状态', width: 100, render: (r) => <Badge tone={statusMeta(r.status, ACTIVE_AS_ONGOING).tone} dot>{statusMeta(r.status, ACTIVE_AS_ONGOING).label}</Badge> },
       {
         key: 'ops',
         title: '操作',
@@ -401,8 +433,8 @@ export default function HrPerformanceTalentPage({ defaultTab = 'appraisal' }: { 
               columns={[
                 { key: 'name', title: '计划名称', render: (r) => <span className="font-medium">{r.planName}</span> },
                 { key: 'year', title: '年度', width: 80, render: (r) => r.year ?? '—' },
-                { key: 'budget', title: '预算', width: 110, align: 'right', render: (r) => formatMoney(r.budgetAmount) },
-                { key: 'status', title: '状态', width: 90, render: (r) => <Badge tone={statusMeta(r.status).tone}>{statusMeta(r.status).label}</Badge> },
+                { key: 'budget', title: '预算', width: 120, align: 'right', render: (r) => formatMoney(r.budget ?? r.budgetAmount) },
+                { key: 'status', title: '状态', width: 95, render: (r) => <Badge tone={statusMeta(r.status).tone}>{statusMeta(r.status).label}</Badge> },
               ]}
               data={plansQuery.data?.items ?? []}
               rowKey={(r) => r.id}
@@ -420,9 +452,9 @@ export default function HrPerformanceTalentPage({ defaultTab = 'appraisal' }: { 
             <DataTablePro<HrTrainingCourseVO>
               columns={[
                 { key: 'name', title: '课程名称', render: (r) => <span className="font-medium">{r.courseName}</span> },
-                { key: 'mode', title: '授课方式', width: 95, render: (r) => r.deliveryMode || '—' },
+                { key: 'mode', title: '授课方式', width: 100, render: (r) => formatTrainingModeLabel(r.mode ?? r.deliveryMode) },
                 { key: 'hrs', title: '学时', width: 75, align: 'right', render: (r) => r.durationHours ?? 0 },
-                { key: 'status', title: '状态', width: 90, render: (r) => <Badge tone={statusMeta(r.status).tone}>{statusMeta(r.status).label}</Badge> },
+                { key: 'status', title: '状态', width: 95, render: (r) => <Badge tone={statusMeta(r.status).tone}>{statusMeta(r.status).label}</Badge> },
               ]}
               data={coursesQuery.data?.items ?? []}
               rowKey={(r) => r.id}
@@ -434,9 +466,14 @@ export default function HrPerformanceTalentPage({ defaultTab = 'appraisal' }: { 
         <TabsContent value="sessions" className="p-4">
           <DataTablePro<HrTrainingSessionVO>
             columns={[
-              { key: 'code', title: '班期编码', width: 130, render: (r) => r.sessionCode || `#${r.id}` },
-              { key: 'name', title: '培训班期', render: (r) => <span className="font-medium">{r.sessionName}</span> },
-              { key: 'course', title: '关联课程', render: (r) => r.courseName || '—' },
+              { key: 'code', title: '班期编码', width: 150, render: (r) => <span className="font-mono text-xs">{r.sessionNo || r.sessionCode || `#${r.id}`}</span> },
+              { key: 'course', title: '关联课程', render: (r) => <span className="font-medium">{r.courseName || (r.courseId ? courseNameMap.get(r.courseId) : undefined) || r.sessionName || `课程 #${r.courseId ?? r.id}`}</span> },
+              { key: 'loc', title: '地点 / 时段', render: (r) => (
+                <div className="text-xs">
+                  <div>{r.location || '未指定地点'}</div>
+                  <div className="text-muted-foreground">{formatDateTimeText(r.startTime)} ~ {formatDateTimeText(r.endTime)}</div>
+                </div>
+              ) },
               { key: 'cap', title: '报名/容量', width: 100, align: 'right', render: (r) => `${r.enrolledCount ?? 0} / ${r.capacity ?? 0}` },
               { key: 'status', title: '状态', width: 95, render: (r) => <Badge tone={statusMeta(r.status).tone}>{statusMeta(r.status).label}</Badge> },
               {
@@ -446,10 +483,10 @@ export default function HrPerformanceTalentPage({ defaultTab = 'appraisal' }: { 
                 align: 'right',
                 render: (r) => (
                   <div className="flex justify-end gap-1">
-                    {r.status === 'DRAFT' ? (
+                    {r.status === 'DRAFT' || r.status === 'PLANNED' ? (
                       <Button variant="outline" size="sm" onClick={() => sessionActionMutation.mutate({ id: r.id, action: 'publish' })}>发布</Button>
                     ) : null}
-                    {r.status === 'PUBLISHED' || r.status === 'ENROLLING' ? (
+                    {r.status === 'PUBLISHED' || r.status === 'ENROLLING' || r.status === 'REGISTERING' ? (
                       <Button variant="outline" size="sm" onClick={() => sessionActionMutation.mutate({ id: r.id, action: 'start' })}>开班</Button>
                     ) : null}
                     {r.status === 'IN_PROGRESS' || r.status === 'ONGOING' ? (
@@ -468,11 +505,11 @@ export default function HrPerformanceTalentPage({ defaultTab = 'appraisal' }: { 
         <TabsContent value="recoveries" className="p-4">
           <DataTablePro<HrTrainingRecoveryVO>
             columns={[
-              { key: 'no', title: '协议编号', width: 140, render: (r) => r.recoveryNo || `#${r.recoveryId}` },
+              { key: 'no', title: '关联班期 / 单号', width: 150, render: (r) => <span className="font-mono text-xs">{r.sessionNo || r.recoveryNo || `#${r.recoveryId}`}</span> },
               { key: 'emp', title: '员工', render: (r) => <span className="font-medium">{r.employeeName || '—'}</span> },
               { key: 'course', title: '培训项目', render: (r) => r.courseName || '—' },
-              { key: 'cost', title: '培训费用', width: 120, align: 'right', render: (r) => formatMoney(r.trainingCost) },
-              { key: 'rec', title: '应追偿金额', width: 120, align: 'right', render: (r) => formatMoney(r.recoverableAmount) },
+              { key: 'cost', title: '核定追偿额', width: 120, align: 'right', render: (r) => formatMoney(Number(r.assessedAmount ?? r.trainingCost ?? 0)) },
+              { key: 'rec', title: '已追回金额', width: 120, align: 'right', render: (r) => formatMoney(Number(r.collectedAmount ?? r.recoverableAmount ?? 0)) },
               { key: 'status', title: '状态', width: 95, render: (r) => <Badge tone={statusMeta(r.status).tone}>{statusMeta(r.status).label}</Badge> },
               {
                 key: 'ops',
@@ -497,23 +534,30 @@ export default function HrPerformanceTalentPage({ defaultTab = 'appraisal' }: { 
         <TabsContent value="talent" className="p-4">
           <DataTablePro<HrTalentReviewVO>
             columns={[
-              { key: 'code', title: '盘点编号', width: 135, render: (r) => r.reviewCode || `#${r.id}` },
+              { key: 'code', title: '盘点编号', width: 150, render: (r) => <span className="font-mono text-xs">{r.reviewNo || r.reviewCode || `#${r.id}`}</span> },
               { key: 'name', title: '人才盘点项目', render: (r) => <span className="font-medium">{r.reviewName}</span> },
               { key: 'year', title: '年度', width: 85, render: (r) => r.reviewYear ?? '—' },
-              { key: 'cnt', title: '盘点人数', width: 95, align: 'right', render: (r) => r.participantCount ?? 0 },
+              { key: 'cycle', title: '盘点周期', width: 95, render: (r) => formatCycleTypeLabel(r.cycleType) },
+              { key: 'deadline', title: '截止日期', width: 115, render: (r) => formatDateText(r.deadline) },
               { key: 'status', title: '状态', width: 100, render: (r) => <Badge tone={statusMeta(r.status).tone} dot>{statusMeta(r.status).label}</Badge> },
               {
                 key: 'ops',
                 title: '操作',
-                width: 110,
+                width: 150,
                 align: 'right',
-                render: (r) =>
-                  r.status !== 'PUBLISHED' ? (
-                    <Button variant="outline" size="sm" onClick={(e) => { e.stopPropagation(); publishReviewMutation.mutate(r.id); }}>
-                      <IconSend className="size-3" stroke={1.75} />
-                      发布
+                render: (r) => (
+                  <div className="flex justify-end gap-1">
+                    <Button variant="outline" size="sm" onClick={(e) => { e.stopPropagation(); setSelectedReviewId(r.id); }}>
+                      九宫格
                     </Button>
-                  ) : null,
+                    {r.status !== 'PUBLISHED' && r.status !== 'ARCHIVED' ? (
+                      <Button variant="outline" size="sm" onClick={(e) => { e.stopPropagation(); publishReviewMutation.mutate(r.id); }}>
+                        <IconSend className="size-3" stroke={1.75} />
+                        发布
+                      </Button>
+                    ) : null}
+                  </div>
+                ),
               },
             ]}
             data={reviewsQuery.data?.items ?? []}
@@ -534,10 +578,9 @@ export default function HrPerformanceTalentPage({ defaultTab = 'appraisal' }: { 
             </div>
             <DataTablePro<HrTalentSuccessionPlanVO>
               columns={[
-                { key: 'pos', title: '关键职位', render: (r) => <span className="font-medium">{r.positionName || r.planName || `#${r.id}`}</span> },
-                { key: 'inc', title: '现任者', render: (r) => r.incumbentName || '—' },
-                { key: 'cnt', title: '继任人数', width: 90, align: 'right', render: (r) => r.successorCount ?? 0 },
-                { key: 'status', title: '状态', width: 90, render: (r) => <Badge tone={statusMeta(r.status).tone}>{statusMeta(r.status).label}</Badge> },
+                { key: 'pos', title: '继任计划', render: (r) => <span className="font-medium">{r.positionName || r.planName || `#${r.id}`}</span> },
+                { key: 'risk', title: '风险等级', width: 95, render: (r) => <Badge tone={riskLevelMeta(r.riskLevel).tone}>{riskLevelMeta(r.riskLevel).label}</Badge> },
+                { key: 'status', title: '状态', width: 95, render: (r) => <Badge tone={statusMeta(r.status).tone}>{statusMeta(r.status).label}</Badge> },
               ]}
               data={successionQuery.data?.items ?? []}
               rowKey={(r) => r.id}
@@ -555,8 +598,8 @@ export default function HrPerformanceTalentPage({ defaultTab = 'appraisal' }: { 
             <DataTablePro<HrTalentPoolVO>
               columns={[
                 { key: 'name', title: '人才池名称', render: (r) => <span className="font-medium">{r.poolName}</span> },
-                { key: 'type', title: '类型', render: (r) => r.poolType || '—' },
-                { key: 'cnt', title: '在池人数', width: 90, align: 'right', render: (r) => r.memberCount ?? 0 },
+                { key: 'type', title: '类型', width: 115, render: (r) => formatTalentPoolTypeLabel(r.poolType) },
+                { key: 'status', title: '状态', width: 95, render: (r) => <Badge tone={statusMeta(r.status, ACTIVE_AS_ENABLED).tone}>{statusMeta(r.status, ACTIVE_AS_ENABLED).label}</Badge> },
               ]}
               data={poolsQuery.data?.items ?? []}
               rowKey={(r) => r.id}
@@ -578,25 +621,50 @@ export default function HrPerformanceTalentPage({ defaultTab = 'appraisal' }: { 
           <div className="py-10 text-center text-xs text-muted-foreground">正在加载九宫格数据...</div>
         ) : (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-            {(nineGridQuery.data?.cells ?? []).map((cell) => (
-              <Card key={cell.cellCode} className="p-3">
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="text-xs font-semibold text-foreground">{cell.label || cell.cellCode}</span>
-                  <Badge tone="info">{cell.employees?.length ?? 0} 人</Badge>
-                </div>
-                <div className="space-y-1">
-                  {(cell.employees ?? []).map((emp) => (
-                    <div key={emp.employeeId} className="rounded-[6px] bg-muted/50 px-2 py-1 text-xs">
-                      <span className="font-medium text-foreground">{emp.employeeName}</span>
-                      {emp.deptName ? <span className="ml-1.5 text-muted-foreground">{emp.deptName}</span> : null}
-                    </div>
-                  ))}
-                  {(cell.employees ?? []).length === 0 ? (
-                    <div className="py-2 text-center text-[11px] text-muted-foreground">暂无人员</div>
-                  ) : null}
-                </div>
-              </Card>
-            ))}
+            {(() => {
+              const rawCells = nineGridQuery.data?.cells;
+              const normalized = Array.isArray(rawCells)
+                ? rawCells.map((cell) => ({
+                    key: cell.cellCode,
+                    label: cell.label || cell.cellCode,
+                    employees: Array.isArray(cell.employees) ? cell.employees : [],
+                  }))
+                : NINE_BOX_DEFS.map((def) => {
+                    const record = (rawCells && typeof rawCells === 'object') ? rawCells : {};
+                    const list = record[String(def.cell)] ?? [];
+                    return {
+                      key: String(def.cell),
+                      label: def.label,
+                      employees: Array.isArray(list) ? list : [],
+                    };
+                  });
+              return normalized.map((cell) => (
+                <Card key={cell.key} className="p-3">
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-foreground">{cell.label}</span>
+                    <Badge tone={cell.employees.length > 0 ? 'info' : 'neutral'}>{cell.employees.length} 人</Badge>
+                  </div>
+                  <div className="space-y-1">
+                    {cell.employees.map((emp) => (
+                      <div key={`${cell.key}-${emp.employeeId}`} className="flex items-center justify-between rounded-[6px] bg-muted/50 px-2 py-1 text-xs">
+                        <div className="min-w-0 truncate">
+                          <span className="font-medium text-foreground">{emp.employeeName || `员工 #${emp.employeeId}`}</span>
+                          {emp.deptName ? <span className="ml-1.5 text-muted-foreground">{emp.deptName}</span> : null}
+                        </div>
+                        {emp.performanceScore != null || emp.potentialScore != null ? (
+                          <span className="ml-2 shrink-0 text-[11px] text-muted-foreground tabular-nums">
+                            绩 {emp.performanceScore ?? '—'} / 潜 {emp.potentialScore ?? '—'}
+                          </span>
+                        ) : null}
+                      </div>
+                    ))}
+                    {cell.employees.length === 0 ? (
+                      <div className="py-2 text-center text-[11px] text-muted-foreground">暂无人员</div>
+                    ) : null}
+                  </div>
+                </Card>
+              ));
+            })()}
           </div>
         )}
       </DetailDrawer>

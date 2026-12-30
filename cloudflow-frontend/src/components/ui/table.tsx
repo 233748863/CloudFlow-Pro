@@ -67,3 +67,13 @@ export function TableCell({ className, ...props }: React.ComponentProps<'td'>) {
     />
   );
 }
+
+export function TableFooter({ className, ...props }: React.ComponentProps<'tfoot'>) {
+  return (
+    <tfoot
+      data-slot="table-footer"
+      className={className}
+      {...props}
+    />
+  );
+}

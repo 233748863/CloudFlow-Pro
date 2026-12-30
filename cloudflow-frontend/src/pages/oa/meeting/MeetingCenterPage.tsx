@@ -26,11 +26,17 @@ import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
 import { DetailDrawer } from '@/components/patterns/detail-drawer/DetailDrawer';
 import { UnifiedOrgPicker } from '@/components/patterns/org-picker/UnifiedOrgPicker';
+import {
+  UnifiedFileUploader,
+  type UploadedFileItem,
+} from '@/components/patterns/file-uploader/UnifiedFileUploader';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge, type BadgeTone } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { KpiBoard, type KpiStatItem } from '@/components/ui/kpi-board';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 import {
   Dialog,
   DialogContent,
@@ -38,7 +44,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Select,
   SelectContent,
@@ -66,8 +71,11 @@ const TAB_KEYS: MeetingTabKey[] = ['board', 'mine', 'minutes', 'rooms'];
 
 const MEETING_STATUS_META: Record<string, StatusMeta> = {
   DRAFT: { label: '草稿', tone: 'neutral' },
-  PENDING_APPROVAL: { label: '待审批', tone: 'info' },
-  APPROVING: { label: '审批中', tone: 'info' },
+  PLANNED: { label: '计划中', tone: 'info' },
+  SCHEDULED: { label: '已排期', tone: 'info' },
+  PENDING_APPROVAL: { label: '待审批', tone: 'warning' },
+  APPROVING: { label: '审批中', tone: 'warning' },
+  NOT_REQUIRED: { label: '已确认', tone: 'success' },
   CONFIRMED: { label: '已确认', tone: 'success' },
   APPROVED: { label: '已通过', tone: 'success' },
   IN_PROGRESS: { label: '进行中', tone: 'brand' },
@@ -78,6 +86,22 @@ const MEETING_STATUS_META: Record<string, StatusMeta> = {
   MAINTENANCE: { label: '维护中', tone: 'warning' },
   DISABLED: { label: '已停用', tone: 'danger' },
 };
+
+function resolveMeetingStatus(status?: string, approvalStatus?: string): StatusMeta {
+  const upperApproval = (approvalStatus || '').toUpperCase();
+  if (
+    upperApproval === 'PENDING_APPROVAL' ||
+    upperApproval === 'APPROVING' ||
+    upperApproval === 'REJECTED'
+  ) {
+    return getStatusMeta(upperApproval, MEETING_STATUS_META);
+  }
+  const upperStatus = (status || '').toUpperCase();
+  if (upperStatus) {
+    return getStatusMeta(upperStatus, MEETING_STATUS_META);
+  }
+  return getStatusMeta(approvalStatus || 'CONFIRMED', MEETING_STATUS_META);
+}
 
 const MINUTES_STATUS_OPTIONS: Array<{ value: string; label: string }> = [
   { value: 'ALL', label: '全部状态' },
@@ -400,7 +424,7 @@ export default function MeetingCenterPage({ defaultTab = 'board' }: { defaultTab
 
   // ==================== Tab 2: 我的会议状态 ====================
   const [mineStart, setMineStart] = React.useState<string>(() => shiftDate(todayStr, -7));
-  const [mineEnd, setMineEnd] = React.useState<string>(() => shiftDate(todayStr, 30));
+  const [mineEnd, setMineEnd] = React.useState<string>(() => shiftDate(todayStr, 23));
   const [minePageNum, setMinePageNum] = React.useState<number>(1);
   const [minePageSize] = React.useState<number>(15);
 
@@ -960,7 +984,7 @@ export default function MeetingCenterPage({ defaultTab = 'board' }: { defaultTab
       title: '状态',
       width: 110,
       render: (row) => {
-        const st = getStatusMeta(row.approvalStatus || row.status, MEETING_STATUS_META);
+        const st = resolveMeetingStatus(row.status, row.approvalStatus);
         return (
           <Badge tone={toUiTone(st.tone)} dot>
             {st.label}
@@ -1298,11 +1322,224 @@ export default function MeetingCenterPage({ defaultTab = 'board' }: { defaultTab
 
   const selectedBookingDetail = bookingDetailQuery.data as Record<string, unknown> | undefined;
 
+  const usageKpiItems: KpiStatItem[] = [
+    {
+      id: 'rooms',
+      label: '统计会议室数',
+      value: usageSummary.roomCount,
+      unit: '间',
+      tone: 'default',
+      icon: <IconBuilding className="size-4" stroke={1.75} />,
+    },
+    {
+      id: 'avgUsage',
+      label: '平均实际使用率',
+      value: `${usageSummary.avgUsage}%`,
+      tone: 'success',
+      icon: <IconChartBar className="size-4" stroke={1.75} />,
+    },
+    {
+      id: 'avgBooking',
+      label: '平均预约占用率',
+      value: `${usageSummary.avgBooking}%`,
+      tone: 'info',
+      icon: <IconCalendar className="size-4" stroke={1.75} />,
+    },
+    {
+      id: 'totalUsed',
+      label: '累计已用时长',
+      value: usageSummary.totalUsed,
+      unit: '分钟',
+      tone: 'warning',
+      icon: <IconClock className="size-4" stroke={1.75} />,
+    },
+  ];
+
+  const renderFilterBar = () => {
+    if (tab === 'board') {
+      return (
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1">
+              <Button
+                variant="outline"
+                size="icon-sm"
+                onClick={() => setBoardDate(shiftDate(boardDate, -1))}
+                aria-label="前一天"
+              >
+                <IconChevronLeft className="size-4" stroke={1.75} />
+              </Button>
+              <Input
+                type="date"
+                value={boardDate}
+                onChange={(e) => setBoardDate(e.target.value || todayStr)}
+                className="w-36"
+              />
+              <Button
+                variant="outline"
+                size="icon-sm"
+                onClick={() => setBoardDate(shiftDate(boardDate, 1))}
+                aria-label="后一天"
+              >
+                <IconChevronRight className="size-4" stroke={1.75} />
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setBoardDate(todayStr)}
+                disabled={boardDate === todayStr}
+              >
+                今天
+              </Button>
+            </div>
+            <Input
+              type="number"
+              min={1}
+              placeholder="最少容纳人数"
+              value={boardCapacity}
+              onChange={(e) => setBoardCapacity(e.target.value)}
+              className="w-32"
+            />
+            <Input
+              placeholder="设备标签（逗号分隔）"
+              value={boardEquipment}
+              onChange={(e) => setBoardEquipment(e.target.value)}
+              className="w-44"
+            />
+          </div>
+          <div className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
+            <span>展示 {boardLanes.length} 间会议室</span>
+            <span>·</span>
+            <span>
+              当日占用{' '}
+              <strong className="font-semibold text-foreground">
+                {boardLanes.reduce((sum, l) => sum + (l.meetings?.length ?? 0), 0)}
+              </strong>{' '}
+              场
+            </span>
+          </div>
+        </>
+      );
+    }
+    if (tab === 'mine') {
+      return (
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs text-muted-foreground">时间范围</span>
+            <Input
+              type="date"
+              value={mineStart}
+              onChange={(e) => {
+                setMineStart(e.target.value);
+                setMinePageNum(1);
+              }}
+              className="w-36"
+            />
+            <span className="text-xs text-muted-foreground">至</span>
+            <Input
+              type="date"
+              value={mineEnd}
+              onChange={(e) => {
+                setMineEnd(e.target.value);
+                setMinePageNum(1);
+              }}
+              className="w-36"
+            />
+          </div>
+          <div className="text-xs text-muted-foreground tabular-nums">
+            共 {mineQuery.data?.total ?? 0} 场会议
+          </div>
+        </>
+      );
+    }
+    if (tab === 'minutes') {
+      return (
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative w-64">
+              <IconSearch
+                className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+                stroke={1.75}
+              />
+              <Input
+                placeholder="搜索会议主题、内容或决议..."
+                value={minutesKeywordInput}
+                onChange={(e) => setMinutesKeywordInput(e.target.value)}
+                className="pl-8"
+              />
+            </div>
+            <div className="w-36">
+              <Select
+                value={minutesStatus}
+                onValueChange={(v) => {
+                  setMinutesStatus(String(v ?? 'ALL'));
+                  setMinutesPageNum(1);
+                }}
+              >
+                <SelectTrigger>
+                  <SelectValue>
+                    {MINUTES_STATUS_OPTIONS.find((o) => o.value === minutesStatus)?.label ?? '全部状态'}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {MINUTES_STATUS_OPTIONS.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <div className="text-xs text-muted-foreground tabular-nums">
+            共 {minutesQuery.data?.total ?? 0} 份纪要
+          </div>
+        </>
+      );
+    }
+    return (
+      <>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-muted-foreground">效能统计区间</span>
+          <Input
+            type="date"
+            value={usageStart}
+            onChange={(e) => setUsageStart(e.target.value)}
+            className="w-36"
+          />
+          <span className="text-xs text-muted-foreground">至</span>
+          <Input
+            type="date"
+            value={usageEnd}
+            onChange={(e) => setUsageEnd(e.target.value)}
+            className="w-36"
+          />
+        </div>
+        <div className="text-xs text-muted-foreground tabular-nums">
+          共 {rooms.length} 间会议室
+        </div>
+      </>
+    );
+  };
+
   return (
-    <div className="flex h-full min-h-0 flex-col bg-background">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <PageHeader
         title="会议中心"
-        badge={<Badge tone="info">{rooms.length} 间会议室</Badge>}
+        subtitle="会议室预约看板、个人会议日程、会议纪要与效能分析"
+        extraLeft={
+          <SegmentedControl<MeetingTabKey>
+            size="sm"
+            value={tab}
+            onChange={(v) => handleTabChange(v)}
+            options={[
+              { value: 'board', label: '预约看板', icon: <IconCalendar className="size-3.5" stroke={1.75} />, count: rooms.length },
+              { value: 'mine', label: '我的会议', icon: <IconUsers className="size-3.5" stroke={1.75} />, count: mineQuery.data?.total },
+              { value: 'minutes', label: '会议纪要', icon: <IconFileText className="size-3.5" stroke={1.75} />, count: minutesQuery.data?.total },
+              { value: 'rooms', label: '会议室与效能', icon: <IconChartBar className="size-3.5" stroke={1.75} /> },
+            ]}
+          />
+        }
         actions={
           <>
             <Button variant="outline" size="sm" onClick={handleRefresh}>
@@ -1327,263 +1564,144 @@ export default function MeetingCenterPage({ defaultTab = 'board' }: { defaultTab
             )}
           </>
         }
+        filterBar={renderFilterBar()}
       />
 
-      <Tabs
-        value={tab}
-        onValueChange={(v) => handleTabChange(String(v))}
-        className="flex min-h-0 flex-1 flex-col"
-      >
-        <TabsList>
-          <TabsTrigger value="board">
-            <IconCalendar className="size-3.5" stroke={1.75} />
-            预约看板
-          </TabsTrigger>
-          <TabsTrigger value="mine">
-            <IconUsers className="size-3.5" stroke={1.75} />
-            我的会议
-          </TabsTrigger>
-          <TabsTrigger value="minutes">
-            <IconFileText className="size-3.5" stroke={1.75} />
-            会议纪要
-          </TabsTrigger>
-          <TabsTrigger value="rooms">
-            <IconChartBar className="size-3.5" stroke={1.75} />
-            会议室与效能配置
-          </TabsTrigger>
-        </TabsList>
-
-        {/* ==================== Tab 1: 预约看板 ==================== */}
-        <TabsContent value="board" className="flex min-h-0 flex-1 flex-col p-4">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-border bg-card px-3 py-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1">
-                <Button
-                  variant="outline"
-                  size="icon-sm"
-                  onClick={() => setBoardDate(shiftDate(boardDate, -1))}
-                  aria-label="前一天"
-                >
-                  <IconChevronLeft className="size-4" stroke={1.75} />
-                </Button>
-                <Input
-                  type="date"
-                  value={boardDate}
-                  onChange={(e) => setBoardDate(e.target.value || todayStr)}
-                  className="w-36"
-                />
-                <Button
-                  variant="outline"
-                  size="icon-sm"
-                  onClick={() => setBoardDate(shiftDate(boardDate, 1))}
-                  aria-label="后一天"
-                >
-                  <IconChevronRight className="size-4" stroke={1.75} />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setBoardDate(todayStr)}
-                  disabled={boardDate === todayStr}
-                >
-                  今天
-                </Button>
+      {/* ==================== Tab 1: 预约看板 ==================== */}
+      {tab === 'board' ? (
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+          {boardQuery.isLoading ? (
+            <div className="rounded-[18px] bg-[#F0F0F0] p-1 dark:bg-[#161618]">
+              <div className="rounded-[14px] border border-[#E5E5E5] bg-card py-10 text-center text-xs text-muted-foreground dark:border-[#2A2A2E]">
+                正在加载会议室预约看板...
               </div>
-
-              <Input
-                type="number"
-                min={1}
-                placeholder="最少容纳人数"
-                value={boardCapacity}
-                onChange={(e) => setBoardCapacity(e.target.value)}
-                className="w-32"
-              />
-              <Input
-                placeholder="设备标签（逗号分隔）"
-                value={boardEquipment}
-                onChange={(e) => setBoardEquipment(e.target.value)}
-                className="w-44"
-              />
             </div>
-
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <span>展示 {boardLanes.length} 间会议室</span>
-              <span>·</span>
-              <span>
-                当日占用{' '}
-                <strong className="font-semibold text-foreground">
-                  {boardLanes.reduce((sum, l) => sum + (l.meetings?.length ?? 0), 0)}
-                </strong>{' '}
-                场
-              </span>
+          ) : boardLanes.length === 0 ? (
+            <div className="rounded-[18px] bg-[#F0F0F0] p-1 dark:bg-[#161618]">
+              <div className="rounded-[14px] border border-[#E5E5E5] bg-card py-12 text-center text-xs text-muted-foreground dark:border-[#2A2A2E]">
+                当前筛选条件下暂无可用会议室
+              </div>
             </div>
-          </div>
-
-          <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto">
-            {boardQuery.isLoading ? (
-              <Card>
-                <CardContent className="py-10 text-center text-xs text-muted-foreground">
-                  正在加载会议室预约看板...
-                </CardContent>
-              </Card>
-            ) : boardLanes.length === 0 ? (
-              <Card>
-                <CardContent className="py-12 text-center text-xs text-muted-foreground">
-                  当前筛选条件下暂无可用会议室
-                </CardContent>
-              </Card>
-            ) : (
-              boardLanes.map((lane) => {
-                const room = lane.room;
-                const tags = parseEquipmentTags(room);
-                const meetings = lane.meetings ?? [];
-                return (
-                  <Card key={room.roomId} className="overflow-hidden">
-                    <div className="flex flex-col gap-3 p-3.5 md:flex-row md:items-start">
-                      <div className="w-full shrink-0 border-b border-border/60 pb-2.5 md:w-64 md:border-r md:border-b-0 md:pr-3.5 md:pb-0">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex min-w-0 items-center gap-1.5">
-                            <IconBuilding className="size-4 shrink-0 text-primary" stroke={1.75} />
-                            <span className="truncate text-[13px] font-semibold text-foreground">
-                              {room.name}
-                            </span>
-                          </div>
-                          {room.needApprovalFlag === 1 ? (
-                            <Badge tone="warning">需审批</Badge>
-                          ) : (
-                            <Badge tone="success">即约</Badge>
-                          )}
-                        </div>
-                        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                          <span className="inline-flex items-center gap-1">
-                            <IconUsers className="size-3.5" stroke={1.75} />
-                            {room.capacity ?? 0} 人
-                          </span>
-                          <span className="inline-flex items-center gap-1">
-                            <IconClock className="size-3.5" stroke={1.75} />
-                            {(room.openTime || '08:30').slice(0, 5)}-
-                            {(room.closeTime || '20:00').slice(0, 5)}
+          ) : (
+            boardLanes.map((lane) => {
+              const room = lane.room;
+              const tags = parseEquipmentTags(room);
+              const meetings = lane.meetings ?? [];
+              return (
+                <div key={room.roomId} className="rounded-[18px] bg-[#F0F0F0] p-1 dark:bg-[#161618]">
+                  <div className="flex flex-col gap-3 rounded-[14px] border border-[#E5E5E5] bg-card p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] md:flex-row md:items-start dark:border-[#2A2A2E]">
+                    <div className="w-full shrink-0 border-b border-border/60 pb-2.5 md:w-64 md:border-r md:border-b-0 md:pr-3.5 md:pb-0">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <IconBuilding className="size-4 shrink-0 text-foreground/70" stroke={1.75} />
+                          <span className="truncate text-[13px] font-semibold text-foreground">
+                            {room.name}
                           </span>
                         </div>
-                        {room.location ? (
-                          <div className="mt-1 truncate text-xs text-muted-foreground">
-                            {room.location}
-                          </div>
-                        ) : null}
-                        {tags.length > 0 ? (
-                          <div className="mt-2 flex flex-wrap gap-1">
-                            {tags.slice(0, 4).map((t) => (
-                              <Badge key={t} tone="neutral">
-                                {t}
-                              </Badge>
-                            ))}
-                          </div>
-                        ) : null}
-                      </div>
-
-                      <div className="min-w-0 flex-1">
-                        <div className="mb-2 flex items-center justify-between gap-2">
-                          <div className="text-xs text-muted-foreground">
-                            {lane.unavailableReason ? (
-                              <Badge tone="danger">{lane.unavailableReason}</Badge>
-                            ) : meetings.length > 0 ? (
-                              <span>当日已预约 {meetings.length} 个时段</span>
-                            ) : (
-                              <span className="text-foreground">全天开放空闲，可直接预约</span>
-                            )}
-                          </div>
-                          <Button
-                            variant="outline"
-                            size="xs"
-                            disabled={Boolean(lane.unavailableReason)}
-                            onClick={() => openCreateBooking(room.roomId, boardDate)}
-                          >
-                            <IconPlus className="size-3" stroke={1.75} />
-                            预约此室
-                          </Button>
-                        </div>
-
-                        {meetings.length > 0 ? (
-                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
-                            {meetings.map((m) => {
-                              const st = getStatusMeta(
-                                m.approvalStatus || m.status,
-                                MEETING_STATUS_META,
-                              );
-                              return (
-                                <button
-                                  key={m.eventId}
-                                  type="button"
-                                  onClick={() =>
-                                    setSelectedBooking({
-                                      eventId: m.eventId,
-                                      title: m.title,
-                                      roomId: m.roomId,
-                                      startTime: m.startTime,
-                                      endTime: m.endTime,
-                                      status: m.status,
-                                      approvalStatus: m.approvalStatus,
-                                    })
-                                  }
-                                  className="flex cursor-pointer flex-col gap-1 rounded-[6px] border border-border bg-muted/30 p-2.5 text-left transition-colors hover:border-primary/40 hover:bg-muted/60"
-                                >
-                                  <div className="flex items-center justify-between gap-2">
-                                    <span className="text-xs font-semibold tabular-nums text-primary">
-                                      {shortTime(m.startTime)} - {shortTime(m.endTime)}
-                                    </span>
-                                    <Badge tone={toUiTone(st.tone)}>{st.label}</Badge>
-                                  </div>
-                                  <div className="truncate text-xs font-medium text-foreground">
-                                    {m.detailsVisible === false ? '已占用（保密会议）' : m.title}
-                                  </div>
-                                </button>
-                              );
-                            })}
-                          </div>
+                        {room.needApprovalFlag === 1 ? (
+                          <Badge tone="warning">需审批</Badge>
                         ) : (
-                          <div className="rounded-[6px] border border-dashed border-border bg-muted/20 px-3 py-3 text-xs text-muted-foreground">
-                            暂无占用记录
-                          </div>
+                          <Badge tone="success">即约</Badge>
                         )}
                       </div>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                        <span className="inline-flex items-center gap-1">
+                          <IconUsers className="size-3.5" stroke={1.75} />
+                          {room.capacity ?? 0} 人
+                        </span>
+                        <span className="inline-flex items-center gap-1 tabular-nums">
+                          <IconClock className="size-3.5" stroke={1.75} />
+                          {(room.openTime || '08:30').slice(0, 5)}-
+                          {(room.closeTime || '20:00').slice(0, 5)}
+                        </span>
+                      </div>
+                      {room.location ? (
+                        <div className="mt-1 truncate text-xs text-muted-foreground">
+                          {room.location}
+                        </div>
+                      ) : null}
+                      {tags.length > 0 ? (
+                        <div className="mt-2 flex flex-wrap gap-1">
+                          {tags.slice(0, 4).map((t) => (
+                            <Badge key={t} tone="neutral">
+                              {t}
+                            </Badge>
+                          ))}
+                        </div>
+                      ) : null}
                     </div>
-                  </Card>
-                );
-              })
-            )}
-          </div>
-        </TabsContent>
 
-        {/* ==================== Tab 2: 我的会议 ==================== */}
-        <TabsContent value="mine" className="flex min-h-0 flex-1 flex-col p-4">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-border bg-card px-3 py-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs text-muted-foreground">时间范围</span>
-              <Input
-                type="date"
-                value={mineStart}
-                onChange={(e) => {
-                  setMineStart(e.target.value);
-                  setMinePageNum(1);
-                }}
-                className="w-36"
-              />
-              <span className="text-xs text-muted-foreground">至</span>
-              <Input
-                type="date"
-                value={mineEnd}
-                onChange={(e) => {
-                  setMineEnd(e.target.value);
-                  setMinePageNum(1);
-                }}
-                className="w-36"
-              />
-            </div>
-            <div className="text-xs text-muted-foreground">
-              共 {mineQuery.data?.total ?? 0} 场会议
-            </div>
-          </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="mb-2 flex items-center justify-between gap-2">
+                        <div className="text-xs text-muted-foreground">
+                          {lane.unavailableReason ? (
+                            <Badge tone="danger">{lane.unavailableReason}</Badge>
+                          ) : meetings.length > 0 ? (
+                            <span>当日已预约 {meetings.length} 个时段</span>
+                          ) : (
+                            <span className="text-foreground">全天开放空闲，可直接预约</span>
+                          )}
+                        </div>
+                        <Button
+                          variant="outline"
+                          size="xs"
+                          disabled={Boolean(lane.unavailableReason)}
+                          onClick={() => openCreateBooking(room.roomId, boardDate)}
+                        >
+                          <IconPlus className="size-3" stroke={1.75} />
+                          预约此室
+                        </Button>
+                      </div>
 
+                      {meetings.length > 0 ? (
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                          {meetings.map((m) => {
+                            const st = resolveMeetingStatus(m.status, m.approvalStatus);
+                            return (
+                              <button
+                                key={m.eventId}
+                                type="button"
+                                onClick={() =>
+                                  setSelectedBooking({
+                                    eventId: m.eventId,
+                                    title: m.title,
+                                    roomId: m.roomId,
+                                    startTime: m.startTime,
+                                    endTime: m.endTime,
+                                    status: m.status,
+                                    approvalStatus: m.approvalStatus,
+                                  })
+                                }
+                                className="flex cursor-pointer flex-col gap-1 rounded-[10px] border border-[#E5E5E5] bg-[#FAFAFA] p-2.5 text-left transition-colors hover:bg-muted/60 dark:border-[#2A2A2E] dark:bg-[#1E1E22]"
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-xs font-semibold tabular-nums text-foreground">
+                                    {shortTime(m.startTime)} - {shortTime(m.endTime)}
+                                  </span>
+                                  <Badge tone={toUiTone(st.tone)}>{st.label}</Badge>
+                                </div>
+                                <div className="truncate text-xs font-medium text-foreground">
+                                  {m.detailsVisible === false ? '已占用（保密会议）' : m.title}
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <div className="rounded-[10px] border border-dashed border-border bg-muted/20 px-3 py-3 text-xs text-muted-foreground">
+                          暂无占用记录
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      ) : tab === 'mine' ? (
+        /* ==================== Tab 2: 我的会议 ==================== */
+        <div className="flex min-h-0 flex-1 flex-col p-4">
           <DataTablePro
             columns={mineColumns}
             data={mineQuery.data?.items ?? []}
@@ -1598,54 +1716,10 @@ export default function MeetingCenterPage({ defaultTab = 'board' }: { defaultTab
             emptyDescription="点击右上角“新建预约”发起会议或扩大日期筛选范围"
             className="min-h-0 flex-1"
           />
-        </TabsContent>
-
-        {/* ==================== Tab 3: 会议纪要 ==================== */}
-        <TabsContent value="minutes" className="flex min-h-0 flex-1 flex-col p-4">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-border bg-card px-3 py-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative w-64">
-                <IconSearch
-                  className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
-                  stroke={1.75}
-                />
-                <Input
-                  placeholder="搜索会议主题、内容或决议..."
-                  value={minutesKeywordInput}
-                  onChange={(e) => setMinutesKeywordInput(e.target.value)}
-                  className="pl-8"
-                />
-              </div>
-
-              <div className="w-36">
-                <Select
-                  value={minutesStatus}
-                  onValueChange={(v) => {
-                    setMinutesStatus(String(v ?? 'ALL'));
-                    setMinutesPageNum(1);
-                  }}
-                >
-                  <SelectTrigger>
-                    <SelectValue>
-                      {MINUTES_STATUS_OPTIONS.find((o) => o.value === minutesStatus)?.label ??
-                        '全部状态'}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {MINUTES_STATUS_OPTIONS.map((opt) => (
-                      <SelectItem key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <div className="text-xs text-muted-foreground">
-              共 {minutesQuery.data?.total ?? 0} 份纪要
-            </div>
-          </div>
-
+        </div>
+      ) : tab === 'minutes' ? (
+        /* ==================== Tab 3: 会议纪要 ==================== */
+        <div className="flex min-h-0 flex-1 flex-col p-4">
           <DataTablePro
             columns={minutesColumns}
             data={minutesQuery.data?.items ?? []}
@@ -1660,14 +1734,16 @@ export default function MeetingCenterPage({ defaultTab = 'board' }: { defaultTab
             emptyDescription="点击“新建纪要”整理会议内容并一键派发决议任务"
             className="min-h-0 flex-1"
           />
-        </TabsContent>
+        </div>
+      ) : (
+        /* ==================== Tab 4: 会议室与效能配置 ==================== */
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+          <KpiBoard items={usageKpiItems} />
 
-        {/* ==================== Tab 4: 会议室与效能配置 ==================== */}
-        <TabsContent value="rooms" className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <h2 className="text-[13px] font-semibold text-foreground">会议室档案与预约规则</h2>
-              <span className="text-xs text-muted-foreground">共 {rooms.length} 间</span>
+              <span className="text-xs text-muted-foreground tabular-nums">共 {rooms.length} 间</span>
             </div>
             <DataTablePro
               columns={roomColumns}
@@ -1679,61 +1755,13 @@ export default function MeetingCenterPage({ defaultTab = 'board' }: { defaultTab
             />
           </div>
 
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
               <h2 className="text-[13px] font-semibold text-foreground">会议室使用率效能报表</h2>
-              <div className="flex items-center gap-2">
-                <Input
-                  type="date"
-                  value={usageStart}
-                  onChange={(e) => setUsageStart(e.target.value)}
-                  className="w-36"
-                />
-                <span className="text-xs text-muted-foreground">至</span>
-                <Input
-                  type="date"
-                  value={usageEnd}
-                  onChange={(e) => setUsageEnd(e.target.value)}
-                  className="w-36"
-                />
-              </div>
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {usageStart} 至 {usageEnd}
+              </span>
             </div>
-
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <Card>
-                <CardContent className="py-3">
-                  <div className="text-xs text-muted-foreground">统计会议室数</div>
-                  <div className="mt-1 text-xl font-semibold tabular-nums text-foreground">
-                    {usageSummary.roomCount}
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="py-3">
-                  <div className="text-xs text-muted-foreground">平均实际使用率</div>
-                  <div className="mt-1 text-xl font-semibold tabular-nums text-primary">
-                    {usageSummary.avgUsage}%
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="py-3">
-                  <div className="text-xs text-muted-foreground">平均预约占用率</div>
-                  <div className="mt-1 text-xl font-semibold tabular-nums text-foreground">
-                    {usageSummary.avgBooking}%
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="py-3">
-                  <div className="text-xs text-muted-foreground">累计已用时长（分钟）</div>
-                  <div className="mt-1 text-xl font-semibold tabular-nums text-foreground">
-                    {usageSummary.totalUsed}
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-
             <DataTablePro
               columns={usageColumns}
               data={usageItems}
@@ -1743,8 +1771,8 @@ export default function MeetingCenterPage({ defaultTab = 'board' }: { defaultTab
               emptyDescription="所选时间范围内暂无会议室使用统计记录"
             />
           </div>
-        </TabsContent>
-      </Tabs>
+        </div>
+      )}
 
       {/* ==================== 会议预约详情抽屉 ==================== */}
       <DetailDrawer
@@ -1762,17 +1790,17 @@ export default function MeetingCenterPage({ defaultTab = 'board' }: { defaultTab
           selectedBooking ? (
             <Badge
               tone={toUiTone(
-                getStatusMeta(
-                  selectedBooking.approvalStatus || selectedBooking.status,
-                  MEETING_STATUS_META,
+                resolveMeetingStatus(
+                  selectedBooking.status,
+                  selectedBooking.approvalStatus,
                 ).tone,
               )}
               dot
             >
               {
-                getStatusMeta(
-                  selectedBooking.approvalStatus || selectedBooking.status,
-                  MEETING_STATUS_META,
+                resolveMeetingStatus(
+                  selectedBooking.status,
+                  selectedBooking.approvalStatus,
                 ).label
               }
             </Badge>
@@ -2485,12 +2513,32 @@ export default function MeetingCenterPage({ defaultTab = 'board' }: { defaultTab
                 </div>
               )}
             </div>
-            <div className="col-span-2 space-y-1">
-              <label className="font-medium text-foreground">附件链接（可选）</label>
-              <Input
-                placeholder="https://..."
-                value={minutesForm.attachmentUrl}
-                onChange={(e) => setMinutesForm({ ...minutesForm, attachmentUrl: e.target.value })}
+            <div className="col-span-2 space-y-1.5">
+              <label className="font-medium text-foreground">纪要附件（可选）</label>
+              <UnifiedFileUploader
+                multiple={false}
+                maxCount={1}
+                bizType="PUBLIC"
+                value={
+                  minutesForm.attachmentUrl
+                    ? [
+                        {
+                          fileId:
+                            Number(/\/file\/(\d+)\/content/.exec(minutesForm.attachmentUrl)?.[1]) || 0,
+                          fileName:
+                            minutesForm.attachmentUrl.split('/').pop()?.split('?')[0] || '已上传纪要附件',
+                          url: minutesForm.attachmentUrl,
+                        } satisfies UploadedFileItem,
+                      ]
+                    : []
+                }
+                onChange={(files) => {
+                  const first = files[0];
+                  const nextUrl = first
+                    ? first.url || `/api/auth/system/file/${first.fileId}/content`
+                    : '';
+                  setMinutesForm({ ...minutesForm, attachmentUrl: nextUrl });
+                }}
               />
             </div>
           </div>

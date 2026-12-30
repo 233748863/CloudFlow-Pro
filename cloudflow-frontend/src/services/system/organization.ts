@@ -127,12 +127,22 @@ export function deleteDept(deptId: number): Promise<void> {
   return request.delete<void>(`/auth/system/dept/${deptId}`);
 }
 
+export interface SysUserSensitiveVO {
+  userId: number;
+  phonenumber?: string;
+  email?: string;
+}
+
 export function getUserPage(params: SysUserQueryParams): Promise<PageResult<SysUserVO>> {
   return request.get<PageResult<SysUserVO>>('/auth/system/user/list', { params });
 }
 
 export function getUserDetail(userId: number): Promise<SysUserVO> {
   return request.get<SysUserVO>(`/auth/system/user/${userId}`);
+}
+
+export function getUserSensitive(userId: number): Promise<SysUserSensitiveVO> {
+  return request.get<SysUserSensitiveVO>(`/auth/system/user/${userId}/sensitive`);
 }
 
 export function createUser(payload: SysUserSavePayload): Promise<number> {

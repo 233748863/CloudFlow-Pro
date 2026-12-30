@@ -25,7 +25,7 @@ export interface RuleWarningVO {
   severity?: 'INFO' | 'WARN' | 'BLOCK' | string;
 }
 
-export interface ApiResponse<T = any> {
+export interface ApiResponse<T = unknown> {
   code: number;
   msg: string;
   data: T;
@@ -87,11 +87,11 @@ declare module 'axios' {
     trackRequestTrace?: boolean;
   }
   export interface AxiosInstance {
-    get<T = any>(url: string, config?: AxiosRequestConfig): Promise<T>;
-    post<T = any>(url: string, data?: any, config?: AxiosRequestConfig): Promise<T>;
-    put<T = any>(url: string, data?: any, config?: AxiosRequestConfig): Promise<T>;
-    delete<T = any>(url: string, config?: AxiosRequestConfig): Promise<T>;
-    patch<T = any>(url: string, data?: any, config?: AxiosRequestConfig): Promise<T>;
+    get<T = unknown>(url: string, config?: AxiosRequestConfig): Promise<T>;
+    post<T = unknown>(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<T>;
+    put<T = unknown>(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<T>;
+    delete<T = unknown>(url: string, config?: AxiosRequestConfig): Promise<T>;
+    patch<T = unknown>(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<T>;
   }
 }
 
@@ -266,7 +266,7 @@ request.interceptors.request.use(
 );
 
 request.interceptors.response.use(
-  async (response: AxiosResponse<any>) => {
+  async (response: AxiosResponse<unknown>) => {
     const traceId = validTraceId(response.headers['x-trace-id']) ?? validTraceId(response.config.headers['X-Trace-Id']);
     if (response.config.trackRequestTrace !== false) rememberRequestTrace(traceId, response.config.requestTraceContext);
     if (response.config?.responseType === 'blob' || response.config?.responseType === 'arraybuffer') {
@@ -274,14 +274,15 @@ request.interceptors.response.use(
       if (binaryError) {
         return Promise.reject(attachTraceId(binaryError, traceId));
       }
-      return normalizeBinaryResponse(response as AxiosResponse<Blob | ArrayBuffer>);
+      return normalizeBinaryResponse(response as AxiosResponse<Blob | ArrayBuffer>) as unknown as AxiosResponse<unknown>;
     }
 
-    const res = response.data;
+    const rawData = response.data;
     const isSilent = response.config?.silent;
-    if (!res || typeof res !== 'object' || !('code' in res)) {
-      return res;
+    if (!rawData || typeof rawData !== 'object' || !('code' in rawData)) {
+      return rawData as AxiosResponse<unknown>;
     }
+    const res = rawData as ApiResponse<unknown>;
     if (res.code !== API_SUCCESS_CODE) {
       if (res.code === API_ERROR_CODES.UNAUTHORIZED) {
         redirectToLoginWhenUnauthorized({ silent: isSilent, authSessionVersion: response.config.authSessionVersion });
@@ -315,7 +316,7 @@ request.interceptors.response.use(
     } else if (!isSilent && (response.headers['x-crm-rule-warning'] === 'true' || response.headers['x-oa-rule-warning'] === 'true') && typeof res.msg === 'string') {
       toast.warning(res.msg, { duration: 10000 });
     }
-    return res.data;
+    return res.data as AxiosResponse<unknown>;
   },
   (error: AxiosError<ApiResponse | ApiErrorResponse>) => {
     if (axios.isCancel(error)) return Promise.reject(error);

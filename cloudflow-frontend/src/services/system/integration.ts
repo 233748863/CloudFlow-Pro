@@ -48,10 +48,17 @@ export interface ImConfigSavePayload {
   status: string;
 }
 
+export interface ImProviderVO {
+  type: string;
+  name: string;
+  implemented: boolean;
+}
+
 export interface ImConfigOverviewVO {
   deploymentEnabled?: boolean;
   canConfigure?: boolean;
   reason?: string;
+  providers?: ImProviderVO[];
   items?: ImConfigVO[];
   records?: ImConfigVO[];
   page?: PageResult<ImConfigVO>;

@@ -27,6 +27,7 @@ import {
   type SimulationResultData,
 } from '@/services/workflow/designer';
 import { getRoles, getUsers } from '@/services/workflow/users';
+import { http } from '@/services/http';
 import type { FieldPermissionItem } from '@/services/workflow/approvals';
 import {
   FORM_FIELD_TYPE_LABELS,
@@ -34,6 +35,7 @@ import {
   labelOf,
 } from '@/lib/enum-labels';
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
+import { UnifiedOrgPicker } from '@/components/patterns/org-picker/UnifiedOrgPicker';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { AgentCrew, type CrewHandoff, type CrewNode, type CrewNodeStatus } from '@/components/ui/agent-crew';
 import { Button } from '@/components/ui/button';
@@ -41,6 +43,14 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import {
   Select,
   SelectContent,
@@ -100,6 +110,18 @@ function splitCsvValues(raw: unknown): string[] {
     .filter(Boolean);
 }
 
+function splitNumericIds(raw: unknown): number[] {
+  return splitCsvValues(raw)
+    .map((v) => Number(v))
+    .filter((n) => Number.isFinite(n) && n > 0);
+}
+
+interface WeightRowDraft {
+  userId?: number;
+  jobLevelId?: number;
+  weight: number;
+}
+
 export function ProcessDesignerPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -154,6 +176,22 @@ export function ProcessDesignerPage() {
     queryKey: ['workflow', 'designer-roles'],
     queryFn: getRoles,
     staleTime: 5 * 60 * 1000,
+  });
+
+  const jobLevelsQuery = useQuery({
+    queryKey: ['workflow', 'designer-job-levels'],
+    queryFn: async () => {
+      try {
+        return await http.get<Array<{ id: number; levelCode?: string; levelName?: string }>>(
+          '/hr/organization/levels',
+          { silent: true },
+        );
+      } catch {
+        return [];
+      }
+    },
+    staleTime: 5 * 60 * 1000,
+    retry: false,
   });
 
   const view = designerQuery.data;
@@ -245,6 +283,23 @@ export function ProcessDesignerPage() {
     [graph.edges, selectedEdgeId],
   );
 
+  const upstreamNodes = React.useMemo(() => {
+    if (!selectedNode) return [];
+    const visited = new Set<string>();
+    const queue: string[] = [selectedNode.id];
+    while (queue.length > 0) {
+      const current = queue.shift()!;
+      for (const edge of graph.edges) {
+        if (edge.target === current && !visited.has(edge.source)) {
+          visited.add(edge.source);
+          queue.push(edge.source);
+        }
+      }
+    }
+    visited.delete(selectedNode.id);
+    return graph.nodes.filter((n) => visited.has(n.id));
+  }, [graph.edges, graph.nodes, selectedNode]);
+
   // 选中节点或连线时自动弹出右侧属性抽屉
   const handleSelectNode = React.useCallback((id: string | null) => {
     setSelectedNodeId(id);
@@ -280,15 +335,115 @@ export function ProcessDesignerPage() {
   const serializeModelJson = () =>
     JSON.stringify({
       version: 2,
-      nodes: graph.nodes.map((n) => ({
-        id: n.id,
-        type: n.type,
-        title: n.title,
-        label: n.title,
-        x: n.x,
-        y: n.y,
-        properties: n.properties ?? {},
-      })),
+      nodes: graph.nodes.map((n) => {
+        const p = n.properties ?? {};
+        const rawSign = String(p.signType ?? p.signMode ?? '').toUpperCase();
+        const canonicalSignType =
+          rawSign === 'OR'
+            ? 'ANY'
+            : ['ANY', 'ALL', 'PERCENT', 'SEQUENTIAL', 'WEIGHT'].includes(rawSign)
+              ? rawSign
+              : undefined;
+        const rawApprover = String(p.approverType ?? '').toUpperCase();
+        const canonicalApprover =
+          rawApprover === 'DEPT_LEADER'
+            ? 'DIRECT_LEADER'
+            : rawApprover === 'INITIATOR_SELECT'
+              ? 'INITIATOR_SELECTED'
+              : rawApprover || undefined;
+
+        const out: Record<string, unknown> = {
+          id: n.id,
+          type: n.type,
+          title: n.title,
+          label: n.title,
+          x: n.x,
+          y: n.y,
+          properties: {
+            ...p,
+            ...(canonicalApprover ? { approverType: canonicalApprover } : {}),
+            ...(canonicalSignType ? { signType: canonicalSignType, signMode: canonicalSignType } : {}),
+          },
+        };
+
+        if (canonicalApprover) out.approverType = canonicalApprover;
+        if (p.approverValue !== undefined && p.approverValue !== '') out.approverValue = String(p.approverValue);
+        if (canonicalApprover === 'MULTI_LEVEL_MANAGER') {
+          const level = Number(p.directorLevel);
+          if (Number.isFinite(level) && level >= 1 && level <= 10) out.directorLevel = Math.round(level);
+          if (p.directorFallback) out.directorFallback = String(p.directorFallback);
+        }
+        if (p.rejectStrategy) out.rejectStrategy = String(p.rejectStrategy);
+        if (p.rejectStrategy === 'TO_SPECIFIED_NODE' && p.rejectToNodeKey) {
+          out.rejectToNodeKey = String(p.rejectToNodeKey);
+        }
+        if (p.approveSelf && n.type !== 'MANUAL') out.approveSelf = String(p.approveSelf);
+        if (canonicalSignType) out.signType = canonicalSignType;
+        if (canonicalSignType === 'PERCENT' && p.passPercent !== undefined && p.passPercent !== '') {
+          out.passPercent = Number(p.passPercent);
+        }
+        if (canonicalSignType === 'WEIGHT') {
+          const source = String(p.weightSource || 'EQUAL');
+          out.weightSource = source;
+          if (p.passWeight !== undefined && p.passWeight !== '') {
+            out.passWeight = Number(Number(p.passWeight).toFixed(2));
+          }
+          if (source !== 'EQUAL' && Array.isArray(p.assigneeWeights) && p.assigneeWeights.length > 0) {
+            const keyName = source === 'BY_CONFIG' ? 'userId' : 'jobLevelId';
+            const cleanedWeights = (p.assigneeWeights as Array<Record<string, unknown>>)
+              .map((row): Record<string, number> | null => {
+                const refId = Number(row[keyName]);
+                const w = Number(row.weight);
+                if (!Number.isInteger(refId) || refId <= 0 || !Number.isFinite(w) || w < 0) return null;
+                return { [keyName]: refId, weight: Number(w.toFixed(2)) };
+              })
+              .filter((row): row is Record<string, number> => row !== null);
+            if (cleanedWeights.length > 0) {
+              out.assigneeWeights = cleanedWeights;
+            }
+          }
+        }
+        if (
+          canonicalApprover === 'INITIATOR_SELECTED' &&
+          p.selectableScope &&
+          typeof p.selectableScope === 'object'
+        ) {
+          const scope = p.selectableScope as { roleIds?: number[]; deptIds?: number[] };
+          const cleanedScope: Record<string, number[]> = {};
+          if (Array.isArray(scope.roleIds) && scope.roleIds.length > 0) cleanedScope.roleIds = scope.roleIds;
+          if (Array.isArray(scope.deptIds) && scope.deptIds.length > 0) cleanedScope.deptIds = scope.deptIds;
+          if (Object.keys(cleanedScope).length > 0) {
+            out.selectableScope = cleanedScope;
+          }
+        }
+        if (p.slaHours !== undefined && p.slaHours !== '' && Number(p.slaHours) > 0) {
+          out.slaHours = Math.round(Number(p.slaHours));
+        }
+        if (p.slaAction === 'AUTO_PASS' || p.slaAction === 'AUTO_REJECT') {
+          out.slaAction = p.slaAction;
+        }
+        for (const flagKey of [
+          'allowAddSign',
+          'allowReduceSign',
+          'allowDelegate',
+          'allowAgent',
+          'allowUrge',
+          'allowRollback',
+          'allowCc',
+          'allowSelection',
+          'allowEdit',
+        ] as const) {
+          if (typeof p[flagKey] === 'boolean') {
+            out[flagKey] = flagKey === 'allowSelection' && canonicalApprover === 'INITIATOR_SELECTED'
+              ? true
+              : p[flagKey];
+          }
+        }
+        if (n.type === 'TIMER' && p.duration) {
+          out.props = { ...(out.props as Record<string, unknown> | undefined), duration: p.duration };
+        }
+        return out;
+      }),
       edges: graph.edges.map((e) => ({
         id: e.id,
         source: e.source,
@@ -996,181 +1151,646 @@ export function ProcessDesignerPage() {
                         </div>
 
                         {(selectedNode.type === 'APPROVAL' || selectedNode.type === 'COUNTERSIGN') ? (
-                          <>
-                            <div className="space-y-1">
-                              <label className="font-medium text-muted-foreground">审批人选人策略</label>
-                              <Select
-                                value={String(selectedNode.properties?.approverType ?? 'DEPT_LEADER')}
-                                onValueChange={(v) => {
-                                  if (!v) return;
-                                  const nextProps: Record<string, unknown> = {
-                                    ...(selectedNode.properties ?? {}),
-                                    approverType: v,
-                                  };
-                                  if (v === 'DEPT_LEADER' || v === 'INITIATOR_SELECT') {
-                                    nextProps.approverValue = '';
-                                  }
-                                  updateSelectedNode({ properties: nextProps });
-                                }}
-                              >
-                                <SelectTrigger className="w-full">
-                                  <SelectValue placeholder="选择审批人策略" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="DEPT_LEADER">直属部门主管</SelectItem>
-                                  <SelectItem value="USER">指定成员</SelectItem>
-                                  <SelectItem value="ROLE">指定角色</SelectItem>
-                                  <SelectItem value="INITIATOR_SELECT">发起人自选</SelectItem>
-                                </SelectContent>
-                              </Select>
-                            </div>
+                          (() => {
+                            const props = selectedNode.properties ?? {};
+                            const rawApprover = String(props.approverType ?? 'DIRECT_LEADER').toUpperCase();
+                            const approverType =
+                              rawApprover === 'DEPT_LEADER'
+                                ? 'DIRECT_LEADER'
+                                : rawApprover === 'INITIATOR_SELECT'
+                                  ? 'INITIATOR_SELECTED'
+                                  : rawApprover;
+                            const rawSign = String(props.signType ?? props.signMode ?? 'SINGLE').toUpperCase();
+                            const signMode = rawSign === 'OR' ? 'ANY' : rawSign || 'SINGLE';
+                            const rejectStrategy = String(props.rejectStrategy ?? 'TO_INITIATOR');
+                            const approveSelf = String(props.approveSelf ?? 'ALLOW');
+                            const weightSource = String(props.weightSource ?? 'EQUAL');
+                            const assigneeWeights: WeightRowDraft[] = Array.isArray(props.assigneeWeights)
+                              ? (props.assigneeWeights as WeightRowDraft[])
+                              : [];
+                            const selectableScope = (
+                              props.selectableScope && typeof props.selectableScope === 'object'
+                                ? props.selectableScope
+                                : {}
+                            ) as { roleIds?: number[]; deptIds?: number[] };
+                            const selectedValues = splitCsvValues(props.approverValue);
+                            const selectedNumericIds = splitNumericIds(props.approverValue);
+                            const userList = usersQuery.data ?? [];
+                            const roleList = rolesQuery.data ?? [];
+                            const levelList = jobLevelsQuery.data ?? [];
 
-                            {(() => {
-                              const approverType = String(selectedNode.properties?.approverType ?? 'DEPT_LEADER');
-                              const selectedValues = splitCsvValues(selectedNode.properties?.approverValue);
-                              const toggleValue = (val: string) => {
-                                const exists = selectedValues.includes(val);
-                                const next = exists
-                                  ? selectedValues.filter((item) => item !== val)
-                                  : [...selectedValues, val];
-                                updateSelectedNodeProp('approverValue', next.join(','));
-                              };
+                            const toggleCsvValue = (val: string) => {
+                              const exists = selectedValues.includes(val);
+                              const next = exists
+                                ? selectedValues.filter((item) => item !== val)
+                                : [...selectedValues, val];
+                              updateSelectedNodeProp('approverValue', next.join(','));
+                            };
 
-                              if (approverType === 'DEPT_LEADER') {
-                                return (
+                            const updateWeights = (nextRows: WeightRowDraft[]) => {
+                              updateSelectedNodeProp('assigneeWeights', nextRows);
+                            };
+
+                            return (
+                              <>
+                                <div className="space-y-1">
+                                  <label className="font-medium text-muted-foreground">审批人选人策略</label>
+                                  <Select
+                                    value={approverType}
+                                    onValueChange={(v) => {
+                                      if (!v) return;
+                                      const nextProps: Record<string, unknown> = {
+                                        ...props,
+                                        approverType: v,
+                                      };
+                                      if (
+                                        v === 'DIRECT_LEADER' ||
+                                        v === 'DEPT_MANAGER' ||
+                                        v === 'INITIATOR' ||
+                                        v === 'INITIATOR_SELECTED' ||
+                                        v === 'MULTI_LEVEL_MANAGER'
+                                      ) {
+                                        nextProps.approverValue = '';
+                                      }
+                                      if (v === 'MULTI_LEVEL_MANAGER') {
+                                        nextProps.directorLevel = Number(props.directorLevel) || 2;
+                                        nextProps.directorFallback = String(props.directorFallback || 'TOP_LEVEL');
+                                      }
+                                      if (v === 'INITIATOR_SELECTED') {
+                                        nextProps.allowSelection = true;
+                                      }
+                                      updateSelectedNode({ properties: nextProps });
+                                    }}
+                                  >
+                                    <SelectTrigger className="w-full">
+                                      <SelectValue placeholder="选择审批人策略" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      <SelectItem value="DIRECT_LEADER">直属上级</SelectItem>
+                                      <SelectItem value="DEPT_MANAGER">部门主管</SelectItem>
+                                      <SelectItem value="MULTI_LEVEL_MANAGER">多级主管（连续向上）</SelectItem>
+                                      <SelectItem value="USER">指定成员</SelectItem>
+                                      <SelectItem value="ROLE">指定角色</SelectItem>
+                                      <SelectItem value="DEPT">指定部门</SelectItem>
+                                      <SelectItem value="INITIATOR">发起人本人</SelectItem>
+                                      <SelectItem value="INITIATOR_SELECTED">发起人自选</SelectItem>
+                                      <SelectItem value="VARIABLE_USER">表单字段选人</SelectItem>
+                                    </SelectContent>
+                                  </Select>
+                                </div>
+
+                                {approverType === 'DIRECT_LEADER' ? (
                                   <div className="rounded-[6px] border border-border/80 bg-slate-50/80 px-2.5 py-2 text-muted-foreground">
-                                    提交申请后，系统自动按发起人所在部门匹配直属主管审批。
+                                    提交申请后，系统按汇报线自动匹配发起人的直属上级审批。
                                   </div>
-                                );
-                              }
-                              if (approverType === 'INITIATOR_SELECT') {
-                                return (
+                                ) : null}
+
+                                {approverType === 'DEPT_MANAGER' ? (
                                   <div className="rounded-[6px] border border-border/80 bg-slate-50/80 px-2.5 py-2 text-muted-foreground">
-                                    由发起人在提交申请单时自行选择本次审批人。
+                                    提交申请后，系统自动匹配发起人所属部门负责人审批。
                                   </div>
-                                );
-                              }
-                              if (approverType === 'USER') {
-                                const userList = usersQuery.data ?? [];
-                                return (
+                                ) : null}
+
+                                {approverType === 'INITIATOR' ? (
+                                  <div className="rounded-[6px] border border-border/80 bg-slate-50/80 px-2.5 py-2 text-muted-foreground">
+                                    由流程发起人本人确认办理当前节点。
+                                  </div>
+                                ) : null}
+
+                                {approverType === 'MULTI_LEVEL_MANAGER' ? (
+                                  <div className="space-y-2 rounded-[6px] border border-border/80 bg-slate-50/60 p-2.5">
+                                    <div className="space-y-1">
+                                      <label className="font-medium text-muted-foreground">向上查找层级（1~10 级）</label>
+                                      <Input
+                                        type="number"
+                                        min={1}
+                                        max={10}
+                                        value={String(props.directorLevel ?? 2)}
+                                        onChange={(e) => {
+                                          const raw = Number(e.target.value);
+                                          const clamped = Number.isFinite(raw) ? Math.min(10, Math.max(1, Math.round(raw))) : 1;
+                                          updateSelectedNodeProp('directorLevel', clamped);
+                                        }}
+                                      />
+                                    </div>
+                                    <div className="space-y-1">
+                                      <label className="font-medium text-muted-foreground">层级不足兜底策略</label>
+                                      <Select
+                                        value={String(props.directorFallback ?? 'TOP_LEVEL')}
+                                        onValueChange={(v) => {
+                                          if (v) updateSelectedNodeProp('directorFallback', v);
+                                        }}
+                                      >
+                                        <SelectTrigger className="w-full">
+                                          <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                          <SelectItem value="TOP_LEVEL">取最高层级主管</SelectItem>
+                                          <SelectItem value="SKIP">自动跳过该节点</SelectItem>
+                                          <SelectItem value="FAIL">阻断并报错提示</SelectItem>
+                                        </SelectContent>
+                                      </Select>
+                                    </div>
+                                  </div>
+                                ) : null}
+
+                                {approverType === 'USER' ? (
                                   <div className="space-y-1.5">
                                     <label className="font-medium text-muted-foreground">指定审批成员（可多选）</label>
-                                    {selectedValues.length > 0 ? (
-                                      <div className="flex flex-wrap gap-1.5 rounded-[6px] border border-border bg-slate-50/60 p-2">
-                                        {selectedValues.map((uid) => {
-                                          const hit = userList.find((u) => u.id === uid);
-                                          const label = hit
-                                            ? `${hit.name}${hit.deptName ? ` · ${hit.deptName}` : ''}`
-                                            : `成员 #${uid}`;
+                                    <UnifiedOrgPicker
+                                      mode="user"
+                                      multiple
+                                      value={selectedNumericIds}
+                                      initialSelectedItems={selectedNumericIds
+                                        .map((id): { id: number; name: string; deptName?: string } | null => {
+                                          const hit = userList.find((u) => Number(u.id) === id);
+                                          return hit ? { id, name: hit.name, deptName: hit.deptName } : null;
+                                        })
+                                        .filter((item): item is { id: number; name: string; deptName?: string } => item !== null)}
+                                      onChange={(val) => {
+                                        const ids = Array.isArray(val) ? val : val ? [val] : [];
+                                        updateSelectedNodeProp('approverValue', ids.join(','));
+                                      }}
+                                      placeholder="搜索并选择审批成员"
+                                    />
+                                  </div>
+                                ) : null}
+
+                                {approverType === 'ROLE' ? (
+                                  <div className="space-y-1.5">
+                                    <label className="font-medium text-muted-foreground">指定审批角色（可多选）</label>
+                                    {roleList.length > 0 ? (
+                                      <div className="flex max-h-36 flex-wrap gap-1.5 overflow-y-auto rounded-[6px] border border-border p-2">
+                                        {roleList.map((r) => {
+                                          const key = r.roleKey || r.code || r.id;
+                                          const active = selectedValues.includes(key);
                                           return (
                                             <button
-                                              key={uid}
+                                              key={key}
                                               type="button"
-                                              onClick={() => toggleValue(uid)}
-                                              className="inline-flex cursor-pointer items-center gap-1 rounded-[5px] bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary hover:bg-primary/20"
+                                              onClick={() => toggleCsvValue(key)}
+                                              className={
+                                                active
+                                                  ? 'cursor-pointer rounded-[5px] border border-primary bg-primary/10 px-2 py-1 text-xs font-medium text-primary'
+                                                  : 'cursor-pointer rounded-[5px] border border-border bg-card px-2 py-1 text-xs text-foreground hover:bg-slate-50'
+                                              }
                                             >
-                                              <span>{label}</span>
-                                              <span aria-hidden>×</span>
+                                              {r.name}
                                             </button>
                                           );
                                         })}
                                       </div>
-                                    ) : null}
-                                    <Select
-                                      value=""
-                                      onValueChange={(uid) => {
-                                        if (uid && !selectedValues.includes(uid)) {
-                                          updateSelectedNodeProp('approverValue', [...selectedValues, uid].join(','));
+                                    ) : (
+                                      <div className="rounded-[6px] border border-border px-2.5 py-2 text-muted-foreground">
+                                        暂无可选角色，请先在系统管理中配置角色
+                                      </div>
+                                    )}
+                                  </div>
+                                ) : null}
+
+                                {approverType === 'DEPT' ? (
+                                  <div className="space-y-1.5">
+                                    <label className="font-medium text-muted-foreground">指定审批部门（可多选）</label>
+                                    <UnifiedOrgPicker
+                                      mode="dept"
+                                      multiple
+                                      value={selectedNumericIds}
+                                      onChange={(val) => {
+                                        const ids = Array.isArray(val) ? val : val ? [val] : [];
+                                        updateSelectedNodeProp('approverValue', ids.join(','));
+                                      }}
+                                      placeholder="搜索并选择审批部门"
+                                    />
+                                  </div>
+                                ) : null}
+
+                                {approverType === 'INITIATOR_SELECTED' ? (
+                                  <div className="space-y-2 rounded-[6px] border border-border/80 bg-slate-50/60 p-2.5">
+                                    <div className="text-muted-foreground">
+                                      由发起人在提交申请单时自选审批人（留空范围表示全员可选）。
+                                    </div>
+                                    <div className="space-y-1">
+                                      <label className="font-medium text-muted-foreground">限定可选部门（可选）</label>
+                                      <UnifiedOrgPicker
+                                        mode="dept"
+                                        multiple
+                                        value={selectableScope.deptIds ?? []}
+                                        onChange={(val) => {
+                                          const deptIds = Array.isArray(val) ? val : val ? [val] : [];
+                                          updateSelectedNodeProp('selectableScope', {
+                                            ...selectableScope,
+                                            deptIds,
+                                          });
+                                        }}
+                                        placeholder="不限部门"
+                                      />
+                                    </div>
+                                    <div className="space-y-1">
+                                      <label className="font-medium text-muted-foreground">限定可选角色（可选）</label>
+                                      <UnifiedOrgPicker
+                                        mode="role"
+                                        multiple
+                                        value={selectableScope.roleIds ?? []}
+                                        onChange={(val) => {
+                                          const roleIds = Array.isArray(val) ? val : val ? [val] : [];
+                                          updateSelectedNodeProp('selectableScope', {
+                                            ...selectableScope,
+                                            roleIds,
+                                          });
+                                        }}
+                                        placeholder="不限角色"
+                                      />
+                                    </div>
+                                  </div>
+                                ) : null}
+
+                                {approverType === 'VARIABLE_USER' ? (
+                                  <div className="space-y-1.5 rounded-[6px] border border-border/80 bg-slate-50/60 p-2.5">
+                                    <label className="font-medium text-muted-foreground">绑定表单字段 / 流程变量名</label>
+                                    {formLeafFields.length > 0 ? (
+                                      <Select
+                                        value={
+                                          formLeafFields.some((f) => f.id === String(props.approverValue ?? ''))
+                                            ? String(props.approverValue ?? '')
+                                            : ''
                                         }
+                                        onValueChange={(v) => {
+                                          if (v) updateSelectedNodeProp('approverValue', v);
+                                        }}
+                                      >
+                                        <SelectTrigger className="w-full">
+                                          <SelectValue placeholder="从关联表单中选择人员字段…" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                          {formLeafFields.map((f) => (
+                                            <SelectItem key={f.id} value={f.id}>
+                                              {f.label || f.id}（{f.id}）
+                                            </SelectItem>
+                                          ))}
+                                        </SelectContent>
+                                      </Select>
+                                    ) : null}
+                                    <Input
+                                      value={String(props.approverValue ?? '')}
+                                      onChange={(e) => updateSelectedNodeProp('approverValue', e.target.value)}
+                                      placeholder="或直接输入变量键名，如 approverIds"
+                                    />
+                                  </div>
+                                ) : null}
+
+                                <div className="space-y-1">
+                                  <label className="font-medium text-muted-foreground">签批模式</label>
+                                  <Select
+                                    value={signMode}
+                                    onValueChange={(v) => {
+                                      if (!v) return;
+                                      const nextProps: Record<string, unknown> = {
+                                        ...props,
+                                        signMode: v,
+                                        signType: v === 'SINGLE' ? undefined : v,
+                                      };
+                                      if (v === 'PERCENT' && !props.passPercent) {
+                                        nextProps.passPercent = 50;
+                                      }
+                                      if (v === 'WEIGHT') {
+                                        nextProps.weightSource = String(props.weightSource || 'EQUAL');
+                                        nextProps.passWeight = Number(props.passWeight) > 0 ? Number(props.passWeight) : 1;
+                                      }
+                                      updateSelectedNode({ properties: nextProps });
+                                    }}
+                                  >
+                                    <SelectTrigger className="w-full">
+                                      <SelectValue placeholder="选择签批模式" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      <SelectItem value="SINGLE">单人审批</SelectItem>
+                                      <SelectItem value="ANY">或签（任一人通过）</SelectItem>
+                                      <SelectItem value="ALL">会签（全员通过）</SelectItem>
+                                      <SelectItem value="PERCENT">按通过比例会签</SelectItem>
+                                      <SelectItem value="SEQUENTIAL">依次审批</SelectItem>
+                                      <SelectItem value="WEIGHT">票签权重</SelectItem>
+                                    </SelectContent>
+                                  </Select>
+                                </div>
+
+                                {signMode === 'PERCENT' ? (
+                                  <div className="space-y-1 rounded-[6px] border border-border/80 bg-slate-50/60 p-2.5">
+                                    <label className="font-medium text-muted-foreground">通过比例阈值（1~100%）</label>
+                                    <Input
+                                      type="number"
+                                      min={1}
+                                      max={100}
+                                      value={String(props.passPercent ?? 50)}
+                                      onChange={(e) => {
+                                        const val = Math.min(100, Math.max(1, Math.round(Number(e.target.value) || 1)));
+                                        updateSelectedNodeProp('passPercent', val);
+                                      }}
+                                    />
+                                  </div>
+                                ) : null}
+
+                                {signMode === 'WEIGHT' ? (
+                                  <div className="space-y-2 rounded-[6px] border border-border/80 bg-slate-50/60 p-2.5">
+                                    <div className="space-y-1">
+                                      <label className="font-medium text-muted-foreground">票权来源</label>
+                                      <Select
+                                        value={weightSource}
+                                        onValueChange={(v) => {
+                                          if (!v) return;
+                                          updateSelectedNode({
+                                            properties: {
+                                              ...props,
+                                              weightSource: v,
+                                              assigneeWeights: v === 'EQUAL' ? [] : assigneeWeights,
+                                            },
+                                          });
+                                        }}
+                                      >
+                                        <SelectTrigger className="w-full">
+                                          <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                          <SelectItem value="EQUAL">等权（每人 1 票）</SelectItem>
+                                          <SelectItem value="BY_CONFIG">按指定成员配权</SelectItem>
+                                          <SelectItem value="BY_JOB_LEVEL">按 HR 职级配权</SelectItem>
+                                        </SelectContent>
+                                      </Select>
+                                    </div>
+                                    <div className="space-y-1">
+                                      <label className="font-medium text-muted-foreground">通过权重阈值（正数，最多两位小数）</label>
+                                      <Input
+                                        type="number"
+                                        min={0.01}
+                                        step={0.5}
+                                        value={String(props.passWeight ?? 1)}
+                                        onChange={(e) => {
+                                          const val = Number(e.target.value);
+                                          updateSelectedNodeProp('passWeight', Number.isFinite(val) ? val : 1);
+                                        }}
+                                      />
+                                    </div>
+                                    {weightSource !== 'EQUAL' ? (
+                                      <div className="space-y-1.5 border-t border-border/70 pt-2">
+                                        <div className="flex items-center justify-between">
+                                          <span className="font-medium text-muted-foreground">
+                                            {weightSource === 'BY_CONFIG' ? '成员权重明细' : '职级权重明细'}
+                                          </span>
+                                          <Button
+                                            type="button"
+                                            size="xs"
+                                            variant="outline"
+                                            onClick={() =>
+                                              updateWeights([
+                                                ...assigneeWeights,
+                                                weightSource === 'BY_CONFIG'
+                                                  ? { userId: undefined, weight: 1 }
+                                                  : { jobLevelId: levelList[0]?.id, weight: 1 },
+                                              ])
+                                            }
+                                          >
+                                            添加一行
+                                          </Button>
+                                        </div>
+                                        {assigneeWeights.length === 0 ? (
+                                          <div className="text-[11px] text-muted-foreground">
+                                            点击「添加一行」配置每个{weightSource === 'BY_CONFIG' ? '审批人' : '职级'}的票权
+                                          </div>
+                                        ) : (
+                                          assigneeWeights.map((row, idx) => (
+                                            <div key={idx} className="flex items-center gap-1.5">
+                                              <div className="min-w-0 flex-1">
+                                                {weightSource === 'BY_CONFIG' ? (
+                                                  <UnifiedOrgPicker
+                                                    mode="user"
+                                                    value={row.userId}
+                                                    onChange={(val) => {
+                                                      const next = [...assigneeWeights];
+                                                      next[idx] = { userId: typeof val === 'number' ? val : undefined, weight: row.weight };
+                                                      updateWeights(next);
+                                                    }}
+                                                    placeholder="选择成员"
+                                                  />
+                                                ) : levelList.length > 0 ? (
+                                                  <Select
+                                                    value={row.jobLevelId ? String(row.jobLevelId) : ''}
+                                                    onValueChange={(v) => {
+                                                      const next = [...assigneeWeights];
+                                                      next[idx] = { jobLevelId: v ? Number(v) : undefined, weight: row.weight };
+                                                      updateWeights(next);
+                                                    }}
+                                                  >
+                                                    <SelectTrigger className="w-full">
+                                                      <SelectValue placeholder="选择职级" />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                      {levelList.map((lv) => (
+                                                        <SelectItem key={lv.id} value={String(lv.id)}>
+                                                          {lv.levelName || lv.levelCode || `职级 #${lv.id}`}
+                                                        </SelectItem>
+                                                      ))}
+                                                    </SelectContent>
+                                                  </Select>
+                                                ) : (
+                                                  <Input
+                                                    type="number"
+                                                    min={1}
+                                                    placeholder="职级编号"
+                                                    value={row.jobLevelId ?? ''}
+                                                    onChange={(e) => {
+                                                      const next = [...assigneeWeights];
+                                                      next[idx] = {
+                                                        jobLevelId: e.target.value ? Number(e.target.value) : undefined,
+                                                        weight: row.weight,
+                                                      };
+                                                      updateWeights(next);
+                                                    }}
+                                                  />
+                                                )}
+                                              </div>
+                                              <Input
+                                                type="number"
+                                                min={0}
+                                                step={0.5}
+                                                className="w-20 shrink-0"
+                                                value={String(row.weight ?? 1)}
+                                                onChange={(e) => {
+                                                  const next = [...assigneeWeights];
+                                                  next[idx] = { ...row, weight: Number(e.target.value) || 0 };
+                                                  updateWeights(next);
+                                                }}
+                                              />
+                                              <button
+                                                type="button"
+                                                onClick={() => updateWeights(assigneeWeights.filter((_, i) => i !== idx))}
+                                                className="shrink-0 cursor-pointer text-slate-400 hover:text-rose-500"
+                                                title="删除行"
+                                              >
+                                                ×
+                                              </button>
+                                            </div>
+                                          ))
+                                        )}
+                                      </div>
+                                    ) : null}
+                                  </div>
+                                ) : null}
+
+                                <div className="space-y-1">
+                                  <label className="font-medium text-muted-foreground">驳回策略</label>
+                                  <Select
+                                    value={rejectStrategy}
+                                    onValueChange={(v) => {
+                                      if (!v) return;
+                                      const nextProps: Record<string, unknown> = {
+                                        ...props,
+                                        rejectStrategy: v,
+                                      };
+                                      if (v !== 'TO_SPECIFIED_NODE') {
+                                        delete nextProps.rejectToNodeKey;
+                                      }
+                                      updateSelectedNode({ properties: nextProps });
+                                    }}
+                                  >
+                                    <SelectTrigger className="w-full">
+                                      <SelectValue placeholder="选择驳回策略" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      <SelectItem value="TO_INITIATOR">退回发起人</SelectItem>
+                                      <SelectItem value="TO_PREVIOUS_NODE">退回上一审批节点</SelectItem>
+                                      <SelectItem value="TO_SPECIFIED_NODE">退回指定上游节点</SelectItem>
+                                      <SelectItem value="TO_PARENT_NODE">退回父流程节点</SelectItem>
+                                      <SelectItem value="TERMINATE">直接终止流程</SelectItem>
+                                    </SelectContent>
+                                  </Select>
+                                </div>
+
+                                {rejectStrategy === 'TO_SPECIFIED_NODE' ? (
+                                  <div className="space-y-1 rounded-[6px] border border-border/80 bg-slate-50/60 p-2.5">
+                                    <label className="font-medium text-muted-foreground">指定驳回目标节点（仅限上游）</label>
+                                    <Select
+                                      value={String(props.rejectToNodeKey ?? '')}
+                                      onValueChange={(v) => {
+                                        if (v) updateSelectedNodeProp('rejectToNodeKey', v);
                                       }}
                                     >
                                       <SelectTrigger className="w-full">
-                                        <SelectValue placeholder={userList.length ? '点击添加审批成员…' : '正在加载企业成员…'} />
+                                        <SelectValue placeholder={upstreamNodes.length ? '选择上游节点…' : '当前无上游节点'} />
                                       </SelectTrigger>
                                       <SelectContent>
-                                        {userList.map((u) => (
-                                          <SelectItem key={u.id} value={u.id}>
-                                            {u.name}{u.deptName ? `（${u.deptName}）` : ''}
+                                        {upstreamNodes.map((n) => (
+                                          <SelectItem key={n.id} value={n.id}>
+                                            {n.title || n.id}（{n.id}）
                                           </SelectItem>
                                         ))}
                                       </SelectContent>
                                     </Select>
                                   </div>
-                                );
-                              }
-                              const roleList = rolesQuery.data ?? [];
-                              return (
-                                <div className="space-y-1.5">
-                                  <label className="font-medium text-muted-foreground">指定审批角色（可多选）</label>
-                                  {roleList.length > 0 ? (
-                                    <div className="flex max-h-36 flex-wrap gap-1.5 overflow-y-auto rounded-[6px] border border-border p-2">
-                                      {roleList.map((r) => {
-                                        const key = r.roleKey || r.code || r.id;
-                                        const active = selectedValues.includes(key);
-                                        return (
-                                          <button
-                                            key={key}
-                                            type="button"
-                                            onClick={() => toggleValue(key)}
-                                            className={
-                                              active
-                                                ? 'cursor-pointer rounded-[5px] border border-primary bg-primary/10 px-2 py-1 text-xs font-medium text-primary'
-                                                : 'cursor-pointer rounded-[5px] border border-border bg-card px-2 py-1 text-xs text-foreground hover:bg-slate-50'
-                                            }
-                                          >
-                                            {r.name}
-                                          </button>
-                                        );
-                                      })}
-                                    </div>
-                                  ) : (
-                                    <div className="rounded-[6px] border border-border px-2.5 py-2 text-muted-foreground">
-                                      暂无可选角色，请先在系统管理中配置角色
-                                    </div>
-                                  )}
-                                </div>
-                              );
-                            })()}
+                                ) : null}
 
-                            <div className="space-y-1">
-                              <label className="font-medium text-muted-foreground">签批模式</label>
-                              <Select
-                                value={String(selectedNode.properties?.signMode ?? 'SINGLE')}
-                                onValueChange={(v) => {
-                                  if (v) updateSelectedNodeProp('signMode', v);
-                                }}
-                              >
-                                <SelectTrigger className="w-full">
-                                  <SelectValue placeholder="选择签批模式" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="SINGLE">单人审批</SelectItem>
-                                  <SelectItem value="OR">或签（任一人通过）</SelectItem>
-                                  <SelectItem value="ALL">会签（全员通过）</SelectItem>
-                                  <SelectItem value="PERCENT">按通过比例会签</SelectItem>
-                                  <SelectItem value="SEQUENTIAL">依次审批</SelectItem>
-                                </SelectContent>
-                              </Select>
-                            </div>
-                            <div className="space-y-1">
-                              <label className="font-medium text-muted-foreground">审批人为空策略</label>
-                              <Select
-                                value={String(selectedNode.properties?.emptyAssigneePolicy ?? 'BLOCK')}
-                                onValueChange={(v) => {
-                                  if (v) updateSelectedNodeProp('emptyAssigneePolicy', v);
-                                }}
-                              >
-                                <SelectTrigger className="w-full">
-                                  <SelectValue placeholder="选择空审批人处理方式" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="BLOCK">阻断并提示异常（推荐）</SelectItem>
-                                  <SelectItem value="AUTO_PASS">自动跳过当前节点</SelectItem>
-                                  <SelectItem value="ADMIN">转交流程管理员</SelectItem>
-                                </SelectContent>
-                              </Select>
-                            </div>
-                          </>
+                                <div className="space-y-1">
+                                  <label className="font-medium text-muted-foreground">发起人与审批人相同（自审策略）</label>
+                                  <Select
+                                    value={approveSelf}
+                                    onValueChange={(v) => {
+                                      if (v) updateSelectedNodeProp('approveSelf', v);
+                                    }}
+                                  >
+                                    <SelectTrigger className="w-full">
+                                      <SelectValue placeholder="选择自审策略" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      <SelectItem value="ALLOW">允许本人审批</SelectItem>
+                                      <SelectItem value="AUTO_SKIP">自动跳过当前节点</SelectItem>
+                                      <SelectItem value="TO_DIRECT_LEADER">转交直属上级审批</SelectItem>
+                                      <SelectItem value="TO_DEPT_MANAGER">转交部门主管审批</SelectItem>
+                                    </SelectContent>
+                                  </Select>
+                                </div>
+
+                                <div className="space-y-1">
+                                  <label className="font-medium text-muted-foreground">审批人为空策略</label>
+                                  <Select
+                                    value={String(props.emptyAssigneePolicy ?? 'BLOCK')}
+                                    onValueChange={(v) => {
+                                      if (v) updateSelectedNodeProp('emptyAssigneePolicy', v);
+                                    }}
+                                  >
+                                    <SelectTrigger className="w-full">
+                                      <SelectValue placeholder="选择空审批人处理方式" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      <SelectItem value="BLOCK">阻断并提示异常（推荐）</SelectItem>
+                                      <SelectItem value="AUTO_PASS">自动跳过当前节点</SelectItem>
+                                      <SelectItem value="ADMIN">转交流程管理员</SelectItem>
+                                    </SelectContent>
+                                  </Select>
+                                </div>
+
+                                <div className="space-y-2 rounded-[6px] border border-border/80 bg-slate-50/50 p-2.5">
+                                  <div className="font-medium text-muted-foreground">审批超时 SLA 治理</div>
+                                  <div className="grid grid-cols-2 gap-2">
+                                    <div className="space-y-1">
+                                      <label className="text-[11px] text-muted-foreground">超时时限（小时）</label>
+                                      <Input
+                                        type="number"
+                                        min={1}
+                                        placeholder="不限"
+                                        value={props.slaHours !== undefined && props.slaHours !== null ? String(props.slaHours) : ''}
+                                        onChange={(e) => {
+                                          const raw = e.target.value.trim();
+                                          updateSelectedNodeProp('slaHours', raw === '' ? undefined : Math.max(1, Math.round(Number(raw) || 1)));
+                                        }}
+                                      />
+                                    </div>
+                                    <div className="space-y-1">
+                                      <label className="text-[11px] text-muted-foreground">超时处置动作</label>
+                                      <Select
+                                        value={String(props.slaAction ?? '__NONE__')}
+                                        onValueChange={(v) => {
+                                          updateSelectedNodeProp('slaAction', !v || v === '__NONE__' ? undefined : v);
+                                        }}
+                                      >
+                                        <SelectTrigger className="w-full">
+                                          <SelectValue placeholder="仅提醒" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                          <SelectItem value="__NONE__">仅超时提醒</SelectItem>
+                                          <SelectItem value="AUTO_PASS">超时自动通过</SelectItem>
+                                          <SelectItem value="AUTO_REJECT">超时自动驳回</SelectItem>
+                                        </SelectContent>
+                                      </Select>
+                                    </div>
+                                  </div>
+                                </div>
+
+                                <div className="space-y-2 rounded-[6px] border border-border/80 p-2.5">
+                                  <div className="font-medium text-muted-foreground">节点级审批操作权限</div>
+                                  <div className="grid grid-cols-2 gap-x-3 gap-y-2">
+                                    {(
+                                      [
+                                        ['allowAddSign', '允许加签', true],
+                                        ['allowReduceSign', '允许减签', true],
+                                        ['allowDelegate', '允许转办', true],
+                                        ['allowAgent', '允许代理', true],
+                                        ['allowUrge', '允许催办', true],
+                                        ['allowRollback', '允许回退', true],
+                                        ['allowCc', '允许抄送', true],
+                                        ['allowEdit', '允许改单', false],
+                                      ] as const
+                                    ).map(([flagKey, flagLabel, defaultVal]) => (
+                                      <label key={flagKey} className="flex items-center justify-between gap-1 text-[11px] text-foreground">
+                                        <span>{flagLabel}</span>
+                                        <Switch
+                                          checked={typeof props[flagKey] === 'boolean' ? Boolean(props[flagKey]) : defaultVal}
+                                          onCheckedChange={(checked) => updateSelectedNodeProp(flagKey, checked)}
+                                        />
+                                      </label>
+                                    ))}
+                                  </div>
+                                </div>
+                              </>
+                            );
+                          })()
                         ) : null}
 
                         {selectedNode.type === 'TIMER' ? (
@@ -1703,54 +2323,54 @@ export function ProcessDesignerPage() {
                   当前未绑定含字段的表单，请先在「画布编排」右侧选择关联表单
                 </div>
               ) : (
-                <table className="w-full border-collapse text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-border bg-slate-50 text-muted-foreground">
-                      <th className="px-3 py-2 font-medium">字段名称</th>
-                      <th className="px-3 py-2 font-medium">字段标识</th>
-                      <th className="px-3 py-2 font-medium">类型</th>
-                      <th className="px-3 py-2 text-center font-medium">可见</th>
-                      <th className="px-3 py-2 text-center font-medium">可编辑</th>
-                      <th className="px-3 py-2 text-center font-medium">必填</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border/70">
+                <Table className="w-full border-collapse text-left text-xs">
+                  <TableHeader>
+                    <TableRow className="border-b border-border bg-slate-50 text-muted-foreground">
+                      <TableHead className="px-3 py-2 font-medium">字段名称</TableHead>
+                      <TableHead className="px-3 py-2 font-medium">字段标识</TableHead>
+                      <TableHead className="px-3 py-2 font-medium">类型</TableHead>
+                      <TableHead className="px-3 py-2 text-center font-medium">可见</TableHead>
+                      <TableHead className="px-3 py-2 text-center font-medium">可编辑</TableHead>
+                      <TableHead className="px-3 py-2 text-center font-medium">必填</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody className="divide-y divide-border/70">
                     {formLeafFields.map((field) => {
                       const p = getPerm(permNodeKey, field.id);
                       return (
-                        <tr key={field.id} className="hover:bg-slate-50/60">
-                          <td className="px-3 py-2.5 font-medium text-foreground">
+                        <TableRow key={field.id} className="hover:bg-slate-50/60">
+                          <TableCell className="px-3 py-2.5 font-medium text-foreground">
                             {field.label || field.id}
-                          </td>
-                          <td className="px-3 py-2.5 text-muted-foreground">{field.id}</td>
-                          <td className="px-3 py-2.5">
+                          </TableCell>
+                          <TableCell className="px-3 py-2.5 text-muted-foreground">{field.id}</TableCell>
+                          <TableCell className="px-3 py-2.5">
                             <Badge tone="neutral">{labelOf(field.type || 'text', FORM_FIELD_TYPE_LABELS)}</Badge>
-                          </td>
-                          <td className="px-3 py-2.5 text-center">
+                          </TableCell>
+                          <TableCell className="px-3 py-2.5 text-center">
                             <Switch
                               checked={p.visibleFlag}
                               onCheckedChange={(v) => setPerm(permNodeKey, field.id, { visibleFlag: v })}
                             />
-                          </td>
-                          <td className="px-3 py-2.5 text-center">
+                          </TableCell>
+                          <TableCell className="px-3 py-2.5 text-center">
                             <Switch
                               checked={p.editableFlag}
                               disabled={!p.visibleFlag}
                               onCheckedChange={(v) => setPerm(permNodeKey, field.id, { editableFlag: v })}
                             />
-                          </td>
-                          <td className="px-3 py-2.5 text-center">
+                          </TableCell>
+                          <TableCell className="px-3 py-2.5 text-center">
                             <Switch
                               checked={Boolean(p.requiredFlag)}
                               disabled={!p.visibleFlag || !p.editableFlag}
                               onCheckedChange={(v) => setPerm(permNodeKey, field.id, { requiredFlag: v })}
                             />
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                       );
                     })}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               )}
             </div>
           </div>

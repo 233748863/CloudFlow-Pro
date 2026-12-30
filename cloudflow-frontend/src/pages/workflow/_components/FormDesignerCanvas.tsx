@@ -25,8 +25,9 @@ const CONTROL_PALETTE: ControlPaletteGroup[] = [
     items: [
       { type: 'text', label: '单行文本', defaultField: { placeholder: '请输入' } },
       { type: 'textarea', label: '多行文本', defaultField: { span: 24, placeholder: '请输入详细说明' } },
+      { type: 'rich-text', label: '富文本', defaultField: { span: 24, placeholder: '支持图文与基础排版（DOMPurify 防护）' } },
       { type: 'number', label: '数字输入', defaultField: { placeholder: '0' } },
-      { type: 'money', label: '金额输入', defaultField: { placeholder: '0.00' } },
+      { type: 'money', label: '金额输入', defaultField: { placeholder: '0.00', precision: 2 } },
       { type: 'phone', label: '手机号', defaultField: { placeholder: '请输入手机号' } },
       { type: 'email', label: '电子邮箱', defaultField: { placeholder: 'name@company.com' } },
       { type: 'url', label: '链接地址', defaultField: { placeholder: 'https://' } },
@@ -86,9 +87,15 @@ const CONTROL_PALETTE: ControlPaletteGroup[] = [
           span: 24,
           columns: [
             { id: 'itemName', label: '项目名称', type: 'text' },
-            { id: 'amount', label: '金额', type: 'money' },
+            { id: 'amount', label: '金额', type: 'money', precision: 2 },
             { id: 'remark', label: '备注', type: 'text' },
           ],
+          summaryColumns: [{ columnId: 'amount', aggregation: 'SUM' }],
+          allowAdd: true,
+          allowDelete: true,
+          allowCopyRow: true,
+          allowSort: true,
+          maxRows: 100,
         },
       },
     ],
@@ -334,6 +341,43 @@ export function FormDesignerCanvas({ fields, onChange }: FormDesignerCanvasProps
               />
             </div>
 
+            <div className="space-y-1">
+              <label className="font-medium text-muted-foreground">显示条件表达式（可选）</label>
+              <Input
+                value={selectedField.visibleExpr ?? selectedField.visibleWhen ?? ''}
+                placeholder="例：${amount} > 1000"
+                onChange={(e) => updateSelected({ visibleExpr: e.target.value || undefined })}
+              />
+            </div>
+
+            {selectedField.type === 'formula' || selectedField.type === 'money' || selectedField.type === 'number' || selectedField.type === 'amount' ? (
+              <div className="space-y-2 rounded-[6px] border border-border/80 p-2.5">
+                <div className="space-y-1">
+                  <label className="font-medium text-muted-foreground">小数精度（0~18）</label>
+                  <Input
+                    type="number"
+                    min={0}
+                    max={18}
+                    value={selectedField.precision ?? (selectedField.type === 'money' || selectedField.type === 'amount' ? 2 : '')}
+                    onChange={(e) => {
+                      const raw = e.target.value.trim();
+                      updateSelected({ precision: raw === '' ? undefined : Math.min(18, Math.max(0, Math.round(Number(raw) || 0))) });
+                    }}
+                  />
+                </div>
+                {selectedField.type === 'formula' ? (
+                  <div className="space-y-1">
+                    <label className="font-medium text-muted-foreground">计算公式（高精度 Decimal）</label>
+                    <Input
+                      value={selectedField.formula ?? ''}
+                      placeholder="例：SUM(items.amount) 或 ${qty} * ${price}"
+                      onChange={(e) => updateSelected({ formula: e.target.value })}
+                    />
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+
             {['select', 'multi-select', 'radio', 'checkbox'].includes(selectedField.type || '') ? (
               <div className="space-y-1.5 rounded-[6px] border border-border/80 p-2.5">
                 <div className="flex items-center justify-between">
@@ -412,36 +456,82 @@ export function FormDesignerCanvas({ fields, onChange }: FormDesignerCanvasProps
                   </Button>
                 </div>
                 {(selectedField.columns ?? []).map((col, i) => (
-                  <div key={i} className="flex items-center gap-1.5">
-                    <Input
-                      value={col.label ?? ''}
-                      placeholder="列名"
-                      onChange={(e) => {
-                        const cols = [...(selectedField.columns ?? [])];
-                        cols[i] = { ...cols[i], label: e.target.value };
-                        updateSelected({ columns: cols });
-                      }}
-                    />
-                    <Input
-                      value={col.id}
-                      placeholder="列键"
-                      onChange={(e) => {
-                        const cols = [...(selectedField.columns ?? [])];
-                        cols[i] = { ...cols[i], id: e.target.value };
-                        updateSelected({ columns: cols });
-                      }}
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-xs"
-                      onClick={() => {
-                        const cols = (selectedField.columns ?? []).filter((_, idx) => idx !== i);
-                        updateSelected({ columns: cols });
-                      }}
-                    >
-                      <IconTrash className="size-3.5 text-rose-500" stroke={1.75} />
-                    </Button>
+                  <div key={i} className="space-y-1 rounded-[6px] border border-border/60 bg-slate-50/50 p-1.5">
+                    <div className="flex items-center gap-1.5">
+                      <Input
+                        value={col.label ?? ''}
+                        placeholder="列名"
+                        onChange={(e) => {
+                          const cols = [...(selectedField.columns ?? [])];
+                          cols[i] = { ...cols[i], label: e.target.value };
+                          updateSelected({ columns: cols });
+                        }}
+                      />
+                      <Input
+                        value={col.id}
+                        placeholder="列键"
+                        onChange={(e) => {
+                          const cols = [...(selectedField.columns ?? [])];
+                          cols[i] = { ...cols[i], id: e.target.value };
+                          updateSelected({ columns: cols });
+                        }}
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-xs"
+                        onClick={() => {
+                          const cols = (selectedField.columns ?? []).filter((_, idx) => idx !== i);
+                          const summaries = (selectedField.summaryColumns ?? []).filter((s) => s.columnId !== col.id);
+                          updateSelected({ columns: cols, summaryColumns: summaries });
+                        }}
+                      >
+                        <IconTrash className="size-3.5 text-rose-500" stroke={1.75} />
+                      </Button>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <select
+                        value={col.type || 'text'}
+                        onChange={(e) => {
+                          const cols = [...(selectedField.columns ?? [])];
+                          const nextType = e.target.value;
+                          cols[i] = { ...cols[i], type: nextType };
+                          const nextSummaries =
+                            nextType === 'money' || nextType === 'number' || nextType === 'amount'
+                              ? selectedField.summaryColumns
+                              : (selectedField.summaryColumns ?? []).filter((s) => s.columnId !== col.id);
+                          updateSelected({ columns: cols, summaryColumns: nextSummaries });
+                        }}
+                        className="h-7 rounded-[5px] border border-border bg-card px-2 text-[11px] text-foreground"
+                      >
+                        <option value="text">文本</option>
+                        <option value="number">数字</option>
+                        <option value="money">金额</option>
+                        <option value="date">日期</option>
+                        <option value="select">下拉</option>
+                        <option value="switch">开关</option>
+                        <option value="employee">人员</option>
+                        <option value="dept">部门</option>
+                      </select>
+                      {['number', 'money', 'amount'].includes((col.type || '').toLowerCase()) ? (
+                        <select
+                          value={(selectedField.summaryColumns ?? []).find((s) => s.columnId === col.id)?.aggregation ?? ''}
+                          onChange={(e) => {
+                            const agg = e.target.value as '' | 'SUM' | 'COUNT' | 'AVG';
+                            const rest = (selectedField.summaryColumns ?? []).filter((s) => s.columnId !== col.id);
+                            updateSelected({
+                              summaryColumns: agg ? [...rest, { columnId: col.id, aggregation: agg }] : rest,
+                            });
+                          }}
+                          className="h-7 rounded-[5px] border border-border bg-card px-2 text-[11px] text-foreground"
+                        >
+                          <option value="">不合计</option>
+                          <option value="SUM">求和 (SUM)</option>
+                          <option value="AVG">均值 (AVG)</option>
+                          <option value="COUNT">计数 (COUNT)</option>
+                        </select>
+                      ) : null}
+                    </div>
                   </div>
                 ))}
               </div>

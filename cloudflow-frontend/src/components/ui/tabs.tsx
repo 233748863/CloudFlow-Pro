@@ -42,7 +42,7 @@ export function TabsContent({ className, ...props }: React.ComponentProps<typeof
   return (
     <BaseTabs.Panel
       data-slot="tabs-content"
-      className={cn('min-h-0 flex-1 overflow-y-auto outline-none', className)}
+      className={cn('min-h-0 flex-1 overflow-y-auto pt-3 outline-none', className)}
       {...props}
     />
   );

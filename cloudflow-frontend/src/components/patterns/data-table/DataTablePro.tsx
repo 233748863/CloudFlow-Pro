@@ -109,7 +109,7 @@ export function DataTablePro<T>({
       data-slot="data-table-pro"
       className={cn('cf-dt-tray flex min-h-0 flex-col', className)}
     >
-      <div className={cn('cf-dt-card min-h-0 flex-1 overflow-auto', tableContainerClassName)}>
+      <div className={cn('cf-dt-card min-h-0 overflow-auto', tableContainerClassName)}>
         <table className="cf-dt-table">
           <thead className="sticky top-0 z-20">
             <tr>

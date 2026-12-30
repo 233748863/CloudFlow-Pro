@@ -10,7 +10,12 @@ export const getErrorStatus = (error: unknown): number | undefined => {
 
 export const getErrorMessage = (error: unknown, fallback = '操作失败') => {
   if (error && typeof error === 'object') {
-    const record = error as Record<string, any>;
+    const record = error as {
+      response?: { data?: { message?: unknown; msg?: unknown; error?: unknown } };
+      message?: unknown;
+      msg?: unknown;
+      error?: unknown;
+    };
     const responseData = record.response?.data;
     const candidates = [
       responseData?.message,

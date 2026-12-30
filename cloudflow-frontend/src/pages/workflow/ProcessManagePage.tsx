@@ -972,7 +972,7 @@ export function ProcessManagePage() {
             <SheetTitle>已归档流程定义</SheetTitle>
             <SheetDescription>归档流程不再展示于发起大厅，可按需一键恢复。</SheetDescription>
           </SheetHeader>
-          <div className="mt-4 space-y-2 text-xs">
+          <div className="flex-1 space-y-2 overflow-y-auto px-5 py-4 text-xs">
             {archivedList.length === 0 ? (
               <div className="py-10 text-center text-muted-foreground">暂无归档记录</div>
             ) : (

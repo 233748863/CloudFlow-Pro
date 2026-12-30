@@ -5,11 +5,19 @@ import { getAuthToken } from '@/utils/authStorage';
 import { buildHttpUrl, buildWebSocketUrl, loadDesktopRuntimeConfig } from '@/services/desktopConfig';
 import { navigateTo } from '@/utils/navigation';
 
+interface WebSocketNoticeData {
+    noticeTitle?: string;
+    title?: string;
+    noticeContent?: string;
+    content?: string;
+    linkUrl?: string;
+}
+
 interface WebSocketMessage {
     type: string;
     topic?: string;
     payload?: unknown;
-    data: any;
+    data?: WebSocketNoticeData;
 }
 
 const topicHandlers = new Map<string, (payload: unknown) => void>();

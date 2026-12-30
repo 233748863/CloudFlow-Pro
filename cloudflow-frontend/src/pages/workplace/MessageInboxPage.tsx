@@ -35,6 +35,7 @@ import {
   type MyMessageVO,
 } from '@/services/system/message';
 import { getErrorMessage } from '@/utils/errorMessage';
+import { splitRichTextParagraphs, stripHtmlToText } from '@/utils/htmlText';
 
 const CATEGORY_MAP: Record<string, { label: string; tone: 'info' | 'warning' | 'success' | 'purple' | 'neutral' }> = {
   TODO: { label: '待办提醒', tone: 'warning' },
@@ -155,7 +156,7 @@ export default function MessageInboxPage({
             {row.title}
           </div>
           {row.content ? (
-            <div className="truncate text-xs text-muted-foreground">{row.content}</div>
+            <div className="truncate text-xs text-muted-foreground">{stripHtmlToText(row.content)}</div>
           ) : null}
         </div>
       ),
@@ -319,8 +320,18 @@ export default function MessageInboxPage({
             </Badge>
             {selected?.senderName ? <span>发送人：{selected.senderName}</span> : null}
           </div>
-          <div className="rounded-[6px] border border-border bg-muted/40 p-3.5 text-[13px] leading-relaxed whitespace-pre-wrap text-foreground">
-            {selected?.content || '暂无正文内容'}
+          <div className="space-y-2 rounded-[6px] border border-border bg-muted/40 p-3.5 text-[13px] leading-relaxed text-foreground">
+            {(() => {
+              const paragraphs = splitRichTextParagraphs(selected?.content);
+              if (paragraphs.length === 0) {
+                return <p className="text-muted-foreground">暂无正文内容</p>;
+              }
+              return paragraphs.map((line, index) => (
+                <p key={index} className="break-words">
+                  {line}
+                </p>
+              ));
+            })()}
           </div>
         </div>
       </DetailDrawer>

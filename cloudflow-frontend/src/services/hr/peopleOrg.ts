@@ -4,6 +4,7 @@ import type {
   HrEmployeeContractVO,
   HrEmployeeDocumentVO,
   HrEmployeeProfileDrawerVO,
+  HrEmployeeProfileSensitiveVO,
   HrEmployeeVO,
   HrEmergencyContactVO,
   HrHeadcountVO,
@@ -32,6 +33,8 @@ export const hrPeopleOrgApi = {
   getEmployee: (id: number) => http.get<HrEmployeeVO>(`/hr/employees/${id}`),
   getEmployeeProfileDrawer: (id: number) =>
     http.get<HrEmployeeProfileDrawerVO>(`/hr/employees/${id}/profile-drawer`),
+  getEmployeeSensitive: (id: number) =>
+    http.get<HrEmployeeProfileSensitiveVO>(`/hr/employees/${id}/sensitive`),
   createEmployeeOnboardingRequest: (data: Record<string, unknown>) =>
     http.post<{ applicationId: number; applicationNo?: string }>('/hr/employees/onboarding-requests', data),
   updateEmployee: (id: number, data: Record<string, unknown>) =>

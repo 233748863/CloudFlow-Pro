@@ -625,7 +625,7 @@ export function FormManagePage() {
                 </SheetDescription>
               </SheetHeader>
 
-              <div className="mt-4 space-y-4 text-xs">
+              <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4 text-xs">
                 <div className="flex items-center gap-2 rounded-[10px] border border-border bg-slate-50/70 p-2.5 dark:bg-slate-900/50">
                   <Input
                     type="number"

@@ -31,6 +31,7 @@ export interface UnifiedFileUploaderProps {
   disabled?: boolean;
   readOnly?: boolean;
   bizType?: string;
+  bizId?: string | number;
   className?: string;
 }
 
@@ -51,6 +52,7 @@ export function UnifiedFileUploader({
   disabled = false,
   readOnly = false,
   bizType,
+  bizId,
   className,
 }: UnifiedFileUploaderProps) {
   const inputRef = React.useRef<HTMLInputElement>(null);
@@ -105,19 +107,41 @@ export function UnifiedFileUploader({
     }
   };
 
+  const buildAccessContext = (item: UploadedFileItem) => {
+    const resolvedBizType = bizType || 'PUBLIC';
+    const ctx: Record<string, unknown> = {
+      bizType: resolvedBizType,
+      fileId: item.fileId,
+    };
+    if (resolvedBizType !== 'PUBLIC' && bizId !== undefined && bizId !== null && String(bizId).trim() !== '') {
+      ctx.bizId = String(bizId);
+    }
+    return ctx;
+  };
+
   const handlePreview = async (item: UploadedFileItem) => {
     try {
-      const ticketRes = await http.post<{ ticket?: string; previewUrl?: string; contentType?: string }>(
-        '/auth/system/file/preview-ticket',
-        { fileId: item.fileId },
-      );
+      const ticketRes = await http.post<{
+        supported?: boolean;
+        streamUrl?: string;
+        mediaType?: string;
+        message?: string;
+        ticket?: string;
+        previewUrl?: string;
+        contentType?: string;
+      }>('/auth/system/file/preview-ticket', buildAccessContext(item));
+      if (ticketRes.supported === false) {
+        toast.warning(ticketRes.message || '当前文件格式暂不支持在线预览，请下载后查看');
+        return;
+      }
       const url =
+        ticketRes.streamUrl ||
         ticketRes.previewUrl ||
         (ticketRes.ticket
           ? `/api/auth/system/file/preview-content?ticket=${encodeURIComponent(ticketRes.ticket)}`
-          : item.url || `/api/auth/system/files/${item.fileId}/content`);
+          : item.url || `/api/auth/system/file/${item.fileId}/content`);
       setPreviewTitle(item.fileName);
-      setPreviewMime(ticketRes.contentType || item.fileType || '');
+      setPreviewMime(ticketRes.mediaType || ticketRes.contentType || item.fileType || '');
       setPreviewUrl(url);
     } catch {
       if (item.url) {
@@ -131,11 +155,13 @@ export function UnifiedFileUploader({
   };
 
   const handleDownload = async (item: UploadedFileItem) => {
+    const ctx = buildAccessContext(item);
     try {
       const res = await http.get<{ url?: string }>(`/auth/system/file/${item.fileId}/url`, {
+        params: ctx,
         silent: true,
       });
-      const href = res?.url || item.url || `/api/auth/system/files/${item.fileId}/content`;
+      const href = res?.url || item.url || `/api/auth/system/file/${item.fileId}/content`;
       const link = document.createElement('a');
       link.href = href;
       link.download = item.fileName;
@@ -145,7 +171,7 @@ export function UnifiedFileUploader({
       link.remove();
     } catch {
       const link = document.createElement('a');
-      link.href = item.url || `/api/auth/system/files/${item.fileId}/content`;
+      link.href = item.url || `/api/auth/system/file/${item.fileId}/content`;
       link.download = item.fileName;
       link.target = '_blank';
       document.body.appendChild(link);

@@ -650,7 +650,7 @@ export function CrmReceivablePerformancePage({
 
       {/* 分批实收流水抽屉 */}
       <Sheet open={Boolean(activeRec)} onOpenChange={(open) => !open && setActiveRec(null)}>
-        <SheetContent className="sm:max-w-2xl overflow-y-auto">
+        <SheetContent side="right" size="md">
           <SheetHeader>
             <SheetTitle>{activeRec?.receivableName} · 分批回款登记</SheetTitle>
             <SheetDescription>
@@ -658,7 +658,7 @@ export function CrmReceivablePerformancePage({
             </SheetDescription>
           </SheetHeader>
 
-          <div className="mt-4 space-y-4">
+          <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
             {activeRec && Number(activeRec.outstandingAmount || 0) > 0 && (
               <div className="grid grid-cols-1 gap-2 rounded-[8px] border border-border bg-muted/20 p-3 sm:grid-cols-3">
                 <Input

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { IconCopy, IconKey, IconPlus, IconRefresh, IconShieldOff } from '@tabler/icons-react';
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
+import { PlatformAccessGate, usePlatformAccess } from '@/components/patterns/platform-access/PlatformAccessGate';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -32,9 +33,12 @@ export default function OauthClientPage() {
     scopesText: 'openid,profile',
   });
 
+  const platformAccess = usePlatformAccess();
+
   const query = useQuery({
     queryKey: ['integration', 'oauth-clients', pageNum, pageSize, keyword],
     queryFn: () => getOAuthClientOverview({ pageNum, pageSize, keyword: keyword.trim() || undefined }),
+    enabled: platformAccess.isVerified,
   });
 
   const clients = query.data?.page?.items ?? query.data?.items ?? query.data?.records ?? [];
@@ -137,41 +141,53 @@ export default function OauthClientPage() {
       <PageHeader
         title="OAuth2 开放应用管理"
         actions={
-          <>
-            <Button size="sm" variant="outline" onClick={() => void query.refetch()}>
-              <IconRefresh className="size-3.5" />
-              刷新
-            </Button>
-            <Button size="sm" onClick={() => { setForm({ clientName: '', redirectUri: '', scopesText: 'openid,profile' }); setCreateOpen(true); }}>
-              <IconPlus className="size-3.5" />
-              注册应用
-            </Button>
-          </>
+          platformAccess.isVerified ? (
+            <>
+              <Button size="sm" variant="outline" onClick={() => void query.refetch()}>
+                <IconRefresh className="size-3.5" />
+                刷新
+              </Button>
+              <Button size="sm" onClick={() => { setForm({ clientName: '', redirectUri: '', scopesText: 'openid,profile' }); setCreateOpen(true); }}>
+                <IconPlus className="size-3.5" />
+                注册应用
+              </Button>
+            </>
+          ) : undefined
         }
         filterBar={
-          <Input
-            value={keyword}
-            onChange={(e) => { setKeyword(e.target.value); setPageNum(1); }}
-            placeholder="搜索应用名称或 Client Key…"
-            className="w-64"
-          />
+          platformAccess.isVerified ? (
+            <Input
+              value={keyword}
+              onChange={(e) => { setKeyword(e.target.value); setPageNum(1); }}
+              placeholder="搜索应用名称或 Client Key…"
+              className="w-64"
+            />
+          ) : undefined
         }
       />
 
-      <div className="flex min-h-0 flex-1 flex-col p-4">
-        <DataTablePro
-          className="min-h-0 flex-1"
-          columns={columns}
-          data={clients}
-          rowKey={(row) => row.clientId}
-          loading={query.isLoading}
-          pageNum={pageNum}
-          pageSize={pageSize}
-          total={total}
-          onPageChange={setPageNum}
-          onPageSizeChange={(size) => { setPageSize(size); setPageNum(1); }}
-        />
-      </div>
+      <PlatformAccessGate
+        title="OAuth2 开放应用管理"
+        state={platformAccess.state}
+        loading={platformAccess.isLoading}
+        error={platformAccess.error}
+        onVerified={() => void queryClient.invalidateQueries({ queryKey: ['integration', 'oauth-clients'] })}
+      >
+        <div className="flex min-h-0 flex-1 flex-col p-4">
+          <DataTablePro
+            className="min-h-0 flex-1"
+            columns={columns}
+            data={clients}
+            rowKey={(row) => row.clientId}
+            loading={query.isLoading}
+            pageNum={pageNum}
+            pageSize={pageSize}
+            total={total}
+            onPageChange={setPageNum}
+            onPageSizeChange={(size) => { setPageSize(size); setPageNum(1); }}
+          />
+        </div>
+      </PlatformAccessGate>
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent>

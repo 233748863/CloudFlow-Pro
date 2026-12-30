@@ -43,6 +43,32 @@ interface SyncEvent {
   data?: unknown;
 }
 
+interface SyncUploadResponse {
+  code?: number;
+  synced?: number;
+  conflicts?: number;
+  failed?: number;
+  data?: {
+    synced?: number;
+    conflicts?: number;
+    failed?: number;
+  };
+}
+
+interface SyncDownloadResponse {
+  code?: number;
+  tasks?: unknown;
+  messages?: unknown;
+  announcements?: unknown;
+  syncTime?: string;
+  data?: {
+    tasks?: unknown;
+    messages?: unknown;
+    announcements?: unknown;
+    syncTime?: string;
+  };
+}
+
 const MAX_RETRY_COUNT = 3;
 const SYNC_INTERVAL = 30 * 1000; // 30秒自动同步
 
@@ -157,7 +183,7 @@ class SyncManager {
     const deviceId = getDeviceId();
 
     try {
-      const response = await request.post('/oa/sync/upload', {
+      const response = await request.post<SyncUploadResponse>('/oa/sync/upload', {
         deviceId,
         timestamp: new Date().toISOString(),
         data: actions.map(action => ({
@@ -167,7 +193,7 @@ class SyncManager {
           payload: action.payload,
           localTimestamp: action.createdAt,
         })),
-      }) as any;
+      });
 
       if (response && response.code === 200) {
         const syncData = response.data || response;
@@ -253,9 +279,9 @@ class SyncManager {
       const lastSyncTime = syncMeta?.lastSyncTime || '1970-01-01T00:00:00Z';
       const deviceId = getDeviceId();
 
-      const response = await request.get('/oa/sync/download', {
+      const response = await request.get<SyncDownloadResponse>('/oa/sync/download', {
         params: { lastSyncTime, deviceId },
-      }) as any;
+      });
 
       if (response && response.code === 200) {
         const data = response.data || response;

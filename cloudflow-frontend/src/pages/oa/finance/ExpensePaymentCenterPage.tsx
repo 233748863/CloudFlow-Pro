@@ -8,6 +8,7 @@ import {
   IconEye,
   IconPlane,
   IconPlus,
+  IconPrinter,
   IconReceipt,
   IconRefresh,
   IconSearch,
@@ -19,6 +20,7 @@ import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
 import { DetailDrawer } from '@/components/patterns/detail-drawer/DetailDrawer';
 import { BusinessEntityPicker } from '@/components/patterns/entity-picker/BusinessEntityPicker';
+import { PrintPreviewModal } from '@/components/patterns/print-preview/PrintPreviewModal';
 import { Badge, type BadgeTone } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -282,6 +284,7 @@ export default function ExpensePaymentCenterPage({ defaultTab = 'trips' }: { def
   const queryClient = useQueryClient();
   const [tab, setTab] = useRouteTab(defaultTab, ['trips', 'expenses', 'payments', 'standards']);
   const [drawerEntity, setDrawerEntity] = React.useState<DrawerEntity>(null);
+  const [printClaimId, setPrintClaimId] = React.useState<number | null>(null);
 
   // Trip tab state
   const [tripKeyword, setTripKeyword] = React.useState('');
@@ -1622,14 +1625,27 @@ export default function ExpensePaymentCenterPage({ defaultTab = 'trips' }: { def
         }
         headerExtra={
           drawerEntity ? (
-            <Badge
-              tone={toBadgeTone(
-                getStatusMeta(drawerEntity.data.status, EXPENSE_STATUS_FALLBACK).tone,
-              )}
-              dot
-            >
-              {getStatusMeta(drawerEntity.data.status, EXPENSE_STATUS_FALLBACK).label}
-            </Badge>
+            <div className="flex items-center gap-2">
+              {drawerEntity.kind === 'expense' ? (
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="outline"
+                  onClick={() => setPrintClaimId(drawerEntity.data.claimId)}
+                >
+                  <IconPrinter className="size-3.5" stroke={1.75} />
+                  套打预览
+                </Button>
+              ) : null}
+              <Badge
+                tone={toBadgeTone(
+                  getStatusMeta(drawerEntity.data.status, EXPENSE_STATUS_FALLBACK).tone,
+                )}
+                dot
+              >
+                {getStatusMeta(drawerEntity.data.status, EXPENSE_STATUS_FALLBACK).label}
+              </Badge>
+            </div>
           ) : null
         }
       >
@@ -1778,15 +1794,15 @@ export default function ExpensePaymentCenterPage({ defaultTab = 'trips' }: { def
                 </div>
               </div>
               <div>
-                <div className="text-muted-foreground">关联合同 ID</div>
+                <div className="text-muted-foreground">关联合同</div>
                 <div className="mt-0.5 text-foreground tabular-nums">
-                  {drawerEntity.data.contractId ? `#${drawerEntity.data.contractId}` : '-'}
+                  {drawerEntity.data.contractId ? `合同 #${drawerEntity.data.contractId}` : '-'}
                 </div>
               </div>
               <div>
-                <div className="text-muted-foreground">关联预算计划 ID</div>
+                <div className="text-muted-foreground">关联预算计划</div>
                 <div className="mt-0.5 text-foreground tabular-nums">
-                  {drawerEntity.data.budgetPlanId ? `#${drawerEntity.data.budgetPlanId}` : '-'}
+                  {drawerEntity.data.budgetPlanId ? `预算 #${drawerEntity.data.budgetPlanId}` : '-'}
                 </div>
               </div>
               {drawerEntity.data.remark ? (
@@ -2454,6 +2470,16 @@ export default function ExpensePaymentCenterPage({ defaultTab = 'trips' }: { def
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <PrintPreviewModal
+        open={printClaimId !== null}
+        onOpenChange={(open) => {
+          if (!open) setPrintClaimId(null);
+        }}
+        bizType="EXPENSE_CLAIM"
+        bizId={printClaimId ?? undefined}
+        title="报销单套打预览"
+      />
     </div>
   );
 }

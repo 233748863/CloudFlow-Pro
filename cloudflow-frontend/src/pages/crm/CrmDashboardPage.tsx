@@ -15,6 +15,7 @@ import {
 import { getCrmDashboardOverview, getCrmLostAnalysis } from '@/services/crm/dashboard';
 import { COMMON_STATUS_LABELS, CRM_STAGE_LABELS, labelOf } from '@/lib/enum-labels';
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
+import { StandardChart } from '@/components/patterns/chart/StandardChart';
 import { KpiBoard, type KpiStatItem } from '@/components/ui/kpi-board';
 import { MetricsDashboard } from '@/components/ui/metrics-dashboard';
 import { AgentCrew, type CrewHandoff, type CrewNode, type CrewProjectOption } from '@/components/ui/agent-crew';
@@ -337,8 +338,8 @@ export function CrmDashboardPage() {
         </div>
       ) : (
         <>
-          <div className="rounded-[18px] bg-[#F0F0F0] p-1.5 dark:bg-[#161618]">
-            <div className="rounded-[14px] border border-[#E5E5E5] bg-card px-5 py-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:border-[#2A2A2E]">
+          <div className="rounded-[18px] bg-muted/60 p-1.5">
+            <div className="rounded-[14px] border border-border bg-card px-5 py-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
               <AgentCrew
                 root={crmCrewRoot}
                 handoffs={crmHandoffs}
@@ -393,36 +394,52 @@ export function CrmDashboardPage() {
               </Button>
             </div>
           </CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent className="space-y-4">
             {overviewQuery.isLoading ? (
               <Skeleton className="h-52 w-full" />
             ) : (
-              (data?.funnel ?? []).map((stage) => {
-                const amount = Number(stage.totalAmount || 0);
-                const pct = Math.min(100, Math.round((amount / maxStageAmount) * 100));
-                return (
-                  <div key={stage.stage} className="space-y-1">
-                    <div className="flex items-center justify-between text-xs">
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium text-foreground">
-                          {stage.stageLabel || labelOf(stage.stage, CRM_STAGE_LABELS)}
-                        </span>
-                        <Badge tone="neutral">{stage.count} 个</Badge>
+              <>
+                {(data?.funnel ?? []).length > 0 ? (
+                  <StandardChart
+                    chartType="FUNNEL"
+                    height={220}
+                    rows={(data?.funnel ?? []).map((stage) => ({
+                      stage: stage.stageLabel || labelOf(stage.stage, CRM_STAGE_LABELS),
+                      amount: Number(stage.totalAmount || 0),
+                    }))}
+                    dimensionKey="stage"
+                    metricKeys={['amount']}
+                  />
+                ) : null}
+                <div className="space-y-2.5">
+                  {(data?.funnel ?? []).map((stage) => {
+                    const amount = Number(stage.totalAmount || 0);
+                    const pct = Math.min(100, Math.round((amount / maxStageAmount) * 100));
+                    return (
+                      <div key={stage.stage} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium text-foreground">
+                              {stage.stageLabel || labelOf(stage.stage, CRM_STAGE_LABELS)}
+                            </span>
+                            <Badge tone="neutral">{stage.count} 个</Badge>
+                          </div>
+                          <div className="flex items-center gap-3 tabular-nums">
+                            <span className="font-medium text-foreground">{fmtMoney(amount)}</span>
+                            <span className="text-muted-foreground">加权 {fmtMoney(stage.weightedAmount)}</span>
+                          </div>
+                        </div>
+                        <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                          <div
+                            className="cf-viz-seg-grow h-full rounded-full bg-foreground"
+                            style={{ width: `${Math.max(stage.count > 0 ? 4 : 0, pct)}%` }}
+                          />
+                        </div>
                       </div>
-                      <div className="flex items-center gap-3 tabular-nums">
-                        <span className="font-medium text-foreground">{fmtMoney(amount)}</span>
-                        <span className="text-muted-foreground">加权 {fmtMoney(stage.weightedAmount)}</span>
-                      </div>
-                    </div>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-[#EFEFEF] dark:bg-[#27272A]">
-                      <div
-                        className="cf-viz-seg-grow h-full rounded-full bg-[#171717] dark:bg-[#FAFAFA]"
-                        style={{ width: `${Math.max(stage.count > 0 ? 4 : 0, pct)}%` }}
-                      />
-                    </div>
-                  </div>
-                );
-              })
+                    );
+                  })}
+                </div>
+              </>
             )}
           </CardContent>
         </Card>
@@ -433,6 +450,18 @@ export function CrmDashboardPage() {
             <CardDescription>未收回款按逾期区间分布及近期输单主要原因</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
+            {(data?.agingBuckets ?? []).length > 0 ? (
+              <StandardChart
+                chartType="BAR"
+                height={180}
+                rows={(data?.agingBuckets ?? []).map((bucket) => ({
+                  bucket: bucket.label,
+                  amount: Number(bucket.amount || 0),
+                }))}
+                dimensionKey="bucket"
+                metricKeys={['amount']}
+              />
+            ) : null}
             <div className="grid grid-cols-2 gap-2.5">
               {(data?.agingBuckets ?? []).map((bucket) => (
                 <div key={bucket.code} className="rounded-[8px] border border-border bg-muted/20 p-2.5">
@@ -453,16 +482,16 @@ export function CrmDashboardPage() {
                     共 {lostQuery.data.totalCount} 单 · {fmtMoney(lostQuery.data.totalAmount)}
                   </span>
                 </div>
-                <div className="space-y-1.5">
-                  {lostQuery.data.byReason.slice(0, 4).map((item, idx) => (
-                    <div key={`${item.reasonName}-${idx}`} className="flex items-center justify-between text-xs">
-                      <span className="truncate text-foreground">{item.reasonName}</span>
-                      <span className="shrink-0 tabular-nums text-muted-foreground">
-                        {item.count} 单 · {fmtMoney(item.amount)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
+                <StandardChart
+                  chartType="PIE"
+                  height={190}
+                  rows={lostQuery.data.byReason.slice(0, 6).map((item) => ({
+                    reason: item.reasonName || '其他原因',
+                    count: Number(item.count || 0),
+                  }))}
+                  dimensionKey="reason"
+                  metricKeys={['count']}
+                />
               </div>
             )}
           </CardContent>

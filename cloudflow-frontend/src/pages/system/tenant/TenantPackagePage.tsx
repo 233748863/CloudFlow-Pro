@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { IconEdit, IconPlus, IconRefresh } from '@tabler/icons-react';
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
+import { PlatformAccessGate, usePlatformAccess } from '@/components/patterns/platform-access/PlatformAccessGate';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -30,9 +31,12 @@ export default function TenantPackagePage() {
     menuIdsText: '',
   });
 
+  const platformAccess = usePlatformAccess();
+
   const query = useQuery({
     queryKey: ['tenant', 'packages', pageNum, pageSize, keyword],
     queryFn: () => getTenantPackagePage({ pageNum, pageSize, keyword: keyword.trim() || undefined }),
+    enabled: platformAccess.isVerified,
   });
 
   const rows = query.data?.items ?? query.data?.records ?? [];
@@ -102,48 +106,60 @@ export default function TenantPackagePage() {
       <PageHeader
         title="租户套餐模板"
         actions={
-          <>
-            <Button size="sm" variant="outline" onClick={() => void query.refetch()}>
-              <IconRefresh className="size-3.5" />
-              刷新
-            </Button>
-            <Button
-              size="sm"
-              onClick={() => {
-                setEditing(null);
-                setForm({ packageCode: '', packageName: '', description: '', status: '0', menuIdsText: '' });
-                setDialogOpen(true);
-              }}
-            >
-              <IconPlus className="size-3.5" />
-              新建套餐
-            </Button>
-          </>
+          platformAccess.isVerified ? (
+            <>
+              <Button size="sm" variant="outline" onClick={() => void query.refetch()}>
+                <IconRefresh className="size-3.5" />
+                刷新
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => {
+                  setEditing(null);
+                  setForm({ packageCode: '', packageName: '', description: '', status: '0', menuIdsText: '' });
+                  setDialogOpen(true);
+                }}
+              >
+                <IconPlus className="size-3.5" />
+                新建套餐
+              </Button>
+            </>
+          ) : undefined
         }
         filterBar={
-          <Input
-            value={keyword}
-            onChange={(e) => { setKeyword(e.target.value); setPageNum(1); }}
-            placeholder="搜索套餐名称或编码…"
-            className="w-64"
-          />
+          platformAccess.isVerified ? (
+            <Input
+              value={keyword}
+              onChange={(e) => { setKeyword(e.target.value); setPageNum(1); }}
+              placeholder="搜索套餐名称或编码…"
+              className="w-64"
+            />
+          ) : undefined
         }
       />
 
-      <div className="flex min-h-0 flex-1 flex-col p-4">
-        <DataTablePro
-          className="min-h-0 flex-1"
-          columns={columns}
-          data={rows}
-          rowKey={(row) => row.packageId}
-          loading={query.isLoading}
-          pageNum={pageNum}
-          pageSize={pageSize}
-          total={query.data?.total ?? 0}
-          onPageChange={setPageNum}
-          onPageSizeChange={(size) => { setPageSize(size); setPageNum(1); }}
-        />
-      </div>
+      <PlatformAccessGate
+        title="租户套餐模板"
+        state={platformAccess.state}
+        loading={platformAccess.isLoading}
+        error={platformAccess.error}
+        onVerified={() => void queryClient.invalidateQueries({ queryKey: ['tenant', 'packages'] })}
+      >
+        <div className="flex min-h-0 flex-1 flex-col p-4">
+          <DataTablePro
+            className="min-h-0 flex-1"
+            columns={columns}
+            data={rows}
+            rowKey={(row) => row.packageId}
+            loading={query.isLoading}
+            pageNum={pageNum}
+            pageSize={pageSize}
+            total={query.data?.total ?? 0}
+            onPageChange={setPageNum}
+            onPageSizeChange={(size) => { setPageSize(size); setPageNum(1); }}
+          />
+        </div>
+      </PlatformAccessGate>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent>

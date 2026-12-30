@@ -97,11 +97,24 @@ export function CrmProductPricePage({
   });
 
   const [selectedBook, setSelectedBook] = React.useState<CrmPriceBookVO | null>(null);
-  const [entryForm, setEntryForm] = React.useState({ productId: '', listPrice: '', minDiscountRate: '0.80' });
+  const [entryForm, setEntryForm] = React.useState({ productId: '', listPrice: '', minDiscountRate: '80' });
+
+  const formatDiscountPercent = (value?: number | null): string => {
+    if (value == null || !Number.isFinite(Number(value))) return '不限';
+    const num = Number(value);
+    const formatted = Number.isInteger(num) ? String(num) : num.toFixed(2).replace(/\.?0+$/, '');
+    return `${formatted}%`;
+  };
 
   const productsQuery = useQuery({
     queryKey: ['crm', 'products', keyword, productPage],
     queryFn: () => listCrmProducts({ productName: keyword || undefined, pageNum: productPage, pageSize: 20 }),
+  });
+
+  const pickerProductsQuery = useQuery({
+    queryKey: ['crm', 'products', 'picker-all'],
+    queryFn: () => listCrmProducts({ pageNum: 1, pageSize: 100 }),
+    enabled: Boolean(selectedBook),
   });
 
   const booksQuery = useQuery({
@@ -138,8 +151,11 @@ export function CrmProductPricePage({
       saveCrmPriceBookEntry(bookId, payload),
     onSuccess: () => {
       toast({ message: '价目表明细已更新', state: 'success' });
-      setEntryForm({ productId: '', listPrice: '', minDiscountRate: '0.80' });
+      setEntryForm({ productId: '', listPrice: '', minDiscountRate: '80' });
       void queryClient.invalidateQueries({ queryKey: ['crm', 'price-book-entries', selectedBook?.priceBookId] });
+    },
+    onError: (err) => {
+      toast({ message: err instanceof Error ? err.message : '价目表明细保存失败', state: 'error' });
     },
   });
 
@@ -196,7 +212,7 @@ export function CrmProductPricePage({
       title: '最低折扣红线',
       width: 110,
       align: 'right',
-      render: (r) => (r.minDiscountRate != null ? `${Math.round(Number(r.minDiscountRate) * 100)}%` : '不限'),
+      render: (r) => <span className="tabular-nums">{formatDiscountPercent(r.minDiscountRate)}</span>,
     },
     {
       key: 'op',
@@ -489,50 +505,114 @@ export function CrmProductPricePage({
       </Dialog>
 
       {/* 价目表明细抽屉 */}
-      <Sheet open={Boolean(selectedBook)} onOpenChange={(open) => !open && setSelectedBook(null)}>
-        <SheetContent className="sm:max-w-2xl overflow-y-auto">
+      <Sheet
+        open={Boolean(selectedBook)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setSelectedBook(null);
+            setEntryForm({ productId: '', listPrice: '', minDiscountRate: '80' });
+          }
+        }}
+      >
+        <SheetContent side="right" size="md">
           <SheetHeader>
             <SheetTitle>{selectedBook?.bookName} · 产品定价明细</SheetTitle>
-            <SheetDescription>配置此价目表下各产品的执行单价与最低折扣红线（0.00~1.00）。</SheetDescription>
+            <SheetDescription>配置此价目表下各产品的执行单价与最低折扣红线（0~100%）。</SheetDescription>
           </SheetHeader>
 
-          <div className="mt-4 space-y-4">
-            <div className="grid grid-cols-1 gap-2 rounded-[8px] border border-border bg-muted/20 p-3 sm:grid-cols-4">
-              <Select value={entryForm.productId} onValueChange={(v) => { if (v) setEntryForm((p) => ({ ...p, productId: v })); }}>
-                <SelectTrigger className="sm:col-span-2">
-                  <SelectValue placeholder="选择产品" />
-                </SelectTrigger>
-                <SelectContent>
-                  {(productsQuery.data?.items ?? []).map((prod) => (
-                    <SelectItem key={prod.productId} value={String(prod.productId)}>
-                      {prod.productName} ({prod.productCode})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Input
-                type="number"
-                placeholder="价目单价"
-                value={entryForm.listPrice}
-                onChange={(e) => setEntryForm((p) => ({ ...p, listPrice: e.target.value }))}
-              />
-              <Button
-                disabled={!entryForm.productId || !entryForm.listPrice || !selectedBook}
-                onClick={() =>
-                  selectedBook &&
-                  saveEntryMutation.mutate({
-                    bookId: selectedBook.priceBookId,
-                    payload: {
-                      productId: Number(entryForm.productId),
-                      listPrice: Number(entryForm.listPrice),
-                      minDiscountRate: entryForm.minDiscountRate ? Number(entryForm.minDiscountRate) : undefined,
-                      currency: selectedBook.currency || 'CNY',
-                    },
-                  })
-                }
-              >
-                添加/覆盖
-              </Button>
+          <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+            <div className="space-y-3 rounded-[10px] border border-border bg-muted/20 p-3.5">
+              <div className="space-y-1">
+                <label className="block text-xs font-medium text-muted-foreground">选择产品</label>
+                <Select
+                  value={entryForm.productId}
+                  onValueChange={(v) => {
+                    if (!v) return;
+                    const existing = (entriesQuery.data ?? []).find((e) => String(e.productId) === v);
+                    const picked = (pickerProductsQuery.data?.items ?? productsQuery.data?.items ?? []).find(
+                      (prod) => String(prod.productId) === v,
+                    );
+                    setEntryForm({
+                      productId: v,
+                      listPrice:
+                        existing?.listPrice != null
+                          ? String(existing.listPrice)
+                          : picked?.standardPrice != null
+                            ? String(picked.standardPrice)
+                            : '',
+                      minDiscountRate:
+                        existing?.minDiscountRate != null ? String(existing.minDiscountRate) : '80',
+                    });
+                  }}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="请选择需要配置定价的产品" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(pickerProductsQuery.data?.items ?? productsQuery.data?.items ?? []).map((prod) => (
+                      <SelectItem key={prod.productId} value={String(prod.productId)}>
+                        {prod.productName} ({prod.productCode})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12 sm:items-end">
+                <div className="space-y-1 sm:col-span-5">
+                  <label className="block text-xs font-medium text-muted-foreground">价目单价（元）</label>
+                  <Input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    placeholder="如 1000.00"
+                    value={entryForm.listPrice}
+                    onChange={(e) => setEntryForm((p) => ({ ...p, listPrice: e.target.value }))}
+                  />
+                </div>
+                <div className="space-y-1 sm:col-span-4">
+                  <label className="block text-xs font-medium text-muted-foreground">最低折扣红线（%）</label>
+                  <Input
+                    type="number"
+                    min={0}
+                    max={100}
+                    step="1"
+                    placeholder="0~100，如 80"
+                    value={entryForm.minDiscountRate}
+                    onChange={(e) => setEntryForm((p) => ({ ...p, minDiscountRate: e.target.value }))}
+                  />
+                </div>
+                <div className="sm:col-span-3">
+                  <Button
+                    className="w-full"
+                    disabled={!entryForm.productId || entryForm.listPrice === '' || !selectedBook || saveEntryMutation.isPending}
+                    onClick={() => {
+                      if (!selectedBook) return;
+                      const price = Number(entryForm.listPrice);
+                      const discount = entryForm.minDiscountRate === '' ? 70 : Number(entryForm.minDiscountRate);
+                      if (!Number.isFinite(price) || price < 0) {
+                        toast({ message: '价目单价必须为不小于 0 的数字', state: 'error' });
+                        return;
+                      }
+                      if (!Number.isFinite(discount) || discount < 0 || discount > 100) {
+                        toast({ message: '最低折扣红线须在 0~100% 之间', state: 'error' });
+                        return;
+                      }
+                      saveEntryMutation.mutate({
+                        bookId: selectedBook.priceBookId,
+                        payload: {
+                          productId: Number(entryForm.productId),
+                          listPrice: price,
+                          minDiscountRate: discount,
+                          currency: selectedBook.currency || 'CNY',
+                        },
+                      });
+                    }}
+                  >
+                    添加/覆盖
+                  </Button>
+                </div>
+              </div>
             </div>
 
             <CrmTable

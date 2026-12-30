@@ -21,6 +21,13 @@ import {
 import { getErrorMessage } from '@/utils/errorMessage';
 
 const MONTH_NAMES = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'];
+const WEEKDAY_HEADERS = ['日', '一', '二', '三', '四', '五', '六'];
+const DAY_TYPE_LABELS: Record<string, string> = {
+  HOLIDAY: '法定节假日',
+  MAKEUP_WORKDAY: '调休补班',
+  WEEKEND: '双休日',
+  WORKDAY: '工作日',
+};
 
 export default function HolidayCalendarPage() {
   const queryClient = useQueryClient();
@@ -73,11 +80,34 @@ export default function HolidayCalendarPage() {
   });
 
   const saveDateMutation = useMutation({
-    mutationFn: () =>
-      batchSaveHolidayDates({
-        calendarId: selectedCal!.id,
-        items: [{ holidayDate: editDate!.holidayDate, dayType: dateDayType, holidayName: dateName.trim() || undefined }],
-      }),
+    mutationFn: () => {
+      if (!selectedCal || !editDate) throw new Error('未选择日期');
+      const backendDateType =
+        dateDayType === 'HOLIDAY'
+          ? 'HOLIDAY'
+          : dateDayType === 'WEEKEND'
+            ? 'REST'
+            : 'WORKDAY';
+      const existing = yearViewQuery.data?.overrides ?? [];
+      const mergedMap = new Map<string, { holidayDate: string; dateType: string; holidayName?: string }>();
+      for (const item of existing) {
+        mergedMap.set(item.holidayDate, {
+          holidayDate: item.holidayDate,
+          dateType: item.dateType,
+          holidayName: item.holidayName,
+        });
+      }
+      mergedMap.set(editDate.holidayDate, {
+        holidayDate: editDate.holidayDate,
+        dateType: backendDateType,
+        holidayName: dateName.trim() || undefined,
+      });
+      return batchSaveHolidayDates({
+        calendarId: selectedCal.id,
+        yearNo: year,
+        dates: Array.from(mergedMap.values()),
+      });
+    },
     onSuccess: async () => {
       toast.success('日期类型已更新');
       setEditDate(null);
@@ -149,22 +179,38 @@ export default function HolidayCalendarPage() {
           </div>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto">
+          <div className="flex flex-wrap items-center gap-3 px-1 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-[2px] border border-border bg-card" />工作日</span>
+            <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-[2px] bg-slate-200" />双休日</span>
+            <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-[2px] bg-red-200" />法定节假日</span>
+            <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-[2px] bg-amber-200" />调休补班</span>
+            <span className="ml-auto text-[11px]">点击任意日期可调整节假日或调休标注</span>
+          </div>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
             {MONTH_NAMES.map((label, idx) => {
               const monthDays = daysByMonth[idx + 1] ?? [];
+              const firstDow = new Date(year, idx, 1).getDay();
               return (
                 <Card key={label}>
                   <CardHeader className="py-2">
                     <CardTitle className="text-xs">{year} 年 {label}</CardTitle>
                   </CardHeader>
                   <CardContent className="p-2.5">
+                    <div className="mb-1 grid grid-cols-7 gap-1 text-center text-[10px] font-medium text-muted-foreground">
+                      {WEEKDAY_HEADERS.map((w) => (
+                        <div key={w}>{w}</div>
+                      ))}
+                    </div>
                     <div className="grid grid-cols-7 gap-1">
+                      {Array.from({ length: firstDow }).map((_, blankIdx) => (
+                        <div key={`blank-${idx}-${blankIdx}`} className="h-7" />
+                      ))}
                       {monthDays.map((day) => (
                         <button
                           key={day.holidayDate}
                           type="button"
-                          title={`${day.holidayDate} ${day.holidayName || day.dayType}`}
+                          title={`${day.holidayDate} · ${day.holidayName || DAY_TYPE_LABELS[day.dayType] || day.dayType}`}
                           onClick={() => {
                             setEditDate(day);
                             setDateDayType(day.dayType);

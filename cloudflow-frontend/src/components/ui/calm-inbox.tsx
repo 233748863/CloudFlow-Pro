@@ -8,6 +8,7 @@ import {
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { splitRichTextParagraphs, stripHtmlToText } from '@/utils/htmlText';
 
 /* 1:1 移植 affectui Inbox（冷静双栏消息/待办阅读器）：
  * 左侧固定行高消息列表（支持键盘 ↑/↓ 与 J/K 极速切换），右侧居中冷静阅读区（一键已读 / 直达业务 / 跳转下一条）。
@@ -127,7 +128,7 @@ export function CalmInbox({
                         </span>
                       </div>
                       <div className="mt-0.5 flex items-center justify-between gap-2 text-[11.5px] text-[var(--aui-muted)]">
-                        <span className="truncate">{item.content || '点击右侧查看完整内容'}</span>
+                        <span className="truncate">{stripHtmlToText(item.content) || '点击右侧查看完整内容'}</span>
                         <span className="shrink-0 rounded-[5px] bg-[var(--aui-surface)] px-1.5 py-0.5 text-[10.5px] shadow-[var(--aui-shadow-card)]">
                           {item.categoryLabel}
                         </span>
@@ -167,8 +168,18 @@ export function CalmInbox({
                   {activeItem.title}
                 </h3>
 
-                <div className="rounded-[12px] bg-[var(--aui-subtle)]/70 p-4 text-[13.5px] leading-relaxed whitespace-pre-wrap text-[var(--aui-ink)]">
-                  {activeItem.content || '该条消息无额外正文内容。'}
+                <div className="space-y-2 rounded-[12px] bg-[var(--aui-subtle)]/70 p-4 text-[13.5px] leading-relaxed text-[var(--aui-ink)]">
+                  {(() => {
+                    const paragraphs = splitRichTextParagraphs(activeItem.content);
+                    if (paragraphs.length === 0) {
+                      return <p className="text-[var(--aui-muted)]">该条消息无额外正文内容。</p>;
+                    }
+                    return paragraphs.map((line, index) => (
+                      <p key={index} className="break-words">
+                        {line}
+                      </p>
+                    ));
+                  })()}
                 </div>
               </div>
 

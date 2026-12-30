@@ -273,7 +273,7 @@ export function CrmTable<T>({
         </div>
       ) : null}
 
-      <div className="cf-dt-card flex min-h-0 flex-1 flex-col">
+      <div className="cf-dt-card flex min-h-0 flex-1 flex-col overflow-hidden">
         {tableBody}
       </div>
 

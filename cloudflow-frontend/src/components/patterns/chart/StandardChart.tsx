@@ -37,7 +37,7 @@ export function StandardChart({
   dimensionKey,
   metricKeys,
   option: customOption,
-  height = 240,
+  height = 280,
   className,
 }: StandardChartProps) {
   const containerRef = React.useRef<HTMLDivElement>(null);
@@ -67,21 +67,32 @@ export function StandardChart({
       return {
         color: palette,
         tooltip: { trigger: 'item' },
-        legend: { bottom: 0, textStyle: { color: textMuted, fontSize: 11 } },
+        legend: {
+          type: 'scroll',
+          bottom: 4,
+          left: 12,
+          right: 12,
+          itemWidth: 12,
+          itemHeight: 8,
+          textStyle: { color: textMuted, fontSize: 11 },
+        },
         series: [
           chartType === 'PIE'
             ? {
                 type: 'pie',
-                radius: ['42%', '68%'],
-                center: ['50%', '44%'],
+                radius: ['40%', '62%'],
+                center: ['50%', '43%'],
+                avoidLabelOverlap: true,
+                labelLayout: { hideOverlap: true },
                 label: { color: textPrimary, fontSize: 11 },
+                labelLine: { length: 10, length2: 8 },
                 data: pieData,
               }
             : {
                 type: 'funnel',
                 left: '12%',
                 top: 16,
-                bottom: 36,
+                bottom: 40,
                 width: '76%',
                 label: { color: textPrimary, fontSize: 11 },
                 data: pieData,

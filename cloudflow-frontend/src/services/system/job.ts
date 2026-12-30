@@ -8,7 +8,10 @@ export interface SysJobVO {
   serviceName: string;
   handlerName: string;
   jobParams?: string;
-  cronExpression: string;
+  triggerType?: string;
+  intervalMs?: number;
+  cronExpression?: string | null;
+  criticalFlag?: number;
   misfirePolicy?: string;
   concurrent?: string;
   status: string;
@@ -72,8 +75,8 @@ export function triggerJob(jobId: number, params?: string): Promise<{ logId?: nu
   return request.post<{ logId?: number; message?: string }>(`/auth/system/jobs/${jobId}/trigger`, params ? { params } : {});
 }
 
-export function toggleJob(jobId: number, status: string, version?: number): Promise<void> {
-  return request.put<void>(`/auth/system/jobs/${jobId}/toggle`, { status, version });
+export function toggleJob(jobId: number, status: string, confirmCritical?: boolean): Promise<void> {
+  return request.put<void>(`/auth/system/jobs/${jobId}/toggle`, { status, confirmCritical });
 }
 
 export function validateCron(cronExpression: string): Promise<CronValidateVO> {

@@ -13,6 +13,7 @@ import {
 } from '@tabler/icons-react';
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
+import { StandardChart } from '@/components/patterns/chart/StandardChart';
 import { KpiBoard, type KpiStatItem } from '@/components/ui/kpi-board';
 import { KpiBoardPro, type KpiBoardProRangeData } from '@/components/ui/kpi-board-pro';
 import { TrendChartCard } from '@/components/ui/trend-chart-card';
@@ -247,6 +248,7 @@ export default function HrOverviewPage() {
     <div className="flex h-full min-h-0 flex-col bg-background">
       <PageHeader
         title="HR 管理概览"
+        subtitle="实时聚合人员编制、月度流动趋势、待办审批与合同转正到期预警"
         badge={<Badge tone="info">实时聚合</Badge>}
         actions={
           <>
@@ -294,6 +296,50 @@ export default function HrOverviewPage() {
               footerText="口径：在职与试用期正式员工"
             />
           </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+          <Card className="p-4 xl:col-span-7">
+            <div className="mb-2 flex items-center justify-between">
+              <h2 className="text-[14px] font-semibold text-foreground">入离职对比柱状图</h2>
+              <Badge tone="neutral">ECharts 交互视图</Badge>
+            </div>
+            {(data?.monthlyHeadcountFlow ?? []).length > 0 ? (
+              <StandardChart
+                chartType="BAR"
+                height={300}
+                rows={(data?.monthlyHeadcountFlow ?? []).map((item) => ({
+                  month: item.month,
+                  入职: item.hired ?? 0,
+                  离职: item.resigned ?? 0,
+                }))}
+                dimensionKey="month"
+                metricKeys={['入职', '离职']}
+              />
+            ) : (
+              <div className="py-12 text-center text-xs text-muted-foreground">暂无月度入离职统计数据</div>
+            )}
+          </Card>
+          <Card className="p-4 xl:col-span-5">
+            <div className="mb-2 flex items-center justify-between">
+              <h2 className="text-[14px] font-semibold text-foreground">部门编制占比分布</h2>
+              <Badge tone="neutral">在职结构</Badge>
+            </div>
+            {(data?.departmentBreakdown ?? []).length > 0 ? (
+              <StandardChart
+                chartType="PIE"
+                height={300}
+                rows={(data?.departmentBreakdown ?? []).map((d) => ({
+                  dept: d.deptName || `部门 #${d.deptId}`,
+                  count: d.count ?? 0,
+                }))}
+                dimensionKey="dept"
+                metricKeys={['count']}
+              />
+            ) : (
+              <div className="py-12 text-center text-xs text-muted-foreground">暂无部门人数分布数据</div>
+            )}
+          </Card>
         </div>
 
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">

@@ -29,7 +29,7 @@ export interface ApiErrorResponse {
   /** 字段级别的错误列表 */
   errors?: FieldError[];
   /** 附加数据 */
-  data?: Record<string, any>;
+  data?: Record<string, unknown>;
   /** 错误发生时间 */
   timestamp?: string;
   /** 请求路径 */
@@ -45,7 +45,7 @@ export interface FieldError {
   /** 错误消息 */
   message: string;
   /** 被拒绝的值 */
-  rejectedValue?: any;
+  rejectedValue?: unknown;
 }
 
 /**

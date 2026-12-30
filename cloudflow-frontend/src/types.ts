@@ -277,7 +277,7 @@ export interface Task {
   
   // 动态数据容器
   formId?: string; // 关联表单定义
-  formData?: Record<string, any>; 
+  formData?: Record<string, unknown>;
   
   // 兼容性字段（可选，向后兼容）
   amount?: number;
@@ -480,7 +480,7 @@ export interface SysScheduleEvent {
 export interface PageQuery {
   pageNum: number;
   pageSize: number;
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 export interface PageResult<T> {
@@ -492,7 +492,7 @@ export interface PageResult<T> {
   pageSize?: number;
 }
 
-export interface R<T = any> {
+export interface R<T = unknown> {
   code: number;
   msg: string;
   data: T;

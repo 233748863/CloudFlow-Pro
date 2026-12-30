@@ -19,7 +19,7 @@ export const STORES = {
 export interface PendingAction {
   id: string;
   type: 'task_complete' | 'task_approve' | 'task_reject' | 'notice_read' | 'schedule_create' | 'hr_leave_request' | 'reimbursement_request' | 'vehicle_booking' | 'meeting_booking';
-  payload: Record<string, any>;
+  payload: Record<string, unknown>;
   createdAt: string;
   retryCount: number;
   status: 'pending' | 'syncing' | 'failed';
@@ -28,7 +28,7 @@ export interface PendingAction {
 // 缓存数据类型
 export interface CachedData {
   key: string;
-  data: any;
+  data: unknown;
   cachedAt: string;
   expiresAt: string;
 }
@@ -153,7 +153,7 @@ export async function removePendingAction(id: string): Promise<void> {
 /**
  * 缓存数据
  */
-export async function cacheData(key: string, data: any, ttlMinutes: number = 30): Promise<void> {
+export async function cacheData(key: string, data: unknown, ttlMinutes: number = 30): Promise<void> {
   const db = await openDB();
   const now = new Date();
   const expiresAt = new Date(now.getTime() + ttlMinutes * 60 * 1000);
@@ -177,7 +177,7 @@ export async function cacheData(key: string, data: any, ttlMinutes: number = 30)
 /**
  * 获取缓存数据
  */
-export async function getCachedData<T = any>(key: string): Promise<T | null> {
+export async function getCachedData<T = unknown>(key: string): Promise<T | null> {
   const db = await openDB();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORES.CACHED_DATA, 'readonly');

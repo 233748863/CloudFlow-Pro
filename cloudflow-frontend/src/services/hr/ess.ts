@@ -3,6 +3,7 @@ import type {
   HrBankCardVO,
   HrCertificateRequestVO,
   HrEmployeeContractVO,
+  HrEmployeeProfileSensitiveVO,
   HrEssOverviewVO,
   HrFamilyMemberVO,
   HrGrievanceVO,
@@ -11,8 +12,63 @@ import type {
   PageResult,
 } from './types';
 
+export interface HrEssShiftInfoVO {
+  shiftId?: number;
+  shiftName?: string;
+  attendanceDate?: string;
+  startTime?: string;
+  endTime?: string;
+}
+
+export interface HrEssCheckinRecordVO {
+  checkinId: number;
+  employeeId?: number;
+  logType?: string;
+  checkTime?: string;
+  shiftId?: number;
+  attendanceDate?: string;
+  checkMethod?: string;
+  locationName?: string;
+  photoFileId?: number;
+  remark?: string;
+}
+
+export interface HrEssTodayAttendanceVO {
+  today?: string;
+  serverTime?: string;
+  shift?: HrEssShiftInfoVO | null;
+  inShift?: HrEssShiftInfoVO | null;
+  outShift?: HrEssShiftInfoVO | null;
+  checkins?: HrEssCheckinRecordVO[];
+}
+
+export interface HrEssAttendancePhotoVO {
+  fileId: number;
+  fileName: string;
+}
+
+export interface HrEssCheckinPayload {
+  logType: 'IN' | 'OUT';
+  shiftId?: number;
+  checkMethod?: string;
+  locationName?: string;
+  photoFileId?: number;
+  remark?: string;
+}
+
 export const hrEssApi = {
   getOverview: () => http.get<HrEssOverviewVO>('/hr/ess/overview'),
+  getMyProfileSensitive: () => http.get<HrEmployeeProfileSensitiveVO>('/hr/ess/profile-sensitive'),
+  getTodayAttendance: () => http.get<HrEssTodayAttendanceVO>('/hr/ess/attendance/today'),
+  uploadAttendancePhoto: (file: File) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return http.post<HrEssAttendancePhotoVO>('/hr/ess/attendance/photos', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  },
+  submitSelfCheckin: (data: HrEssCheckinPayload) =>
+    http.post<number>('/hr/ess/attendance/checkins', data),
 
   listSalarySlips: (params?: PageQuery) =>
     http.get<PageResult<HrSalarySlipVO>>('/hr/ess/salary-slips', { params }),

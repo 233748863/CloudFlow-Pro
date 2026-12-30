@@ -17,7 +17,8 @@ export interface ScheduledJobCard {
   id: string;
   title: string;
   service: string;
-  cron: string;
+  cron?: string | null;
+  scheduleLabel?: string;
   enabled: boolean;
   lastStatus?: string;
   lastTime?: string;
@@ -40,8 +41,12 @@ export interface ScheduledRunsProps {
 const SESSIONS = ['00:00', '06:00', '12:00', '18:00'];
 const DAYS = ['今日窗口', '明日窗口', '周期循环'];
 
-function inferSlot(cron: string, fallbackIdx: number): number {
-  const parts = cron.trim().split(/\s+/);
+function inferSlot(cron: string | null | undefined, fallbackIdx: number): number {
+  const safeCron = typeof cron === 'string' ? cron.trim() : '';
+  if (!safeCron) {
+    return fallbackIdx % 4;
+  }
+  const parts = safeCron.split(/\s+/);
   const hrRaw = parts[2] || '';
   const m = hrRaw.match(/^(\d{1,2})/);
   if (m) {
@@ -206,7 +211,7 @@ export function ScheduledRuns({
                                 </span>
                               </span>
                               <span className="shrink-0 font-mono text-[10px] text-[var(--aui-muted)]">
-                                {job.service.replace(/^cloudflow-/, '')}
+                                {(job.service || 'system').replace(/^cloudflow-/, '')}
                               </span>
                             </button>
                           );
@@ -233,7 +238,7 @@ export function ScheduledRuns({
             <div className="min-w-0 space-y-0.5">
               <div className="flex items-center gap-2">
                 <span className="font-semibold text-[var(--aui-ink)]">{openJob.title}</span>
-                <span className="font-mono text-[11px] text-[var(--aui-muted)]">{openJob.cron}</span>
+                <span className="font-mono text-[11px] text-[var(--aui-muted)]">{openJob.cron || openJob.scheduleLabel || '固定间隔'}</span>
               </div>
               <div className="flex items-center gap-2 text-[11.5px] text-[var(--aui-muted)]">
                 <IconClock className="size-3" stroke={1.7} />

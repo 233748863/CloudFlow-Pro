@@ -33,6 +33,7 @@ import { convertApiMenusToMenuTree, flattenMenuItems, buildMenuRouteKey, type Me
 import { getTenantSwitchOptions } from '@/services/auth/session';
 import { getWorkplaceOverview } from '@/services/oa/workplace';
 import { getInboxSummary } from '@/services/system/message';
+import { stripHtmlToText } from '@/utils/htmlText';
 import { Sidebar, SidebarInset, SidebarProvider, useSidebar } from '@/components/ui/sidebar';
 import {
   Breadcrumb,
@@ -897,7 +898,7 @@ function AppShellInner() {
                       </div>
                       {msg.content ? (
                         <p className="mt-1 line-clamp-2 text-[11px] text-muted-foreground">
-                          {msg.content}
+                          {stripHtmlToText(msg.content)}
                         </p>
                       ) : null}
                       <div className="mt-1 text-[11px] text-slate-400 tabular-nums">

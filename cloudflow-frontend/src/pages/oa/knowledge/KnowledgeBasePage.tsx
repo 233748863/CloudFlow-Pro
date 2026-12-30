@@ -21,6 +21,10 @@ import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
 import { DetailDrawer } from '@/components/patterns/detail-drawer/DetailDrawer';
 import { UnifiedOrgPicker } from '@/components/patterns/org-picker/UnifiedOrgPicker';
+import {
+  UnifiedFileUploader,
+  type UploadedFileItem,
+} from '@/components/patterns/file-uploader/UnifiedFileUploader';
 import { Badge, type BadgeTone } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -1318,12 +1322,32 @@ export default function KnowledgeBasePage() {
               />
             </div>
 
-            <div className="col-span-2 space-y-1">
-              <label className="text-xs font-medium text-muted-foreground">附件链接（选填）</label>
-              <Input
-                value={docForm.attachmentUrl}
-                onChange={(e) => setDocForm((prev) => ({ ...prev, attachmentUrl: e.target.value }))}
-                placeholder="https://..."
+            <div className="col-span-2 space-y-1.5">
+              <label className="text-xs font-medium text-muted-foreground">文档附件（选填）</label>
+              <UnifiedFileUploader
+                multiple={false}
+                maxCount={1}
+                bizType="PUBLIC"
+                value={
+                  docForm.attachmentUrl
+                    ? [
+                        {
+                          fileId:
+                            Number(/\/file\/(\d+)\/content/.exec(docForm.attachmentUrl)?.[1]) || 0,
+                          fileName:
+                            docForm.attachmentUrl.split('/').pop()?.split('?')[0] || '已上传文档附件',
+                          url: docForm.attachmentUrl,
+                        } satisfies UploadedFileItem,
+                      ]
+                    : []
+                }
+                onChange={(files) => {
+                  const first = files[0];
+                  const nextUrl = first
+                    ? first.url || `/api/auth/system/file/${first.fileId}/content`
+                    : '';
+                  setDocForm((prev) => ({ ...prev, attachmentUrl: nextUrl }));
+                }}
               />
             </div>
           </div>

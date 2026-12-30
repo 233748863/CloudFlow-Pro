@@ -14,6 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import { toast } from '@/components/ui/toast';
 import {
   deleteCacheKey,
+  getApiErrorDetail,
   getApiErrorPage,
   getCacheKeyDetail,
   getCacheKeysPage,
@@ -25,6 +26,11 @@ import {
   type SysApiErrorLogVO,
 } from '@/services/system/security';
 import { getErrorMessage } from '@/utils/errorMessage';
+import { OBSERVABILITY_ERROR_STATUS_LABELS, labelOf } from '@/lib/enum-labels';
+
+function isErrorDone(status?: string | null): boolean {
+  return status === 'DONE' || status === 'RESOLVED' || status === 'IGNORED';
+}
 
 export default function ObservabilityPage({ defaultTab = 'errors' }: { defaultTab?: string } = {}) {
   const queryClient = useQueryClient();
@@ -71,8 +77,17 @@ export default function ObservabilityPage({ defaultTab = 'errors' }: { defaultTa
     enabled: Boolean(selectedCacheKey),
   });
 
+  const errorDetailQuery = useQuery({
+    queryKey: ['obs', 'error-detail', selectedError?.errorId],
+    queryFn: () => getApiErrorDetail(selectedError!.errorId),
+    enabled: Boolean(selectedError?.errorId),
+  });
+
+  const activeErrorDetail = errorDetailQuery.data ?? selectedError;
+
   const processErrorMutation = useMutation({
-    mutationFn: (errorId: number) => processApiError(errorId, 'RESOLVED', '管理员已确认处理'),
+    mutationFn: (err: SysApiErrorLogVO) =>
+      processApiError(err.errorId, err.processStatus || 'TODO', 'DONE', '管理员已确认处理'),
     onSuccess: async () => {
       toast.success('异常已标记为已处理');
       setSelectedError(null);
@@ -109,8 +124,8 @@ export default function ObservabilityPage({ defaultTab = 'errors' }: { defaultTa
       title: '状态',
       width: 95,
       render: (row) => (
-        <Badge tone={row.processStatus === 'RESOLVED' ? 'success' : 'danger'}>
-          {row.processStatus}
+        <Badge tone={isErrorDone(row.processStatus) ? 'success' : row.processStatus === 'PROCESSING' ? 'warning' : 'danger'}>
+          {labelOf(row.processStatus, OBSERVABILITY_ERROR_STATUS_LABELS)}
         </Badge>
       ),
     },
@@ -170,14 +185,14 @@ export default function ObservabilityPage({ defaultTab = 'errors' }: { defaultTa
               {
                 id: 'unresolved',
                 label: '待处理异常',
-                value: (errorsQuery.data?.items ?? []).filter((e) => e.processStatus !== 'RESOLVED').length,
+                value: (errorsQuery.data?.items ?? []).filter((e) => !isErrorDone(e.processStatus)).length,
                 unit: '条',
                 tone: 'amber',
               },
               {
                 id: 'resolved',
                 label: '已处置异常',
-                value: (errorsQuery.data?.items ?? []).filter((e) => e.processStatus === 'RESOLVED').length,
+                value: (errorsQuery.data?.items ?? []).filter((e) => isErrorDone(e.processStatus)).length,
                 unit: '条',
                 tone: 'teal',
               },
@@ -317,12 +332,12 @@ export default function ObservabilityPage({ defaultTab = 'errors' }: { defaultTa
       <DetailDrawer
         open={Boolean(selectedError)}
         onOpenChange={(open) => { if (!open) setSelectedError(null); }}
-        title={selectedError?.exceptionClass || '异常堆栈详情'}
-        description={`${selectedError?.requestMethod || ''} ${selectedError?.requestUrl || ''}`}
+        title={activeErrorDetail?.exceptionClass || '异常堆栈详情'}
+        description={`${activeErrorDetail?.requestMethod || ''} ${activeErrorDetail?.requestUrl || ''}`}
         size="lg"
         footer={
-          selectedError && selectedError.processStatus !== 'RESOLVED' ? (
-            <Button size="sm" disabled={processErrorMutation.isPending} onClick={() => processErrorMutation.mutate(selectedError.errorId)}>
+          activeErrorDetail && !isErrorDone(activeErrorDetail.processStatus) ? (
+            <Button size="sm" disabled={processErrorMutation.isPending} onClick={() => processErrorMutation.mutate(activeErrorDetail)}>
               <IconCheck className="size-3.5" />
               标记已处理
             </Button>
@@ -330,12 +345,33 @@ export default function ObservabilityPage({ defaultTab = 'errors' }: { defaultTa
         }
       >
         <div className="space-y-3 text-xs">
-          <div className="rounded-[6px] border border-red-200 bg-red-50/70 p-3 text-red-700">
-            {selectedError?.exceptionMessage || '无异常消息'}
+          <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
+            <Badge tone="info">{activeErrorDetail?.serviceName || '-'}</Badge>
+            <Badge tone={isErrorDone(activeErrorDetail?.processStatus) ? 'success' : 'danger'}>
+              {labelOf(activeErrorDetail?.processStatus, OBSERVABILITY_ERROR_STATUS_LABELS)}
+            </Badge>
+            {activeErrorDetail?.traceId ? <span className="font-mono">Trace: {activeErrorDetail.traceId}</span> : null}
+            {activeErrorDetail?.occurTime ? <span>时间：{activeErrorDetail.occurTime}</span> : null}
           </div>
-          <pre className="max-h-96 overflow-auto rounded-[6px] border border-border bg-slate-950 p-3 font-mono text-[11px] leading-relaxed text-slate-100">
-            {selectedError?.exceptionStack || '无堆栈信息'}
-          </pre>
+          <div className="rounded-[6px] border border-red-200 bg-red-50/70 p-3 text-red-700">
+            {activeErrorDetail?.exceptionMessage || '无异常消息'}
+          </div>
+          {activeErrorDetail?.requestParams ? (
+            <div className="space-y-1">
+              <div className="font-medium text-muted-foreground">请求参数</div>
+              <pre className="max-h-36 overflow-auto rounded-[6px] border border-border bg-muted/40 p-2.5 font-mono text-[11px] whitespace-pre-wrap break-all">
+                {activeErrorDetail.requestParams}
+              </pre>
+            </div>
+          ) : null}
+          <div className="space-y-1">
+            <div className="font-medium text-muted-foreground">异常堆栈</div>
+            <pre className="max-h-96 overflow-auto rounded-[6px] border border-border bg-slate-950 p-3 font-mono text-[11px] leading-relaxed text-slate-100">
+              {errorDetailQuery.isLoading
+                ? '正在加载完整异常堆栈…'
+                : activeErrorDetail?.exceptionStack || '该记录未采集到堆栈信息（可能为业务校验拦截或演示记录）'}
+            </pre>
+          </div>
         </div>
       </DetailDrawer>
 

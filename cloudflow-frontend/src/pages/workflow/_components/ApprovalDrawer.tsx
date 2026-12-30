@@ -185,7 +185,7 @@ export function ApprovalDrawer({
   const [editableDraft, setEditableDraft] = React.useState<Record<string, unknown>>({});
   const [rejectOpen, setRejectOpen] = React.useState(false);
   const [rejectNodeKey, setRejectNodeKey] = React.useState('');
-  const [rejectStrategy, setRejectStrategy] = React.useState('TO_START');
+  const [rejectStrategy, setRejectStrategy] = React.useState('TO_INITIATOR');
   const [transferOpen, setTransferOpen] = React.useState(false);
   const [transferUserId, setTransferUserId] = React.useState('');
   const [consultOpen, setConsultOpen] = React.useState(false);
@@ -212,7 +212,7 @@ export function ApprovalDrawer({
     }
     setComment('');
     setRejectNodeKey('');
-    setRejectStrategy(view?.currentTask?.rejectStrategies?.[0] ?? 'TO_START');
+    setRejectStrategy(view?.currentTask?.rejectStrategies?.[0] ?? 'TO_INITIATOR');
   }, [view?.instance.instanceId, view?.currentTask?.taskId]);
 
   const finishAction = (msg: string, tone: 'success' | 'warning' = 'success', closeAfter = true) => {
@@ -252,7 +252,7 @@ export function ApprovalDrawer({
     mutationFn: () => {
       const targetUserId = Number(transferUserId.trim());
       if (!Number.isFinite(targetUserId) || targetUserId <= 0) {
-        throw new Error('请输入有效的目标审批人用户 ID');
+        throw new Error('请选择目标审批人');
       }
       return transferApprovalTask(view!.currentTask!.taskId, {
         targetUserId,
@@ -271,7 +271,7 @@ export function ApprovalDrawer({
     mutationFn: () => {
       const targetUserId = Number(consultUserId.trim());
       if (!Number.isFinite(targetUserId) || targetUserId <= 0) {
-        throw new Error('请输入有效的征询人用户 ID');
+        throw new Error('请选择需要征询的同事');
       }
       return consultApprovalTask(view!.currentTask!.taskId, {
         targetUserId,
@@ -292,7 +292,7 @@ export function ApprovalDrawer({
         .split(/[,，\s]+/)
         .map((v) => Number(v.trim()))
         .filter((n) => Number.isFinite(n) && n > 0);
-      if (ids.length === 0) throw new Error('请输入至少一个加签审批人 ID');
+      if (ids.length === 0) throw new Error('请选择至少一位加签人员');
       return addSignApprovalTask(view!.currentTask!.taskId, {
         signUserIds: ids,
         mode: addSignMode,
@@ -314,7 +314,7 @@ export function ApprovalDrawer({
         .split(/[,，\s]+/)
         .map((v) => Number(v.trim()))
         .filter((n) => Number.isFinite(n) && n > 0);
-      if (ids.length === 0) throw new Error('请输入要减签的审批人 ID');
+      if (ids.length === 0) throw new Error('请选择需要减签的人员');
       return removeSignApprovalTask(view!.currentTask!.taskId, {
         signUserIds: ids,
         comment: comment.trim() || '动态减签',

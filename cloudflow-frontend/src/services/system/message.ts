@@ -38,9 +38,13 @@ export interface SysMessageChannelVO {
   channelName: string;
   provider?: string;
   signature?: string;
+  apiKey?: string;
+  apiSecret?: string;
   endpoint?: string;
+  callbackUrl?: string;
   smtpHost?: string;
   smtpPort?: number;
+  smtpSslFlag?: number;
   smtpUsername?: string;
   fromAddress?: string;
   fromName?: string;
@@ -149,8 +153,15 @@ export function deleteMessageChannels(channelIds: number[]): Promise<void> {
   return request.delete<void>(`/auth/system/messages/channels/${channelIds.join(',')}`);
 }
 
-export function testMessageChannel(channelId: number, receiver?: string): Promise<{ success: boolean; message?: string }> {
-  return request.post<{ success: boolean; message?: string }>(`/auth/system/messages/channels/${channelId}/test`, { receiver });
+export function testMessageChannel(
+  channelId: number,
+  target?: string,
+  content?: string,
+): Promise<{ success: boolean; message?: string }> {
+  return request.post<{ success: boolean; message?: string }>(`/auth/system/messages/channels/${channelId}/test`, {
+    target,
+    content,
+  });
 }
 
 export function getMessageTemplatePage(params: PageQueryParams & { keyword?: string; channelType?: string; status?: string }): Promise<PageResult<SysMessageTemplateVO>> {

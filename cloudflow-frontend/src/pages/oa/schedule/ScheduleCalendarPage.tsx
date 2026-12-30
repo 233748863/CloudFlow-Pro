@@ -21,6 +21,7 @@ import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
 import { DetailDrawer } from '@/components/patterns/detail-drawer/DetailDrawer';
 import { UnifiedOrgPicker, type OrgOptionItem } from '@/components/patterns/org-picker/UnifiedOrgPicker';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -508,30 +509,23 @@ export default function ScheduleCalendarPage() {
   ];
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-background">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <PageHeader
         title="个人日程"
-        badge={<Badge tone="info">本周 {filteredEvents.length} 项</Badge>}
+        subtitle="周历排期、今日焦点与日程台账一体化协同"
+        extraLeft={
+          <SegmentedControl<ViewMode>
+            size="sm"
+            value={viewMode}
+            onChange={handleViewChange}
+            options={[
+              { value: 'week', label: '周视图', icon: <IconLayoutGrid className="size-3.5" stroke={1.75} /> },
+              { value: 'list', label: '列表视图', icon: <IconList className="size-3.5" stroke={1.75} />, count: filteredEvents.length },
+            ]}
+          />
+        }
         actions={
           <>
-            <div className="inline-flex items-center rounded-[6px] border border-border bg-muted/40 p-0.5">
-              <Button
-                variant={viewMode === 'week' ? 'default' : 'ghost'}
-                size="xs"
-                onClick={() => handleViewChange('week')}
-              >
-                <IconLayoutGrid className="size-3.5" stroke={1.75} />
-                周视图
-              </Button>
-              <Button
-                variant={viewMode === 'list' ? 'default' : 'ghost'}
-                size="xs"
-                onClick={() => handleViewChange('list')}
-              >
-                <IconList className="size-3.5" stroke={1.75} />
-                列表视图
-              </Button>
-            </div>
             <Button variant="outline" size="sm" onClick={handleRefresh}>
               <IconRefresh className="size-3.5" stroke={1.75} />
               刷新
@@ -609,150 +603,145 @@ export default function ScheduleCalendarPage() {
       />
 
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
-        {/* ==================== 今日日程焦点卡 ==================== */}
-        <Card className="shrink-0 border-primary/25 bg-card">
-          <CardHeader className="py-2">
-            <div className="flex items-center gap-2">
-              <IconSparkles className="size-4 text-primary" stroke={1.75} />
-              <CardTitle>
-                今日日程焦点 · {todayStr} {WEEKDAY_LABELS[todayDate.getDay()]}
-              </CardTitle>
-              <Badge tone="info">{todayEvents.length} 项</Badge>
+        {/* ==================== 今日日程焦点（ui-vault 双层托盘） ==================== */}
+        <div className="shrink-0 rounded-[18px] bg-[#F0F0F0] p-1 dark:bg-[#161618]">
+          <div className="rounded-[14px] border border-[#E5E5E5] bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:border-[#2A2A2E]">
+            <div className="flex items-center justify-between border-b border-border/70 px-4 py-2.5">
+              <div className="flex items-center gap-2">
+                <IconSparkles className="size-4 text-foreground/70" stroke={1.75} />
+                <span className="text-[13px] font-semibold text-foreground">
+                  今日日程焦点 · {todayStr} {WEEKDAY_LABELS[todayDate.getDay()]}
+                </span>
+                <Badge tone="neutral">{todayEvents.length} 项</Badge>
+              </div>
+              <Button variant="ghost" size="xs" onClick={() => openCreateDialog(todayStr)}>
+                <IconPlus className="size-3.5" stroke={1.75} />
+                快速记今日事项
+              </Button>
             </div>
-            <Button variant="ghost" size="xs" onClick={() => openCreateDialog(todayStr)}>
-              <IconPlus className="size-3.5" stroke={1.75} />
-              快速记今日事项
-            </Button>
-          </CardHeader>
-          <CardContent className="py-2.5">
-            {todayQuery.isLoading ? (
-              <div className="text-xs text-muted-foreground">正在加载今日日程...</div>
-            ) : todayEvents.length === 0 ? (
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span>今日暂无排期日程，保持专注或点击右侧新建事项。</span>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-4">
-                {todayEvents.map((ev) => {
-                  const tm = typeMeta(ev.type);
-                  const st = getStatusMeta(ev.status || 'SCHEDULED', SCHEDULE_STATUS_META);
-                  return (
-                    <button
-                      key={ev.eventId}
-                      type="button"
-                      onClick={() => setSelectedEvent(ev)}
-                      className={cn(
-                        'flex cursor-pointer flex-col gap-1 rounded-[6px] border border-border border-l-3 bg-muted/30 p-2.5 text-left transition-colors hover:bg-muted/60',
-                        tm.borderClass,
-                      )}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold tabular-nums text-foreground">
-                          <IconClock className="size-3 text-muted-foreground" stroke={1.75} />
-                          {ev.isAllDay
-                            ? '全天'
-                            : `${extractTimePart(ev.startTime)} - ${extractTimePart(ev.endTime)}`}
-                        </span>
-                        <div className="flex items-center gap-1">
-                          <Badge tone={tm.tone}>{tm.label}</Badge>
-                          <Badge tone={toUiTone(st.tone)}>{st.label}</Badge>
+            <div className="p-3">
+              {todayQuery.isLoading ? (
+                <div className="text-xs text-muted-foreground">正在加载今日日程...</div>
+              ) : todayEvents.length === 0 ? (
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span>今日暂无排期日程，保持专注或点击右侧新建事项。</span>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-4">
+                  {todayEvents.map((ev) => {
+                    const tm = typeMeta(ev.type);
+                    const st = getStatusMeta(ev.status || 'SCHEDULED', SCHEDULE_STATUS_META);
+                    return (
+                      <button
+                        key={ev.eventId}
+                        type="button"
+                        onClick={() => setSelectedEvent(ev)}
+                        className="flex cursor-pointer flex-col gap-1.5 rounded-[10px] border border-[#E5E5E5] bg-[#FAFAFA] p-2.5 text-left transition-colors hover:bg-muted/60 dark:border-[#2A2A2E] dark:bg-[#1E1E22]"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold tabular-nums text-foreground">
+                            <IconClock className="size-3 text-muted-foreground" stroke={1.75} />
+                            {ev.isAllDay
+                              ? '全天'
+                              : `${extractTimePart(ev.startTime)} - ${extractTimePart(ev.endTime)}`}
+                          </span>
+                          <div className="flex items-center gap-1">
+                            <Badge tone={tm.tone}>{tm.label}</Badge>
+                            <Badge tone={toUiTone(st.tone)}>{st.label}</Badge>
+                          </div>
                         </div>
-                      </div>
-                      <div className="truncate text-xs font-medium text-foreground">{ev.title}</div>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </CardContent>
-        </Card>
+                        <div className="truncate text-xs font-medium text-foreground">{ev.title}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
 
         {/* ==================== 周视图 / 列表视图 ==================== */}
         {viewMode === 'week' ? (
-          <div className="grid min-h-[420px] flex-1 grid-cols-1 gap-2.5 md:grid-cols-7">
-            {weekDays.map((day) => {
-              const items = eventsByDay.get(day.dateStr) ?? [];
-              return (
-                <div
-                  key={day.dateStr}
-                  className={cn(
-                    'flex min-h-0 flex-col rounded-[8px] border border-border bg-card',
-                    day.isToday && 'border-primary/60 bg-primary/[0.03]',
-                  )}
-                >
-                  <div className="flex items-center justify-between border-b border-border/70 px-2.5 py-2">
-                    <div className="flex items-center gap-1.5">
-                      <span
-                        className={cn(
-                          'text-xs font-semibold',
-                          day.isToday ? 'text-primary' : 'text-foreground',
-                        )}
+          <div className="rounded-[18px] bg-[#F0F0F0] p-1 dark:bg-[#161618]">
+            <div className="grid min-h-[420px] grid-cols-1 gap-1.5 md:grid-cols-7">
+              {weekDays.map((day) => {
+                const items = eventsByDay.get(day.dateStr) ?? [];
+                return (
+                  <div
+                    key={day.dateStr}
+                    className={cn(
+                      'flex min-h-0 flex-col rounded-[14px] border border-[#E5E5E5] bg-card shadow-[0_1px_2px_rgba(0,0,0,0.03)] dark:border-[#2A2A2E]',
+                      day.isToday && 'ring-1 ring-foreground/20',
+                    )}
+                  >
+                    <div className="flex items-center justify-between border-b border-border/70 px-2.5 py-2">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-semibold text-foreground">
+                          {day.label}
+                        </span>
+                        <span className="text-xs tabular-nums text-muted-foreground">
+                          {day.monthNum}/{day.dayNum}
+                        </span>
+                        {day.isToday ? <Badge tone="info">今</Badge> : null}
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        onClick={() => openCreateDialog(day.dateStr)}
+                        aria-label={`在 ${day.dateStr} 新建日程`}
                       >
-                        {day.label}
-                      </span>
-                      <span className="text-xs tabular-nums text-muted-foreground">
-                        {day.monthNum}/{day.dayNum}
-                      </span>
-                      {day.isToday ? <Badge tone="info">今</Badge> : null}
+                        <IconPlus className="size-3.5" stroke={1.75} />
+                      </Button>
                     </div>
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      onClick={() => openCreateDialog(day.dateStr)}
-                      aria-label={`在 ${day.dateStr} 新建日程`}
-                    >
-                      <IconPlus className="size-3.5" stroke={1.75} />
-                    </Button>
-                  </div>
 
-                  <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-2">
-                    {eventsQuery.isLoading ? (
-                      <div className="py-4 text-center text-[11px] text-muted-foreground">
-                        加载中...
-                      </div>
-                    ) : items.length === 0 ? (
-                      <div className="py-6 text-center text-[11px] text-muted-foreground">
-                        无日程
-                      </div>
-                    ) : (
-                      items.map((ev) => {
-                        const tm = typeMeta(ev.type);
-                        const isCancelled = (ev.status || '').toUpperCase() === 'CANCELLED';
-                        return (
-                          <button
-                            key={ev.eventId}
-                            type="button"
-                            onClick={() => setSelectedEvent(ev)}
-                            className={cn(
-                              'w-full cursor-pointer rounded-[6px] border border-border border-l-3 bg-muted/25 p-2 text-left transition-colors hover:border-primary/40 hover:bg-muted/60',
-                              tm.borderClass,
-                              isCancelled && 'opacity-55',
-                            )}
-                          >
-                            <div className="flex items-center justify-between gap-1">
-                              <span className="text-[11px] font-medium tabular-nums text-muted-foreground">
-                                {ev.isAllDay
-                                  ? '全天'
-                                  : `${extractTimePart(ev.startTime)}-${extractTimePart(ev.endTime)}`}
-                              </span>
-                              <Badge tone={tm.tone}>{tm.label}</Badge>
-                            </div>
-                            <div
+                    <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-2">
+                      {eventsQuery.isLoading ? (
+                        <div className="py-4 text-center text-[11px] text-muted-foreground">
+                          加载中...
+                        </div>
+                      ) : items.length === 0 ? (
+                        <div className="py-6 text-center text-[11px] text-muted-foreground">
+                          无日程
+                        </div>
+                      ) : (
+                        items.map((ev) => {
+                          const tm = typeMeta(ev.type);
+                          const isCancelled = (ev.status || '').toUpperCase() === 'CANCELLED';
+                          return (
+                            <button
+                              key={ev.eventId}
+                              type="button"
+                              onClick={() => setSelectedEvent(ev)}
                               className={cn(
-                                'mt-1 line-clamp-2 text-xs font-medium text-foreground',
-                                isCancelled && 'line-through',
+                                'w-full cursor-pointer rounded-[10px] border border-[#E5E5E5] bg-[#FAFAFA] p-2 text-left transition-colors hover:bg-muted/60 dark:border-[#2A2A2E] dark:bg-[#1E1E22]',
+                                isCancelled && 'opacity-55',
                               )}
                             >
-                              {ev.title}
-                            </div>
-                          </button>
-                        );
-                      })
-                    )}
+                              <div className="flex items-center justify-between gap-1">
+                                <span className="text-[11px] font-medium tabular-nums text-muted-foreground">
+                                  {ev.isAllDay
+                                    ? '全天'
+                                    : `${extractTimePart(ev.startTime)}-${extractTimePart(ev.endTime)}`}
+                                </span>
+                                <Badge tone={tm.tone}>{tm.label}</Badge>
+                              </div>
+                              <div
+                                className={cn(
+                                  'mt-1 line-clamp-2 text-xs font-medium text-foreground',
+                                  isCancelled && 'line-through',
+                                )}
+                              >
+                                {ev.title}
+                              </div>
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
                   </div>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
         ) : (
           <DataTablePro

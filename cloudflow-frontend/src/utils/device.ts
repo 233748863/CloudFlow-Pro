@@ -1,3 +1,10 @@
+interface WindowWithOpera extends Window {
+  opera?: string;
+}
+
+const getNavigatorUserAgent = (): string =>
+  navigator.userAgent || navigator.vendor || (window as WindowWithOpera).opera || '';
+
 /**
  * 检测当前设备是否为移动设备
  * 综合考虑 User-Agent、屏幕尺寸和触摸支持
@@ -5,7 +12,7 @@
 export const isMobileDevice = (): boolean => {
   if (typeof window === 'undefined') return false;
   
-  const userAgent = navigator.userAgent || navigator.vendor || (window as any).opera;
+  const userAgent = getNavigatorUserAgent();
   
   // 1. 检查 User-Agent 中的移动设备标识
   const isMobileUA = /android|webos|iphone|ipod|blackberry|iemobile|opera mini/i.test(userAgent.toLowerCase());
@@ -33,7 +40,7 @@ export const isMobileDevice = (): boolean => {
 export const isTabletDevice = (): boolean => {
   if (typeof window === 'undefined') return false;
   
-  const userAgent = navigator.userAgent || navigator.vendor || (window as any).opera;
+  const userAgent = getNavigatorUserAgent();
   
   // 检查 iPad
   const isIPad = /ipad/i.test(userAgent.toLowerCase()) || 

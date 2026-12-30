@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge, type BadgeTone } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 import {
   Dialog,
   DialogContent,
@@ -28,7 +29,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Select,
   SelectContent,
@@ -607,14 +607,19 @@ export default function TimesheetCenterPage({ defaultTab = 'timesheet' }: { defa
   ];
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-background">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <PageHeader
         title="周工时矩阵与活动费率中心"
-        badge={
-          <Badge
-            tone="info"
-            count={activeTab === 'timesheet' ? (timesheetsQuery.data?.total ?? 0) : (catalogListQuery.data?.total ?? 0)}
-            max={9999}
+        subtitle="按周填报项目工时矩阵并统一维护活动计费标准"
+        extraLeft={
+          <SegmentedControl<'timesheet' | 'catalog'>
+            size="sm"
+            value={activeTab === 'catalog' ? 'catalog' : 'timesheet'}
+            onChange={(v) => setActiveTab(v)}
+            options={[
+              { value: 'timesheet', label: '周工时矩阵与提交', icon: <IconCalendarTime className="size-3.5" stroke={1.75} />, count: timesheetsQuery.data?.total ?? 0 },
+              { value: 'catalog', label: '活动费率目录', icon: <IconCoin className="size-3.5" stroke={1.75} />, count: catalogListQuery.data?.total ?? 0 },
+            ]}
           />
         }
         actions={
@@ -644,58 +649,63 @@ export default function TimesheetCenterPage({ defaultTab = 'timesheet' }: { defa
             )}
           </>
         }
+        filterBar={
+          activeTab === 'timesheet' ? (
+            <>
+              <div className="w-40">
+                <Select
+                  value={statusFilter || '__ALL__'}
+                  onValueChange={(v) => {
+                    const next = String(v ?? '');
+                    setStatusFilter(next === '__ALL__' ? '' : next);
+                    setTsPageNum(1);
+                  }}
+                >
+                  <SelectTrigger>
+                    <SelectValue>
+                      {statusFilter
+                        ? getStatusMeta(statusFilter, TIMESHEET_STATUS_META).label
+                        : '全部审批状态'}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__ALL__">全部审批状态</SelectItem>
+                    <SelectItem value="DRAFT">草稿</SelectItem>
+                    <SelectItem value="SUBMITTED">审批中</SelectItem>
+                    <SelectItem value="APPROVED">已通过</SelectItem>
+                    <SelectItem value="REJECTED">已驳回</SelectItem>
+                    <SelectItem value="CANCELLED">已撤回</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="text-xs text-muted-foreground">
+                点击周工时行打开周一至周日项目工时填报矩阵
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="relative w-60">
+                <IconSearch className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={catalogKeyword}
+                  onChange={(e) => {
+                    setCatalogKeyword(e.target.value);
+                    setCatalogPageNum(1);
+                  }}
+                  placeholder="搜索活动编码 / 名称"
+                  className="pl-8"
+                />
+              </div>
+              <div className="text-xs text-muted-foreground">
+                活动费率用于项目人工成本自动核算与毛利分析
+              </div>
+            </>
+          )
+        }
       />
 
-      <Tabs
-        value={activeTab}
-        onValueChange={(v) => setActiveTab(String(v))}
-        className="flex min-h-0 flex-1 flex-col"
-      >
-        <TabsList>
-          <TabsTrigger value="timesheet">
-            <IconCalendarTime className="size-3.5" stroke={1.75} />
-            周工时矩阵与提交
-          </TabsTrigger>
-          <TabsTrigger value="catalog">
-            <IconCoin className="size-3.5" stroke={1.75} />
-            活动费率目录
-          </TabsTrigger>
-        </TabsList>
-
-        {/* Tab 1: 周工时矩阵与提交 */}
-        <TabsContent value="timesheet" className="flex min-h-0 flex-1 flex-col gap-3 p-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="w-40">
-              <Select
-                value={statusFilter || '__ALL__'}
-                onValueChange={(v) => {
-                  const next = String(v ?? '');
-                  setStatusFilter(next === '__ALL__' ? '' : next);
-                  setTsPageNum(1);
-                }}
-              >
-                <SelectTrigger>
-                  <SelectValue>
-                    {statusFilter
-                      ? getStatusMeta(statusFilter, TIMESHEET_STATUS_META).label
-                      : '全部审批状态'}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__ALL__">全部审批状态</SelectItem>
-                  <SelectItem value="DRAFT">草稿</SelectItem>
-                  <SelectItem value="SUBMITTED">审批中</SelectItem>
-                  <SelectItem value="APPROVED">已通过</SelectItem>
-                  <SelectItem value="REJECTED">已驳回</SelectItem>
-                  <SelectItem value="CANCELLED">已撤回</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="text-xs text-muted-foreground">
-              点击周工时行打开周一至周日项目工时填报矩阵
-            </div>
-          </div>
-
+      {activeTab === 'timesheet' ? (
+        <div className="flex min-h-0 flex-1 flex-col p-4">
           <DataTablePro
             className="min-h-0 flex-1"
             columns={timesheetColumns}
@@ -715,28 +725,9 @@ export default function TimesheetCenterPage({ defaultTab = 'timesheet' }: { defa
             emptyTitle="暂无周工时记录"
             emptyDescription="点击右上角新建周工时，按项目与活动类型填报本周工时"
           />
-        </TabsContent>
-
-        {/* Tab 2: 活动费率目录 */}
-        <TabsContent value="catalog" className="flex min-h-0 flex-1 flex-col gap-3 p-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="relative w-60">
-              <IconSearch className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={catalogKeyword}
-                onChange={(e) => {
-                  setCatalogKeyword(e.target.value);
-                  setCatalogPageNum(1);
-                }}
-                placeholder="搜索活动编码 / 名称"
-                className="pl-8"
-              />
-            </div>
-            <div className="text-xs text-muted-foreground">
-              活动费率用于项目人工成本自动核算与毛利分析
-            </div>
-          </div>
-
+        </div>
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col p-4">
           <DataTablePro
             className="min-h-0 flex-1"
             columns={catalogColumns}
@@ -750,8 +741,8 @@ export default function TimesheetCenterPage({ defaultTab = 'timesheet' }: { defa
             emptyTitle="暂无活动费率目录"
             emptyDescription="点击新建活动费率，配置研发、咨询、实施等标准工时单价"
           />
-        </TabsContent>
-      </Tabs>
+        </div>
+      )}
 
       {/* 周工时矩阵填报抽屉（纯 CSS Grid 矩阵，禁用原生 table） */}
       <DetailDrawer

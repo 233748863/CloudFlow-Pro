@@ -77,7 +77,7 @@ function defaultRetryCondition(error: unknown): boolean {
 
   // HTTP 5xx 错误
   if (typeof error === 'object' && error !== null) {
-    const status = (error as any)?.response?.status;
+    const status = (error as { response?: { status?: number } })?.response?.status;
     if (status && status >= 500 && status < 600) {
       return true;
     }
@@ -94,7 +94,7 @@ function sleep(ms: number): Promise<void> {
 // 2. 请求去重
 // ============================================================
 
-const pendingRequests = new Map<string, Promise<any>>();
+const pendingRequests = new Map<string, Promise<unknown>>();
 
 /**
  * 请求去重包装器
@@ -146,7 +146,7 @@ interface IncrementalUpdateOptions<T> {
  * @param options 配置选项
  * @returns 更新后的列表
  */
-export function incrementalUpdate<T extends Record<string, any>>(
+export function incrementalUpdate<T extends Record<string, unknown>>(
   currentList: T[],
   newItems: T[],
   options: IncrementalUpdateOptions<T>

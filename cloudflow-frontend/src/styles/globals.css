@@ -3,14 +3,25 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
+  html,
   body {
     font-family: var(--aui-font);
+  }
+
+  body {
     background-color: var(--background);
     color: var(--foreground);
     font-size: 13px;
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font-family: inherit;
   }
 
   * {
@@ -1116,22 +1127,21 @@
   background: var(--shell-stage-bg);
 }
 
-/* ===== 1:1 affectui 招牌双层灰白托盘表格（源自 crm.css / data-table.css） ===== */
+/* ===== 全站统一单层清爽细边框数据表格 ===== */
 .cf-dt-tray {
-  background: var(--shell-tray-bg);
-  padding: 5px;
-  border-radius: 18px;
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
 }
 .cf-dt-card {
-  overflow: hidden;
   background: var(--card);
-  border: 1px solid var(--input);
-  border-radius: 13px;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: none;
 }
 .dark .cf-dt-card {
-  border-color: rgba(255, 255, 255, 0.08);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: none;
 }
 .cf-dt-table {
   width: 100%;
@@ -1963,7 +1973,7 @@
   position: relative;
   width: 100%;
   container-type: inline-size;
-  font-family: var(--aui-font, "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif);
+  font-family: var(--aui-font);
   font-size: 13px;
   color: var(--ui-ib-text);
   -webkit-tap-highlight-color: transparent;

@@ -267,8 +267,21 @@ export function getApiErrorPage(params: PageQueryParams & { serviceName?: string
   return request.get<PageResult<SysApiErrorLogVO>>('/auth/system/observability/error/list', { params });
 }
 
-export function processApiError(errorId: number, processStatus: string, processRemark?: string): Promise<void> {
-  return request.post<void>(`/auth/system/observability/error/${errorId}/process`, { processStatus, processRemark });
+export function getApiErrorDetail(errorId: number): Promise<SysApiErrorLogVO> {
+  return request.get<SysApiErrorLogVO>(`/auth/system/observability/error/${errorId}`);
+}
+
+export function processApiError(
+  errorId: number,
+  expectedStatus: string,
+  status: 'TODO' | 'PROCESSING' | 'DONE' | 'IGNORED',
+  remark?: string,
+): Promise<void> {
+  return request.post<void>(`/auth/system/observability/error/${errorId}/process`, {
+    expectedStatus,
+    status,
+    remark,
+  });
 }
 
 export function getTraceBundle(traceId: string): Promise<TraceBundleVO> {

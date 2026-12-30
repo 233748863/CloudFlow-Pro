@@ -801,15 +801,15 @@ export default function InvoiceCenterPage() {
                   </div>
                 </div>
                 <div>
-                  <div className="text-muted-foreground">关联合同 ID</div>
+                  <div className="text-muted-foreground">关联合同</div>
                   <div className="mt-0.5 text-foreground tabular-nums">
-                    {activeInvoice.contractId ? `#${activeInvoice.contractId}` : '未绑定'}
+                    {activeInvoice.contractId ? `合同 #${activeInvoice.contractId}` : '未绑定'}
                   </div>
                 </div>
                 <div>
-                  <div className="text-muted-foreground">关联付款单 ID</div>
+                  <div className="text-muted-foreground">关联付款单</div>
                   <div className="mt-0.5 text-foreground tabular-nums">
-                    {activeInvoice.paymentId ? `#${activeInvoice.paymentId}` : '未绑定'}
+                    {activeInvoice.paymentId ? `付款 #${activeInvoice.paymentId}` : '未绑定'}
                   </div>
                 </div>
                 {activeInvoice.remark ? (
@@ -1073,7 +1073,7 @@ export default function InvoiceCenterPage() {
               onClick={() => {
                 if (!bindTarget) return;
                 if (!bindContractId.trim() && !bindPaymentId.trim()) {
-                  toast.warning('请至少填写合同 ID 或付款单 ID');
+                  toast.warning('请至少选择关联合同或付款单');
                   return;
                 }
                 bindMutation.mutate({

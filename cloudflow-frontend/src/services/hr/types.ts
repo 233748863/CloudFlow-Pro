@@ -69,6 +69,7 @@ export interface HrEmployeeVO extends EmployeeBrief {
   createTime?: string;
   updateBy?: string;
   updateTime?: string;
+  canViewPlaintext?: boolean;
 }
 
 export interface HrDashboardOverviewVO {
@@ -139,11 +140,15 @@ export interface HrBankCardVO {
   id: number;
   employeeId?: number;
   bankName: string;
+  bankBranch?: string;
   branchName?: string;
+  accountHolder?: string;
   accountName?: string;
+  accountNo?: string;
   cardNo?: string;
+  isPrimary?: boolean;
   isDefault?: number;
-  status?: number;
+  status?: number | string;
 }
 
 export interface HrFamilyMemberVO {
@@ -151,14 +156,28 @@ export interface HrFamilyMemberVO {
   employeeId?: number;
   memberName: string;
   relationship: string;
+  idCardNo?: string;
   phone?: string;
   birthDate?: string;
+  occupation?: string;
   workplace?: string;
+  isDependent?: boolean;
   isEmergencyContact?: number;
+}
+
+export interface HrEmployeeProfileSensitiveVO {
+  employeeId: number;
+  phone?: string;
+  email?: string;
+  documents?: Array<{ id: number; documentNo?: string }>;
+  bankCards?: Array<{ id: number; accountNo?: string }>;
+  emergencyContacts?: Array<{ id: number; phone?: string; address?: string }>;
+  familyMembers?: Array<{ id: number; phone?: string; idCardNo?: string }>;
 }
 
 export interface HrEmployeeProfileDrawerVO {
   employee: HrEmployeeVO;
+  canViewPlaintext?: boolean;
   familyName?: string;
   levelName?: string;
   compGradeName?: string;
@@ -568,14 +587,18 @@ export interface HrSalarySlipVO {
   employeeId?: number;
   employeeName?: string;
   periodMonth: string;
-  grossSalary?: number;
-  socialPersonal?: number;
-  housingPersonal?: number;
-  taxAmount?: number;
-  personalTax?: number;
-  netSalary?: number;
+  grossSalary?: number | string;
+  grossTotal?: number | string;
+  deductionTotal?: number | string;
+  socialPersonal?: number | string;
+  housingPersonal?: number | string;
+  taxAmount?: number | string;
+  personalTax?: number | string;
+  netSalary?: number | string;
+  netTotal?: number | string;
   status?: string;
   confirmedFlag?: number;
+  employeeConfirmed?: boolean;
   confirmedTime?: string;
 }
 
@@ -667,9 +690,13 @@ export interface HrAppraisalCycleVO {
 
 export interface HrTrainingPlanVO {
   id: number;
+  planNo?: string;
   planCode?: string;
   planName: string;
+  planType?: string;
   year?: number;
+  quarter?: number;
+  budget?: number;
   budgetAmount?: number;
   status: string;
   createTime?: string;
@@ -679,6 +706,7 @@ export interface HrTrainingCourseVO {
   id: number;
   courseCode?: string;
   courseName: string;
+  mode?: string;
   deliveryMode?: string;
   durationHours?: number;
   creditHours?: number;
@@ -687,10 +715,12 @@ export interface HrTrainingCourseVO {
 
 export interface HrTrainingSessionVO {
   id: number;
+  sessionNo?: string;
   sessionCode?: string;
-  sessionName: string;
+  sessionName?: string;
   courseId?: number;
   courseName?: string;
+  location?: string;
   startTime?: string;
   endTime?: string;
   capacity?: number;
@@ -701,50 +731,71 @@ export interface HrTrainingSessionVO {
 export interface HrTrainingRecoveryVO {
   recoveryId: number;
   recoveryNo?: string;
+  sessionNo?: string;
   employeeName?: string;
   courseName?: string;
+  assessedAmount?: number | string;
+  collectedAmount?: number | string;
   trainingCost?: number;
   serviceMonths?: number;
   recoverableAmount?: number;
+  assessmentReason?: string;
   status: string;
   version?: number;
 }
 
 export interface HrTalentReviewVO {
   id: number;
+  reviewNo?: string;
   reviewCode?: string;
   reviewName: string;
   reviewYear?: number;
+  cycleType?: string;
+  scopeType?: string;
+  deadline?: string;
   cycleId?: number;
   status: string;
   participantCount?: number;
   createTime?: string;
 }
 
+export interface HrTalentNineGridParticipantVO {
+  id?: number;
+  employeeId: number;
+  employeeName?: string;
+  employeeNo?: string;
+  deptName?: string;
+  positionName?: string;
+  performanceScore?: number;
+  performanceBand?: string;
+  potentialScore?: number;
+  potentialBand?: string;
+  gridCell?: number;
+  calibrationNotes?: string;
+}
+
+export interface HrTalentNineGridCellVO {
+  cellCode: string;
+  performanceLevel?: string;
+  potentialLevel?: string;
+  label: string;
+  employees: HrTalentNineGridParticipantVO[];
+}
+
 export interface HrTalentNineGridVO {
-  reviewId: number;
-  cells: Array<{
-    cellCode: string;
-    performanceLevel: string;
-    potentialLevel: string;
-    label: string;
-    employees: Array<{
-      employeeId: number;
-      employeeName: string;
-      deptName?: string;
-      positionName?: string;
-      performanceScore?: number;
-      potentialScore?: number;
-    }>;
-  }>;
+  reviewId?: number;
+  cells: HrTalentNineGridCellVO[] | Record<string, HrTalentNineGridParticipantVO[]>;
 }
 
 export interface HrTalentSuccessionPlanVO {
   id: number;
+  planNo?: string;
   planName?: string;
   positionId?: number;
   positionName?: string;
+  incumbentEmployeeId?: number;
   incumbentName?: string;
+  keyRoleFlag?: number;
   riskLevel?: string;
   status: string;
   successorCount?: number;
@@ -752,6 +803,7 @@ export interface HrTalentSuccessionPlanVO {
 
 export interface HrTalentPoolVO {
   id: number;
+  poolNo?: string;
   poolCode?: string;
   poolName: string;
   poolType?: string;

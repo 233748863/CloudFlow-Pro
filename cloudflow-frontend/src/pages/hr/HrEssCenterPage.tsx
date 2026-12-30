@@ -2,14 +2,18 @@ import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  IconCamera,
   IconCheck,
+  IconClockCheck,
   IconCreditCard,
   IconDownload,
   IconFileCertificate,
   IconFileDescription,
   IconFileText,
+  IconMapPin,
   IconMessageReport,
   IconPlus,
+  IconPrinter,
   IconReceiptTax,
   IconRefresh,
   IconTrash,
@@ -20,6 +24,7 @@ import {
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
 import { DetailDrawer } from '@/components/patterns/detail-drawer/DetailDrawer';
+import { PrintPreviewModal } from '@/components/patterns/print-preview/PrintPreviewModal';
 import { KpiBoard, type KpiStatItem } from '@/components/ui/kpi-board';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -27,6 +32,7 @@ import { Card } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SensitiveRevealText } from '@/components/ui/sensitive-reveal';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from '@/components/ui/toast';
 import { hrEssApi } from '@/services/hr/ess';
@@ -40,7 +46,15 @@ import type {
 } from '@/services/hr/types';
 import { downloadBlob } from '@/utils/download';
 import { getErrorMessage } from '@/utils/errorMessage';
-import { formatDateText, formatMoney, statusMeta } from './_components/hrFormat';
+import {
+  formatCertificateTypeLabel,
+  formatContractTypeLabel,
+  formatDateText,
+  formatMoney,
+  formatRelationshipLabel,
+  formatTaxDeductionTypeLabel,
+  statusMeta,
+} from './_components/hrFormat';
 
 type DrawerKind = null | 'slips' | 'certificates' | 'cards' | 'family' | 'contracts' | 'tax' | 'grievances';
 
@@ -64,10 +78,26 @@ export default function HrEssCenterPage() {
   const [grievanceDialogOpen, setGrievanceDialogOpen] = useState(false);
   const [grievanceForm, setGrievanceForm] = useState({ grievanceType: 'GENERAL', subject: '', description: '', anonymousFlag: '0' });
 
+  const [checkinLocation, setCheckinLocation] = useState('公司办公区');
+  const [checkinRemark, setCheckinRemark] = useState('');
+  const [checkinPhoto, setCheckinPhoto] = useState<{ fileId: number; fileName: string } | null>(null);
+  const [printState, setPrintState] = useState<{
+    open: boolean;
+    bizType: 'SALARY_SLIP' | 'CERTIFICATE';
+    bizId?: number;
+    title: string;
+  }>({ open: false, bizType: 'SALARY_SLIP', title: '套打预览' });
+
   const overviewQuery = useQuery({
     queryKey: ['hr', 'ess', 'overview'],
     queryFn: () => hrEssApi.getOverview(),
     staleTime: 30_000,
+  });
+
+  const todayAttendanceQuery = useQuery({
+    queryKey: ['hr', 'ess', 'attendance', 'today'],
+    queryFn: () => hrEssApi.getTodayAttendance(),
+    staleTime: 15_000,
   });
 
   const slipsQuery = useQuery({
@@ -113,6 +143,41 @@ export default function HrEssCenterPage() {
   });
 
   const invalidateEss = () => void queryClient.invalidateQueries({ queryKey: ['hr', 'ess'] });
+
+  const uploadAttendancePhotoMutation = useMutation({
+    mutationFn: (file: File) => hrEssApi.uploadAttendancePhoto(file),
+    onSuccess: (res) => {
+      setCheckinPhoto(res);
+      toast.success(`打卡照片「${res.fileName}」已上传`);
+    },
+    onError: (err) => toast.error(getErrorMessage(err, '打卡照片上传失败')),
+  });
+
+  const checkinMutation = useMutation({
+    mutationFn: (logType: 'IN' | 'OUT') => {
+      const today = todayAttendanceQuery.data;
+      const shiftId =
+        logType === 'IN'
+          ? today?.inShift?.shiftId ?? today?.shift?.shiftId
+          : today?.outShift?.shiftId ?? today?.shift?.shiftId;
+      return hrEssApi.submitSelfCheckin({
+        logType,
+        shiftId,
+        checkMethod: 'WEB',
+        locationName: checkinLocation.trim() || '网页端自助打卡',
+        photoFileId: checkinPhoto?.fileId,
+        remark: checkinRemark.trim() || undefined,
+      });
+    },
+    onSuccess: (_id, logType) => {
+      toast.success(logType === 'IN' ? '上班打卡成功' : '下班打卡成功');
+      setCheckinRemark('');
+      setCheckinPhoto(null);
+      void todayAttendanceQuery.refetch();
+      invalidateEss();
+    },
+    onError: (err) => toast.error(getErrorMessage(err, '自助打卡失败')),
+  });
 
   const confirmSlipMutation = useMutation({
     mutationFn: (id: number) => hrEssApi.confirmSalarySlip(id),
@@ -252,13 +317,18 @@ export default function HrEssCenterPage() {
   const ov = overviewQuery.data;
 
   const kpiItems = useMemo<KpiStatItem[]>(() => {
-    const totalRemainingLeave = (ov?.leaveBalances ?? []).reduce((sum, b) => sum + (b.remainingDays ?? 0), 0);
+    const leaveRows = (ov?.leaveBalances ?? []) as Array<Record<string, unknown>>;
+    const totalRemainingDayLeave = leaveRows
+      .filter((b) => String(b.unit ?? 'DAY').toUpperCase() !== 'HOUR')
+      .reduce((sum, b) => sum + Number(b.availableQuota ?? b.remainingDays ?? 0), 0);
+    const latestSlip = ov?.latestSlip;
+    const latestNet = latestSlip ? (latestSlip.netTotal ?? latestSlip.netSalary) : undefined;
     return [
       {
         id: 'latest-slip',
         label: '最近一期实发薪资',
-        value: ov?.latestSlip ? formatMoney(ov.latestSlip.netSalary) : '—',
-        hint: ov?.latestSlip ? `${ov.latestSlip.periodMonth} 期` : '暂无工资条',
+        value: latestNet != null ? formatMoney(Number(latestNet)) : '—',
+        hint: latestSlip ? `${latestSlip.periodMonth} 期` : '暂无工资条',
         tone: 'success',
         icon: <IconWallet className="size-4" stroke={1.75} />,
         onClick: () => setDrawer('slips'),
@@ -266,9 +336,9 @@ export default function HrEssCenterPage() {
       {
         id: 'leave-bal',
         label: '可用假期余额',
-        value: totalRemainingLeave,
+        value: Number(totalRemainingDayLeave.toFixed(1)),
         unit: '天',
-        hint: `${ov?.leaveBalances?.length ?? 0} 类假种`,
+        hint: `${leaveRows.length} 类假种`,
         tone: 'info',
         icon: <IconFileText className="size-4" stroke={1.75} />,
         onClick: () => navigate('/leave/apply'),
@@ -299,17 +369,19 @@ export default function HrEssCenterPage() {
   const slipColumns = useMemo<DataTableColumn<HrSalarySlipVO>[]>(
     () => [
       { key: 'month', title: '月份', width: 100, render: (r) => <span className="font-medium tabular-nums">{r.periodMonth}</span> },
-      { key: 'gross', title: '应发', align: 'right', render: (r) => formatMoney(r.grossSalary) },
-      { key: 'tax', title: '个税', align: 'right', render: (r) => formatMoney(r.personalTax ?? r.taxAmount) },
-      { key: 'net', title: '实发', align: 'right', render: (r) => <span className="font-semibold text-[var(--success)]">{formatMoney(r.netSalary)}</span> },
+      { key: 'gross', title: '应发', align: 'right', render: (r) => formatMoney(Number(r.grossTotal ?? r.grossSalary ?? 0)) },
+      { key: 'tax', title: '个税', align: 'right', render: (r) => formatMoney(Number(r.personalTax ?? r.taxAmount ?? 0)) },
+      { key: 'net', title: '实发', align: 'right', render: (r) => <span className="font-semibold text-[var(--success)]">{formatMoney(Number(r.netTotal ?? r.netSalary ?? 0))}</span> },
       {
         key: 'ops',
         title: '操作',
-        width: 170,
+        width: 240,
         align: 'right',
-        render: (r) => (
+        render: (r) => {
+          const isConfirmed = r.confirmedFlag === 1 || Boolean(r.employeeConfirmed);
+          return (
           <div className="flex justify-end gap-1">
-            {r.confirmedFlag !== 1 ? (
+            {!isConfirmed ? (
               <Button variant="outline" size="sm" onClick={() => confirmSlipMutation.mutate(r.id)}>
                 <IconCheck className="size-3" stroke={1.75} />
                 确认
@@ -317,12 +389,28 @@ export default function HrEssCenterPage() {
             ) : (
               <Badge tone="success">已确认</Badge>
             )}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                setPrintState({
+                  open: true,
+                  bizType: 'SALARY_SLIP',
+                  bizId: r.id,
+                  title: `工资条套打预览 · ${r.periodMonth}`,
+                })
+              }
+            >
+              <IconPrinter className="size-3" stroke={1.75} />
+              套打
+            </Button>
             <Button variant="outline" size="sm" onClick={() => handleDownloadSlipPdf(r)}>
               <IconDownload className="size-3" stroke={1.75} />
               PDF
             </Button>
           </div>
-        ),
+          );
+        },
       },
     ],
     [confirmSlipMutation],
@@ -334,7 +422,15 @@ export default function HrEssCenterPage() {
         title="员工自助中心"
         badge={ov?.employee ? <Badge tone="info">{ov.employee.name} · {ov.employee.deptName || '在职'}</Badge> : null}
         actions={
-          <Button variant="outline" size="sm" onClick={() => overviewQuery.refetch()} disabled={overviewQuery.isFetching}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              void overviewQuery.refetch();
+              void todayAttendanceQuery.refetch();
+            }}
+            disabled={overviewQuery.isFetching || todayAttendanceQuery.isFetching}
+          >
             <IconRefresh className="size-3.5" stroke={1.75} />
             刷新
           </Button>
@@ -343,6 +439,108 @@ export default function HrEssCenterPage() {
 
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
         <KpiBoard items={kpiItems} />
+
+        {/* 员工自助考勤打卡卡片 */}
+        <Card className="p-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <IconClockCheck className="size-4 text-primary" stroke={1.8} />
+                <h3 className="text-sm font-semibold text-foreground">今日自助考勤打卡</h3>
+                <Badge tone="info">
+                  {todayAttendanceQuery.data?.today || new Date().toISOString().slice(0, 10)}
+                </Badge>
+                {todayAttendanceQuery.data?.shift?.shiftName ? (
+                  <Badge tone="neutral">
+                    班次：{todayAttendanceQuery.data.shift.shiftName}
+                    {todayAttendanceQuery.data.shift.startTime && todayAttendanceQuery.data.shift.endTime
+                      ? `（${String(todayAttendanceQuery.data.shift.startTime).slice(11, 16)} ~ ${String(todayAttendanceQuery.data.shift.endTime).slice(11, 16)}）`
+                      : ''}
+                  </Badge>
+                ) : null}
+              </div>
+              <div className="text-xs text-muted-foreground">
+                支持网页端上下班打卡、地点说明与现场拍照存证，实时写入考勤判定引擎
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                disabled={checkinMutation.isPending}
+                onClick={() => checkinMutation.mutate('IN')}
+              >
+                <IconClockCheck className="size-3.5" stroke={1.75} />
+                上班打卡
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={checkinMutation.isPending}
+                onClick={() => checkinMutation.mutate('OUT')}
+              >
+                <IconClockCheck className="size-3.5" stroke={1.75} />
+                下班打卡
+              </Button>
+            </div>
+          </div>
+
+          <div className="mt-3 grid grid-cols-1 gap-2.5 md:grid-cols-12">
+            <div className="md:col-span-4">
+              <div className="relative">
+                <IconMapPin className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={checkinLocation}
+                  onChange={(e) => setCheckinLocation(e.target.value)}
+                  placeholder="打卡地点说明（如：总部 A 座）"
+                  className="pl-8 text-xs"
+                />
+              </div>
+            </div>
+            <div className="md:col-span-4">
+              <Input
+                value={checkinRemark}
+                onChange={(e) => setCheckinRemark(e.target.value)}
+                placeholder="打卡备注（外勤/特殊情况说明，可选）"
+                className="text-xs"
+              />
+            </div>
+            <div className="flex items-center gap-2 md:col-span-4">
+              <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[6px] border border-dashed border-border bg-muted/20 px-2.5 text-xs font-medium text-foreground hover:border-primary hover:text-primary">
+                <IconCamera className="size-3.5" stroke={1.75} />
+                <span>{uploadAttendancePhotoMutation.isPending ? '上传中…' : checkinPhoto ? '重新拍照上传' : '上传打卡照片（可选）'}</span>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = '';
+                    if (file) uploadAttendancePhotoMutation.mutate(file);
+                  }}
+                />
+              </label>
+              {checkinPhoto ? (
+                <Badge tone="success" className="max-w-[160px] truncate">
+                  {checkinPhoto.fileName}
+                </Badge>
+              ) : null}
+            </div>
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border/70 pt-2.5 text-xs">
+            <span className="font-medium text-muted-foreground">今日打卡记录：</span>
+            {(todayAttendanceQuery.data?.checkins ?? []).length === 0 ? (
+              <span className="text-muted-foreground">今日尚未打卡</span>
+            ) : (
+              (todayAttendanceQuery.data?.checkins ?? []).map((rec) => (
+                <Badge key={rec.checkinId} tone={rec.logType === 'IN' ? 'info' : 'success'}>
+                  {rec.logType === 'IN' ? '上班' : '下班'} · {rec.checkTime ? String(rec.checkTime).slice(11, 19) : '-'}
+                  {rec.locationName ? ` · ${rec.locationName}` : ''}
+                </Badge>
+              ))
+            )}
+          </div>
+        </Card>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {[
@@ -389,14 +587,20 @@ export default function HrEssCenterPage() {
               {(ov?.leaveBalances ?? []).length === 0 ? (
                 <div className="py-6 text-center text-xs text-muted-foreground">暂无已分配假期额度</div>
               ) : (
-                (ov?.leaveBalances ?? []).map((item) => (
-                  <div key={item.leaveTypeId} className="flex items-center justify-between rounded-[6px] border border-border px-3 py-2 text-[13px]">
-                    <span className="font-medium text-foreground">{item.leaveTypeName}</span>
-                    <span className="tabular-nums text-muted-foreground">
-                      剩余 <strong className="text-foreground">{item.remainingDays}</strong> / {item.totalDays} 天
-                    </span>
-                  </div>
-                ))
+                ((ov?.leaveBalances ?? []) as Array<Record<string, unknown>>).map((item, idx) => {
+                  const label = String(item.leaveName ?? item.leaveTypeName ?? `假种 #${idx + 1}`);
+                  const unitText = String(item.unit ?? 'DAY').toUpperCase() === 'HOUR' ? '小时' : '天';
+                  const remaining = Number(item.availableQuota ?? item.remainingDays ?? 0);
+                  const total = Number(item.totalQuota ?? item.totalDays ?? 0);
+                  return (
+                    <div key={String(item.leaveTypeId ?? idx)} className="flex items-center justify-between rounded-[6px] border border-border px-3 py-2 text-[13px]">
+                      <span className="font-medium text-foreground">{label}</span>
+                      <span className="tabular-nums text-muted-foreground">
+                        剩余 <strong className="text-foreground">{remaining}</strong> / {total} {unitText}
+                      </span>
+                    </div>
+                  );
+                })
               )}
             </div>
           </Card>
@@ -409,7 +613,7 @@ export default function HrEssCenterPage() {
               ) : (
                 (ov?.recentCertificates ?? []).map((cert) => (
                   <div key={cert.id} className="flex items-center justify-between rounded-[6px] border border-border px-3 py-2 text-[13px]">
-                    <span>{cert.certificateType} · {cert.purpose || '个人用途'}</span>
+                    <span>{formatCertificateTypeLabel(cert.certificateType)} · {cert.purpose || '个人用途'}</span>
                     <Badge tone={statusMeta(cert.status).tone}>{statusMeta(cert.status).label}</Badge>
                   </div>
                 ))
@@ -435,20 +639,36 @@ export default function HrEssCenterPage() {
         <DataTablePro<HrCertificateRequestVO>
           columns={[
             { key: 'no', title: '单号', render: (r) => r.requestNo || `#${r.id}` },
-            { key: 'type', title: '类型', render: (r) => r.certificateType },
+            { key: 'type', title: '类型', render: (r) => formatCertificateTypeLabel(r.certificateType) },
             { key: 'purpose', title: '用途', render: (r) => r.purpose || '—' },
             { key: 'status', title: '状态', render: (r) => <Badge tone={statusMeta(r.status).tone}>{statusMeta(r.status).label}</Badge> },
             {
               key: 'ops',
               title: '操作',
-              width: 140,
+              width: 210,
               align: 'right',
               render: (r) => (
                 <div className="flex justify-end gap-1">
                   {r.status === 'APPROVED' || r.status === 'ISSUED' ? (
-                    <Button variant="outline" size="sm" onClick={() => handleDownloadCertPdf(r)}>
-                      <IconDownload className="size-3" />PDF
-                    </Button>
+                    <>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          setPrintState({
+                            open: true,
+                            bizType: 'CERTIFICATE',
+                            bizId: r.id,
+                            title: `证明套打预览 · ${r.requestNo || `#${r.id}`}`,
+                          })
+                        }
+                      >
+                        <IconPrinter className="size-3" />套打
+                      </Button>
+                      <Button variant="outline" size="sm" onClick={() => handleDownloadCertPdf(r)}>
+                        <IconDownload className="size-3" />PDF
+                      </Button>
+                    </>
                   ) : null}
                   {['PENDING', 'SUBMITTED', 'APPROVING'].includes(r.status) ? (
                     <Button variant="ghost" size="sm" onClick={() => cancelCertMutation.mutate(r.id)}>
@@ -476,9 +696,34 @@ export default function HrEssCenterPage() {
         <DataTablePro<HrBankCardVO>
           columns={[
             { key: 'bank', title: '开户行', render: (r) => r.bankName },
-            { key: 'branch', title: '支行', render: (r) => r.branchName || '—' },
-            { key: 'no', title: '卡号', render: (r) => r.cardNo || '—' },
-            { key: 'def', title: '默认', render: (r) => <Badge tone={r.isDefault === 1 ? 'success' : 'neutral'}>{r.isDefault === 1 ? '默认卡' : '普通'}</Badge> },
+            { key: 'branch', title: '支行', render: (r) => r.bankBranch || r.branchName || '—' },
+            {
+              key: 'no',
+              title: '卡号',
+              render: (r) => {
+                const maskedCard = r.accountNo || r.cardNo;
+                return maskedCard ? (
+                  <SensitiveRevealText
+                    masked={maskedCard}
+                    canReveal
+                    onReveal={async () => {
+                      const data = await hrEssApi.getMyProfileSensitive();
+                      return data.bankCards?.find((b) => b.id === r.id)?.accountNo;
+                    }}
+                  />
+                ) : (
+                  '—'
+                );
+              },
+            },
+            {
+              key: 'def',
+              title: '默认',
+              render: (r) => {
+                const isPrimary = Boolean(r.isPrimary) || r.isDefault === 1;
+                return <Badge tone={isPrimary ? 'success' : 'neutral'}>{isPrimary ? '默认卡' : '普通'}</Badge>;
+              },
+            },
             {
               key: 'ops',
               title: '操作',
@@ -508,8 +753,24 @@ export default function HrEssCenterPage() {
         <DataTablePro<HrFamilyMemberVO>
           columns={[
             { key: 'name', title: '姓名', render: (r) => r.memberName },
-            { key: 'rel', title: '关系', render: (r) => r.relationship },
-            { key: 'phone', title: '联系电话', render: (r) => r.phone || '—' },
+            { key: 'rel', title: '关系', render: (r) => formatRelationshipLabel(r.relationship) },
+            {
+              key: 'phone',
+              title: '联系电话',
+              render: (r) =>
+                r.phone ? (
+                  <SensitiveRevealText
+                    masked={r.phone}
+                    canReveal
+                    onReveal={async () => {
+                      const data = await hrEssApi.getMyProfileSensitive();
+                      return data.familyMembers?.find((m) => m.id === r.id)?.phone;
+                    }}
+                  />
+                ) : (
+                  '—'
+                ),
+            },
             { key: 'birth', title: '出生日期', render: (r) => formatDateText(r.birthDate) },
             {
               key: 'ops',
@@ -534,7 +795,7 @@ export default function HrEssCenterPage() {
         <DataTablePro<HrEmployeeContractVO>
           columns={[
             { key: 'no', title: '合同编号', render: (r) => r.contractNo || `#${r.id}` },
-            { key: 'type', title: '类型', render: (r) => r.contractType || '—' },
+            { key: 'type', title: '类型', render: (r) => formatContractTypeLabel(r.contractType) },
             { key: 'period', title: '期限', render: (r) => `${formatDateText(r.startDate)} ~ ${formatDateText(r.endDate)}` },
             { key: 'status', title: '状态', render: (r) => <Badge tone={statusMeta(r.status).tone}>{statusMeta(r.status).label}</Badge> },
             {
@@ -564,7 +825,7 @@ export default function HrEssCenterPage() {
       >
         <DataTablePro<Record<string, unknown>>
           columns={[
-            { key: 'type', title: '扣除项目', render: (r) => String(r.deductionType ?? '—') },
+            { key: 'type', title: '扣除项目', render: (r) => formatTaxDeductionTypeLabel(String(r.deductionType ?? '')) },
             { key: 'amt', title: '月度扣除额', align: 'right', render: (r) => formatMoney(Number(r.amount ?? 0)) },
             { key: 'start', title: '生效起始', render: (r) => formatDateText(String(r.startDate ?? '')) },
             { key: 'status', title: '状态', render: (r) => <Badge tone={statusMeta(String(r.status ?? '')).tone}>{statusMeta(String(r.status ?? '')).label}</Badge> },
@@ -805,6 +1066,14 @@ export default function HrEssCenterPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <PrintPreviewModal
+        open={printState.open}
+        onOpenChange={(open) => setPrintState((prev) => ({ ...prev, open }))}
+        bizType={printState.bizType}
+        bizId={printState.bizId}
+        title={printState.title}
+      />
     </div>
   );
 }

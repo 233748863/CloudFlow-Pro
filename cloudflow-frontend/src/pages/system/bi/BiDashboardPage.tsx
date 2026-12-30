@@ -20,6 +20,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { toast } from '@/components/ui/toast';
 import {
   deleteBiChart,
@@ -45,6 +53,7 @@ interface ChartFormState {
   chartType: string;
   dimension: string;
   metric: string;
+  aggregate: string;
   limit: string;
   description: string;
 }
@@ -55,6 +64,7 @@ const DEFAULT_CHART_FORM: ChartFormState = {
   chartType: 'BAR',
   dimension: '',
   metric: '',
+  aggregate: 'SUM',
   limit: '12',
   description: '',
 };
@@ -74,13 +84,24 @@ const DEFAULT_DASHBOARD_FORM: DashboardFormState = {
 };
 
 const CHART_TYPES: Array<{ value: string; label: string }> = [
-  { value: 'BAR', label: '柱状图 (BAR)' },
-  { value: 'LINE', label: '折线图 (LINE)' },
-  { value: 'AREA', label: '面积图 (AREA)' },
-  { value: 'PIE', label: '环形/饼图 (PIE)' },
-  { value: 'KPI', label: '指标卡 (KPI)' },
-  { value: 'TABLE', label: '明细表 (TABLE)' },
+  { value: 'BAR', label: '柱状图' },
+  { value: 'LINE', label: '折线图' },
+  { value: 'PIE', label: '环形/饼图' },
+  { value: 'FUNNEL', label: '漏斗图' },
+  { value: 'METRIC', label: '指标卡' },
+  { value: 'TABLE', label: '明细表' },
 ];
+
+const CHART_TYPE_LABELS: Record<string, string> = {
+  BAR: '柱状图',
+  LINE: '折线图',
+  AREA: '面积图',
+  PIE: '环形图',
+  FUNNEL: '漏斗图',
+  METRIC: '指标卡',
+  KPI: '指标卡',
+  TABLE: '明细表',
+};
 
 export default function BiDashboardPage() {
   const queryClient = useQueryClient();
@@ -107,7 +128,7 @@ export default function BiDashboardPage() {
 
   const chartsQuery = useQuery({
     queryKey: ['bi', 'charts'],
-    queryFn: () => getBiChartPage({ pageNum: 1, pageSize: 100 }),
+    queryFn: () => getBiChartPage({ pageNum: 1, pageSize: 50 }),
   });
 
   const activeDashboardId = selectedDashboardId ?? dashboardsQuery.data?.items?.[0]?.id ?? null;
@@ -128,6 +149,11 @@ export default function BiDashboardPage() {
       if (!chartForm.chartName.trim() || !chartForm.datasetCode) {
         throw new Error('请填写图表名称并选择数据集');
       }
+      if (!chartForm.metric) {
+        throw new Error('请选择聚合指标');
+      }
+      const metricDef = selectedDataset?.metrics?.find((m) => m.code === chartForm.metric);
+      const aggregate = chartForm.aggregate || metricDef?.aggregation || metricDef?.aggregates?.[0] || 'COUNT';
       return saveBiChart(
         {
           id: isChartEdit ? chartForm.id : undefined,
@@ -135,12 +161,9 @@ export default function BiDashboardPage() {
           chartName: chartForm.chartName.trim(),
           datasetCode: chartForm.datasetCode,
           chartType: chartForm.chartType,
-          description: chartForm.description.trim() || undefined,
-          config: {
-            dimensions: chartForm.dimension ? [chartForm.dimension] : [],
-            metrics: chartForm.metric ? [chartForm.metric] : [],
-            limit: Number(chartForm.limit) || 12,
-          },
+          dimensions: chartForm.chartType === 'METRIC' ? [] : (chartForm.dimension ? [chartForm.dimension] : []),
+          measures: [{ field: chartForm.metric, aggregate }],
+          limit: Number(chartForm.limit) || 12,
         },
         isChartEdit,
       );
@@ -205,17 +228,23 @@ export default function BiDashboardPage() {
 
   const openCreateChart = () => {
     const firstDs = datasetsQuery.data?.[0];
+    const firstMetric = firstDs?.metrics?.[0];
     setIsChartEdit(false);
     setChartForm({
       ...DEFAULT_CHART_FORM,
       datasetCode: firstDs?.code || '',
       dimension: firstDs?.dimensions?.[0]?.code || '',
-      metric: firstDs?.metrics?.[0]?.code || '',
+      metric: firstMetric?.code || '',
+      aggregate: firstMetric?.aggregation || firstMetric?.aggregates?.[0] || 'COUNT',
     });
     setChartDialogOpen(true);
   };
 
   const openEditChart = (chart: BiChartVO) => {
+    const ds = (datasetsQuery.data ?? []).find((d) => d.code === chart.datasetCode);
+    const existingMeasure = chart.config?.measures?.[0];
+    const metricCode = existingMeasure?.field || chart.config?.metrics?.[0] || '';
+    const metricDef = ds?.metrics?.find((m) => m.code === metricCode);
     setIsChartEdit(true);
     setChartForm({
       id: chart.id,
@@ -224,7 +253,8 @@ export default function BiDashboardPage() {
       datasetCode: chart.datasetCode,
       chartType: chart.chartType || 'BAR',
       dimension: chart.config?.dimensions?.[0] || '',
-      metric: chart.config?.metrics?.[0] || '',
+      metric: metricCode,
+      aggregate: existingMeasure?.aggregate || metricDef?.aggregation || metricDef?.aggregates?.[0] || 'COUNT',
       limit: String(chart.config?.limit ?? 12),
       description: chart.description || '',
     });
@@ -270,18 +300,45 @@ export default function BiDashboardPage() {
     });
   };
 
+  const datasetByCode = React.useMemo(() => {
+    const map = new Map<string, { name: string; dimLabels: Record<string, string>; metricLabels: Record<string, string> }>();
+    for (const ds of datasetsQuery.data ?? []) {
+      const dimLabels: Record<string, string> = {};
+      const metricLabels: Record<string, string> = {};
+      for (const d of ds.dimensions ?? []) dimLabels[d.code] = d.label;
+      for (const m of ds.metrics ?? []) metricLabels[m.code] = m.label;
+      map.set(ds.code, { name: ds.name, dimLabels, metricLabels });
+    }
+    return map;
+  }, [datasetsQuery.data]);
+
   const chartColumns: DataTableColumn<BiChartVO>[] = [
     { key: 'chartName', title: '图表名称', render: (row) => <span className="font-medium">{row.chartName}</span> },
-    { key: 'datasetCode', title: '数据集', width: 170, render: (row) => <span className="font-mono text-xs">{row.datasetCode}</span> },
-    { key: 'chartType', title: '类型', width: 95, render: (row) => <Badge tone="info">{row.chartType}</Badge> },
+    {
+      key: 'datasetCode',
+      title: '数据集',
+      width: 190,
+      render: (row) => <span className="text-xs">{datasetByCode.get(row.datasetCode)?.name || row.datasetCode}</span>,
+    },
+    {
+      key: 'chartType',
+      title: '类型',
+      width: 95,
+      render: (row) => <Badge tone="info">{CHART_TYPE_LABELS[row.chartType] || row.chartType}</Badge>,
+    },
     {
       key: 'config',
       title: '维度 / 指标',
-      render: (row) => (
-        <span className="text-xs text-muted-foreground">
-          维度: {(row.config?.dimensions ?? []).join(', ') || '-'} · 指标: {(row.config?.metrics ?? []).join(', ') || '-'}
-        </span>
-      ),
+      render: (row) => {
+        const meta = datasetByCode.get(row.datasetCode);
+        const dims = (row.config?.dimensions ?? []).map((c) => meta?.dimLabels[c] || c);
+        const mets = (row.config?.metrics ?? []).map((c) => meta?.metricLabels[c] || c);
+        return (
+          <span className="text-xs text-muted-foreground">
+            维度: {dims.join('、') || '无'} · 指标: {mets.join('、') || '无'}
+          </span>
+        );
+      },
     },
     {
       key: 'actions',
@@ -361,19 +418,23 @@ export default function BiDashboardPage() {
               ) : null}
             </div>
 
-            {renderQuery.data?.items?.length ? (
+            {renderQuery.isLoading ? (
+              <Card className="p-8 text-center text-xs text-muted-foreground">
+                正在加载看板图表数据…
+              </Card>
+            ) : renderQuery.data?.items?.length ? (
               <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                 {renderQuery.data.items.map((item) => {
                   const rows = item.result?.rows ?? [];
                   const chartType = (item.chart?.chartType || 'BAR').toUpperCase();
-                  const dimKey = item.chart?.config?.dimensions?.[0];
-                  const metricKeys = item.chart?.config?.metrics;
+                  const dimKey = item.result?.dimensionKey;
+                  const metricKeys = item.result?.metricKeys;
                   return (
                     <Card key={item.chartId}>
                       <CardHeader className="pb-2">
                         <div className="flex items-center justify-between">
                           <CardTitle className="text-sm">{item.chart?.chartName || `图表 #${item.chartId}`}</CardTitle>
-                          <Badge tone="neutral">{chartType}</Badge>
+                          <Badge tone="neutral">{CHART_TYPE_LABELS[chartType] || chartType}</Badge>
                         </div>
                       </CardHeader>
                       <CardContent>
@@ -381,7 +442,7 @@ export default function BiDashboardPage() {
                           <div className="text-xs text-destructive">{item.error}</div>
                         ) : rows.length === 0 ? (
                           <div className="py-12 text-center text-xs text-muted-foreground">暂无统计数据</div>
-                        ) : chartType === 'KPI' ? (
+                        ) : chartType === 'KPI' || chartType === 'METRIC' ? (
                           <div className="grid grid-cols-2 gap-3 py-4">
                             {Object.entries(rows[0]).map(([k, v]) => (
                               <div key={k} className="rounded border border-border bg-muted/25 p-3">
@@ -392,24 +453,24 @@ export default function BiDashboardPage() {
                           </div>
                         ) : chartType === 'TABLE' ? (
                           <div className="max-h-60 overflow-auto rounded border border-border text-xs">
-                            <table className="w-full border-collapse text-left">
-                              <thead className="bg-muted/40">
-                                <tr>
+                            <Table className="w-full border-collapse text-left">
+                              <TableHeader className="bg-muted/40">
+                                <TableRow>
                                   {Object.keys(rows[0]).map((col) => (
-                                    <th key={col} className="border-b border-border px-2.5 py-1.5 font-medium">{col}</th>
+                                    <TableHead key={col} className="border-b border-border px-2.5 py-1.5 font-medium">{col}</TableHead>
                                   ))}
-                                </tr>
-                              </thead>
-                              <tbody>
+                                </TableRow>
+                              </TableHeader>
+                              <TableBody>
                                 {rows.slice(0, 12).map((r, i) => (
-                                  <tr key={i} className="border-b border-border/60 last:border-0">
+                                  <TableRow key={i} className="border-b border-border/60 last:border-0">
                                     {Object.keys(rows[0]).map((col) => (
-                                      <td key={col} className="px-2.5 py-1.5 tabular-nums">{String(r[col] ?? '-')}</td>
+                                      <TableCell key={col} className="px-2.5 py-1.5 tabular-nums">{String(r[col] ?? '-')}</TableCell>
                                     ))}
-                                  </tr>
+                                  </TableRow>
                                 ))}
-                              </tbody>
-                            </table>
+                              </TableBody>
+                            </Table>
                           </div>
                         ) : (
                           <StandardChart
@@ -419,7 +480,7 @@ export default function BiDashboardPage() {
                             rows={rows}
                             dimensionKey={dimKey}
                             metricKeys={metricKeys}
-                            height={240}
+                            height={260}
                           />
                         )}
                       </CardContent>
@@ -481,11 +542,13 @@ export default function BiDashboardPage() {
                 onValueChange={(v) => {
                   const code = String(v ?? '');
                   const ds = (datasetsQuery.data ?? []).find((d) => d.code === code);
+                  const firstMetric = ds?.metrics?.[0];
                   setChartForm((p) => ({
                     ...p,
                     datasetCode: code,
                     dimension: ds?.dimensions?.[0]?.code || '',
-                    metric: ds?.metrics?.[0]?.code || '',
+                    metric: firstMetric?.code || '',
+                    aggregate: firstMetric?.aggregation || firstMetric?.aggregates?.[0] || 'COUNT',
                   }));
                 }}
               >
@@ -521,11 +584,22 @@ export default function BiDashboardPage() {
             </div>
             <div className="space-y-1">
               <label className="font-medium text-muted-foreground">聚合指标</label>
-              <Select value={chartForm.metric} onValueChange={(v) => setChartForm((p) => ({ ...p, metric: String(v ?? '') }))}>
+              <Select
+                value={chartForm.metric}
+                onValueChange={(v) => {
+                  const mCode = String(v ?? '');
+                  const mDef = selectedDataset?.metrics?.find((m) => m.code === mCode);
+                  setChartForm((p) => ({
+                    ...p,
+                    metric: mCode,
+                    aggregate: mDef?.aggregation || mDef?.aggregates?.[0] || 'COUNT',
+                  }));
+                }}
+              >
                 <SelectTrigger><SelectValue placeholder="选择指标" /></SelectTrigger>
                 <SelectContent>
                   {(selectedDataset?.metrics ?? []).map((m) => (
-                    <SelectItem key={m.code} value={m.code}>{m.label} ({m.code})</SelectItem>
+                    <SelectItem key={m.code} value={m.code}>{m.label}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -603,7 +677,7 @@ export default function BiDashboardPage() {
                       variant={selected ? 'default' : 'outline'}
                       onClick={() => toggleDashboardChart(chart.id)}
                     >
-                      {chart.chartName} ({chart.chartType})
+                      {chart.chartName}（{CHART_TYPE_LABELS[chart.chartType] || chart.chartType}）
                     </Button>
                   );
                 })}

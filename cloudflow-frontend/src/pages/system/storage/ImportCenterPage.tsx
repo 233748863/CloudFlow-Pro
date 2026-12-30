@@ -63,7 +63,7 @@ export default function ImportCenterPage() {
   const tasksQuery = useQuery({
     queryKey: ['import', 'tasks', servicePrefix, pageNum, pageSize, bizType],
     queryFn: () =>
-      request.get<PageResult<ImportTaskVO>>(`${servicePrefix}/system/import/tasks`, {
+      request.get<PageResult<ImportTaskVO>>(`${servicePrefix}/system/import/list`, {
         params: { pageNum, pageSize, bizType: bizType === 'ALL' ? undefined : bizType },
       }),
   });

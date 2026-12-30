@@ -26,7 +26,7 @@ export interface PageResult<T> {
 /**
  * 标准 API 响应
  */
-export interface ApiResponse<T = any> {
+export interface ApiResponse<T = unknown> {
   code: number;
   msg: string;
   data: T;
@@ -69,12 +69,12 @@ export interface ProcessInstance {
   formDefinition?: FormDefinition;
   fieldPermissions?: FieldPermission[];
   formNodeKey?: string;
-  formData?: Record<string, any>;
+  formData?: Record<string, unknown>;
   currentNodeKey?: string;
   currentNodeName?: string;
   startTime: string;
   endTime?: string;
-  variables?: Record<string, any>;
+  variables?: Record<string, unknown>;
 }
 
 /**
@@ -265,7 +265,7 @@ export interface StartProcessRequest {
   title?: string;
   startUserId?: string;
   startUserName?: string;
-  variables?: Record<string, any>;
+  variables?: Record<string, unknown>;
   nodeAssignees?: Record<string, Array<number | string>>;
 }
 
@@ -277,8 +277,8 @@ export interface CompleteTaskRequest {
   action: 'APPROVE' | 'REJECT' | 'DELEGATE';
   comment?: string;
   delegateUserId?: string;
-  modifiedData?: Record<string, any>;
-  variables?: Record<string, any>;
+  modifiedData?: Record<string, unknown>;
+  variables?: Record<string, unknown>;
 }
 
 /**

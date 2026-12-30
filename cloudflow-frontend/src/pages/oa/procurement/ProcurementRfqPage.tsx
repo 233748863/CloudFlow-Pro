@@ -8,6 +8,7 @@ import {
   IconFileDescription,
   IconGavel,
   IconPlus,
+  IconPrinter,
   IconRefresh,
   IconScale,
   IconSearch,
@@ -17,6 +18,7 @@ import {
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
 import { DetailDrawer } from '@/components/patterns/detail-drawer/DetailDrawer';
+import { PrintPreviewModal } from '@/components/patterns/print-preview/PrintPreviewModal';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -151,6 +153,7 @@ export default function ProcurementRfqPage({ defaultTab = 'purchase' }: { defaul
   const [purchasePageNum, setPurchasePageNum] = React.useState(1);
   const [purchasePageSize, setPurchasePageSize] = React.useState(20);
   const [drawerPurchaseId, setDrawerPurchaseId] = React.useState<number | null>(null);
+  const [printPurchaseId, setPrintPurchaseId] = React.useState<number | null>(null);
   const [purchaseDialogOpen, setPurchaseDialogOpen] = React.useState(false);
   const [purchaseForm, setPurchaseForm] = React.useState<PurchaseFormState>({
     title: '',
@@ -905,12 +908,23 @@ export default function ProcurementRfqPage({ defaultTab = 'purchase' }: { defaul
         size="lg"
         headerExtra={
           purchaseDetail ? (
-            <Badge
-              tone={mapTone(getStatusMeta(purchaseDetail.status, PROCUREMENT_STATUS_META).tone)}
-              dot
-            >
-              {getStatusMeta(purchaseDetail.status, PROCUREMENT_STATUS_META).label}
-            </Badge>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                onClick={() => setPrintPurchaseId(purchaseDetail.id)}
+              >
+                <IconPrinter className="size-3.5" stroke={1.75} />
+                套打预览
+              </Button>
+              <Badge
+                tone={mapTone(getStatusMeta(purchaseDetail.status, PROCUREMENT_STATUS_META).tone)}
+                dot
+              >
+                {getStatusMeta(purchaseDetail.status, PROCUREMENT_STATUS_META).label}
+              </Badge>
+            </div>
           ) : null
         }
         footer={
@@ -1493,6 +1507,16 @@ export default function ProcurementRfqPage({ defaultTab = 'purchase' }: { defaul
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <PrintPreviewModal
+        open={printPurchaseId !== null}
+        onOpenChange={(open) => {
+          if (!open) setPrintPurchaseId(null);
+        }}
+        bizType="PURCHASE_ORDER"
+        bizId={printPurchaseId ?? undefined}
+        title="采购申请单套打预览"
+      />
     </div>
   );
 }

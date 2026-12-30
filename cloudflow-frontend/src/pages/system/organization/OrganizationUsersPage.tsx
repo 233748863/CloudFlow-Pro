@@ -6,6 +6,7 @@ import {
   IconChevronDown,
   IconChevronRight,
   IconEdit,
+  IconEye,
   IconKey,
   IconPlus,
   IconRefresh,
@@ -22,8 +23,11 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SensitiveRevealText } from '@/components/ui/sensitive-reveal';
 import { toast } from '@/components/ui/toast';
+import { useAuth } from '@/context/AuthContext';
 import { cn } from '@/lib/utils';
+import { ROLE_NAME_LABELS, labelOf } from '@/lib/enum-labels';
 import {
   changeUserStatus,
   createDept,
@@ -36,6 +40,7 @@ import {
   getPostOptions,
   getPostPage,
   getUserPage,
+  getUserSensitive,
   resetUserPassword,
   updateDept,
   updatePost,
@@ -60,7 +65,10 @@ function flattenDepts(nodes: SysDeptTreeVO[], level = 0): Array<{ dept: SysDeptT
 
 export default function OrganizationUsersPage({ defaultTab = 'users' }: { defaultTab?: string } = {}) {
   const queryClient = useQueryClient();
+  const { hasPermission } = useAuth();
+  const canRevealUserContact = hasPermission('system:user:query');
   const [activeTab, setActiveTab] = useRouteTab(defaultTab, ['users', 'orgchart', 'posts']);
+  const [loadingPlaintextForEdit, setLoadingPlaintextForEdit] = React.useState(false);
 
   // 部门树状态
   const [selectedDeptId, setSelectedDeptId] = React.useState<number | undefined>(undefined);
@@ -270,6 +278,24 @@ export default function OrganizationUsersPage({ defaultTab = 'users' }: { defaul
     setUserDialogOpen(true);
   };
 
+  const handleLoadEditPlaintext = async () => {
+    if (!editingUser) return;
+    setLoadingPlaintextForEdit(true);
+    try {
+      const sensitive = await getUserSensitive(editingUser.userId);
+      setUserForm((prev) => ({
+        ...prev,
+        phonenumber: sensitive.phonenumber ?? prev.phonenumber,
+        email: sensitive.email ?? prev.email,
+      }));
+      toast.info('已加载用户联系方式明文，本次查看已记入审计日志');
+    } catch (err) {
+      toast.error(getErrorMessage(err, '加载联系方式明文失败'));
+    } finally {
+      setLoadingPlaintextForEdit(false);
+    }
+  };
+
   const renderDeptNodes = (nodes: SysDeptTreeVO[], depth = 0): React.ReactNode =>
     nodes.map((node) => {
       const hasChildren = Boolean(node.children?.length);
@@ -365,7 +391,7 @@ export default function OrganizationUsersPage({ defaultTab = 'users' }: { defaul
       render: (row) => (
         <div className="flex flex-wrap gap-1">
           {(row.roleNames ?? []).length > 0
-            ? row.roleNames!.map((r) => <Badge key={r} tone="info">{r}</Badge>)
+            ? row.roleNames!.map((r) => <Badge key={r} tone="info">{labelOf(r, ROLE_NAME_LABELS, r)}</Badge>)
             : <span className="text-xs text-muted-foreground">-</span>}
         </div>
       ),
@@ -374,9 +400,33 @@ export default function OrganizationUsersPage({ defaultTab = 'users' }: { defaul
       key: 'contact',
       title: '联系方式',
       render: (row) => (
-        <div className="text-xs">
-          <div>{row.phonenumber || '-'}</div>
-          <div className="text-muted-foreground">{row.email || ''}</div>
+        <div className="space-y-0.5 text-xs">
+          <div>
+            {row.phonenumber ? (
+              <SensitiveRevealText
+                masked={row.phonenumber}
+                canReveal={canRevealUserContact}
+                onReveal={async () => {
+                  const res = await getUserSensitive(row.userId);
+                  return res.phonenumber;
+                }}
+              />
+            ) : (
+              '-'
+            )}
+          </div>
+          {row.email ? (
+            <div className="text-muted-foreground">
+              <SensitiveRevealText
+                masked={row.email}
+                canReveal={canRevealUserContact}
+                onReveal={async () => {
+                  const res = await getUserSensitive(row.userId);
+                  return res.email;
+                }}
+              />
+            </div>
+          ) : null}
         </div>
       ),
     },
@@ -717,7 +767,20 @@ export default function OrganizationUsersPage({ defaultTab = 'users' }: { defaul
               </Select>
             </div>
             <div className="space-y-1">
-              <label className="text-xs font-medium text-muted-foreground">手机号</label>
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-medium text-muted-foreground">手机号</label>
+                {editingUser && canRevealUserContact ? (
+                  <button
+                    type="button"
+                    disabled={loadingPlaintextForEdit}
+                    onClick={() => void handleLoadEditPlaintext()}
+                    className="inline-flex cursor-pointer items-center gap-1 text-[11px] text-primary hover:underline disabled:opacity-50"
+                  >
+                    <IconEye className="size-3" />
+                    {loadingPlaintextForEdit ? '加载中…' : '查看明文'}
+                  </button>
+                ) : null}
+              </div>
               <Input value={userForm.phonenumber} onChange={(e) => setUserForm((p) => ({ ...p, phonenumber: e.target.value }))} />
             </div>
             <div className="space-y-1 col-span-2">
@@ -744,7 +807,7 @@ export default function OrganizationUsersPage({ defaultTab = 'users' }: { defaul
                         checked ? 'border-primary bg-[#EFF6FF] font-medium text-primary' : 'border-border text-muted-foreground hover:bg-muted',
                       )}
                     >
-                      {role.roleName}
+                      {labelOf(role.roleName, ROLE_NAME_LABELS, role.roleName)}
                     </button>
                   );
                 })}

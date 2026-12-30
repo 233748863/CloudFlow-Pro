@@ -253,19 +253,94 @@ const NODE_H = 84;
 const NODE_TRACE_PATH = `M ${NODE_W / 2} 0 H ${NODE_W - 10} A 10 10 0 0 1 ${NODE_W} 10 V ${NODE_H - 10} A 10 10 0 0 1 ${NODE_W - 10} ${NODE_H} H 10 A 10 10 0 0 1 0 ${NODE_H - 10} V 10 A 10 10 0 0 1 10 0 Z`;
 
 const APPROVER_TYPE_TEXT: Record<string, string> = {
-  DEPT_LEADER: '直属部门主管',
+  DIRECT_LEADER: '直属上级',
+  DEPT_MANAGER: '部门主管',
+  DEPT_LEADER: '直属上级',
+  MULTI_LEVEL_MANAGER: '多级主管',
   USER: '指定成员',
+  USERS: '指定成员',
+  USER_LIST: '指定成员',
   ROLE: '指定角色',
+  DEPT: '指定部门',
+  INITIATOR: '发起人本人',
+  INITIATOR_SELECTED: '发起人自选',
   INITIATOR_SELECT: '发起人自选',
+  VARIABLE_USER: '表单字段选人',
 };
 
 const SIGN_MODE_TEXT: Record<string, string> = {
   SINGLE: '单人审批',
+  ANY: '或签',
   OR: '或签',
   ALL: '全员会签',
   PERCENT: '按比例会签',
   SEQUENTIAL: '依次审批',
+  WEIGHT: '票签权重',
 };
+
+const TOP_LEVEL_NODE_PROP_KEYS = [
+  'approverType',
+  'approverValue',
+  'directorLevel',
+  'directorFallback',
+  'selectableScope',
+  'rejectStrategy',
+  'rejectToNodeKey',
+  'approveSelf',
+  'signType',
+  'passPercent',
+  'weightSource',
+  'passWeight',
+  'assigneeWeights',
+  'slaHours',
+  'slaAction',
+  'allowAddSign',
+  'allowReduceSign',
+  'allowDelegate',
+  'allowAgent',
+  'allowUrge',
+  'allowRollback',
+  'allowCc',
+  'allowSelection',
+  'allowEdit',
+  'branchStrategy',
+  'joinNodeKey',
+  'condition',
+  'duration',
+] as const;
+
+function normalizeNodeProperties(rawNode: Record<string, unknown>): Record<string, unknown> {
+  const nested =
+    rawNode.properties && typeof rawNode.properties === 'object'
+      ? { ...(rawNode.properties as Record<string, unknown>) }
+      : {};
+  const extraProps =
+    rawNode.props && typeof rawNode.props === 'object'
+      ? (rawNode.props as Record<string, unknown>)
+      : {};
+  const merged: Record<string, unknown> = { ...extraProps, ...nested };
+  for (const key of TOP_LEVEL_NODE_PROP_KEYS) {
+    if (rawNode[key] !== undefined && rawNode[key] !== null) {
+      merged[key] = rawNode[key];
+    }
+  }
+  const rawApprover = String(merged.approverType ?? '').toUpperCase();
+  if (rawApprover === 'DEPT_LEADER') merged.approverType = 'DIRECT_LEADER';
+  else if (rawApprover === 'INITIATOR_SELECT') merged.approverType = 'INITIATOR_SELECTED';
+  else if (rawApprover === 'USERS' || rawApprover === 'USER_LIST') merged.approverType = 'USER';
+
+  const rawSign = String(merged.signType ?? merged.signMode ?? '').toUpperCase();
+  if (rawSign === 'OR') {
+    merged.signType = 'ANY';
+    merged.signMode = 'ANY';
+  } else if (rawSign && rawSign !== 'SINGLE') {
+    merged.signType = rawSign;
+    merged.signMode = rawSign;
+  } else if (!merged.signMode) {
+    merged.signMode = 'SINGLE';
+  }
+  return merged;
+}
 
 function formatTimerSummary(raw: unknown): string {
   const str = String(raw ?? 'PT1H').trim().toUpperCase();
@@ -283,8 +358,8 @@ function summarizeNodeProps(node: DesignerGraphNode, outCount: number): string {
   if (node.type === 'START') return '表单提交后自动发起';
   if (node.type === 'END') return '流程归档并通知发起人';
   if (node.type === 'APPROVAL' || node.type === 'COUNTERSIGN') {
-    const aType = APPROVER_TYPE_TEXT[String(props.approverType ?? 'DEPT_LEADER')] ?? '直属部门主管';
-    const sMode = SIGN_MODE_TEXT[String(props.signMode ?? 'SINGLE')] ?? '单人审批';
+    const aType = APPROVER_TYPE_TEXT[String(props.approverType ?? 'DIRECT_LEADER')] ?? '直属上级';
+    const sMode = SIGN_MODE_TEXT[String(props.signType ?? props.signMode ?? 'SINGLE')] ?? '单人审批';
     return `${aType} · ${sMode}`;
   }
   if (node.type === 'TIMER') return formatTimerSummary(props.duration);
@@ -310,7 +385,12 @@ export function createDefaultGraphModel(): DesignerGraphModel {
         title: '直属主管审批',
         x: 220,
         y: 196,
-        properties: { approverType: 'DEPT_LEADER', signMode: 'SINGLE', emptyAssigneePolicy: 'ADMIN' },
+        properties: {
+          approverType: 'DIRECT_LEADER',
+          signMode: 'SINGLE',
+          rejectStrategy: 'TO_INITIATOR',
+          approveSelf: 'ALLOW',
+        },
       },
       { id: 'end_1', type: 'END', title: '流程结束', x: 220, y: 352, properties: {} },
     ],
@@ -340,10 +420,7 @@ export function parseModelJsonToGraph(modelJson?: string | null): DesignerGraphM
         x: typeof n.x === 'number' ? n.x : typeof pos.x === 'number' ? pos.x : 220,
         y: typeof n.y === 'number' ? n.y : typeof pos.y === 'number' ? pos.y : 40 + idx * 156,
         status: typeof n.status === 'string' ? n.status : undefined,
-        properties:
-          n.properties && typeof n.properties === 'object'
-            ? (n.properties as Record<string, unknown>)
-            : {},
+        properties: normalizeNodeProperties(n),
       };
     });
     const edges: DesignerGraphEdge[] = rawEdges.map((e, idx) => ({
@@ -893,9 +970,21 @@ export function ProcessGraphCanvas({
       y: Math.round(y),
       properties:
         type === 'APPROVAL'
-          ? { approverType: 'DEPT_LEADER', signMode: 'SINGLE', emptyAssigneePolicy: 'ADMIN' }
+          ? {
+              approverType: 'DIRECT_LEADER',
+              signMode: 'SINGLE',
+              rejectStrategy: 'TO_INITIATOR',
+              approveSelf: 'ALLOW',
+            }
           : type === 'COUNTERSIGN'
-            ? { approverType: 'USER', signMode: 'ALL', passPercent: 100 }
+            ? {
+                approverType: 'USER',
+                signMode: 'ALL',
+                signType: 'ALL',
+                passPercent: 100,
+                rejectStrategy: 'TO_INITIATOR',
+                approveSelf: 'ALLOW',
+              }
             : type === 'TIMER'
               ? { duration: 'PT1H' }
               : {},

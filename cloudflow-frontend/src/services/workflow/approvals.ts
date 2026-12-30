@@ -82,9 +82,22 @@ export interface FormSchemaFieldNode {
   maxLength?: number;
   span?: number;
   formula?: string;
+  visibleWhen?: string;
+  visibleExpr?: string;
+  disabledExpr?: string;
+  precision?: number;
   multiple?: boolean;
   accept?: string;
   maskRule?: string;
+  dictType?: string;
+  minRows?: number;
+  maxRows?: number;
+  allowAdd?: boolean;
+  allowDelete?: boolean;
+  allowSort?: boolean;
+  allowCopyRow?: boolean;
+  emptyText?: string;
+  summaryColumns?: Array<{ columnId: string; aggregation: 'SUM' | 'COUNT' | 'AVG' }>;
 }
 
 export interface CountersignVoteItem {

@@ -44,7 +44,7 @@ export const applyFieldFillMappings = (
 
 export const getFieldDisplayValue = (
   field: FormField,
-  data: Record<string, any> | undefined,
+  data: Record<string, unknown> | undefined,
   rawValue: unknown,
 ) => {
   if (field.displayFieldId && data && !isEmptyValue(data[field.displayFieldId])) {

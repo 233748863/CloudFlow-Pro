@@ -33,6 +33,21 @@ import {
 import { getErrorMessage } from '@/utils/errorMessage';
 import { COMMON_STATUS_LABELS, labelOf } from '@/lib/enum-labels';
 
+function isJobEnabled(status?: string): boolean {
+  return status === 'ENABLED' || status === '0';
+}
+
+function formatScheduleSpec(row: SysJobVO): string {
+  if (row.cronExpression && row.cronExpression.trim()) {
+    return row.cronExpression.trim();
+  }
+  if (row.intervalMs && row.intervalMs > 0) {
+    const sec = Math.round(row.intervalMs / 1000);
+    return sec >= 60 && sec % 60 === 0 ? `每 ${sec / 60} 分钟` : `每 ${sec} 秒`;
+  }
+  return row.triggerType === 'FIXED_DELAY' || row.triggerType === 'FIXED_RATE' ? '固定间隔调度' : '未配置';
+}
+
 export default function JobSchedulePage({ defaultViewMode = 'schedule' }: { defaultViewMode?: 'schedule' | 'table' } = {}) {
   const queryClient = useQueryClient();
   const [pageNum, setPageNum] = React.useState(1);
@@ -54,7 +69,7 @@ export default function JobSchedulePage({ defaultViewMode = 'schedule' }: { defa
     handlerName: '',
     cronExpression: '0 0/30 * * * ?',
     jobParams: '',
-    status: '0',
+    status: 'ENABLED',
     remark: '',
   });
 
@@ -81,7 +96,8 @@ export default function JobSchedulePage({ defaultViewMode = 'schedule' }: { defa
   });
 
   const toggleMutation = useMutation({
-    mutationFn: ({ job, status }: { job: SysJobVO; status: string }) => toggleJob(job.jobId, status, job.version),
+    mutationFn: ({ job, status }: { job: SysJobVO; status: 'ENABLED' | 'PAUSED' }) =>
+      toggleJob(job.jobId, status, job.criticalFlag === 1 ? true : undefined),
     onSuccess: async () => {
       toast.success('任务调度状态已更新');
       await queryClient.invalidateQueries({ queryKey: ['job', 'list'] });
@@ -130,14 +146,16 @@ export default function JobSchedulePage({ defaultViewMode = 'schedule' }: { defa
         </div>
       ),
     },
-    { key: 'cronExpression', title: 'Cron 表达式', render: (row) => <span className="font-mono text-xs">{row.cronExpression}</span> },
+    { key: 'cronExpression', title: '调度周期 / Cron', render: (row) => <span className="font-mono text-xs">{formatScheduleSpec(row)}</span> },
     {
       key: 'lastExecuteStatus',
       title: '最近执行',
       render: (row) => (
         <div className="text-xs">
           {row.lastExecuteStatus ? (
-            <Badge tone={row.lastExecuteStatus === 'SUCCESS' ? 'success' : 'danger'}>{row.lastExecuteStatus}</Badge>
+            <Badge tone={row.lastExecuteStatus === 'SUCCESS' ? 'success' : 'danger'}>
+              {labelOf(row.lastExecuteStatus, COMMON_STATUS_LABELS)}
+            </Badge>
           ) : (
             <span className="text-muted-foreground">未执行</span>
           )}
@@ -151,8 +169,8 @@ export default function JobSchedulePage({ defaultViewMode = 'schedule' }: { defa
       width: 85,
       render: (row) => (
         <Switch
-          checked={row.status === '0'}
-          onCheckedChange={(checked) => toggleMutation.mutate({ job: row, status: checked ? '0' : '1' })}
+          checked={isJobEnabled(row.status)}
+          onCheckedChange={(checked) => toggleMutation.mutate({ job: row, status: checked ? 'ENABLED' : 'PAUSED' })}
         />
       ),
     },
@@ -180,9 +198,9 @@ export default function JobSchedulePage({ defaultViewMode = 'schedule' }: { defa
                 jobName: row.jobName,
                 serviceName: row.serviceName,
                 handlerName: row.handlerName,
-                cronExpression: row.cronExpression,
+                cronExpression: row.cronExpression || '',
                 jobParams: row.jobParams || '',
-                status: row.status || '0',
+                status: isJobEnabled(row.status) ? 'ENABLED' : 'PAUSED',
                 remark: row.remark || '',
               });
               setDialogOpen(true);
@@ -244,7 +262,7 @@ export default function JobSchedulePage({ defaultViewMode = 'schedule' }: { defa
                   handlerName: '',
                   cronExpression: '0 0/30 * * * ?',
                   jobParams: '',
-                  status: '0',
+                  status: 'ENABLED',
                   remark: '',
                 });
                 setDialogOpen(true);
@@ -271,12 +289,13 @@ export default function JobSchedulePage({ defaultViewMode = 'schedule' }: { defa
             jobs={(jobsQuery.data?.items ?? []).map<ScheduledJobCard>((row) => ({
               id: String(row.jobId),
               title: row.jobName,
-              service: row.serviceName,
-              cron: row.cronExpression,
-              enabled: row.status === '0',
+              service: row.serviceName || 'system',
+              cron: row.cronExpression ?? '',
+              scheduleLabel: formatScheduleSpec(row),
+              enabled: isJobEnabled(row.status),
               lastStatus: row.lastExecuteStatus,
               lastTime: row.lastExecuteTime,
-              detail: `${row.serviceName} · ${row.handlerName}`,
+              detail: `${row.serviceName || 'system'} · ${row.handlerName || '-'}`,
               payload: row,
             }))}
             onTrigger={(card) => {
@@ -285,7 +304,7 @@ export default function JobSchedulePage({ defaultViewMode = 'schedule' }: { defa
             }}
             onToggle={(card) => {
               const row = card.payload as SysJobVO | undefined;
-              if (row) toggleMutation.mutate({ job: row, status: row.status === '0' ? '1' : '0' });
+              if (row) toggleMutation.mutate({ job: row, status: isJobEnabled(row.status) ? 'PAUSED' : 'ENABLED' });
             }}
             onViewLogs={(card) => {
               const row = card.payload as SysJobVO | undefined;

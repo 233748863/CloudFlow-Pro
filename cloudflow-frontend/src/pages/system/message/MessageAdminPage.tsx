@@ -36,13 +36,17 @@ import {
   type SysMessageTemplateVO,
 } from '@/services/system/message';
 import { getErrorMessage } from '@/utils/errorMessage';
+import { splitRichTextParagraphs } from '@/utils/htmlText';
 import { COMMON_STATUS_LABELS, labelOf } from '@/lib/enum-labels';
 
 const MESSAGE_CHANNEL_LABELS: Record<string, string> = {
+  INTERNAL: '站内信',
   INBOX: '站内信',
   EMAIL: '邮件',
   SMS: '短信',
   WECOM: '企业微信',
+  DINGTALK: '钉钉',
+  FEISHU: '飞书',
   WEBHOOK: 'Webhook',
 };
 
@@ -52,7 +56,11 @@ interface ChannelFormState {
   channelCode: string;
   channelName: string;
   provider: string;
+  signature: string;
+  apiKey: string;
+  apiSecret: string;
   endpoint: string;
+  callbackUrl: string;
   smtpHost: string;
   smtpPort: string;
   smtpUsername: string;
@@ -65,11 +73,15 @@ interface ChannelFormState {
 }
 
 const DEFAULT_CHANNEL_FORM: ChannelFormState = {
-  channelType: 'EMAIL',
+  channelType: 'SMS',
   channelCode: '',
   channelName: '',
-  provider: 'SMTP',
+  provider: 'ALIYUN',
+  signature: '',
+  apiKey: '',
+  apiSecret: '',
   endpoint: '',
+  callbackUrl: '',
   smtpHost: '',
   smtpPort: '465',
   smtpUsername: '',
@@ -77,7 +89,7 @@ const DEFAULT_CHANNEL_FORM: ChannelFormState = {
   fromAddress: '',
   fromName: 'CloudFlowPro',
   priority: '10',
-  status: '0',
+  status: 'ENABLED',
   remark: '',
 };
 
@@ -100,13 +112,13 @@ const DEFAULT_TEMPLATE_FORM: TemplateFormState = {
   templateCode: '',
   templateName: '',
   bizModule: 'SYSTEM',
-  channelType: 'INBOX',
+  channelType: 'INTERNAL',
   messageCategory: 'SYSTEM',
   titleTemplate: '',
   contentTemplate: '',
   linkUrlTemplate: '',
   paramsDeclare: '',
-  status: '0',
+  status: 'ENABLED',
   remark: '',
 };
 
@@ -152,6 +164,7 @@ export default function MessageAdminPage({ defaultTab = 'channels' }: { defaultT
       if (!channelForm.channelCode.trim() || !channelForm.channelName.trim()) {
         throw new Error('请填写渠道编码和名称');
       }
+      const isEmail = channelForm.channelType === 'EMAIL';
       return saveMessageChannel(
         {
           channelId: isChannelEdit ? channelForm.channelId : undefined,
@@ -159,15 +172,19 @@ export default function MessageAdminPage({ defaultTab = 'channels' }: { defaultT
           channelCode: channelForm.channelCode.trim(),
           channelName: channelForm.channelName.trim(),
           provider: channelForm.provider.trim() || undefined,
-          endpoint: channelForm.endpoint.trim() || undefined,
-          smtpHost: channelForm.smtpHost.trim() || undefined,
-          smtpPort: channelForm.smtpPort ? Number(channelForm.smtpPort) : undefined,
-          smtpUsername: channelForm.smtpUsername.trim() || undefined,
-          smtpPwd: channelForm.smtpPwd.trim() || undefined,
-          fromAddress: channelForm.fromAddress.trim() || undefined,
-          fromName: channelForm.fromName.trim() || undefined,
+          signature: !isEmail ? (channelForm.signature.trim() || undefined) : undefined,
+          apiKey: !isEmail ? (channelForm.apiKey.trim() || undefined) : undefined,
+          apiSecret: !isEmail ? (channelForm.apiSecret.trim() || undefined) : undefined,
+          endpoint: !isEmail ? (channelForm.endpoint.trim() || undefined) : undefined,
+          callbackUrl: !isEmail ? (channelForm.callbackUrl.trim() || undefined) : undefined,
+          smtpHost: isEmail ? (channelForm.smtpHost.trim() || undefined) : undefined,
+          smtpPort: isEmail && channelForm.smtpPort ? Number(channelForm.smtpPort) : undefined,
+          smtpUsername: isEmail ? (channelForm.smtpUsername.trim() || undefined) : undefined,
+          smtpPwd: isEmail ? (channelForm.smtpPwd.trim() || undefined) : undefined,
+          fromAddress: isEmail ? (channelForm.fromAddress.trim() || undefined) : undefined,
+          fromName: isEmail ? (channelForm.fromName.trim() || undefined) : undefined,
           priority: channelForm.priority ? Number(channelForm.priority) : 10,
-          status: channelForm.status,
+          status: channelForm.status === '0' ? 'ENABLED' : channelForm.status === '1' ? 'DISABLED' : channelForm.status,
           remark: channelForm.remark.trim() || undefined,
         },
         isChannelEdit,
@@ -183,7 +200,13 @@ export default function MessageAdminPage({ defaultTab = 'channels' }: { defaultT
 
   const testChannelMutation = useMutation({
     mutationFn: (channelId: number) => testMessageChannel(channelId),
-    onSuccess: (res) => toast.success(res.message || '渠道连通测试已触发'),
+    onSuccess: (res) => {
+      if (res.success === false) {
+        toast.error(res.message || '渠道连通测试未通过');
+      } else {
+        toast.success(res.message || '渠道连通测试通过');
+      }
+    },
     onError: (err) => toast.error(getErrorMessage(err, '渠道测试失败')),
   });
 
@@ -277,11 +300,15 @@ export default function MessageAdminPage({ defaultTab = 'channels' }: { defaultT
     setIsChannelEdit(true);
     setChannelForm({
       channelId: row.channelId,
-      channelType: row.channelType,
+      channelType: row.channelType === 'INBOX' ? 'INTERNAL' : row.channelType,
       channelCode: row.channelCode,
       channelName: row.channelName,
       provider: row.provider || '',
+      signature: row.signature || '',
+      apiKey: row.apiKey || '',
+      apiSecret: '',
       endpoint: row.endpoint || '',
+      callbackUrl: row.callbackUrl || '',
       smtpHost: row.smtpHost || '',
       smtpPort: row.smtpPort != null ? String(row.smtpPort) : '465',
       smtpUsername: row.smtpUsername || '',
@@ -289,7 +316,7 @@ export default function MessageAdminPage({ defaultTab = 'channels' }: { defaultT
       fromAddress: row.fromAddress || '',
       fromName: row.fromName || '',
       priority: row.priority != null ? String(row.priority) : '10',
-      status: row.status || '0',
+      status: row.status === '0' ? 'ENABLED' : row.status === '1' ? 'DISABLED' : (row.status || 'ENABLED'),
       remark: row.remark || '',
     });
     setChannelDialogOpen(true);
@@ -308,24 +335,36 @@ export default function MessageAdminPage({ defaultTab = 'channels' }: { defaultT
       templateCode: row.templateCode,
       templateName: row.templateName,
       bizModule: row.bizModule || 'SYSTEM',
-      channelType: row.channelType,
+      channelType: row.channelType === 'INBOX' ? 'INTERNAL' : row.channelType,
       messageCategory: row.messageCategory || 'SYSTEM',
       titleTemplate: row.titleTemplate || '',
       contentTemplate: row.contentTemplate || '',
       linkUrlTemplate: row.linkUrlTemplate || '',
       paramsDeclare: row.paramsDeclare || '',
-      status: row.status || '0',
+      status: row.status === '0' ? 'ENABLED' : row.status === '1' ? 'DISABLED' : (row.status || 'ENABLED'),
       remark: row.remark || '',
     });
     setTemplateDialogOpen(true);
   };
+
+  const isEnabledStatus = (status?: string) => status === 'ENABLED' || status === '0';
 
   const channelColumns: DataTableColumn<SysMessageChannelVO>[] = [
     { key: 'channelCode', title: '渠道编码', render: (row) => <span className="font-mono text-xs">{row.channelCode}</span> },
     { key: 'channelName', title: '渠道名称', render: (row) => <span className="font-medium">{row.channelName}</span> },
     { key: 'channelType', title: '类型', width: 100, render: (row) => <Badge tone="info">{labelOf(row.channelType, MESSAGE_CHANNEL_LABELS)}</Badge> },
     { key: 'provider', title: '服务商', width: 110, render: (row) => <span className="text-muted-foreground">{row.provider || '-'}</span> },
-    { key: 'status', title: '状态', width: 85, render: (row) => <Badge tone={row.status === '0' ? 'success' : 'neutral'}>{row.status === '0' ? '启用' : '停用'}</Badge> },
+    {
+      key: 'implementedFlag',
+      title: '对接状态',
+      width: 90,
+      render: (row) => (
+        <Badge tone={row.implementedFlag === 1 ? 'success' : 'neutral'}>
+          {row.implementedFlag === 1 ? '已对接' : '未实现'}
+        </Badge>
+      ),
+    },
+    { key: 'status', title: '状态', width: 85, render: (row) => <Badge tone={isEnabledStatus(row.status) ? 'success' : 'neutral'}>{isEnabledStatus(row.status) ? '启用' : '停用'}</Badge> },
     {
       key: 'actions',
       title: '操作',
@@ -350,7 +389,7 @@ export default function MessageAdminPage({ defaultTab = 'channels' }: { defaultT
     { key: 'templateName', title: '模板名称', render: (row) => <span className="font-medium">{row.templateName}</span> },
     { key: 'channelType', title: '渠道', width: 100, render: (row) => <Badge tone="info">{labelOf(row.channelType, MESSAGE_CHANNEL_LABELS)}</Badge> },
     { key: 'titleTemplate', title: '标题模板', render: (row) => <span className="truncate text-xs text-muted-foreground">{row.titleTemplate}</span> },
-    { key: 'status', title: '状态', width: 80, render: (row) => <Badge tone={row.status === '0' ? 'success' : 'neutral'}>{row.status === '0' ? '启用' : '停用'}</Badge> },
+    { key: 'status', title: '状态', width: 80, render: (row) => <Badge tone={isEnabledStatus(row.status) ? 'success' : 'neutral'}>{isEnabledStatus(row.status) ? '启用' : '停用'}</Badge> },
     {
       key: 'actions',
       title: '操作',
@@ -519,13 +558,25 @@ export default function MessageAdminPage({ defaultTab = 'channels' }: { defaultT
           <div className="grid grid-cols-2 gap-3 py-2 text-xs">
             <div className="space-y-1">
               <label className="font-medium text-muted-foreground">渠道类型 *</label>
-              <Select value={channelForm.channelType} onValueChange={(v) => setChannelForm((p) => ({ ...p, channelType: String(v ?? 'EMAIL') }))}>
+              <Select
+                value={channelForm.channelType}
+                onValueChange={(v) => {
+                  const nextType = String(v ?? 'SMS');
+                  setChannelForm((p) => ({
+                    ...p,
+                    channelType: nextType,
+                    provider: nextType === 'SMS' ? (p.provider || 'ALIYUN') : nextType === 'EMAIL' ? 'SMTP' : nextType,
+                  }));
+                }}
+              >
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="INBOX">站内信 (INBOX)</SelectItem>
+                  <SelectItem value="INTERNAL">站内信 (INTERNAL)</SelectItem>
                   <SelectItem value="EMAIL">邮件 (EMAIL)</SelectItem>
                   <SelectItem value="SMS">短信 (SMS)</SelectItem>
                   <SelectItem value="WECOM">企业微信 (WECOM)</SelectItem>
+                  <SelectItem value="DINGTALK">钉钉 (DINGTALK)</SelectItem>
+                  <SelectItem value="FEISHU">飞书 (FEISHU)</SelectItem>
                   <SelectItem value="WEBHOOK">Webhook</SelectItem>
                 </SelectContent>
               </Select>
@@ -539,36 +590,81 @@ export default function MessageAdminPage({ defaultTab = 'channels' }: { defaultT
               <Input value={channelForm.channelName} onChange={(e) => setChannelForm((p) => ({ ...p, channelName: e.target.value }))} />
             </div>
             <div className="space-y-1">
-              <label className="font-medium text-muted-foreground">服务商</label>
-              <Input value={channelForm.provider} onChange={(e) => setChannelForm((p) => ({ ...p, provider: e.target.value }))} />
+              <label className="font-medium text-muted-foreground">
+                {channelForm.channelType === 'SMS' ? '短信服务商（ALIYUN/TENCENT/WEBHOOK）' : '服务商'}
+              </label>
+              <Input
+                value={channelForm.provider}
+                placeholder={channelForm.channelType === 'SMS' ? 'ALIYUN / TENCENT / WEBHOOK' : ''}
+                onChange={(e) => setChannelForm((p) => ({ ...p, provider: e.target.value }))}
+              />
             </div>
-            <div className="space-y-1">
-              <label className="font-medium text-muted-foreground">SMTP 主机 / Endpoint</label>
-              <Input value={channelForm.channelType === 'EMAIL' ? channelForm.smtpHost : channelForm.endpoint} onChange={(e) => setChannelForm((p) => channelForm.channelType === 'EMAIL' ? { ...p, smtpHost: e.target.value } : { ...p, endpoint: e.target.value })} />
-            </div>
-            <div className="space-y-1">
-              <label className="font-medium text-muted-foreground">SMTP 端口</label>
-              <Input type="number" value={channelForm.smtpPort} onChange={(e) => setChannelForm((p) => ({ ...p, smtpPort: e.target.value }))} />
-            </div>
-            <div className="space-y-1">
-              <label className="font-medium text-muted-foreground">账号 / 发件邮箱</label>
-              <Input value={channelForm.fromAddress} onChange={(e) => setChannelForm((p) => ({ ...p, fromAddress: e.target.value, smtpUsername: e.target.value }))} />
-            </div>
-            <div className="space-y-1">
-              <label className="font-medium text-muted-foreground">密钥 / 授权码（留空不改）</label>
-              <Input type="password" value={channelForm.smtpPwd} onChange={(e) => setChannelForm((p) => ({ ...p, smtpPwd: e.target.value }))} />
-            </div>
+            {channelForm.channelType === 'EMAIL' ? (
+              <>
+                <div className="space-y-1">
+                  <label className="font-medium text-muted-foreground">SMTP 主机</label>
+                  <Input value={channelForm.smtpHost} onChange={(e) => setChannelForm((p) => ({ ...p, smtpHost: e.target.value }))} />
+                </div>
+                <div className="space-y-1">
+                  <label className="font-medium text-muted-foreground">SMTP 端口</label>
+                  <Input type="number" value={channelForm.smtpPort} onChange={(e) => setChannelForm((p) => ({ ...p, smtpPort: e.target.value }))} />
+                </div>
+                <div className="space-y-1">
+                  <label className="font-medium text-muted-foreground">发件邮箱 / 账号</label>
+                  <Input value={channelForm.fromAddress} onChange={(e) => setChannelForm((p) => ({ ...p, fromAddress: e.target.value, smtpUsername: e.target.value }))} />
+                </div>
+                <div className="space-y-1">
+                  <label className="font-medium text-muted-foreground">SMTP 授权码（留空不改）</label>
+                  <Input type="password" value={channelForm.smtpPwd} onChange={(e) => setChannelForm((p) => ({ ...p, smtpPwd: e.target.value }))} />
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="space-y-1">
+                  <label className="font-medium text-muted-foreground">
+                    {channelForm.channelType === 'SMS' ? '短信签名 *' : '渠道签名（可选）'}
+                  </label>
+                  <Input
+                    value={channelForm.signature}
+                    placeholder={channelForm.channelType === 'SMS' ? '如：云流办公' : ''}
+                    onChange={(e) => setChannelForm((p) => ({ ...p, signature: e.target.value }))}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="font-medium text-muted-foreground">网关地址 Endpoint（阿里云/腾讯云可留空）</label>
+                  <Input
+                    value={channelForm.endpoint}
+                    placeholder="https://dysmsapi.aliyuncs.com/"
+                    onChange={(e) => setChannelForm((p) => ({ ...p, endpoint: e.target.value }))}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="font-medium text-muted-foreground">API Key / AccessKeyId</label>
+                  <Input value={channelForm.apiKey} onChange={(e) => setChannelForm((p) => ({ ...p, apiKey: e.target.value }))} />
+                </div>
+                <div className="space-y-1">
+                  <label className="font-medium text-muted-foreground">API Secret（编辑留空不改）</label>
+                  <Input type="password" value={channelForm.apiSecret} onChange={(e) => setChannelForm((p) => ({ ...p, apiSecret: e.target.value }))} />
+                </div>
+                {channelForm.channelType === 'SMS' ? (
+                  <div className="col-span-2 space-y-1">
+                    <label className="font-medium text-muted-foreground">扩展参数 / 腾讯云 SmsSdkAppId（可选）</label>
+                    <Input value={channelForm.callbackUrl} onChange={(e) => setChannelForm((p) => ({ ...p, callbackUrl: e.target.value }))} />
+                  </div>
+                ) : null}
+              </>
+            )}
             <div className="space-y-1">
               <label className="font-medium text-muted-foreground">优先级</label>
               <Input type="number" value={channelForm.priority} onChange={(e) => setChannelForm((p) => ({ ...p, priority: e.target.value }))} />
             </div>
             <div className="space-y-1">
               <label className="font-medium text-muted-foreground">状态</label>
-              <Select value={channelForm.status} onValueChange={(v) => setChannelForm((p) => ({ ...p, status: String(v ?? '0') }))}>
+              <Select value={channelForm.status} onValueChange={(v) => setChannelForm((p) => ({ ...p, status: String(v ?? 'ENABLED') }))}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="0">启用</SelectItem>
-                  <SelectItem value="1">停用</SelectItem>
+                  <SelectItem value="ENABLED">启用</SelectItem>
+                  <SelectItem value="DISABLED">停用</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -598,13 +694,15 @@ export default function MessageAdminPage({ defaultTab = 'channels' }: { defaultT
             </div>
             <div className="space-y-1">
               <label className="font-medium text-muted-foreground">渠道类型</label>
-              <Select value={templateForm.channelType} onValueChange={(v) => setTemplateForm((p) => ({ ...p, channelType: String(v ?? 'INBOX') }))}>
+              <Select value={templateForm.channelType} onValueChange={(v) => setTemplateForm((p) => ({ ...p, channelType: String(v ?? 'INTERNAL') }))}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="INBOX">站内信</SelectItem>
+                  <SelectItem value="INTERNAL">站内信</SelectItem>
                   <SelectItem value="EMAIL">邮件</SelectItem>
                   <SelectItem value="SMS">短信</SelectItem>
                   <SelectItem value="WECOM">企业微信</SelectItem>
+                  <SelectItem value="DINGTALK">钉钉</SelectItem>
+                  <SelectItem value="FEISHU">飞书</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -626,11 +724,11 @@ export default function MessageAdminPage({ defaultTab = 'channels' }: { defaultT
             </div>
             <div className="space-y-1">
               <label className="font-medium text-muted-foreground">状态</label>
-              <Select value={templateForm.status} onValueChange={(v) => setTemplateForm((p) => ({ ...p, status: String(v ?? '0') }))}>
+              <Select value={templateForm.status} onValueChange={(v) => setTemplateForm((p) => ({ ...p, status: String(v ?? 'ENABLED') }))}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="0">启用</SelectItem>
-                  <SelectItem value="1">停用</SelectItem>
+                  <SelectItem value="ENABLED">启用</SelectItem>
+                  <SelectItem value="DISABLED">停用</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -656,7 +754,20 @@ export default function MessageAdminPage({ defaultTab = 'channels' }: { defaultT
             {previewResult ? (
               <div className="space-y-2 rounded border border-border bg-muted/25 p-3">
                 <div><span className="text-muted-foreground">渲染标题：</span><span className="font-medium">{previewResult.title || '-'}</span></div>
-                <div className="whitespace-pre-wrap"><span className="text-muted-foreground">渲染正文：</span>{previewResult.content || '-'}</div>
+                <div className="space-y-1">
+                  <span className="text-muted-foreground">渲染正文：</span>
+                  {(() => {
+                    const paragraphs = splitRichTextParagraphs(previewResult.content);
+                    if (paragraphs.length === 0) return <span>-</span>;
+                    return (
+                      <div className="mt-1 space-y-1 text-foreground">
+                        {paragraphs.map((line, index) => (
+                          <p key={index} className="break-words">{line}</p>
+                        ))}
+                      </div>
+                    );
+                  })()}
+                </div>
               </div>
             ) : null}
           </div>

@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SensitiveRevealText } from '@/components/ui/sensitive-reveal';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from '@/components/ui/toast';
@@ -35,7 +36,14 @@ import type {
   PositionOption,
 } from '@/services/hr/types';
 import { getErrorMessage } from '@/utils/errorMessage';
-import { formatDateText, formatMoney, statusMeta } from './_components/hrFormat';
+import {
+  formatContractTypeLabel,
+  formatDateText,
+  formatDocumentTypeLabel,
+  formatMoney,
+  formatRelationshipLabel,
+  statusMeta,
+} from './_components/hrFormat';
 
 function flattenDepts(nodes: DeptTreeNode[], depth = 0): Array<{ node: DeptTreeNode; depth: number }> {
   const out: Array<{ node: DeptTreeNode; depth: number }> = [];
@@ -428,9 +436,33 @@ export default function HrPeopleOrgPage({ defaultTab = 'roster' }: { defaultTab?
         key: 'contact',
         title: '联系方式',
         render: (row) => (
-          <div className="text-xs text-muted-foreground tabular-nums">
-            <div>{row.phone || '—'}</div>
-            <div>{row.email || ''}</div>
+          <div className="space-y-0.5 text-xs text-muted-foreground tabular-nums">
+            <div>
+              {row.phone ? (
+                <SensitiveRevealText
+                  masked={row.phone}
+                  canReveal={Boolean(row.canViewPlaintext)}
+                  onReveal={async () => {
+                    const data = await hrPeopleOrgApi.getEmployeeSensitive(row.id);
+                    return data.phone;
+                  }}
+                />
+              ) : (
+                '—'
+              )}
+            </div>
+            {row.email ? (
+              <div>
+                <SensitiveRevealText
+                  masked={row.email}
+                  canReveal={Boolean(row.canViewPlaintext)}
+                  onReveal={async () => {
+                    const data = await hrPeopleOrgApi.getEmployeeSensitive(row.id);
+                    return data.email;
+                  }}
+                />
+              </div>
+            ) : null}
           </div>
         ),
       },
@@ -513,6 +545,7 @@ export default function HrPeopleOrgPage({ defaultTab = 'roster' }: { defaultTab?
   );
 
   const drawerData = profileDrawerQuery.data;
+  const drawerCanReveal = Boolean(drawerData?.canViewPlaintext ?? drawerData?.employee?.canViewPlaintext);
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-background">
@@ -810,12 +843,40 @@ export default function HrPeopleOrgPage({ defaultTab = 'roster' }: { defaultTab?
 
             <TabsContent value="base" className="space-y-4">
               <div className="grid grid-cols-2 gap-3 rounded-[8px] border border-border p-3 text-[13px]">
-                <div><span className="text-muted-foreground">工号：</span>{drawerData.employee.employeeNo || '—'}</div>
-                <div><span className="text-muted-foreground">手机号：</span>{drawerData.employee.phone || '—'}</div>
-                <div><span className="text-muted-foreground">邮箱：</span>{drawerData.employee.email || '—'}</div>
-                <div><span className="text-muted-foreground">入职日期：</span>{formatDateText(drawerData.employee.hireDate)}</div>
+                <div><span className="text-muted-foreground">工号：</span><span className="tabular-nums">{drawerData.employee.employeeNo || '—'}</span></div>
+                <div className="flex items-center gap-1">
+                  <span className="shrink-0 text-muted-foreground">手机号：</span>
+                  {drawerData.employee.phone ? (
+                    <SensitiveRevealText
+                      masked={drawerData.employee.phone}
+                      canReveal={drawerCanReveal}
+                      onReveal={async () => {
+                        const data = await hrPeopleOrgApi.getEmployeeSensitive(drawerData.employee.id);
+                        return data.phone;
+                      }}
+                    />
+                  ) : (
+                    <span>—</span>
+                  )}
+                </div>
+                <div className="flex items-center gap-1">
+                  <span className="shrink-0 text-muted-foreground">邮箱：</span>
+                  {drawerData.employee.email ? (
+                    <SensitiveRevealText
+                      masked={drawerData.employee.email}
+                      canReveal={drawerCanReveal}
+                      onReveal={async () => {
+                        const data = await hrPeopleOrgApi.getEmployeeSensitive(drawerData.employee.id);
+                        return data.email;
+                      }}
+                    />
+                  ) : (
+                    <span>—</span>
+                  )}
+                </div>
+                <div><span className="text-muted-foreground">入职日期：</span><span className="tabular-nums">{formatDateText(drawerData.employee.hireDate)}</span></div>
                 <div><span className="text-muted-foreground">职族 / 职级：</span>{[drawerData.familyName, drawerData.levelName].filter(Boolean).join(' / ') || '—'}</div>
-                <div><span className="text-muted-foreground">薪档 / 现薪：</span>{drawerData.compGradeName || '—'} · {formatMoney(drawerData.currentTotalSalary)}</div>
+                <div><span className="text-muted-foreground">薪档 / 现薪：</span>{drawerData.compGradeName || '—'} · <span className="tabular-nums">{formatMoney(drawerData.currentTotalSalary)}</span></div>
               </div>
             </TabsContent>
 
@@ -828,9 +889,9 @@ export default function HrPeopleOrgPage({ defaultTab = 'roster' }: { defaultTab?
               </div>
               <DataTablePro
                 columns={[
-                  { key: 'no', title: '合同编号', render: (r) => r.contractNo || `#${r.id}` },
-                  { key: 'type', title: '类型', render: (r) => r.contractType || '—' },
-                  { key: 'period', title: '期限', render: (r) => `${formatDateText(r.startDate)} ~ ${formatDateText(r.endDate)}` },
+                  { key: 'no', title: '合同编号', render: (r) => <span className="tabular-nums">{r.contractNo || `#${r.id}`}</span> },
+                  { key: 'type', title: '类型', render: (r) => formatContractTypeLabel(r.contractType) },
+                  { key: 'period', title: '期限', render: (r) => <span className="tabular-nums">{formatDateText(r.startDate)} ~ {formatDateText(r.endDate)}</span> },
                   { key: 'status', title: '状态', render: (r) => <Badge tone={statusMeta(r.status).tone}>{statusMeta(r.status).label}</Badge> },
                   {
                     key: 'ops',
@@ -860,9 +921,25 @@ export default function HrPeopleOrgPage({ defaultTab = 'roster' }: { defaultTab?
                 </div>
                 <DataTablePro
                   columns={[
-                    { key: 'type', title: '证件类型', render: (r) => r.documentType || '—' },
-                    { key: 'no', title: '证件号', render: (r) => r.documentNo || '—' },
-                    { key: 'exp', title: '到期日', render: (r) => formatDateText(r.expiryDate) },
+                    { key: 'type', title: '证件类型', render: (r) => formatDocumentTypeLabel(r.documentType) },
+                    {
+                      key: 'no',
+                      title: '证件号',
+                      render: (r) =>
+                        r.documentNo ? (
+                          <SensitiveRevealText
+                            masked={r.documentNo}
+                            canReveal={drawerCanReveal}
+                            onReveal={async () => {
+                              const data = await hrPeopleOrgApi.getEmployeeSensitive(drawerData.employee.id);
+                              return data.documents?.find((d) => d.id === r.id)?.documentNo;
+                            }}
+                          />
+                        ) : (
+                          '—'
+                        ),
+                    },
+                    { key: 'exp', title: '到期日', render: (r) => <span className="tabular-nums">{formatDateText(r.expiryDate)}</span> },
                     {
                       key: 'ops',
                       title: '操作',
@@ -884,8 +961,34 @@ export default function HrPeopleOrgPage({ defaultTab = 'roster' }: { defaultTab?
                 <DataTablePro
                   columns={[
                     { key: 'bank', title: '开户行', render: (r) => r.bankName },
-                    { key: 'card', title: '卡号（脱敏）', render: (r) => r.cardNo || '—' },
-                    { key: 'def', title: '默认', render: (r) => <Badge tone={r.isDefault === 1 ? 'success' : 'neutral'}>{r.isDefault === 1 ? '默认卡' : '普通'}</Badge> },
+                    { key: 'branch', title: '支行', render: (r) => r.bankBranch || r.branchName || '—' },
+                    {
+                      key: 'card',
+                      title: '卡号',
+                      render: (r) => {
+                        const maskedCard = r.accountNo || r.cardNo;
+                        return maskedCard ? (
+                          <SensitiveRevealText
+                            masked={maskedCard}
+                            canReveal={drawerCanReveal}
+                            onReveal={async () => {
+                              const data = await hrPeopleOrgApi.getEmployeeSensitive(drawerData.employee.id);
+                              return data.bankCards?.find((b) => b.id === r.id)?.accountNo;
+                            }}
+                          />
+                        ) : (
+                          '—'
+                        );
+                      },
+                    },
+                    {
+                      key: 'def',
+                      title: '默认',
+                      render: (r) => {
+                        const isPrimary = Boolean(r.isPrimary) || r.isDefault === 1;
+                        return <Badge tone={isPrimary ? 'success' : 'neutral'}>{isPrimary ? '默认卡' : '普通'}</Badge>;
+                      },
+                    },
                   ]}
                   data={drawerData.bankCards ?? []}
                   rowKey={(r) => r.id}
@@ -905,8 +1008,24 @@ export default function HrPeopleOrgPage({ defaultTab = 'roster' }: { defaultTab?
                 <DataTablePro
                   columns={[
                     { key: 'name', title: '姓名', render: (r) => r.contactName },
-                    { key: 'rel', title: '关系', render: (r) => r.relationship || '—' },
-                    { key: 'phone', title: '电话', render: (r) => r.phone || '—' },
+                    { key: 'rel', title: '关系', render: (r) => formatRelationshipLabel(r.relationship) },
+                    {
+                      key: 'phone',
+                      title: '电话',
+                      render: (r) =>
+                        r.phone ? (
+                          <SensitiveRevealText
+                            masked={r.phone}
+                            canReveal={drawerCanReveal}
+                            onReveal={async () => {
+                              const data = await hrPeopleOrgApi.getEmployeeSensitive(drawerData.employee.id);
+                              return data.emergencyContacts?.find((c) => c.id === r.id)?.phone;
+                            }}
+                          />
+                        ) : (
+                          '—'
+                        ),
+                    },
                     {
                       key: 'ops',
                       title: '操作',
@@ -928,8 +1047,41 @@ export default function HrPeopleOrgPage({ defaultTab = 'roster' }: { defaultTab?
                 <DataTablePro
                   columns={[
                     { key: 'name', title: '姓名', render: (r) => r.memberName },
-                    { key: 'rel', title: '关系', render: (r) => r.relationship },
-                    { key: 'phone', title: '电话', render: (r) => r.phone || '—' },
+                    { key: 'rel', title: '关系', render: (r) => formatRelationshipLabel(r.relationship) },
+                    {
+                      key: 'phone',
+                      title: '电话',
+                      render: (r) =>
+                        r.phone ? (
+                          <SensitiveRevealText
+                            masked={r.phone}
+                            canReveal={drawerCanReveal}
+                            onReveal={async () => {
+                              const data = await hrPeopleOrgApi.getEmployeeSensitive(drawerData.employee.id);
+                              return data.familyMembers?.find((m) => m.id === r.id)?.phone;
+                            }}
+                          />
+                        ) : (
+                          '—'
+                        ),
+                    },
+                    {
+                      key: 'idCard',
+                      title: '证件号',
+                      render: (r) =>
+                        r.idCardNo ? (
+                          <SensitiveRevealText
+                            masked={r.idCardNo}
+                            canReveal={drawerCanReveal}
+                            onReveal={async () => {
+                              const data = await hrPeopleOrgApi.getEmployeeSensitive(drawerData.employee.id);
+                              return data.familyMembers?.find((m) => m.id === r.id)?.idCardNo;
+                            }}
+                          />
+                        ) : (
+                          '—'
+                        ),
+                    },
                   ]}
                   data={drawerData.familyMembers ?? []}
                   rowKey={(r) => r.id}

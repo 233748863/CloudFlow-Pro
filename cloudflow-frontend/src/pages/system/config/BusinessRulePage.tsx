@@ -36,7 +36,18 @@ import {
   type RuleEvaluateResultVO,
 } from '@/services/system/config';
 import { getErrorMessage } from '@/utils/errorMessage';
-import { BIZ_MODULE_LABELS, COMMON_STATUS_LABELS, RULE_EFFECT_LABELS, labelOf } from '@/lib/enum-labels';
+import { BIZ_MODULE_LABELS, COMMON_STATUS_LABELS, OA_BIZ_TYPE_LABELS, RULE_EFFECT_LABELS, labelOf } from '@/lib/enum-labels';
+
+function ruleResultTone(result?: string | null): 'danger' | 'warning' | 'success' {
+  const key = String(result ?? '').trim().toUpperCase();
+  if (['BLOCK', 'BLOCKED', 'REJECT', 'REJECTED', 'DENY', '拦截', '驳回'].includes(key)) {
+    return 'danger';
+  }
+  if (['WARN', 'WARNING', 'ALERT', '预警', '告警'].includes(key)) {
+    return 'warning';
+  }
+  return 'success';
+}
 
 interface RuleConditionItem {
   field: string;
@@ -367,14 +378,23 @@ export default function BusinessRulePage() {
 
   const hitColumns: DataTableColumn<BusinessRuleHitRecordVO>[] = [
     { key: 'ruleCode', title: '规则编码', render: (row) => <span className="font-mono text-xs">{row.ruleCode}</span> },
-    { key: 'businessType', title: '业务单据', width: 150, render: (row) => <span className="text-xs">{row.businessType || '-'} #{row.businessId ?? '-'}</span> },
+    {
+      key: 'businessType',
+      title: '业务单据',
+      width: 170,
+      render: (row) => (
+        <span className="text-xs">
+          {labelOf(row.businessType, OA_BIZ_TYPE_LABELS, '业务单据')} #{row.businessId ?? '-'}
+        </span>
+      ),
+    },
     { key: 'values', title: '实际值 / 阈值', width: 150, render: (row) => <span className="tabular-nums text-xs">{row.actualValue ?? 0} / {row.thresholdValue ?? 0}</span> },
     {
       key: 'hitResult',
       title: '命中结果',
       width: 100,
       render: (row) => (
-        <Badge tone={row.hitResult === 'BLOCK' ? 'danger' : row.hitResult === 'WARN' || row.hitResult === 'ALERT' ? 'warning' : 'success'}>
+        <Badge tone={ruleResultTone(row.hitResult)}>
           {labelOf(row.hitResult, RULE_EFFECT_LABELS)}
         </Badge>
       ),
@@ -650,7 +670,7 @@ export default function BusinessRulePage() {
                 <div className="flex items-center gap-2">
                   <span>判定结果：</span>
                   <Badge tone={evalResult.blocked ? 'danger' : evalResult.warning ? 'warning' : 'success'}>
-                    {evalResult.matched ? `命中 (${evalResult.effect})` : '未命中 (PASS)'}
+                    {evalResult.matched ? `命中（${labelOf(evalResult.effect, RULE_EFFECT_LABELS)}）` : '未命中（放行）'}
                   </Badge>
                 </div>
                 <div className="text-muted-foreground">{evalResult.message}</div>

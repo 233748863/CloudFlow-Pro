@@ -243,7 +243,7 @@ export function DateTimePicker({
         : '选择日期与时间');
 
   return (
-    <div data-slot="date-time-picker" className="relative w-full min-w-0">
+    <div data-slot="date-time-picker" className={cn('relative w-full min-w-0', className)}>
       {name ? <input type="hidden" name={name} value={currentVal} required={required} /> : null}
       <Popover open={open} onOpenChange={disabled ? undefined : setOpen}>
         <PopoverTrigger
@@ -257,7 +257,6 @@ export function DateTimePicker({
               className={cn(
                 'focus-field flex w-full min-w-0 cursor-pointer items-center justify-between gap-2 rounded-[8px] border border-[#E5E5E5] bg-card px-2.5 text-left text-[13px] text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-colors hover:border-[#D4D4D4] disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-muted/60 disabled:opacity-60 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:border-[#2E2E32] dark:hover:border-[#3E3E44]',
                 controlSize === 'lg' ? 'h-9' : 'h-8',
-                className,
               )}
             />
           }

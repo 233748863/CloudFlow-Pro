@@ -22,11 +22,16 @@ import { http } from '@/services/http';
 import { getErrorMessage } from '@/utils/errorMessage';
 
 export interface PrintTemplateOption {
-  templateId: number;
+  templateId?: number;
   templateCode?: string;
   templateName: string;
+  templateFormat?: string;
   outputFormat?: string;
+  defaultFlag?: number;
 }
+
+const getOptionValue = (tpl: PrintTemplateOption): string =>
+  tpl.templateCode || (tpl.templateId != null ? String(tpl.templateId) : '');
 
 export interface PrintPreviewModalProps {
   open: boolean;
@@ -72,15 +77,29 @@ export function PrintPreviewModal({
   React.useEffect(() => {
     if (presetTemplateId) {
       setSelectedTemplateId(String(presetTemplateId));
+    } else {
+      setSelectedTemplateId('');
+    }
+    setRenderedHtml('');
+    setRenderedBlobUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return '';
+    });
+  }, [bizType, bizId, presetTemplateId]);
+
+  React.useEffect(() => {
+    if (presetTemplateId) {
+      setSelectedTemplateId(String(presetTemplateId));
     } else if (templatesQuery.data?.length && !selectedTemplateId) {
-      setSelectedTemplateId(String(templatesQuery.data[0].templateId));
+      const firstValue = getOptionValue(templatesQuery.data[0]);
+      if (firstValue) setSelectedTemplateId(firstValue);
     }
   }, [presetTemplateId, selectedTemplateId, templatesQuery.data]);
 
   const renderMutation = useMutation({
     mutationFn: async (tid: string) => {
       if (!tid) throw new Error('请选择打印模板');
-      const tpl = templatesQuery.data?.find((t) => String(t.templateId) === tid);
+      const tpl = templatesQuery.data?.find((t) => getOptionValue(t) === tid);
       const url = presetTemplateId && !bizId
         ? `/auth/system/print/templates/${tid}/preview`
         : `/auth/system/print/${encodeURIComponent(bizType)}/${encodeURIComponent(String(bizId ?? 0))}`;
@@ -90,7 +109,7 @@ export function PrintPreviewModal({
         {
           params: presetTemplateId && !bizId
             ? { outputFormat: 'HTML' }
-            : { templateCode: tpl?.templateCode, outputFormat: 'HTML' },
+            : { templateCode: tpl?.templateCode || tid, outputFormat: 'HTML' },
           responseType: 'blob',
         },
       );
@@ -143,11 +162,14 @@ export function PrintPreviewModal({
                     <SelectValue placeholder="请选择打印模板" />
                   </SelectTrigger>
                   <SelectContent>
-                    {(templatesQuery.data ?? []).map((tpl) => (
-                      <SelectItem key={tpl.templateId} value={String(tpl.templateId)}>
-                        {tpl.templateName}
-                      </SelectItem>
-                    ))}
+                    {(templatesQuery.data ?? []).map((tpl) => {
+                      const val = getOptionValue(tpl);
+                      return (
+                        <SelectItem key={val || tpl.templateName} value={val}>
+                          {tpl.templateName}
+                        </SelectItem>
+                      );
+                    })}
                   </SelectContent>
                 </Select>
               </div>
@@ -191,7 +213,7 @@ export function PrintPreviewModal({
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
             关闭
           </Button>
-          <Button type="button" disabled={!renderedHtml || renderMutation.isPending} onClick={handlePrint}>
+          <Button type="button" disabled={(!renderedHtml && !renderedBlobUrl) || renderMutation.isPending} onClick={handlePrint}>
             <IconPrinter className="size-3.5" />
             立即打印
           </Button>
