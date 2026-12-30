@@ -67,4 +67,29 @@
           AND deleted = 0
     </update>
 
+    <update id="cancelForOffboard">
+        UPDATE biz_business_trip
+        SET status = #{targetStatus},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND id = #{id}
+          AND deleted = 0
+          AND status IN
+          <foreach collection="cancellableStatuses" item="st" open="(" separator="," close=")">
+              #{st}
+          </foreach>
+    </update>
+
+    <select id="countBlockingByUserId" resultType="long">
+        SELECT COUNT(1)
+        FROM biz_business_trip
+        WHERE user_id = #{userId}
+          AND deleted = 0
+          AND status IN
+          <foreach collection="statuses" item="st" open="(" separator="," close=")">
+              #{st}
+          </foreach>
+    </select>
+
 </mapper>

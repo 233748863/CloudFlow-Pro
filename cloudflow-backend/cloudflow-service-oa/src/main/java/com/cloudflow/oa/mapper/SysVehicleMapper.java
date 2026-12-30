@@ -4,7 +4,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.cloudflow.oa.domain.SysVehicle;
-import com.cloudflow.oa.domain.vo.VehicleProfileVO;
+import com.cloudflow.oa.domain.vo.VehicleVO;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Mapper;
 
@@ -16,8 +16,8 @@ import java.util.List;
 @Mapper
 public interface SysVehicleMapper extends BaseMapper<SysVehicle> {
 
-    IPage<SysVehicle> selectVehiclePage(Page<SysVehicle> page,
-                                        @Param("query") SysVehicle query);
+    IPage<VehicleVO> selectVehiclePage(Page<VehicleVO> page,
+                                       @Param("query") SysVehicle query);
 
-    List<SysVehicle> selectAvailableWithRuntime();
+    List<VehicleVO> selectAvailableWithRuntime();
 }

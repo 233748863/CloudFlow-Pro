@@ -51,10 +51,4 @@ public class OaBudgetPlan implements Serializable {
     private String updateBy;
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime updateTime;
-
-    @TableField(exist = false)
-    private List<OaBudgetLine> lines;
-
-    @TableField(exist = false)
-    private String thresholdStatus;
 }

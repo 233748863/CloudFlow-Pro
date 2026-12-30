@@ -6,4 +6,18 @@
         id, tenant_id, purchase_id, item_id, consumable_id, consumable_name, received_quantity, operator_id, operator_name, receipt_time, remark, create_by, create_time
     </sql>
 
+    <select id="selectByTenantAndId" resultType="com.cloudflow.oa.domain.BizPurchaseReceipt">
+        SELECT <include refid="Base_Column_List"/>
+        FROM biz_purchase_receipt
+        WHERE tenant_id = #{tenantId}
+          AND id = #{id}
+    </select>
+
+    <select id="countByPurchaseId" resultType="long">
+        SELECT COUNT(*)
+        FROM biz_purchase_receipt
+        WHERE tenant_id = #{tenantId}
+          AND purchase_id = #{purchaseId}
+    </select>
+
 </mapper>

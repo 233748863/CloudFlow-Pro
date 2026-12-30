@@ -25,4 +25,13 @@
           AND expire_date IS NOT NULL
         ORDER BY supplier_id ASC, qualification_id ASC
     </select>
+
+    <update id="clearVerifyFields">
+        UPDATE oa_supplier_qualification
+        SET verify_by = NULL,
+            verify_time = NULL,
+            reject_reason = NULL
+        WHERE qualification_id = #{qualificationId}
+          AND deleted = 0
+    </update>
 </mapper>

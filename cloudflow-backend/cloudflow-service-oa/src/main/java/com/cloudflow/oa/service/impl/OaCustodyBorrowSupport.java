@@ -1,6 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.message.api.MessageSender;
 import com.cloudflow.oa.domain.OaBorrowReminderLog;
@@ -140,11 +139,8 @@ public final class OaCustodyBorrowSupport {
     public static boolean hasAutoReminder(OaBorrowReminderLogMapper reminderLogMapper,
                                           String businessType,
                                           Long businessId) {
-        Long existing = reminderLogMapper.selectCount(new LambdaQueryWrapper<OaBorrowReminderLog>()
-                .eq(OaBorrowReminderLog::getBusinessType, businessType)
-                .eq(OaBorrowReminderLog::getBusinessId, businessId)
-                .eq(OaBorrowReminderLog::getReminderType, OaBorrowConstants.REMINDER_AUTO));
-        return existing != null && existing > 0L;
+        return reminderLogMapper.countByBizAndReminderType(
+                businessType, businessId, OaBorrowConstants.REMINDER_AUTO) > 0L;
     }
 
     public static void recordReminderAndNotify(OaBorrowReminderLogMapper reminderLogMapper,

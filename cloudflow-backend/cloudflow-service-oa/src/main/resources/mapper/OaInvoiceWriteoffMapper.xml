@@ -6,4 +6,17 @@
         writeoff_id, tenant_id, invoice_id, business_type, business_id, business_no, writeoff_amount, writeoff_date, remark, create_by, create_time
     </sql>
 
+    <select id="selectByInvoiceIdOrdered" resultType="com.cloudflow.oa.domain.OaInvoiceWriteoff">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_invoice_writeoff
+        WHERE invoice_id = #{invoiceId}
+        ORDER BY writeoff_date DESC, writeoff_id DESC
+    </select>
+
+    <select id="selectByInvoiceId" resultType="com.cloudflow.oa.domain.OaInvoiceWriteoff">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_invoice_writeoff
+        WHERE invoice_id = #{invoiceId}
+    </select>
+
 </mapper>

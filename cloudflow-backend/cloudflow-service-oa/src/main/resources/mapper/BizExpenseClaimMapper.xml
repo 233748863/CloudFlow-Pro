@@ -7,7 +7,7 @@
         WHERE id = #{id} AND tenant_id = #{tenantId} AND deleted = 0 FOR UPDATE
     </select>
 
-    <resultMap id="ClaimWithItemsMap" type="com.cloudflow.oa.domain.BizExpenseClaim">
+    <resultMap id="ClaimWithItemsMap" type="com.cloudflow.oa.domain.vo.ExpenseClaimVO">
         <id property="id" column="id"/>
         <result property="tenantId" column="tenant_id"/>
         <result property="instanceId" column="instance_id"/>
@@ -27,12 +27,18 @@
         <result property="budgetSubjectCode" column="budget_subject_code"/>
         <result property="budgetSubjectName" column="budget_subject_name"/>
         <result property="invoiceStatus" column="invoice_status"/>
+        <result property="exceededStandard" column="exceeded_standard"/>
+        <result property="exceededAmount" column="exceeded_amount"/>
+        <result property="exceededDetail" column="exceeded_detail"/>
+        <result property="budgetExceeded" column="budget_exceeded"/>
+        <result property="budgetExceededAmount" column="budget_exceeded_amount"/>
         <result property="deleted" column="deleted"/>
+        <result property="version" column="version"/>
         <result property="createBy" column="create_by"/>
         <result property="createTime" column="create_time"/>
         <result property="updateBy" column="update_by"/>
         <result property="updateTime" column="update_time"/>
-        <collection property="items" ofType="com.cloudflow.oa.domain.BizExpenseItem">
+        <collection property="items" ofType="com.cloudflow.oa.domain.vo.ExpenseItemVO">
             <id property="id" column="item_id"/>
             <result property="claimId" column="claim_id"/>
             <result property="expenseType" column="expense_type"/>
@@ -163,5 +169,39 @@
           AND instance_id = #{instanceId}
           AND deleted = 0
     </update>
+
+    <update id="updateInvoiceStatus">
+        UPDATE biz_expense_claim
+        SET invoice_status = #{invoiceStatus},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE id = #{id}
+          AND deleted = 0
+    </update>
+
+    <update id="cancelForOffboard">
+        UPDATE biz_expense_claim
+        SET status = #{targetStatus},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND id = #{id}
+          AND deleted = 0
+          AND status IN
+          <foreach collection="cancellableStatuses" item="st" open="(" separator="," close=")">
+              #{st}
+          </foreach>
+    </update>
+
+    <select id="countBlockingByUserId" resultType="long">
+        SELECT COUNT(1)
+        FROM biz_expense_claim
+        WHERE user_id = #{userId}
+          AND deleted = 0
+          AND status IN
+          <foreach collection="statuses" item="st" open="(" separator="," close=")">
+              #{st}
+          </foreach>
+    </select>
 
 </mapper>

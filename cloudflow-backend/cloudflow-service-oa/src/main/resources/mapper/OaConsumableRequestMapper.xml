@@ -1,6 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.oa.mapper.OaConsumableRequestMapper">
+
+    <sql id="Base_Column_List">
+        request_id, tenant_id, request_no, applicant_id, applicant_name, dept_id, dept_name,
+        purpose, apply_date, expect_date, total_amount, issued_amount, returned_amount, status,
+        instance_id, create_key, create_hash, submit_key, submit_hash, rule_snapshot, submit_time,
+        issue_by, issue_time, cancel_by, cancel_time, cancel_reason, deleted, version,
+        create_by, create_time, update_by, update_time
+    </sql>
+
     <select id="lock" resultType="com.cloudflow.oa.domain.OaConsumableRequest">
         SELECT * FROM oa_consumable_request WHERE tenant_id = #{tenantId} AND request_id = #{id} AND deleted = 0 FOR UPDATE
     </select>
@@ -39,5 +48,13 @@
             AND event_type = #{eventType} AND event_content = #{key}
         <if test="businessId != null">AND business_id = #{businessId}</if>
         ORDER BY id DESC LIMIT 1
+    </select>
+
+    <select id="selectActiveById" resultType="com.cloudflow.oa.domain.OaConsumableRequest">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_consumable_request
+        WHERE tenant_id = #{tenantId}
+          AND request_id = #{id}
+          AND deleted = 0
     </select>
 </mapper>

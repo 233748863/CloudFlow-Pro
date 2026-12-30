@@ -12,7 +12,6 @@ import lombok.Data;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.List;
 
 /**
  * 行政采购申请主单。
@@ -97,9 +96,6 @@ public class BizPurchaseRequest implements Serializable {
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     @TableField(fill = FieldFill.INSERT_UPDATE)
     private LocalDateTime updateTime;
-
-    @TableField(exist = false)
-    private List<BizPurchaseItem> items;
 
     private Long rfqId;
 }

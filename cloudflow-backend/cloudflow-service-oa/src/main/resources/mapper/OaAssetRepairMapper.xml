@@ -2,6 +2,13 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.oa.mapper.OaAssetRepairMapper">
 
+    <sql id="Base_Column_List">
+        repair_id, tenant_id, repair_no, asset_id, asset_name, failure_date, report_by, fault_description,
+        repair_status, actions_performed, completion_date, downtime_hours, repair_cost, capitalize_flag,
+        life_extension_months, supplier_id, repairer_name, attachment_url, instance_id, deleted, version,
+        create_by, create_time, update_by, update_time
+    </sql>
+
     <select id="selectForUpdate" resultType="com.cloudflow.oa.domain.OaAssetRepair">
         SELECT * FROM oa_asset_repair
         WHERE repair_id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
@@ -15,5 +22,37 @@
           AND deleted = 0
         ORDER BY repair_id DESC
     </select>
+
+    <select id="selectRepairPage" resultType="com.cloudflow.oa.domain.OaAssetRepair">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_asset_repair
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="assetId != null">
+            AND asset_id = #{assetId}
+        </if>
+        <if test="repairStatus != null and repairStatus != ''">
+            AND repair_status = #{repairStatus}
+        </if>
+        ORDER BY failure_date DESC, repair_id DESC
+    </select>
+
+    <select id="countOpenByAssetId" resultType="long">
+        SELECT COUNT(*)
+        FROM oa_asset_repair
+        WHERE asset_id = #{assetId}
+          AND deleted = 0
+          AND repair_status IN ('REPORTED', 'DIAGNOSING', 'REPAIRING')
+    </select>
+
+    <update id="clearInstanceId">
+        UPDATE oa_asset_repair
+        SET instance_id = NULL,
+            update_time = #{updateTime},
+            update_by = #{updateBy}
+        WHERE repair_id = #{repairId}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+    </update>
 
 </mapper>

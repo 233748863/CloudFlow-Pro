@@ -17,6 +17,8 @@ import com.cloudflow.oa.domain.OaBudgetSubject;
 import com.cloudflow.oa.domain.dto.BusinessRuleDTO;
 import com.cloudflow.oa.domain.dto.BusinessRuleHitRecordDTO;
 import com.cloudflow.oa.domain.vo.BudgetExecutionSummaryVO;
+import com.cloudflow.oa.domain.vo.BudgetLineVO;
+import com.cloudflow.oa.domain.vo.BudgetPlanVO;
 import com.cloudflow.oa.mapper.OaBudgetAdjustmentMapper;
 import com.cloudflow.oa.mapper.OaBudgetLedgerMapper;
 import com.cloudflow.oa.mapper.OaBudgetLineMapper;
@@ -60,18 +62,21 @@ public class OaBudgetServiceImpl extends ServiceImpl<OaBudgetPlanMapper, OaBudge
     private final OaWorkflowBridgeService oaWorkflowBridgeService;
 
     @Override
-    public PageResult<OaBudgetPlan> queryBudgetPage(OaBudgetPlan query, PageQuery pageQuery) {
+    public PageResult<BudgetPlanVO> queryBudgetPage(OaBudgetPlan query, PageQuery pageQuery) {
         PageResult<OaBudgetPlan> result = PageResult.build(baseMapper.selectPageByDataScope(
                 pageQuery.build(), query, DataScopeUtils.listScope("dept_id", "owner_id")));
+        List<BudgetPlanVO> items = new ArrayList<>();
         if (result.getItems() != null && !result.getItems().isEmpty()) {
             BigDecimal warn = resolveThresholdRule(RULE_WARN, new BigDecimal("0.80"));
             BigDecimal alert = resolveThresholdRule(RULE_ALERT, new BigDecimal("0.90"));
             BigDecimal block = resolveThresholdRule(RULE_BLOCK, BigDecimal.ONE);
             for (OaBudgetPlan item : result.getItems()) {
-                fillBudgetThresholdStatusInMemory(item, warn, alert, block);
+                BudgetPlanVO vo = BudgetPlanVO.from(item);
+                fillBudgetThresholdStatusInMemory(vo, warn, alert, block);
+                items.add(vo);
             }
         }
-        return result;
+        return new PageResult<>(items, result.getTotal(), result.getPageNum(), result.getPageSize());
     }
 
     @Override
@@ -90,8 +95,8 @@ public class OaBudgetServiceImpl extends ServiceImpl<OaBudgetPlanMapper, OaBudge
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public boolean createBudget(OaBudgetPlan budgetPlan) {
-        validateBudget(budgetPlan);
+    public boolean createBudget(OaBudgetPlan budgetPlan, List<OaBudgetLine> lines) {
+        validateBudget(budgetPlan, lines);
         LocalDateTime now = LocalDateTime.now();
         budgetPlan.setTenantId(resolveTenantId());
         budgetPlan.setBudgetNo(StringUtils.hasText(budgetPlan.getBudgetNo()) ? budgetPlan.getBudgetNo()
@@ -110,7 +115,7 @@ public class OaBudgetServiceImpl extends ServiceImpl<OaBudgetPlanMapper, OaBudge
         if (!saved) {
             return false;
         }
-        replaceLines(budgetPlan);
+        replaceLines(budgetPlan, lines);
         refreshBudgetComputedAmounts(budgetPlan.getBudgetId());
         return true;
     }
@@ -118,7 +123,7 @@ public class OaBudgetServiceImpl extends ServiceImpl<OaBudgetPlanMapper, OaBudge
     @Override
     @Transactional(rollbackFor = Exception.class)
     @Audit(name = "更新预算")
-    public boolean updateBudget(OaBudgetPlan budgetPlan) {
+    public boolean updateBudget(OaBudgetPlan budgetPlan, List<OaBudgetLine> lines) {
         if (budgetPlan == null || budgetPlan.getBudgetId() == null) {
             throw new IllegalArgumentException("预算ID不能为空");
         }
@@ -126,7 +131,7 @@ public class OaBudgetServiceImpl extends ServiceImpl<OaBudgetPlanMapper, OaBudge
         if (!List.of("DRAFT", "REJECTED").contains(persisted.getStatus())) {
             throw new IllegalArgumentException("当前预算状态不允许编辑");
         }
-        validateBudget(budgetPlan);
+        validateBudget(budgetPlan, lines);
         budgetPlan.setTenantId(persisted.getTenantId());
         budgetPlan.setBudgetNo(StringUtils.hasText(budgetPlan.getBudgetNo()) ? budgetPlan.getBudgetNo() : persisted.getBudgetNo());
         budgetPlan.setInstanceId(persisted.getInstanceId());
@@ -144,21 +149,22 @@ public class OaBudgetServiceImpl extends ServiceImpl<OaBudgetPlanMapper, OaBudge
         if (!updated) {
             return false;
         }
-        replaceLines(budgetPlan);
+        replaceLines(budgetPlan, lines);
         refreshBudgetComputedAmounts(budgetPlan.getBudgetId());
         return true;
     }
 
     @Override
-    public OaBudgetPlan getBudgetDetail(Long budgetId) {
+    public BudgetPlanVO getBudgetDetail(Long budgetId) {
         OaBudgetPlan budget = requireBudget(budgetId);
-        budget.setLines(listLines(budgetId));
+        BudgetPlanVO vo = BudgetPlanVO.from(budget);
+        vo.setLines(listLines(budgetId).stream().map(BudgetLineVO::from).toList());
         fillBudgetThresholdStatusInMemory(
-                budget,
+                vo,
                 resolveThresholdRule(RULE_WARN, new BigDecimal("0.80")),
                 resolveThresholdRule(RULE_ALERT, new BigDecimal("0.90")),
                 resolveThresholdRule(RULE_BLOCK, BigDecimal.ONE));
-        return budget;
+        return vo;
     }
 
     @Override
@@ -352,7 +358,7 @@ public class OaBudgetServiceImpl extends ServiceImpl<OaBudgetPlanMapper, OaBudge
         applyBudgetOperation("WRITEOFF", businessType, businessId, businessNo, deptId, deptName, projectId, projectName, subjectCode, subjectName, amount, remark);
     }
 
-    private void validateBudget(OaBudgetPlan budgetPlan) {
+    private void validateBudget(OaBudgetPlan budgetPlan, List<OaBudgetLine> lines) {
         if (budgetPlan == null) {
             throw new IllegalArgumentException("预算不能为空");
         }
@@ -368,21 +374,21 @@ public class OaBudgetServiceImpl extends ServiceImpl<OaBudgetPlanMapper, OaBudge
         if (budgetPlan.getTotalAmount() == null) {
             throw new IllegalArgumentException("预算总额不能为空");
         }
-        if (budgetPlan.getLines() == null || budgetPlan.getLines().isEmpty()) {
+        if (lines == null || lines.isEmpty()) {
             throw new IllegalArgumentException("预算明细不能为空");
         }
-        if (budgetPlan.getLines().stream().noneMatch(line -> defaultDecimal(line.getAmount()).compareTo(BigDecimal.ZERO) > 0)) {
+        if (lines.stream().noneMatch(line -> defaultDecimal(line.getAmount()).compareTo(BigDecimal.ZERO) > 0)) {
             throw new IllegalArgumentException("预算明细金额必须大于0");
         }
     }
 
-    private void replaceLines(OaBudgetPlan budgetPlan) {
+    private void replaceLines(OaBudgetPlan budgetPlan, List<OaBudgetLine> lines) {
         budgetLineMapper.deleteByBudgetId(budgetPlan.getBudgetId());
         BigDecimal defaultWarn = resolveThresholdRule(RULE_WARN, new BigDecimal("0.80"));
         BigDecimal defaultAlert = resolveThresholdRule(RULE_ALERT, new BigDecimal("0.90"));
         BigDecimal defaultBlock = resolveThresholdRule(RULE_BLOCK, BigDecimal.ONE);
         int sortOrder = 1;
-        for (OaBudgetLine line : budgetPlan.getLines()) {
+        for (OaBudgetLine line : lines) {
             if (!StringUtils.hasText(line.getSubjectCode()) || !StringUtils.hasText(line.getSubjectName())) {
                 continue;
             }
@@ -426,7 +432,7 @@ public class OaBudgetServiceImpl extends ServiceImpl<OaBudgetPlanMapper, OaBudge
         return budgetLineMapper.selectByBudgetId(budgetId);
     }
 
-    private void fillBudgetThresholdStatusInMemory(OaBudgetPlan budget, BigDecimal warn, BigDecimal alert, BigDecimal block) {
+    private void fillBudgetThresholdStatusInMemory(BudgetPlanVO budget, BigDecimal warn, BigDecimal alert, BigDecimal block) {
         if (budget == null) {
             return;
         }

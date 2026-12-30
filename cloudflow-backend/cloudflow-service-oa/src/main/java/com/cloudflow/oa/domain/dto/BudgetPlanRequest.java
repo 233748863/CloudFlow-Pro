@@ -42,9 +42,10 @@ public class BudgetPlanRequest implements Serializable {
     public OaBudgetPlan toEntity() {
         OaBudgetPlan entity = new OaBudgetPlan();
         BeanUtils.copyProperties(this, entity, "lines");
-        if (this.lines != null) {
-            entity.setLines(this.lines.stream().map(BudgetLineRequest::toEntity).toList());
-        }
         return entity;
+    }
+
+    public List<com.cloudflow.oa.domain.OaBudgetLine> toLineEntities() {
+        return this.lines == null ? null : this.lines.stream().map(BudgetLineRequest::toEntity).toList();
     }
 }

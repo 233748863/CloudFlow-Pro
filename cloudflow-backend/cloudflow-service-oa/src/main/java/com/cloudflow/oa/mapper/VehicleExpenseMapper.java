@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.oa.domain.VehicleExpense;
+import com.cloudflow.oa.domain.vo.VehicleExpenseVO;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Mapper;
 
@@ -17,13 +18,13 @@ import java.util.Map;
 @Mapper
 public interface VehicleExpenseMapper extends BaseMapper<VehicleExpense> {
 
-    IPage<VehicleExpense> selectExpensePage(Page<VehicleExpense> page,
-                                            @Param("query") VehicleExpense query,
-                                            @Param("startDate") String startDate,
-                                            @Param("endDate") String endDate);
+    IPage<VehicleExpenseVO> selectExpensePage(Page<VehicleExpenseVO> page,
+                                              @Param("query") VehicleExpense query,
+                                              @Param("startDate") String startDate,
+                                              @Param("endDate") String endDate);
 
-    List<VehicleExpense> selectRecentExpensesByVehicleId(@Param("vehicleId") Long vehicleId,
-                                                         @Param("limit") Integer limit);
+    List<VehicleExpenseVO> selectRecentExpensesByVehicleId(@Param("vehicleId") Long vehicleId,
+                                                           @Param("limit") Integer limit);
 
     Map<String, Object> selectExpenseStats(@Param("startDate") String startDate,
                                            @Param("endDate") String endDate);

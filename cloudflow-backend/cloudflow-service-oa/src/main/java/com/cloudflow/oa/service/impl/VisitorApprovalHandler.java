@@ -1,6 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.common.workflow.callback.config.WorkflowCallbackConstants;
 import com.cloudflow.common.workflow.callback.domain.ApprovalResultDTO;
 import com.cloudflow.oa.constant.OaBusinessTypes;
@@ -38,12 +37,12 @@ public class VisitorApprovalHandler implements OaApprovalParticipant {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void bindInstance(OaApprovalRequest request, String instanceId) {
-        int updated = visitorMapper.update(null, new LambdaUpdateWrapper<Visitor>()
-                .eq(Visitor::getVisitorId, request.getBusinessId())
-                .eq(Visitor::getProcessInstanceId, request.getReservation())
-                .set(Visitor::getProcessInstanceId, instanceId)
-                .set(Visitor::getUpdateBy, WorkflowCallbackConstants.WORKFLOW_UPDATE_BY)
-                .set(Visitor::getUpdateTime, LocalDateTime.now()));
+        int updated = visitorMapper.bindInstance(
+                request.getBusinessId(),
+                request.getReservation(),
+                instanceId,
+                WorkflowCallbackConstants.WORKFLOW_UPDATE_BY,
+                LocalDateTime.now());
         if (updated > 0) {
             oaWorkflowBridgeService.recordBinding(request, instanceId);
         }

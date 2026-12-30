@@ -1,7 +1,6 @@
 package com.cloudflow.oa.service.impl;
 
 import cn.dev33.satoken.stp.StpUtil;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.domain.PageResult;
@@ -113,8 +112,7 @@ public class ConsumablePurchaseService {
     @Audit(name = "冲正采购耗材收货", highRisk = true)
     public ConsumableResults.StockPosting reverse(OaConsumableLedger original, ConsumableCommands.Reverse command, String hash) {
         StpUtil.checkPermission("oa:purchase:receipt");
-        BizPurchaseReceipt receipt = OaRecordSupport.active(receipts.selectOne(new LambdaQueryWrapper<BizPurchaseReceipt>()
-                .eq(BizPurchaseReceipt::getTenantId, OaRecordSupport.tenantId()).eq(BizPurchaseReceipt::getId, original.getSourceBizId())));
+        BizPurchaseReceipt receipt = OaRecordSupport.active(receipts.selectByTenantAndId(OaRecordSupport.tenantId(), original.getSourceBizId()));
         BizPurchaseRequest reference = writable(receipt.getPurchaseId());
         List<OaConsumableLedger> existing = ledger.existing(command.getOperationKey(), hash);
         if (!existing.isEmpty()) return ledger.result(command.getOperationKey(), existing, true, reference.getId());
@@ -158,8 +156,7 @@ public class ConsumablePurchaseService {
     }
 
     private BizPurchaseRequest writable(Long id) {
-        BizPurchaseRequest purchase = OaRecordSupport.active(purchases.selectOne(new LambdaQueryWrapper<BizPurchaseRequest>()
-                .eq(BizPurchaseRequest::getTenantId, OaRecordSupport.tenantId()).eq(BizPurchaseRequest::getId, id).eq(BizPurchaseRequest::getDeleted, 0)));
+        BizPurchaseRequest purchase = OaRecordSupport.active(purchases.selectActiveById(OaRecordSupport.tenantId(), id));
         DataScopeUtils.assertOwnership(purchase.getUserId(), "采购申请");
         return purchase;
     }

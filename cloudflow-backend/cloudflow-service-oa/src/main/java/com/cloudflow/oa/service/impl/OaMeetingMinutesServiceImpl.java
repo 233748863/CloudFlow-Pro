@@ -1,7 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.exception.ServiceException;
@@ -55,7 +53,7 @@ public class OaMeetingMinutesServiceImpl implements IOaMeetingMinutesService {
     private final DataScopeHandle dataScopes;
 
     @Override
-    public Page<OaMeetingMinutes> page(String keyword, String status, Long scheduleEventId, Integer pageNum, Integer pageSize) {
+    public Page<com.cloudflow.oa.domain.vo.MeetingMinutesVO> page(String keyword, String status, Long scheduleEventId, Integer pageNum, Integer pageSize) {
         OaMeetingRules.require(pageNum != null && pageNum > 0 && pageSize != null && pageSize > 0 && pageSize <= 50,
                 "MEETING_PAGE_INVALID", "页码须大于0，每页最多50条");
         DataScope scope = new DataScope();
@@ -75,17 +73,15 @@ public class OaMeetingMinutesServiceImpl implements IOaMeetingMinutesService {
     }
 
     @Override
-    public OaMeetingMinutes getDetail(Long id) {
+    public com.cloudflow.oa.domain.vo.MeetingMinutesVO getDetail(Long id) {
         OaMeetingMinutes minutes = id == null ? null : minutesMapper.selectById(id);
         if (minutes == null || !Objects.equals(minutes.getTenantId(), OaRecordSupport.tenantId()) || !Integer.valueOf(0).equals(minutes.getDeleted())) throw unavailable();
         Long eventId = minutes.getScheduleEventId();
         if (eventId != null && !meetingAccess.visible(meetingAccess.get(eventId))) throw unavailable();
-        Long count = attendanceMapper.selectCount(new LambdaQueryWrapper<OaMeetingAttendance>()
-                .eq(OaMeetingAttendance::getTenantId, OaRecordSupport.tenantId())
-                .eq(OaMeetingAttendance::getMinutesId, minutes.getId())
-                .eq(OaMeetingAttendance::getDeleted, 0));
-        minutes.setAttendeeCount(count == null ? 0 : Math.toIntExact(count));
-        return minutes;
+        Long count = attendanceMapper.countActiveByMinutesId(OaRecordSupport.tenantId(), minutes.getId());
+        com.cloudflow.oa.domain.vo.MeetingMinutesVO vo = com.cloudflow.oa.domain.vo.MeetingMinutesVO.from(minutes);
+        vo.setAttendeeCount(count == null ? 0 : Math.toIntExact(count));
+        return vo;
     }
 
     @Override
@@ -131,12 +127,8 @@ public class OaMeetingMinutesServiceImpl implements IOaMeetingMinutesService {
     @Audit(name = "删除会议纪要", highRisk = true)
     public boolean remove(Long id) {
         OaMeetingMinutes exist = lock(id);
-        OaRecordSupport.saved(minutesMapper.update(null, new LambdaUpdateWrapper<OaMeetingMinutes>()
-                .eq(OaMeetingMinutes::getId, id).eq(OaMeetingMinutes::getTenantId, OaRecordSupport.tenantId())
-                .eq(OaMeetingMinutes::getVersion, exist.getVersion())
-                .set(OaMeetingMinutes::getDeleted, 1).set(OaMeetingMinutes::getVersion, exist.getVersion() + 1)
-                .set(OaMeetingMinutes::getUpdateBy, UserContext.getUserName())
-                .set(OaMeetingMinutes::getUpdateTime, LocalDateTime.now())));
+        OaRecordSupport.saved(minutesMapper.softDeleteWithVersion(
+                id, OaRecordSupport.tenantId(), exist.getVersion(), UserContext.getUserName(), LocalDateTime.now()));
         if (exist.getScheduleEventId() != null) minutesMapper.unlinkAttendance(OaRecordSupport.tenantId(), id);
         return true;
     }
@@ -262,7 +254,7 @@ public class OaMeetingMinutesServiceImpl implements IOaMeetingMinutesService {
     }
 
     private OaMeetingMinutes lock(Long id) {
-        OaMeetingMinutes observed = getDetail(id);
+        com.cloudflow.oa.domain.vo.MeetingMinutesVO observed = getDetail(id);
         Long eventId = observed.getScheduleEventId();
         if (eventId != null) lockEvent(eventId);
         OaMeetingMinutes minutes = minutesMapper.lock(OaRecordSupport.tenantId(), id);

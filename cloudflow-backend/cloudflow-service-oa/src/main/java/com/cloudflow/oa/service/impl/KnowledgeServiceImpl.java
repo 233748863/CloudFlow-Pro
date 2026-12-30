@@ -1,7 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudflow.common.audit.annotation.Audit;
@@ -53,7 +51,7 @@ public class KnowledgeServiceImpl extends ServiceImpl<KnowledgeDocumentMapper, K
     }
 
     @Override
-    public List<KnowledgeDocument> getMyReadableList(String keyword, String category, Boolean unreadOnly) {
+    public List<com.cloudflow.oa.domain.vo.KnowledgeDocumentVO> getMyReadableList(String keyword, String category, Boolean unreadOnly) {
         Set<String> roleIds = UserContext.getRoles();
         if (roleIds == null) {
             roleIds = new HashSet<>();
@@ -72,40 +70,18 @@ public class KnowledgeServiceImpl extends ServiceImpl<KnowledgeDocumentMapper, K
     @Override
     public Page<KnowledgeDocument> getMySubmissions(String keyword, String category, String status,
                                                     Integer pageNum, Integer pageSize) {
-        LambdaQueryWrapper<KnowledgeDocument> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(KnowledgeDocument::getSubmitterId, UserContext.getUserId())
-                .eq(KnowledgeDocument::getDeleted, "0")
-                .eq(StringUtils.hasText(category), KnowledgeDocument::getCategory, category)
-                .eq(StringUtils.hasText(status), KnowledgeDocument::getStatus, status)
-                .and(StringUtils.hasText(keyword), w -> w
-                        .like(KnowledgeDocument::getTitle, keyword)
-                        .or()
-                        .like(KnowledgeDocument::getSummary, keyword)
-                        .or()
-                        .like(KnowledgeDocument::getContent, keyword))
-                .orderByDesc(KnowledgeDocument::getCreateTime);
-        return page(new Page<>(pageNum, pageSize), wrapper);
+        return baseMapper.selectMySubmissionsPage(
+                new Page<>(pageNum, pageSize), UserContext.getUserId(), keyword, category, status);
     }
 
     @Override
     public Page<KnowledgeDocument> getManageList(String keyword, String category, String status,
                                                  Integer pageNum, Integer pageSize) {
-        LambdaQueryWrapper<KnowledgeDocument> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(KnowledgeDocument::getDeleted, "0")
-                .eq(StringUtils.hasText(category), KnowledgeDocument::getCategory, category)
-                .eq(StringUtils.hasText(status), KnowledgeDocument::getStatus, status)
-                .and(StringUtils.hasText(keyword), w -> w
-                        .like(KnowledgeDocument::getTitle, keyword)
-                        .or()
-                        .like(KnowledgeDocument::getSummary, keyword)
-                        .or()
-                        .like(KnowledgeDocument::getContent, keyword))
-                .orderByDesc(KnowledgeDocument::getCreateTime);
-        return page(new Page<>(pageNum, pageSize), wrapper);
+        return baseMapper.selectManagePage(new Page<>(pageNum, pageSize), keyword, category, status);
     }
 
     @Override
-    public KnowledgeDocument getReadableDetail(Long documentId) {
+    public com.cloudflow.oa.domain.vo.KnowledgeDocumentVO getReadableDetail(Long documentId) {
         KnowledgeDocument document = getById(documentId);
         if (document == null || !Integer.valueOf(0).equals(document.getDeleted())) {
             throw new IllegalArgumentException("知识文档不存在");
@@ -118,9 +94,10 @@ public class KnowledgeServiceImpl extends ServiceImpl<KnowledgeDocumentMapper, K
                 && !hasManageRole()) {
             throw new IllegalArgumentException("无权查看该知识文档");
         }
-        document.setIsRead(hasRead(documentId));
-        document.setReadCount(countReads(documentId));
-        return document;
+        com.cloudflow.oa.domain.vo.KnowledgeDocumentVO vo = com.cloudflow.oa.domain.vo.KnowledgeDocumentVO.from(document);
+        vo.setIsRead(hasRead(documentId));
+        vo.setReadCount(countReads(documentId));
+        return vo;
     }
 
     @Override
@@ -259,19 +236,13 @@ public class KnowledgeServiceImpl extends ServiceImpl<KnowledgeDocumentMapper, K
         if ("APPROVING".equals(document.getStatus()) || "PENDING".equals(document.getStatus())) {
             throw new IllegalArgumentException("审批中的文档不能删除");
         }
-        return update(new LambdaUpdateWrapper<KnowledgeDocument>()
-                .eq(KnowledgeDocument::getTenantId, document.getTenantId())
-                .eq(KnowledgeDocument::getDocumentId, documentId)
-                .eq(KnowledgeDocument::getVersion, document.getVersion())
-                .eq(KnowledgeDocument::getDeleted, 0)
-                .notIn(KnowledgeDocument::getStatus, List.of("APPROVING", "PENDING"))
-                .set(KnowledgeDocument::getDeleted, 1)
-                .set(KnowledgeDocument::getExternalVisibleFlag, 0)
-                .set(KnowledgeDocument::getExternalVersionId, null)
-                .set(KnowledgeDocument::getExternalAttachmentFileIds, null)
-                .set(KnowledgeDocument::getVersion, Math.addExact(document.getVersion(), 1))
-                .set(KnowledgeDocument::getUpdateBy, UserContext.getUserName())
-                .set(KnowledgeDocument::getUpdateTime, LocalDateTime.now()));
+        return baseMapper.softDeleteDocument(
+                document.getTenantId(),
+                documentId,
+                document.getVersion(),
+                Math.addExact(document.getVersion(), 1),
+                UserContext.getUserName(),
+                LocalDateTime.now()) > 0;
     }
 
     @Override
@@ -301,10 +272,7 @@ public class KnowledgeServiceImpl extends ServiceImpl<KnowledgeDocumentMapper, K
     @Override
     public ReadStatsVO getReadStats(Long documentId) {
         KnowledgeDocument document = requireDocument(documentId);
-        LambdaQueryWrapper<KnowledgeRead> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(KnowledgeRead::getDocumentId, documentId)
-                .orderByDesc(KnowledgeRead::getReadTime);
-        List<KnowledgeRead> reads = readMapper.selectList(wrapper);
+        List<KnowledgeRead> reads = readMapper.selectByDocumentId(documentId);
         List<Map<String, Object>> expectedUsers = selectExpectedReaders(document);
         Map<Long, Map<String, Object>> expectedByUserId = expectedUsers.stream()
                 .filter(row -> mapUserId(row) != null)
@@ -432,16 +400,13 @@ public class KnowledgeServiceImpl extends ServiceImpl<KnowledgeDocumentMapper, K
     }
 
     private boolean hasRead(Long documentId) {
-        LambdaQueryWrapper<KnowledgeRead> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(KnowledgeRead::getDocumentId, documentId)
-                .eq(KnowledgeRead::getUserId, UserContext.getUserId());
-        return !readMapper.selectPage(new Page<>(1, 1, false), wrapper).getRecords().isEmpty();
+        Long count = readMapper.countByDocumentAndUser(documentId, UserContext.getUserId());
+        return count != null && count > 0;
     }
 
     private int countReads(Long documentId) {
-        LambdaQueryWrapper<KnowledgeRead> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(KnowledgeRead::getDocumentId, documentId);
-        return Math.toIntExact(readMapper.selectCount(wrapper));
+        Long count = readMapper.countByDocumentId(documentId);
+        return count == null ? 0 : Math.toIntExact(count);
     }
 
 

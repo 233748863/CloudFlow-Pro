@@ -15,4 +15,11 @@
           AND recipient_id = #{recipientId}
     </select>
 
+    <select id="selectBySealId" resultType="com.cloudflow.oa.domain.OaSealExpiryReminderLog">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_seal_expiry_reminder_log
+        WHERE seal_id = #{sealId}
+        ORDER BY reminder_time DESC
+    </select>
+
 </mapper>

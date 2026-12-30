@@ -1,7 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.oa.domain.*;
 import com.cloudflow.oa.domain.dto.QuotationSaveDTO;
@@ -31,7 +29,7 @@ public class OaQuotationService {
     public List<OaSupplierQuotation> list(Long rfqId) {
         OaPurchaseRfq rfq = OaRecordSupport.active(rfqs.selectById(rfqId));
         boolean comparison = LocalDate.now().isAfter(rfq.getQuoteDeadline()) && access.canCompare(rfq);
-        return quotations.selectList(query(rfqId).eq(!comparison, OaSupplierQuotation::getEntryBy, UserContext.getUserId()).orderByAsc(OaSupplierQuotation::getQuotationId));
+        return quotations.selectByRfqAndEntry(OaRecordSupport.tenantId(), rfqId, comparison ? null : UserContext.getUserId());
     }
 
     public QuotationSaveDTO detail(Long id) {
@@ -52,7 +50,7 @@ public class OaQuotationService {
         OaSupplierQuotation previous = proposed.getQuotationId() == null ? null : OaRecordSupport.active(quotations.selectForUpdate(proposed.getQuotationId(), OaRecordSupport.tenantId()));
         OaRfqAuditService.Snapshot before = audit.quotation(rfq, previous, previous == null ? List.of() : lines(previous.getQuotationId()));
         if (previous == null) {
-            if (quotations.selectCount(query(rfq.getRfqId()).eq(OaSupplierQuotation::getSupplierId, proposed.getSupplierId())) > 0) throw new IllegalArgumentException("该供应商本轮已有报价，请由原录入人编辑原单据");
+            if (quotations.countActiveByRfqAndSupplier(OaRecordSupport.tenantId(), rfq.getRfqId(), proposed.getSupplierId()) > 0) throw new IllegalArgumentException("该供应商本轮已有报价，请由原录入人编辑原单据");
             OaRecordSupport.create(proposed, "quotationId"); proposed.setQuotationNo("BJ" + UUID.randomUUID().toString().replace("-", ""));
             proposed.setEntryBy(userId); proposed.setEntryTime(LocalDateTime.now());
         } else {
@@ -100,11 +98,8 @@ public class OaQuotationService {
         }
         for (OaSupplierQuotationItem old : existing) if (!retained.contains(old.getRfqItemId()) && Integer.valueOf(0).equals(old.getDeleted())) {
             OaRecordSupport.touch(old);
-            OaRecordSupport.saved(quotationItems.update(null, new LambdaUpdateWrapper<OaSupplierQuotationItem>()
-                    .eq(OaSupplierQuotationItem::getItemId, old.getItemId()).eq(OaSupplierQuotationItem::getTenantId, OaRecordSupport.tenantId())
-                    .eq(OaSupplierQuotationItem::getQuotationId, proposed.getQuotationId()).eq(OaSupplierQuotationItem::getDeleted, 0)
-                    .set(OaSupplierQuotationItem::getDeleted, 1).set(OaSupplierQuotationItem::getUpdateBy, old.getUpdateBy())
-                    .set(OaSupplierQuotationItem::getUpdateTime, old.getUpdateTime())));
+            OaRecordSupport.saved(quotationItems.softDeleteItem(
+                    old.getItemId(), OaRecordSupport.tenantId(), proposed.getQuotationId(), old.getUpdateBy(), old.getUpdateTime()));
         }
         audit.record(OaRfqAuditService.Action.QUOTATION_SAVED, before,
                 audit.quotation(rfq, quotations.selectById(proposed.getQuotationId()), lines(proposed.getQuotationId())),
@@ -149,7 +144,9 @@ public class OaQuotationService {
                 Map.of("quotationId", id), null);
     }
 
-    List<OaSupplierQuotation> submitted(Long rfqId) { return quotations.selectList(query(rfqId).eq(OaSupplierQuotation::getStatus, "SUBMITTED").orderByAsc(OaSupplierQuotation::getQuotationId)); }
+    List<OaSupplierQuotation> submitted(Long rfqId) {
+        return quotations.selectByRfqAndStatus(OaRecordSupport.tenantId(), rfqId, "SUBMITTED");
+    }
 
     List<OaSupplierQuotationItem> lines(Long quotationId) {
         return quotationItems.selectActiveByQuotationId(OaRecordSupport.tenantId(), quotationId);
@@ -159,12 +156,8 @@ public class OaQuotationService {
         return rfqItems.selectActiveByRfqId(OaRecordSupport.tenantId(), rfqId);
     }
 
-    private LambdaQueryWrapper<OaSupplierQuotation> query(Long rfqId) {
-        return new LambdaQueryWrapper<OaSupplierQuotation>().eq(OaSupplierQuotation::getTenantId, OaRecordSupport.tenantId()).eq(OaSupplierQuotation::getRfqId, rfqId).eq(OaSupplierQuotation::getDeleted, 0);
-    }
-
     private OaPurchaseRfqSupplier invitation(Long rfqId, Long supplierId) {
-        return OaRecordSupport.active(invitations.selectOne(new LambdaQueryWrapper<OaPurchaseRfqSupplier>().eq(OaPurchaseRfqSupplier::getTenantId, OaRecordSupport.tenantId()).eq(OaPurchaseRfqSupplier::getRfqId, rfqId).eq(OaPurchaseRfqSupplier::getSupplierId, supplierId)));
+        return OaRecordSupport.active(invitations.selectByRfqAndSupplier(OaRecordSupport.tenantId(), rfqId, supplierId));
     }
 
     private void assertOpen(OaPurchaseRfq rfq) {
@@ -179,7 +172,7 @@ public class OaQuotationService {
     private void assertEntry(OaSupplierQuotation quotation) { OaRecordSupport.same(UserContext.getUserId(), quotation.getEntryBy(), "仅原录入人可以修改报价"); }
 
     private void refreshResponseCount(OaPurchaseRfq rfq) {
-        rfq.setRespondedCount(Math.toIntExact(quotations.selectCount(query(rfq.getRfqId()).eq(OaSupplierQuotation::getStatus, "SUBMITTED"))));
+        rfq.setRespondedCount(Math.toIntExact(quotations.countActiveByRfqAndStatus(OaRecordSupport.tenantId(), rfq.getRfqId(), "SUBMITTED")));
         rfq.setStatus("QUOTING"); OaRecordSupport.touch(rfq); OaRecordSupport.saved(rfqs.updateById(rfq));
     }
 

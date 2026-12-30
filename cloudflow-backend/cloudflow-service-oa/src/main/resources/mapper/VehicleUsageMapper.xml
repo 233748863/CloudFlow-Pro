@@ -27,7 +27,7 @@
         ) expense_summary ON expense_summary.usage_id = u.usage_id
     </sql>
 
-    <select id="selectUsagePage" resultType="com.cloudflow.oa.domain.VehicleUsage">
+    <select id="selectUsagePage" resultType="com.cloudflow.oa.domain.vo.VehicleUsageVO">
         SELECT
             <include refid="usageBaseColumns"/>
         <include refid="usageFromClause"/>
@@ -42,26 +42,26 @@
                 <if test="query.status != null and query.status != ''">
                     AND u.status = #{query.status}
                 </if>
-                <if test="query.visibleApplicantIds != null">
-                    <choose>
-                        <when test="query.visibleApplicantIds.size() > 0">
-                            AND u.applicant_id IN
-                            <foreach collection="query.visibleApplicantIds" item="applicantId" open="(" separator="," close=")">
-                                #{applicantId}
-                            </foreach>
-                        </when>
-                        <otherwise>
-                            AND 1 = 0
-                        </otherwise>
-                    </choose>
-                </if>
+            </if>
+            <if test="visibleApplicantIds != null">
+                <choose>
+                    <when test="visibleApplicantIds.size() > 0">
+                        AND u.applicant_id IN
+                        <foreach collection="visibleApplicantIds" item="applicantId" open="(" separator="," close=")">
+                            #{applicantId}
+                        </foreach>
+                    </when>
+                    <otherwise>
+                        AND 1 = 0
+                    </otherwise>
+                </choose>
             </if>
             AND u.deleted = '0'
         </where>
         ORDER BY u.create_time DESC, u.usage_id DESC
     </select>
 
-    <select id="selectUsageDetail" resultType="com.cloudflow.oa.domain.VehicleUsage">
+    <select id="selectUsageDetail" resultType="com.cloudflow.oa.domain.vo.VehicleUsageVO">
         SELECT
             <include refid="usageBaseColumns"/>
         <include refid="usageFromClause"/>
@@ -70,7 +70,7 @@
         LIMIT 1
     </select>
 
-    <select id="selectCurrentUsageByVehicleId" resultType="com.cloudflow.oa.domain.VehicleUsage">
+    <select id="selectCurrentUsageByVehicleId" resultType="com.cloudflow.oa.domain.vo.VehicleUsageVO">
         SELECT
             <include refid="usageBaseColumns"/>
         <include refid="usageFromClause"/>
@@ -81,7 +81,7 @@
         LIMIT 1
     </select>
 
-    <select id="selectNextUsageByVehicleId" resultType="com.cloudflow.oa.domain.VehicleUsage">
+    <select id="selectNextUsageByVehicleId" resultType="com.cloudflow.oa.domain.vo.VehicleUsageVO">
         SELECT
             <include refid="usageBaseColumns"/>
         <include refid="usageFromClause"/>
@@ -93,7 +93,7 @@
         LIMIT 1
     </select>
 
-    <select id="selectRecentUsagesByVehicleId" resultType="com.cloudflow.oa.domain.VehicleUsage">
+    <select id="selectRecentUsagesByVehicleId" resultType="com.cloudflow.oa.domain.vo.VehicleUsageVO">
         SELECT
             <include refid="usageBaseColumns"/>
         <include refid="usageFromClause"/>
@@ -162,4 +162,29 @@
         WHERE usage_id = #{usageId}
           AND process_instance_id = #{instanceId}
     </update>
+
+    <update id="cancelForOffboard">
+        UPDATE oa_vehicle_usage
+        SET status = #{targetStatus},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND usage_id = #{usageId}
+          AND deleted = 0
+          AND status IN
+          <foreach collection="cancellableStatuses" item="st" open="(" separator="," close=")">
+              #{st}
+          </foreach>
+    </update>
+
+    <select id="countBlockingByApplicantId" resultType="long">
+        SELECT COUNT(1)
+        FROM oa_vehicle_usage
+        WHERE applicant_id = #{applicantId}
+          AND deleted = 0
+          AND status IN
+          <foreach collection="statuses" item="st" open="(" separator="," close=")">
+              #{st}
+          </foreach>
+    </select>
 </mapper>

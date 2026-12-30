@@ -1,6 +1,5 @@
 package com.cloudflow.oa.importing;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.core.utils.LogSanitizer;
 import com.cloudflow.common.excel.importing.ImportColumn;
 import com.cloudflow.common.excel.importing.ImportContext;
@@ -65,8 +64,7 @@ public class AssetImport implements ImportDefinition<SysAsset>, ImportHandler<Sy
 
     @Override
     public void prepare(ImportContext context) {
-        List<OaAssetCategory> active = categories.selectList(new LambdaQueryWrapper<OaAssetCategory>()
-                .eq(OaAssetCategory::getTenantId, context.getTenantId()).eq(OaAssetCategory::getDeleted, 0).eq(OaAssetCategory::getStatus, "ACTIVE"));
+        List<OaAssetCategory> active = categories.selectActiveByTenant(context.getTenantId());
         context.addReferences("ASSET_CATEGORY", active.stream().map(category -> new ImportReference(category.getCategoryCode(), category.getCategoryName(), category.getCategoryId())).toList());
         context.addReferences("ASSET_CATEGORY_DETAIL", active.stream().map(category -> new ImportReference(String.valueOf(category.getCategoryId()), category.getCategoryCode(), category)).toList());
     }

@@ -32,8 +32,7 @@ public class AnnouncementController {
     @GetMapping("/my-list")
     @SaCheckPermission("oa:announcement:list")
     public R<List<AnnouncementVO>> getMyList() {
-        List<SysAnnouncement> items = sysAnnouncementService.getMyAnnouncements(UserContext.getUserId());
-        return R.ok(items.stream().map(AnnouncementVO::from).toList());
+        return R.ok(sysAnnouncementService.getMyAnnouncements(UserContext.getUserId()));
     }
 
     @GetMapping("/public")
@@ -42,8 +41,7 @@ public class AnnouncementController {
         if (!Boolean.TRUE.equals(oaProperties.getAnnouncement().getAllowAnonymousRead())) {
             return R.fail("当前租户未开放匿名公告访问");
         }
-        List<SysAnnouncement> items = sysAnnouncementService.getPublicAnnouncements(limit);
-        return R.ok(items.stream().map(AnnouncementVO::from).toList());
+        return R.ok(sysAnnouncementService.getPublicAnnouncements(limit));
     }
 
     @PostMapping("/read/{id}")

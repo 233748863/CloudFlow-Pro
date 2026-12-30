@@ -13,4 +13,27 @@
           <foreach collection="expenseTypes" item="type" open="(" separator="," close=")">#{type}</foreach>
         GROUP BY i.expense_type, i.city, i.expense_date
     </select>
+
+    <sql id="Base_Column_List">
+        id, claim_id, expense_type, amount, expense_date, city, description, budget_subject_code, budget_subject_name, receipt_url, vehicle_expense_id
+    </sql>
+
+    <select id="selectByClaimId" resultType="com.cloudflow.oa.domain.BizExpenseItem">
+        SELECT <include refid="Base_Column_List"/>
+        FROM biz_expense_item
+        WHERE claim_id = #{claimId}
+        ORDER BY id ASC
+    </select>
+
+    <delete id="deleteByClaimId">
+        DELETE FROM biz_expense_item
+        WHERE claim_id = #{claimId}
+    </delete>
+
+    <select id="countByVehicleExpenseIds" resultType="long">
+        SELECT COUNT(1)
+        FROM biz_expense_item
+        WHERE vehicle_expense_id IN
+        <foreach collection="vehicleExpenseIds" item="vid" open="(" separator="," close=")">#{vid}</foreach>
+    </select>
 </mapper>

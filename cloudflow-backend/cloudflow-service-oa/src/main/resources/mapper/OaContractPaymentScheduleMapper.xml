@@ -6,6 +6,19 @@
         id, tenant_id, contract_id, milestone_id, payment_no, payment_name, plan_date, actual_date, amount, actual_amount, currency, payee_id, payee_name, status, invoice_id, remark, deleted, version, create_by, create_time, update_by, update_time
     </sql>
 
+    <select id="selectPaymentPage" resultType="com.cloudflow.oa.domain.OaContractPaymentSchedule">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_contract_payment_schedule
+        WHERE deleted = 0
+        <if test="contractId != null">
+            AND contract_id = #{contractId}
+        </if>
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+        ORDER BY payment_no ASC, id ASC
+    </select>
+
     <select id="selectByContractId" resultType="com.cloudflow.oa.domain.OaContractPaymentSchedule">
         SELECT <include refid="Base_Column_List"/>
         FROM oa_contract_payment_schedule

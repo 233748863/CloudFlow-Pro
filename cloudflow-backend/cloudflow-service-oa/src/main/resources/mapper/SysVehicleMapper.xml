@@ -2,7 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.oa.mapper.SysVehicleMapper">
 
-    <select id="selectVehiclePage" resultType="com.cloudflow.oa.domain.SysVehicle">
+    <select id="selectVehiclePage" resultType="com.cloudflow.oa.domain.vo.VehicleVO">
         SELECT
             v.*,
             CASE
@@ -95,7 +95,7 @@
         ORDER BY v.create_time DESC, v.vehicle_id DESC
     </select>
 
-    <select id="selectAvailableWithRuntime" resultType="com.cloudflow.oa.domain.SysVehicle">
+    <select id="selectAvailableWithRuntime" resultType="com.cloudflow.oa.domain.vo.VehicleVO">
         SELECT
             v.*,
             '1' AS runtime_status,

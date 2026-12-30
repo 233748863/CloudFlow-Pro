@@ -215,9 +215,9 @@ public class SyncServiceImpl implements ISyncService {
             downloadDTO.setMessages(messages);
 
             List<SyncDownloadDTO.AnnouncementData> announcements = new ArrayList<>();
-            List<SysAnnouncement> announcementList = sysAnnouncementService.getMyAnnouncements(userId);
+            List<com.cloudflow.oa.domain.vo.AnnouncementVO> announcementList = sysAnnouncementService.getMyAnnouncements(userId);
 
-            for (SysAnnouncement announcement : announcementList) {
+            for (com.cloudflow.oa.domain.vo.AnnouncementVO announcement : announcementList) {
                 if (announcement.getCreateTime() != null && announcement.getCreateTime().isAfter(lastSync)) {
                     SyncDownloadDTO.AnnouncementData announcementData = new SyncDownloadDTO.AnnouncementData();
                     announcementData.setId(announcement.getAnnouncementId());

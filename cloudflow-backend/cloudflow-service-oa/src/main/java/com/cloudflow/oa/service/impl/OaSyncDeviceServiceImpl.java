@@ -1,6 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudflow.common.core.exception.ServiceException;
 import com.cloudflow.oa.domain.OaSyncDevice;
@@ -33,11 +32,7 @@ public class OaSyncDeviceServiceImpl extends ServiceImpl<OaSyncDeviceMapper, OaS
 
         String normalizedDeviceId = deviceId.trim();
         String normalizedDeviceName = StringUtils.hasText(deviceName) ? deviceName.trim() : normalizedDeviceId;
-        LambdaQueryWrapper<OaSyncDevice> wrapper = new LambdaQueryWrapper<OaSyncDevice>()
-                .eq(OaSyncDevice::getDeviceId, normalizedDeviceId)
-                .eq(OaSyncDevice::getUserId, userId)
-                .eq(OaSyncDevice::getTenantId, tenantId);
-        OaSyncDevice existing = getOne(wrapper, false);
+        OaSyncDevice existing = baseMapper.selectByDeviceAndUser(normalizedDeviceId, userId, tenantId);
         if (existing != null) {
             if (!normalizedDeviceName.equals(existing.getDeviceName())) {
                 existing.setDeviceName(normalizedDeviceName);
@@ -63,10 +58,7 @@ public class OaSyncDeviceServiceImpl extends ServiceImpl<OaSyncDeviceMapper, OaS
             throw new ServiceException("当前用户上下文缺失");
         }
 
-        OaSyncDevice device = getOne(new LambdaQueryWrapper<OaSyncDevice>()
-                .eq(OaSyncDevice::getDeviceId, deviceId.trim())
-                .eq(OaSyncDevice::getUserId, userId)
-                .eq(OaSyncDevice::getTenantId, tenantId), false);
+        OaSyncDevice device = baseMapper.selectByDeviceAndUser(deviceId.trim(), userId, tenantId);
         if (device == null) {
             throw new ServiceException("设备未注册，请先完成设备注册");
         }

@@ -2,6 +2,7 @@ package com.cloudflow.oa.domain.vo;
 
 import com.cloudflow.oa.domain.BizExpenseClaim;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Data;
 import org.springframework.beans.BeanUtils;
 
@@ -42,6 +43,8 @@ public class ExpenseClaimVO implements Serializable {
     private String exceededDetail;
     private Integer budgetExceeded;
     private BigDecimal budgetExceededAmount;
+    @JsonIgnore
+    private Integer deleted;
     private Integer version;
     private String createBy;
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
@@ -57,9 +60,6 @@ public class ExpenseClaimVO implements Serializable {
         }
         ExpenseClaimVO vo = new ExpenseClaimVO();
         BeanUtils.copyProperties(entity, vo, "items");
-        if (entity.getItems() != null) {
-            vo.setItems(entity.getItems().stream().map(ExpenseItemVO::from).toList());
-        }
         return vo;
     }
 }

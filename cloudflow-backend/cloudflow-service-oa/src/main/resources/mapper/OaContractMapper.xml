@@ -2,6 +2,18 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.oa.mapper.OaContractMapper">
 
+    <sql id="Base_Column_List">
+        contract_id, tenant_id, contract_no, contract_name, counterparty_name, contract_type, amount, currency,
+        owner_id, owner_name, dept_id, dept_name, project_id, project_name, customer_id, customer_name,
+        budget_subject_code, budget_subject_name, invoice_status, start_date, end_date, attachment_url,
+        archive_attachment_url, instance_id, seal_application_id, status, risk_level, remark, source_type,
+        source_id, template_id, deleted, version, create_by, create_time, update_by, update_time, supplier_id,
+        requires_fulfilment_flag, fulfilment_status, fulfilment_deadline, fulfilled_term_count, total_term_count,
+        fulfilment_progress, signed_flag, sign_method, our_signee_id, our_signee_name, our_sign_time, our_sign_ip,
+        counterparty_signee, counterparty_sign_time, sign_place, sign_remark, signed_file_url, esign_provider,
+        esign_transaction_id, portal_term_ids, portal_milestone_ids, portal_payment_schedule_ids
+    </sql>
+
     <select id="selectPageByDataScope" resultType="com.cloudflow.oa.domain.OaContract">
         SELECT oa_contract.*
         FROM oa_contract
@@ -141,5 +153,33 @@
         WHERE deleted = 0
           AND status = #{status}
           AND (archive_attachment_url IS NULL OR archive_attachment_url = '')
+    </select>
+
+    <select id="selectOriginsByIds" resultType="com.cloudflow.oa.domain.OaContract">
+        SELECT contract_id, customer_id, source_type, source_id, currency, status
+        FROM oa_contract
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND contract_id IN
+          <foreach collection="contractIds" item="id" open="(" separator="," close=")">
+              #{id}
+          </foreach>
+    </select>
+
+    <update id="updateInvoiceStatus">
+        UPDATE oa_contract
+        SET invoice_status = #{invoiceStatus},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE contract_id = #{contractId}
+          AND deleted = 0
+    </update>
+
+    <select id="selectByStatusUpdatedBefore" resultType="com.cloudflow.oa.domain.OaContract">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_contract
+        WHERE deleted = 0
+          AND status = #{status}
+          AND update_time &lt;= #{threshold}
     </select>
 </mapper>

@@ -1,6 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
@@ -70,33 +69,15 @@ public class OaAssetStocktakeServiceImpl implements OaAssetStocktakeService {
     @Override
     public PageResult<AssetStocktakeVO> page(OaAssetStocktake query, PageQuery pageQuery) {
         Long tenantId = OaRecordSupport.tenantId();
-        LambdaQueryWrapper<OaAssetStocktake> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(OaAssetStocktake::getTenantId, tenantId)
-                .eq(OaAssetStocktake::getDeleted, 0);
-        if (query != null) {
-            if (StringUtils.hasText(query.getStocktakeNo())) {
-                wrapper.like(OaAssetStocktake::getStocktakeNo, query.getStocktakeNo().trim());
-            }
-            if (StringUtils.hasText(query.getTitle())) {
-                wrapper.like(OaAssetStocktake::getTitle, query.getTitle().trim());
-            }
-            if (StringUtils.hasText(query.getStatus())) {
-                wrapper.eq(OaAssetStocktake::getStatus, query.getStatus().trim());
-            }
-            if (query.getScopeDeptId() != null) {
-                wrapper.eq(OaAssetStocktake::getScopeDeptId, query.getScopeDeptId());
-            }
-            if (query.getScopeCategoryId() != null) {
-                wrapper.eq(OaAssetStocktake::getScopeCategoryId, query.getScopeCategoryId());
-            }
-            if (query.getOwnerId() != null) {
-                wrapper.eq(OaAssetStocktake::getOwnerId, query.getOwnerId());
-            }
-        }
-        wrapper.orderByDesc(OaAssetStocktake::getCreateTime)
-                .orderByDesc(OaAssetStocktake::getStocktakeId);
+        String stocktakeNo = query != null && StringUtils.hasText(query.getStocktakeNo()) ? query.getStocktakeNo().trim() : null;
+        String title = query != null && StringUtils.hasText(query.getTitle()) ? query.getTitle().trim() : null;
+        String status = query != null && StringUtils.hasText(query.getStatus()) ? query.getStatus().trim() : null;
+        Long scopeDeptId = query != null ? query.getScopeDeptId() : null;
+        Long scopeCategoryId = query != null ? query.getScopeCategoryId() : null;
+        Long ownerId = query != null ? query.getOwnerId() : null;
 
-        Page<OaAssetStocktake> page = stocktakeMapper.selectPage(pageQuery.build(), wrapper);
+        Page<OaAssetStocktake> page = stocktakeMapper.selectStocktakePage(
+                pageQuery.build(), tenantId, stocktakeNo, title, status, scopeDeptId, scopeCategoryId, ownerId);
         List<AssetStocktakeVO> voList = new ArrayList<>();
         for (OaAssetStocktake record : page.getRecords()) {
             voList.add(toStocktakeVO(record));

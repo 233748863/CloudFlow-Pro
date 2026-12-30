@@ -1,6 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudflow.common.audit.annotation.Audit;
@@ -53,7 +52,7 @@ public class SysAnnouncementServiceImpl extends ServiceImpl<SysAnnouncementMappe
     private OaRemoteReferenceService remoteReferenceService;
 
     @Override
-    public List<SysAnnouncement> getMyAnnouncements(Long userId) {
+    public List<com.cloudflow.oa.domain.vo.AnnouncementVO> getMyAnnouncements(Long userId) {
         String deptId = String.valueOf(UserContext.getDeptId() != null ? UserContext.getDeptId() : -1L);
         Set<String> roleIds = UserContext.getRoles();
         if (roleIds == null) {
@@ -63,9 +62,12 @@ public class SysAnnouncementServiceImpl extends ServiceImpl<SysAnnouncementMappe
     }
 
     @Override
-    public List<SysAnnouncement> getPublicAnnouncements(Integer limit) {
+    public List<com.cloudflow.oa.domain.vo.AnnouncementVO> getPublicAnnouncements(Integer limit) {
         int pageSize = limit == null ? 20 : Math.min(Math.max(limit, 1), 50);
-        List<SysAnnouncement> records = baseMapper.selectPublicAnnouncements(LocalDateTime.now(), pageSize);
+        List<com.cloudflow.oa.domain.vo.AnnouncementVO> records = baseMapper.selectPublicAnnouncements(LocalDateTime.now(), pageSize)
+                .stream()
+                .map(com.cloudflow.oa.domain.vo.AnnouncementVO::from)
+                .toList();
         records.forEach(item -> item.setIsRead(Boolean.FALSE));
         return records;
     }
@@ -182,10 +184,8 @@ public class SysAnnouncementServiceImpl extends ServiceImpl<SysAnnouncementMappe
     @Override
     public ReadStatsVO getReadStats(Long announcementId) {
         SysAnnouncement announcement = requireAnnouncement(announcementId);
-        List<SysAnnouncementRead> readRecords = readMapper.selectList(new LambdaQueryWrapper<SysAnnouncementRead>()
-                .eq(SysAnnouncementRead::getAnnouncementId, announcementId)
-                .eq(announcement.getTenantId() != null, SysAnnouncementRead::getTenantId, announcement.getTenantId())
-                .orderByDesc(SysAnnouncementRead::getReadTime));
+        List<SysAnnouncementRead> readRecords = readMapper.selectByAnnouncementId(
+                announcementId, announcement.getTenantId());
         List<Map<String, Object>> expectedUsers = selectExpectedReaders(announcement);
         Map<Long, Map<String, Object>> expectedByUserId = expectedUsers.stream()
                 .map(this::copyRow)

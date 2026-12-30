@@ -15,4 +15,11 @@
           AND recipient_id = #{recipientId}
     </select>
 
+    <select id="selectByLicenseId" resultType="com.cloudflow.oa.domain.OaLicenseExpiryReminderLog">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_license_expiry_reminder_log
+        WHERE license_id = #{licenseId}
+        ORDER BY reminder_time DESC
+    </select>
+
 </mapper>

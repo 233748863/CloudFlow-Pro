@@ -6,6 +6,7 @@ import com.cloudflow.oa.domain.OaTimesheet;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Mapper
@@ -19,4 +20,11 @@ public interface OaTimesheetMapper extends BaseMapper<OaTimesheet> {
                                             @Param("employeeId") Long employeeId,
                                             @Param("reviewIds") List<Long> reviewIds,
                                             @Param("reviewMode") boolean reviewMode);
+
+    int softDeleteByVersion(@Param("timesheetId") Long timesheetId,
+                            @Param("tenantId") Long tenantId,
+                            @Param("version") Integer version,
+                            @Param("nextVersion") Integer nextVersion,
+                            @Param("updateBy") String updateBy,
+                            @Param("updateTime") LocalDateTime updateTime);
 }

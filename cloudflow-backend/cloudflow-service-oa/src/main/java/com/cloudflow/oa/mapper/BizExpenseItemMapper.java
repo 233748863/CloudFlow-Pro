@@ -20,4 +20,10 @@ public interface BizExpenseItemMapper extends BaseMapper<BizExpenseItem> {
                                              @Param("from") LocalDate from,
                                              @Param("until") LocalDate until,
                                              @Param("expenseTypes") Set<String> expenseTypes);
+
+    List<BizExpenseItem> selectByClaimId(@Param("claimId") Long claimId);
+
+    int deleteByClaimId(@Param("claimId") Long claimId);
+
+    long countByVehicleExpenseIds(@Param("vehicleExpenseIds") List<Long> vehicleExpenseIds);
 }

@@ -7,6 +7,7 @@ import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.oa.domain.vo.VehicleProfileVO;
 import com.cloudflow.oa.domain.vo.VehicleScheduleItemVO;
 import com.cloudflow.oa.domain.vo.VehicleStatsVO;
+import com.cloudflow.oa.domain.vo.VehicleVO;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -19,12 +20,12 @@ public interface IVehicleService extends IService<SysVehicle> {
     /**
      * 分页查询车辆列表
      */
-    PageResult<SysVehicle> queryPage(SysVehicle vehicle, PageQuery pageQuery);
+    PageResult<VehicleVO> queryPage(SysVehicle vehicle, PageQuery pageQuery);
 
     /**
      * 获取可用车辆列表
      */
-    List<SysVehicle> listAvailable();
+    List<VehicleVO> listAvailable();
 
     /**
      * 获取车辆统计概览（各状态数量、保险即将到期等）

@@ -6,6 +6,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import java.time.LocalDate;
+import java.util.List;
 
 /**
  * 证照到期提醒日志 Mapper。
@@ -17,4 +18,6 @@ public interface OaLicenseExpiryReminderLogMapper extends BaseMapper<OaLicenseEx
                                @Param("expireDate") LocalDate expireDate,
                                @Param("daysBefore") Integer daysBefore,
                                @Param("recipientId") Long recipientId);
+
+    List<OaLicenseExpiryReminderLog> selectByLicenseId(@Param("licenseId") Long licenseId);
 }

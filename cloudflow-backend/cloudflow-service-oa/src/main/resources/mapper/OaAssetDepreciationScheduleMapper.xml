@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.oa.mapper.OaAssetDepreciationScheduleMapper">
+
+    <sql id="Base_Column_List">
+        schedule_id, tenant_id, asset_id, period_no, period_date, depreciation_amount,
+        accumulated_amount, net_value, status, post_time, post_by, remark,
+        version, create_by, create_time, update_by, update_time
+    </sql>
+
     <insert id="insertPlanned">
         INSERT INTO oa_asset_depreciation_schedule
             (tenant_id, asset_id, period_no, period_date, depreciation_amount, accumulated_amount,
@@ -41,5 +48,55 @@
         SELECT * FROM oa_asset_depreciation_schedule
         WHERE schedule_id = #{id} AND tenant_id = #{tenantId}
         FOR UPDATE
+    </select>
+
+    <select id="selectByAssetId" resultType="com.cloudflow.oa.domain.OaAssetDepreciationSchedule">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_asset_depreciation_schedule
+        WHERE tenant_id = #{tenantId}
+          AND asset_id = #{assetId}
+        ORDER BY period_no ASC
+    </select>
+
+    <select id="selectPlanningByAssetId" resultType="com.cloudflow.oa.domain.OaAssetDepreciationSchedule">
+        SELECT schedule_id, version, period_no, period_date, depreciation_amount,
+               accumulated_amount, net_value, status
+        FROM oa_asset_depreciation_schedule
+        WHERE tenant_id = #{tenantId}
+          AND asset_id = #{assetId}
+        ORDER BY period_no ASC
+    </select>
+
+    <select id="countByAssetIdAndStatus" resultType="long">
+        SELECT COUNT(*)
+        FROM oa_asset_depreciation_schedule
+        WHERE asset_id = #{assetId}
+          AND status = #{status}
+    </select>
+
+    <update id="cancelPlannedByAssetId">
+        UPDATE oa_asset_depreciation_schedule
+        SET status = 'CANCELLED',
+            update_time = #{updateTime},
+            update_by = #{updateBy}
+        WHERE tenant_id = #{tenantId}
+          AND asset_id = #{assetId}
+          AND status = 'PLANNED'
+    </update>
+
+    <select id="selectSchedulePage" resultType="com.cloudflow.oa.domain.OaAssetDepreciationSchedule">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_asset_depreciation_schedule
+        WHERE tenant_id = #{tenantId}
+        <if test="assetId != null">
+            AND asset_id = #{assetId}
+        </if>
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+        <if test="startDate != null and endDate != null">
+            AND period_date BETWEEN #{startDate} AND #{endDate}
+        </if>
+        ORDER BY period_date DESC, schedule_id DESC
     </select>
 </mapper>

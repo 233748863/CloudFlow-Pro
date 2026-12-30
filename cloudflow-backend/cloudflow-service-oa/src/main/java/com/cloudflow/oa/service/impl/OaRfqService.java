@@ -1,7 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.PageQuery;
@@ -62,7 +60,7 @@ public class OaRfqService {
 
     public List<OaPurchaseRfqSupplier> invitations(Long id) {
         OaRecordSupport.active(rfqs.selectById(id));
-        return invitations.selectList(new LambdaQueryWrapper<OaPurchaseRfqSupplier>().eq(OaPurchaseRfqSupplier::getTenantId, OaRecordSupport.tenantId()).eq(OaPurchaseRfqSupplier::getRfqId, id).orderByAsc(OaPurchaseRfqSupplier::getRfqSupplierId));
+        return invitations.selectByRfqId(OaRecordSupport.tenantId(), id);
     }
 
     @Transactional(rollbackFor = Exception.class, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
@@ -119,11 +117,8 @@ public class OaRfqService {
         }
         for (OaPurchaseRfqItem old : existing) if (!retained.contains(old.getItemId())) {
             OaRecordSupport.touch(old);
-            OaRecordSupport.saved(items.update(null, new LambdaUpdateWrapper<OaPurchaseRfqItem>()
-                    .eq(OaPurchaseRfqItem::getItemId, old.getItemId()).eq(OaPurchaseRfqItem::getTenantId, OaRecordSupport.tenantId())
-                    .eq(OaPurchaseRfqItem::getRfqId, rfq.getRfqId()).eq(OaPurchaseRfqItem::getDeleted, 0)
-                    .set(OaPurchaseRfqItem::getDeleted, 1).set(OaPurchaseRfqItem::getUpdateBy, old.getUpdateBy())
-                    .set(OaPurchaseRfqItem::getUpdateTime, old.getUpdateTime())));
+            OaRecordSupport.saved(items.softDeleteItem(
+                    old.getItemId(), OaRecordSupport.tenantId(), rfq.getRfqId(), old.getUpdateBy(), old.getUpdateTime()));
         }
         audit.record(OaRfqAuditService.Action.RFQ_SAVED, before,
                 audit.snapshot(rfq, Map.of("rfq", rfq, "items", items(rfq.getRfqId()))), Map.of(), null);
@@ -136,7 +131,7 @@ public class OaRfqService {
         RfqSaveDTO request = new RfqSaveDTO(); OaPurchaseRfq rfq = new OaPurchaseRfq(); rfq.setTitle("采购询价：" + purchase.getPurchaseNo()); rfq.setPurchaseRequestId(purchaseId);
         rfq.setQuoteDeadline(deadline); rfq.setDeptId(purchase.getDeptId()); rfq.setProjectId(purchase.getProjectId()); request.setRfq(rfq);
         List<OaPurchaseRfqItem> lines = new ArrayList<>();
-        for (BizPurchaseItem item : purchaseItems.selectList(new LambdaQueryWrapper<BizPurchaseItem>().eq(BizPurchaseItem::getTenantId, OaRecordSupport.tenantId()).eq(BizPurchaseItem::getPurchaseId, purchaseId))) {
+        for (BizPurchaseItem item : purchaseItems.selectByPurchaseId(purchaseId, OaRecordSupport.tenantId())) {
             OaPurchaseRfqItem line = new OaPurchaseRfqItem(); line.setConsumableId(item.getConsumableId()); line.setItemName(item.getConsumableName()); line.setSpec(item.getModel()); line.setUnit(item.getUnit()); line.setQuantity(item.getQuantity()); line.setExpectedPrice(item.getUnitPrice()); lines.add(line);
         }
         request.setItems(lines); return save(request);

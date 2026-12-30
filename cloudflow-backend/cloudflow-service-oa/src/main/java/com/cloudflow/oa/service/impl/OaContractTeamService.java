@@ -44,15 +44,15 @@ public class OaContractTeamService {
     public record Initial(Long existingContractId, int sourceVersion, List<OaContractTeam> rows) { }
 
     @Transactional(propagation = Propagation.MANDATORY, rollbackFor = Exception.class)
-    public Initial prepareCreate(OaContract contract) {
+    public Initial prepareCreate(OaContract contract, Integer sourceVersion, Integer opportunityVersion) {
         if ("CRM_OPPORTUNITY".equals(contract.getSourceType())) {
             if (contract.getSourceId() == null || contract.getSourceId() <= 0 || UserContext.getUserId() == null)
                 throw invalid("商机来源和当前用户不能为空");
             OaContractTeamMapper.OpportunitySource source = lockOpportunitySource(contract.getSourceId(), OaRecordSupport.tenantId());
             if (source == null || !Objects.equals(source.tenantId(), OaRecordSupport.tenantId()) || !Objects.equals(source.customerId(), contract.getCustomerId()))
                 throw invalid("来源商机不存在、无权访问或不属于同一客户");
-            if (!"WON".equals(source.stage()) || !"CLOSED".equals(source.status()) || contract.getSourceVersion() == null
-                    || !Objects.equals(contract.getSourceVersion(), source.version())) throw invalid("来源商机已改变或已恢复，不能沿用原赢单请求创建合同");
+            if (!"WON".equals(source.stage()) || !"CLOSED".equals(source.status()) || sourceVersion == null
+                    || !Objects.equals(sourceVersion, source.version())) throw invalid("来源商机已改变或已恢复，不能沿用原赢单请求创建合同");
             return null;
         }
         if (!"CRM_QUOTE".equals(contract.getSourceType())) return null;
@@ -61,10 +61,10 @@ public class OaContractTeamService {
         OaContractTeamMapper.QuoteSource source = lockQuoteSource(contract.getSourceId(), OaRecordSupport.tenantId());
         if (source == null || !Objects.equals(source.tenantId(), OaRecordSupport.tenantId())
                 || !Objects.equals(source.customerId(), contract.getCustomerId())) throw invalid("来源报价不存在、无权访问或不属于同一客户");
-        if (contract.getOpportunityVersion() != null) {
+        if (opportunityVersion != null) {
             OaContractTeamMapper.OpportunitySource opportunity = quoteOpportunity(source.quoteId(), source.tenantId());
             if (opportunity == null || !"WON".equals(opportunity.stage()) || !"CLOSED".equals(opportunity.status())
-                    || !Objects.equals(contract.getOpportunityVersion(), opportunity.version())) throw invalid("报价来源商机已改变或已恢复，不能沿用原赢单请求创建合同");
+                    || !Objects.equals(opportunityVersion, opportunity.version())) throw invalid("报价来源商机已改变或已恢复，不能沿用原赢单请求创建合同");
         }
         List<OaContract> existing = teams.quoteContracts(source.quoteId(), source.tenantId());
         if (existing.size() > 1) throw invalid("报价存在多份来源合同，请先核对关联记录");
@@ -74,7 +74,7 @@ public class OaContractTeamService {
                     || !Objects.equals(previous.getCurrency(), source.currency())) throw invalid("报价来源合同已变更，请先核对关联记录");
             return new Initial(previous.getContractId(), 0, List.of());
         }
-        if (contract.getSourceVersion() == null || !Objects.equals(contract.getSourceVersion(), source.version()))
+        if (sourceVersion == null || !Objects.equals(sourceVersion, source.version()))
             throw invalid("来源报价已被修改，请刷新后生成合同");
         String currency = OaContractTeamPolicy.currency(source.currency());
         if (contract.getCurrency() != null && !contract.getCurrency().isBlank() && !Objects.equals(contract.getCurrency(), currency))

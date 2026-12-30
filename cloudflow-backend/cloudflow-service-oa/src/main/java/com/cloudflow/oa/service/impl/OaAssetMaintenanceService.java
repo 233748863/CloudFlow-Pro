@@ -1,6 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.redis.core.SysConfigHelper;
@@ -68,15 +67,14 @@ public class OaAssetMaintenanceService {
     @Audit(name = "生成资产维保任务")
     public int generateTasks() {
         int count = 0;
-        List<OaAssetMaintenancePlan> plans = planMapper.selectList(new LambdaQueryWrapper<OaAssetMaintenancePlan>().eq(OaAssetMaintenancePlan::getTenantId, OaRecordSupport.tenantId())
-                .eq(OaAssetMaintenancePlan::getDeleted, 0).eq(OaAssetMaintenancePlan::getStatus, "ACTIVE"));
+        List<OaAssetMaintenancePlan> plans = planMapper.selectActiveByTenant(OaRecordSupport.tenantId());
         for (OaAssetMaintenancePlan candidate : plans) {
             SysAsset asset = OaRecordSupport.active(assetMapper.selectForUpdate(candidate.getAssetId(), OaRecordSupport.tenantId()));
             if (Set.of("SCRAPPED", "DISPOSED", "LOST").contains(asset.getStatus())) continue;
             OaAssetMaintenancePlan plan = OaRecordSupport.active(planMapper.selectForUpdate(candidate.getPlanId(), OaRecordSupport.tenantId()));
             if (plan.getNextDueDate().isAfter(LocalDate.now().plusDays(plan.getReminderDays()))) continue;
-            OaAssetMaintenanceTask task = taskMapper.selectOne(new LambdaQueryWrapper<OaAssetMaintenanceTask>().eq(OaAssetMaintenanceTask::getTenantId, OaRecordSupport.tenantId())
-                    .eq(OaAssetMaintenanceTask::getPlanId, plan.getPlanId()).eq(OaAssetMaintenanceTask::getPlannedDate, plan.getNextDueDate()));
+            OaAssetMaintenanceTask task = taskMapper.selectByPlanAndPlannedDate(
+                    OaRecordSupport.tenantId(), plan.getPlanId(), plan.getNextDueDate());
             if (task == null) {
                 task = new OaAssetMaintenanceTask(); OaRecordSupport.create(task, "taskId"); task.setPlanId(plan.getPlanId()); task.setAssetId(plan.getAssetId());
                 task.setPlannedDate(plan.getNextDueDate()); task.setStatus("PENDING"); task.setCost(java.math.BigDecimal.ZERO); OaRecordSupport.saved(taskMapper.insert(task)); count++;
@@ -109,8 +107,7 @@ public class OaAssetMaintenanceService {
     @Audit(name = "资产保险与保修到期扫描")
     public int scanExpiry() {
         int count = 0;
-        for (SysAsset asset : assetMapper.selectList(new LambdaQueryWrapper<SysAsset>().eq(SysAsset::getTenantId, OaRecordSupport.tenantId()).eq(SysAsset::getDeleted, 0)
-                .notIn(SysAsset::getStatus, "SCRAPPED", "DISPOSED", "LOST"))) {
+        for (SysAsset asset : assetMapper.selectNonTerminalByTenant(OaRecordSupport.tenantId(), Set.of("SCRAPPED", "DISPOSED", "LOST"))) {
             int warrantyDays = config.getConfigInt("sys.oa.asset.warrantyReminderDays", 30);
             boolean insuranceDue = asset.getInsuranceEndDate() != null && !asset.getInsuranceEndDate().isAfter(LocalDate.now().plusDays(asset.getInsuranceReminderDays()));
             boolean warrantyDue = asset.getWarrantyExpireDate() != null && !asset.getWarrantyExpireDate().isAfter(LocalDate.now().plusDays(warrantyDays));

@@ -1,6 +1,7 @@
 package com.cloudflow.oa.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.oa.domain.OaAssetMovement;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -17,4 +18,9 @@ public interface OaAssetMovementMapper extends BaseMapper<OaAssetMovement> {
     List<OaAssetMovement> selectCompletedDispositionByUser(@Param("tenantId") Long tenantId,
                                                            @Param("assetId") Long assetId,
                                                            @Param("userId") Long userId);
+
+    Page<OaAssetMovement> selectMovementPage(Page<OaAssetMovement> page,
+                                             @Param("tenantId") Long tenantId,
+                                             @Param("assetId") Long assetId,
+                                             @Param("status") String status);
 }

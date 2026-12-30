@@ -2,6 +2,12 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.oa.mapper.OaAssetMaintenanceTaskMapper">
 
+    <sql id="Base_Column_List">
+        task_id, tenant_id, plan_id, asset_id, planned_date, actual_date, executor_id, executor_name,
+        result, cost, description, attachment_url, status, deleted, version,
+        create_by, create_time, update_by, update_time
+    </sql>
+
     <select id="selectForUpdate" resultType="com.cloudflow.oa.domain.OaAssetMaintenanceTask">
         SELECT * FROM oa_asset_maintenance_task
         WHERE task_id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
@@ -14,6 +20,15 @@
           AND asset_id = #{assetId}
           AND deleted = 0
         ORDER BY planned_date DESC
+    </select>
+
+    <select id="selectByPlanAndPlannedDate" resultType="com.cloudflow.oa.domain.OaAssetMaintenanceTask">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_asset_maintenance_task
+        WHERE tenant_id = #{tenantId}
+          AND plan_id = #{planId}
+          AND planned_date = #{plannedDate}
+          AND deleted = 0
     </select>
 
 </mapper>

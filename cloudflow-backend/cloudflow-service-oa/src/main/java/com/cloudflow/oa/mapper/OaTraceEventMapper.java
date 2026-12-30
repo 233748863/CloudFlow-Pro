@@ -1,6 +1,7 @@
 package com.cloudflow.oa.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.oa.domain.OaTraceEvent;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -35,6 +36,16 @@ public interface OaTraceEventMapper extends BaseMapper<OaTraceEvent> {
                                              @Param("relatedType") String relatedType,
                                              @Param("relatedId") Long relatedId,
                                              @Param("limit") int limit);
+
+    List<OaTraceEvent> selectRecent(@Param("limit") int limit);
+
+    Page<OaTraceEvent> selectAuditEventPage(Page<OaTraceEvent> page,
+                                            @Param("businessType") String businessType,
+                                            @Param("businessId") Long businessId,
+                                            @Param("eventType") String eventType,
+                                            @Param("operatorName") String operatorName,
+                                            @Param("beginTime") LocalDateTime beginTime,
+                                            @Param("endTime") LocalDateTime endTime);
 
     OaTraceEvent selectPreviousEvent(@Param("businessType") String businessType,
                                      @Param("businessId") Long businessId,

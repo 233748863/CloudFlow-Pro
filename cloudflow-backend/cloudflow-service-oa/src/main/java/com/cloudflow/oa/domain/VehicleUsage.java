@@ -93,29 +93,4 @@ public class VehicleUsage {
     
     /** 租户ID */
     private Long tenantId;
-    
-    // 关联字段，非数据库字段
-    @TableField(exist = false)
-    private String vehiclePlate;
-    
-    @TableField(exist = false)
-    private String applicantName;
-
-    @TableField(exist = false)
-    private Long deptId;
-
-    @TableField(exist = false)
-    private List<Long> visibleDeptIds;
-
-    @TableField(exist = false)
-    private List<Long> visibleApplicantIds;
-    
-    @TableField(exist = false)
-    private String driverName;
-
-    @TableField(exist = false)
-    private BigDecimal totalExpenseAmount;
-
-    @TableField(exist = false)
-    private BigDecimal tripDistance;
 }

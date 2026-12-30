@@ -1,6 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.R;
@@ -128,8 +127,7 @@ public class OaRfqInvitationService {
     }
 
     public List<OaPurchaseRfqSupplier> invitations(Long rfqId) {
-        return invitations.selectList(new LambdaQueryWrapper<OaPurchaseRfqSupplier>().eq(OaPurchaseRfqSupplier::getTenantId, OaRecordSupport.tenantId())
-                .eq(OaPurchaseRfqSupplier::getRfqId, rfqId).orderByAsc(OaPurchaseRfqSupplier::getRfqSupplierId));
+        return invitations.selectByRfqId(OaRecordSupport.tenantId(), rfqId);
     }
 
     public List<OaPurchaseRfqItem> items(Long rfqId) {

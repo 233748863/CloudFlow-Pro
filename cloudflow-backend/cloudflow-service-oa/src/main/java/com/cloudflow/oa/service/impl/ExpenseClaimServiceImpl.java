@@ -1,6 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudflow.common.audit.annotation.Audit;
@@ -16,6 +15,8 @@ import com.cloudflow.oa.domain.BizExpenseItem;
 import com.cloudflow.oa.domain.VehicleExpense;
 import com.cloudflow.oa.domain.dto.BusinessRuleDTO;
 import com.cloudflow.oa.domain.dto.BusinessRuleHitRecordDTO;
+import com.cloudflow.oa.domain.vo.ExpenseClaimVO;
+import com.cloudflow.oa.domain.vo.ExpenseItemVO;
 import com.cloudflow.oa.domain.vo.MonthlyAmountStatVO;
 import com.cloudflow.oa.domain.vo.OaExpenseExceedResultVO;
 import com.cloudflow.oa.event.ExpenseClaimPaidEvent;
@@ -100,11 +101,11 @@ public class ExpenseClaimServiceImpl extends ServiceImpl<BizExpenseClaimMapper, 
     }
 
     @Override
-    public BizExpenseClaim getClaimWithItems(Long id) {
+    public ExpenseClaimVO getClaimWithItems(Long id) {
         if (id == null) {
             throw new IllegalArgumentException("报销申请ID不能为空");
         }
-        BizExpenseClaim claim = baseMapper.selectClaimWithItems(id, DataScopeUtils.listScope());
+        ExpenseClaimVO claim = baseMapper.selectClaimWithItems(id, DataScopeUtils.listScope());
         if (claim == null) {
             throw new IllegalArgumentException("报销申请不存在或无权访问");
         }
@@ -122,8 +123,8 @@ public class ExpenseClaimServiceImpl extends ServiceImpl<BizExpenseClaimMapper, 
     @Override
     @Audit(name = "创建报销申请", spel = "#claim")
     @Transactional(rollbackFor = Exception.class)
-    public boolean createClaim(BizExpenseClaim claim) {
-        normalizeClaimItems(claim);
+    public boolean createClaim(BizExpenseClaim claim, List<BizExpenseItem> items) {
+        normalizeClaimItems(claim, items);
         claim.setUserId(UserContext.getUserId());
         claim.setUserName(UserContext.getUserName());
         claim.setDeptId(UserContext.getDeptId());
@@ -137,8 +138,8 @@ public class ExpenseClaimServiceImpl extends ServiceImpl<BizExpenseClaimMapper, 
         claim.setStatus("DRAFT");
 
         boolean result = save(claim);
-        if (result && claim.getItems() != null && !claim.getItems().isEmpty()) {
-            for (BizExpenseItem item : claim.getItems()) {
+        if (result && items != null && !items.isEmpty()) {
+            for (BizExpenseItem item : items) {
                 item.setClaimId(claim.getId());
                 expenseItemMapper.insert(item);
             }
@@ -149,14 +150,14 @@ public class ExpenseClaimServiceImpl extends ServiceImpl<BizExpenseClaimMapper, 
     @Override
     @Audit(name = "更新报销申请", spel = "#claim", oldVal = "@expenseClaimServiceImpl.getById(#claim.id)")
     @Transactional(rollbackFor = Exception.class)
-    public boolean updateClaim(BizExpenseClaim claim) {
-        normalizeClaimItems(claim);
+    public boolean updateClaim(BizExpenseClaim claim, List<BizExpenseItem> items) {
+        normalizeClaimItems(claim, items);
         BizExpenseClaim existing = baseMapper.lockClaim(claim.getId(), requireTenantId());
         if (existing == null || !Integer.valueOf(0).equals(existing.getDeleted())) {
             throw new IllegalArgumentException("报销申请不存在");
         }
         getClaimWithItems(claim.getId());
-        assertStatus(existing, Set.of("DRAFT", "REJECTED"), "当前状态不允许修改");
+        assertStatus(existing.getStatus(), Set.of("DRAFT", "REJECTED"), "当前状态不允许修改");
         claim.setTenantId(existing.getTenantId());
         claim.setUserId(existing.getUserId());
         claim.setUserName(existing.getUserName());
@@ -172,12 +173,10 @@ public class ExpenseClaimServiceImpl extends ServiceImpl<BizExpenseClaimMapper, 
 
         boolean result = updateById(claim);
         if (result) {
-            LambdaQueryWrapper<BizExpenseItem> wrapper = new LambdaQueryWrapper<>();
-            wrapper.eq(BizExpenseItem::getClaimId, claim.getId());
-            expenseItemMapper.delete(wrapper);
+            expenseItemMapper.deleteByClaimId(claim.getId());
 
-            if (claim.getItems() != null && !claim.getItems().isEmpty()) {
-                for (BizExpenseItem item : claim.getItems()) {
+            if (items != null && !items.isEmpty()) {
+                for (BizExpenseItem item : items) {
                     item.setClaimId(claim.getId());
                     expenseItemMapper.insert(item);
                 }
@@ -197,8 +196,8 @@ public class ExpenseClaimServiceImpl extends ServiceImpl<BizExpenseClaimMapper, 
         String operator = UserContext.getUserName();
         LocalDateTime now = LocalDateTime.now();
         for (Long id : ids) {
-            BizExpenseClaim existing = getClaimWithItems(id);
-            assertStatus(existing, Set.of("DRAFT", "REJECTED", "CANCELLED"), "当前状态不允许删除");
+            ExpenseClaimVO existing = getClaimWithItems(id);
+            assertStatus(existing.getStatus(), Set.of("DRAFT", "REJECTED", "CANCELLED"), "当前状态不允许删除");
             int updated = baseMapper.softDeleteByTenant(id, tenantId, operator, now);
             if (updated <= 0) {
                 throw new IllegalStateException("报销申请删除失败: " + id);
@@ -217,14 +216,14 @@ public class ExpenseClaimServiceImpl extends ServiceImpl<BizExpenseClaimMapper, 
             return false;
         }
         DataScopeUtils.assertOwnership(claim, BizExpenseClaim::getUserId, "报销单");
-        assertStatus(claim, Set.of("DRAFT", "REJECTED"), "只有草稿或已驳回的报销申请可以提交");
+        assertStatus(claim.getStatus(), Set.of("DRAFT", "REJECTED"), "只有草稿或已驳回的报销申请可以提交");
         OaRecordSupport.require(identities.userForUpdate(claim.getUserId(), claim.getTenantId()), "报销申请人不存在");
-        claim.setItems(getClaimWithItems(id).getItems());
-        validateSubmissionItems(claim);
+        List<BizExpenseItem> items = expenseItemMapper.selectByClaimId(id);
+        validateSubmissionItems(claim, items);
         evaluateExpenseAmountRule(claim);
         // OA-P0-3 超标校验, 命中后落表用于流程 CONDITION 分支
-        OaExpenseExceedResultVO exceedResult = evaluateExpenseStandard(claim);
-        reserveBudget(claim);
+        OaExpenseExceedResultVO exceedResult = evaluateExpenseStandard(claim, items);
+        reserveBudget(claim, items);
 
         Map<String, Object> variables = new HashMap<>();
         variables.put("claimId", claim.getId());
@@ -317,9 +316,8 @@ public class ExpenseClaimServiceImpl extends ServiceImpl<BizExpenseClaimMapper, 
             return false;
         }
 
-        Long existingConvertedCount = expenseItemMapper.selectCount(new LambdaQueryWrapper<BizExpenseItem>()
-                .in(BizExpenseItem::getVehicleExpenseId, vehicleExpenseIds));
-        if (existingConvertedCount != null && existingConvertedCount > 0) {
+        long existingConvertedCount = expenseItemMapper.countByVehicleExpenseIds(vehicleExpenseIds);
+        if (existingConvertedCount > 0L) {
             throw new IllegalArgumentException("所选费用中存在已转报销记录");
         }
 
@@ -413,14 +411,14 @@ public class ExpenseClaimServiceImpl extends ServiceImpl<BizExpenseClaimMapper, 
                 .values().stream().toList();
     }
 
-    private void normalizeClaimItems(BizExpenseClaim claim) {
+    private void normalizeClaimItems(BizExpenseClaim claim, List<BizExpenseItem> items) {
         if (claim == null) {
             throw new IllegalArgumentException("报销申请不能为空");
         }
-        if (claim.getItems() == null || claim.getItems().isEmpty()) {
+        if (items == null || items.isEmpty()) {
             return;
         }
-        for (BizExpenseItem item : claim.getItems()) {
+        for (BizExpenseItem item : items) {
             if (item.getCity() != null) {
                 item.setCity(item.getCity().strip());
                 if (item.getCity().length() > 60) {
@@ -448,14 +446,14 @@ public class ExpenseClaimServiceImpl extends ServiceImpl<BizExpenseClaimMapper, 
         return tenantId;
     }
 
-    private void assertStatus(BizExpenseClaim claim, Set<String> allowedStatuses, String message) {
-        if (claim == null || claim.getStatus() == null || !allowedStatuses.contains(claim.getStatus())) {
+    private void assertStatus(String status, Set<String> allowedStatuses, String message) {
+        if (status == null || !allowedStatuses.contains(status)) {
             throw new IllegalArgumentException(message);
         }
     }
 
-    private OaExpenseExceedResultVO evaluateExpenseStandard(BizExpenseClaim claim) {
-        OaExpenseExceedResultVO result = oaExpenseStandardService.validateExceed(claim);
+    private OaExpenseExceedResultVO evaluateExpenseStandard(BizExpenseClaim claim, List<BizExpenseItem> items) {
+        OaExpenseExceedResultVO result = oaExpenseStandardService.validateExceed(claim, items);
         claim.setExceededStandard(result.isExceeded() ? 1 : 0);
         claim.setExceededAmount(result.getTotalExceededAmount());
         try {
@@ -466,12 +464,12 @@ public class ExpenseClaimServiceImpl extends ServiceImpl<BizExpenseClaimMapper, 
         return result;
     }
 
-    private void validateSubmissionItems(BizExpenseClaim claim) {
-        if (claim.getItems() == null || claim.getItems().isEmpty()) {
+    private void validateSubmissionItems(BizExpenseClaim claim, List<BizExpenseItem> items) {
+        if (items == null || items.isEmpty()) {
             throw new IllegalArgumentException("请至少填写一条报销明细");
         }
         BigDecimal total = BigDecimal.ZERO;
-        for (BizExpenseItem item : claim.getItems()) {
+        for (BizExpenseItem item : items) {
             if (!StringUtils.hasText(item.getExpenseType()) || item.getExpenseDate() == null
                     || !StringUtils.hasText(item.getCity()) || item.getAmount() == null || item.getAmount().signum() <= 0) {
                 throw new IllegalArgumentException("每条报销明细必须填写费用类型、发生日期、发生城市和正数金额");
@@ -534,14 +532,13 @@ public class ExpenseClaimServiceImpl extends ServiceImpl<BizExpenseClaimMapper, 
         return null;
     }
 
-    private void reserveBudget(BizExpenseClaim claim) {
+    private void reserveBudget(BizExpenseClaim claim, List<BizExpenseItem> items) {
         if (claim == null || claim.getId() == null) {
             return;
         }
         BigDecimal totalExceeded = BigDecimal.ZERO;
         boolean anyExceeded = false;
 
-        List<BizExpenseItem> items = claim.getItems();
         if (items == null || items.isEmpty()) {
             BudgetReserveResult reserveResult = oaBudgetService.reserveBudgetWithFallback(
                     OaBusinessTypes.EXPENSE_CLAIM,
@@ -599,8 +596,8 @@ public class ExpenseClaimServiceImpl extends ServiceImpl<BizExpenseClaimMapper, 
         if (claim == null || claim.getId() == null) {
             return;
         }
-        BizExpenseClaim detail = getClaimWithItems(claim.getId());
-        List<BizExpenseItem> items = detail == null ? null : detail.getItems();
+        ExpenseClaimVO detail = getClaimWithItems(claim.getId());
+        List<ExpenseItemVO> items = detail == null ? null : detail.getItems();
         if (items == null || items.isEmpty()) {
             oaBudgetService.writeoffBudget(
                     OaBusinessTypes.EXPENSE_CLAIM,
@@ -617,7 +614,7 @@ public class ExpenseClaimServiceImpl extends ServiceImpl<BizExpenseClaimMapper, 
             );
             return;
         }
-        for (BizExpenseItem item : items) {
+        for (ExpenseItemVO item : items) {
             oaBudgetService.writeoffBudget(
                     OaBusinessTypes.EXPENSE_CLAIM,
                     claim.getId(),

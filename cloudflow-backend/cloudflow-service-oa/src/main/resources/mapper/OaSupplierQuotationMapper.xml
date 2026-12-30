@@ -1,9 +1,57 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.oa.mapper.OaSupplierQuotationMapper">
+
+    <sql id="Base_Column_List">
+        quotation_id, tenant_id, quotation_no, rfq_id, supplier_id, supplier_name, quote_date,
+        valid_until, total_amount, tax_amount, currency, payment_terms, delivery_days,
+        delivery_date, warranty_months, attachment_url, remark, status, entry_by, entry_time,
+        deleted, version, create_by, create_time, update_by, update_time
+    </sql>
+
     <select id="selectForUpdate" resultType="com.cloudflow.oa.domain.OaSupplierQuotation">
         SELECT * FROM oa_supplier_quotation
         WHERE quotation_id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
         FOR UPDATE
+    </select>
+
+    <select id="selectByRfqAndEntry" resultType="com.cloudflow.oa.domain.OaSupplierQuotation">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_supplier_quotation
+        WHERE tenant_id = #{tenantId}
+          AND rfq_id = #{rfqId}
+          AND deleted = 0
+        <if test="entryBy != null">
+            AND entry_by = #{entryBy}
+        </if>
+        ORDER BY quotation_id ASC
+    </select>
+
+    <select id="selectByRfqAndStatus" resultType="com.cloudflow.oa.domain.OaSupplierQuotation">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_supplier_quotation
+        WHERE tenant_id = #{tenantId}
+          AND rfq_id = #{rfqId}
+          AND deleted = 0
+          AND status = #{status}
+        ORDER BY quotation_id ASC
+    </select>
+
+    <select id="countActiveByRfqAndSupplier" resultType="long">
+        SELECT COUNT(*)
+        FROM oa_supplier_quotation
+        WHERE tenant_id = #{tenantId}
+          AND rfq_id = #{rfqId}
+          AND deleted = 0
+          AND supplier_id = #{supplierId}
+    </select>
+
+    <select id="countActiveByRfqAndStatus" resultType="long">
+        SELECT COUNT(*)
+        FROM oa_supplier_quotation
+        WHERE tenant_id = #{tenantId}
+          AND rfq_id = #{rfqId}
+          AND deleted = 0
+          AND status = #{status}
     </select>
 </mapper>

@@ -6,6 +6,7 @@ import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.oa.domain.VehicleExpense;
 import com.cloudflow.oa.domain.vo.VehicleExpenseStatsVO;
+import com.cloudflow.oa.domain.vo.VehicleExpenseVO;
 import com.cloudflow.oa.mapper.VehicleExpenseMapper;
 import com.cloudflow.oa.service.IVehicleExpenseService;
 import org.springframework.stereotype.Service;
@@ -20,8 +21,8 @@ public class VehicleExpenseServiceImpl extends ServiceImpl<VehicleExpenseMapper,
         implements IVehicleExpenseService {
 
     @Override
-    public PageResult<VehicleExpense> queryPage(VehicleExpense expense, PageQuery pageQuery, String startDate, String endDate) {
-        Page<VehicleExpense> page = (Page<VehicleExpense>) baseMapper.selectExpensePage(pageQuery.build(), expense, startDate, endDate);
+    public PageResult<VehicleExpenseVO> queryPage(VehicleExpense expense, PageQuery pageQuery, String startDate, String endDate) {
+        Page<VehicleExpenseVO> page = (Page<VehicleExpenseVO>) baseMapper.selectExpensePage(pageQuery.build(), expense, startDate, endDate);
         return PageResult.build(page);
     }
 
@@ -50,7 +51,7 @@ public class VehicleExpenseServiceImpl extends ServiceImpl<VehicleExpenseMapper,
     }
 
     @Override
-    public List<VehicleExpense> listRecentByVehicleId(Long vehicleId, Integer limit) {
+    public List<VehicleExpenseVO> listRecentByVehicleId(Long vehicleId, Integer limit) {
         return baseMapper.selectRecentExpensesByVehicleId(vehicleId, limit == null || limit <= 0 ? 10 : limit);
     }
 

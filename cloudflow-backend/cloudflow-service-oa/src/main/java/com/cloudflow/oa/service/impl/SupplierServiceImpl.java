@@ -1,6 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -99,15 +98,9 @@ public class SupplierServiceImpl extends ServiceImpl<SysSupplierMapper, SysSuppl
                 throw new IllegalArgumentException("供应商仍被业务单据引用，请改为停用");
             }
             OaRecordSupport.touch(supplier);
-            OaRecordSupport.saved(baseMapper.update(null, new LambdaUpdateWrapper<SysSupplier>()
-                    .eq(SysSupplier::getSupplierId, id)
-                    .eq(SysSupplier::getTenantId, OaRecordSupport.tenantId())
-                    .eq(SysSupplier::getDeleted, 0)
-                    .eq(SysSupplier::getVersion, supplier.getVersion())
-                    .set(SysSupplier::getDeleted, 1)
-                    .set(SysSupplier::getVersion, supplier.getVersion() + 1)
-                    .set(SysSupplier::getUpdateBy, supplier.getUpdateBy())
-                    .set(SysSupplier::getUpdateTime, supplier.getUpdateTime())));
+            OaRecordSupport.saved(baseMapper.softDeleteWithVersion(
+                    id, OaRecordSupport.tenantId(), supplier.getVersion(),
+                    supplier.getUpdateBy(), supplier.getUpdateTime()));
         }
     }
 

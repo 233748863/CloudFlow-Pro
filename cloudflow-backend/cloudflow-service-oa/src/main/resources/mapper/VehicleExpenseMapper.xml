@@ -2,7 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.oa.mapper.VehicleExpenseMapper">
 
-    <select id="selectExpensePage" resultType="com.cloudflow.oa.domain.VehicleExpense">
+    <select id="selectExpensePage" resultType="com.cloudflow.oa.domain.vo.VehicleExpenseVO">
         SELECT
             e.*,
             v.license_plate AS vehicle_plate
@@ -30,7 +30,7 @@
         ORDER BY e.expense_date DESC, e.expense_id DESC
     </select>
 
-    <select id="selectRecentExpensesByVehicleId" resultType="com.cloudflow.oa.domain.VehicleExpense">
+    <select id="selectRecentExpensesByVehicleId" resultType="com.cloudflow.oa.domain.vo.VehicleExpenseVO">
         SELECT
             e.*,
             v.license_plate AS vehicle_plate

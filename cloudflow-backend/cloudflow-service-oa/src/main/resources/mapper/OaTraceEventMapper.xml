@@ -73,6 +73,41 @@
         LIMIT #{limit}
     </select>
 
+    <select id="selectRecent" resultType="com.cloudflow.oa.domain.OaTraceEvent">
+        SELECT
+            <include refid="Base_Column_List"/>
+        FROM oa_trace_event
+        ORDER BY event_time DESC, id DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectAuditEventPage" resultType="com.cloudflow.oa.domain.OaTraceEvent">
+        SELECT
+            <include refid="Base_Column_List"/>
+        FROM oa_trace_event
+        <where>
+            <if test="businessType != null and businessType != ''">
+                AND business_type = #{businessType}
+            </if>
+            <if test="businessId != null">
+                AND business_id = #{businessId}
+            </if>
+            <if test="eventType != null and eventType != ''">
+                AND event_type = #{eventType}
+            </if>
+            <if test="operatorName != null and operatorName != ''">
+                AND operator_name LIKE CONCAT('%', #{operatorName}, '%')
+            </if>
+            <if test="beginTime != null">
+                AND event_time &gt;= #{beginTime}
+            </if>
+            <if test="endTime != null">
+                AND event_time &lt;= #{endTime}
+            </if>
+        </where>
+        ORDER BY event_time DESC, id DESC
+    </select>
+
     <select id="selectPreviousEvent" resultType="com.cloudflow.oa.domain.OaTraceEvent">
         SELECT
             <include refid="Base_Column_List"/>

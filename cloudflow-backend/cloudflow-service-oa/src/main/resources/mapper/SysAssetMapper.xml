@@ -2,6 +2,17 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.oa.mapper.SysAssetMapper">
 
+    <sql id="Base_Column_List">
+        asset_id, tenant_id, asset_code, name, model, status, purchase_amount, purchase_date,
+        owner_id, location, remark, deleted, version, create_by, create_time, update_by, update_time,
+        category_id, custodian_id, custodian_name, dept_id, dept_name, location_detail,
+        salvage_value, useful_life_months, available_from_date, disposal_date, depreciation_flag,
+        depreciation_method, depreciation_frequency, opening_accumulated_depreciation,
+        accumulated_depreciation, net_book_value, next_depreciation_date, depreciation_completed_flag,
+        insurance_policy_no, insurer_name, insured_value, insurance_start_date, insurance_end_date,
+        insurance_reminder_days, maintenance_required_flag, warranty_expire_date
+    </sql>
+
     <select id="selectForUpdate" resultType="com.cloudflow.oa.domain.SysAsset">
         SELECT * FROM oa_asset WHERE asset_id = #{id} AND tenant_id = #{tenantId} AND deleted = 0 FOR UPDATE
     </select>
@@ -70,5 +81,74 @@
           AND (custodian_id = #{userId} OR owner_id = #{userId})
         ORDER BY asset_id ASC
     </select>
+
+    <select id="selectActiveByTenant" resultType="com.cloudflow.oa.domain.SysAsset">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_asset
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+    </select>
+
+    <select id="selectNonTerminalByTenant" resultType="com.cloudflow.oa.domain.SysAsset">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_asset
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="excludedStatuses != null and !excludedStatuses.isEmpty()">
+            AND status NOT IN
+            <foreach collection="excludedStatuses" item="st" open="(" separator="," close=")">
+                #{st}
+            </foreach>
+        </if>
+    </select>
+
+    <select id="selectNamesByIds" resultType="com.cloudflow.oa.domain.SysAsset">
+        SELECT asset_id, name
+        FROM oa_asset
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <choose>
+            <when test="assetIds != null and !assetIds.isEmpty()">
+                AND asset_id IN
+                <foreach collection="assetIds" item="assetId" open="(" separator="," close=")">
+                    #{assetId}
+                </foreach>
+            </when>
+            <otherwise>
+                AND 1 = 0
+            </otherwise>
+        </choose>
+    </select>
+
+    <update id="updateCustodyFields">
+        UPDATE oa_asset
+        SET owner_id = #{ownerId},
+            custodian_id = #{custodianId},
+            custodian_name = #{custodianName}
+        WHERE asset_id = #{assetId}
+          AND deleted = 0
+    </update>
+
+    <update id="clearNextDepreciationDate">
+        UPDATE oa_asset
+        SET next_depreciation_date = NULL
+        WHERE asset_id = #{assetId}
+          AND deleted = 0
+        <if test="tenantId != null">
+            AND tenant_id = #{tenantId}
+        </if>
+    </update>
+
+    <update id="softDeleteWithVersion">
+        UPDATE oa_asset
+        SET deleted = 1,
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE asset_id = #{assetId}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+          AND version = #{version}
+    </update>
 
 </mapper>

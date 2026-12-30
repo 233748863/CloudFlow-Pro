@@ -5,10 +5,12 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.oa.domain.VehicleUsage;
 import com.cloudflow.oa.domain.vo.VehicleScheduleItemVO;
+import com.cloudflow.oa.domain.vo.VehicleUsageVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -17,17 +19,18 @@ import java.util.List;
 @Mapper
 public interface VehicleUsageMapper extends BaseMapper<VehicleUsage> {
 
-    IPage<VehicleUsage> selectUsagePage(Page<VehicleUsage> page,
-                                        @Param("query") VehicleUsage query);
+    IPage<VehicleUsageVO> selectUsagePage(Page<VehicleUsageVO> page,
+                                          @Param("query") VehicleUsage query,
+                                          @Param("visibleApplicantIds") List<Long> visibleApplicantIds);
 
-    VehicleUsage selectUsageDetail(@Param("usageId") Long usageId);
+    VehicleUsageVO selectUsageDetail(@Param("usageId") Long usageId);
 
-    VehicleUsage selectCurrentUsageByVehicleId(@Param("vehicleId") Long vehicleId);
+    VehicleUsageVO selectCurrentUsageByVehicleId(@Param("vehicleId") Long vehicleId);
 
-    VehicleUsage selectNextUsageByVehicleId(@Param("vehicleId") Long vehicleId);
+    VehicleUsageVO selectNextUsageByVehicleId(@Param("vehicleId") Long vehicleId);
 
-    List<VehicleUsage> selectRecentUsagesByVehicleId(@Param("vehicleId") Long vehicleId,
-                                                     @Param("limit") Integer limit);
+    List<VehicleUsageVO> selectRecentUsagesByVehicleId(@Param("vehicleId") Long vehicleId,
+                                                       @Param("limit") Integer limit);
 
     List<VehicleScheduleItemVO> selectSchedule(@Param("vehicleId") Long vehicleId,
                                                @Param("startDate") LocalDateTime startDate,
@@ -46,4 +49,14 @@ public interface VehicleUsageMapper extends BaseMapper<VehicleUsage> {
                                @Param("status") String status,
                                @Param("updateBy") String updateBy,
                                @Param("updateTime") LocalDateTime updateTime);
+
+    int cancelForOffboard(@Param("tenantId") Long tenantId,
+                          @Param("usageId") Long usageId,
+                          @Param("cancellableStatuses") Collection<String> cancellableStatuses,
+                          @Param("targetStatus") String targetStatus,
+                          @Param("updateBy") String updateBy,
+                          @Param("updateTime") LocalDateTime updateTime);
+
+    long countBlockingByApplicantId(@Param("applicantId") Long applicantId,
+                                    @Param("statuses") Collection<String> statuses);
 }

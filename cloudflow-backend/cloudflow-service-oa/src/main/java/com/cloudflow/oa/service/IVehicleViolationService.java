@@ -12,4 +12,6 @@ public interface IVehicleViolationService extends IService<VehicleViolation> {
     PageResult<VehicleViolation> queryPage(VehicleViolation violation, PageQuery pageQuery);
 
     List<VehicleViolation> listByVehicleId(Long vehicleId, Integer limit);
+
+    long countByStatuses(List<String> statuses);
 }

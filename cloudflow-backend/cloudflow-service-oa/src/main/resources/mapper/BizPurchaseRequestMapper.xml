@@ -2,7 +2,16 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.oa.mapper.BizPurchaseRequestMapper">
 
-    <resultMap id="PurchaseRequestWithItemsMap" type="com.cloudflow.oa.domain.BizPurchaseRequest">
+    <sql id="Base_Column_List">
+        id, tenant_id, instance_id, user_id, user_name, purchase_no, supplier_id, supplier_name,
+        supplier_contact, supplier_phone, supplier_bank, supplier_account, total_amount,
+        expected_date, reason, status, payment_status, payment_request_id, attachment_url,
+        dept_id, dept_name, project_id, project_name, customer_id, customer_name,
+        budget_subject_code, budget_subject_name, deleted, version,
+        create_by, create_time, update_by, update_time, rfq_id
+    </sql>
+
+    <resultMap id="PurchaseRequestWithItemsMap" type="com.cloudflow.oa.domain.vo.PurchaseRequestVO">
         <id property="id" column="id"/>
         <result property="tenantId" column="tenant_id"/>
         <result property="instanceId" column="instance_id"/>
@@ -37,7 +46,7 @@
         <result property="createTime" column="create_time"/>
         <result property="updateBy" column="update_by"/>
         <result property="updateTime" column="update_time"/>
-        <collection property="items" ofType="com.cloudflow.oa.domain.BizPurchaseItem">
+        <collection property="items" ofType="com.cloudflow.oa.domain.vo.PurchaseItemVO">
             <id property="id" column="item_id"/>
             <result property="tenantId" column="item_tenant_id"/>
             <result property="purchaseId" column="purchase_id"/>
@@ -160,4 +169,37 @@
           AND instance_id = #{instanceId}
           AND deleted = 0
     </update>
+    <select id="selectActiveById" resultType="com.cloudflow.oa.domain.BizPurchaseRequest">
+        SELECT <include refid="Base_Column_List"/>
+        FROM biz_purchase_request
+        WHERE tenant_id = #{tenantId}
+          AND id = #{id}
+          AND deleted = 0
+    </select>
+
+    <update id="cancelForOffboard">
+        UPDATE biz_purchase_request
+        SET status = #{targetStatus},
+            payment_status = #{paymentStatus},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND id = #{id}
+          AND deleted = 0
+          AND status IN
+          <foreach collection="cancellableStatuses" item="st" open="(" separator="," close=")">
+              #{st}
+          </foreach>
+    </update>
+
+    <select id="countBlockingByUserId" resultType="long">
+        SELECT COUNT(1)
+        FROM biz_purchase_request
+        WHERE user_id = #{userId}
+          AND deleted = 0
+          AND status IN
+          <foreach collection="statuses" item="st" open="(" separator="," close=")">
+              #{st}
+          </foreach>
+    </select>
 </mapper>

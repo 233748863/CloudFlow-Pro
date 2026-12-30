@@ -2,11 +2,14 @@ package com.cloudflow.oa.mapper;
 
 import com.baomidou.mybatisplus.annotation.InterceptorIgnore;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.oa.domain.OaAssetDepreciationSchedule;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Mapper
 public interface OaAssetDepreciationScheduleMapper extends BaseMapper<OaAssetDepreciationSchedule> {
@@ -23,4 +26,25 @@ public interface OaAssetDepreciationScheduleMapper extends BaseMapper<OaAssetDep
     int updateUnposted(@Param("tenantId") Long tenantId, @Param("assetId") Long assetId,
                        @Param("periodsJson") String periodsJson,
                        @Param("actor") String actor, @Param("updatedAt") LocalDateTime updatedAt);
+
+    List<OaAssetDepreciationSchedule> selectByAssetId(@Param("tenantId") Long tenantId,
+                                                      @Param("assetId") Long assetId);
+
+    List<OaAssetDepreciationSchedule> selectPlanningByAssetId(@Param("tenantId") Long tenantId,
+                                                              @Param("assetId") Long assetId);
+
+    long countByAssetIdAndStatus(@Param("assetId") Long assetId,
+                                 @Param("status") String status);
+
+    int cancelPlannedByAssetId(@Param("tenantId") Long tenantId,
+                               @Param("assetId") Long assetId,
+                               @Param("updateTime") LocalDateTime updateTime,
+                               @Param("updateBy") String updateBy);
+
+    Page<OaAssetDepreciationSchedule> selectSchedulePage(Page<OaAssetDepreciationSchedule> page,
+                                                         @Param("tenantId") Long tenantId,
+                                                         @Param("assetId") Long assetId,
+                                                         @Param("status") String status,
+                                                         @Param("startDate") LocalDate startDate,
+                                                         @Param("endDate") LocalDate endDate);
 }

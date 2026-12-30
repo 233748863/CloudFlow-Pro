@@ -9,6 +9,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
@@ -61,4 +62,21 @@ public interface BizPaymentRequestMapper extends BaseMapper<BizPaymentRequest> {
                                @Param("status") String status,
                                @Param("updateBy") String updateBy,
                                @Param("updateTime") LocalDateTime updateTime);
+
+    int updateInvoiceStatus(@Param("id") Long id,
+                            @Param("invoiceStatus") String invoiceStatus,
+                            @Param("updateBy") String updateBy,
+                            @Param("updateTime") LocalDateTime updateTime);
+
+    int updateOrdinaryPayment(@Param("payment") BizPaymentRequest payment);
+
+    int cancelForOffboard(@Param("tenantId") Long tenantId,
+                          @Param("id") Long id,
+                          @Param("cancellableStatuses") Collection<String> cancellableStatuses,
+                          @Param("targetStatus") String targetStatus,
+                          @Param("updateBy") String updateBy,
+                          @Param("updateTime") LocalDateTime updateTime);
+
+    long countBlockingByUserId(@Param("userId") Long userId,
+                               @Param("statuses") Collection<String> statuses);
 }

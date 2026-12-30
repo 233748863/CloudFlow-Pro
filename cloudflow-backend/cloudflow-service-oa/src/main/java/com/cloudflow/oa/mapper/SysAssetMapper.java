@@ -8,6 +8,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 
@@ -30,4 +31,26 @@ public interface SysAssetMapper extends BaseMapper<SysAsset> {
     List<SysAsset> selectDueForDepreciation(@Param("tenantId") Long tenantId, @Param("dueDate") LocalDate dueDate);
 
     List<SysAsset> selectOutstandingByUser(@Param("tenantId") Long tenantId, @Param("userId") Long userId);
+
+    List<SysAsset> selectActiveByTenant(@Param("tenantId") Long tenantId);
+
+    List<SysAsset> selectNonTerminalByTenant(@Param("tenantId") Long tenantId,
+                                             @Param("excludedStatuses") Collection<String> excludedStatuses);
+
+    List<SysAsset> selectNamesByIds(@Param("tenantId") Long tenantId,
+                                    @Param("assetIds") Collection<Long> assetIds);
+
+    int updateCustodyFields(@Param("assetId") Long assetId,
+                            @Param("ownerId") Long ownerId,
+                            @Param("custodianId") Long custodianId,
+                            @Param("custodianName") String custodianName);
+
+    int clearNextDepreciationDate(@Param("assetId") Long assetId,
+                                  @Param("tenantId") Long tenantId);
+
+    int softDeleteWithVersion(@Param("assetId") Long assetId,
+                              @Param("tenantId") Long tenantId,
+                              @Param("version") Integer version,
+                              @Param("updateBy") String updateBy,
+                              @Param("updateTime") LocalDateTime updateTime);
 }

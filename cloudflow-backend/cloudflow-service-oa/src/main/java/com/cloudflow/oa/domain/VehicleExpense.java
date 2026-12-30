@@ -46,7 +46,4 @@ public class VehicleExpense {
     
     /** 租户ID */
     private Long tenantId;
-    
-    @TableField(exist = false)
-    private String vehiclePlate;
 }

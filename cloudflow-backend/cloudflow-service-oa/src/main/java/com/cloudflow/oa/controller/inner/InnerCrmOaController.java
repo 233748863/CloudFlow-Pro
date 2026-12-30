@@ -282,7 +282,7 @@ public class InnerCrmOaController {
         }
         try {
             OaBudgetPlan plan = request.toEntity();
-            boolean created = oaBudgetService.createBudget(plan);
+            boolean created = oaBudgetService.createBudget(plan, request.toLineEntities());
             return R.result(created);
         } catch (IllegalArgumentException ex) {
             return R.fail(ex.getMessage());

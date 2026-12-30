@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.oa.domain.OaMeetingAttendance;
 import com.cloudflow.oa.domain.OaMeetingMinutes;
 import com.cloudflow.oa.domain.dto.OaMeetingDecision;
+import com.cloudflow.oa.domain.vo.MeetingMinutesVO;
 
 import java.util.List;
 import java.util.Map;
@@ -15,9 +16,9 @@ import java.util.Map;
  */
 public interface IOaMeetingMinutesService {
 
-    Page<OaMeetingMinutes> page(String keyword, String status, Long scheduleEventId, Integer pageNum, Integer pageSize);
+    Page<MeetingMinutesVO> page(String keyword, String status, Long scheduleEventId, Integer pageNum, Integer pageSize);
 
-    OaMeetingMinutes getDetail(Long id);
+    MeetingMinutesVO getDetail(Long id);
 
     boolean save(OaMeetingMinutes minutes);
 

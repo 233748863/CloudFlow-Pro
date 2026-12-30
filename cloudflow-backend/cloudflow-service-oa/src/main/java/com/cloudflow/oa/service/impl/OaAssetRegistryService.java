@@ -1,7 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
@@ -36,8 +34,7 @@ public class OaAssetRegistryService {
     }
 
     public List<OaAssetCategory> categories() {
-        return categoryMapper.selectList(new LambdaQueryWrapper<OaAssetCategory>().eq(OaAssetCategory::getTenantId, OaRecordSupport.tenantId())
-                .eq(OaAssetCategory::getDeleted, 0).orderByAsc(OaAssetCategory::getSortNo, OaAssetCategory::getCategoryId));
+        return categoryMapper.selectAllByTenant(OaRecordSupport.tenantId());
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -80,11 +77,8 @@ public class OaAssetRegistryService {
         OaAssetCategory category = OaRecordSupport.active(categoryMapper.selectForUpdate(id, OaRecordSupport.tenantId()));
         if (categoryMapper.countActiveChildren(id) > 0 || assetMapper.countByCategoryId(id) > 0) throw new IllegalArgumentException("分类仍被引用");
         OaRecordSupport.touch(category);
-        OaRecordSupport.saved(categoryMapper.update(null, new LambdaUpdateWrapper<OaAssetCategory>()
-                .eq(OaAssetCategory::getCategoryId, id).eq(OaAssetCategory::getTenantId, OaRecordSupport.tenantId())
-                .eq(OaAssetCategory::getDeleted, 0).eq(OaAssetCategory::getVersion, category.getVersion())
-                .set(OaAssetCategory::getDeleted, 1).set(OaAssetCategory::getVersion, category.getVersion() + 1)
-                .set(OaAssetCategory::getUpdateBy, category.getUpdateBy()).set(OaAssetCategory::getUpdateTime, category.getUpdateTime())));
+        OaRecordSupport.saved(categoryMapper.softDeleteWithVersion(id, OaRecordSupport.tenantId(), category.getVersion(),
+                category.getUpdateBy(), category.getUpdateTime()));
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -117,7 +111,7 @@ public class OaAssetRegistryService {
             asset.setStatus(previous.getStatus()); asset.setOwnerId(previous.getOwnerId()); asset.setDisposalDate(previous.getDisposalDate());
             asset.setCustodianId(previous.getCustodianId()); asset.setCustodianName(previous.getCustodianName()); asset.setDeptId(previous.getDeptId()); asset.setDeptName(previous.getDeptName());
             asset.setAccumulatedDepreciation(previous.getAccumulatedDepreciation()); asset.setDepreciationCompletedFlag(previous.getDepreciationCompletedFlag()); asset.setNextDepreciationDate(previous.getNextDepreciationDate());
-            boolean hasHistory = scheduleMapper.selectCount(new LambdaQueryWrapper<OaAssetDepreciationSchedule>().eq(OaAssetDepreciationSchedule::getAssetId, asset.getAssetId()).eq(OaAssetDepreciationSchedule::getStatus, "POSTED")) > 0;
+            boolean hasHistory = scheduleMapper.countByAssetIdAndStatus(asset.getAssetId(), "POSTED") > 0;
             if (hasHistory && (changed(asset.getPurchaseAmount(), previous.getPurchaseAmount()) || changed(asset.getSalvageValue(), previous.getSalvageValue())
                     || changed(asset.getOpeningAccumulatedDepreciation(), previous.getOpeningAccumulatedDepreciation()) || !Objects.equals(asset.getUsefulLifeMonths(), previous.getUsefulLifeMonths())
                     || !Objects.equals(asset.getAvailableFromDate(), previous.getAvailableFromDate()) || !Objects.equals(asset.getDepreciationMethod(), previous.getDepreciationMethod())
@@ -139,12 +133,9 @@ public class OaAssetRegistryService {
     @Audit(name = "删除资产", highRisk = true, spel = "#id")
     public void removeAsset(Long id) {
         SysAsset asset = OaRecordSupport.active(assetMapper.selectForUpdate(id, OaRecordSupport.tenantId()));
-        if (!"IDLE".equals(asset.getStatus()) || scheduleMapper.selectCount(new LambdaQueryWrapper<OaAssetDepreciationSchedule>().eq(OaAssetDepreciationSchedule::getAssetId, id).eq(OaAssetDepreciationSchedule::getStatus, "POSTED")) > 0) throw new IllegalArgumentException("在用或已有折旧历史的资产不能删除");
+        if (!"IDLE".equals(asset.getStatus()) || scheduleMapper.countByAssetIdAndStatus(id, "POSTED") > 0) throw new IllegalArgumentException("在用或已有折旧历史的资产不能删除");
         depreciation.cancelPending(id); OaRecordSupport.touch(asset);
-        OaRecordSupport.saved(assetMapper.update(null, new LambdaUpdateWrapper<SysAsset>()
-                .eq(SysAsset::getAssetId, id).eq(SysAsset::getTenantId, OaRecordSupport.tenantId())
-                .eq(SysAsset::getDeleted, 0).eq(SysAsset::getVersion, asset.getVersion())
-                .set(SysAsset::getDeleted, 1).set(SysAsset::getVersion, asset.getVersion() + 1)
-                .set(SysAsset::getUpdateBy, asset.getUpdateBy()).set(SysAsset::getUpdateTime, asset.getUpdateTime())));
+        OaRecordSupport.saved(assetMapper.softDeleteWithVersion(id, OaRecordSupport.tenantId(), asset.getVersion(),
+                asset.getUpdateBy(), asset.getUpdateTime()));
     }
 }

@@ -1,6 +1,5 @@
 package com.cloudflow.oa.importing;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.core.exception.ServiceException;
 import com.cloudflow.common.excel.importing.ImportColumn;
 import com.cloudflow.common.excel.importing.ImportContext;
@@ -57,8 +56,7 @@ public class SupplierImport implements ImportDefinition<SysSupplier>, ImportHand
 
     @Override
     public void prepare(ImportContext context) {
-        context.addReferences("SUPPLIER_CATEGORY", categories.selectList(new LambdaQueryWrapper<OaSupplierCategory>()
-                .eq(OaSupplierCategory::getTenantId, context.getTenantId()).eq(OaSupplierCategory::getDeleted, 0).eq(OaSupplierCategory::getStatus, "ACTIVE"))
+        context.addReferences("SUPPLIER_CATEGORY", categories.selectActiveByTenant(context.getTenantId())
                 .stream().map(category -> new ImportReference(category.getCategoryCode(), category.getCategoryName(), category.getCategoryId())).toList());
     }
 

@@ -14,4 +14,6 @@ public interface OaSupplierQualificationMapper extends BaseMapper<OaSupplierQual
     List<OaSupplierQualification> selectBySupplierId(@Param("tenantId") Long tenantId, @Param("supplierId") Long supplierId);
 
     List<OaSupplierQualification> selectExpirableForScan(@Param("tenantId") Long tenantId);
+
+    int clearVerifyFields(@Param("qualificationId") Long qualificationId);
 }

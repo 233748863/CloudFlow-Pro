@@ -13,4 +13,6 @@ public interface OaAssetMaintenancePlanMapper extends BaseMapper<OaAssetMaintena
     OaAssetMaintenancePlan selectForUpdate(@Param("id") Long id, @Param("tenantId") Long tenantId);
 
     List<OaAssetMaintenancePlan> selectByAssetId(@Param("tenantId") Long tenantId, @Param("assetId") Long assetId);
+
+    List<OaAssetMaintenancePlan> selectActiveByTenant(@Param("tenantId") Long tenantId);
 }

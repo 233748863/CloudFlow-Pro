@@ -4,7 +4,14 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.oa.mapper.KnowledgeDocumentMapper">
 
-    <select id="selectPublishedForUser" resultType="com.cloudflow.oa.domain.KnowledgeDocument">
+    <sql id="Base_Column_List">
+        document_id, tenant_id, instance_id, title, category, summary, content, attachment_url,
+        scope_type, scope_value, status, external_visible_flag, external_version_id,
+        external_attachment_file_ids, submitter_id, submitter_name, dept_id, dept_name,
+        submit_time, publish_time, deleted, version, create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectPublishedForUser" resultType="com.cloudflow.oa.domain.vo.KnowledgeDocumentVO">
         SELECT d.*,
                CASE WHEN r.id IS NOT NULL THEN true ELSE false END AS isRead,
                (SELECT COUNT(1) FROM oa_knowledge_read rr WHERE rr.document_id = d.document_id) AS readCount
@@ -45,4 +52,98 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
           )
         ORDER BY d.publish_time DESC, d.update_time DESC, d.create_time DESC
     </select>
+
+    <select id="selectMySubmissionsPage" resultType="com.cloudflow.oa.domain.KnowledgeDocument">
+        SELECT
+            <include refid="Base_Column_List"/>
+        FROM oa_knowledge_document
+        WHERE submitter_id = #{submitterId}
+          AND deleted = '0'
+          <if test="category != null and category != ''">
+              AND category = #{category}
+          </if>
+          <if test="status != null and status != ''">
+              AND status = #{status}
+          </if>
+          <if test="keyword != null and keyword != ''">
+              AND (
+                  title LIKE CONCAT('%', #{keyword}, '%')
+                  OR summary LIKE CONCAT('%', #{keyword}, '%')
+                  OR content LIKE CONCAT('%', #{keyword}, '%')
+              )
+          </if>
+        ORDER BY create_time DESC
+    </select>
+
+    <select id="selectManagePage" resultType="com.cloudflow.oa.domain.KnowledgeDocument">
+        SELECT
+            <include refid="Base_Column_List"/>
+        FROM oa_knowledge_document
+        WHERE deleted = '0'
+          <if test="category != null and category != ''">
+              AND category = #{category}
+          </if>
+          <if test="status != null and status != ''">
+              AND status = #{status}
+          </if>
+          <if test="keyword != null and keyword != ''">
+              AND (
+                  title LIKE CONCAT('%', #{keyword}, '%')
+                  OR summary LIKE CONCAT('%', #{keyword}, '%')
+                  OR content LIKE CONCAT('%', #{keyword}, '%')
+              )
+          </if>
+        ORDER BY create_time DESC
+    </select>
+
+    <update id="bindInstance">
+        UPDATE oa_knowledge_document
+        SET instance_id = #{instanceId},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE document_id = #{documentId}
+          AND instance_id = #{reservation}
+          AND deleted = 0
+    </update>
+
+    <update id="updateStatusByInstance">
+        UPDATE oa_knowledge_document
+        SET status = #{status},
+            <if test="publishTime != null">
+                publish_time = #{publishTime},
+            </if>
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE document_id = #{documentId}
+          AND instance_id = #{instanceId}
+          AND deleted = 0
+    </update>
+
+    <update id="softDeleteDocument">
+        UPDATE oa_knowledge_document
+        SET deleted = 1,
+            external_visible_flag = 0,
+            external_version_id = NULL,
+            external_attachment_file_ids = NULL,
+            version = #{nextVersion},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND document_id = #{documentId}
+          AND version = #{version}
+          AND deleted = 0
+          AND status NOT IN ('APPROVING', 'PENDING')
+    </update>
+
+    <update id="updateRollbackContent">
+        UPDATE oa_knowledge_document
+        SET title = #{title},
+            summary = #{summary},
+            content = #{content},
+            attachment_url = #{attachmentUrl},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE document_id = #{documentId}
+          AND deleted = 0
+    </update>
 </mapper>

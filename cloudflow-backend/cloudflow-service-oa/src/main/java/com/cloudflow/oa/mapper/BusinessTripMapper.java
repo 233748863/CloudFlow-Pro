@@ -11,6 +11,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 
 /**
  * 出差申请 Mapper 接口
@@ -47,4 +48,14 @@ public interface BusinessTripMapper extends BaseMapper<BusinessTrip> {
                                @Param("status") String status,
                                @Param("updateBy") String updateBy,
                                @Param("updateTime") LocalDateTime updateTime);
+
+    int cancelForOffboard(@Param("tenantId") Long tenantId,
+                          @Param("id") Long id,
+                          @Param("cancellableStatuses") Collection<String> cancellableStatuses,
+                          @Param("targetStatus") String targetStatus,
+                          @Param("updateBy") String updateBy,
+                          @Param("updateTime") LocalDateTime updateTime);
+
+    long countBlockingByUserId(@Param("userId") Long userId,
+                               @Param("statuses") Collection<String> statuses);
 }

@@ -1,6 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -57,22 +56,7 @@ public class VisitorServiceImpl extends ServiceImpl<VisitorMapper, Visitor>
 
     @Override
     public IPage<Visitor> queryPage(Visitor query, int pageNum, int pageSize) {
-        LambdaQueryWrapper<Visitor> wrapper = new LambdaQueryWrapper<>();
-        if (StringUtils.hasText(query.getVisitorName())) {
-            wrapper.like(Visitor::getVisitorName, query.getVisitorName());
-        }
-        if (query.getHostId() != null) {
-            wrapper.eq(Visitor::getHostId, query.getHostId());
-        }
-        if (StringUtils.hasText(query.getStatus())) {
-            wrapper.eq(Visitor::getStatus, query.getStatus());
-        }
-        if (query.getVisitDate() != null) {
-            wrapper.eq(Visitor::getVisitDate, query.getVisitDate());
-        }
-        wrapper.and(w -> w.isNull(Visitor::getDeleted).or().ne(Visitor::getDeleted, "2"));
-        wrapper.orderByDesc(Visitor::getCreateTime);
-        return page(new Page<>(pageNum, pageSize), wrapper);
+        return baseMapper.selectVisitorPage(new Page<>(pageNum, pageSize), query);
     }
 
     @Override

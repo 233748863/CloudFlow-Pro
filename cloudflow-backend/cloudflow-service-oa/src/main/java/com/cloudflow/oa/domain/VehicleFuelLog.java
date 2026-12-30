@@ -79,7 +79,4 @@ public class VehicleFuelLog {
 
     @TableLogic
     private Integer deleted;
-
-    @TableField(exist = false)
-    private String vehiclePlate;
 }

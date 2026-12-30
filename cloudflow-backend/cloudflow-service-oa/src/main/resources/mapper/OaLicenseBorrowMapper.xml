@@ -2,6 +2,12 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.oa.mapper.OaLicenseBorrowMapper">
 
+    <sql id="Base_Column_List">
+        id, tenant_id, instance_id, borrow_no, license_id, license_name, user_id, user_name, dept_id, dept_name,
+        purpose, expected_borrow_time, expected_return_time, actual_borrow_time, actual_return_time,
+        handler_id, handler_name, attachment_url, status, deleted, version, create_by, create_time, update_by, update_time
+    </sql>
+
     <select id="selectPageByDataScope" resultType="com.cloudflow.oa.domain.OaLicenseBorrow">
         SELECT *
         FROM oa_license_borrow
@@ -44,6 +50,104 @@
         </if>
           AND (expected_borrow_time IS NULL OR expected_borrow_time &lt; #{expectedReturnTime})
           AND expected_return_time &gt; #{expectedBorrowTime}
+    </select>
+
+    <update id="bindInstance">
+        UPDATE oa_license_borrow
+        SET instance_id = #{instanceId},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE id = #{id}
+          AND instance_id = #{reservation}
+          AND deleted = 0
+    </update>
+
+    <update id="updateStatusByInstance">
+        UPDATE oa_license_borrow
+        SET status = #{status},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE id = #{id}
+          AND instance_id = #{instanceId}
+          AND deleted = 0
+    </update>
+
+    <select id="selectByStatusOrderByReturnTime" resultType="com.cloudflow.oa.domain.OaLicenseBorrow">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_license_borrow
+        WHERE status = #{status}
+          AND deleted = 0
+        ORDER BY expected_return_time ASC
+        LIMIT #{limit}
+    </select>
+
+    <select id="countByStatus" resultType="long">
+        SELECT COUNT(1)
+        FROM oa_license_borrow
+        WHERE status = #{status}
+          AND deleted = 0
+    </select>
+
+    <select id="countCreatedBetween" resultType="long">
+        SELECT COUNT(1)
+        FROM oa_license_borrow
+        WHERE deleted = 0
+          AND create_time &gt;= #{start}
+          AND create_time &lt; #{end}
+    </select>
+
+    <select id="selectByStatuses" resultType="com.cloudflow.oa.domain.OaLicenseBorrow">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_license_borrow
+        WHERE deleted = 0
+          AND status IN
+          <foreach collection="statuses" item="st" open="(" separator="," close=")">
+              #{st}
+          </foreach>
+    </select>
+
+    <select id="selectOverdueCandidates" resultType="com.cloudflow.oa.domain.OaLicenseBorrow">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_license_borrow
+        WHERE status = #{status}
+          AND deleted = 0
+          AND expected_return_time &lt; #{now}
+    </select>
+
+    <select id="countActiveByLicenseId" resultType="long">
+        SELECT COUNT(1)
+        FROM oa_license_borrow
+        WHERE license_id = #{licenseId}
+          AND deleted = 0
+          AND status IN
+          <foreach collection="statuses" item="st" open="(" separator="," close=")">
+              #{st}
+          </foreach>
+    </select>
+
+    <update id="cancelForOffboard">
+        UPDATE oa_license_borrow
+        SET status = #{targetStatus},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND id = #{id}
+          AND deleted = 0
+          AND status IN
+          <foreach collection="cancellableStatuses" item="st" open="(" separator="," close=")">
+              #{st}
+          </foreach>
+    </update>
+
+    <select id="countBlockingByUserId" resultType="long">
+        SELECT COUNT(1)
+        FROM oa_license_borrow
+        WHERE user_id = #{userId}
+          AND deleted = 0
+          AND status IN
+          <foreach collection="statuses" item="st" open="(" separator="," close=")">
+              #{st}
+          </foreach>
     </select>
 
 </mapper>

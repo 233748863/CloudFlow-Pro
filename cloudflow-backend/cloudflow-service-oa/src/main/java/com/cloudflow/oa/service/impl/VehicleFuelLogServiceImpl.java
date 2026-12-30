@@ -1,6 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudflow.common.audit.annotation.Audit;
@@ -44,18 +43,9 @@ public class VehicleFuelLogServiceImpl extends ServiceImpl<VehicleFuelLogMapper,
                                           Integer pageNum, Integer pageSize) {
         Page<VehicleFuelLog> page = new Page<>(pageNum == null ? 1 : pageNum,
                 pageSize == null ? 10 : pageSize);
-        LambdaQueryWrapper<VehicleFuelLog> wrapper = new LambdaQueryWrapper<>();
-        if (vehicleId != null) {
-            wrapper.eq(VehicleFuelLog::getVehicleId, vehicleId);
-        }
-        if (StringUtils.hasText(startDate)) {
-            wrapper.ge(VehicleFuelLog::getFuelDate, LocalDate.parse(startDate));
-        }
-        if (StringUtils.hasText(endDate)) {
-            wrapper.le(VehicleFuelLog::getFuelDate, LocalDate.parse(endDate));
-        }
-        wrapper.orderByDesc(VehicleFuelLog::getFuelDate, VehicleFuelLog::getFuelLogId);
-        return baseMapper.selectPage(page, wrapper);
+        LocalDate parsedStart = StringUtils.hasText(startDate) ? LocalDate.parse(startDate) : null;
+        LocalDate parsedEnd = StringUtils.hasText(endDate) ? LocalDate.parse(endDate) : null;
+        return baseMapper.selectFuelLogPage(page, vehicleId, parsedStart, parsedEnd);
     }
 
     @Override
@@ -63,11 +53,7 @@ public class VehicleFuelLogServiceImpl extends ServiceImpl<VehicleFuelLogMapper,
         if (vehicleId == null) {
             return List.of();
         }
-        LambdaQueryWrapper<VehicleFuelLog> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(VehicleFuelLog::getVehicleId, vehicleId)
-                .orderByDesc(VehicleFuelLog::getFuelDate, VehicleFuelLog::getFuelLogId);
-        return baseMapper.selectPage(new Page<>(1, limit != null && limit > 0 ? limit : 30, false), wrapper)
-                .getRecords();
+        return baseMapper.selectRecentByVehicleId(vehicleId, limit != null && limit > 0 ? limit : 30);
     }
 
     @Override
@@ -121,18 +107,7 @@ public class VehicleFuelLogServiceImpl extends ServiceImpl<VehicleFuelLogMapper,
     }
 
     private VehicleFuelLog findPreviousLog(Long vehicleId, LocalDate fuelDate, Long excludeId) {
-        LambdaQueryWrapper<VehicleFuelLog> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(VehicleFuelLog::getVehicleId, vehicleId);
-        if (excludeId != null) {
-            wrapper.ne(VehicleFuelLog::getFuelLogId, excludeId);
-        }
-        if (fuelDate != null) {
-            wrapper.le(VehicleFuelLog::getFuelDate, fuelDate);
-        }
-        wrapper.isNotNull(VehicleFuelLog::getEndMileage)
-                .orderByDesc(VehicleFuelLog::getFuelDate, VehicleFuelLog::getFuelLogId);
-        return baseMapper.selectPage(new Page<>(1, 1, false), wrapper)
-                .getRecords().stream().findFirst().orElse(null);
+        return baseMapper.selectPreviousWithEndMileage(vehicleId, fuelDate, excludeId);
     }
 
     private void detectAndAlert(VehicleFuelLog current) {
@@ -140,12 +115,8 @@ public class VehicleFuelLogServiceImpl extends ServiceImpl<VehicleFuelLogMapper,
         if (currentConsumption == null || currentConsumption.compareTo(BigDecimal.ZERO) <= 0) {
             return;
         }
-        LambdaQueryWrapper<VehicleFuelLog> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(VehicleFuelLog::getVehicleId, current.getVehicleId())
-                .ne(VehicleFuelLog::getFuelLogId, current.getFuelLogId())
-                .isNotNull(VehicleFuelLog::getFuelPer100km)
-                .orderByDesc(VehicleFuelLog::getFuelDate);
-        List<VehicleFuelLog> history = baseMapper.selectPage(new Page<>(1, 10, false), wrapper).getRecords();
+        List<VehicleFuelLog> history = baseMapper.selectRecentConsumptionHistory(
+                current.getVehicleId(), current.getFuelLogId(), 10);
         if (history.isEmpty()) {
             return;
         }
@@ -190,13 +161,8 @@ public class VehicleFuelLogServiceImpl extends ServiceImpl<VehicleFuelLogMapper,
         if (vehicleId == null) {
             return vo;
         }
-        LambdaQueryWrapper<VehicleFuelLog> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(VehicleFuelLog::getVehicleId, vehicleId);
-        if (recentDays != null && recentDays > 0) {
-            wrapper.ge(VehicleFuelLog::getFuelDate, LocalDate.now().minusDays(recentDays));
-        }
-        wrapper.orderByAsc(VehicleFuelLog::getFuelDate);
-        List<VehicleFuelLog> logs = baseMapper.selectList(wrapper);
+        LocalDate sinceDate = (recentDays != null && recentDays > 0) ? LocalDate.now().minusDays(recentDays) : null;
+        List<VehicleFuelLog> logs = baseMapper.selectStatsLogs(vehicleId, sinceDate);
 
         BigDecimal totalLiters = BigDecimal.ZERO;
         BigDecimal totalAmount = BigDecimal.ZERO;

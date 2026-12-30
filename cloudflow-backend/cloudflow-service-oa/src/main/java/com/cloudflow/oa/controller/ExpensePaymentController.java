@@ -155,7 +155,7 @@ public class ExpensePaymentController {
     @GetMapping("/expense/claim/{id}")
     @SaCheckPermission("oa:expense:list")
     public R<ExpenseClaimVO> getExpenseClaimInfo(@PathVariable Long id) {
-        return R.ok(ExpenseClaimVO.from(expenseClaimService.getClaimWithItems(id)));
+        return R.ok(expenseClaimService.getClaimWithItems(id));
     }
 
     @SysLog("新增报销申请")
@@ -165,7 +165,7 @@ public class ExpensePaymentController {
     public R<Long> addExpenseClaim(@RequestBody ExpenseClaimRequest request) {
         try {
             BizExpenseClaim claim = request.toEntity();
-            return expenseClaimService.createClaim(claim) ? R.ok(claim.getId()) : R.fail("创建失败");
+            return expenseClaimService.createClaim(claim, request.toItemEntities()) ? R.ok(claim.getId()) : R.fail("创建失败");
         } catch (IllegalArgumentException e) {
             return R.fail(e.getMessage());
         }
@@ -176,7 +176,7 @@ public class ExpensePaymentController {
     @SaCheckPermission("oa:expense:edit")
     public R<Void> editExpenseClaim(@RequestBody ExpenseClaimRequest request) {
         try {
-            return expenseClaimService.updateClaim(request.toEntity()) ? R.ok() : R.fail("更新失败");
+            return expenseClaimService.updateClaim(request.toEntity(), request.toItemEntities()) ? R.ok() : R.fail("更新失败");
         } catch (IllegalArgumentException e) {
             return R.fail(e.getMessage());
         }

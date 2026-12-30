@@ -2,6 +2,13 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.oa.mapper.OaAssetMovementMapper">
 
+    <sql id="Base_Column_List">
+        movement_id, tenant_id, movement_no, asset_id, purpose, from_custodian_id, from_custodian_name,
+        to_custodian_id, to_custodian_name, from_dept_id, to_dept_id, from_location, to_location,
+        movement_date, reason, attachment_url, status, instance_id, deleted, version,
+        create_by, create_time, update_by, update_time
+    </sql>
+
     <select id="selectForUpdate" resultType="com.cloudflow.oa.domain.OaAssetMovement">
         SELECT * FROM oa_asset_movement
         WHERE movement_id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
@@ -26,6 +33,20 @@
           AND purpose IN ('RETURN', 'TRANSFER', 'SCRAP', 'DISPOSE', 'LOST')
           AND (to_custodian_id IS NULL OR to_custodian_id &lt;&gt; #{userId})
         ORDER BY update_time DESC, movement_id DESC
+    </select>
+
+    <select id="selectMovementPage" resultType="com.cloudflow.oa.domain.OaAssetMovement">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_asset_movement
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="assetId != null">
+            AND asset_id = #{assetId}
+        </if>
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+        ORDER BY movement_date DESC, movement_id DESC
     </select>
 
 </mapper>

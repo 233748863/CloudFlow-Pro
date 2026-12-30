@@ -1,6 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.common.message.api.MessageSender;
 import com.cloudflow.common.workflow.callback.config.WorkflowCallbackConstants;
 import com.cloudflow.common.workflow.callback.domain.ApprovalResultDTO;
@@ -51,12 +50,12 @@ public class SealApplicationApprovalHandler implements OaApprovalParticipant {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void bindInstance(OaApprovalRequest request, String instanceId) {
-        int updated = sealApplicationMapper.update(null, new LambdaUpdateWrapper<OaSealApplication>()
-                .eq(OaSealApplication::getId, request.getBusinessId())
-                .eq(OaSealApplication::getInstanceId, request.getReservation())
-                .set(OaSealApplication::getInstanceId, instanceId)
-                .set(OaSealApplication::getUpdateBy, WorkflowCallbackConstants.WORKFLOW_UPDATE_BY)
-                .set(OaSealApplication::getUpdateTime, LocalDateTime.now()));
+        int updated = sealApplicationMapper.bindInstance(
+                request.getBusinessId(),
+                request.getReservation(),
+                instanceId,
+                WorkflowCallbackConstants.WORKFLOW_UPDATE_BY,
+                LocalDateTime.now());
         if (updated > 0) {
             oaWorkflowBridgeService.recordBinding(request, instanceId);
         }
@@ -77,14 +76,12 @@ public class SealApplicationApprovalHandler implements OaApprovalParticipant {
     }
 
     private boolean updateStatus(ApprovalResultDTO dto, String status) {
-        LambdaUpdateWrapper<OaSealApplication> wrapper = new LambdaUpdateWrapper<>();
-        wrapper.eq(OaSealApplication::getId, dto.getBusinessId())
-                .eq(OaSealApplication::getInstanceId, dto.getProcessInstanceId())
-                .set(OaSealApplication::getStatus, status)
-                .set(OaSealApplication::getUpdateBy, WorkflowCallbackConstants.WORKFLOW_UPDATE_BY)
-                .set(OaSealApplication::getUpdateTime, LocalDateTime.now());
-
-        int updated = sealApplicationMapper.update(null, wrapper);
+        int updated = sealApplicationMapper.updateStatusByInstance(
+                dto.getBusinessId(),
+                dto.getProcessInstanceId(),
+                status,
+                WorkflowCallbackConstants.WORKFLOW_UPDATE_BY,
+                LocalDateTime.now());
         if (updated <= 0) {
             OaSealApplication application = sealApplicationMapper.selectById(dto.getBusinessId());
             if (application == null) {

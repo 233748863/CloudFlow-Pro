@@ -1,7 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
@@ -50,18 +48,11 @@ public class OaDepreciationService {
     }
 
     private List<OaAssetDepreciationSchedule> selectSchedules(Long assetId) {
-        return scheduleMapper.selectList(new LambdaQueryWrapper<OaAssetDepreciationSchedule>().eq(OaAssetDepreciationSchedule::getTenantId, OaRecordSupport.tenantId())
-                .eq(OaAssetDepreciationSchedule::getAssetId, assetId).orderByAsc(OaAssetDepreciationSchedule::getPeriodNo));
+        return scheduleMapper.selectByAssetId(OaRecordSupport.tenantId(), assetId);
     }
 
     private List<OaAssetDepreciationSchedule> planningSchedules(Long assetId) {
-        return scheduleMapper.selectList(new LambdaQueryWrapper<OaAssetDepreciationSchedule>()
-                .select(OaAssetDepreciationSchedule::getScheduleId, OaAssetDepreciationSchedule::getVersion,
-                        OaAssetDepreciationSchedule::getPeriodNo, OaAssetDepreciationSchedule::getPeriodDate,
-                        OaAssetDepreciationSchedule::getDepreciationAmount, OaAssetDepreciationSchedule::getAccumulatedAmount,
-                        OaAssetDepreciationSchedule::getNetValue, OaAssetDepreciationSchedule::getStatus)
-                .eq(OaAssetDepreciationSchedule::getTenantId, OaRecordSupport.tenantId())
-                .eq(OaAssetDepreciationSchedule::getAssetId, assetId).orderByAsc(OaAssetDepreciationSchedule::getPeriodNo));
+        return scheduleMapper.selectPlanningByAssetId(OaRecordSupport.tenantId(), assetId);
     }
 
     public List<OaAssetDepreciationSchedule> preview(Long assetId) {
@@ -121,7 +112,7 @@ public class OaDepreciationService {
         asset.setDepreciationCompletedFlag(planned.isEmpty() ? 1 : 0);
         asset.setNextDepreciationDate(planned.isEmpty() ? null : planned.get(0).getPeriodDate()); OaRecordSupport.touch(asset);
         OaRecordSupport.saved(assetMapper.updateById(asset));
-        if (planned.isEmpty()) assetMapper.update(null, new LambdaUpdateWrapper<SysAsset>().eq(SysAsset::getAssetId, asset.getAssetId()).set(SysAsset::getNextDepreciationDate, null));
+        if (planned.isEmpty()) assetMapper.clearNextDepreciationDate(asset.getAssetId(), null);
     }
 
     private String plannedJson(List<OaAssetDepreciationSchedule> rows) {
@@ -181,10 +172,9 @@ public class OaDepreciationService {
     public void cancelPending(Long assetId, ApprovalResultDTO decision) {
         SysAsset asset = OaRecordSupport.active(assetMapper.selectForUpdate(assetId, OaRecordSupport.tenantId()));
         OaAssetAuditService.Snapshot before = OaAssetAuditService.snapshot(asset);
-        int cancelled = scheduleMapper.update(null, new LambdaUpdateWrapper<OaAssetDepreciationSchedule>().eq(OaAssetDepreciationSchedule::getTenantId, OaRecordSupport.tenantId())
-                .eq(OaAssetDepreciationSchedule::getAssetId, assetId).eq(OaAssetDepreciationSchedule::getStatus, "PLANNED")
-                .set(OaAssetDepreciationSchedule::getStatus, "CANCELLED").set(OaAssetDepreciationSchedule::getUpdateTime, LocalDateTime.now()).set(OaAssetDepreciationSchedule::getUpdateBy, OaRecordSupport.userName()));
-        assetMapper.update(null, new LambdaUpdateWrapper<SysAsset>().eq(SysAsset::getAssetId, assetId).set(SysAsset::getNextDepreciationDate, null));
+        int cancelled = scheduleMapper.cancelPlannedByAssetId(
+                OaRecordSupport.tenantId(), assetId, LocalDateTime.now(), OaRecordSupport.userName());
+        assetMapper.clearNextDepreciationDate(assetId, null);
         asset.setNextDepreciationDate(null);
         if (cancelled > 0 || before.asset().nextDepreciationDate() != null) {
             audit.record(OaAssetAuditService.Action.DEPRECIATION_CANCELLED, assetId, before, OaAssetAuditService.snapshot(asset),
@@ -220,8 +210,7 @@ public class OaDepreciationService {
         LocalDate next = all.stream().filter(row -> "PLANNED".equals(row.getStatus())).map(OaAssetDepreciationSchedule::getPeriodDate).min(LocalDate::compareTo).orElse(null);
         asset.setAccumulatedDepreciation(accumulated); asset.setNetBookValue(asset.getPurchaseAmount().subtract(accumulated));
         asset.setNextDepreciationDate(next); asset.setDepreciationCompletedFlag(completed || next == null ? 1 : 0); OaRecordSupport.touch(asset); OaRecordSupport.saved(assetMapper.updateById(asset));
-        if (next == null) OaRecordSupport.saved(assetMapper.update(null, new LambdaUpdateWrapper<SysAsset>().eq(SysAsset::getAssetId, assetId)
-                .eq(SysAsset::getTenantId, OaRecordSupport.tenantId()).set(SysAsset::getNextDepreciationDate, null)));
+        if (next == null) OaRecordSupport.saved(assetMapper.clearNextDepreciationDate(assetId, OaRecordSupport.tenantId()));
         audit.record(OaAssetAuditService.Action.DEPRECIATION_POSTED, assetId, before, OaAssetAuditService.snapshot(asset),
                 Map.of("dueThrough", date.toString(), "postedPeriods", count, "cancelledPeriods", cancelled), null);
         return count;
@@ -244,21 +233,17 @@ public class OaDepreciationService {
 
     public PageResult<AssetDepreciationScheduleVO> pageRecords(String periodMonth, Long assetId, String status, PageQuery pageQuery) {
         Long tenantId = OaRecordSupport.tenantId();
-        LambdaQueryWrapper<OaAssetDepreciationSchedule> wrapper = new LambdaQueryWrapper<OaAssetDepreciationSchedule>()
-                .eq(OaAssetDepreciationSchedule::getTenantId, tenantId);
-        if (assetId != null) {
-            wrapper.eq(OaAssetDepreciationSchedule::getAssetId, assetId);
-        }
-        if (status != null && !status.isBlank()) {
-            wrapper.eq(OaAssetDepreciationSchedule::getStatus, status.trim());
-        }
+        String trimmedStatus = status != null && !status.isBlank() ? status.trim() : null;
+        LocalDate startDate = null;
+        LocalDate endDate = null;
         if (periodMonth != null && !periodMonth.isBlank()) {
             java.time.YearMonth ym = java.time.YearMonth.parse(periodMonth.trim());
-            wrapper.between(OaAssetDepreciationSchedule::getPeriodDate, ym.atDay(1), ym.atEndOfMonth());
+            startDate = ym.atDay(1);
+            endDate = ym.atEndOfMonth();
         }
-        wrapper.orderByDesc(OaAssetDepreciationSchedule::getPeriodDate)
-                .orderByDesc(OaAssetDepreciationSchedule::getScheduleId);
-        Page<OaAssetDepreciationSchedule> page = scheduleMapper.selectPage((pageQuery == null ? new PageQuery() : pageQuery).build(), wrapper);
+        Page<OaAssetDepreciationSchedule> page = scheduleMapper.selectSchedulePage(
+                (pageQuery == null ? new PageQuery() : pageQuery).build(),
+                tenantId, assetId, trimmedStatus, startDate, endDate);
         List<Long> assetIds = page.getRecords().stream()
                 .map(OaAssetDepreciationSchedule::getAssetId)
                 .filter(Objects::nonNull)
@@ -266,10 +251,7 @@ public class OaDepreciationService {
                 .toList();
         Map<Long, String> assetNames = new HashMap<>();
         if (!assetIds.isEmpty()) {
-            List<SysAsset> assets = assetMapper.selectList(new LambdaQueryWrapper<SysAsset>()
-                    .select(SysAsset::getAssetId, SysAsset::getName)
-                    .eq(SysAsset::getTenantId, tenantId)
-                    .in(SysAsset::getAssetId, assetIds));
+            List<SysAsset> assets = assetMapper.selectNamesByIds(tenantId, assetIds);
             for (SysAsset asset : assets) {
                 assetNames.put(asset.getAssetId(), asset.getName());
             }

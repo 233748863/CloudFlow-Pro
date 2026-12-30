@@ -45,18 +45,14 @@ public class BudgetController {
     @GetMapping("/plan/list")
     @SaCheckPermission("oa:budget:list")
     public R<PageResult<BudgetPlanVO>> planList(BudgetPlanRequest query, PageQuery pageQuery) {
-        PageResult<OaBudgetPlan> page = oaBudgetService.queryBudgetPage(query == null ? new OaBudgetPlan() : query.toEntity(), pageQuery);
-        List<BudgetPlanVO> items = page.getItems() == null
-                ? List.of()
-                : page.getItems().stream().map(BudgetPlanVO::from).toList();
-        return R.ok(new PageResult<>(items, page.getTotal(), page.getPageNum(), page.getPageSize()));
+        return R.ok(oaBudgetService.queryBudgetPage(query == null ? new OaBudgetPlan() : query.toEntity(), pageQuery));
     }
 
     @GetMapping("/plan/{id}")
     @SaCheckPermission("oa:budget:list")
     public R<BudgetPlanVO> planDetail(@PathVariable("id") Long id) {
         try {
-            return R.ok(BudgetPlanVO.from(oaBudgetService.getBudgetDetail(id)));
+            return R.ok(oaBudgetService.getBudgetDetail(id));
         } catch (IllegalArgumentException e) {
             return R.fail(e.getMessage());
         }
@@ -88,7 +84,9 @@ public class BudgetController {
     @SaCheckPermission("oa:budget:add")
     public R<Void> addPlan(@RequestBody BudgetPlanRequest plan) {
         try {
-            return R.result(oaBudgetService.createBudget(plan == null ? null : plan.toEntity()));
+            return R.result(oaBudgetService.createBudget(
+                    plan == null ? null : plan.toEntity(),
+                    plan == null ? null : plan.toLineEntities()));
         } catch (IllegalArgumentException e) {
             return R.fail(e.getMessage());
         }
@@ -99,7 +97,9 @@ public class BudgetController {
     @SaCheckPermission("oa:budget:edit")
     public R<Void> editPlan(@RequestBody BudgetPlanRequest plan) {
         try {
-            return R.result(oaBudgetService.updateBudget(plan == null ? null : plan.toEntity()));
+            return R.result(oaBudgetService.updateBudget(
+                    plan == null ? null : plan.toEntity(),
+                    plan == null ? null : plan.toLineEntities()));
         } catch (IllegalArgumentException e) {
             return R.fail(e.getMessage());
         }

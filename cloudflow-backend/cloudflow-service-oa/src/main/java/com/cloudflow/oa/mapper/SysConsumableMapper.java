@@ -25,4 +25,5 @@ public interface SysConsumableMapper extends BaseMapper<SysConsumable> {
             @Param("tenantId") Long tenantId, @Param("query") ConsumableQuery query);
     List<Long> batchIds(@Param("tenantId") Long tenantId, @Param("afterId") Long afterId);
     int closeRecoveredRisks(@Param("tenantId") Long tenantId, @Param("id") Long id);
+    SysConsumable selectActiveById(@Param("tenantId") Long tenantId, @Param("id") Long id);
 }

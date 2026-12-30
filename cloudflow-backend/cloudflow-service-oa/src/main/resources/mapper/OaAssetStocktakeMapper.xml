@@ -24,4 +24,30 @@
         WHERE tenant_id = #{tenantId}
           AND stocktake_no LIKE CONCAT('PD', DATE_FORMAT(CURDATE(), '%Y%m%d'), '%')
     </select>
+
+    <select id="selectStocktakePage" resultType="com.cloudflow.oa.domain.OaAssetStocktake">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_asset_stocktake
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="stocktakeNo != null and stocktakeNo != ''">
+            AND stocktake_no LIKE CONCAT('%', #{stocktakeNo}, '%')
+        </if>
+        <if test="title != null and title != ''">
+            AND title LIKE CONCAT('%', #{title}, '%')
+        </if>
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+        <if test="scopeDeptId != null">
+            AND scope_dept_id = #{scopeDeptId}
+        </if>
+        <if test="scopeCategoryId != null">
+            AND scope_category_id = #{scopeCategoryId}
+        </if>
+        <if test="ownerId != null">
+            AND owner_id = #{ownerId}
+        </if>
+        ORDER BY create_time DESC, stocktake_id DESC
+    </select>
 </mapper>

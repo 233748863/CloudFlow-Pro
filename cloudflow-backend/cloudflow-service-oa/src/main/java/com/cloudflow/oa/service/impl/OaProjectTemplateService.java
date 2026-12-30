@@ -1,7 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.oa.domain.*;
 import com.cloudflow.oa.domain.dto.ProjectTemplateSaveDTO;
@@ -24,7 +22,7 @@ public class OaProjectTemplateService {
     private final OaProjectTaskService tasks;
 
     public List<OaProjectTemplate> list() {
-        return templates.selectList(new LambdaQueryWrapper<OaProjectTemplate>().eq(OaProjectTemplate::getTenantId, OaRecordSupport.tenantId()).eq(OaProjectTemplate::getDeleted, 0).orderByAsc(OaProjectTemplate::getTemplateName));
+        return templates.selectActiveByTenantOrderByName(OaRecordSupport.tenantId());
     }
 
     public ProjectTemplateSaveDTO detail(Long id) {
@@ -58,7 +56,7 @@ public class OaProjectTemplateService {
             item.setSortNo(item.getSortNo() == null ? 0 : item.getSortNo());
         }
         validatePaths(items);
-        templateTasks.update(null, new LambdaUpdateWrapper<OaProjectTemplateTask>().eq(OaProjectTemplateTask::getTenantId, OaRecordSupport.tenantId()).eq(OaProjectTemplateTask::getTemplateId, template.getTemplateId()).eq(OaProjectTemplateTask::getDeleted, 0).set(OaProjectTemplateTask::getDeleted, 1));
+        templateTasks.softDeleteByTemplateId(OaRecordSupport.tenantId(), template.getTemplateId());
         Map<Long, Long> mapping = new HashMap<>();
         for (Map.Entry<Long, OaProjectTemplateTask> entry : byTemporaryId.entrySet()) {
             OaProjectTemplateTask item = entry.getValue(); OaRecordSupport.create(item, "templateTaskId"); item.setLevelPath("/"); OaRecordSupport.saved(templateTasks.insert(item)); mapping.put(entry.getKey(), item.getTemplateTaskId());
@@ -91,7 +89,7 @@ public class OaProjectTemplateService {
         LocalDate start = OaRecordSupport.require(project.getStartDate(), "请先设置项目开始日期");
         List<OaProjectTemplateTask> source = detail(templateId).getTasks(); source.sort(Comparator.comparingInt(item -> item.getLevelPath().length()));
         Set<Long> parents = source.stream().map(OaProjectTemplateTask::getParentTemplateTaskId).filter(Objects::nonNull).collect(java.util.stream.Collectors.toSet());
-        List<OaProjectMember> team = members.selectList(new LambdaQueryWrapper<OaProjectMember>().eq(OaProjectMember::getTenantId, OaRecordSupport.tenantId()).eq(OaProjectMember::getProjectId, projectId).eq(OaProjectMember::getDeleted, 0));
+        List<OaProjectMember> team = members.selectActiveByProjectId(OaRecordSupport.tenantId(), projectId);
         Map<Long, Long> mapping = new HashMap<>();
         for (OaProjectTemplateTask item : source) {
             OaProjectTask task = new OaProjectTask(); task.setProjectId(projectId); task.setSubject(item.getSubject()); task.setTaskTypeId(item.getTaskTypeId()); task.setIsMilestoneFlag(item.getIsMilestoneFlag()); task.setIsGroupFlag(parents.contains(item.getTemplateTaskId()) ? 1 : 0);

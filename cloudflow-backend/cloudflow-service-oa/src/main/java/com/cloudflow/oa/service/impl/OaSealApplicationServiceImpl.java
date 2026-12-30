@@ -1,7 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudflow.common.audit.annotation.Audit;
@@ -76,17 +74,12 @@ public class OaSealApplicationServiceImpl extends ServiceImpl<OaSealApplicationM
 
     @Override
     public List<OaSealHandoverLog> listHandoverLogs(Long applicationId) {
-        return handoverLogMapper.selectList(new LambdaQueryWrapper<OaSealHandoverLog>()
-                .eq(OaSealHandoverLog::getApplicationId, applicationId)
-                .orderByDesc(OaSealHandoverLog::getActionTime));
+        return handoverLogMapper.selectByApplicationId(applicationId);
     }
 
     @Override
     public List<OaBorrowReminderLog> listReminderLogs(Long applicationId) {
-        return reminderLogMapper.selectList(new LambdaQueryWrapper<OaBorrowReminderLog>()
-                .eq(OaBorrowReminderLog::getBusinessType, OaBorrowConstants.BUSINESS_TYPE_SEAL)
-                .eq(OaBorrowReminderLog::getBusinessId, applicationId)
-                .orderByDesc(OaBorrowReminderLog::getReminderTime));
+        return reminderLogMapper.selectByBizOrderByTimeDesc(OaBorrowConstants.BUSINESS_TYPE_SEAL, applicationId);
     }
 
     @Override
@@ -303,12 +296,11 @@ public class OaSealApplicationServiceImpl extends ServiceImpl<OaSealApplicationM
         updateById(application);
 
         if (seal != null && !Integer.valueOf(1).equals(seal.getDeleted())) {
-            sealMapper.update(null, new LambdaUpdateWrapper<OaSeal>()
-                    .eq(OaSeal::getSealId, seal.getSealId())
-                    .set(OaSeal::getStatus, OaBorrowConstants.RESOURCE_AVAILABLE)
-                    .set(OaSeal::getBorrowDueTime, null)
-                    .set(OaSeal::getUpdateBy, UserContext.getUserName())
-                    .set(OaSeal::getUpdateTime, now));
+            sealMapper.markReturnedAvailable(
+                    seal.getSealId(),
+                    OaBorrowConstants.RESOURCE_AVAILABLE,
+                    UserContext.getUserName(),
+                    now);
         }
 
         insertHandoverLog(application, OaBorrowConstants.HANDOVER_RETURN, remark, attachmentUrl, now);
@@ -332,10 +324,7 @@ public class OaSealApplicationServiceImpl extends ServiceImpl<OaSealApplicationM
     @Transactional(rollbackFor = Exception.class)
     public int scanAndRemindOverdue() {
         LocalDateTime now = LocalDateTime.now();
-        List<OaSealApplication> list = list(new LambdaQueryWrapper<OaSealApplication>()
-                .eq(OaSealApplication::getStatus, OaBorrowConstants.STATUS_BORROWED)
-                .eq(OaSealApplication::getDeleted, "0")
-                .lt(OaSealApplication::getExpectedReturnTime, now));
+        List<OaSealApplication> list = baseMapper.selectOverdueCandidates(OaBorrowConstants.STATUS_BORROWED, now);
         int handled = 0;
         for (OaSealApplication application : list) {
             boolean hasAutoReminder = OaCustodyBorrowSupport.hasAutoReminder(

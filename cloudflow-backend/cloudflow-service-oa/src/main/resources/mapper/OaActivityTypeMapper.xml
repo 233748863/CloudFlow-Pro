@@ -1,9 +1,22 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.oa.mapper.OaActivityTypeMapper">
+    <sql id="Base_Column_List">
+        type_id, tenant_id, type_code, type_name, billable_default_flag, sort_no, status, remark, deleted, version, create_by, create_time, update_by, update_time
+    </sql>
+
     <select id="selectForUpdate" resultType="com.cloudflow.oa.domain.OaActivityType">
         SELECT * FROM oa_activity_type
         WHERE type_id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
         FOR UPDATE
+    </select>
+
+    <select id="selectActiveByTenant" resultType="com.cloudflow.oa.domain.OaActivityType">
+        SELECT
+            <include refid="Base_Column_List"/>
+        FROM oa_activity_type
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        ORDER BY sort_no ASC, type_id ASC
     </select>
 </mapper>

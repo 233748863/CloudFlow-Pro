@@ -6,4 +6,20 @@
         room_id, tenant_id, name, capacity, location, equipment, equipment_tags, open_time, close_time, bookable_weekdays, holiday_calendar_id, holiday_bookable_flag, min_booking_minutes, max_booking_minutes, advance_booking_days, need_approval_flag, approver_id, buffer_minutes, photo_file_id, status, create_by, create_time, update_by, update_time, deleted, version
     </sql>
 
+    <update id="updateBaseFieldsWithVersion">
+        UPDATE oa_meeting_room
+        SET name = #{room.name},
+            capacity = #{room.capacity},
+            location = #{room.location},
+            equipment = #{room.equipment},
+            status = #{room.status},
+            update_by = #{room.updateBy},
+            update_time = #{room.updateTime},
+            version = #{room.version} + 1
+        WHERE room_id = #{room.roomId}
+          AND tenant_id = #{tenantId}
+          AND version = #{room.version}
+          AND deleted = 0
+    </update>
+
 </mapper>

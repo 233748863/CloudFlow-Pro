@@ -6,6 +6,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import java.time.LocalDate;
+import java.util.List;
 
 /**
  * 印章到期提醒日志 Mapper。
@@ -17,4 +18,6 @@ public interface OaSealExpiryReminderLogMapper extends BaseMapper<OaSealExpiryRe
                                @Param("expireDate") LocalDate expireDate,
                                @Param("daysBefore") Integer daysBefore,
                                @Param("recipientId") Long recipientId);
+
+    List<OaSealExpiryReminderLog> selectBySealId(@Param("sealId") Long sealId);
 }

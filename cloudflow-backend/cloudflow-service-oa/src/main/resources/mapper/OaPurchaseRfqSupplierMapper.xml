@@ -1,9 +1,33 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.oa.mapper.OaPurchaseRfqSupplierMapper">
+
+    <sql id="Base_Column_List">
+        rfq_supplier_id, tenant_id, rfq_id, supplier_id, supplier_name, contact_name,
+        contact_email, contact_phone, invite_time, invite_channel, invite_delivery_status,
+        invite_message_record_id, invite_sent_time, respond_time, quote_status,
+        decline_reason, remark, version, create_by, create_time, update_by, update_time
+    </sql>
+
     <select id="selectForUpdate" resultType="com.cloudflow.oa.domain.OaPurchaseRfqSupplier">
         SELECT * FROM oa_purchase_rfq_supplier
         WHERE rfq_supplier_id = #{id} AND tenant_id = #{tenantId}
         FOR UPDATE
+    </select>
+
+    <select id="selectByRfqAndSupplier" resultType="com.cloudflow.oa.domain.OaPurchaseRfqSupplier">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_purchase_rfq_supplier
+        WHERE tenant_id = #{tenantId}
+          AND rfq_id = #{rfqId}
+          AND supplier_id = #{supplierId}
+    </select>
+
+    <select id="selectByRfqId" resultType="com.cloudflow.oa.domain.OaPurchaseRfqSupplier">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_purchase_rfq_supplier
+        WHERE tenant_id = #{tenantId}
+          AND rfq_id = #{rfqId}
+        ORDER BY rfq_supplier_id ASC
     </select>
 </mapper>

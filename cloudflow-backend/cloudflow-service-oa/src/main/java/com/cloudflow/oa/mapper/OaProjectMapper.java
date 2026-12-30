@@ -12,6 +12,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -71,4 +72,29 @@ public interface OaProjectMapper extends BaseMapper<OaProject> {
                                @Param("status") String status,
                                @Param("updateBy") String updateBy,
                                @Param("updateTime") LocalDateTime updateTime);
+
+    int updateAccountingTotals(@Param("projectId") Long projectId,
+                               @Param("tenantId") Long tenantId,
+                               @Param("version") Integer version,
+                               @Param("nextVersion") Integer nextVersion,
+                               @Param("laborCostAmount") BigDecimal laborCostAmount,
+                               @Param("billableAmount") BigDecimal billableAmount,
+                               @Param("purchaseCostAmount") BigDecimal purchaseCostAmount,
+                               @Param("billedAmount") BigDecimal billedAmount,
+                               @Param("actualHours") BigDecimal actualHours,
+                               @Param("actualCostAmount") BigDecimal actualCostAmount,
+                               @Param("grossMargin") BigDecimal grossMargin,
+                               @Param("grossMarginRate") BigDecimal grossMarginRate,
+                               @Param("updateBy") String updateBy,
+                               @Param("updateTime") LocalDateTime updateTime);
+
+    List<OaProject> selectActiveByTenantOrderById(@Param("tenantId") Long tenantId);
+
+    int updateExecutionState(@Param("projectId") Long projectId,
+                             @Param("status") String status,
+                             @Param("progress") BigDecimal progress,
+                             @Param("actualStartDate") LocalDate actualStartDate,
+                             @Param("actualEndDate") LocalDate actualEndDate,
+                             @Param("updateBy") String updateBy,
+                             @Param("updateTime") LocalDateTime updateTime);
 }

@@ -2,6 +2,11 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.oa.mapper.OaLicenseMapper">
 
+    <sql id="Base_Column_List">
+        license_id, tenant_id, license_code, license_name, license_type, license_no, issuer, issue_date, expire_date,
+        keeper_id, keeper_name, location, attachment_url, status, remark, deleted, version, create_by, create_time, update_by, update_time
+    </sql>
+
     <select id="getTodayBorrowMaxSeq" resultType="java.lang.Integer">
         SELECT MAX(CAST(SUBSTRING(borrow_no, 11) AS UNSIGNED))
         FROM oa_license_borrow
@@ -27,5 +32,65 @@
           AND expire_date IS NOT NULL
           AND expire_date BETWEEN #{startDate} AND #{endDate}
     </select>
+
+    <select id="selectLicensePage" resultType="com.cloudflow.oa.domain.OaLicense">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_license
+        WHERE deleted = 0
+        <if test="licenseName != null and licenseName != ''">
+            AND license_name LIKE CONCAT('%', #{licenseName}, '%')
+        </if>
+        <if test="licenseCode != null and licenseCode != ''">
+            AND license_code LIKE CONCAT('%', #{licenseCode}, '%')
+        </if>
+        <if test="licenseNo != null and licenseNo != ''">
+            AND license_no LIKE CONCAT('%', #{licenseNo}, '%')
+        </if>
+        <if test="licenseType != null and licenseType != ''">
+            AND license_type = #{licenseType}
+        </if>
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+        ORDER BY create_time DESC
+    </select>
+
+    <select id="selectAvailableList" resultType="com.cloudflow.oa.domain.OaLicense">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_license
+        WHERE status = #{status}
+          AND deleted = 0
+        ORDER BY license_name ASC
+    </select>
+
+    <select id="selectExpiringPage" resultType="com.cloudflow.oa.domain.OaLicense">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_license
+        WHERE deleted = 0
+          AND status &lt;&gt; #{excludedStatus}
+          AND expire_date IS NOT NULL
+          AND expire_date BETWEEN #{startDate} AND #{endDate}
+        ORDER BY expire_date ASC
+    </select>
+
+    <select id="selectByExpireDateExcludingStatus" resultType="com.cloudflow.oa.domain.OaLicense">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_license
+        WHERE deleted = 0
+          AND status &lt;&gt; #{excludedStatus}
+          AND expire_date = #{expireDate}
+    </select>
+
+    <update id="softDeleteByVersion">
+        UPDATE oa_license
+        SET deleted = 1,
+            version = #{nextVersion},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE license_id = #{licenseId}
+          AND tenant_id = #{tenantId}
+          AND version = #{version}
+          AND deleted = 0
+    </update>
 
 </mapper>

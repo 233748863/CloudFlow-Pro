@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.oa.mapper.OaMeetingMinutesMapper">
-    <select id="visiblePage" resultType="com.cloudflow.oa.domain.OaMeetingMinutes">
+    <select id="visiblePage" resultType="com.cloudflow.oa.domain.vo.MeetingMinutesVO">
         SELECT minutes.*, COALESCE(att.attendee_count, 0) AS attendee_count
         FROM oa_meeting_minutes minutes
         LEFT JOIN (
@@ -55,5 +55,16 @@
             check_in_time = #{row.checkInTime}, remark = #{row.remark}, user_name = #{row.userName},
             deleted = #{row.deleted}, update_by = #{row.updateBy}, update_time = #{row.updateTime}
         WHERE tenant_id = #{row.tenantId} AND id = #{row.id} AND user_id = #{row.userId}
+    </update>
+    <update id="softDeleteWithVersion">
+        UPDATE oa_meeting_minutes
+        SET deleted = 1,
+            version = #{version} + 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE id = #{id}
+          AND tenant_id = #{tenantId}
+          AND version = #{version}
+          AND deleted = 0
     </update>
 </mapper>

@@ -34,4 +34,16 @@
         </choose>
         ORDER BY start_date DESC, timesheet_id DESC
     </select>
+
+    <update id="softDeleteByVersion">
+        UPDATE oa_timesheet
+        SET deleted = 1,
+            version = #{nextVersion},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE timesheet_id = #{timesheetId}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+          AND version = #{version}
+    </update>
 </mapper>

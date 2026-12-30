@@ -1,7 +1,6 @@
 package com.cloudflow.oa.service.impl;
 
 import cn.dev33.satoken.stp.StpUtil;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.oa.domain.OaConsumableLedger;
 import com.cloudflow.oa.domain.SysConsumable;
 import com.cloudflow.oa.domain.vo.ConsumableResults;
@@ -37,15 +36,12 @@ public class ConsumableLedgerService {
 
     public SysConsumable material(Long id) {
         OaRecordSupport.require(id, "耗材ID不能为空");
-        return OaRecordSupport.active(materials.selectOne(new LambdaQueryWrapper<SysConsumable>()
-                .eq(SysConsumable::getTenantId, OaRecordSupport.tenantId()).eq(SysConsumable::getConsumableId, id)
-                .eq(SysConsumable::getDeleted, 0)));
+        return OaRecordSupport.active(materials.selectActiveById(OaRecordSupport.tenantId(), id));
     }
 
     public OaConsumableLedger ledger(Long id) {
         OaRecordSupport.require(id, "台账ID不能为空");
-        return OaRecordSupport.active(ledgers.selectOne(new LambdaQueryWrapper<OaConsumableLedger>()
-                .eq(OaConsumableLedger::getTenantId, OaRecordSupport.tenantId()).eq(OaConsumableLedger::getLedgerId, id)));
+        return OaRecordSupport.active(ledgers.selectByTenantAndId(OaRecordSupport.tenantId(), id));
     }
 
     public Map<Long, SysConsumable> lockAll(Collection<Long> ids) {

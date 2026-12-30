@@ -1,6 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.message.api.MessageSender;
 import com.cloudflow.common.redis.core.SysConfigHelper;
@@ -82,10 +81,8 @@ public class OaRiskScanServiceImpl implements IOaRiskScanService {
 
     private int scanPendingApprovals() {
         LocalDateTime threshold = LocalDateTime.now().minusHours(48);
-        List<OaContract> contracts = contractMapper.selectList(new LambdaQueryWrapper<OaContract>()
-                .eq(OaContract::getDeleted, "0")
-                .eq(OaContract::getStatus, OaContractConstants.CONTRACT_STATUS_PENDING)
-                .le(OaContract::getUpdateTime, threshold));
+        List<OaContract> contracts = contractMapper.selectByStatusUpdatedBefore(
+                OaContractConstants.CONTRACT_STATUS_PENDING, threshold);
         int created = 0;
         for (OaContract contract : contracts) {
             if (createRisk(contract, "CONTRACT_APPROVAL_STALLED", "合同审批超过48小时", OaContractConstants.RISK_LEVEL_HIGH,
@@ -98,10 +95,8 @@ public class OaRiskScanServiceImpl implements IOaRiskScanService {
 
     private int scanApprovedUnsealed() {
         LocalDateTime threshold = LocalDateTime.now().minusDays(3);
-        List<OaContract> contracts = contractMapper.selectList(new LambdaQueryWrapper<OaContract>()
-                .eq(OaContract::getDeleted, "0")
-                .eq(OaContract::getStatus, OaContractConstants.CONTRACT_STATUS_APPROVED)
-                .le(OaContract::getUpdateTime, threshold));
+        List<OaContract> contracts = contractMapper.selectByStatusUpdatedBefore(
+                OaContractConstants.CONTRACT_STATUS_APPROVED, threshold);
         int created = 0;
         for (OaContract contract : contracts) {
             if (createRisk(contract, "CONTRACT_APPROVED_UNSEALED", "合同审批通过3天未用印", OaContractConstants.RISK_LEVEL_HIGH,

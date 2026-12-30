@@ -21,4 +21,5 @@ public interface OaConsumableRequestMapper extends BaseMapper<OaConsumableReques
     int saveState(@Param("record") OaConsumableRequest record);
     OaTraceEvent operationTrace(@Param("tenantId") Long tenantId, @Param("businessId") Long businessId,
             @Param("eventType") String eventType, @Param("key") String key);
+    OaConsumableRequest selectActiveById(@Param("tenantId") Long tenantId, @Param("id") Long id);
 }

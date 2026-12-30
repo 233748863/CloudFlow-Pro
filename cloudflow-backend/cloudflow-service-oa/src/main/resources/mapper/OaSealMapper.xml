@@ -2,10 +2,93 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.oa.mapper.OaSealMapper">
 
+    <sql id="Base_Column_List">
+        seal_id, tenant_id, seal_code, seal_name, seal_type, seal_no, issuer, issue_date, expire_date,
+        keeper_id, keeper_name, location, attachment_url, status, borrow_due_time, remark, deleted, version,
+        create_by, create_time, update_by, update_time
+    </sql>
+
     <select id="getTodayApplicationMaxSeq" resultType="java.lang.Integer">
         SELECT MAX(CAST(SUBSTRING(application_no, 11) AS UNSIGNED))
         FROM oa_seal_application
         WHERE application_no LIKE CONCAT('YY', DATE_FORMAT(NOW(), '%Y%m%d'), '%')
     </select>
+
+    <select id="selectSealPage" resultType="com.cloudflow.oa.domain.OaSeal">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_seal
+        WHERE deleted = 0
+        <if test="sealName != null and sealName != ''">
+            AND seal_name LIKE CONCAT('%', #{sealName}, '%')
+        </if>
+        <if test="sealCode != null and sealCode != ''">
+            AND seal_code LIKE CONCAT('%', #{sealCode}, '%')
+        </if>
+        <if test="sealNo != null and sealNo != ''">
+            AND seal_no LIKE CONCAT('%', #{sealNo}, '%')
+        </if>
+        <if test="sealType != null and sealType != ''">
+            AND seal_type = #{sealType}
+        </if>
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+        ORDER BY create_time DESC
+    </select>
+
+    <select id="selectAvailableList" resultType="com.cloudflow.oa.domain.OaSeal">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_seal
+        WHERE status = #{status}
+          AND deleted = 0
+        ORDER BY seal_name ASC
+    </select>
+
+    <select id="selectExpiringPage" resultType="com.cloudflow.oa.domain.OaSeal">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_seal
+        WHERE deleted = 0
+          AND status &lt;&gt; #{excludedStatus}
+          AND expire_date IS NOT NULL
+          AND expire_date BETWEEN #{startDate} AND #{endDate}
+        ORDER BY expire_date ASC
+    </select>
+
+    <select id="selectByExpireDateExcludingStatus" resultType="com.cloudflow.oa.domain.OaSeal">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_seal
+        WHERE deleted = 0
+          AND status &lt;&gt; #{excludedStatus}
+          AND expire_date = #{expireDate}
+    </select>
+
+    <update id="markReturnedAvailable">
+        UPDATE oa_seal
+        SET status = #{status},
+            borrow_due_time = NULL,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE seal_id = #{sealId}
+          AND deleted = 0
+    </update>
+
+    <update id="clearBorrowDueTime">
+        UPDATE oa_seal
+        SET borrow_due_time = NULL
+        WHERE seal_id = #{sealId}
+          AND deleted = 0
+    </update>
+
+    <update id="softDeleteByVersion">
+        UPDATE oa_seal
+        SET deleted = 1,
+            version = #{nextVersion},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE seal_id = #{sealId}
+          AND tenant_id = #{tenantId}
+          AND version = #{version}
+          AND deleted = 0
+    </update>
 
 </mapper>

@@ -6,4 +6,30 @@
         maintenance_id, tenant_id, vehicle_id, maintenance_type, status, title, description, provider_name, cost_amount, maintenance_date, next_maintenance_date, mileage_at_service, next_maintenance_mileage, attachment_url, create_by, create_time, update_by, update_time, deleted, version
     </sql>
 
+    <select id="selectMaintenancePage" resultType="com.cloudflow.oa.domain.VehicleMaintenance">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_vehicle_maintenance
+        WHERE deleted = 0
+        <if test="vehicleId != null">
+            AND vehicle_id = #{vehicleId}
+        </if>
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+        ORDER BY maintenance_date DESC, create_time DESC
+    </select>
+
+    <select id="selectByVehicleId" resultType="com.cloudflow.oa.domain.VehicleMaintenance">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_vehicle_maintenance
+        WHERE deleted = 0
+        <if test="vehicleId != null">
+            AND vehicle_id = #{vehicleId}
+        </if>
+        ORDER BY maintenance_date DESC
+        <if test="limit != null and limit &gt; 0">
+            LIMIT #{limit}
+        </if>
+    </select>
+
 </mapper>

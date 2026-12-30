@@ -1,6 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudflow.common.audit.annotation.Audit;
@@ -18,6 +17,8 @@ import com.cloudflow.oa.domain.SysSupplier;
 import com.cloudflow.oa.domain.dto.PurchaseFromSuggestionDTO;
 import com.cloudflow.oa.domain.dto.PurchaseReceiptDTO;
 import com.cloudflow.oa.domain.vo.ConsumableResults;
+import com.cloudflow.oa.domain.vo.PurchaseItemVO;
+import com.cloudflow.oa.domain.vo.PurchaseRequestVO;
 import com.cloudflow.oa.mapper.BizPurchaseItemMapper;
 import com.cloudflow.oa.mapper.BizPurchaseRequestMapper;
 import com.cloudflow.oa.service.IConsumableService;
@@ -78,17 +79,17 @@ public class PurchaseRequestServiceImpl extends ServiceImpl<BizPurchaseRequestMa
     }
 
     @Override
-    public BizPurchaseRequest getRequestWithItems(Long id) {
+    public PurchaseRequestVO getRequestWithItems(Long id) {
         return baseMapper.selectRequestWithItems(id);
     }
 
     @Override
-    public BizPurchaseRequest getAccessibleRequestWithItems(Long id) {
+    public PurchaseRequestVO getAccessibleRequestWithItems(Long id) {
         Long tenantId = UserContext.getTenantId();
         if (id == null || tenantId == null) {
             throw new ServiceException("采购申请不存在或无权访问", 403);
         }
-        BizPurchaseRequest purchase = baseMapper.selectPrintableWithItems(id, tenantId, DataScopeUtils.listScope());
+        PurchaseRequestVO purchase = baseMapper.selectPrintableWithItems(id, tenantId, DataScopeUtils.listScope());
         if (purchase == null || !tenantId.equals(purchase.getTenantId()) || !Integer.valueOf(0).equals(purchase.getDeleted())) {
             throw new ServiceException("采购申请不存在或无权访问", 403);
         }
@@ -106,9 +107,9 @@ public class PurchaseRequestServiceImpl extends ServiceImpl<BizPurchaseRequestMa
     @Override
     @Audit(name = "创建采购申请", spel = "#purchase")
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
-    public boolean createPurchase(BizPurchaseRequest purchase) {
+    public boolean createPurchase(BizPurchaseRequest purchase, List<BizPurchaseItem> items) {
         purchaseSource.lockForCreate(purchase);
-        normalizeAndValidatePurchase(purchase);
+        normalizeAndValidatePurchase(purchase, items);
         purchase.setInstanceId(null);
         purchase.setPaymentRequestId(null);
         purchase.setVersion(0);
@@ -125,7 +126,7 @@ public class PurchaseRequestServiceImpl extends ServiceImpl<BizPurchaseRequestMa
         purchase.setUpdateTime(now);
         boolean saved = save(purchase);
         if (saved) {
-            insertItems(purchase);
+            insertItems(purchase, items);
             purchaseSource.bind(purchase);
         }
         return saved;
@@ -134,7 +135,7 @@ public class PurchaseRequestServiceImpl extends ServiceImpl<BizPurchaseRequestMa
     @Override
     @Audit(name = "更新采购申请", spel = "#purchase", oldVal = "@purchaseRequestServiceImpl.getRequestWithItems(#purchase.id)")
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
-    public boolean updatePurchase(BizPurchaseRequest purchase) {
+    public boolean updatePurchase(BizPurchaseRequest purchase, List<BizPurchaseItem> items) {
         if (purchase == null || purchase.getId() == null) {
             throw new IllegalArgumentException("采购申请ID不能为空");
         }
@@ -155,18 +156,15 @@ public class PurchaseRequestServiceImpl extends ServiceImpl<BizPurchaseRequestMa
         purchase.setDeptName(persisted.getDeptName());
         purchase.setPaymentRequestId(persisted.getPaymentRequestId());
         purchase.setPaymentStatus(persisted.getPaymentStatus());
-        normalizeAndValidatePurchase(purchase);
+        normalizeAndValidatePurchase(purchase, items);
         fillSupplierSnapshot(purchase);
         purchase.setStatus(STATUS_DRAFT);
         purchase.setUpdateBy(UserContext.getUserName());
         purchase.setUpdateTime(LocalDateTime.now());
         boolean updated = updateById(purchase);
         if (updated) {
-            LambdaQueryWrapper<BizPurchaseItem> wrapper = new LambdaQueryWrapper<>();
-            wrapper.eq(BizPurchaseItem::getPurchaseId, purchase.getId())
-                    .eq(BizPurchaseItem::getTenantId, OaRecordSupport.tenantId());
-            purchaseItemMapper.delete(wrapper);
-            insertItems(purchase);
+            purchaseItemMapper.deleteByPurchaseId(purchase.getId(), OaRecordSupport.tenantId());
+            insertItems(purchase, items);
             purchaseSource.bind(purchase);
         }
         return updated;
@@ -178,20 +176,20 @@ public class PurchaseRequestServiceImpl extends ServiceImpl<BizPurchaseRequestMa
     @DistributedLock(key = "'purchase:' + #id + ':submit'")
     public boolean submitPurchase(Long id) {
         BizPurchaseRequest reference = OaRecordSupport.active(getById(id));
-        purchaseSource.lockForWrite(id, reference.getRfqId());
-        BizPurchaseRequest purchase = getRequestWithItems(id);
+        BizPurchaseRequest purchase = purchaseSource.lockForWrite(id, reference.getRfqId());
         if (purchase == null || !Integer.valueOf(0).equals(purchase.getDeleted())) {
             return false;
         }
         if (!STATUS_DRAFT.equals(purchase.getStatus())) {
             throw new IllegalArgumentException("只有草稿状态可以提交");
         }
+        List<BizPurchaseItem> items = purchaseItemMapper.selectByPurchaseId(id, purchase.getTenantId());
         purchaseSource.assertWritable(purchase);
-        normalizeAndValidatePurchase(purchase);
+        normalizeAndValidatePurchase(purchase, items);
         compensateUserSnapshot(purchase);
-        reserveBudget(purchase);
+        reserveBudget(purchase, items);
 
-        long quantity = purchase.getItems().stream()
+        long quantity = items.stream()
                 .mapToLong(item -> {
                     Integer itemQuantity = item.getQuantity();
                     if (itemQuantity == null || itemQuantity <= 0) {
@@ -203,7 +201,7 @@ public class PurchaseRequestServiceImpl extends ServiceImpl<BizPurchaseRequestMa
         if (quantity <= 0L) {
             throw new IllegalStateException("采购审批数量无效");
         }
-        String itemSummary = buildItemSummary(purchase.getItems());
+        String itemSummary = buildItemSummary(items);
         LocalDate expectedDate = purchase.getExpectedDate() == null ? null : purchase.getExpectedDate().toLocalDate();
 
         Map<String, Object> variables = new HashMap<>();
@@ -301,7 +299,7 @@ public class PurchaseRequestServiceImpl extends ServiceImpl<BizPurchaseRequestMa
     @Override
     @Audit(name = "补货建议生成采购草稿", spel = "#dto")
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
-    public BizPurchaseRequest createFromSuggestion(PurchaseFromSuggestionDTO dto) {
+    public PurchaseRequestVO createFromSuggestion(PurchaseFromSuggestionDTO dto) {
         if (dto == null || dto.getItems() == null || dto.getItems().isEmpty()) {
             throw new IllegalArgumentException("补货明细不能为空");
         }
@@ -323,8 +321,7 @@ public class PurchaseRequestServiceImpl extends ServiceImpl<BizPurchaseRequestMa
         if (items.isEmpty()) {
             throw new IllegalArgumentException("有效补货明细不能为空");
         }
-        purchase.setItems(items);
-        if (!createPurchase(purchase)) {
+        if (!createPurchase(purchase, items)) {
             throw new IllegalStateException("创建采购草稿失败");
         }
         return getRequestWithItems(purchase.getId());
@@ -345,7 +342,7 @@ public class PurchaseRequestServiceImpl extends ServiceImpl<BizPurchaseRequestMa
 
     @Override
     public void releaseBudgetOnRejected(Long purchaseId) {
-        BizPurchaseRequest purchase = getRequestWithItems(purchaseId);
+        PurchaseRequestVO purchase = getRequestWithItems(purchaseId);
         if (purchase == null) {
             return;
         }
@@ -367,7 +364,7 @@ public class PurchaseRequestServiceImpl extends ServiceImpl<BizPurchaseRequestMa
         OaRecordSupport.saved(baseMapper.updateById(purchase));
     }
 
-    private void normalizeAndValidatePurchase(BizPurchaseRequest purchase) {
+    private void normalizeAndValidatePurchase(BizPurchaseRequest purchase, List<BizPurchaseItem> items) {
         if (purchase != null && purchase.getSupplierId() != null) {
             supplierGovernance.assertSupplierAllowed(purchase.getSupplierId(), "PURCHASE");
         }
@@ -380,7 +377,7 @@ public class PurchaseRequestServiceImpl extends ServiceImpl<BizPurchaseRequestMa
         if (!StringUtils.hasText(purchase.getReason())) {
             throw new IllegalArgumentException("采购事由不能为空");
         }
-        if (purchase.getItems() == null || purchase.getItems().isEmpty()) {
+        if (items == null || items.isEmpty()) {
             throw new IllegalArgumentException("采购明细不能为空");
         }
         purchase.setAttachmentUrl(
@@ -388,12 +385,12 @@ public class PurchaseRequestServiceImpl extends ServiceImpl<BizPurchaseRequestMa
         );
 
         BigDecimal total = BigDecimal.ZERO;
-        for (BizPurchaseItem item : purchase.getItems()) {
+        for (BizPurchaseItem item : items) {
             validateAndFillItem(item);
             total = total.add(item.getAmount());
         }
         purchase.setTotalAmount(total);
-        purchaseSource.validateAndFill(purchase);
+        purchaseSource.validateAndFill(purchase, items);
     }
 
     private void validateAndFillItem(BizPurchaseItem item) {
@@ -458,8 +455,8 @@ public class PurchaseRequestServiceImpl extends ServiceImpl<BizPurchaseRequestMa
         }
     }
 
-    private void insertItems(BizPurchaseRequest purchase) {
-        for (BizPurchaseItem item : purchase.getItems()) {
+    private void insertItems(BizPurchaseRequest purchase, List<BizPurchaseItem> items) {
+        for (BizPurchaseItem item : items) {
             item.setTenantId(purchase.getTenantId());
             item.setPurchaseId(purchase.getId());
             item.setId(null);
@@ -506,8 +503,8 @@ public class PurchaseRequestServiceImpl extends ServiceImpl<BizPurchaseRequestMa
         return String.join("，", summaries);
     }
 
-    private void reserveBudget(BizPurchaseRequest purchase) {
-        if (purchase.getItems() == null || purchase.getItems().isEmpty()) {
+    private void reserveBudget(BizPurchaseRequest purchase, List<BizPurchaseItem> items) {
+        if (items == null || items.isEmpty()) {
             oaBudgetService.reserveBudget(
                     OaBusinessTypes.PURCHASE_REQUEST,
                     purchase.getId(),
@@ -523,7 +520,7 @@ public class PurchaseRequestServiceImpl extends ServiceImpl<BizPurchaseRequestMa
             );
             return;
         }
-        for (BizPurchaseItem item : purchase.getItems()) {
+        for (BizPurchaseItem item : items) {
             oaBudgetService.reserveBudget(
                     OaBusinessTypes.PURCHASE_REQUEST,
                     purchase.getId(),
@@ -540,7 +537,7 @@ public class PurchaseRequestServiceImpl extends ServiceImpl<BizPurchaseRequestMa
         }
     }
 
-    private void releaseBudget(BizPurchaseRequest purchase) {
+    private void releaseBudget(PurchaseRequestVO purchase) {
         if (purchase.getItems() == null || purchase.getItems().isEmpty()) {
             oaBudgetService.releaseBudget(
                     OaBusinessTypes.PURCHASE_REQUEST,
@@ -557,7 +554,7 @@ public class PurchaseRequestServiceImpl extends ServiceImpl<BizPurchaseRequestMa
             );
             return;
         }
-        for (BizPurchaseItem item : purchase.getItems()) {
+        for (PurchaseItemVO item : purchase.getItems()) {
             oaBudgetService.releaseBudget(
                     OaBusinessTypes.PURCHASE_REQUEST,
                     purchase.getId(),

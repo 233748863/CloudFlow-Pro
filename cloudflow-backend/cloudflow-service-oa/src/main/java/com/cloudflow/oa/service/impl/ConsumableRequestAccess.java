@@ -1,7 +1,6 @@
 package com.cloudflow.oa.service.impl;
 
 import cn.dev33.satoken.stp.StpUtil;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.datascope.DataScopeUtils;
 import com.cloudflow.oa.domain.OaConsumableRequest;
 import com.cloudflow.oa.domain.OaConsumableRequestItem;
@@ -21,9 +20,7 @@ public class ConsumableRequestAccess {
     private final OaConsumableRequestItemMapper items;
 
     public OaConsumableRequest get(Long id) {
-        return OaRecordSupport.active(requests.selectOne(new LambdaQueryWrapper<OaConsumableRequest>()
-                .eq(OaConsumableRequest::getTenantId, OaRecordSupport.tenantId()).eq(OaConsumableRequest::getRequestId, id)
-                .eq(OaConsumableRequest::getDeleted, 0)));
+        return OaRecordSupport.active(requests.selectActiveById(OaRecordSupport.tenantId(), id));
     }
 
     public OaConsumableRequest lock(Long id) { return OaRecordSupport.active(requests.lock(OaRecordSupport.tenantId(), id)); }

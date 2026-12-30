@@ -86,4 +86,36 @@
         ORDER BY detected_time DESC, id DESC
         LIMIT #{limit}
     </select>
+
+    <select id="countByRiskStatus" resultType="long">
+        SELECT COUNT(1)
+        FROM oa_risk_alert
+        WHERE risk_status = #{riskStatus}
+    </select>
+
+    <select id="countByRiskLevelAndStatuses" resultType="long">
+        SELECT COUNT(1)
+        FROM oa_risk_alert
+        WHERE risk_level = #{riskLevel}
+          AND risk_status IN
+          <foreach collection="statuses" item="status" open="(" separator="," close=")">
+              #{status}
+          </foreach>
+    </select>
+
+    <select id="countByRiskSource" resultType="long">
+        SELECT COUNT(1)
+        FROM oa_risk_alert
+        WHERE risk_source = #{riskSource}
+    </select>
+
+    <select id="countByRiskCodeAndStatuses" resultType="long">
+        SELECT COUNT(1)
+        FROM oa_risk_alert
+        WHERE risk_code = #{riskCode}
+          AND risk_status IN
+          <foreach collection="statuses" item="status" open="(" separator="," close=")">
+              #{status}
+          </foreach>
+    </select>
 </mapper>

@@ -1,6 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.common.workflow.callback.config.WorkflowCallbackConstants;
 import com.cloudflow.common.workflow.callback.domain.ApprovalResultDTO;
 import com.cloudflow.common.workflow.callback.util.WorkflowCallbackInstanceGuard;
@@ -41,12 +40,12 @@ public class KnowledgeApprovalHandler implements OaApprovalParticipant {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void bindInstance(OaApprovalRequest request, String instanceId) {
-        int updated = knowledgeDocumentMapper.update(null, new LambdaUpdateWrapper<KnowledgeDocument>()
-                .eq(KnowledgeDocument::getDocumentId, request.getBusinessId())
-                .eq(KnowledgeDocument::getInstanceId, request.getReservation())
-                .set(KnowledgeDocument::getInstanceId, instanceId)
-                .set(KnowledgeDocument::getUpdateBy, WorkflowCallbackConstants.WORKFLOW_UPDATE_BY)
-                .set(KnowledgeDocument::getUpdateTime, LocalDateTime.now()));
+        int updated = knowledgeDocumentMapper.bindInstance(
+                request.getBusinessId(),
+                request.getReservation(),
+                instanceId,
+                WorkflowCallbackConstants.WORKFLOW_UPDATE_BY,
+                LocalDateTime.now());
         if (updated > 0) {
             oaWorkflowBridgeService.recordBinding(request, instanceId);
         }
@@ -54,14 +53,15 @@ public class KnowledgeApprovalHandler implements OaApprovalParticipant {
 
     @Override
     public void handleApproved(ApprovalResultDTO dto) {
-        LambdaUpdateWrapper<KnowledgeDocument> wrapper = new LambdaUpdateWrapper<>();
-        wrapper.eq(KnowledgeDocument::getDocumentId, dto.getBusinessId())
-                .eq(KnowledgeDocument::getInstanceId, dto.getProcessInstanceId())
-                .set(KnowledgeDocument::getStatus, "PUBLISHED")
-                .set(KnowledgeDocument::getPublishTime, LocalDateTime.now())
-                .set(KnowledgeDocument::getUpdateBy, WorkflowCallbackConstants.WORKFLOW_UPDATE_BY)
-                .set(KnowledgeDocument::getUpdateTime, LocalDateTime.now());
-        if (!updateStatus(dto, wrapper, "PUBLISHED")) {
+        LocalDateTime now = LocalDateTime.now();
+        int updated = knowledgeDocumentMapper.updateStatusByInstance(
+                dto.getBusinessId(),
+                dto.getProcessInstanceId(),
+                "PUBLISHED",
+                now,
+                WorkflowCallbackConstants.WORKFLOW_UPDATE_BY,
+                now);
+        if (!checkUpdated(dto, updated, "PUBLISHED")) {
             return;
         }
 
@@ -79,19 +79,19 @@ public class KnowledgeApprovalHandler implements OaApprovalParticipant {
 
     @Override
     public void handleRejected(ApprovalResultDTO dto) {
-        LambdaUpdateWrapper<KnowledgeDocument> wrapper = new LambdaUpdateWrapper<>();
-        wrapper.eq(KnowledgeDocument::getDocumentId, dto.getBusinessId())
-                .eq(KnowledgeDocument::getInstanceId, dto.getProcessInstanceId())
-                .set(KnowledgeDocument::getStatus, "REJECTED")
-                .set(KnowledgeDocument::getUpdateBy, WorkflowCallbackConstants.WORKFLOW_UPDATE_BY)
-                .set(KnowledgeDocument::getUpdateTime, LocalDateTime.now());
-        updateStatus(dto, wrapper, "REJECTED");
+        int updated = knowledgeDocumentMapper.updateStatusByInstance(
+                dto.getBusinessId(),
+                dto.getProcessInstanceId(),
+                "REJECTED",
+                null,
+                WorkflowCallbackConstants.WORKFLOW_UPDATE_BY,
+                LocalDateTime.now());
+        checkUpdated(dto, updated, "REJECTED");
     }
 
-    private boolean updateStatus(ApprovalResultDTO dto,
-                                 LambdaUpdateWrapper<KnowledgeDocument> wrapper,
+    private boolean checkUpdated(ApprovalResultDTO dto,
+                                 int updated,
                                  String status) {
-        int updated = knowledgeDocumentMapper.update(null, wrapper);
         if (updated <= 0) {
             KnowledgeDocument document = knowledgeDocumentMapper.selectById(dto.getBusinessId());
             if (document == null) {

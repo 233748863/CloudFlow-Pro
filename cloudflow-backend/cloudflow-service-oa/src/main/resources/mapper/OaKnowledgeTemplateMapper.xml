@@ -6,4 +6,33 @@
         id, tenant_id, template_code, template_name, category, summary, content, cover_url, status, usage_count, deleted, version, create_by, create_time, update_by, update_time
     </sql>
 
+    <select id="selectTemplatePage" resultType="com.cloudflow.oa.domain.OaKnowledgeTemplate">
+        SELECT
+            <include refid="Base_Column_List"/>
+        FROM oa_knowledge_template
+        WHERE deleted = 0
+        <if test="keyword != null and keyword != ''">
+            AND (template_name LIKE CONCAT('%', #{keyword}, '%') OR template_code LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="category != null and category != ''">
+            AND category = #{category}
+        </if>
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+        ORDER BY update_time DESC
+    </select>
+
+    <select id="selectActiveList" resultType="com.cloudflow.oa.domain.OaKnowledgeTemplate">
+        SELECT
+            <include refid="Base_Column_List"/>
+        FROM oa_knowledge_template
+        WHERE deleted = 0
+          AND status = 'ACTIVE'
+          <if test="category != null and category != ''">
+              AND category = #{category}
+          </if>
+        ORDER BY usage_count DESC, template_name ASC
+    </select>
+
 </mapper>

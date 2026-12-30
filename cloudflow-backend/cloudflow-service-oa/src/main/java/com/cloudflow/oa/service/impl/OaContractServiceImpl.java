@@ -69,10 +69,11 @@ public class OaContractServiceImpl extends ServiceImpl<OaContractMapper, OaContr
     private final OaCrmSupportService crmSupportService;
 
     @Override
-    public PageResult<OaContract> queryPage(OaContract query, PageQuery pageQuery) {
+    public PageResult<com.cloudflow.oa.domain.vo.ContractVO> queryPage(OaContract query, PageQuery pageQuery) {
         Page<OaContract> page = baseMapper.selectPageByDataScope(
                 pageQuery.build(), query, DataScopeUtils.listScope("dept_id", "owner_id"));
         List<OaContract> records = page.getRecords();
+        List<com.cloudflow.oa.domain.vo.ContractVO> items = new java.util.ArrayList<>();
         if (records != null && !records.isEmpty()) {
             List<Long> contractIds = records.stream()
                     .map(OaContract::getContractId)
@@ -80,14 +81,16 @@ public class OaContractServiceImpl extends ServiceImpl<OaContractMapper, OaContr
                     .toList();
             java.util.Set<Long> lockedIds = crmSupportService.lockedCurrencyContractIds(resolveTenantId(), contractIds);
             for (OaContract record : records) {
-                record.setCurrencyLocked(record.getContractId() != null && lockedIds.contains(record.getContractId()));
+                com.cloudflow.oa.domain.vo.ContractVO vo = com.cloudflow.oa.domain.vo.ContractVO.from(record);
+                vo.setCurrencyLocked(record.getContractId() != null && lockedIds.contains(record.getContractId()));
+                items.add(vo);
             }
         }
-        return PageResult.build(page);
+        return PageResult.of(items, page.getTotal(), (int) page.getCurrent(), (int) page.getSize());
     }
 
     @Override
-    public OaContract getContractInfo(Long id) {
+    public com.cloudflow.oa.domain.vo.ContractVO getContractInfo(Long id) {
         if (id == null || id <= 0 || UserContext.getUserId() == null) {
             throw new IllegalArgumentException("读取合同需要有效合同及用户身份");
         }
@@ -95,7 +98,7 @@ public class OaContractServiceImpl extends ServiceImpl<OaContractMapper, OaContr
         query.setContractId(id);
         PageQuery page = new PageQuery();
         page.setPageSize(1);
-        List<OaContract> rows = queryPage(query, page).getItems();
+        List<com.cloudflow.oa.domain.vo.ContractVO> rows = queryPage(query, page).getItems();
         if (rows.isEmpty()) {
             throw new IllegalArgumentException("合同不存在或无权访问");
         }
@@ -105,13 +108,19 @@ public class OaContractServiceImpl extends ServiceImpl<OaContractMapper, OaContr
     @Override
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public Long createContract(OaContract contract) {
+        return createContract(contract, null, null);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
+    public Long createContract(OaContract contract, Integer sourceVersion, Integer opportunityVersion) {
         if (contract == null) {
             throw new IllegalArgumentException("合同不能为空");
         }
         if (contract.getContractId() != null) {
             throw new IllegalArgumentException("新增合同不能指定ID");
         }
-        OaContractTeamService.Initial initialTeam = contractTeams.prepareCreate(contract);
+        OaContractTeamService.Initial initialTeam = contractTeams.prepareCreate(contract, sourceVersion, opportunityVersion);
         if (initialTeam != null && initialTeam.existingContractId() != null) {
             return initialTeam.existingContractId();
         }

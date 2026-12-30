@@ -21,8 +21,6 @@ public class OaInvoiceWriteoff implements Serializable {
     private Long writeoffId;
     private Long tenantId;
     private Long invoiceId;
-    @TableField(exist = false)
-    private Integer invoiceVersion;
     private String businessType;
     private Long businessId;
     private String businessNo;

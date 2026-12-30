@@ -1,6 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.oa.domain.OaKnowledgeTemplate;
@@ -31,33 +30,16 @@ public class OaKnowledgeTemplateServiceImpl implements IOaKnowledgeTemplateServi
     @Override
     public Page<OaKnowledgeTemplate> page(String keyword, String category, String status,
                                           Integer pageNum, Integer pageSize) {
-        LambdaQueryWrapper<OaKnowledgeTemplate> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(OaKnowledgeTemplate::getDeleted, 0);
-        if (StringUtils.hasText(keyword)) {
-            wrapper.and(w -> w.like(OaKnowledgeTemplate::getTemplateName, keyword)
-                    .or().like(OaKnowledgeTemplate::getTemplateCode, keyword));
-        }
-        if (StringUtils.hasText(category)) {
-            wrapper.eq(OaKnowledgeTemplate::getCategory, category);
-        }
-        if (StringUtils.hasText(status)) {
-            wrapper.eq(OaKnowledgeTemplate::getStatus, status);
-        }
-        wrapper.orderByDesc(OaKnowledgeTemplate::getUpdateTime);
-        return templateMapper.selectPage(new Page<>(pageNum, pageSize), wrapper);
+        return templateMapper.selectTemplatePage(
+                new Page<>(pageNum, pageSize),
+                StringUtils.hasText(keyword) ? keyword : null,
+                StringUtils.hasText(category) ? category : null,
+                StringUtils.hasText(status) ? status : null);
     }
 
     @Override
     public List<OaKnowledgeTemplate> listActive(String category) {
-        LambdaQueryWrapper<OaKnowledgeTemplate> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(OaKnowledgeTemplate::getDeleted, 0)
-                .eq(OaKnowledgeTemplate::getStatus, "ACTIVE");
-        if (StringUtils.hasText(category)) {
-            wrapper.eq(OaKnowledgeTemplate::getCategory, category);
-        }
-        wrapper.orderByDesc(OaKnowledgeTemplate::getUsageCount)
-                .orderByAsc(OaKnowledgeTemplate::getTemplateName);
-        return templateMapper.selectList(wrapper);
+        return templateMapper.selectActiveList(StringUtils.hasText(category) ? category : null);
     }
 
     @Override

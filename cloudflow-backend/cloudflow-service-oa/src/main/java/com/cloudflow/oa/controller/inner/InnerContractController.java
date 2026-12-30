@@ -1,7 +1,6 @@
 package com.cloudflow.oa.controller.inner;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
@@ -12,6 +11,7 @@ import com.cloudflow.common.security.annotation.Inner;
 import com.cloudflow.common.tenant.TenantContext;
 import com.cloudflow.oa.domain.OaContract;
 import com.cloudflow.oa.domain.dto.OaContractTeamRequest;
+import com.cloudflow.oa.domain.vo.ContractVO;
 import com.cloudflow.oa.domain.vo.OaContractTeamView;
 import com.cloudflow.oa.mapper.OaContractMapper;
 import com.cloudflow.oa.service.IOaContractService;
@@ -88,7 +88,7 @@ public class InnerContractController {
         OaContract contract = new OaContract();
         BeanUtils.copyProperties(request, contract);
         try {
-            return R.ok(contracts.createContract(contract));
+            return R.ok(contracts.createContract(contract, request.getSourceVersion(), request.getOpportunityVersion()));
         } catch (IllegalArgumentException exception) {
             return R.fail(exception.getMessage());
         }
@@ -104,7 +104,7 @@ public class InnerContractController {
         query.setContractId(id);
         PageQuery page = new PageQuery();
         page.setPageSize(1);
-        List<OaContract> records = contracts.queryPage(query, page).getItems();
+        List<ContractVO> records = contracts.queryPage(query, page).getItems();
         return records.isEmpty() ? R.fail("合同不存在或无权访问") : R.ok(toSummary(records.get(0)));
     }
 
@@ -118,7 +118,7 @@ public class InnerContractController {
         OaContract query = new OaContract();
         query.setCustomerId(customerId);
         query.setStatus(status);
-        PageResult<OaContract> records = contracts.queryPage(query, page);
+        PageResult<ContractVO> records = contracts.queryPage(query, page);
         return R.ok(new PageResult<>(records.getItems().stream().map(this::toSummary).toList(),
                 records.getTotal(), records.getPageNum(), records.getPageSize()));
     }
@@ -131,10 +131,7 @@ public class InnerContractController {
         if (tenantId == null || contractIds == null || contractIds.isEmpty() || contractIds.size() > 500) {
             throw new IllegalArgumentException("租户不能为空且每次查询1至500份合同");
         }
-        List<OaContract> rows = mapper.selectList(new LambdaQueryWrapper<OaContract>()
-                .eq(OaContract::getTenantId, tenantId)
-                .eq(OaContract::getDeleted, 0)
-                .in(OaContract::getContractId, contractIds));
+        List<OaContract> rows = mapper.selectOriginsByIds(tenantId, contractIds);
         return R.ok(rows.stream()
                 .map(contract -> new Origin(contract.getContractId(), contract.getCustomerId(),
                         contract.getSourceType(), contract.getSourceId(), contract.getCurrency(), contract.getStatus()))
@@ -165,7 +162,7 @@ public class InnerContractController {
         }
     }
 
-    private Summary toSummary(OaContract contract) {
+    private Summary toSummary(ContractVO contract) {
         return new Summary(contract.getContractId(), contract.getContractNo(), contract.getContractName(),
                 contract.getCustomerId(), contract.getCustomerName(), contract.getCounterpartyName(),
                 contract.getStatus(), contract.getRiskLevel(), contract.getAmount(), contract.getInvoiceStatus(),

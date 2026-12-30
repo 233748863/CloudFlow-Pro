@@ -1,8 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.oa.mapper.OaProjectDependencyMapper">
+    <sql id="Base_Column_List">
+        dependency_id, tenant_id, project_id, predecessor_task_id, successor_task_id, dependency_type,
+        lag_days, remark, deleted, version, create_by, create_time, update_by, update_time
+    </sql>
+
     <select id="selectForUpdate" resultType="com.cloudflow.oa.domain.OaProjectDependency">
-        SELECT * FROM oa_project_dependency WHERE dependency_id = #{id} AND tenant_id = #{tenantId} AND deleted = 0 FOR UPDATE
+        SELECT <include refid="Base_Column_List"/> FROM oa_project_dependency WHERE dependency_id = #{id} AND tenant_id = #{tenantId} AND deleted = 0 FOR UPDATE
     </select>
 
     <select id="countActiveByTaskId" resultType="long">
@@ -10,4 +15,24 @@
         WHERE deleted = 0
           AND (predecessor_task_id = #{taskId} OR successor_task_id = #{taskId})
     </select>
+
+    <select id="selectActiveByProjectId" resultType="com.cloudflow.oa.domain.OaProjectDependency">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_project_dependency
+        WHERE tenant_id = #{tenantId}
+          AND project_id = #{projectId}
+          AND deleted = 0
+    </select>
+
+    <update id="softDeleteByVersion">
+        UPDATE oa_project_dependency
+        SET deleted = 1,
+            version = #{nextVersion},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE dependency_id = #{dependencyId}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+          AND version = #{version}
+    </update>
 </mapper>

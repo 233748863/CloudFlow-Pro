@@ -1,5 +1,6 @@
 package com.cloudflow.oa.domain.dto;
 
+import com.cloudflow.oa.domain.BizPurchaseItem;
 import com.cloudflow.oa.domain.BizPurchaseRequest;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.Data;
@@ -46,9 +47,10 @@ public class PurchaseRequestInput {
     public BizPurchaseRequest toEntity() {
         BizPurchaseRequest entity = new BizPurchaseRequest();
         BeanUtils.copyProperties(this, entity, "items");
-        if (items != null) {
-            entity.setItems(items.stream().map(PurchaseItemInput::toEntity).toList());
-        }
         return entity;
+    }
+
+    public List<BizPurchaseItem> toItemEntities() {
+        return items == null ? List.of() : items.stream().map(PurchaseItemInput::toEntity).toList();
     }
 }

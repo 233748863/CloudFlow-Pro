@@ -1,6 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.oa.domain.OaActivityType;
 import com.cloudflow.oa.domain.OaActivityCost;
@@ -26,8 +25,7 @@ public class OaActivityCatalogService {
     private final OaProjectAuditService audit;
 
     public List<OaActivityType> types() {
-        return types.selectList(new LambdaQueryWrapper<OaActivityType>().eq(OaActivityType::getTenantId, OaRecordSupport.tenantId())
-                .eq(OaActivityType::getDeleted, 0).orderByAsc(OaActivityType::getSortNo, OaActivityType::getTypeId));
+        return types.selectActiveByTenant(OaRecordSupport.tenantId());
     }
 
     public OaActivityType requireType(Long id) {

@@ -1,6 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.oa.domain.OaContractAmountThreshold;
@@ -15,7 +14,6 @@ import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.Collections;
 import java.util.List;
 
 /**
@@ -33,31 +31,17 @@ public class OaContractAmountThresholdServiceImpl implements IOaContractAmountTh
     @Override
     public Page<OaContractAmountThreshold> page(String keyword, String businessUnit, String amountTier,
                                                 String status, Integer pageNum, Integer pageSize) {
-        LambdaQueryWrapper<OaContractAmountThreshold> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(OaContractAmountThreshold::getDeleted, 0);
-        if (StringUtils.hasText(keyword)) {
-            wrapper.like(OaContractAmountThreshold::getRemark, keyword);
-        }
-        if (StringUtils.hasText(businessUnit)) {
-            wrapper.eq(OaContractAmountThreshold::getBusinessUnit, businessUnit);
-        }
-        if (StringUtils.hasText(amountTier)) {
-            wrapper.eq(OaContractAmountThreshold::getAmountTier, amountTier);
-        }
-        if (StringUtils.hasText(status)) {
-            wrapper.eq(OaContractAmountThreshold::getStatus, status);
-        }
-        wrapper.orderByAsc(OaContractAmountThreshold::getThresholdMin);
-        return thresholdMapper.selectPage(new Page<>(pageNum, pageSize), wrapper);
+        return thresholdMapper.selectThresholdPage(
+                new Page<>(pageNum, pageSize),
+                StringUtils.hasText(keyword) ? keyword : null,
+                StringUtils.hasText(businessUnit) ? businessUnit : null,
+                StringUtils.hasText(amountTier) ? amountTier : null,
+                StringUtils.hasText(status) ? status : null);
     }
 
     @Override
     public List<OaContractAmountThreshold> listActive() {
-        LambdaQueryWrapper<OaContractAmountThreshold> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(OaContractAmountThreshold::getDeleted, 0)
-                .eq(OaContractAmountThreshold::getStatus, "ACTIVE")
-                .orderByAsc(OaContractAmountThreshold::getThresholdMin);
-        return thresholdMapper.selectList(wrapper);
+        return thresholdMapper.selectActiveList();
     }
 
     @Override
@@ -126,18 +110,7 @@ public class OaContractAmountThresholdServiceImpl implements IOaContractAmountTh
     }
 
     private OaContractAmountThreshold matchInternal(Long tenantId, String businessUnit, BigDecimal amount) {
-        LambdaQueryWrapper<OaContractAmountThreshold> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(OaContractAmountThreshold::getDeleted, 0)
-                .eq(OaContractAmountThreshold::getStatus, "ACTIVE")
-                .eq(OaContractAmountThreshold::getTenantId, tenantId);
-        if (businessUnit == null) {
-            wrapper.isNull(OaContractAmountThreshold::getBusinessUnit);
-        } else {
-            wrapper.eq(OaContractAmountThreshold::getBusinessUnit, businessUnit);
-        }
-        wrapper.le(OaContractAmountThreshold::getThresholdMin, amount);
-        wrapper.orderByDesc(OaContractAmountThreshold::getThresholdMin);
-        List<OaContractAmountThreshold> list = thresholdMapper.selectList(wrapper);
+        List<OaContractAmountThreshold> list = thresholdMapper.selectMatchCandidates(tenantId, businessUnit, amount);
         if (list == null || list.isEmpty()) {
             return null;
         }

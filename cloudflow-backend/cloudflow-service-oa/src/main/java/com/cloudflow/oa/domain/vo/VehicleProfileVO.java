@@ -1,10 +1,7 @@
 package com.cloudflow.oa.domain.vo;
 
 import com.cloudflow.oa.domain.OaRiskAlert;
-import com.cloudflow.oa.domain.SysVehicle;
-import com.cloudflow.oa.domain.VehicleExpense;
 import com.cloudflow.oa.domain.VehicleMaintenance;
-import com.cloudflow.oa.domain.VehicleUsage;
 import com.cloudflow.oa.domain.VehicleViolation;
 import lombok.Data;
 
@@ -14,15 +11,15 @@ import java.util.List;
 @Data
 public class VehicleProfileVO {
 
-    private SysVehicle vehicle;
+    private VehicleVO vehicle;
 
-    private VehicleUsage currentUsage;
+    private VehicleUsageVO currentUsage;
 
-    private VehicleUsage nextUsage;
+    private VehicleUsageVO nextUsage;
 
-    private List<VehicleUsage> recentUsages;
+    private List<VehicleUsageVO> recentUsages;
 
-    private List<VehicleExpense> recentExpenses;
+    private List<VehicleExpenseVO> recentExpenses;
 
     private List<VehicleMaintenance> maintenances;
 

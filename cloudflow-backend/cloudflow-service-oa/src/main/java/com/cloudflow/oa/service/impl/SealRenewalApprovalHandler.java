@@ -1,6 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.common.workflow.callback.config.WorkflowCallbackConstants;
 import com.cloudflow.common.workflow.callback.domain.ApprovalResultDTO;
 import com.cloudflow.oa.constant.OaBusinessTypes;
@@ -41,12 +40,12 @@ public class SealRenewalApprovalHandler implements OaApprovalParticipant {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void bindInstance(OaApprovalRequest request, String instanceId) {
-        int updated = sealRenewalMapper.update(null, new LambdaUpdateWrapper<OaSealRenewal>()
-                .eq(OaSealRenewal::getId, request.getBusinessId())
-                .eq(OaSealRenewal::getInstanceId, request.getReservation())
-                .set(OaSealRenewal::getInstanceId, instanceId)
-                .set(OaSealRenewal::getUpdateBy, WorkflowCallbackConstants.WORKFLOW_UPDATE_BY)
-                .set(OaSealRenewal::getUpdateTime, LocalDateTime.now()));
+        int updated = sealRenewalMapper.bindInstance(
+                request.getBusinessId(),
+                request.getReservation(),
+                instanceId,
+                WorkflowCallbackConstants.WORKFLOW_UPDATE_BY,
+                LocalDateTime.now());
         if (updated > 0) {
             oaWorkflowBridgeService.recordBinding(request, instanceId);
         }

@@ -1,6 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudflow.common.audit.annotation.Audit;
@@ -188,27 +187,23 @@ public class OaRiskAlertServiceImpl extends ServiceImpl<OaRiskAlertMapper, OaRis
     }
 
     private long countByStatus(String status) {
-        Long count = count(new LambdaQueryWrapper<OaRiskAlert>().eq(OaRiskAlert::getRiskStatus, status));
-        return count == null ? 0 : count;
+        return baseMapper.countByRiskStatus(status);
     }
 
     private long countByLevel(String level) {
-        Long count = count(new LambdaQueryWrapper<OaRiskAlert>()
-                .eq(OaRiskAlert::getRiskLevel, level)
-                .in(OaRiskAlert::getRiskStatus, OaContractConstants.RISK_STATUS_OPEN, OaContractConstants.RISK_STATUS_HANDLING));
-        return count == null ? 0 : count;
+        return baseMapper.countByRiskLevelAndStatuses(
+                level,
+                List.of(OaContractConstants.RISK_STATUS_OPEN, OaContractConstants.RISK_STATUS_HANDLING));
     }
 
     private long countBySource(String source) {
-        Long count = count(new LambdaQueryWrapper<OaRiskAlert>().eq(OaRiskAlert::getRiskSource, source));
-        return count == null ? 0 : count;
+        return baseMapper.countByRiskSource(source);
     }
 
     private long countOpenByCode(String code) {
-        Long count = count(new LambdaQueryWrapper<OaRiskAlert>()
-                .eq(OaRiskAlert::getRiskCode, code)
-                .in(OaRiskAlert::getRiskStatus, OaContractConstants.RISK_STATUS_OPEN, OaContractConstants.RISK_STATUS_HANDLING));
-        return count == null ? 0 : count;
+        return baseMapper.countByRiskCodeAndStatuses(
+                code,
+                List.of(OaContractConstants.RISK_STATUS_OPEN, OaContractConstants.RISK_STATUS_HANDLING));
     }
 
     private String resolveUserName() {

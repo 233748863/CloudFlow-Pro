@@ -1,10 +1,9 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.oa.domain.OaContractTemplate;
+import com.cloudflow.oa.domain.vo.ContractTemplateVO;
 import com.cloudflow.oa.mapper.OaContractTemplateMapper;
 import com.cloudflow.oa.service.IOaContractTemplateService;
 import com.cloudflow.common.audit.annotation.Audit;
@@ -35,48 +34,41 @@ public class OaContractTemplateServiceImpl implements IOaContractTemplateService
     private final OaContractTemplateMapper templateMapper;
 
     @Override
-    public Page<OaContractTemplate> page(String keyword, String category, String status,
+    public Page<ContractTemplateVO> page(String keyword, String category, String status,
                                          Integer pageNum, Integer pageSize) {
-        LambdaQueryWrapper<OaContractTemplate> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(OaContractTemplate::getDeleted, 0);
-        if (StringUtils.hasText(keyword)) {
-            wrapper.and(w -> w.like(OaContractTemplate::getTemplateName, keyword)
-                    .or().like(OaContractTemplate::getTemplateCode, keyword));
-        }
-        if (StringUtils.hasText(category)) {
-            wrapper.eq(OaContractTemplate::getCategory, category);
-        }
-        if (StringUtils.hasText(status)) {
-            wrapper.eq(OaContractTemplate::getStatus, status);
-        }
-        wrapper.orderByDesc(OaContractTemplate::getUpdateTime);
-        Page<OaContractTemplate> page = templateMapper.selectPage(new Page<>(pageNum, pageSize), wrapper);
-        populateUsage(page.getRecords());
-        return page;
+        Page<OaContractTemplate> raw = templateMapper.selectTemplatePage(
+                new Page<>(pageNum, pageSize),
+                StringUtils.hasText(keyword) ? keyword : null,
+                StringUtils.hasText(category) ? category : null,
+                StringUtils.hasText(status) ? status : null);
+        List<ContractTemplateVO> items = raw.getRecords().stream().map(ContractTemplateVO::from).toList();
+        populateUsage(items);
+        Page<ContractTemplateVO> result = new Page<>(raw.getCurrent(), raw.getSize(), raw.getTotal());
+        result.setRecords(items);
+        return result;
     }
 
     @Override
-    public List<OaContractTemplate> listActive(String category) {
-        LambdaQueryWrapper<OaContractTemplate> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(OaContractTemplate::getDeleted, 0)
-                .eq(OaContractTemplate::getStatus, "ACTIVE");
-        if (StringUtils.hasText(category)) {
-            wrapper.eq(OaContractTemplate::getCategory, category);
-        }
-        wrapper.orderByAsc(OaContractTemplate::getTemplateName);
-        List<OaContractTemplate> templates = templateMapper.selectList(wrapper);
+    public List<ContractTemplateVO> listActive(String category) {
+        List<ContractTemplateVO> templates = templateMapper.selectActiveList(
+                StringUtils.hasText(category) ? category : null).stream()
+                .map(ContractTemplateVO::from).toList();
         populateUsage(templates);
         return templates;
     }
 
     @Override
-    public OaContractTemplate getById(Long id) {
+    public ContractTemplateVO getById(Long id) {
         if (id == null) {
             return null;
         }
         OaContractTemplate template = templateMapper.selectById(id);
-        if (template != null) populateUsage(List.of(template));
-        return template;
+        if (template == null) {
+            return null;
+        }
+        ContractTemplateVO vo = ContractTemplateVO.from(template);
+        populateUsage(List.of(vo));
+        return vo;
     }
 
     @Override
@@ -118,14 +110,13 @@ public class OaContractTemplateServiceImpl implements IOaContractTemplateService
         if (template == null) {
             return false;
         }
-        return templateMapper.update(null, new LambdaUpdateWrapper<OaContractTemplate>()
-                .eq(OaContractTemplate::getId, id)
-                .eq(OaContractTemplate::getTenantId, OaRecordSupport.tenantId())
-                .eq(OaContractTemplate::getVersion, template.getVersion())
-                .set(OaContractTemplate::getDeleted, 1)
-                .set(OaContractTemplate::getVersion, template.getVersion() + 1)
-                .set(OaContractTemplate::getUpdateBy, UserContext.getUserName())
-                .set(OaContractTemplate::getUpdateTime, LocalDateTime.now())) > 0;
+        return templateMapper.softDeleteByVersion(
+                id,
+                OaRecordSupport.tenantId(),
+                template.getVersion(),
+                template.getVersion() + 1,
+                UserContext.getUserName(),
+                LocalDateTime.now()) > 0;
     }
 
     @Override
@@ -150,13 +141,13 @@ public class OaContractTemplateServiceImpl implements IOaContractTemplateService
         return buffer.toString();
     }
 
-    private void populateUsage(List<OaContractTemplate> templates) {
+    private void populateUsage(List<ContractTemplateVO> templates) {
         if (templates.isEmpty()) return;
         Map<Long, Long> counts = new HashMap<>();
         for (OaContractTemplateMapper.Usage usage : templateMapper.usageCounts(OaRecordSupport.tenantId(),
-                templates.stream().map(OaContractTemplate::getId).toList())) {
+                templates.stream().map(ContractTemplateVO::getId).toList())) {
             counts.put(usage.templateId(), usage.usageCount());
         }
-        for (OaContractTemplate template : templates) template.setUsageCount(counts.getOrDefault(template.getId(), 0L));
+        for (ContractTemplateVO template : templates) template.setUsageCount(counts.getOrDefault(template.getId(), 0L));
     }
 }

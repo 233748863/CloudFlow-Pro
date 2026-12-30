@@ -72,42 +72,4 @@ public class SysVehicle {
     
     /** 租户ID */
     private Long tenantId;
-
-    @TableField(exist = false)
-    private String runtimeStatus;
-
-    @TableField(exist = false)
-    private Long currentUsageId;
-
-    @TableField(exist = false)
-    private String currentUsageStatus;
-
-    @TableField(exist = false)
-    private Long currentApplicantId;
-
-    @TableField(exist = false)
-    private Long currentDriverId;
-
-    @TableField(exist = false)
-    private String currentUserName;
-
-    @TableField(exist = false)
-    private String currentDriverName;
-
-    @TableField(exist = false)
-    private String currentDestination;
-
-    @TableField(exist = false)
-    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
-    private LocalDateTime plannedReturnTime;
-
-    @TableField(exist = false)
-    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
-    private LocalDateTime nextBookingStartTime;
-
-    @TableField(exist = false)
-    private String warningTags;
-
-    @TableField(exist = false)
-    private BigDecimal expenseAmount30d;
 }

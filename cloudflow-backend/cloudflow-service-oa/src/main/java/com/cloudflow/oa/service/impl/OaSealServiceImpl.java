@@ -1,7 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudflow.common.core.context.UserContext;
@@ -9,7 +7,6 @@ import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.common.redis.core.SysConfigHelper;
 import com.cloudflow.oa.domain.OaSeal;
-import com.cloudflow.oa.domain.OaSealApplication;
 import com.cloudflow.oa.domain.OaSealExpiryReminderLog;
 import com.cloudflow.oa.mapper.OaSealApplicationMapper;
 import com.cloudflow.oa.mapper.OaSealExpiryReminderLogMapper;
@@ -48,24 +45,19 @@ public class OaSealServiceImpl extends ServiceImpl<OaSealMapper, OaSeal> impleme
 
     @Override
     public PageResult<OaSeal> queryPage(OaSeal query, PageQuery pageQuery) {
-        LambdaQueryWrapper<OaSeal> wrapper = new LambdaQueryWrapper<>();
-        wrapper.like(StringUtils.hasText(query.getSealName()), OaSeal::getSealName, query.getSealName())
-                .like(StringUtils.hasText(query.getSealCode()), OaSeal::getSealCode, query.getSealCode())
-                .like(StringUtils.hasText(query.getSealNo()), OaSeal::getSealNo, query.getSealNo())
-                .eq(StringUtils.hasText(query.getSealType()), OaSeal::getSealType, query.getSealType())
-                .eq(StringUtils.hasText(query.getStatus()), OaSeal::getStatus, query.getStatus())
-                .eq(OaSeal::getDeleted, "0")
-                .orderByDesc(OaSeal::getCreateTime);
-        Page<OaSeal> page = page(pageQuery.build(), wrapper);
+        Page<OaSeal> page = baseMapper.selectSealPage(
+                pageQuery.build(),
+                StringUtils.hasText(query.getSealName()) ? query.getSealName() : null,
+                StringUtils.hasText(query.getSealCode()) ? query.getSealCode() : null,
+                StringUtils.hasText(query.getSealNo()) ? query.getSealNo() : null,
+                StringUtils.hasText(query.getSealType()) ? query.getSealType() : null,
+                StringUtils.hasText(query.getStatus()) ? query.getStatus() : null);
         return PageResult.build(page);
     }
 
     @Override
     public List<OaSeal> listAvailable() {
-        return list(new LambdaQueryWrapper<OaSeal>()
-                .eq(OaSeal::getStatus, OaBorrowConstants.RESOURCE_AVAILABLE)
-                .eq(OaSeal::getDeleted, "0")
-                .orderByAsc(OaSeal::getSealName));
+        return baseMapper.selectAvailableList(OaBorrowConstants.RESOURCE_AVAILABLE);
     }
 
     @Override
@@ -81,21 +73,17 @@ public class OaSealServiceImpl extends ServiceImpl<OaSealMapper, OaSeal> impleme
     public PageResult<OaSeal> queryExpiringPage(Integer days, PageQuery pageQuery) {
         int window = days == null || days < 0 ? 30 : days;
         LocalDate today = LocalDate.now();
-        LambdaQueryWrapper<OaSeal> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(OaSeal::getDeleted, "0")
-                .ne(OaSeal::getStatus, OaBorrowConstants.RESOURCE_DISABLED)
-                .isNotNull(OaSeal::getExpireDate)
-                .between(OaSeal::getExpireDate, today, today.plusDays(window))
-                .orderByAsc(OaSeal::getExpireDate);
-        Page<OaSeal> page = page(pageQuery.build(), wrapper);
+        Page<OaSeal> page = baseMapper.selectExpiringPage(
+                pageQuery.build(),
+                OaBorrowConstants.RESOURCE_DISABLED,
+                today,
+                today.plusDays(window));
         return PageResult.build(page);
     }
 
     @Override
     public List<OaSealExpiryReminderLog> listExpiryReminderLogs(Long sealId) {
-        return expiryReminderLogMapper.selectList(new LambdaQueryWrapper<OaSealExpiryReminderLog>()
-                .eq(OaSealExpiryReminderLog::getSealId, sealId)
-                .orderByDesc(OaSealExpiryReminderLog::getReminderTime));
+        return expiryReminderLogMapper.selectBySealId(sealId);
     }
 
     @Override
@@ -124,10 +112,8 @@ public class OaSealServiceImpl extends ServiceImpl<OaSealMapper, OaSeal> impleme
         int handled = 0;
         for (Integer daysBefore : parseReminderDays()) {
             LocalDate targetDate = today.plusDays(daysBefore);
-            List<OaSeal> seals = list(new LambdaQueryWrapper<OaSeal>()
-                    .eq(OaSeal::getDeleted, "0")
-                    .ne(OaSeal::getStatus, OaBorrowConstants.RESOURCE_DISABLED)
-                    .eq(OaSeal::getExpireDate, targetDate));
+            List<OaSeal> seals = baseMapper.selectByExpireDateExcludingStatus(
+                    OaBorrowConstants.RESOURCE_DISABLED, targetDate);
             for (OaSeal seal : seals) {
                 if (sendExpiryReminder(seal, OaBorrowConstants.REMINDER_AUTO,
                         buildExpiryReminderContent(seal), daysBefore, true)) {
@@ -185,9 +171,7 @@ public class OaSealServiceImpl extends ServiceImpl<OaSealMapper, OaSeal> impleme
         seal.setUpdateTime(LocalDateTime.now());
         boolean updated = updateById(seal);
         if (updated) {
-            update(new LambdaUpdateWrapper<OaSeal>()
-                    .eq(OaSeal::getSealId, seal.getSealId())
-                    .set(OaSeal::getBorrowDueTime, null));
+            baseMapper.clearBorrowDueTime(seal.getSealId());
         }
         return updated;
     }
@@ -208,11 +192,13 @@ public class OaSealServiceImpl extends ServiceImpl<OaSealMapper, OaSeal> impleme
             if (isSealBorrowLocked(id, seal)) {
                 throw new IllegalArgumentException("借出中的印章不能删除");
             }
-            OaRecordSupport.saved(baseMapper.update(null, new LambdaUpdateWrapper<OaSeal>()
-                    .eq(OaSeal::getSealId, id).eq(OaSeal::getTenantId, OaRecordSupport.tenantId())
-                    .eq(OaSeal::getVersion, seal.getVersion())
-                    .set(OaSeal::getDeleted, 1).set(OaSeal::getVersion, seal.getVersion() + 1)
-                    .set(OaSeal::getUpdateBy, UserContext.getUserName()).set(OaSeal::getUpdateTime, now)));
+            OaRecordSupport.saved(baseMapper.softDeleteByVersion(
+                    id,
+                    OaRecordSupport.tenantId(),
+                    seal.getVersion(),
+                    seal.getVersion() + 1,
+                    UserContext.getUserName(),
+                    now));
         }
         return true;
     }
@@ -221,13 +207,10 @@ public class OaSealServiceImpl extends ServiceImpl<OaSealMapper, OaSeal> impleme
         if (seal != null && OaBorrowConstants.RESOURCE_BORROWED.equals(seal.getStatus())) {
             return true;
         }
-        Long activeCount = sealApplicationMapper.selectCount(new LambdaQueryWrapper<OaSealApplication>()
-                .eq(OaSealApplication::getSealId, sealId)
-                .eq(OaSealApplication::getDeleted, "0")
-                .in(OaSealApplication::getStatus,
-                        OaBorrowConstants.STATUS_BORROWED,
-                        OaBorrowConstants.STATUS_OVERDUE));
-        return activeCount != null && activeCount > 0;
+        long activeCount = sealApplicationMapper.countActiveBySealId(
+                sealId,
+                List.of(OaBorrowConstants.STATUS_BORROWED, OaBorrowConstants.STATUS_OVERDUE));
+        return activeCount > 0L;
     }
 
     private void validateLedgerStatus(String status) {

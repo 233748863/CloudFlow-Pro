@@ -1,7 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.oa.domain.*;
@@ -80,7 +78,7 @@ public class OaProjectTaskService {
             task.setOpeningActualHours(OaRecordSupport.zero(previous.getOpeningActualHours()));
             task.setActualHours(previous.getActualHours()); task.setBaselineStart(previous.getBaselineStart()); task.setBaselineEnd(previous.getBaselineEnd());
             task.setActualStart(previous.getActualStart()); task.setActualEnd(previous.getActualEnd());
-            if (task.getIsGroupFlag() == 1 && timesheetDetailMapper.selectCount(new LambdaQueryWrapper<OaTimesheetDetail>().eq(OaTimesheetDetail::getTaskId, task.getTaskId()).eq(OaTimesheetDetail::getDeleted, 0)) > 0) throw new IllegalArgumentException("已有工时的任务不能变成分组");
+            if (task.getIsGroupFlag() == 1 && timesheetDetailMapper.countActiveByTaskId(task.getTaskId()) > 0) throw new IllegalArgumentException("已有工时的任务不能变成分组");
         }
         task.setStatus(OaRecordSupport.code(task.getStatus(), "NOT_STARTED", Set.of("NOT_STARTED", "IN_PROGRESS", "COMPLETED", "CANCELLED", "BLOCKED")));
         if (task.getIsGroupFlag() == 1) { task.setProgress(previous == null ? BigDecimal.ZERO : previous.getProgress()); task.setStatus(previous == null ? "NOT_STARTED" : previous.getStatus()); }
@@ -92,7 +90,7 @@ public class OaProjectTaskService {
         }
         task.setLevelPath(previous == null ? "/" : previous.getLevelPath());
         if (previous == null) OaRecordSupport.saved(taskMapper.insert(task)); else OaRecordSupport.saved(taskMapper.updateById(task));
-        taskMapper.update(null, new LambdaUpdateWrapper<OaProjectTask>().eq(OaProjectTask::getTaskId, task.getTaskId()).set(OaProjectTask::getParentTaskId, task.getParentTaskId()).set(OaProjectTask::getActualEnd, task.getActualEnd()));
+        taskMapper.updateParentAndActualEnd(task.getTaskId(), task.getParentTaskId(), task.getActualEnd());
         refreshTree(project.getProjectId()); execution.syncProjectStatus(project.getProjectId(), OaRecordSupport.userName()); return task.getTaskId();
     }
 
@@ -125,17 +123,11 @@ public class OaProjectTaskService {
                 task.setActualEnd("COMPLETED".equals(task.getStatus()) ? children.stream().map(OaProjectTask::getActualEnd).filter(Objects::nonNull).max(LocalDateTime::compareTo).orElse(task.getActualEnd()) : null);
             }
             OaRecordSupport.touch(task);
-            LambdaUpdateWrapper<OaProjectTask> update = new LambdaUpdateWrapper<OaProjectTask>()
-                    .eq(OaProjectTask::getTaskId, task.getTaskId()).eq(OaProjectTask::getTenantId, OaRecordSupport.tenantId())
-                    .eq(OaProjectTask::getDeleted, 0).eq(OaProjectTask::getVersion, task.getVersion())
-                    .set(OaProjectTask::getLevelPath, task.getLevelPath()).set(OaProjectTask::getVersion, task.getVersion() + 1)
-                    .set(OaProjectTask::getUpdateBy, task.getUpdateBy()).set(OaProjectTask::getUpdateTime, task.getUpdateTime());
-            if (Integer.valueOf(1).equals(task.getIsGroupFlag())) {
-                update.set(OaProjectTask::getActualHours, task.getActualHours()).set(OaProjectTask::getProgress, task.getProgress())
-                        .set(OaProjectTask::getStatus, task.getStatus()).set(OaProjectTask::getActualStart, task.getActualStart())
-                        .set(OaProjectTask::getActualEnd, task.getActualEnd());
-            }
-            OaRecordSupport.saved(taskMapper.update(null, update));
+            OaRecordSupport.saved(taskMapper.updateRefreshedNode(
+                    task,
+                    OaRecordSupport.tenantId(),
+                    task.getVersion() + 1,
+                    Integer.valueOf(1).equals(task.getIsGroupFlag())));
         }
     }
 
@@ -162,12 +154,8 @@ public class OaProjectTaskService {
         if (!changed) return;
         for (OaProjectTask task : tasks) {
             OaRecordSupport.touch(task);
-            OaRecordSupport.saved(taskMapper.update(null, new LambdaUpdateWrapper<OaProjectTask>()
-                    .eq(OaProjectTask::getTaskId, task.getTaskId()).eq(OaProjectTask::getTenantId, OaRecordSupport.tenantId())
-                    .eq(OaProjectTask::getDeleted, 0).eq(OaProjectTask::getVersion, task.getVersion())
-                    .set(OaProjectTask::getParentTaskId, task.getParentTaskId()).set(OaProjectTask::getSortNo, task.getSortNo())
-                    .set(OaProjectTask::getLevelPath, task.getLevelPath()).set(OaProjectTask::getVersion, task.getVersion() + 1)
-                    .set(OaProjectTask::getUpdateBy, task.getUpdateBy()).set(OaProjectTask::getUpdateTime, task.getUpdateTime())));
+            OaRecordSupport.saved(taskMapper.updateTreeNodePosition(
+                    task, OaRecordSupport.tenantId(), task.getVersion() + 1));
         }
         refreshTree(projectId); execution.syncProjectStatus(projectId, OaRecordSupport.userName());
     }
@@ -183,13 +171,11 @@ public class OaProjectTaskService {
             if (taskMapper.countActiveChildren(id) > 0
                     || timesheetDetailMapper.countActiveByTaskId(id) > 0
                     || dependencyMapper.countActiveByTaskId(id) > 0
-                    || workTaskMapper.selectCount(new LambdaQueryWrapper<WorkTask>().eq(WorkTask::getMilestoneId, id).eq(WorkTask::getDeleted, 0)) > 0) throw new IllegalArgumentException("任务仍被子任务、工时或依赖引用");
+                    || workTaskMapper.countActiveByMilestoneId(id) > 0) throw new IllegalArgumentException("任务仍被子任务、工时或依赖引用");
             OaRecordSupport.touch(task);
-            OaRecordSupport.saved(taskMapper.update(null, new LambdaUpdateWrapper<OaProjectTask>()
-                    .eq(OaProjectTask::getTaskId, id).eq(OaProjectTask::getTenantId, OaRecordSupport.tenantId())
-                    .eq(OaProjectTask::getDeleted, 0).eq(OaProjectTask::getVersion, task.getVersion())
-                    .set(OaProjectTask::getDeleted, 1).set(OaProjectTask::getVersion, task.getVersion() + 1)
-                    .set(OaProjectTask::getUpdateBy, task.getUpdateBy()).set(OaProjectTask::getUpdateTime, task.getUpdateTime())));
+            OaRecordSupport.saved(taskMapper.softDeleteByVersion(
+                    id, OaRecordSupport.tenantId(), task.getVersion(), task.getVersion() + 1,
+                    task.getUpdateBy(), task.getUpdateTime()));
             affectedProjects.add(task.getProjectId());
         }
         for (Long projectId : affectedProjects) {
@@ -199,7 +185,7 @@ public class OaProjectTaskService {
 
     public List<OaProjectDependency> dependencies(Long projectId) {
         OaRecordSupport.active(projectMapper.selectById(projectId));
-        return dependencyMapper.selectList(new LambdaQueryWrapper<OaProjectDependency>().eq(OaProjectDependency::getTenantId, OaRecordSupport.tenantId()).eq(OaProjectDependency::getProjectId, projectId).eq(OaProjectDependency::getDeleted, 0));
+        return dependencyMapper.selectActiveByProjectId(OaRecordSupport.tenantId(), projectId);
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -229,11 +215,9 @@ public class OaProjectTaskService {
             lockWritableProject(reference.getProjectId());
             OaProjectDependency edge = OaRecordSupport.active(dependencyMapper.selectForUpdate(id, OaRecordSupport.tenantId()));
             OaRecordSupport.touch(edge);
-            OaRecordSupport.saved(dependencyMapper.update(null, new LambdaUpdateWrapper<OaProjectDependency>()
-                    .eq(OaProjectDependency::getDependencyId, id).eq(OaProjectDependency::getTenantId, OaRecordSupport.tenantId())
-                    .eq(OaProjectDependency::getDeleted, 0).eq(OaProjectDependency::getVersion, edge.getVersion())
-                    .set(OaProjectDependency::getDeleted, 1).set(OaProjectDependency::getVersion, edge.getVersion() + 1)
-                    .set(OaProjectDependency::getUpdateBy, edge.getUpdateBy()).set(OaProjectDependency::getUpdateTime, edge.getUpdateTime())));
+            OaRecordSupport.saved(dependencyMapper.softDeleteByVersion(
+                    id, OaRecordSupport.tenantId(), edge.getVersion(), edge.getVersion() + 1,
+                    edge.getUpdateBy(), edge.getUpdateTime()));
         }
     }
 
@@ -241,9 +225,9 @@ public class OaProjectTaskService {
     @Audit(name = "保存项目基线", spel = "#projectId")
     public void snapshotBaseline(Long projectId) {
         OaProject project = lockWritableProject(projectId);
-        for (OaProjectTask task : list(projectId)) OaRecordSupport.saved(taskMapper.update(null, new LambdaUpdateWrapper<OaProjectTask>().eq(OaProjectTask::getTaskId, task.getTaskId())
-                .eq(OaProjectTask::getTenantId, OaRecordSupport.tenantId()).eq(OaProjectTask::getVersion, task.getVersion()).set(OaProjectTask::getVersion, task.getVersion() + 1)
-                .set(OaProjectTask::getBaselineStart, task.getPlannedStart()).set(OaProjectTask::getBaselineEnd, task.getPlannedEnd()).set(OaProjectTask::getUpdateBy, OaRecordSupport.userName()).set(OaProjectTask::getUpdateTime, LocalDateTime.now())));
+        for (OaProjectTask task : list(projectId)) OaRecordSupport.saved(taskMapper.updateBaselineByVersion(
+                task.getTaskId(), OaRecordSupport.tenantId(), task.getVersion(), task.getVersion() + 1,
+                task.getPlannedStart(), task.getPlannedEnd(), OaRecordSupport.userName(), LocalDateTime.now()));
         project.setBaselineVersion(project.getBaselineVersion() == null ? 1 : project.getBaselineVersion() + 1); OaRecordSupport.touch(project); OaRecordSupport.saved(projectMapper.updateById(project));
     }
 }

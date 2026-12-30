@@ -6,4 +6,46 @@
         standard_id, tenant_id, position_level, category, city, limit_amount, limit_type, status, remark, deleted, version, create_by, create_time, update_by, update_time
     </sql>
 
+    <select id="selectStandardPage" resultType="com.cloudflow.oa.domain.OaExpenseStandard">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_expense_standard
+        WHERE deleted = 0
+        <if test="keyword != null and keyword != ''">
+            AND remark LIKE CONCAT('%', #{keyword}, '%')
+        </if>
+        <if test="positionLevel != null and positionLevel != ''">
+            AND position_level = #{positionLevel}
+        </if>
+        <if test="category != null and category != ''">
+            AND category = #{category}
+        </if>
+        <if test="city != null and city != ''">
+            AND city = #{city}
+        </if>
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+        ORDER BY position_level ASC, category ASC
+    </select>
+
+    <select id="selectActiveList" resultType="com.cloudflow.oa.domain.OaExpenseStandard">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_expense_standard
+        WHERE deleted = 0
+          AND status = 'ACTIVE'
+        ORDER BY standard_id ASC
+    </select>
+
+    <update id="softDeleteByVersion">
+        UPDATE oa_expense_standard
+        SET deleted = 1,
+            version = #{nextVersion},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE standard_id = #{standardId}
+          AND tenant_id = #{tenantId}
+          AND version = #{version}
+          AND deleted = 0
+    </update>
+
 </mapper>

@@ -58,8 +58,7 @@ public class KnowledgeController {
     public R<List<KnowledgeDocumentVO>> getMyList(@RequestParam(required = false) String keyword,
                                                   @RequestParam(required = false) String category,
                                                   @RequestParam(required = false) Boolean unreadOnly) {
-        List<KnowledgeDocument> list = knowledgeService.getMyReadableList(keyword, category, unreadOnly);
-        return R.ok(list.stream().map(KnowledgeDocumentVO::from).toList());
+        return R.ok(knowledgeService.getMyReadableList(keyword, category, unreadOnly));
     }
 
     @GetMapping("/my-submissions")
@@ -88,7 +87,7 @@ public class KnowledgeController {
     @SaCheckPermission("oa:knowledge:list")
     public R<KnowledgeDocumentVO> getInfo(@PathVariable("id") Long id) {
         try {
-            return R.ok(KnowledgeDocumentVO.from(knowledgeService.getReadableDetail(id)));
+            return R.ok(knowledgeService.getReadableDetail(id));
         } catch (IllegalArgumentException e) {
             return R.fail(e.getMessage());
         }

@@ -1,6 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudflow.common.audit.annotation.Audit;
@@ -68,17 +67,12 @@ public class OaLicenseBorrowServiceImpl extends ServiceImpl<OaLicenseBorrowMappe
 
     @Override
     public List<OaLicenseHandoverLog> listHandoverLogs(Long borrowId) {
-        return handoverLogMapper.selectList(new LambdaQueryWrapper<OaLicenseHandoverLog>()
-                .eq(OaLicenseHandoverLog::getBorrowId, borrowId)
-                .orderByDesc(OaLicenseHandoverLog::getActionTime));
+        return handoverLogMapper.selectByBorrowId(borrowId);
     }
 
     @Override
     public List<OaBorrowReminderLog> listReminderLogs(Long borrowId) {
-        return reminderLogMapper.selectList(new LambdaQueryWrapper<OaBorrowReminderLog>()
-                .eq(OaBorrowReminderLog::getBusinessType, OaBorrowConstants.BUSINESS_TYPE_LICENSE)
-                .eq(OaBorrowReminderLog::getBusinessId, borrowId)
-                .orderByDesc(OaBorrowReminderLog::getReminderTime));
+        return reminderLogMapper.selectByBizOrderByTimeDesc(OaBorrowConstants.BUSINESS_TYPE_LICENSE, borrowId);
     }
 
     @Override
@@ -294,10 +288,7 @@ public class OaLicenseBorrowServiceImpl extends ServiceImpl<OaLicenseBorrowMappe
     @Transactional(rollbackFor = Exception.class)
     public int scanAndRemindOverdue() {
         LocalDateTime now = LocalDateTime.now();
-        List<OaLicenseBorrow> list = list(new LambdaQueryWrapper<OaLicenseBorrow>()
-                .eq(OaLicenseBorrow::getStatus, OaBorrowConstants.STATUS_BORROWED)
-                .eq(OaLicenseBorrow::getDeleted, "0")
-                .lt(OaLicenseBorrow::getExpectedReturnTime, now));
+        List<OaLicenseBorrow> list = baseMapper.selectOverdueCandidates(OaBorrowConstants.STATUS_BORROWED, now);
         int handled = 0;
         for (OaLicenseBorrow borrow : list) {
             boolean hasAutoReminder = OaCustodyBorrowSupport.hasAutoReminder(

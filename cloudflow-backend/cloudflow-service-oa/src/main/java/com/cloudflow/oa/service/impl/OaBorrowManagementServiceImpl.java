@@ -1,10 +1,7 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.oa.domain.OaLicense;
 import com.cloudflow.oa.domain.OaLicenseBorrow;
-import com.cloudflow.oa.domain.OaRiskAlert;
 import com.cloudflow.oa.domain.OaSealApplication;
 import com.cloudflow.oa.domain.dto.OaBorrowManagementStatsDTO;
 import com.cloudflow.oa.domain.dto.OaBorrowManagementSummaryDTO;
@@ -74,19 +71,11 @@ public class OaBorrowManagementServiceImpl implements IOaBorrowManagementService
     }
 
     private List<OaSealApplication> sealApplications(String status, int limit) {
-        return sealApplicationMapper.selectPage(new Page<>(1, Math.max(1, limit), false),
-                new LambdaQueryWrapper<OaSealApplication>()
-                        .eq(OaSealApplication::getStatus, status)
-                        .eq(OaSealApplication::getDeleted, "0")
-                        .orderByAsc(OaSealApplication::getExpectedReturnTime)).getRecords();
+        return sealApplicationMapper.selectByStatusOrderByReturnTime(status, Math.max(1, limit));
     }
 
     private List<OaLicenseBorrow> licenseBorrows(String status, int limit) {
-        return licenseBorrowMapper.selectPage(new Page<>(1, Math.max(1, limit), false),
-                new LambdaQueryWrapper<OaLicenseBorrow>()
-                        .eq(OaLicenseBorrow::getStatus, status)
-                        .eq(OaLicenseBorrow::getDeleted, "0")
-                        .orderByAsc(OaLicenseBorrow::getExpectedReturnTime)).getRecords();
+        return licenseBorrowMapper.selectByStatusOrderByReturnTime(status, Math.max(1, limit));
     }
 
     private List<OaLicense> expiringLicenses(int days, int limit) {
@@ -96,17 +85,11 @@ public class OaBorrowManagementServiceImpl implements IOaBorrowManagementService
     }
 
     private long countApplications(String status) {
-        Long count = sealApplicationMapper.selectCount(new LambdaQueryWrapper<OaSealApplication>()
-                .eq(OaSealApplication::getStatus, status)
-                .eq(OaSealApplication::getDeleted, "0"));
-        return count == null ? 0 : count;
+        return sealApplicationMapper.countByStatus(status);
     }
 
     private long countBorrows(String status) {
-        Long count = licenseBorrowMapper.selectCount(new LambdaQueryWrapper<OaLicenseBorrow>()
-                .eq(OaLicenseBorrow::getStatus, status)
-                .eq(OaLicenseBorrow::getDeleted, "0"));
-        return count == null ? 0 : count;
+        return licenseBorrowMapper.countByStatus(status);
     }
 
     private long countExpiringLicenses(int days) {
@@ -115,10 +98,9 @@ public class OaBorrowManagementServiceImpl implements IOaBorrowManagementService
     }
 
     private long countOpenRisk(String riskCode) {
-        Long count = riskAlertMapper.selectCount(new LambdaQueryWrapper<OaRiskAlert>()
-                .eq(OaRiskAlert::getRiskCode, riskCode)
-                .in(OaRiskAlert::getRiskStatus, OaContractConstants.RISK_STATUS_OPEN, OaContractConstants.RISK_STATUS_HANDLING));
-        return count == null ? 0 : count;
+        return riskAlertMapper.countByRiskCodeAndStatuses(
+                riskCode,
+                List.of(OaContractConstants.RISK_STATUS_OPEN, OaContractConstants.RISK_STATUS_HANDLING));
     }
 
     private List<OaBorrowManagementStatsDTO.TrendItem> buildTrend() {
@@ -138,32 +120,24 @@ public class OaBorrowManagementServiceImpl implements IOaBorrowManagementService
     }
 
     private long countSealCreatedBetween(LocalDateTime start, LocalDateTime end) {
-        Long count = sealApplicationMapper.selectCount(new LambdaQueryWrapper<OaSealApplication>()
-                .eq(OaSealApplication::getDeleted, "0")
-                .ge(OaSealApplication::getCreateTime, start)
-                .lt(OaSealApplication::getCreateTime, end));
-        return count == null ? 0 : count;
+        return sealApplicationMapper.countCreatedBetween(start, end);
     }
 
     private long countLicenseCreatedBetween(LocalDateTime start, LocalDateTime end) {
-        Long count = licenseBorrowMapper.selectCount(new LambdaQueryWrapper<OaLicenseBorrow>()
-                .eq(OaLicenseBorrow::getDeleted, "0")
-                .ge(OaLicenseBorrow::getCreateTime, start)
-                .lt(OaLicenseBorrow::getCreateTime, end));
-        return count == null ? 0 : count;
+        return licenseBorrowMapper.countCreatedBetween(start, end);
     }
 
     private List<OaBorrowManagementStatsDTO.ResourceUsageItem> buildResourceUsage() {
         Map<String, OaBorrowManagementStatsDTO.ResourceUsageItem> usage = new LinkedHashMap<>();
-        List<OaSealApplication> sealList = sealApplicationMapper.selectList(new LambdaQueryWrapper<OaSealApplication>()
-                .eq(OaSealApplication::getDeleted, "0")
-                .in(OaSealApplication::getStatus, OaBorrowConstants.STATUS_BORROWED, OaBorrowConstants.STATUS_RETURNED, OaBorrowConstants.STATUS_OVERDUE));
+        List<String> usageStatuses = List.of(
+                OaBorrowConstants.STATUS_BORROWED,
+                OaBorrowConstants.STATUS_RETURNED,
+                OaBorrowConstants.STATUS_OVERDUE);
+        List<OaSealApplication> sealList = sealApplicationMapper.selectByStatuses(usageStatuses);
         for (OaSealApplication item : sealList) {
             mergeUsage(usage, OaBorrowConstants.BUSINESS_TYPE_SEAL, item.getSealId(), item.getSealName());
         }
-        List<OaLicenseBorrow> licenseList = licenseBorrowMapper.selectList(new LambdaQueryWrapper<OaLicenseBorrow>()
-                .eq(OaLicenseBorrow::getDeleted, "0")
-                .in(OaLicenseBorrow::getStatus, OaBorrowConstants.STATUS_BORROWED, OaBorrowConstants.STATUS_RETURNED, OaBorrowConstants.STATUS_OVERDUE));
+        List<OaLicenseBorrow> licenseList = licenseBorrowMapper.selectByStatuses(usageStatuses);
         for (OaLicenseBorrow item : licenseList) {
             mergeUsage(usage, OaBorrowConstants.BUSINESS_TYPE_LICENSE, item.getLicenseId(), item.getLicenseName());
         }

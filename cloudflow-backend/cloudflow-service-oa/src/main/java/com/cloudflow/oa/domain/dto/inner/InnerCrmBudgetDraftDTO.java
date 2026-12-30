@@ -49,15 +49,19 @@ public class InnerCrmBudgetDraftDTO implements Serializable {
         entity.setOwnerName(this.ownerName);
         entity.setTotalAmount(this.totalAmount);
         entity.setRemark(this.remark);
-        if (this.lines != null) {
-            List<OaBudgetLine> budgetLines = new ArrayList<>(this.lines.size());
-            for (InnerCrmBudgetLineDTO line : this.lines) {
-                if (line != null) {
-                    budgetLines.add(line.toEntity());
-                }
-            }
-            entity.setLines(budgetLines);
-        }
         return entity;
+    }
+
+    public List<OaBudgetLine> toLineEntities() {
+        if (this.lines == null) {
+            return null;
+        }
+        List<OaBudgetLine> budgetLines = new ArrayList<>(this.lines.size());
+        for (InnerCrmBudgetLineDTO line : this.lines) {
+            if (line != null) {
+                budgetLines.add(line.toEntity());
+            }
+        }
+        return budgetLines;
     }
 }

@@ -49,7 +49,7 @@ public class OaInvoiceReceiptService {
         return verify(record);
     }
 
-    public void summarize(OaInvoice invoice) {
+    public void summarize(com.cloudflow.oa.domain.vo.InvoiceVO invoice) {
         if (invoice.getReceivableId() == null) return;
         OaInvoiceReceiptMapper.Receivable record = verify(fetchReceivable(invoice.getReceivableId(), OaRecordSupport.tenantId(), false));
         BigDecimal pending = crmSupportService.pendingWriteoffAmount(record.getTenantId(), record.getReceivableId());

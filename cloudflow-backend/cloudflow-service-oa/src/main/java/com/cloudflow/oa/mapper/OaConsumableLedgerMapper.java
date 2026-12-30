@@ -33,4 +33,5 @@ public interface OaConsumableLedgerMapper extends BaseMapper<OaConsumableLedger>
             @Param("tenantId") Long tenantId, @Param("query") ConsumableQuery query,
             @Param("allData") boolean allData, @Param("scopeDeptIds") List<Long> scopeDeptIds,
             @Param("scopeUserId") Long scopeUserId);
+    OaConsumableLedger selectByTenantAndId(@Param("tenantId") Long tenantId, @Param("id") Long id);
 }

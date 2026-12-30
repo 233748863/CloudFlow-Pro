@@ -54,9 +54,6 @@ public class BudgetPlanVO implements Serializable {
         }
         BudgetPlanVO vo = new BudgetPlanVO();
         BeanUtils.copyProperties(entity, vo, "lines");
-        if (entity.getLines() != null) {
-            vo.setLines(entity.getLines().stream().map(BudgetLineVO::from).toList());
-        }
         return vo;
     }
 }

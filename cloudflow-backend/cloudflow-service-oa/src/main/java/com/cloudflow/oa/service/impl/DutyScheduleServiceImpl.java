@@ -1,6 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -36,15 +35,10 @@ public class DutyScheduleServiceImpl extends ServiceImpl<DutyScheduleMapper, Dut
         LocalDate startDate = LocalDate.of(year, month, 1);
         LocalDate endDate = startDate.plusMonths(1).minusDays(1);
 
-        LambdaQueryWrapper<DutySchedule> wrapper = new LambdaQueryWrapper<>();
-        wrapper.ge(DutySchedule::getDutyDate, java.sql.Date.valueOf(startDate));
-        wrapper.le(DutySchedule::getDutyDate, java.sql.Date.valueOf(endDate));
-        if (deptId != null) {
-            wrapper.eq(DutySchedule::getDeptId, deptId);
-        }
-        wrapper.and(w -> w.isNull(DutySchedule::getDeleted).or().ne(DutySchedule::getDeleted, "2"));
-        wrapper.orderByAsc(DutySchedule::getDutyDate);
-        return list(wrapper);
+        return baseMapper.selectByDateRange(
+                java.sql.Date.valueOf(startDate),
+                java.sql.Date.valueOf(endDate),
+                deptId);
     }
 
     @Override

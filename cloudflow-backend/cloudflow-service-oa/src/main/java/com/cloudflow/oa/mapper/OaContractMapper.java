@@ -50,4 +50,15 @@ public interface OaContractMapper extends BaseMapper<OaContract> {
                                                                   @Param("now") LocalDateTime now);
 
     List<OaContract> selectSealedUnarchived(@Param("status") String status);
+
+    List<OaContract> selectOriginsByIds(@Param("tenantId") Long tenantId,
+                                        @Param("contractIds") Collection<Long> contractIds);
+
+    int updateInvoiceStatus(@Param("contractId") Long contractId,
+                            @Param("invoiceStatus") String invoiceStatus,
+                            @Param("updateBy") String updateBy,
+                            @Param("updateTime") LocalDateTime updateTime);
+
+    List<OaContract> selectByStatusUpdatedBefore(@Param("status") String status,
+                                                 @Param("threshold") LocalDateTime threshold);
 }

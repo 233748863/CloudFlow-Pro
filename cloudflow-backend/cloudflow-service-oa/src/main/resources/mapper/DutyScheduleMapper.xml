@@ -2,6 +2,13 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.oa.mapper.DutyScheduleMapper">
 
+    <sql id="Base_Column_List">
+        schedule_id, tenant_id, title, schedule_type, duty_date, shift_type, start_time, end_time,
+        user_id, user_name, backup_user_id, backup_user_name, dept_id, dept_name, location,
+        duty_content, check_in_time, check_out_time, status, swap_reason, remark, deleted, version,
+        create_by, create_time, update_by, update_time
+    </sql>
+
     <select id="selectPageByDataScope" resultType="com.cloudflow.oa.domain.DutySchedule">
         SELECT *
         FROM oa_duty_schedule
@@ -26,6 +33,19 @@
             AND (deleted IS NULL OR deleted != '2')
         </where>
         ORDER BY duty_date DESC
+    </select>
+
+    <select id="selectByDateRange" resultType="com.cloudflow.oa.domain.DutySchedule">
+        SELECT
+            <include refid="Base_Column_List"/>
+        FROM oa_duty_schedule
+        WHERE duty_date &gt;= #{startDate}
+          AND duty_date &lt;= #{endDate}
+          <if test="deptId != null">
+              AND dept_id = #{deptId}
+          </if>
+          AND (deleted IS NULL OR deleted != '2')
+        ORDER BY duty_date ASC
     </select>
 
 </mapper>

@@ -40,18 +40,15 @@ public class InvoiceController {
     @SaCheckPermission("oa:invoice:list")
     public R<PageResult<InvoiceVO>> list(InvoiceRequest query, PageQuery pageQuery) {
         OaInvoice filter = query == null ? new OaInvoice() : query.toEntity();
-        PageResult<OaInvoice> page = oaInvoiceService.queryPage(filter, pageQuery);
-        List<InvoiceVO> items = page.getItems() == null
-                ? List.of()
-                : page.getItems().stream().map(InvoiceVO::from).toList();
-        return R.ok(new PageResult<>(items, page.getTotal(), page.getPageNum(), page.getPageSize()));
+        String keyword = query == null ? null : query.getKeyword();
+        return R.ok(oaInvoiceService.queryPage(filter, keyword, pageQuery));
     }
 
     @GetMapping("/{id}")
     @SaCheckPermission("oa:invoice:list")
     public R<InvoiceVO> getInfo(@PathVariable("id") Long id) {
         try {
-            return R.ok(InvoiceVO.from(oaInvoiceService.getInvoiceInfo(id)));
+            return R.ok(oaInvoiceService.getInvoiceInfo(id));
         } catch (IllegalArgumentException failure) {
             return R.fail(failure.getMessage());
         }
@@ -113,7 +110,7 @@ public class InvoiceController {
         try {
             OaInvoiceWriteoff writeoff = request.toEntity();
             writeoff.setInvoiceId(id);
-            return R.result(oaInvoiceService.writeoffInvoice(writeoff));
+            return R.result(oaInvoiceService.writeoffInvoice(writeoff, request.getInvoiceVersion()));
         } catch (IllegalArgumentException e) {
             return R.fail(e.getMessage());
         }

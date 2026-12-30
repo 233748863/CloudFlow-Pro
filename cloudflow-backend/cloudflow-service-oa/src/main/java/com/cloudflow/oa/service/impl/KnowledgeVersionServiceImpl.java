@@ -1,8 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.oa.domain.KnowledgeDocVersion;
 import com.cloudflow.oa.domain.KnowledgeDocument;
@@ -68,11 +65,7 @@ public class KnowledgeVersionServiceImpl implements IKnowledgeVersionService {
         if (documentId == null) {
             return List.of();
         }
-        LambdaQueryWrapper<KnowledgeDocVersion> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(KnowledgeDocVersion::getDocumentId, documentId)
-                .eq(KnowledgeDocVersion::getDeleted, 0)
-                .orderByDesc(KnowledgeDocVersion::getVersionNo);
-        return versionMapper.selectList(wrapper);
+        return versionMapper.selectActiveByDocumentId(documentId);
     }
 
     @Override
@@ -80,11 +73,7 @@ public class KnowledgeVersionServiceImpl implements IKnowledgeVersionService {
         if (documentId == null || versionNo == null) {
             return null;
         }
-        LambdaQueryWrapper<KnowledgeDocVersion> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(KnowledgeDocVersion::getDocumentId, documentId)
-                .eq(KnowledgeDocVersion::getVersionNo, versionNo)
-                .eq(KnowledgeDocVersion::getDeleted, 0);
-        return versionMapper.selectOne(wrapper);
+        return versionMapper.selectByDocumentAndVersion(documentId, versionNo);
     }
 
     @Override
@@ -115,15 +104,14 @@ public class KnowledgeVersionServiceImpl implements IKnowledgeVersionService {
         if (document == null) {
             throw new IllegalArgumentException("文档不存在");
         }
-        LambdaUpdateWrapper<KnowledgeDocument> wrapper = new LambdaUpdateWrapper<>();
-        wrapper.eq(KnowledgeDocument::getDocumentId, documentId)
-                .set(KnowledgeDocument::getTitle, target.getTitle())
-                .set(KnowledgeDocument::getSummary, target.getSummary())
-                .set(KnowledgeDocument::getContent, target.getContent())
-                .set(KnowledgeDocument::getAttachmentUrl, target.getAttachmentUrl())
-                .set(KnowledgeDocument::getUpdateBy, UserContext.getUserName())
-                .set(KnowledgeDocument::getUpdateTime, LocalDateTime.now());
-        int updated = documentMapper.update(null, wrapper);
+        int updated = documentMapper.updateRollbackContent(
+                documentId,
+                target.getTitle(),
+                target.getSummary(),
+                target.getContent(),
+                target.getAttachmentUrl(),
+                UserContext.getUserName(),
+                LocalDateTime.now());
         if (updated <= 0) {
             return false;
         }
@@ -137,11 +125,7 @@ public class KnowledgeVersionServiceImpl implements IKnowledgeVersionService {
     }
 
     private Integer nextVersionNo(Long documentId) {
-        LambdaQueryWrapper<KnowledgeDocVersion> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(KnowledgeDocVersion::getDocumentId, documentId)
-                .orderByDesc(KnowledgeDocVersion::getVersionNo);
-        KnowledgeDocVersion latest = versionMapper.selectPage(new Page<>(1, 1, false), wrapper)
-                .getRecords().stream().findFirst().orElse(null);
+        KnowledgeDocVersion latest = versionMapper.selectLatestByDocumentId(documentId);
         return latest == null ? 1 : latest.getVersionNo() + 1;
     }
 

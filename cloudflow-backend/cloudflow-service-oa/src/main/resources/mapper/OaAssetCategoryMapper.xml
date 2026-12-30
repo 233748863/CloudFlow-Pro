@@ -2,6 +2,13 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.oa.mapper.OaAssetCategoryMapper">
 
+    <sql id="Base_Column_List">
+        category_id, tenant_id, category_code, category_name, parent_id, level_path,
+        default_useful_life_months, default_depreciation_method, default_salvage_rate,
+        maintenance_required_flag, sort_no, status, remark, deleted, version,
+        create_by, create_time, update_by, update_time
+    </sql>
+
     <select id="selectForUpdate" resultType="com.cloudflow.oa.domain.OaAssetCategory">
         SELECT * FROM oa_asset_category
         WHERE category_id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
@@ -11,5 +18,33 @@
     <select id="countActiveChildren" resultType="long">
         SELECT COUNT(*) FROM oa_asset_category WHERE parent_id = #{parentId} AND deleted = 0
     </select>
+
+    <select id="selectActiveByTenant" resultType="com.cloudflow.oa.domain.OaAssetCategory">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_asset_category
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND status = 'ACTIVE'
+    </select>
+
+    <select id="selectAllByTenant" resultType="com.cloudflow.oa.domain.OaAssetCategory">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_asset_category
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        ORDER BY sort_no ASC, category_id ASC
+    </select>
+
+    <update id="softDeleteWithVersion">
+        UPDATE oa_asset_category
+        SET deleted = 1,
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE category_id = #{categoryId}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+          AND version = #{version}
+    </update>
 
 </mapper>

@@ -3,8 +3,6 @@ package com.cloudflow.oa.service.impl;
 import com.cloudflow.oa.service.OaWorkflowBridgeService;
 
 import cn.dev33.satoken.stp.StpUtil;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.PageQuery;
@@ -111,8 +109,7 @@ public class OaTimesheetService implements OaApprovalParticipant {
         sheet.setStatus("DRAFT"); sheet.setInstanceId(null); sheet.setSubmitTime(null); sheet.setApproveTime(null); sheet.setRejectReason(null);
         calculation.prepare(sheet, request.getDetails(), employee, false);
         if (sheet.getTimesheetId() == null) OaRecordSupport.saved(sheets.insert(sheet)); else OaRecordSupport.saved(sheets.updateById(sheet));
-        details.update(null, new LambdaUpdateWrapper<OaTimesheetDetail>().eq(OaTimesheetDetail::getTenantId, OaRecordSupport.tenantId())
-                .eq(OaTimesheetDetail::getTimesheetId, sheet.getTimesheetId()).eq(OaTimesheetDetail::getDeleted, 0).set(OaTimesheetDetail::getDeleted, 1));
+        details.softDeleteByTimesheetId(OaRecordSupport.tenantId(), sheet.getTimesheetId());
         for (OaTimesheetDetail item : request.getDetails()) {
             OaRecordSupport.create(item, "detailId"); item.setTimesheetId(sheet.getTimesheetId()); OaRecordSupport.saved(details.insert(item));
         }
@@ -146,15 +143,11 @@ public class OaTimesheetService implements OaApprovalParticipant {
         OaTimesheet sheet = OaRecordSupport.active(sheets.selectForUpdate(id, OaRecordSupport.tenantId())); assertOwner(sheet, employee);
         if (!Set.of("DRAFT", "REJECTED").contains(sheet.getStatus())) throw new IllegalArgumentException("已提交工时不能删除");
         OaRecordSupport.touch(sheet);
-        OaRecordSupport.saved(sheets.update(null, new LambdaUpdateWrapper<OaTimesheet>()
-                .eq(OaTimesheet::getTimesheetId, id).eq(OaTimesheet::getTenantId, OaRecordSupport.tenantId())
-                .eq(OaTimesheet::getDeleted, 0).eq(OaTimesheet::getVersion, sheet.getVersion())
-                .set(OaTimesheet::getDeleted, 1).set(OaTimesheet::getVersion, sheet.getVersion() + 1)
-                .set(OaTimesheet::getUpdateBy, sheet.getUpdateBy()).set(OaTimesheet::getUpdateTime, sheet.getUpdateTime())));
-        details.update(null, new LambdaUpdateWrapper<OaTimesheetDetail>()
-                .eq(OaTimesheetDetail::getTimesheetId, id).eq(OaTimesheetDetail::getTenantId, OaRecordSupport.tenantId())
-                .eq(OaTimesheetDetail::getDeleted, 0).set(OaTimesheetDetail::getDeleted, 1)
-                .set(OaTimesheetDetail::getUpdateBy, sheet.getUpdateBy()).set(OaTimesheetDetail::getUpdateTime, sheet.getUpdateTime()));
+        OaRecordSupport.saved(sheets.softDeleteByVersion(
+                id, OaRecordSupport.tenantId(), sheet.getVersion(), sheet.getVersion() + 1,
+                sheet.getUpdateBy(), sheet.getUpdateTime()));
+        details.softDeleteByTimesheetIdWithAudit(
+                OaRecordSupport.tenantId(), id, sheet.getUpdateBy(), sheet.getUpdateTime());
     }
 
     @Override

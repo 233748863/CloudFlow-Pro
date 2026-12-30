@@ -80,13 +80,4 @@ public class SysAnnouncement {
     /** 过期时间(NULL表示永不过期) */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime expireTime;
-    
-    /**
-     * 是否已读 (非数据库字段)
-     * 使用 Boolean 包装类型确保 MyBatis 正确映射 is_read 列
-     * 添加 @JsonProperty 确保 Jackson 序列化字段名为 "isRead"
-     */
-    @TableField(exist = false)
-    @JsonProperty("isRead")
-    private Boolean isRead;
 }

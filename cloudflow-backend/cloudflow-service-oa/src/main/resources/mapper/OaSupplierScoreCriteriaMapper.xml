@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.oa.mapper.OaSupplierScoreCriteriaMapper">
+
+    <sql id="Base_Column_List">
+        criteria_id, tenant_id, scorecard_id, criteria_code, criteria_name, weight, score,
+        max_score, data_source, auto_value, remark, deleted, create_by, create_time,
+        update_by, update_time
+    </sql>
+
     <select id="selectForUpdate" resultType="com.cloudflow.oa.domain.OaSupplierScoreCriteria">
         SELECT * FROM oa_supplier_score_criteria
         WHERE criteria_id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
@@ -21,5 +28,24 @@
           AND EXISTS (SELECT 1 FROM oa_supplier_scorecard card
                       WHERE card.scorecard_id = #{item.scorecardId} AND card.tenant_id = #{item.tenantId}
                         AND card.status = 'DRAFT' AND card.deleted = 0)
+    </update>
+
+    <select id="selectActiveByScorecardId" resultType="com.cloudflow.oa.domain.OaSupplierScoreCriteria">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_supplier_score_criteria
+        WHERE tenant_id = #{tenantId}
+          AND scorecard_id = #{scorecardId}
+          AND deleted = 0
+    </select>
+
+    <update id="softDeleteCriterion">
+        UPDATE oa_supplier_score_criteria
+        SET deleted = 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE criteria_id = #{criteriaId}
+          AND tenant_id = #{tenantId}
+          AND scorecard_id = #{scorecardId}
+          AND deleted = 0
     </update>
 </mapper>

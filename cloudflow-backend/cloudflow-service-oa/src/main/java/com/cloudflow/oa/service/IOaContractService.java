@@ -6,6 +6,7 @@ import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.oa.domain.OaContract;
 import com.cloudflow.oa.domain.OaRiskAlert;
 import com.cloudflow.oa.domain.OaTraceEvent;
+import com.cloudflow.oa.domain.vo.ContractVO;
 
 import java.util.List;
 
@@ -14,11 +15,13 @@ import java.util.List;
  */
 public interface IOaContractService extends IService<OaContract> {
 
-    PageResult<OaContract> queryPage(OaContract query, PageQuery pageQuery);
+    PageResult<ContractVO> queryPage(OaContract query, PageQuery pageQuery);
 
-    OaContract getContractInfo(Long id);
+    ContractVO getContractInfo(Long id);
 
     Long createContract(OaContract contract);
+
+    Long createContract(OaContract contract, Integer sourceVersion, Integer opportunityVersion);
 
     boolean updateContract(OaContract contract);
 

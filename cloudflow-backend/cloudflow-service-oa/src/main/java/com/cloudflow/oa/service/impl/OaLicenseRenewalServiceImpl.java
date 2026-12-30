@@ -1,7 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudflow.common.audit.annotation.Audit;
@@ -44,15 +42,13 @@ public class OaLicenseRenewalServiceImpl extends ServiceImpl<OaLicenseRenewalMap
 
     @Override
     public PageResult<OaLicenseRenewal> queryPage(OaLicenseRenewal query, PageQuery pageQuery) {
-        LambdaQueryWrapper<OaLicenseRenewal> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(query.getLicenseId() != null, OaLicenseRenewal::getLicenseId, query.getLicenseId())
-                .eq(query.getApplicantId() != null, OaLicenseRenewal::getApplicantId, query.getApplicantId())
-                .eq(StringUtils.hasText(query.getStatus()), OaLicenseRenewal::getStatus, query.getStatus())
-                .like(StringUtils.hasText(query.getRenewalNo()), OaLicenseRenewal::getRenewalNo, query.getRenewalNo())
-                .like(StringUtils.hasText(query.getLicenseName()), OaLicenseRenewal::getLicenseName, query.getLicenseName())
-                .eq(OaLicenseRenewal::getDeleted, "0")
-                .orderByDesc(OaLicenseRenewal::getCreateTime);
-        Page<OaLicenseRenewal> page = page(pageQuery.build(), wrapper);
+        Page<OaLicenseRenewal> page = baseMapper.selectRenewalPage(
+                pageQuery.build(),
+                query.getLicenseId(),
+                query.getApplicantId(),
+                StringUtils.hasText(query.getStatus()) ? query.getStatus() : null,
+                StringUtils.hasText(query.getRenewalNo()) ? query.getRenewalNo() : null,
+                StringUtils.hasText(query.getLicenseName()) ? query.getLicenseName() : null);
         return PageResult.build(page);
     }
 
@@ -208,14 +204,13 @@ public class OaLicenseRenewalServiceImpl extends ServiceImpl<OaLicenseRenewalMap
             return;
         }
         LocalDateTime now = LocalDateTime.now();
-        LambdaUpdateWrapper<OaLicenseRenewal> wrapper = new LambdaUpdateWrapper<>();
-        wrapper.eq(OaLicenseRenewal::getId, id)
-                .eq(OaLicenseRenewal::getInstanceId, processInstanceId)
-                .in(OaLicenseRenewal::getStatus, OaCustodyBorrowSupport.APPROVING_STATUSES)
-                .set(OaLicenseRenewal::getStatus, OaBorrowConstants.STATUS_APPROVED)
-                .set(OaLicenseRenewal::getUpdateBy, WorkflowCallbackConstants.WORKFLOW_UPDATE_BY)
-                .set(OaLicenseRenewal::getUpdateTime, now);
-        if (!update(null, wrapper)) {
+        if (baseMapper.approveByInstanceAndStatuses(
+                id,
+                processInstanceId,
+                OaCustodyBorrowSupport.APPROVING_STATUSES,
+                OaBorrowConstants.STATUS_APPROVED,
+                WorkflowCallbackConstants.WORKFLOW_UPDATE_BY,
+                now) <= 0) {
             if (WorkflowCallbackInstanceGuard.shouldSkipStaleCallback(
                     "证照续期", id, renewal.getInstanceId(), processInstanceId)) {
                 return;
@@ -238,13 +233,12 @@ public class OaLicenseRenewalServiceImpl extends ServiceImpl<OaLicenseRenewalMap
     @Transactional(rollbackFor = Exception.class)
     public void rejectRenewal(Long id, String processInstanceId) {
         OaLicenseRenewal renewal = requireRenewal(id);
-        LambdaUpdateWrapper<OaLicenseRenewal> wrapper = new LambdaUpdateWrapper<>();
-        wrapper.eq(OaLicenseRenewal::getId, id)
-                .eq(OaLicenseRenewal::getInstanceId, processInstanceId)
-                .set(OaLicenseRenewal::getStatus, OaBorrowConstants.STATUS_REJECTED)
-                .set(OaLicenseRenewal::getUpdateBy, WorkflowCallbackConstants.WORKFLOW_UPDATE_BY)
-                .set(OaLicenseRenewal::getUpdateTime, LocalDateTime.now());
-        if (!update(null, wrapper)) {
+        if (baseMapper.rejectByInstance(
+                id,
+                processInstanceId,
+                OaBorrowConstants.STATUS_REJECTED,
+                WorkflowCallbackConstants.WORKFLOW_UPDATE_BY,
+                LocalDateTime.now()) <= 0) {
             if (WorkflowCallbackInstanceGuard.shouldSkipStaleCallback(
                     "证照续期", id, renewal.getInstanceId(), processInstanceId)) {
                 return;

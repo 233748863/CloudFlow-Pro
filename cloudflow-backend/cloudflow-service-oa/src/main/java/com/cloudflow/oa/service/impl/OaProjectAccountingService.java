@@ -1,7 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.oa.domain.OaContract;
 import com.cloudflow.oa.domain.OaProject;
 import com.cloudflow.oa.domain.OaProjectTask;
@@ -47,8 +45,7 @@ public class OaProjectAccountingService {
 
     private void recalculate(Long projectId, boolean requested) {
         OaProject project = OaRecordSupport.active(projects.selectForUpdate(projectId, OaRecordSupport.tenantId()));
-        List<OaProjectTask> projectTasks = tasks.selectList(new LambdaQueryWrapper<OaProjectTask>().eq(OaProjectTask::getTenantId, OaRecordSupport.tenantId())
-                .eq(OaProjectTask::getProjectId, projectId).eq(OaProjectTask::getDeleted, 0));
+        List<OaProjectTask> projectTasks = tasks.selectActiveByProjectIdOrderByTaskId(OaRecordSupport.tenantId(), projectId);
         OaProjectAuditService.Snapshot before = audit.project(project, projectTasks);
         BigDecimal openingHours = projectTasks.stream().map(task -> OaRecordSupport.zero(task.getOpeningActualHours())).reduce(BigDecimal.ZERO, BigDecimal::add);
         OaProjectFinancialTotals totals = query.totals(OaRecordSupport.tenantId(), projectId);
@@ -67,15 +64,21 @@ public class OaProjectAccountingService {
                 || !sameAmount(project.getGrossMargin(), grossMargin) || !sameAmount(project.getGrossMarginRate(), marginRate);
         if (changed) {
             OaRecordSupport.touch(project);
-            OaRecordSupport.saved(projects.update(null, new LambdaUpdateWrapper<OaProject>()
-                    .eq(OaProject::getProjectId, projectId).eq(OaProject::getTenantId, OaRecordSupport.tenantId())
-                    .eq(OaProject::getDeleted, 0).eq(OaProject::getVersion, project.getVersion())
-                    .set(OaProject::getLaborCostAmount, laborAmount).set(OaProject::getBillableAmount, billableAmount)
-                    .set(OaProject::getPurchaseCostAmount, purchaseAmount).set(OaProject::getBilledAmount, billedAmount)
-                    .set(OaProject::getActualHours, actualHours).set(OaProject::getActualCostAmount, actualCost)
-                    .set(OaProject::getGrossMargin, grossMargin).set(OaProject::getGrossMarginRate, marginRate)
-                    .set(OaProject::getVersion, project.getVersion() + 1).set(OaProject::getUpdateBy, project.getUpdateBy())
-                    .set(OaProject::getUpdateTime, project.getUpdateTime())));
+            OaRecordSupport.saved(projects.updateAccountingTotals(
+                    projectId,
+                    OaRecordSupport.tenantId(),
+                    project.getVersion(),
+                    project.getVersion() + 1,
+                    laborAmount,
+                    billableAmount,
+                    purchaseAmount,
+                    billedAmount,
+                    actualHours,
+                    actualCost,
+                    grossMargin,
+                    marginRate,
+                    project.getUpdateBy(),
+                    project.getUpdateTime()));
         }
         projectTasks.sort(Comparator.comparingInt((OaProjectTask task) -> task.getLevelPath().length()).reversed());
         for (OaProjectTask task : projectTasks) {
@@ -89,11 +92,14 @@ public class OaProjectAccountingService {
             changed = true;
             task.setActualHours(taskHours);
             OaRecordSupport.touch(task);
-            OaRecordSupport.saved(tasks.update(null, new LambdaUpdateWrapper<OaProjectTask>()
-                    .eq(OaProjectTask::getTaskId, task.getTaskId()).eq(OaProjectTask::getTenantId, OaRecordSupport.tenantId())
-                    .eq(OaProjectTask::getDeleted, 0).eq(OaProjectTask::getVersion, task.getVersion())
-                    .set(OaProjectTask::getActualHours, taskHours).set(OaProjectTask::getVersion, task.getVersion() + 1)
-                    .set(OaProjectTask::getUpdateBy, task.getUpdateBy()).set(OaProjectTask::getUpdateTime, task.getUpdateTime())));
+            OaRecordSupport.saved(tasks.updateActualHoursByVersion(
+                    task.getTaskId(),
+                    OaRecordSupport.tenantId(),
+                    task.getVersion(),
+                    task.getVersion() + 1,
+                    taskHours,
+                    task.getUpdateBy(),
+                    task.getUpdateTime()));
         }
         if (changed || requested) {
             OaProject current = OaRecordSupport.active(projects.selectById(projectId));
@@ -111,7 +117,7 @@ public class OaProjectAccountingService {
     }
 
     public int recalculateAll() {
-        List<OaProject> records = projects.selectList(new LambdaQueryWrapper<OaProject>().eq(OaProject::getTenantId, OaRecordSupport.tenantId()).eq(OaProject::getDeleted, 0).orderByAsc(OaProject::getProjectId));
+        List<OaProject> records = projects.selectActiveByTenantOrderById(OaRecordSupport.tenantId());
         List<Long> projectIds = records.stream().map(OaProject::getProjectId).toList();
         List<Long> failedProjectIds = new ArrayList<>();
         String executionNo = UUID.randomUUID().toString();

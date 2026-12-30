@@ -12,7 +12,6 @@ import lombok.Data;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.List;
 
 /**
  * 报销申请实体类
@@ -120,8 +119,4 @@ public class BizExpenseClaim implements Serializable {
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     @TableField(fill = FieldFill.INSERT_UPDATE)
     private LocalDateTime updateTime;
-
-    /** 报销明细列表（非数据库字段） */
-    @TableField(exist = false)
-    private List<BizExpenseItem> items;
 }

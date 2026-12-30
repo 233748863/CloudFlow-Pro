@@ -1,6 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudflow.common.audit.annotation.Audit;
@@ -13,8 +12,8 @@ import com.cloudflow.oa.constant.OaBusinessTypes;
 import com.cloudflow.oa.domain.OaRiskAlert;
 import com.cloudflow.oa.domain.SysVehicle;
 import com.cloudflow.oa.domain.VehicleUsage;
-import com.cloudflow.oa.domain.VehicleViolation;
 import com.cloudflow.oa.domain.dto.VehicleDispatchDTO;
+import com.cloudflow.oa.domain.vo.VehicleUsageVO;
 import com.cloudflow.oa.mapper.OaRiskAlertMapper;
 import com.cloudflow.oa.mapper.SysVehicleMapper;
 import com.cloudflow.oa.mapper.VehicleUsageMapper;
@@ -48,39 +47,37 @@ public class VehicleUsageServiceImpl extends ServiceImpl<VehicleUsageMapper, Veh
     private final OaRemoteReferenceService remoteReferenceService;
 
     @Override
-    public PageResult<VehicleUsage> queryPage(VehicleUsage usage, PageQuery pageQuery) {
-        applyDataScope(usage);
-        Page<VehicleUsage> page = (Page<VehicleUsage>) usageMapper.selectUsagePage(pageQuery.build(), usage);
+    public PageResult<VehicleUsageVO> queryPage(VehicleUsage usage, PageQuery pageQuery) {
+        List<Long> visibleApplicantIds = resolveVisibleApplicantIds(usage);
+        Page<VehicleUsageVO> page = (Page<VehicleUsageVO>) usageMapper.selectUsagePage(
+                pageQuery.build(), usage, visibleApplicantIds);
         remoteReferenceService.hydrateVehicleUsages(UserContext.getTenantId(), page.getRecords());
         return PageResult.build(page);
     }
 
-    private void applyDataScope(VehicleUsage usage) {
+    private List<Long> resolveVisibleApplicantIds(VehicleUsage usage) {
         Integer dsType = UserContext.getDsType();
         if (usage == null || dsType == null || dsType == 0 || isAdmin()) {
-            return;
+            return null;
         }
         if (dsType == 4) {
             usage.setApplicantId(UserContext.getUserId());
-            return;
+            return null;
         }
         List<Long> deptIds = UserContext.getDsDeptIds();
         List<Long> distinctDeptIds = deptIds == null ? List.of() : deptIds.stream()
                 .filter(Objects::nonNull)
                 .distinct()
                 .toList();
-        usage.setVisibleDeptIds(distinctDeptIds);
         if (distinctDeptIds.isEmpty()) {
-            usage.setVisibleApplicantIds(List.of());
-            return;
+            return List.of();
         }
-        List<Long> applicantIds = remoteReferenceService.listUsersByDepts(UserContext.getTenantId(), distinctDeptIds, true)
+        return remoteReferenceService.listUsersByDepts(UserContext.getTenantId(), distinctDeptIds, true)
                 .stream()
                 .map(OaRemoteModels.UserOptionVO::getUserId)
                 .filter(Objects::nonNull)
                 .distinct()
                 .toList();
-        usage.setVisibleApplicantIds(applicantIds);
     }
 
     private boolean isAdmin() {
@@ -121,8 +118,8 @@ public class VehicleUsageServiceImpl extends ServiceImpl<VehicleUsageMapper, Veh
     }
 
     @Override
-    public VehicleUsage getUsageDetail(Long usageId) {
-        VehicleUsage detail = usageMapper.selectUsageDetail(usageId);
+    public VehicleUsageVO getUsageDetail(Long usageId) {
+        VehicleUsageVO detail = usageMapper.selectUsageDetail(usageId);
         remoteReferenceService.hydrateVehicleUsage(UserContext.getTenantId(), detail);
         return detail;
     }
@@ -228,7 +225,7 @@ public class VehicleUsageServiceImpl extends ServiceImpl<VehicleUsageMapper, Veh
             return;
         }
 
-        VehicleUsage currentUsage = usageMapper.selectCurrentUsageByVehicleId(vehicleId);
+        VehicleUsageVO currentUsage = usageMapper.selectCurrentUsageByVehicleId(vehicleId);
         remoteReferenceService.hydrateVehicleUsage(vehicle.getTenantId() != null ? vehicle.getTenantId() : UserContext.getTenantId(), currentUsage);
         if (currentUsage != null && currentUsage.getEndTime() != null
                 && LocalDateTime.now().isAfter(currentUsage.getEndTime().plusMinutes(30))) {
@@ -245,15 +242,14 @@ public class VehicleUsageServiceImpl extends ServiceImpl<VehicleUsageMapper, Veh
                 && vehicle.getNextMaintenanceMileage().subtract(vehicle.getMileage()).compareTo(BigDecimal.valueOf(500)) <= 0) {
             createOpenRisk(vehicle, currentUsage, VehicleConstants.RISK_CODE_MAINTENANCE_DUE, "车辆接近保养里程", OaContractConstants.RISK_LEVEL_MEDIUM);
         }
-        long pendingViolations = violationMapper.selectCount(new LambdaQueryWrapper<VehicleViolation>()
-                .eq(VehicleViolation::getVehicleId, vehicleId)
-                .in(VehicleViolation::getStatus, "PENDING", "PROCESSING"));
+        long pendingViolations = violationMapper.countByVehicleAndStatuses(
+                vehicleId, List.of("PENDING", "PROCESSING"));
         if (pendingViolations > 0L) {
             createOpenRisk(vehicle, currentUsage, VehicleConstants.RISK_CODE_PENDING_VIOLATION, "车辆存在未处理违章", OaContractConstants.RISK_LEVEL_HIGH);
         }
     }
 
-    private void createOpenRisk(SysVehicle vehicle, VehicleUsage currentUsage, String riskCode, String riskName, String riskLevel) {
+    private void createOpenRisk(SysVehicle vehicle, VehicleUsageVO currentUsage, String riskCode, String riskName, String riskLevel) {
         Long vehicleId = vehicle.getVehicleId();
         long exists = riskAlertMapper.countActiveByCode(VehicleConstants.BUSINESS_TYPE_VEHICLE, vehicleId, riskCode);
         if (exists > 0L) {
@@ -275,7 +271,7 @@ public class VehicleUsageServiceImpl extends ServiceImpl<VehicleUsageMapper, Veh
         riskAlertMapper.insert(risk);
     }
 
-    private void applyVehicleRiskOwner(OaRiskAlert risk, SysVehicle vehicle, VehicleUsage currentUsage) {
+    private void applyVehicleRiskOwner(OaRiskAlert risk, SysVehicle vehicle, VehicleUsageVO currentUsage) {
         if (currentUsage != null && currentUsage.getDriverId() != null) {
             risk.setOwnerId(currentUsage.getDriverId());
             risk.setOwnerName(resolveName(currentUsage.getDriverName(), currentUsage.getDriverId()));

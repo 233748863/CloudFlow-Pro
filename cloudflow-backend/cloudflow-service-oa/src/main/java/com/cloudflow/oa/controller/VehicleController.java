@@ -74,13 +74,13 @@ public class VehicleController {
     @SaCheckPermission("oa:vehicle:list")
     public R<PageResult<VehicleVO>> list(VehicleRequest vehicle, PageQuery pageQuery) {
         SysVehicle query = vehicle == null ? new SysVehicle() : vehicle.toEntity();
-        return R.ok(mapPageResult(vehicleService.queryPage(query, pageQuery), VehicleVO::from));
+        return R.ok(vehicleService.queryPage(query, pageQuery));
     }
 
     @GetMapping("/available")
     @SaCheckPermission("oa:vehicle:list")
     public R<List<VehicleVO>> listAvailable() {
-        return R.ok(vehicleService.listAvailable().stream().map(VehicleVO::from).toList());
+        return R.ok(vehicleService.listAvailable());
     }
 
     @GetMapping("/{id}")
@@ -137,7 +137,7 @@ public class VehicleController {
     @SaCheckPermission("oa:vehicle:usage")
     public R<PageResult<VehicleUsageVO>> listUsage(VehicleUsageRequest usage, PageQuery pageQuery) {
         VehicleUsage query = usage == null ? new VehicleUsage() : usage.toEntity();
-        return R.ok(mapPageResult(vehicleUsageService.queryPage(query, pageQuery), VehicleUsageVO::from));
+        return R.ok(vehicleUsageService.queryPage(query, pageQuery));
     }
 
     @SysLog("提交用车申请")
@@ -151,7 +151,7 @@ public class VehicleController {
     @GetMapping("/usage/{id}")
     @SaCheckPermission("oa:vehicle:usage")
     public R<VehicleUsageVO> getUsageInfo(@PathVariable("id") Long id) {
-        return R.ok(VehicleUsageVO.from(vehicleUsageService.getUsageDetail(id)));
+        return R.ok(vehicleUsageService.getUsageDetail(id));
     }
 
     @SysLog("派车")
@@ -185,7 +185,7 @@ public class VehicleController {
                                                        @RequestParam(value = "startDate", required = false) String startDate,
                                                        @RequestParam(value = "endDate", required = false) String endDate) {
         VehicleExpense query = expense == null ? new VehicleExpense() : expense.toEntity();
-        return R.ok(mapPageResult(vehicleExpenseService.queryPage(query, pageQuery, startDate, endDate), VehicleExpenseVO::from));
+        return R.ok(vehicleExpenseService.queryPage(query, pageQuery, startDate, endDate));
     }
 
     @SysLog("新增车辆费用")

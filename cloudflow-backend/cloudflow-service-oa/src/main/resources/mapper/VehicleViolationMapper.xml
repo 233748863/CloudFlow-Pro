@@ -6,4 +6,54 @@
         violation_id, tenant_id, vehicle_id, usage_id, driver_id, violation_time, violation_address, violation_reason, penalty_amount, points, status, handled_time, handler_id, remark, attachment_url, create_by, create_time, update_by, update_time, deleted, version
     </sql>
 
+    <select id="selectViolationPage" resultType="com.cloudflow.oa.domain.VehicleViolation">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_vehicle_violation
+        WHERE deleted = 0
+        <if test="vehicleId != null">
+            AND vehicle_id = #{vehicleId}
+        </if>
+        <if test="usageId != null">
+            AND usage_id = #{usageId}
+        </if>
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+        ORDER BY violation_time DESC, create_time DESC
+    </select>
+
+    <select id="selectByVehicleId" resultType="com.cloudflow.oa.domain.VehicleViolation">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_vehicle_violation
+        WHERE deleted = 0
+        <if test="vehicleId != null">
+            AND vehicle_id = #{vehicleId}
+        </if>
+        ORDER BY violation_time DESC
+        <if test="limit != null and limit &gt; 0">
+            LIMIT #{limit}
+        </if>
+    </select>
+
+    <select id="countByStatuses" resultType="long">
+        SELECT COUNT(1)
+        FROM oa_vehicle_violation
+        WHERE deleted = 0
+          AND status IN
+          <foreach collection="statuses" item="status" open="(" separator="," close=")">
+              #{status}
+          </foreach>
+    </select>
+
+    <select id="countByVehicleAndStatuses" resultType="long">
+        SELECT COUNT(1)
+        FROM oa_vehicle_violation
+        WHERE deleted = 0
+          AND vehicle_id = #{vehicleId}
+          AND status IN
+          <foreach collection="statuses" item="status" open="(" separator="," close=")">
+              #{status}
+          </foreach>
+    </select>
+
 </mapper>

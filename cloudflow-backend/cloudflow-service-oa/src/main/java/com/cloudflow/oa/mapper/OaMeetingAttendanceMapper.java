@@ -10,4 +10,6 @@ import java.util.List;
 @Mapper
 public interface OaMeetingAttendanceMapper extends BaseMapper<OaMeetingAttendance> {
     List<OaMeetingAttendance> selectByMinutesId(@Param("tenantId") Long tenantId, @Param("minutesId") Long minutesId);
+
+    Long countActiveByMinutesId(@Param("tenantId") Long tenantId, @Param("minutesId") Long minutesId);
 }

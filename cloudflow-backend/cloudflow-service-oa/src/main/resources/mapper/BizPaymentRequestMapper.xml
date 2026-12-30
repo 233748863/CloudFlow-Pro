@@ -100,4 +100,79 @@
           AND deleted = 0
     </update>
 
+    <update id="updateInvoiceStatus">
+        UPDATE biz_payment_request
+        SET invoice_status = #{invoiceStatus},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE id = #{id}
+          AND deleted = 0
+    </update>
+
+    <update id="updateOrdinaryPayment">
+        UPDATE biz_payment_request
+        <set>
+            <if test="payment.tenantId != null">tenant_id = #{payment.tenantId},</if>
+            <if test="payment.instanceId != null">instance_id = #{payment.instanceId},</if>
+            <if test="payment.userId != null">user_id = #{payment.userId},</if>
+            <if test="payment.userName != null">user_name = #{payment.userName},</if>
+            <if test="payment.paymentNo != null">payment_no = #{payment.paymentNo},</if>
+            <if test="payment.payeeName != null">payee_name = #{payment.payeeName},</if>
+            <if test="payment.payeeAccount != null">payee_account = #{payment.payeeAccount},</if>
+            <if test="payment.payeeBank != null">payee_bank = #{payment.payeeBank},</if>
+            <if test="payment.amount != null">amount = #{payment.amount},</if>
+            <if test="payment.paymentType != null">payment_type = #{payment.paymentType},</if>
+            <if test="payment.reason != null">reason = #{payment.reason},</if>
+            <if test="payment.expectedDate != null">expected_date = #{payment.expectedDate},</if>
+            <if test="payment.attachmentUrl != null">attachment_url = #{payment.attachmentUrl},</if>
+            <if test="payment.status != null">status = #{payment.status},</if>
+            <if test="payment.deptId != null">dept_id = #{payment.deptId},</if>
+            <if test="payment.deptName != null">dept_name = #{payment.deptName},</if>
+            <if test="payment.projectId != null">project_id = #{payment.projectId},</if>
+            <if test="payment.projectName != null">project_name = #{payment.projectName},</if>
+            <if test="payment.customerId != null">customer_id = #{payment.customerId},</if>
+            <if test="payment.customerName != null">customer_name = #{payment.customerName},</if>
+            <if test="payment.budgetSubjectCode != null">budget_subject_code = #{payment.budgetSubjectCode},</if>
+            <if test="payment.budgetSubjectName != null">budget_subject_name = #{payment.budgetSubjectName},</if>
+            <if test="payment.invoiceStatus != null">invoice_status = #{payment.invoiceStatus},</if>
+            <if test="payment.createBy != null">create_by = #{payment.createBy},</if>
+            <if test="payment.createTime != null">create_time = #{payment.createTime},</if>
+            <if test="payment.updateBy != null">update_by = #{payment.updateBy},</if>
+            <if test="payment.updateTime != null">update_time = #{payment.updateTime},</if>
+            <if test="payment.version != null">version = #{payment.version} + 1,</if>
+        </set>
+        WHERE id = #{payment.id}
+          AND source_biz_type IS NULL
+          AND source_biz_id IS NULL
+          AND deleted = 0
+          <if test="payment.version != null">
+              AND version = #{payment.version}
+          </if>
+    </update>
+
+    <update id="cancelForOffboard">
+        UPDATE biz_payment_request
+        SET status = #{targetStatus},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND id = #{id}
+          AND deleted = 0
+          AND status IN
+          <foreach collection="cancellableStatuses" item="st" open="(" separator="," close=")">
+              #{st}
+          </foreach>
+    </update>
+
+    <select id="countBlockingByUserId" resultType="long">
+        SELECT COUNT(1)
+        FROM biz_payment_request
+        WHERE user_id = #{userId}
+          AND deleted = 0
+          AND status IN
+          <foreach collection="statuses" item="st" open="(" separator="," close=")">
+              #{st}
+          </foreach>
+    </select>
+
 </mapper>

@@ -9,4 +9,12 @@
           AND deleted = 0
         ORDER BY id ASC
     </select>
+
+    <select id="countActiveByMinutesId" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM oa_meeting_attendance
+        WHERE tenant_id = #{tenantId}
+          AND minutes_id = #{minutesId}
+          AND deleted = 0
+    </select>
 </mapper>

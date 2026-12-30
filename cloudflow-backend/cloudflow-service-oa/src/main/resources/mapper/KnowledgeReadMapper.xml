@@ -6,4 +6,25 @@
         id, tenant_id, document_id, user_id, user_name, read_time
     </sql>
 
+    <select id="selectByDocumentId" resultType="com.cloudflow.oa.domain.KnowledgeRead">
+        SELECT
+            <include refid="Base_Column_List"/>
+        FROM oa_knowledge_read
+        WHERE document_id = #{documentId}
+        ORDER BY read_time DESC
+    </select>
+
+    <select id="countByDocumentAndUser" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM oa_knowledge_read
+        WHERE document_id = #{documentId}
+          AND user_id = #{userId}
+    </select>
+
+    <select id="countByDocumentId" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM oa_knowledge_read
+        WHERE document_id = #{documentId}
+    </select>
+
 </mapper>

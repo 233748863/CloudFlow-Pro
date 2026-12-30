@@ -1,8 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudflow.common.core.exception.ErrorCodeConstants;
 import com.cloudflow.common.core.exception.ServiceException;
@@ -32,20 +29,7 @@ public class WorkTaskServiceImpl extends ServiceImpl<WorkTaskMapper, WorkTask> i
 
     @Override
     public List<WorkTask> getMyTasks(Long userId, String status) {
-        LambdaQueryWrapper<WorkTask> wrapper = new LambdaQueryWrapper<>();
-        // 查询负责人是当前用户 OR 创建人是当前用户
-        wrapper.and(w -> w.eq(WorkTask::getAssigneeId, userId)
-                        .or()
-                        .eq(WorkTask::getOwnerId, userId));
-        
-        if (StringUtils.isNotEmpty(status)) {
-            wrapper.eq(WorkTask::getStatus, status);
-        }
-        
-        // 按创建时间倒序
-        wrapper.orderByDesc(WorkTask::getCreateTime);
-        
-        return list(wrapper);
+        return baseMapper.selectMyTasks(userId, StringUtils.isNotEmpty(status) ? status : null);
     }
 
     @Override
@@ -56,27 +40,26 @@ public class WorkTaskServiceImpl extends ServiceImpl<WorkTaskMapper, WorkTask> i
         validateTransition(existing, nextStatus);
 
         LocalDateTime now = LocalDateTime.now();
-        LambdaUpdateWrapper<WorkTask> wrapper = new LambdaUpdateWrapper<>();
-        wrapper.eq(WorkTask::getTaskId, taskId)
-                .eq(WorkTask::getDeleted, 0)
-                .set(WorkTask::getStatus, nextStatus)
-                .set(WorkTask::getUpdateTime, now);
+        LocalDateTime actualStartTime = null;
+        LocalDateTime actualEndTime = null;
+        BigDecimal progress = null;
 
         if ("DOING".equals(nextStatus) && existing.getActualStartTime() == null) {
-            wrapper.set(WorkTask::getActualStartTime, now);
+            actualStartTime = now;
         }
         if ("DONE".equals(nextStatus)) {
             if (existing.getActualStartTime() == null) {
-                wrapper.set(WorkTask::getActualStartTime, now);
+                actualStartTime = now;
             }
-            wrapper.set(WorkTask::getActualEndTime, now);
-            wrapper.set(WorkTask::getProgress, BigDecimal.valueOf(100));
+            actualEndTime = now;
+            progress = BigDecimal.valueOf(100);
         }
         if ("CANCELLED".equals(nextStatus)) {
-            wrapper.set(WorkTask::getActualEndTime, now);
+            actualEndTime = now;
         }
 
-        boolean updated = update(wrapper);
+        boolean updated = baseMapper.updateTaskStatus(
+                taskId, nextStatus, now, actualStartTime, actualEndTime, progress) > 0;
         if (!updated) {
             return false;
         }
@@ -92,15 +75,7 @@ public class WorkTaskServiceImpl extends ServiceImpl<WorkTaskMapper, WorkTask> i
 
     @Override
     public List<WorkTask> listProjectTasks(Long projectId) {
-        LambdaQueryWrapper<WorkTask> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(WorkTask::getProjectId, projectId)
-                .eq(WorkTask::getDeleted, "0")
-                .orderByAsc(WorkTask::getSortOrder)
-                .orderByAsc(WorkTask::getParentId)
-                .orderByAsc(WorkTask::getWbsCode)
-                .orderByAsc(WorkTask::getPlannedStartTime)
-                .orderByAsc(WorkTask::getTaskId);
-        return list(wrapper);
+        return baseMapper.selectByProjectIdOrdered(projectId);
     }
 
     @Override
@@ -109,10 +84,7 @@ public class WorkTaskServiceImpl extends ServiceImpl<WorkTaskMapper, WorkTask> i
         if (ids == null || ids.isEmpty()) {
             return true;
         }
-        LambdaUpdateWrapper<WorkTask> wrapper = new LambdaUpdateWrapper<>();
-        wrapper.in(WorkTask::getTaskId, ids)
-                .set(WorkTask::getDeleted, "1");
-        return update(wrapper);
+        return baseMapper.softDeleteByIds(ids) > 0;
     }
 
     @Override
@@ -125,22 +97,13 @@ public class WorkTaskServiceImpl extends ServiceImpl<WorkTaskMapper, WorkTask> i
             if (node == null || node.getTaskId() == null) {
                 continue;
             }
-            LambdaUpdateWrapper<WorkTask> wrapper = new LambdaUpdateWrapper<>();
-            wrapper.eq(WorkTask::getTaskId, node.getTaskId())
-                    .set(WorkTask::getParentId, node.getParentId())
-                    .set(WorkTask::getSortOrder, node.getSortOrder())
-                    .set(WorkTask::getUpdateBy, updateBy)
-                    .set(WorkTask::getUpdateTime, now);
-            update(wrapper);
+            baseMapper.updateTreeNode(node.getTaskId(), node.getParentId(), node.getSortOrder(), updateBy, now);
         }
         return true;
     }
 
     private WorkTask requireTask(Long taskId) {
-        WorkTask task = page(new Page<>(1, 1, false), new LambdaQueryWrapper<WorkTask>()
-                .eq(WorkTask::getTaskId, taskId)
-                .eq(WorkTask::getDeleted, 0))
-                .getRecords().stream().findFirst().orElse(null);
+        WorkTask task = baseMapper.selectActiveByTaskId(taskId);
         if (task == null) {
             throw new ServiceException("任务不存在: " + taskId, ErrorCodeConstants.BAD_REQUEST);
         }
@@ -171,10 +134,7 @@ public class WorkTaskServiceImpl extends ServiceImpl<WorkTaskMapper, WorkTask> i
     }
 
     private boolean hasUnfinishedChildren(Long parentTaskId) {
-        return count(new LambdaQueryWrapper<WorkTask>()
-                .eq(WorkTask::getParentId, parentTaskId)
-                .eq(WorkTask::getDeleted, 0)
-                .ne(WorkTask::getStatus, "DONE")) > 0;
+        return baseMapper.countUnfinishedChildren(parentTaskId) > 0L;
     }
 
     private void cascadeToParent(Long parentTaskId, String childStatus) {
@@ -185,19 +145,15 @@ public class WorkTaskServiceImpl extends ServiceImpl<WorkTaskMapper, WorkTask> i
         LocalDateTime now = LocalDateTime.now();
 
         if ("DONE".equals(childStatus)) {
-            boolean allChildrenDone = count(new LambdaQueryWrapper<WorkTask>()
-                    .eq(WorkTask::getParentId, parentTaskId)
-                    .eq(WorkTask::getDeleted, 0)
-                    .ne(WorkTask::getStatus, "DONE")) == 0;
+            boolean allChildrenDone = baseMapper.countUnfinishedChildren(parentTaskId) == 0L;
             if (allChildrenDone && !"DONE".equals(parent.getStatus())) {
-                update(new LambdaUpdateWrapper<WorkTask>()
-                        .eq(WorkTask::getTaskId, parentTaskId)
-                        .eq(WorkTask::getDeleted, 0)
-                        .set(WorkTask::getStatus, "DONE")
-                        .set(parent.getActualStartTime() == null, WorkTask::getActualStartTime, now)
-                        .set(WorkTask::getActualEndTime, now)
-                        .set(WorkTask::getProgress, BigDecimal.valueOf(100))
-                        .set(WorkTask::getUpdateTime, now));
+                baseMapper.updateTaskStatus(
+                        parentTaskId,
+                        "DONE",
+                        now,
+                        parent.getActualStartTime() == null ? now : null,
+                        now,
+                        BigDecimal.valueOf(100));
                 if (parent.getParentId() != null) {
                     cascadeToParent(parent.getParentId(), "DONE");
                 }
@@ -206,12 +162,7 @@ public class WorkTaskServiceImpl extends ServiceImpl<WorkTaskMapper, WorkTask> i
         }
 
         if ("CANCELLED".equals(childStatus) && !"CANCELLED".equals(parent.getStatus())) {
-            update(new LambdaUpdateWrapper<WorkTask>()
-                    .eq(WorkTask::getTaskId, parentTaskId)
-                    .eq(WorkTask::getDeleted, 0)
-                    .set(WorkTask::getStatus, "CANCELLED")
-                    .set(WorkTask::getActualEndTime, now)
-                    .set(WorkTask::getUpdateTime, now));
+            baseMapper.updateTaskStatus(parentTaskId, "CANCELLED", now, null, now, null);
             if (parent.getParentId() != null) {
                 cascadeToParent(parent.getParentId(), "CANCELLED");
             }

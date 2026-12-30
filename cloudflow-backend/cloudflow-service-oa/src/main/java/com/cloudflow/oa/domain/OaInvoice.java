@@ -47,9 +47,6 @@ public class OaInvoice implements Serializable {
     private String externalLinkUrl;
     private String invoiceCode;
     private String invoiceNo;
-    @TableField(exist = false)
-    @com.fasterxml.jackson.annotation.JsonIgnore
-    private String keyword;
     private String invoiceType;
     @JsonFormat(pattern = "yyyy-MM-dd")
     private LocalDate invoiceDate;
@@ -66,14 +63,6 @@ public class OaInvoice implements Serializable {
     private Long paymentRequestId;
     private Long receivableId;
     private String status;
-    @TableField(exist = false)
-    private BigDecimal receivedAmount;
-    @TableField(exist = false)
-    private BigDecimal outstandingAmount;
-    @TableField(exist = false)
-    private BigDecimal pendingReceivedAmount;
-    @TableField(exist = false)
-    private String currency;
     private String remark;
     private Integer deleted;
     @Version

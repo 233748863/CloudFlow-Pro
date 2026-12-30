@@ -6,4 +6,12 @@
         id, tenant_id, project_id, user_id, user_name, role_code, role_name, join_date, leave_date, billable_flag, deleted, create_by, create_time, update_by, update_time
     </sql>
 
+    <select id="selectActiveByProjectId" resultType="com.cloudflow.oa.domain.OaProjectMember">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_project_member
+        WHERE tenant_id = #{tenantId}
+          AND project_id = #{projectId}
+          AND deleted = 0
+    </select>
+
 </mapper>

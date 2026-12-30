@@ -5,10 +5,12 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.datascope.DataScope;
 import com.cloudflow.oa.domain.BizExpenseClaim;
+import com.cloudflow.oa.domain.vo.ExpenseClaimVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
@@ -34,8 +36,8 @@ public interface BizExpenseClaimMapper extends BaseMapper<BizExpenseClaim> {
     /**
      * 查询报销申请详情（含明细）
      */
-    BizExpenseClaim selectClaimWithItems(@Param("id") Long id,
-                                         @Param("dataScope") DataScope dataScope);
+    ExpenseClaimVO selectClaimWithItems(@Param("id") Long id,
+                                        @Param("dataScope") DataScope dataScope);
 
     /**
      * 获取今日报销单号最大序号
@@ -67,4 +69,19 @@ public interface BizExpenseClaimMapper extends BaseMapper<BizExpenseClaim> {
                                @Param("status") String status,
                                @Param("updateBy") String updateBy,
                                @Param("updateTime") LocalDateTime updateTime);
+
+    int updateInvoiceStatus(@Param("id") Long id,
+                            @Param("invoiceStatus") String invoiceStatus,
+                            @Param("updateBy") String updateBy,
+                            @Param("updateTime") LocalDateTime updateTime);
+
+    int cancelForOffboard(@Param("tenantId") Long tenantId,
+                          @Param("id") Long id,
+                          @Param("cancellableStatuses") Collection<String> cancellableStatuses,
+                          @Param("targetStatus") String targetStatus,
+                          @Param("updateBy") String updateBy,
+                          @Param("updateTime") LocalDateTime updateTime);
+
+    long countBlockingByUserId(@Param("userId") Long userId,
+                               @Param("statuses") Collection<String> statuses);
 }

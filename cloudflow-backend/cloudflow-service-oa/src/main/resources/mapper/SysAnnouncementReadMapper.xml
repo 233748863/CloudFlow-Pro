@@ -6,4 +6,15 @@
         id, tenant_id, announcement_id, user_id, read_time
     </sql>
 
+    <select id="selectByAnnouncementId" resultType="com.cloudflow.oa.domain.SysAnnouncementRead">
+        SELECT
+            <include refid="Base_Column_List"/>
+        FROM oa_announcement_read
+        WHERE announcement_id = #{announcementId}
+        <if test="tenantId != null">
+            AND tenant_id = #{tenantId}
+        </if>
+        ORDER BY read_time DESC
+    </select>
+
 </mapper>

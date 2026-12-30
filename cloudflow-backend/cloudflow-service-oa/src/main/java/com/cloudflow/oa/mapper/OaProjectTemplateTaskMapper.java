@@ -14,4 +14,7 @@ public interface OaProjectTemplateTaskMapper extends BaseMapper<OaProjectTemplat
 
     List<OaProjectTemplateTask> selectActiveByTemplateId(@Param("tenantId") Long tenantId,
                                                          @Param("templateId") Long templateId);
+
+    int softDeleteByTemplateId(@Param("tenantId") Long tenantId,
+                               @Param("templateId") Long templateId);
 }

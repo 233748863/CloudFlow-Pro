@@ -28,4 +28,15 @@
         WHERE item_id = #{item.itemId} AND tenant_id = #{item.tenantId}
           AND quotation_id = #{item.quotationId} AND rfq_item_id = #{item.rfqItemId} AND deleted = 1
     </update>
+
+    <update id="softDeleteItem">
+        UPDATE oa_supplier_quotation_item
+        SET deleted = 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE item_id = #{itemId}
+          AND tenant_id = #{tenantId}
+          AND quotation_id = #{quotationId}
+          AND deleted = 0
+    </update>
 </mapper>

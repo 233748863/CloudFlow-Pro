@@ -208,15 +208,14 @@ public class MeetingBookingController {
             @RequestParam(required = false) Long scheduleEventId,
             @RequestParam(defaultValue = "1") Integer pageNum,
             @RequestParam(defaultValue = "10") Integer pageSize) {
-        Page<OaMeetingMinutes> page = minutesService.page(keyword, status, scheduleEventId, pageNum, pageSize);
-        List<MeetingMinutesVO> items = page.getRecords().stream().map(MeetingMinutesVO::from).toList();
-        return R.ok(new PageResult<>(items, page.getTotal(), page.getCurrent(), page.getSize()));
+        Page<MeetingMinutesVO> page = minutesService.page(keyword, status, scheduleEventId, pageNum, pageSize);
+        return R.ok(new PageResult<>(page.getRecords(), page.getTotal(), page.getCurrent(), page.getSize()));
     }
 
     @GetMapping("/minutes/{id}")
     @SaCheckPermission("oa:meeting:list")
     public R<MeetingMinutesVO> minutesDetail(@PathVariable Long id) {
-        return R.ok(MeetingMinutesVO.from(minutesService.getDetail(id)));
+        return R.ok(minutesService.getDetail(id));
     }
 
     @SysLog("新增会议纪要")

@@ -2,7 +2,6 @@ package com.cloudflow.oa.service.impl;
 
 import com.cloudflow.oa.service.OaWorkflowBridgeService;
 
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.common.redis.core.SysConfigHelper;
 import com.cloudflow.common.workflow.callback.domain.ApprovalResultDTO;
 import com.cloudflow.oa.domain.SysSupplier;
@@ -95,9 +94,8 @@ public class OaSupplierDecisionService implements OaApprovalParticipant {
             }
             OaRecordSupport.touch(supplier); OaRecordSupport.saved(suppliers.updateById(supplier));
         }
-        OaRecordSupport.saved(suppliers.update(null, new LambdaUpdateWrapper<SysSupplier>().eq(SysSupplier::getSupplierId, supplier.getSupplierId())
-                .eq(SysSupplier::getTenantId, OaRecordSupport.tenantId()).eq(SysSupplier::getInstanceId, result.getProcessInstanceId())
-                .set(SysSupplier::getInstanceId, null).set(SysSupplier::getUpdateTime, LocalDateTime.now()).set(SysSupplier::getUpdateBy, "workflow")));
+        OaRecordSupport.saved(suppliers.clearInstanceId(
+                supplier.getSupplierId(), OaRecordSupport.tenantId(), result.getProcessInstanceId(), LocalDateTime.now(), "workflow"));
         audit.record(accepted ? OaSupplierAuditService.Action.GOVERNANCE_APPROVED : OaSupplierAuditService.Action.GOVERNANCE_REJECTED,
                 before, OaSupplierAuditService.snapshot(OaRecordSupport.active(suppliers.selectById(supplier.getSupplierId()))),
                 request.getVariables(), result);

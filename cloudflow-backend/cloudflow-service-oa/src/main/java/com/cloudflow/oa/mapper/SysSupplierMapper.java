@@ -9,6 +9,8 @@ import com.cloudflow.oa.domain.vo.SupplierRfqSummaryVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -34,4 +36,19 @@ public interface SysSupplierMapper extends BaseMapper<SysSupplier> {
     List<SupplierContractSummaryVO> selectRecentContractSummaries(@Param("supplierId") Long supplierId,
                                                                   @Param("tenantId") Long tenantId,
                                                                   @Param("limit") int limit);
+
+    int clearInstanceId(@Param("supplierId") Long supplierId,
+                        @Param("tenantId") Long tenantId,
+                        @Param("instanceId") String instanceId,
+                        @Param("updateTime") LocalDateTime updateTime,
+                        @Param("updateBy") String updateBy);
+
+    int updateQualificationExpireDate(@Param("supplierId") Long supplierId,
+                                      @Param("qualificationExpireDate") LocalDate qualificationExpireDate);
+
+    int softDeleteWithVersion(@Param("supplierId") Long supplierId,
+                              @Param("tenantId") Long tenantId,
+                              @Param("version") Integer version,
+                              @Param("updateBy") String updateBy,
+                              @Param("updateTime") LocalDateTime updateTime);
 }

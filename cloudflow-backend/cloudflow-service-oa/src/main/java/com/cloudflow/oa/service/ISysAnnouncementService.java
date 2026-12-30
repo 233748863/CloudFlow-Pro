@@ -3,15 +3,16 @@ package com.cloudflow.oa.service;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.cloudflow.oa.domain.SysAnnouncement;
 import com.cloudflow.oa.domain.vo.AnnouncementManagePageVO;
+import com.cloudflow.oa.domain.vo.AnnouncementVO;
 import com.cloudflow.oa.domain.vo.ReadStatsVO;
 
 import java.util.List;
 
 public interface ISysAnnouncementService extends IService<SysAnnouncement> {
 
-    List<SysAnnouncement> getMyAnnouncements(Long userId);
+    List<AnnouncementVO> getMyAnnouncements(Long userId);
 
-    List<SysAnnouncement> getPublicAnnouncements(Integer limit);
+    List<AnnouncementVO> getPublicAnnouncements(Integer limit);
 
     boolean readAnnouncement(Long announcementId, Long userId);
 

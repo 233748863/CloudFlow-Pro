@@ -18,4 +18,20 @@
         LIMIT 1
     </select>
 
+    <select id="countByBizAndReminderType" resultType="long">
+        SELECT COUNT(1)
+        FROM oa_borrow_reminder_log
+        WHERE business_type = #{businessType}
+          AND business_id = #{businessId}
+          AND reminder_type = #{reminderType}
+    </select>
+
+    <select id="selectByBizOrderByTimeDesc" resultType="com.cloudflow.oa.domain.OaBorrowReminderLog">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_borrow_reminder_log
+        WHERE business_type = #{businessType}
+          AND business_id = #{businessId}
+        ORDER BY reminder_time DESC
+    </select>
+
 </mapper>

@@ -6,4 +6,14 @@
         id, device_id, user_id, tenant_id, device_name, last_sync_time, create_by, create_time, update_by, update_time
     </sql>
 
+    <select id="selectByDeviceAndUser" resultType="com.cloudflow.oa.domain.OaSyncDevice">
+        SELECT
+            <include refid="Base_Column_List"/>
+        FROM oa_sync_device
+        WHERE device_id = #{deviceId}
+          AND user_id = #{userId}
+          AND tenant_id = #{tenantId}
+        LIMIT 1
+    </select>
+
 </mapper>

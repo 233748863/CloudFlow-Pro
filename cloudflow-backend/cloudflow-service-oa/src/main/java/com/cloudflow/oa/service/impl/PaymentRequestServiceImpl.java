@@ -1,6 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudflow.common.audit.annotation.Audit;
@@ -117,10 +116,18 @@ public class PaymentRequestServiceImpl extends ServiceImpl<BizPaymentRequestMapp
             return false;
         }
         PaymentSourceGuard.ordinary(existing);
-        return baseMapper.update(payment, new LambdaUpdateWrapper<BizPaymentRequest>()
-                .eq(BizPaymentRequest::getId, payment.getId())
-                .isNull(BizPaymentRequest::getSourceBizType)
-                .isNull(BizPaymentRequest::getSourceBizId)) == 1;
+        if (payment.getUpdateBy() == null) {
+            String username = UserContext.getUserName();
+            payment.setUpdateBy(StringUtils.hasText(username) ? username : "system");
+        }
+        if (payment.getUpdateTime() == null) {
+            payment.setUpdateTime(LocalDateTime.now());
+        }
+        boolean updated = baseMapper.updateOrdinaryPayment(payment) == 1;
+        if (updated && payment.getVersion() != null) {
+            payment.setVersion(payment.getVersion() + 1);
+        }
+        return updated;
     }
 
     @Override

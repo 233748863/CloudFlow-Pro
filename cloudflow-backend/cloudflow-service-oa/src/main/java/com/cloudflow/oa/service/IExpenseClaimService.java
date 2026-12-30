@@ -3,6 +3,8 @@ package com.cloudflow.oa.service;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.cloudflow.oa.domain.BizExpenseClaim;
+import com.cloudflow.oa.domain.BizExpenseItem;
+import com.cloudflow.oa.domain.vo.ExpenseClaimVO;
 import com.cloudflow.oa.domain.vo.MonthlyAmountStatVO;
 
 import java.util.List;
@@ -25,7 +27,7 @@ public interface IExpenseClaimService extends IService<BizExpenseClaim> {
     /**
      * 查询报销申请详情（含明细）
      */
-    BizExpenseClaim getClaimWithItems(Long id);
+    ExpenseClaimVO getClaimWithItems(Long id);
 
     /**
      * 生成报销单号
@@ -35,12 +37,12 @@ public interface IExpenseClaimService extends IService<BizExpenseClaim> {
     /**
      * 创建报销申请（含明细）
      */
-    boolean createClaim(BizExpenseClaim claim);
+    boolean createClaim(BizExpenseClaim claim, List<BizExpenseItem> items);
 
     /**
      * 更新报销申请（含明细）
      */
-    boolean updateClaim(BizExpenseClaim claim);
+    boolean updateClaim(BizExpenseClaim claim, List<BizExpenseItem> items);
 
     /**
      * 删除报销申请

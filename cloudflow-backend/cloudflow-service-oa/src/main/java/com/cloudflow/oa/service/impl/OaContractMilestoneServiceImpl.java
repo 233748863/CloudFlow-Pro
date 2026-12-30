@@ -1,6 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
@@ -39,17 +38,10 @@ public class OaContractMilestoneServiceImpl implements IOaContractMilestoneServi
 
     @Override
     public Page<OaContractMilestone> pageMilestones(Long contractId, String status, Integer pageNum, Integer pageSize) {
-        LambdaQueryWrapper<OaContractMilestone> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(OaContractMilestone::getDeleted, 0);
-        if (contractId != null) {
-            wrapper.eq(OaContractMilestone::getContractId, contractId);
-        }
-        if (StringUtils.hasText(status)) {
-            wrapper.eq(OaContractMilestone::getStatus, status);
-        }
-        wrapper.orderByAsc(OaContractMilestone::getMilestoneNo)
-                .orderByAsc(OaContractMilestone::getId);
-        return milestoneMapper.selectPage(new Page<>(pageNum, pageSize), wrapper);
+        return milestoneMapper.selectMilestonePage(
+                new Page<>(pageNum, pageSize),
+                contractId,
+                StringUtils.hasText(status) ? status : null);
     }
 
     @Override
@@ -145,17 +137,10 @@ public class OaContractMilestoneServiceImpl implements IOaContractMilestoneServi
 
     @Override
     public Page<OaContractPaymentSchedule> pagePayments(Long contractId, String status, Integer pageNum, Integer pageSize) {
-        LambdaQueryWrapper<OaContractPaymentSchedule> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(OaContractPaymentSchedule::getDeleted, 0);
-        if (contractId != null) {
-            wrapper.eq(OaContractPaymentSchedule::getContractId, contractId);
-        }
-        if (StringUtils.hasText(status)) {
-            wrapper.eq(OaContractPaymentSchedule::getStatus, status);
-        }
-        wrapper.orderByAsc(OaContractPaymentSchedule::getPaymentNo)
-                .orderByAsc(OaContractPaymentSchedule::getId);
-        return paymentMapper.selectPage(new Page<>(pageNum, pageSize), wrapper);
+        return paymentMapper.selectPaymentPage(
+                new Page<>(pageNum, pageSize),
+                contractId,
+                StringUtils.hasText(status) ? status : null);
     }
 
     @Override

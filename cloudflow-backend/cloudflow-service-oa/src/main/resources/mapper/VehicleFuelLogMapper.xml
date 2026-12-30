@@ -2,8 +2,77 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.oa.mapper.VehicleFuelLogMapper">
 
+    <resultMap id="VehicleFuelLogResultMap" type="com.cloudflow.oa.domain.VehicleFuelLog" autoMapping="true">
+        <result column="fuel_per_100km" property="fuelPer100km"/>
+    </resultMap>
+
     <sql id="Base_Column_List">
         fuel_log_id, tenant_id, vehicle_id, fuel_date, fuel_type, liters, unit_price, total_amount, start_mileage, end_mileage, drive_distance, fuel_per_100km, station_name, receipt_url, driver_id, driver_name, remark, create_by, create_time, update_by, update_time, deleted
     </sql>
+
+    <select id="selectFuelLogPage" resultMap="VehicleFuelLogResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_vehicle_fuel_log
+        WHERE deleted = 0
+        <if test="vehicleId != null">
+            AND vehicle_id = #{vehicleId}
+        </if>
+        <if test="startDate != null">
+            AND fuel_date &gt;= #{startDate}
+        </if>
+        <if test="endDate != null">
+            AND fuel_date &lt;= #{endDate}
+        </if>
+        ORDER BY fuel_date DESC, fuel_log_id DESC
+    </select>
+
+    <select id="selectRecentByVehicleId" resultMap="VehicleFuelLogResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_vehicle_fuel_log
+        WHERE deleted = 0
+          AND vehicle_id = #{vehicleId}
+        ORDER BY fuel_date DESC, fuel_log_id DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectPreviousWithEndMileage" resultMap="VehicleFuelLogResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_vehicle_fuel_log
+        WHERE deleted = 0
+          AND vehicle_id = #{vehicleId}
+        <if test="excludeId != null">
+            AND fuel_log_id &lt;&gt; #{excludeId}
+        </if>
+        <if test="fuelDate != null">
+            AND fuel_date &lt;= #{fuelDate}
+        </if>
+          AND end_mileage IS NOT NULL
+        ORDER BY fuel_date DESC, fuel_log_id DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectRecentConsumptionHistory" resultMap="VehicleFuelLogResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_vehicle_fuel_log
+        WHERE deleted = 0
+          AND vehicle_id = #{vehicleId}
+        <if test="excludeId != null">
+            AND fuel_log_id &lt;&gt; #{excludeId}
+        </if>
+          AND fuel_per_100km IS NOT NULL
+        ORDER BY fuel_date DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectStatsLogs" resultMap="VehicleFuelLogResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_vehicle_fuel_log
+        WHERE deleted = 0
+          AND vehicle_id = #{vehicleId}
+        <if test="sinceDate != null">
+            AND fuel_date &gt;= #{sinceDate}
+        </if>
+        ORDER BY fuel_date ASC
+    </select>
 
 </mapper>

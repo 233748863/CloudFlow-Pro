@@ -2,6 +2,13 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.oa.mapper.SysConsumableMapper">
 
+    <sql id="Base_Column_List">
+        consumable_id, name, model, unit, quantity, low_stock_threshold, default_supplier_id,
+        target_stock, warn_enabled, category_id, brand, max_stock, avg_cost, stock_amount,
+        last_purchase_price, storage_location, status, last_calc_time, version, deleted,
+        tenant_id, create_by, create_time, update_by, update_time
+    </sql>
+
     <select id="selectLowStockList" resultType="com.cloudflow.oa.domain.SysConsumable">
         SELECT *
         FROM oa_consumable
@@ -83,4 +90,12 @@
         WHERE tenant_id = #{tenantId} AND business_type = 'CONSUMABLE' AND business_id = #{id}
             AND risk_code = 'CONSUMABLE_LOW_STOCK' AND risk_status IN ('OPEN', 'HANDLING', 'IGNORED')
     </update>
+
+    <select id="selectActiveById" resultType="com.cloudflow.oa.domain.SysConsumable">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_consumable
+        WHERE tenant_id = #{tenantId}
+          AND consumable_id = #{id}
+          AND deleted = 0
+    </select>
 </mapper>

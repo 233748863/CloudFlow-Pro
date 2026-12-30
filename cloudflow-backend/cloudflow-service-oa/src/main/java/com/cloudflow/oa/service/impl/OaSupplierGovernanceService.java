@@ -1,7 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.PageQuery;
@@ -47,8 +45,7 @@ public class OaSupplierGovernanceService {
     private final OaSupplierAuditService audit;
 
     public List<OaSupplierCategory> categories() {
-        return categoryMapper.selectList(new LambdaQueryWrapper<OaSupplierCategory>().eq(OaSupplierCategory::getTenantId, OaRecordSupport.tenantId())
-                .eq(OaSupplierCategory::getDeleted, 0).orderByAsc(OaSupplierCategory::getSortNo, OaSupplierCategory::getCategoryId));
+        return categoryMapper.selectAllByTenant(OaRecordSupport.tenantId());
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -91,11 +88,8 @@ public class OaSupplierGovernanceService {
         if (categoryMapper.countActiveChildren(OaRecordSupport.tenantId(), id) > 0
                 || supplierMapper.countByCategoryId(OaRecordSupport.tenantId(), id) > 0) throw new IllegalArgumentException("分类仍被引用");
         OaRecordSupport.touch(category);
-        OaRecordSupport.saved(categoryMapper.update(null, new LambdaUpdateWrapper<OaSupplierCategory>()
-                .eq(OaSupplierCategory::getCategoryId, id).eq(OaSupplierCategory::getTenantId, OaRecordSupport.tenantId())
-                .eq(OaSupplierCategory::getDeleted, 0).eq(OaSupplierCategory::getVersion, category.getVersion())
-                .set(OaSupplierCategory::getDeleted, 1).set(OaSupplierCategory::getVersion, category.getVersion() + 1)
-                .set(OaSupplierCategory::getUpdateBy, category.getUpdateBy()).set(OaSupplierCategory::getUpdateTime, category.getUpdateTime())));
+        OaRecordSupport.saved(categoryMapper.softDeleteWithVersion(id, OaRecordSupport.tenantId(), category.getVersion(),
+                category.getUpdateBy(), category.getUpdateTime()));
     }
 
     public List<OaSupplierQualification> qualifications(Long supplierId) {
@@ -121,8 +115,7 @@ public class OaSupplierGovernanceService {
             OaSupplierQualification previous = OaRecordSupport.active(qualificationMapper.selectForUpdate(qualification.getQualificationId(), OaRecordSupport.tenantId()));
             OaRecordSupport.same(previous.getSupplierId(), qualification.getSupplierId(), "资质不能更换供应商");
             OaRecordSupport.update(qualification, previous); OaRecordSupport.saved(qualificationMapper.updateById(qualification));
-            qualificationMapper.update(null, new LambdaUpdateWrapper<OaSupplierQualification>().eq(OaSupplierQualification::getQualificationId, qualification.getQualificationId())
-                    .set(OaSupplierQualification::getVerifyBy, null).set(OaSupplierQualification::getVerifyTime, null).set(OaSupplierQualification::getRejectReason, null));
+            qualificationMapper.clearVerifyFields(qualification.getQualificationId());
         }
         refreshExpiry(qualification.getSupplierId());
         return qualification.getQualificationId();
@@ -144,7 +137,7 @@ public class OaSupplierGovernanceService {
     private void refreshExpiry(Long supplierId) {
         LocalDate earliest = qualifications(supplierId).stream().filter(item -> "VERIFIED".equals(item.getVerifyStatus()) && item.getLongTermFlag() == 0)
                 .map(OaSupplierQualification::getExpireDate).filter(Objects::nonNull).min(LocalDate::compareTo).orElse(null);
-        supplierMapper.update(null, new LambdaUpdateWrapper<SysSupplier>().eq(SysSupplier::getSupplierId, supplierId).set(SysSupplier::getQualificationExpireDate, earliest));
+        supplierMapper.updateQualificationExpireDate(supplierId, earliest);
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -217,8 +210,7 @@ public class OaSupplierGovernanceService {
 
     public List<OaSupplierScoreCriteria> criteria(Long scorecardId) {
         OaRecordSupport.active(scorecardMapper.selectById(scorecardId));
-        return criteriaMapper.selectList(new LambdaQueryWrapper<OaSupplierScoreCriteria>().eq(OaSupplierScoreCriteria::getTenantId, OaRecordSupport.tenantId())
-                .eq(OaSupplierScoreCriteria::getScorecardId, scorecardId).eq(OaSupplierScoreCriteria::getDeleted, 0));
+        return criteriaMapper.selectActiveByScorecardId(OaRecordSupport.tenantId(), scorecardId);
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -273,11 +265,9 @@ public class OaSupplierGovernanceService {
         for (OaSupplierScoreCriteria previous : previousItems) {
             if (!Integer.valueOf(0).equals(previous.getDeleted()) || retained.contains(previous.getCriteriaCode())) continue;
             OaRecordSupport.touch(previous);
-            OaRecordSupport.saved(criteriaMapper.update(null, new LambdaUpdateWrapper<OaSupplierScoreCriteria>()
-                    .eq(OaSupplierScoreCriteria::getCriteriaId, previous.getCriteriaId()).eq(OaSupplierScoreCriteria::getTenantId, OaRecordSupport.tenantId())
-                    .eq(OaSupplierScoreCriteria::getScorecardId, card.getScorecardId()).eq(OaSupplierScoreCriteria::getDeleted, 0)
-                    .set(OaSupplierScoreCriteria::getDeleted, 1)
-                    .set(OaSupplierScoreCriteria::getUpdateBy, previous.getUpdateBy()).set(OaSupplierScoreCriteria::getUpdateTime, previous.getUpdateTime())));
+            OaRecordSupport.saved(criteriaMapper.softDeleteCriterion(
+                    previous.getCriteriaId(), OaRecordSupport.tenantId(), card.getScorecardId(),
+                    previous.getUpdateBy(), previous.getUpdateTime()));
         }
         return card.getScorecardId();
     }

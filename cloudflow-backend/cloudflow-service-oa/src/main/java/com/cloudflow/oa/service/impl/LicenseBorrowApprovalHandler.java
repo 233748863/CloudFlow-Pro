@@ -1,6 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.common.message.api.MessageSender;
 import com.cloudflow.common.workflow.callback.config.WorkflowCallbackConstants;
 import com.cloudflow.common.workflow.callback.domain.ApprovalResultDTO;
@@ -48,12 +47,12 @@ public class LicenseBorrowApprovalHandler implements OaApprovalParticipant {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void bindInstance(OaApprovalRequest request, String instanceId) {
-        int updated = licenseBorrowMapper.update(null, new LambdaUpdateWrapper<OaLicenseBorrow>()
-                .eq(OaLicenseBorrow::getId, request.getBusinessId())
-                .eq(OaLicenseBorrow::getInstanceId, request.getReservation())
-                .set(OaLicenseBorrow::getInstanceId, instanceId)
-                .set(OaLicenseBorrow::getUpdateBy, WorkflowCallbackConstants.WORKFLOW_UPDATE_BY)
-                .set(OaLicenseBorrow::getUpdateTime, LocalDateTime.now()));
+        int updated = licenseBorrowMapper.bindInstance(
+                request.getBusinessId(),
+                request.getReservation(),
+                instanceId,
+                WorkflowCallbackConstants.WORKFLOW_UPDATE_BY,
+                LocalDateTime.now());
         if (updated > 0) {
             oaWorkflowBridgeService.recordBinding(request, instanceId);
         }
@@ -72,14 +71,12 @@ public class LicenseBorrowApprovalHandler implements OaApprovalParticipant {
     }
 
     private boolean updateStatus(ApprovalResultDTO dto, String status) {
-        LambdaUpdateWrapper<OaLicenseBorrow> wrapper = new LambdaUpdateWrapper<>();
-        wrapper.eq(OaLicenseBorrow::getId, dto.getBusinessId())
-                .eq(OaLicenseBorrow::getInstanceId, dto.getProcessInstanceId())
-                .set(OaLicenseBorrow::getStatus, status)
-                .set(OaLicenseBorrow::getUpdateBy, WorkflowCallbackConstants.WORKFLOW_UPDATE_BY)
-                .set(OaLicenseBorrow::getUpdateTime, LocalDateTime.now());
-
-        int updated = licenseBorrowMapper.update(null, wrapper);
+        int updated = licenseBorrowMapper.updateStatusByInstance(
+                dto.getBusinessId(),
+                dto.getProcessInstanceId(),
+                status,
+                WorkflowCallbackConstants.WORKFLOW_UPDATE_BY,
+                LocalDateTime.now());
         if (updated <= 0) {
             OaLicenseBorrow borrow = licenseBorrowMapper.selectById(dto.getBusinessId());
             if (borrow == null) {

@@ -5,14 +5,17 @@ import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.oa.domain.OaInvoice;
 import com.cloudflow.oa.domain.OaInvoiceWriteoff;
+import com.cloudflow.oa.domain.vo.InvoiceVO;
 
 import java.util.List;
 
 public interface IOaInvoiceService extends IService<OaInvoice> {
 
-    PageResult<OaInvoice> queryPage(OaInvoice query, PageQuery pageQuery);
+    PageResult<InvoiceVO> queryPage(OaInvoice query, PageQuery pageQuery);
 
-    OaInvoice getInvoiceInfo(Long invoiceId);
+    PageResult<InvoiceVO> queryPage(OaInvoice query, String keyword, PageQuery pageQuery);
+
+    InvoiceVO getInvoiceInfo(Long invoiceId);
 
     boolean removeInvoices(List<Long> ids);
 
@@ -23,6 +26,8 @@ public interface IOaInvoiceService extends IService<OaInvoice> {
     boolean bindInvoice(Long invoiceId, OaInvoice invoice);
 
     boolean writeoffInvoice(OaInvoiceWriteoff writeoff);
+
+    boolean writeoffInvoice(OaInvoiceWriteoff writeoff, Integer invoiceVersion);
 
     boolean voidInvoice(Long invoiceId, String remark);
 

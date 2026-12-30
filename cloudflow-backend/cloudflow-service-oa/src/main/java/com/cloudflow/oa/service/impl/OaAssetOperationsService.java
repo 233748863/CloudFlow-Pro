@@ -2,8 +2,6 @@ package com.cloudflow.oa.service.impl;
 
 import com.cloudflow.oa.service.OaWorkflowBridgeService;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.PageQuery;
@@ -57,18 +55,9 @@ public class OaAssetOperationsService {
 
     public PageResult<AssetMovementVO> pageMovements(Long assetId, String status, PageQuery pageQuery) {
         Long tenantId = OaRecordSupport.tenantId();
-        LambdaQueryWrapper<OaAssetMovement> wrapper = new LambdaQueryWrapper<OaAssetMovement>()
-                .eq(OaAssetMovement::getTenantId, tenantId)
-                .eq(OaAssetMovement::getDeleted, 0);
-        if (assetId != null) {
-            wrapper.eq(OaAssetMovement::getAssetId, assetId);
-        }
-        if (status != null && !status.isBlank()) {
-            wrapper.eq(OaAssetMovement::getStatus, status.trim());
-        }
-        wrapper.orderByDesc(OaAssetMovement::getMovementDate)
-                .orderByDesc(OaAssetMovement::getMovementId);
-        Page<OaAssetMovement> page = movementMapper.selectPage((pageQuery == null ? new PageQuery() : pageQuery).build(), wrapper);
+        String trimmedStatus = status != null && !status.isBlank() ? status.trim() : null;
+        Page<OaAssetMovement> page = movementMapper.selectMovementPage(
+                (pageQuery == null ? new PageQuery() : pageQuery).build(), tenantId, assetId, trimmedStatus);
         List<Long> assetIds = page.getRecords().stream()
                 .map(OaAssetMovement::getAssetId)
                 .filter(Objects::nonNull)
@@ -76,10 +65,7 @@ public class OaAssetOperationsService {
                 .toList();
         java.util.Map<Long, String> assetNames = new java.util.HashMap<>();
         if (!assetIds.isEmpty()) {
-            List<SysAsset> assets = assetMapper.selectList(new LambdaQueryWrapper<SysAsset>()
-                    .select(SysAsset::getAssetId, SysAsset::getName)
-                    .eq(SysAsset::getTenantId, tenantId)
-                    .in(SysAsset::getAssetId, assetIds));
+            List<SysAsset> assets = assetMapper.selectNamesByIds(tenantId, assetIds);
             for (SysAsset asset : assets) {
                 assetNames.put(asset.getAssetId(), asset.getName());
             }
@@ -95,18 +81,9 @@ public class OaAssetOperationsService {
 
     public PageResult<AssetRepairVO> pageRepairs(Long assetId, String status, PageQuery pageQuery) {
         Long tenantId = OaRecordSupport.tenantId();
-        LambdaQueryWrapper<OaAssetRepair> wrapper = new LambdaQueryWrapper<OaAssetRepair>()
-                .eq(OaAssetRepair::getTenantId, tenantId)
-                .eq(OaAssetRepair::getDeleted, 0);
-        if (assetId != null) {
-            wrapper.eq(OaAssetRepair::getAssetId, assetId);
-        }
-        if (status != null && !status.isBlank()) {
-            wrapper.eq(OaAssetRepair::getRepairStatus, status.trim());
-        }
-        wrapper.orderByDesc(OaAssetRepair::getFailureDate)
-                .orderByDesc(OaAssetRepair::getRepairId);
-        Page<OaAssetRepair> page = repairMapper.selectPage((pageQuery == null ? new PageQuery() : pageQuery).build(), wrapper);
+        String trimmedStatus = status != null && !status.isBlank() ? status.trim() : null;
+        Page<OaAssetRepair> page = repairMapper.selectRepairPage(
+                (pageQuery == null ? new PageQuery() : pageQuery).build(), tenantId, assetId, trimmedStatus);
         List<AssetRepairVO> items = new java.util.ArrayList<>();
         for (OaAssetRepair row : page.getRecords()) {
             items.add(AssetRepairVO.from(row));
@@ -191,8 +168,7 @@ public class OaAssetOperationsService {
             asset = OaRecordSupport.active(assetMapper.selectForUpdate(asset.getAssetId(), OaRecordSupport.tenantId()));
         }
         OaRecordSupport.touch(repair); OaRecordSupport.saved(repairMapper.updateById(repair));
-        if (repairable && repairMapper.selectCount(new LambdaQueryWrapper<OaAssetRepair>().eq(OaAssetRepair::getAssetId, asset.getAssetId()).eq(OaAssetRepair::getDeleted, 0)
-                .in(OaAssetRepair::getRepairStatus, "REPORTED", "DIAGNOSING", "REPAIRING")) == 0) {
+        if (repairable && repairMapper.countOpenByAssetId(asset.getAssetId()) == 0) {
             asset.setStatus(asset.getOwnerId() == null ? "IDLE" : "IN_USE"); OaRecordSupport.touch(asset); OaRecordSupport.saved(assetMapper.updateById(asset));
         }
         record(asset.getAssetId(), "REPAIR", id, repairable ? "维修完成" : "无法修复", actions, repair);
@@ -276,8 +252,7 @@ public class OaAssetOperationsService {
         asset.setOwnerId("IN_USE".equals(status) ? movement.getToCustodianId() : null);
         if (terminal) asset.setDisposalDate(movement.getMovementDate());
         OaRecordSupport.touch(asset); OaRecordSupport.saved(assetMapper.updateById(asset));
-        assetMapper.update(null, new LambdaUpdateWrapper<SysAsset>().eq(SysAsset::getAssetId, asset.getAssetId()).set(SysAsset::getOwnerId, asset.getOwnerId())
-                .set(SysAsset::getCustodianId, asset.getCustodianId()).set(SysAsset::getCustodianName, asset.getCustodianName()));
+        assetMapper.updateCustodyFields(asset.getAssetId(), asset.getOwnerId(), asset.getCustodianId(), asset.getCustodianName());
         movement.setStatus("COMPLETED"); OaRecordSupport.touch(movement); OaRecordSupport.saved(movementMapper.updateById(movement));
         record(asset.getAssetId(), "MOVEMENT", id, "资产" + movement.getPurpose(), movement.getReason(), movement);
         audit.record(OaAssetAuditService.Action.MOVEMENT_EXECUTED, id, before, OaAssetAuditService.movement(asset, movement), java.util.Map.of(), decision);
@@ -313,9 +288,7 @@ public class OaAssetOperationsService {
         OaAssetAuditService.Snapshot before = OaAssetAuditService.repair(asset, repair);
         OaApprovalRequest request = approvals.snapshot(result);
         if (accepted) finishRepair(asset, repair, Boolean.TRUE.equals(request.getVariables().get("repairable")), request.getVariables().get("actions").toString(), result);
-        else OaRecordSupport.saved(repairMapper.update(null, new LambdaUpdateWrapper<OaAssetRepair>().eq(OaAssetRepair::getRepairId, repair.getRepairId())
-                .eq(OaAssetRepair::getTenantId, OaRecordSupport.tenantId()).set(OaAssetRepair::getInstanceId, null)
-                .set(OaAssetRepair::getUpdateTime, LocalDateTime.now()).set(OaAssetRepair::getUpdateBy, "workflow")));
+        else OaRecordSupport.saved(repairMapper.clearInstanceId(repair.getRepairId(), OaRecordSupport.tenantId(), LocalDateTime.now(), "workflow"));
         audit.record(OaAssetAuditService.Action.REPAIR_DECIDED, repair.getRepairId(), before,
                 OaAssetAuditService.repair(OaRecordSupport.active(assetMapper.selectById(asset.getAssetId())), repairMapper.selectById(repair.getRepairId())),
                 java.util.Map.of("accepted", accepted), result);

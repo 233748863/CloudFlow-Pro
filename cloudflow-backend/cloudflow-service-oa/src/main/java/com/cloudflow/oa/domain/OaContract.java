@@ -33,8 +33,6 @@ public class OaContract implements Serializable {
     private String contractType;
     private BigDecimal amount;
     private String currency;
-    @TableField(exist = false)
-    private Boolean currencyLocked;
     private Long ownerId;
     private String ownerName;
     private Long deptId;
@@ -62,10 +60,6 @@ public class OaContract implements Serializable {
     private String remark;
     private String sourceType;
     private Long sourceId;
-    @TableField(exist = false)
-    private Integer sourceVersion;
-    @TableField(exist = false)
-    private Integer opportunityVersion;
     private Long templateId;
     private Integer deleted;
     @Version

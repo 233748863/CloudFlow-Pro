@@ -12,4 +12,15 @@
         WHERE tenant_id = #{tenantId} AND rfq_id = #{rfqId} AND deleted = 0
         ORDER BY sort_no ASC, item_id ASC
     </select>
+
+    <update id="softDeleteItem">
+        UPDATE oa_purchase_rfq_item
+        SET deleted = 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE item_id = #{itemId}
+          AND tenant_id = #{tenantId}
+          AND rfq_id = #{rfqId}
+          AND deleted = 0
+    </update>
 </mapper>

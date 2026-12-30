@@ -1,6 +1,7 @@
 package com.cloudflow.oa.domain.dto;
 
 import com.cloudflow.oa.domain.BizExpenseClaim;
+import com.cloudflow.oa.domain.BizExpenseItem;
 import lombok.Data;
 import org.springframework.beans.BeanUtils;
 
@@ -39,9 +40,10 @@ public class ExpenseClaimRequest implements Serializable {
     public BizExpenseClaim toEntity() {
         BizExpenseClaim entity = new BizExpenseClaim();
         BeanUtils.copyProperties(this, entity, "items");
-        if (items != null) {
-            entity.setItems(items.stream().map(ExpenseItemRequest::toEntity).toList());
-        }
         return entity;
+    }
+
+    public List<BizExpenseItem> toItemEntities() {
+        return items == null ? List.of() : items.stream().map(ExpenseItemRequest::toEntity).toList();
     }
 }

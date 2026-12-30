@@ -6,6 +6,19 @@
         id, tenant_id, contract_id, milestone_no, milestone_name, milestone_type, planned_date, actual_date, amount, status, owner_id, owner_name, completion_remark, attachment_url, deleted, version, create_by, create_time, update_by, update_time
     </sql>
 
+    <select id="selectMilestonePage" resultType="com.cloudflow.oa.domain.OaContractMilestone">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_contract_milestone
+        WHERE deleted = 0
+        <if test="contractId != null">
+            AND contract_id = #{contractId}
+        </if>
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+        ORDER BY milestone_no ASC, id ASC
+    </select>
+
     <select id="selectByContractId" resultType="com.cloudflow.oa.domain.OaContractMilestone">
         SELECT <include refid="Base_Column_List"/>
         FROM oa_contract_milestone

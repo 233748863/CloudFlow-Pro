@@ -1,6 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudflow.common.core.context.UserContext;
@@ -96,27 +95,22 @@ public class OaTraceEventServiceImpl extends ServiceImpl<OaTraceEventMapper, OaT
     @Override
     public List<OaTraceEvent> listRecent(Integer limit) {
         int safeLimit = normalizeLimit(limit);
-        LambdaQueryWrapper<OaTraceEvent> wrapper = new LambdaQueryWrapper<OaTraceEvent>()
-                .orderByDesc(OaTraceEvent::getEventTime)
-                .orderByDesc(OaTraceEvent::getId);
-        return page(new Page<>(1, safeLimit, false), wrapper).getRecords();
+        return baseMapper.selectRecent(safeLimit);
     }
 
     @Override
     public Page<OaTraceEvent> queryAuditEvents(AuditEventQueryDTO query) {
         AuditEventQueryDTO safeQuery = query == null ? new AuditEventQueryDTO() : query;
-        LambdaQueryWrapper<OaTraceEvent> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(StringUtils.hasText(safeQuery.getBusinessType()), OaTraceEvent::getBusinessType, trimUpper(safeQuery.getBusinessType()))
-                .eq(safeQuery.getBusinessId() != null, OaTraceEvent::getBusinessId, safeQuery.getBusinessId())
-                .eq(StringUtils.hasText(safeQuery.getEventType()), OaTraceEvent::getEventType, trimUpper(safeQuery.getEventType()))
-                .like(StringUtils.hasText(safeQuery.getOperatorName()), OaTraceEvent::getOperatorName, safeQuery.getOperatorName())
-                .ge(safeQuery.getBeginTime() != null, OaTraceEvent::getEventTime, safeQuery.getBeginTime())
-                .le(safeQuery.getEndTime() != null, OaTraceEvent::getEventTime, safeQuery.getEndTime())
-                .orderByDesc(OaTraceEvent::getEventTime)
-                .orderByDesc(OaTraceEvent::getId);
         long pageNum = safeQuery.getPageNum() == null || safeQuery.getPageNum() <= 0 ? 1 : safeQuery.getPageNum();
         long pageSize = safeQuery.getPageSize() == null || safeQuery.getPageSize() <= 0 ? 10 : Math.min(safeQuery.getPageSize(), 5001);
-        return page(new Page<>(pageNum, pageSize), wrapper);
+        return baseMapper.selectAuditEventPage(
+                new Page<>(pageNum, pageSize),
+                trimUpper(safeQuery.getBusinessType()),
+                safeQuery.getBusinessId(),
+                trimUpper(safeQuery.getEventType()),
+                safeQuery.getOperatorName(),
+                safeQuery.getBeginTime(),
+                safeQuery.getEndTime());
     }
 
     @Override

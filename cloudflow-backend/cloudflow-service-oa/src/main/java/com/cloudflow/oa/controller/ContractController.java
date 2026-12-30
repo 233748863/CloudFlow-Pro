@@ -80,18 +80,14 @@ public class ContractController {
     @GetMapping("/list")
     @SaCheckPermission("oa:contract:list")
     public R<PageResult<ContractVO>> list(ContractRequest query, PageQuery pageQuery) {
-        PageResult<OaContract> page = oaContractService.queryPage(query == null ? new OaContract() : query.toEntity(), pageQuery);
-        List<ContractVO> items = page.getItems() == null
-                ? List.of()
-                : page.getItems().stream().map(ContractVO::from).toList();
-        return R.ok(new PageResult<>(items, page.getTotal(), page.getPageNum(), page.getPageSize()));
+        return R.ok(oaContractService.queryPage(query == null ? new OaContract() : query.toEntity(), pageQuery));
     }
 
     @GetMapping("/{id}")
     @SaCheckPermission("oa:contract:list")
     public R<ContractVO> getInfo(@PathVariable("id") Long id) {
         try {
-            return R.ok(ContractVO.from(oaContractService.getContractInfo(id)));
+            return R.ok(oaContractService.getContractInfo(id));
         } catch (IllegalArgumentException e) {
             return R.fail(e.getMessage());
         }
@@ -102,7 +98,7 @@ public class ContractController {
     public R<ContractDrawerVO> drawer(@PathVariable("id") Long id) {
         try {
             ContractDrawerVO drawer = new ContractDrawerVO();
-            drawer.setContract(ContractVO.from(oaContractService.getContractInfo(id)));
+            drawer.setContract(oaContractService.getContractInfo(id));
             drawer.setFulfilmentTerms(fulfilmentService.terms(id).stream().map(ContractFulfilmentTermVO::from).toList());
             drawer.setTimeline(oaContractService.listTimeline(id).stream().map(TraceEventVO::from).toList());
             drawer.setRisks(oaContractService.listRisks(id).stream().map(RiskAlertVO::from).toList());
@@ -130,7 +126,10 @@ public class ContractController {
     @SaCheckPermission("oa:contract:add")
     public R<Long> add(@RequestBody ContractRequest contract) {
         try {
-            return R.ok(oaContractService.createContract(contract == null ? null : contract.toEntity()));
+            return R.ok(oaContractService.createContract(
+                    contract == null ? null : contract.toEntity(),
+                    contract == null ? null : contract.getSourceVersion(),
+                    contract == null ? null : contract.getOpportunityVersion()));
         } catch (IllegalArgumentException e) {
             return R.fail(e.getMessage());
         }
@@ -409,20 +408,19 @@ public class ContractController {
                                                     @RequestParam(required = false) String status,
                                                     @RequestParam(defaultValue = "1") Integer pageNum,
                                                     @RequestParam(defaultValue = "10") Integer pageSize) {
-        Page<OaContractTemplate> source = oaContractTemplateService.page(keyword, category, status, pageNum, pageSize);
-        return R.ok(convertPage(source, source.getRecords().stream().map(ContractTemplateVO::from).toList()));
+        return R.ok(oaContractTemplateService.page(keyword, category, status, pageNum, pageSize));
     }
 
     @GetMapping("/template/active")
     @SaCheckPermission("oa:contract:add")
     public R<List<ContractTemplateVO>> listActiveTemplates(@RequestParam(required = false) String category) {
-        return R.ok(oaContractTemplateService.listActive(category).stream().map(ContractTemplateVO::from).toList());
+        return R.ok(oaContractTemplateService.listActive(category));
     }
 
     @GetMapping("/template/{id}")
     @SaCheckPermission("oa:contract:list")
     public R<ContractTemplateVO> getTemplateInfo(@PathVariable("id") Long id) {
-        return R.ok(ContractTemplateVO.from(oaContractTemplateService.getById(id)));
+        return R.ok(oaContractTemplateService.getById(id));
     }
 
     @SysLog("新增合同模板")
@@ -460,8 +458,7 @@ public class ContractController {
     @SaCheckPermission("oa:contract:add")
     public R<String> renderTemplate(@PathVariable("id") Long id,
                                     @RequestBody(required = false) ContractTemplateRenderRequest request) {
-        Map<String, Object> variables = request == null ? null : request.toVariablesMap();
-        return R.ok(oaContractTemplateService.renderContent(id, variables));
+        return R.ok(oaContractTemplateService.renderContent(id, request));
     }
 
     // ==================== 合同金额审批阈值 ====================

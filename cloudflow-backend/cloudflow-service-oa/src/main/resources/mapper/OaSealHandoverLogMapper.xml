@@ -6,4 +6,11 @@
         id, tenant_id, application_id, seal_id, action_type, operator_id, operator_name, action_time, remark, attachment_url, create_by, create_time
     </sql>
 
+    <select id="selectByApplicationId" resultType="com.cloudflow.oa.domain.OaSealHandoverLog">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_seal_handover_log
+        WHERE application_id = #{applicationId}
+        ORDER BY action_time DESC
+    </select>
+
 </mapper>

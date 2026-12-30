@@ -1,16 +1,16 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.oa.constant.OaBusinessTypes;
 import com.cloudflow.oa.domain.BizExpenseClaim;
-import com.cloudflow.oa.domain.BizExpenseItem;
 import com.cloudflow.oa.domain.BizPaymentRequest;
 import com.cloudflow.oa.domain.BizPurchaseRequest;
 import com.cloudflow.oa.domain.BusinessTrip;
 import com.cloudflow.oa.domain.OaLicenseBorrow;
 import com.cloudflow.oa.domain.OaSealApplication;
 import com.cloudflow.oa.domain.VehicleUsage;
+import com.cloudflow.oa.domain.vo.ExpenseClaimVO;
+import com.cloudflow.oa.domain.vo.ExpenseItemVO;
 import com.cloudflow.oa.mapper.BizExpenseClaimMapper;
 import com.cloudflow.oa.mapper.BizPaymentRequestMapper;
 import com.cloudflow.oa.mapper.BizPurchaseRequestMapper;
@@ -81,14 +81,8 @@ public class OaEmployeeOffboardService {
         int count = 0;
         LocalDateTime now = LocalDateTime.now();
         for (BusinessTrip trip : trips) {
-            int updated = businessTripMapper.update(null, new LambdaUpdateWrapper<BusinessTrip>()
-                    .eq(BusinessTrip::getTenantId, tenantId)
-                    .eq(BusinessTrip::getId, trip.getId())
-                    .eq(BusinessTrip::getDeleted, 0)
-                    .in(BusinessTrip::getStatus, CANCELLABLE_STATUSES)
-                    .set(BusinessTrip::getStatus, "CANCELLED")
-                    .set(BusinessTrip::getUpdateBy, AUTO_CANCEL_OPERATOR)
-                    .set(BusinessTrip::getUpdateTime, now));
+            int updated = businessTripMapper.cancelForOffboard(
+                    tenantId, trip.getId(), CANCELLABLE_STATUSES, "CANCELLED", AUTO_CANCEL_OPERATOR, now);
             if (updated > 0) {
                 count += updated;
                 oaWorkflowBridgeService.cancelWorkflowForTenant(
@@ -103,14 +97,8 @@ public class OaEmployeeOffboardService {
         int count = 0;
         LocalDateTime now = LocalDateTime.now();
         for (OaSealApplication application : applications) {
-            int updated = oaSealApplicationMapper.update(null, new LambdaUpdateWrapper<OaSealApplication>()
-                    .eq(OaSealApplication::getTenantId, tenantId)
-                    .eq(OaSealApplication::getId, application.getId())
-                    .eq(OaSealApplication::getDeleted, 0)
-                    .in(OaSealApplication::getStatus, CANCELLABLE_STATUSES)
-                    .set(OaSealApplication::getStatus, OaBorrowConstants.STATUS_CANCELLED)
-                    .set(OaSealApplication::getUpdateBy, AUTO_CANCEL_OPERATOR)
-                    .set(OaSealApplication::getUpdateTime, now));
+            int updated = oaSealApplicationMapper.cancelForOffboard(
+                    tenantId, application.getId(), CANCELLABLE_STATUSES, OaBorrowConstants.STATUS_CANCELLED, AUTO_CANCEL_OPERATOR, now);
             if (updated > 0) {
                 count += updated;
                 oaWorkflowBridgeService.cancelWorkflowForTenant(
@@ -125,14 +113,8 @@ public class OaEmployeeOffboardService {
         int count = 0;
         LocalDateTime now = LocalDateTime.now();
         for (OaLicenseBorrow borrow : borrows) {
-            int updated = oaLicenseBorrowMapper.update(null, new LambdaUpdateWrapper<OaLicenseBorrow>()
-                    .eq(OaLicenseBorrow::getTenantId, tenantId)
-                    .eq(OaLicenseBorrow::getId, borrow.getId())
-                    .eq(OaLicenseBorrow::getDeleted, 0)
-                    .in(OaLicenseBorrow::getStatus, CANCELLABLE_STATUSES)
-                    .set(OaLicenseBorrow::getStatus, OaBorrowConstants.STATUS_CANCELLED)
-                    .set(OaLicenseBorrow::getUpdateBy, AUTO_CANCEL_OPERATOR)
-                    .set(OaLicenseBorrow::getUpdateTime, now));
+            int updated = oaLicenseBorrowMapper.cancelForOffboard(
+                    tenantId, borrow.getId(), CANCELLABLE_STATUSES, OaBorrowConstants.STATUS_CANCELLED, AUTO_CANCEL_OPERATOR, now);
             if (updated > 0) {
                 count += updated;
                 oaWorkflowBridgeService.cancelWorkflowForTenant(
@@ -143,19 +125,16 @@ public class OaEmployeeOffboardService {
     }
 
     private int cancelVehicleUsages(Long tenantId, Long userId) {
+        List<String> cancellableVehicleStatuses = List.of(
+                VehicleConstants.USAGE_STATUS_DRAFT, VehicleConstants.USAGE_STATUS_PENDING);
         List<VehicleUsage> usages = oaEmployeeOffboardMapper.selectCancellableVehicleUsages(
-                tenantId, userId, List.of(VehicleConstants.USAGE_STATUS_DRAFT, VehicleConstants.USAGE_STATUS_PENDING));
+                tenantId, userId, cancellableVehicleStatuses);
         int count = 0;
         LocalDateTime now = LocalDateTime.now();
         for (VehicleUsage usage : usages) {
-            int updated = vehicleUsageMapper.update(null, new LambdaUpdateWrapper<VehicleUsage>()
-                    .eq(VehicleUsage::getTenantId, tenantId)
-                    .eq(VehicleUsage::getUsageId, usage.getUsageId())
-                    .eq(VehicleUsage::getDeleted, 0)
-                    .in(VehicleUsage::getStatus, List.of(VehicleConstants.USAGE_STATUS_DRAFT, VehicleConstants.USAGE_STATUS_PENDING))
-                    .set(VehicleUsage::getStatus, VehicleConstants.USAGE_STATUS_CANCELLED)
-                    .set(VehicleUsage::getUpdateBy, AUTO_CANCEL_OPERATOR)
-                    .set(VehicleUsage::getUpdateTime, now));
+            int updated = vehicleUsageMapper.cancelForOffboard(
+                    tenantId, usage.getUsageId(), cancellableVehicleStatuses,
+                    VehicleConstants.USAGE_STATUS_CANCELLED, AUTO_CANCEL_OPERATOR, now);
             if (updated > 0) {
                 count += updated;
                 oaWorkflowBridgeService.cancelWorkflowForTenant(
@@ -173,14 +152,8 @@ public class OaEmployeeOffboardService {
             if (APPROVING_STATUSES.contains(claim.getStatus())) {
                 releaseExpenseBudget(claim.getId());
             }
-            int updated = bizExpenseClaimMapper.update(null, new LambdaUpdateWrapper<BizExpenseClaim>()
-                    .eq(BizExpenseClaim::getTenantId, tenantId)
-                    .eq(BizExpenseClaim::getId, claim.getId())
-                    .eq(BizExpenseClaim::getDeleted, 0)
-                    .in(BizExpenseClaim::getStatus, CANCELLABLE_STATUSES)
-                    .set(BizExpenseClaim::getStatus, "CANCELLED")
-                    .set(BizExpenseClaim::getUpdateBy, AUTO_CANCEL_OPERATOR)
-                    .set(BizExpenseClaim::getUpdateTime, now));
+            int updated = bizExpenseClaimMapper.cancelForOffboard(
+                    tenantId, claim.getId(), CANCELLABLE_STATUSES, "CANCELLED", AUTO_CANCEL_OPERATOR, now);
             if (updated > 0) {
                 count += updated;
                 oaWorkflowBridgeService.cancelWorkflowForTenant(
@@ -198,14 +171,8 @@ public class OaEmployeeOffboardService {
             if (APPROVING_STATUSES.contains(payment.getStatus())) {
                 releasePaymentBudget(payment);
             }
-            int updated = bizPaymentRequestMapper.update(null, new LambdaUpdateWrapper<BizPaymentRequest>()
-                    .eq(BizPaymentRequest::getTenantId, tenantId)
-                    .eq(BizPaymentRequest::getId, payment.getId())
-                    .eq(BizPaymentRequest::getDeleted, 0)
-                    .in(BizPaymentRequest::getStatus, CANCELLABLE_STATUSES)
-                    .set(BizPaymentRequest::getStatus, "CANCELLED")
-                    .set(BizPaymentRequest::getUpdateBy, AUTO_CANCEL_OPERATOR)
-                    .set(BizPaymentRequest::getUpdateTime, now));
+            int updated = bizPaymentRequestMapper.cancelForOffboard(
+                    tenantId, payment.getId(), CANCELLABLE_STATUSES, "CANCELLED", AUTO_CANCEL_OPERATOR, now);
             if (updated > 0) {
                 count += updated;
                 oaWorkflowBridgeService.cancelWorkflowForTenant(
@@ -223,15 +190,8 @@ public class OaEmployeeOffboardService {
             if (APPROVING_STATUSES.contains(purchase.getStatus())) {
                 purchaseRequestService.releaseBudgetOnRejected(purchase.getId());
             }
-            int updated = bizPurchaseRequestMapper.update(null, new LambdaUpdateWrapper<BizPurchaseRequest>()
-                    .eq(BizPurchaseRequest::getTenantId, tenantId)
-                    .eq(BizPurchaseRequest::getId, purchase.getId())
-                    .eq(BizPurchaseRequest::getDeleted, 0)
-                    .in(BizPurchaseRequest::getStatus, CANCELLABLE_STATUSES)
-                    .set(BizPurchaseRequest::getStatus, "CANCELLED")
-                    .set(BizPurchaseRequest::getPaymentStatus, "DRAFT")
-                    .set(BizPurchaseRequest::getUpdateBy, AUTO_CANCEL_OPERATOR)
-                    .set(BizPurchaseRequest::getUpdateTime, now));
+            int updated = bizPurchaseRequestMapper.cancelForOffboard(
+                    tenantId, purchase.getId(), CANCELLABLE_STATUSES, "CANCELLED", "DRAFT", AUTO_CANCEL_OPERATOR, now);
             if (updated > 0) {
                 count += updated;
                 oaWorkflowBridgeService.cancelWorkflowForTenant(
@@ -242,11 +202,11 @@ public class OaEmployeeOffboardService {
     }
 
     private void releaseExpenseBudget(Long claimId) {
-        BizExpenseClaim claim = expenseClaimService.getClaimWithItems(claimId);
+        ExpenseClaimVO claim = expenseClaimService.getClaimWithItems(claimId);
         if (claim == null) {
             return;
         }
-        List<BizExpenseItem> items = claim.getItems();
+        List<ExpenseItemVO> items = claim.getItems();
         if (items == null || items.isEmpty()) {
             oaBudgetService.releaseBudget(
                     OaBusinessTypes.EXPENSE_CLAIM,
@@ -263,7 +223,7 @@ public class OaEmployeeOffboardService {
             );
             return;
         }
-        for (BizExpenseItem item : items) {
+        for (ExpenseItemVO item : items) {
             oaBudgetService.releaseBudget(
                     OaBusinessTypes.EXPENSE_CLAIM,
                     claim.getId(),

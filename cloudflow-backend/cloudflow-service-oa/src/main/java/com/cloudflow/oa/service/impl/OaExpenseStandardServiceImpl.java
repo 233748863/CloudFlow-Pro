@@ -1,7 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.oa.domain.BizExpenseClaim;
@@ -37,35 +35,18 @@ public class OaExpenseStandardServiceImpl implements IOaExpenseStandardService {
     @Override
     public Page<OaExpenseStandard> page(String keyword, String positionLevel, String category, String city,
                                         String status, Integer pageNum, Integer pageSize) {
-        LambdaQueryWrapper<OaExpenseStandard> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(OaExpenseStandard::getDeleted, 0);
-        if (StringUtils.hasText(keyword)) {
-            wrapper.like(OaExpenseStandard::getRemark, keyword);
-        }
-        if (StringUtils.hasText(positionLevel)) {
-            wrapper.eq(OaExpenseStandard::getPositionLevel, positionLevel);
-        }
-        if (StringUtils.hasText(category)) {
-            wrapper.eq(OaExpenseStandard::getCategory, category);
-        }
-        if (StringUtils.hasText(city)) {
-            wrapper.eq(OaExpenseStandard::getCity, city);
-        }
-        if (StringUtils.hasText(status)) {
-            wrapper.eq(OaExpenseStandard::getStatus, status);
-        }
-        wrapper.orderByAsc(OaExpenseStandard::getPositionLevel)
-                .orderByAsc(OaExpenseStandard::getCategory);
-        return standardMapper.selectPage(new Page<>(pageNum, pageSize), wrapper);
+        return standardMapper.selectStandardPage(
+                new Page<>(pageNum, pageSize),
+                StringUtils.hasText(keyword) ? keyword : null,
+                StringUtils.hasText(positionLevel) ? positionLevel : null,
+                StringUtils.hasText(category) ? category : null,
+                StringUtils.hasText(city) ? city : null,
+                StringUtils.hasText(status) ? status : null);
     }
 
     @Override
     public List<OaExpenseStandard> listActive() {
-        LambdaQueryWrapper<OaExpenseStandard> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(OaExpenseStandard::getDeleted, 0)
-                .eq(OaExpenseStandard::getStatus, "ACTIVE")
-                .orderByAsc(OaExpenseStandard::getStandardId);
-        return standardMapper.selectList(wrapper);
+        return standardMapper.selectActiveList();
     }
 
     @Override
@@ -117,24 +98,23 @@ public class OaExpenseStandardServiceImpl implements IOaExpenseStandardService {
         if (standard == null) {
             return false;
         }
-        return standardMapper.update(null, new LambdaUpdateWrapper<OaExpenseStandard>()
-                .eq(OaExpenseStandard::getStandardId, standardId)
-                .eq(OaExpenseStandard::getTenantId, OaRecordSupport.tenantId())
-                .eq(OaExpenseStandard::getVersion, standard.getVersion())
-                .set(OaExpenseStandard::getDeleted, 1)
-                .set(OaExpenseStandard::getVersion, standard.getVersion() + 1)
-                .set(OaExpenseStandard::getUpdateBy, UserContext.getUserName())
-                .set(OaExpenseStandard::getUpdateTime, LocalDateTime.now())) > 0;
+        return standardMapper.softDeleteByVersion(
+                standardId,
+                OaRecordSupport.tenantId(),
+                standard.getVersion(),
+                standard.getVersion() + 1,
+                UserContext.getUserName(),
+                LocalDateTime.now()) > 0;
     }
 
     @Override
-    public OaExpenseExceedResultVO validateExceed(BizExpenseClaim claim) {
+    public OaExpenseExceedResultVO validateExceed(BizExpenseClaim claim, List<BizExpenseItem> items) {
         String positionLevel = identities.applicantPositionLevel(claim.getUserId(), claim.getTenantId());
         OaExpenseLimitCalculator calculator = new OaExpenseLimitCalculator(listActive(), positionLevel);
-        OaExpenseLimitCalculator.HistoryRange range = calculator.historyRange(claim.getItems());
+        OaExpenseLimitCalculator.HistoryRange range = calculator.historyRange(items);
         List<BizExpenseItem> committed = range == null ? List.of() : itemMapper.selectCommittedUsage(
                 claim.getTenantId(), claim.getUserId(), claim.getId(), range.from(), range.until(), range.expenseTypes());
-        return calculator.evaluate(claim.getItems(), committed);
+        return calculator.evaluate(items, committed);
     }
 
     private void validateStandard(OaExpenseStandard standard) {

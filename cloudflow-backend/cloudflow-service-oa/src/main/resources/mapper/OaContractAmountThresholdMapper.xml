@@ -6,4 +6,49 @@
         id, tenant_id, business_unit, threshold_min, threshold_max, amount_tier, approver_role, status, remark, deleted, version, create_by, create_time, update_by, update_time
     </sql>
 
+    <select id="selectThresholdPage" resultType="com.cloudflow.oa.domain.OaContractAmountThreshold">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_contract_amount_threshold
+        WHERE deleted = 0
+        <if test="keyword != null and keyword != ''">
+            AND remark LIKE CONCAT('%', #{keyword}, '%')
+        </if>
+        <if test="businessUnit != null and businessUnit != ''">
+            AND business_unit = #{businessUnit}
+        </if>
+        <if test="amountTier != null and amountTier != ''">
+            AND amount_tier = #{amountTier}
+        </if>
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+        ORDER BY threshold_min ASC
+    </select>
+
+    <select id="selectActiveList" resultType="com.cloudflow.oa.domain.OaContractAmountThreshold">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_contract_amount_threshold
+        WHERE deleted = 0
+          AND status = 'ACTIVE'
+        ORDER BY threshold_min ASC
+    </select>
+
+    <select id="selectMatchCandidates" resultType="com.cloudflow.oa.domain.OaContractAmountThreshold">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_contract_amount_threshold
+        WHERE deleted = 0
+          AND status = 'ACTIVE'
+          AND tenant_id = #{tenantId}
+          <choose>
+              <when test="businessUnit == null">
+                  AND business_unit IS NULL
+              </when>
+              <otherwise>
+                  AND business_unit = #{businessUnit}
+              </otherwise>
+          </choose>
+          AND threshold_min &lt;= #{amount}
+        ORDER BY threshold_min DESC
+    </select>
+
 </mapper>

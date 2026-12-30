@@ -38,4 +38,82 @@
           AND status &lt;&gt; 'CANCELLED'
         ORDER BY sort_no ASC, task_id ASC
     </select>
+
+    <update id="updateActualHoursByVersion">
+        UPDATE oa_project_task
+        SET actual_hours = #{actualHours},
+            version = #{nextVersion},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE task_id = #{taskId}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+          AND version = #{version}
+    </update>
+
+    <update id="updateParentAndActualEnd">
+        UPDATE oa_project_task
+        SET parent_task_id = #{parentTaskId},
+            actual_end = #{actualEnd}
+        WHERE task_id = #{taskId}
+          AND deleted = 0
+    </update>
+
+    <update id="updateRefreshedNode">
+        UPDATE oa_project_task
+        SET level_path = #{task.levelPath},
+            version = #{nextVersion},
+            update_by = #{task.updateBy},
+            update_time = #{task.updateTime}
+            <if test="groupNode">
+                , actual_hours = #{task.actualHours}
+                , progress = #{task.progress}
+                , status = #{task.status}
+                , actual_start = #{task.actualStart}
+                , actual_end = #{task.actualEnd}
+            </if>
+        WHERE task_id = #{task.taskId}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+          AND version = #{task.version}
+    </update>
+
+    <update id="updateTreeNodePosition">
+        UPDATE oa_project_task
+        SET parent_task_id = #{task.parentTaskId},
+            sort_no = #{task.sortNo},
+            level_path = #{task.levelPath},
+            version = #{nextVersion},
+            update_by = #{task.updateBy},
+            update_time = #{task.updateTime}
+        WHERE task_id = #{task.taskId}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+          AND version = #{task.version}
+    </update>
+
+    <update id="softDeleteByVersion">
+        UPDATE oa_project_task
+        SET deleted = 1,
+            version = #{nextVersion},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE task_id = #{taskId}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+          AND version = #{version}
+    </update>
+
+    <update id="updateBaselineByVersion">
+        UPDATE oa_project_task
+        SET version = #{nextVersion},
+            baseline_start = #{baselineStart},
+            baseline_end = #{baselineEnd},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE task_id = #{taskId}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+          AND version = #{version}
+    </update>
 </mapper>

@@ -63,10 +63,4 @@ public class VehicleViolation {
 
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime updateTime;
-
-    @TableField(exist = false)
-    private String vehiclePlate;
-
-    @TableField(exist = false)
-    private String driverName;
 }

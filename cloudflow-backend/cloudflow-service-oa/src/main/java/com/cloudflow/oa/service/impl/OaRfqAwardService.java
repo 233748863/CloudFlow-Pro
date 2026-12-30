@@ -10,6 +10,7 @@ import com.cloudflow.common.workflow.callback.domain.ApprovalResultDTO;
 import com.cloudflow.oa.domain.*;
 import com.cloudflow.oa.domain.dto.OaApprovalRequest;
 import com.cloudflow.oa.domain.dto.RfqAwardDTO;
+import com.cloudflow.oa.domain.vo.PurchaseRequestVO;
 import com.cloudflow.oa.mapper.*;
 import com.cloudflow.oa.service.IOaTraceEventService;
 import com.cloudflow.oa.service.IPurchaseRequestService;
@@ -75,7 +76,7 @@ public class OaRfqAwardService implements OaApprovalParticipant {
     }
 
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
-    public BizPurchaseRequest createPurchase(Long id) {
+    public PurchaseRequestVO createPurchase(Long id) {
         OaPurchaseRfq rfq = OaRecordSupport.active(rfqs.selectForUpdate(id, OaRecordSupport.tenantId())); access.assertOwner(rfq);
         if (!"AWARDED".equals(rfq.getStatus())) throw new IllegalArgumentException("询价定标完成后才能生成采购申请");
         BizPurchaseRequest purchase = new BizPurchaseRequest();
@@ -98,10 +99,9 @@ public class OaRfqAwardService implements OaApprovalParticipant {
             BizPurchaseItem line = new BizPurchaseItem(); line.setConsumableId(OaRecordSupport.require(item.getConsumableId(), "物料“" + item.getItemName() + "”尚未关联耗材"));
             line.setRfqItemId(item.getItemId()); line.setQuantity(quoted.getQuantity()); line.setUnitPrice(quoted.getUnitPrice()); lines.add(line);
         }
-        purchase.setItems(lines);
-        boolean saved = purchase.getId() == null ? purchaseService.createPurchase(purchase) : purchaseService.updatePurchase(purchase);
+        boolean saved = purchase.getId() == null ? purchaseService.createPurchase(purchase, lines) : purchaseService.updatePurchase(purchase, lines);
         if (!saved) throw new IllegalStateException("采购申请保存失败，定标转换已回滚");
-        BizPurchaseRequest persisted = purchaseService.getRequestWithItems(purchase.getId());
+        PurchaseRequestVO persisted = purchaseService.getRequestWithItems(purchase.getId());
         OaPurchaseRfq linked = OaRecordSupport.active(rfqs.selectById(id));
         audit.record(OaRfqAuditService.Action.PURCHASE_CREATED, before,
                 audit.snapshot(linked, Map.of("rfq", linked, "purchase", persisted)), Map.of("purchaseId", persisted.getId()), null);

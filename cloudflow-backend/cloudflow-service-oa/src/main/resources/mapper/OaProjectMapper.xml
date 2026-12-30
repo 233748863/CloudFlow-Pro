@@ -2,6 +2,15 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.oa.mapper.OaProjectMapper">
 
+    <sql id="Base_Column_List">
+        project_id, tenant_id, instance_id, project_no, project_name, project_type, customer_id, customer_name,
+        contract_id, contract_no, owner_id, owner_name, dept_id, dept_name, start_date, end_date, actual_start_date,
+        actual_end_date, budget_amount, actual_cost_amount, progress, priority, status, risk_level, source_type,
+        source_id, source_name, baseline_version, attachment_url, remark, deleted, version, create_by, create_time,
+        update_by, update_time, estimated_cost, labor_cost_amount, purchase_cost_amount, other_cost_amount,
+        billable_amount, billed_amount, gross_margin, gross_margin_rate, actual_hours, percent_complete_mode
+    </sql>
+
     <select id="selectForUpdate" resultType="com.cloudflow.oa.domain.OaProject">
         SELECT * FROM oa_project WHERE project_id = #{id} AND tenant_id = #{tenantId} AND deleted = 0 FOR UPDATE
     </select>
@@ -176,6 +185,45 @@
             update_time = #{updateTime}
         WHERE project_id = #{projectId}
           AND instance_id = #{instanceId}
+          AND deleted = 0
+    </update>
+
+    <update id="updateAccountingTotals">
+        UPDATE oa_project
+        SET labor_cost_amount = #{laborCostAmount},
+            billable_amount = #{billableAmount},
+            purchase_cost_amount = #{purchaseCostAmount},
+            billed_amount = #{billedAmount},
+            actual_hours = #{actualHours},
+            actual_cost_amount = #{actualCostAmount},
+            gross_margin = #{grossMargin},
+            gross_margin_rate = #{grossMarginRate},
+            version = #{nextVersion},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE project_id = #{projectId}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+          AND version = #{version}
+    </update>
+
+    <select id="selectActiveByTenantOrderById" resultType="com.cloudflow.oa.domain.OaProject">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_project
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        ORDER BY project_id ASC
+    </select>
+
+    <update id="updateExecutionState">
+        UPDATE oa_project
+        SET status = #{status},
+            progress = #{progress},
+            actual_start_date = #{actualStartDate},
+            actual_end_date = #{actualEndDate},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE project_id = #{projectId}
           AND deleted = 0
     </update>
 

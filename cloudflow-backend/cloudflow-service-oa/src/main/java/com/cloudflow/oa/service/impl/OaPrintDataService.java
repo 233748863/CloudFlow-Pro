@@ -4,8 +4,8 @@ import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.exception.ServiceException;
 import com.cloudflow.common.core.printing.PrintData;
 import com.cloudflow.common.datascope.DataScopeUtils;
-import com.cloudflow.oa.domain.BizExpenseClaim;
-import com.cloudflow.oa.domain.BizPurchaseRequest;
+import com.cloudflow.oa.domain.vo.ExpenseClaimVO;
+import com.cloudflow.oa.domain.vo.PurchaseRequestVO;
 import com.cloudflow.oa.mapper.BizPurchaseRequestMapper;
 import com.cloudflow.oa.service.IExpenseClaimService;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -34,7 +34,7 @@ public class OaPrintDataService {
 
     public PrintData expense(Long id) {
         requireContext();
-        BizExpenseClaim claim = expenses.getClaimWithItems(id);
+        ExpenseClaimVO claim = expenses.getClaimWithItems(id);
         if (claim == null || !Objects.equals(UserContext.getTenantId(), claim.getTenantId())
                 || !Integer.valueOf(0).equals(claim.getDeleted())) {
             throw new ServiceException("报销单不存在或无权访问", 403);
@@ -45,7 +45,7 @@ public class OaPrintDataService {
 
     public PrintData purchase(Long id) {
         requireContext();
-        BizPurchaseRequest purchase = purchases.selectPrintableWithItems(id, UserContext.getTenantId(), DataScopeUtils.listScope());
+        PurchaseRequestVO purchase = purchases.selectPrintableWithItems(id, UserContext.getTenantId(), DataScopeUtils.listScope());
         if (purchase == null || !Objects.equals(UserContext.getTenantId(), purchase.getTenantId())
                 || !Integer.valueOf(0).equals(purchase.getDeleted())) {
             throw new ServiceException("采购单不存在或无权访问", 403);

@@ -1,6 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.oa.domain.OaAssetCategory;
@@ -122,9 +121,7 @@ public class AssetServiceImpl extends ServiceImpl<SysAssetMapper, SysAsset> impl
 
     @Override
     public AssetStatisticsVO getStatistics() {
-        List<SysAsset> assets = list(new LambdaQueryWrapper<SysAsset>()
-                .eq(SysAsset::getTenantId, OaRecordSupport.tenantId())
-                .eq(SysAsset::getDeleted, 0));
+        List<SysAsset> assets = baseMapper.selectActiveByTenant(OaRecordSupport.tenantId());
         Map<Long, String> categories = registry.categories().stream()
                 .collect(Collectors.toMap(OaAssetCategory::getCategoryId, OaAssetCategory::getCategoryName));
         AssetStatisticsVO stats = new AssetStatisticsVO();

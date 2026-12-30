@@ -86,4 +86,34 @@
         LIMIT #{limit}
     </select>
 
+    <update id="clearInstanceId">
+        UPDATE oa_supplier
+        SET instance_id = NULL,
+            update_time = #{updateTime},
+            update_by = #{updateBy}
+        WHERE supplier_id = #{supplierId}
+          AND tenant_id = #{tenantId}
+          AND instance_id = #{instanceId}
+          AND deleted = 0
+    </update>
+
+    <update id="updateQualificationExpireDate">
+        UPDATE oa_supplier
+        SET qualification_expire_date = #{qualificationExpireDate}
+        WHERE supplier_id = #{supplierId}
+          AND deleted = 0
+    </update>
+
+    <update id="softDeleteWithVersion">
+        UPDATE oa_supplier
+        SET deleted = 1,
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE supplier_id = #{supplierId}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+          AND version = #{version}
+    </update>
+
 </mapper>

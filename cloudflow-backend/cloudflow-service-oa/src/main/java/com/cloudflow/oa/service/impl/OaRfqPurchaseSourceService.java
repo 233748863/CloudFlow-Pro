@@ -1,6 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.datascope.DataScopeUtils;
 import com.cloudflow.oa.domain.*;
 import com.cloudflow.oa.mapper.*;
@@ -47,14 +46,14 @@ public class OaRfqPurchaseSourceService {
 
     public void assertWritable(BizPurchaseRequest purchase) {
         if (!"DRAFT".equals(purchase.getStatus()) || purchase.getPaymentRequestId() != null || purchase.getPaymentStatus() != null && !"NONE".equals(purchase.getPaymentStatus())
-                || receipts.selectCount(new LambdaQueryWrapper<BizPurchaseReceipt>().eq(BizPurchaseReceipt::getTenantId, OaRecordSupport.tenantId()).eq(BizPurchaseReceipt::getPurchaseId, purchase.getId())) > 0) {
+                || receipts.countByPurchaseId(OaRecordSupport.tenantId(), purchase.getId()) > 0) {
             throw new IllegalArgumentException("仅未收货、未付款的草稿采购可以编辑，审批中的申请须先撤回");
         }
     }
 
-    public void validateAndFill(BizPurchaseRequest purchase) {
+    public void validateAndFill(BizPurchaseRequest purchase, List<BizPurchaseItem> items) {
         if (purchase.getRfqId() == null) {
-            if (purchase.getItems().stream().anyMatch(item -> item.getRfqItemId() != null)) throw new IllegalArgumentException("询价物料必须关联已定标询价单");
+            if (items.stream().anyMatch(item -> item.getRfqItemId() != null)) throw new IllegalArgumentException("询价物料必须关联已定标询价单");
             if (purchase.getId() != null && !activeSources(purchase.getId()).isEmpty()) throw new IllegalArgumentException("该采购已发起询价，请先完成定标并转换采购");
             return;
         }
@@ -67,9 +66,9 @@ public class OaRfqPurchaseSourceService {
         OaRecordSupport.same(rfq.getRfqId(), quote.getRfqId(), "中标报价来源无效");
         if (!"SUBMITTED".equals(quote.getStatus()) || !"CNY".equals(quote.getCurrency())) throw new IllegalArgumentException("现有采购台账仅支持人民币已提交报价，不能直接合计其他币种");
         List<OaSupplierQuotationItem> awarded = awardedLines(quote.getQuotationId());
-        if (purchase.getItems().size() != awarded.size() || awarded.isEmpty()) throw new IllegalArgumentException("采购物料须完整保留中标报价明细");
+        if (items.size() != awarded.size() || awarded.isEmpty()) throw new IllegalArgumentException("采购物料须完整保留中标报价明细");
         Set<Long> seen = new HashSet<>(); BigDecimal total = BigDecimal.ZERO;
-        for (BizPurchaseItem item : purchase.getItems()) {
+        for (BizPurchaseItem item : items) {
             if (!seen.add(item.getRfqItemId())) throw new IllegalArgumentException("询价采购物料不能重复");
             OaSupplierQuotationItem line = awarded.stream().filter(candidate -> candidate.getRfqItemId().equals(item.getRfqItemId())).findFirst().orElseThrow(() -> new IllegalArgumentException("采购物料不属于中标报价"));
             OaPurchaseRfqItem requirement = OaRecordSupport.active(rfqItems.selectById(line.getRfqItemId()));

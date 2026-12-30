@@ -1,7 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudflow.common.audit.annotation.Audit;
@@ -45,15 +43,13 @@ public class OaSealRenewalServiceImpl extends ServiceImpl<OaSealRenewalMapper, O
 
     @Override
     public PageResult<OaSealRenewal> queryPage(OaSealRenewal query, PageQuery pageQuery) {
-        LambdaQueryWrapper<OaSealRenewal> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(query.getSealId() != null, OaSealRenewal::getSealId, query.getSealId())
-                .eq(query.getApplicantId() != null, OaSealRenewal::getApplicantId, query.getApplicantId())
-                .eq(StringUtils.hasText(query.getStatus()), OaSealRenewal::getStatus, query.getStatus())
-                .like(StringUtils.hasText(query.getRenewalNo()), OaSealRenewal::getRenewalNo, query.getRenewalNo())
-                .like(StringUtils.hasText(query.getSealName()), OaSealRenewal::getSealName, query.getSealName())
-                .eq(OaSealRenewal::getDeleted, "0")
-                .orderByDesc(OaSealRenewal::getCreateTime);
-        Page<OaSealRenewal> page = page(pageQuery.build(), wrapper);
+        Page<OaSealRenewal> page = baseMapper.selectRenewalPage(
+                pageQuery.build(),
+                query.getSealId(),
+                query.getApplicantId(),
+                StringUtils.hasText(query.getStatus()) ? query.getStatus() : null,
+                StringUtils.hasText(query.getRenewalNo()) ? query.getRenewalNo() : null,
+                StringUtils.hasText(query.getSealName()) ? query.getSealName() : null);
         return PageResult.build(page);
     }
 
@@ -211,14 +207,13 @@ public class OaSealRenewalServiceImpl extends ServiceImpl<OaSealRenewalMapper, O
             return;
         }
         LocalDateTime now = LocalDateTime.now();
-        LambdaUpdateWrapper<OaSealRenewal> wrapper = new LambdaUpdateWrapper<>();
-        wrapper.eq(OaSealRenewal::getId, id)
-                .eq(OaSealRenewal::getInstanceId, processInstanceId)
-                .in(OaSealRenewal::getStatus, OaCustodyBorrowSupport.APPROVING_STATUSES)
-                .set(OaSealRenewal::getStatus, OaBorrowConstants.STATUS_APPROVED)
-                .set(OaSealRenewal::getUpdateBy, WorkflowCallbackConstants.WORKFLOW_UPDATE_BY)
-                .set(OaSealRenewal::getUpdateTime, now);
-        if (!update(null, wrapper)) {
+        if (baseMapper.approveByInstanceAndStatuses(
+                id,
+                processInstanceId,
+                OaCustodyBorrowSupport.APPROVING_STATUSES,
+                OaBorrowConstants.STATUS_APPROVED,
+                WorkflowCallbackConstants.WORKFLOW_UPDATE_BY,
+                now) <= 0) {
             if (WorkflowCallbackInstanceGuard.shouldSkipStaleCallback(
                     "印章续期", id, renewal.getInstanceId(), processInstanceId)) {
                 return;
@@ -241,13 +236,12 @@ public class OaSealRenewalServiceImpl extends ServiceImpl<OaSealRenewalMapper, O
     @Transactional(rollbackFor = Exception.class)
     public void rejectRenewal(Long id, String processInstanceId) {
         OaSealRenewal renewal = requireRenewal(id);
-        LambdaUpdateWrapper<OaSealRenewal> wrapper = new LambdaUpdateWrapper<>();
-        wrapper.eq(OaSealRenewal::getId, id)
-                .eq(OaSealRenewal::getInstanceId, processInstanceId)
-                .set(OaSealRenewal::getStatus, OaBorrowConstants.STATUS_REJECTED)
-                .set(OaSealRenewal::getUpdateBy, WorkflowCallbackConstants.WORKFLOW_UPDATE_BY)
-                .set(OaSealRenewal::getUpdateTime, LocalDateTime.now());
-        if (!update(null, wrapper)) {
+        if (baseMapper.rejectByInstance(
+                id,
+                processInstanceId,
+                OaBorrowConstants.STATUS_REJECTED,
+                WorkflowCallbackConstants.WORKFLOW_UPDATE_BY,
+                LocalDateTime.now()) <= 0) {
             if (WorkflowCallbackInstanceGuard.shouldSkipStaleCallback(
                     "印章续期", id, renewal.getInstanceId(), processInstanceId)) {
                 return;

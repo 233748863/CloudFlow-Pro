@@ -1,6 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudflow.common.core.context.UserContext;
@@ -14,6 +13,8 @@ import com.cloudflow.oa.domain.VehicleViolation;
 import com.cloudflow.oa.domain.vo.VehicleProfileVO;
 import com.cloudflow.oa.domain.vo.VehicleScheduleItemVO;
 import com.cloudflow.oa.domain.vo.VehicleStatsVO;
+import com.cloudflow.oa.domain.vo.VehicleUsageVO;
+import com.cloudflow.oa.domain.vo.VehicleVO;
 import com.cloudflow.oa.mapper.OaRiskAlertMapper;
 import com.cloudflow.oa.mapper.SysVehicleMapper;
 import com.cloudflow.oa.mapper.VehicleExpenseMapper;
@@ -21,7 +22,6 @@ import com.cloudflow.oa.mapper.VehicleUsageMapper;
 import com.cloudflow.oa.service.IVehicleMaintenanceService;
 import com.cloudflow.oa.service.IVehicleService;
 import com.cloudflow.oa.service.IVehicleViolationService;
-import com.cloudflow.oa.util.OaContractConstants;
 import com.cloudflow.oa.util.VehicleConstants;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -46,14 +46,14 @@ public class VehicleServiceImpl extends ServiceImpl<SysVehicleMapper, SysVehicle
     private final OaRemoteReferenceService remoteReferenceService;
 
     @Override
-    public PageResult<SysVehicle> queryPage(SysVehicle vehicle, PageQuery pageQuery) {
-        Page<SysVehicle> page = (Page<SysVehicle>) vehicleMapper.selectVehiclePage(pageQuery.build(), vehicle);
+    public PageResult<VehicleVO> queryPage(SysVehicle vehicle, PageQuery pageQuery) {
+        Page<VehicleVO> page = (Page<VehicleVO>) vehicleMapper.selectVehiclePage(pageQuery.build(), vehicle);
         remoteReferenceService.hydrateVehicles(UserContext.getTenantId(), page.getRecords());
         return PageResult.build(page);
     }
 
     @Override
-    public List<SysVehicle> listAvailable() {
+    public List<VehicleVO> listAvailable() {
         return vehicleMapper.selectAvailableWithRuntime();
     }
 
@@ -75,11 +75,8 @@ public class VehicleServiceImpl extends ServiceImpl<SysVehicleMapper, SysVehicle
         long insuranceExpiring = allVehicles.stream().filter(v -> isDateWithinDays(v.getInsuranceExpiry(), 30)).count();
         long annualInspectionExpiring = allVehicles.stream().filter(v -> isDateWithinDays(v.getAnnualInspectionExpiry(), 30)).count();
         long maintenanceDue = allVehicles.stream().filter(this::isMaintenanceDue).count();
-        long pendingViolation = vehicleViolationService.count(new LambdaQueryWrapper<VehicleViolation>()
-                .in(VehicleViolation::getStatus, "PENDING", "PROCESSING"));
-        long openRiskCount = riskAlertMapper.selectCount(new LambdaQueryWrapper<OaRiskAlert>()
-                .eq(OaRiskAlert::getBusinessType, VehicleConstants.BUSINESS_TYPE_VEHICLE)
-                .in(OaRiskAlert::getRiskStatus, OaContractConstants.RISK_STATUS_OPEN, OaContractConstants.RISK_STATUS_HANDLING));
+        long pendingViolation = vehicleViolationService.countByStatuses(List.of("PENDING", "PROCESSING"));
+        long openRiskCount = riskAlertMapper.countActiveByBusinessType(VehicleConstants.BUSINESS_TYPE_VEHICLE);
 
         String startDate = LocalDate.now().minusDays(30).toString();
         String endDate = LocalDate.now().toString();
@@ -116,11 +113,11 @@ public class VehicleServiceImpl extends ServiceImpl<SysVehicleMapper, SysVehicle
         }
 
         VehicleProfileVO profile = new VehicleProfileVO();
-        profile.setVehicle(vehicle);
+        profile.setVehicle(VehicleVO.from(vehicle));
         Long tenantId = UserContext.getTenantId();
-        VehicleUsage currentUsage = usageMapper.selectCurrentUsageByVehicleId(vehicleId);
-        VehicleUsage nextUsage = usageMapper.selectNextUsageByVehicleId(vehicleId);
-        List<VehicleUsage> recentUsages = usageMapper.selectRecentUsagesByVehicleId(vehicleId, 5);
+        VehicleUsageVO currentUsage = usageMapper.selectCurrentUsageByVehicleId(vehicleId);
+        VehicleUsageVO nextUsage = usageMapper.selectNextUsageByVehicleId(vehicleId);
+        List<VehicleUsageVO> recentUsages = usageMapper.selectRecentUsagesByVehicleId(vehicleId, 5);
         remoteReferenceService.hydrateVehicleUsage(tenantId, currentUsage);
         remoteReferenceService.hydrateVehicleUsage(tenantId, nextUsage);
         remoteReferenceService.hydrateVehicleUsages(tenantId, recentUsages);
@@ -131,10 +128,8 @@ public class VehicleServiceImpl extends ServiceImpl<SysVehicleMapper, SysVehicle
 
         List<VehicleMaintenance> maintenances = vehicleMaintenanceService.listByVehicleId(vehicleId, 5);
         List<VehicleViolation> violations = vehicleViolationService.listByVehicleId(vehicleId, 5);
-        List<OaRiskAlert> risks = riskAlertMapper.selectPage(new Page<>(1, 10, false), new LambdaQueryWrapper<OaRiskAlert>()
-                .eq(OaRiskAlert::getBusinessType, VehicleConstants.BUSINESS_TYPE_VEHICLE)
-                .eq(OaRiskAlert::getBusinessId, vehicleId)
-                .orderByDesc(OaRiskAlert::getDetectedTime)).getRecords();
+        List<OaRiskAlert> risks = riskAlertMapper.selectRecentByBusiness(
+                VehicleConstants.BUSINESS_TYPE_VEHICLE, vehicleId, 10);
 
         profile.setMaintenances(maintenances);
         profile.setViolations(violations);
@@ -174,7 +169,7 @@ public class VehicleServiceImpl extends ServiceImpl<SysVehicleMapper, SysVehicle
                 && vehicle.getNextMaintenanceMileage().subtract(vehicle.getMileage()).compareTo(BigDecimal.valueOf(500)) <= 0;
     }
 
-    private BigDecimal calculateDistance(List<VehicleUsage> usages, int days) {
+    private BigDecimal calculateDistance(List<VehicleUsageVO> usages, int days) {
         if (usages == null || usages.isEmpty()) {
             return BigDecimal.ZERO;
         }

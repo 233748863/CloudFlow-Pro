@@ -1,7 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.oa.domain.OaProject;
 import com.cloudflow.oa.domain.OaProjectTask;
 import com.cloudflow.oa.mapper.OaProjectMapper;
@@ -39,10 +37,7 @@ public class ProjectExecutionStateService {
             return;
         }
 
-        List<OaProjectTask> tasks = projectTaskMapper.selectList(new LambdaQueryWrapper<OaProjectTask>()
-                .eq(OaProjectTask::getTenantId, project.getTenantId())
-                .eq(OaProjectTask::getProjectId, projectId)
-                .eq(OaProjectTask::getDeleted, 0));
+        List<OaProjectTask> tasks = projectTaskMapper.selectActiveByProjectIdOrderByTaskId(project.getTenantId(), projectId);
         boolean hasDeliverables = !tasks.isEmpty();
         boolean hasStarted = tasks.stream().anyMatch(this::isTaskStarted);
         boolean allComplete = hasDeliverables && tasks.stream().allMatch(this::isTaskCompleted);
@@ -70,15 +65,14 @@ public class ProjectExecutionStateService {
             return;
         }
 
-        LambdaUpdateWrapper<OaProject> wrapper = new LambdaUpdateWrapper<OaProject>()
-                .eq(OaProject::getProjectId, projectId)
-                .set(OaProject::getStatus, targetStatus)
-                .set(OaProject::getProgress, targetProgress)
-                .set(OaProject::getActualStartDate, targetActualStartDate)
-                .set(OaProject::getActualEndDate, targetActualEndDate)
-                .set(OaProject::getUpdateBy, updateBy)
-                .set(OaProject::getUpdateTime, LocalDateTime.now());
-        projectMapper.update(null, wrapper);
+        projectMapper.updateExecutionState(
+                projectId,
+                targetStatus,
+                targetProgress,
+                targetActualStartDate,
+                targetActualEndDate,
+                updateBy,
+                LocalDateTime.now());
     }
 
     private BigDecimal resolveProjectProgress(OaProject project, List<OaProjectTask> tasks, String targetStatus) {

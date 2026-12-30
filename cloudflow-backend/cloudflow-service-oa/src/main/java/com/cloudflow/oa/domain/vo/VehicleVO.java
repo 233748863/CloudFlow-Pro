@@ -2,6 +2,7 @@ package com.cloudflow.oa.domain.vo;
 
 import com.cloudflow.oa.domain.SysVehicle;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Data;
 import org.springframework.beans.BeanUtils;
 
@@ -52,6 +53,10 @@ public class VehicleVO {
     private String runtimeStatus;
     private Long currentUsageId;
     private String currentUsageStatus;
+    @JsonIgnore
+    private Long currentApplicantId;
+    @JsonIgnore
+    private Long currentDriverId;
     private String currentUserName;
     private String currentDriverName;
     private String currentDestination;

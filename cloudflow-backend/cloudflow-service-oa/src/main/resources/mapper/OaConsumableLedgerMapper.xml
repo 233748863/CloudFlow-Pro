@@ -1,6 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.oa.mapper.OaConsumableLedgerMapper">
+
+    <sql id="Base_Column_List">
+        ledger_id, tenant_id, consumable_id, consumable_name, model, unit, transaction_type,
+        quantity, balance_after, unit_price, amount, balance_amount_after, avg_cost_after,
+        storage_location, source_biz_type, source_biz_id, source_item_id, source_event_key,
+        operation_key, operation_line_no, operation_hash, source_ledger_id, reversal_of_ledger_id,
+        asset_log_id, beneficiary_id, beneficiary_name, dept_id, dept_name, operator_id,
+        operator_name, operate_time, remark, create_by, create_time
+    </sql>
+
     <select id="sourceContext" resultType="map">
         <choose>
             <when test="sourceType == 'PURCHASE_RECEIPT'">
@@ -125,5 +135,12 @@
         ORDER BY consumable_id, unit
         <if test="query.groupBy == 'DEPARTMENT'">, dept_id</if>
         <if test="query.groupBy == 'PERSON'">, beneficiary_id</if>
+    </select>
+
+    <select id="selectByTenantAndId" resultType="com.cloudflow.oa.domain.OaConsumableLedger">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_consumable_ledger
+        WHERE tenant_id = #{tenantId}
+          AND ledger_id = #{id}
     </select>
 </mapper>

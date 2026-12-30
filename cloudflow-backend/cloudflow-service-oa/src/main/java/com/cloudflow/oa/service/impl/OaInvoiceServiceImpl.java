@@ -1,15 +1,10 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
-import com.cloudflow.oa.domain.BizExpenseClaim;
-import com.cloudflow.oa.domain.BizPaymentRequest;
-import com.cloudflow.oa.domain.OaContract;
 import com.cloudflow.oa.domain.OaInvoice;
 import com.cloudflow.oa.domain.OaInvoiceWriteoff;
 import com.cloudflow.oa.mapper.BizExpenseClaimMapper;
@@ -53,43 +48,36 @@ public class OaInvoiceServiceImpl extends ServiceImpl<OaInvoiceMapper, OaInvoice
 
     @Override
     @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
-    public PageResult<OaInvoice> queryPage(OaInvoice query, PageQuery pageQuery) {
-        LambdaQueryWrapper<OaInvoice> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(OaInvoice::getDeleted, "0").orderByDesc(OaInvoice::getUpdateTime);
-        if (StringUtils.hasText(query.getInvoiceDirection())) {
-            wrapper.eq(OaInvoice::getInvoiceDirection, query.getInvoiceDirection());
-        }
-        if (StringUtils.hasText(query.getKeyword())) {
-            wrapper.and((LambdaQueryWrapper<OaInvoice> matches) -> matches
-                    .like(OaInvoice::getInvoiceCode, query.getKeyword())
-                    .or().like(OaInvoice::getInvoiceNo, query.getKeyword()));
-        }
-        if (StringUtils.hasText(query.getInvoiceCode())) {
-            wrapper.like(OaInvoice::getInvoiceCode, query.getInvoiceCode());
-        }
-        if (StringUtils.hasText(query.getInvoiceNo())) {
-            wrapper.like(OaInvoice::getInvoiceNo, query.getInvoiceNo());
-        }
-        if (StringUtils.hasText(query.getStatus())) {
-            wrapper.eq(OaInvoice::getStatus, query.getStatus());
-        }
-        if (query.getReceivableId() != null) {
-            wrapper.eq(OaInvoice::getReceivableId, query.getReceivableId());
-        }
-        if (query.getCustomerId() != null) {
-            wrapper.eq(OaInvoice::getCustomerId, query.getCustomerId());
-        }
-        Page<OaInvoice> result = page(pageQuery.build(), wrapper);
-        result.getRecords().forEach(this::summarize);
-        return PageResult.build(result);
+    public PageResult<com.cloudflow.oa.domain.vo.InvoiceVO> queryPage(OaInvoice query, PageQuery pageQuery) {
+        return queryPage(query, null, pageQuery);
     }
 
     @Override
     @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
-    public OaInvoice getInvoiceInfo(Long invoiceId) {
+    public PageResult<com.cloudflow.oa.domain.vo.InvoiceVO> queryPage(OaInvoice query, String keyword, PageQuery pageQuery) {
+        Page<OaInvoice> result = baseMapper.selectInvoicePage(
+                pageQuery.build(),
+                StringUtils.hasText(query.getInvoiceDirection()) ? query.getInvoiceDirection() : null,
+                StringUtils.hasText(keyword) ? keyword : null,
+                StringUtils.hasText(query.getInvoiceCode()) ? query.getInvoiceCode() : null,
+                StringUtils.hasText(query.getInvoiceNo()) ? query.getInvoiceNo() : null,
+                StringUtils.hasText(query.getStatus()) ? query.getStatus() : null,
+                query.getReceivableId(),
+                query.getCustomerId());
+        List<com.cloudflow.oa.domain.vo.InvoiceVO> items = result.getRecords().stream()
+                .map(com.cloudflow.oa.domain.vo.InvoiceVO::from)
+                .peek(this::summarize)
+                .toList();
+        return PageResult.of(items, result.getTotal(), (int) result.getCurrent(), (int) result.getSize());
+    }
+
+    @Override
+    @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+    public com.cloudflow.oa.domain.vo.InvoiceVO getInvoiceInfo(Long invoiceId) {
         OaInvoice invoice = requireInvoice(invoiceId);
-        summarize(invoice);
-        return invoice;
+        com.cloudflow.oa.domain.vo.InvoiceVO vo = com.cloudflow.oa.domain.vo.InvoiceVO.from(invoice);
+        summarize(vo);
+        return vo;
     }
 
     @Override
@@ -219,12 +207,18 @@ public class OaInvoiceServiceImpl extends ServiceImpl<OaInvoiceMapper, OaInvoice
     @Override
     @Transactional(rollbackFor = Exception.class, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public boolean writeoffInvoice(OaInvoiceWriteoff writeoff) {
+        return writeoffInvoice(writeoff, null);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
+    public boolean writeoffInvoice(OaInvoiceWriteoff writeoff, Integer invoiceVersion) {
         if (writeoff == null || writeoff.getInvoiceId() == null || writeoff.getWriteoffAmount() == null) {
             throw new IllegalArgumentException("核销信息不完整");
         }
         Locked locked = lockInvoice(writeoff.getInvoiceId());
         OaInvoice invoice = locked.invoice();
-        requireVersion(invoice, writeoff.getInvoiceVersion());
+        requireVersion(invoice, invoiceVersion);
         if ("VOID".equals(invoice.getStatus())) {
             throw new IllegalArgumentException("作废发票不能继续核销");
         }
@@ -339,10 +333,7 @@ public class OaInvoiceServiceImpl extends ServiceImpl<OaInvoiceMapper, OaInvoice
     @Override
     public List<OaInvoiceWriteoff> listWriteoffHistory(Long invoiceId) {
         requireInvoice(invoiceId);
-        return invoiceWriteoffMapper.selectList(new LambdaQueryWrapper<OaInvoiceWriteoff>()
-                .eq(OaInvoiceWriteoff::getInvoiceId, invoiceId)
-                .orderByDesc(OaInvoiceWriteoff::getWriteoffDate)
-                .orderByDesc(OaInvoiceWriteoff::getWriteoffId));
+        return invoiceWriteoffMapper.selectByInvoiceIdOrdered(invoiceId);
     }
 
     @Override
@@ -405,7 +396,7 @@ public class OaInvoiceServiceImpl extends ServiceImpl<OaInvoiceMapper, OaInvoice
         if (expected == null || !Objects.equals(expected, invoice.getVersion())) throw new IllegalArgumentException("发票已被修改，请刷新核对后重试");
     }
 
-    private void summarize(OaInvoice invoice) {
+    private void summarize(com.cloudflow.oa.domain.vo.InvoiceVO invoice) {
         if (invoice.getReceivableId() != null) receipts.summarize(invoice);
         else {
             BigDecimal amount = getWriteoffAmount(invoice.getInvoiceId());
@@ -415,8 +406,7 @@ public class OaInvoiceServiceImpl extends ServiceImpl<OaInvoiceMapper, OaInvoice
     }
 
     private BigDecimal getWriteoffAmount(Long invoiceId) {
-        return invoiceWriteoffMapper.selectList(new LambdaQueryWrapper<OaInvoiceWriteoff>()
-                        .eq(OaInvoiceWriteoff::getInvoiceId, invoiceId))
+        return invoiceWriteoffMapper.selectByInvoiceId(invoiceId)
                 .stream()
                 .map(OaInvoiceWriteoff::getWriteoffAmount)
                 .filter(v -> v != null)
@@ -436,43 +426,21 @@ public class OaInvoiceServiceImpl extends ServiceImpl<OaInvoiceMapper, OaInvoice
     }
 
     private void updateExpenseInvoiceStatus(Long expenseClaimId) {
-        String status = aggregateInvoiceStatus(new LambdaQueryWrapper<OaInvoice>()
-                .eq(OaInvoice::getExpenseClaimId, expenseClaimId)
-                .eq(OaInvoice::getDeleted, "0"));
-        LambdaUpdateWrapper<BizExpenseClaim> wrapper = new LambdaUpdateWrapper<>();
-        wrapper.eq(BizExpenseClaim::getId, expenseClaimId)
-                .set(BizExpenseClaim::getInvoiceStatus, status)
-                .set(BizExpenseClaim::getUpdateBy, resolveUserName())
-                .set(BizExpenseClaim::getUpdateTime, LocalDateTime.now());
-        expenseClaimMapper.update(null, wrapper);
+        String status = aggregateInvoiceStatus(baseMapper.selectByExpenseClaimId(expenseClaimId));
+        expenseClaimMapper.updateInvoiceStatus(expenseClaimId, status, resolveUserName(), LocalDateTime.now());
     }
 
     private void updatePaymentInvoiceStatus(Long paymentRequestId) {
-        String status = aggregateInvoiceStatus(new LambdaQueryWrapper<OaInvoice>()
-                .eq(OaInvoice::getPaymentRequestId, paymentRequestId)
-                .eq(OaInvoice::getDeleted, "0"));
-        LambdaUpdateWrapper<BizPaymentRequest> wrapper = new LambdaUpdateWrapper<>();
-        wrapper.eq(BizPaymentRequest::getId, paymentRequestId)
-                .set(BizPaymentRequest::getInvoiceStatus, status)
-                .set(BizPaymentRequest::getUpdateBy, resolveUserName())
-                .set(BizPaymentRequest::getUpdateTime, LocalDateTime.now());
-        paymentRequestMapper.update(null, wrapper);
+        String status = aggregateInvoiceStatus(baseMapper.selectByPaymentRequestId(paymentRequestId));
+        paymentRequestMapper.updateInvoiceStatus(paymentRequestId, status, resolveUserName(), LocalDateTime.now());
     }
 
     private void updateContractInvoiceStatus(Long contractId) {
-        String status = aggregateInvoiceStatus(new LambdaQueryWrapper<OaInvoice>()
-                .eq(OaInvoice::getContractId, contractId)
-                .eq(OaInvoice::getDeleted, "0"));
-        LambdaUpdateWrapper<OaContract> wrapper = new LambdaUpdateWrapper<>();
-        wrapper.eq(OaContract::getContractId, contractId)
-                .set(OaContract::getInvoiceStatus, status)
-                .set(OaContract::getUpdateBy, resolveUserName())
-                .set(OaContract::getUpdateTime, LocalDateTime.now());
-        contractMapper.update(null, wrapper);
+        String status = aggregateInvoiceStatus(baseMapper.selectByContractId(contractId));
+        contractMapper.updateInvoiceStatus(contractId, status, resolveUserName(), LocalDateTime.now());
     }
 
-    private String aggregateInvoiceStatus(LambdaQueryWrapper<OaInvoice> wrapper) {
-        List<OaInvoice> invoices = list(wrapper);
+    private String aggregateInvoiceStatus(List<OaInvoice> invoices) {
         if (invoices.isEmpty()) {
             return "NONE";
         }

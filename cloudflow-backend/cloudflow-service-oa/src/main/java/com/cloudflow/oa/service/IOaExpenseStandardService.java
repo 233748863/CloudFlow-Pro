@@ -2,6 +2,7 @@ package com.cloudflow.oa.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.oa.domain.BizExpenseClaim;
+import com.cloudflow.oa.domain.BizExpenseItem;
 import com.cloudflow.oa.domain.OaExpenseStandard;
 import com.cloudflow.oa.domain.vo.OaExpenseExceedResultVO;
 
@@ -26,5 +27,5 @@ public interface IOaExpenseStandardService {
     boolean remove(Long standardId);
 
     /** 按每笔发生城市与日期匹配各周期标准，累计同申请人已提交、已通过、已付款费用。 */
-    OaExpenseExceedResultVO validateExceed(BizExpenseClaim claim);
+    OaExpenseExceedResultVO validateExceed(BizExpenseClaim claim, List<BizExpenseItem> items);
 }

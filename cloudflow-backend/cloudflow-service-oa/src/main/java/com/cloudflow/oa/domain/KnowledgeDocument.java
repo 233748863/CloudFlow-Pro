@@ -81,11 +81,4 @@ public class KnowledgeDocument implements Serializable {
 
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime updateTime;
-
-    @TableField(exist = false)
-    @JsonProperty("isRead")
-    private Boolean isRead;
-
-    @TableField(exist = false)
-    private Integer readCount;
 }

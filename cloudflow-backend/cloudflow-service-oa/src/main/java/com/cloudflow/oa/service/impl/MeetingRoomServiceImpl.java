@@ -6,7 +6,6 @@ import com.cloudflow.oa.domain.SysScheduleEvent;
 import com.cloudflow.oa.mapper.MeetingRoomMapper;
 import com.cloudflow.oa.service.IMeetingRoomService;
 import com.cloudflow.common.audit.annotation.Audit;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.oa.mapper.OaMeetingMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -57,11 +56,7 @@ public class MeetingRoomServiceImpl extends ServiceImpl<MeetingRoomMapper, Meeti
                     "ROOM_EXISTING_BOOKINGS", "会议室有尚未结束的预约，不能停用或将容量降至预约人数以下");
         }
         OaRecordSupport.touch(room);
-        int changed = baseMapper.update(null, new LambdaUpdateWrapper<MeetingRoom>().eq(MeetingRoom::getRoomId, room.getRoomId())
-                .eq(MeetingRoom::getTenantId, OaRecordSupport.tenantId()).eq(MeetingRoom::getVersion, room.getVersion())
-                .set(MeetingRoom::getName, room.getName()).set(MeetingRoom::getCapacity, room.getCapacity()).set(MeetingRoom::getLocation, room.getLocation())
-                .set(MeetingRoom::getEquipment, room.getEquipment()).set(MeetingRoom::getStatus, room.getStatus())
-                .set(MeetingRoom::getUpdateBy, room.getUpdateBy()).set(MeetingRoom::getUpdateTime, room.getUpdateTime()).set(MeetingRoom::getVersion, room.getVersion() + 1));
+        int changed = baseMapper.updateBaseFieldsWithVersion(room, OaRecordSupport.tenantId());
         OaRecordSupport.saved(changed);
         return true;
     }

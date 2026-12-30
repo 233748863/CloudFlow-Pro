@@ -14,4 +14,12 @@
           AND deleted = 0
         ORDER BY sort_no ASC, template_task_id ASC
     </select>
+
+    <update id="softDeleteByTemplateId">
+        UPDATE oa_project_template_task
+        SET deleted = 1
+        WHERE tenant_id = #{tenantId}
+          AND template_id = #{templateId}
+          AND deleted = 0
+    </update>
 </mapper>

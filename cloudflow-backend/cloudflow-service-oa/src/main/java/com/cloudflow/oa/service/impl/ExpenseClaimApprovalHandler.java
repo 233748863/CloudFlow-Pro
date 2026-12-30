@@ -6,6 +6,7 @@ import com.cloudflow.common.workflow.callback.util.WorkflowCallbackInstanceGuard
 import com.cloudflow.oa.constant.OaBusinessTypes;
 import com.cloudflow.oa.domain.BizExpenseClaim;
 import com.cloudflow.oa.domain.dto.OaApprovalRequest;
+import com.cloudflow.oa.domain.vo.ExpenseClaimVO;
 import com.cloudflow.oa.mapper.BizExpenseClaimMapper;
 import com.cloudflow.oa.service.IExpenseClaimService;
 import com.cloudflow.oa.service.IOaBudgetService;
@@ -95,7 +96,7 @@ public class ExpenseClaimApprovalHandler implements OaApprovalParticipant {
     }
 
     private void releaseBudget(Long claimId) {
-        BizExpenseClaim claim = expenseClaimService.getClaimWithItems(claimId);
+        ExpenseClaimVO claim = expenseClaimService.getClaimWithItems(claimId);
         if (claim == null) {
             return;
         }

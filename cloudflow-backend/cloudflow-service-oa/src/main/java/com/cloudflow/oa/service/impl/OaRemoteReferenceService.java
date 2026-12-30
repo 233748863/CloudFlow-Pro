@@ -2,8 +2,8 @@ package com.cloudflow.oa.service.impl;
 
 import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.holiday.domain.DayTypeInfo;
-import com.cloudflow.oa.domain.SysVehicle;
-import com.cloudflow.oa.domain.VehicleUsage;
+import com.cloudflow.oa.domain.vo.VehicleUsageVO;
+import com.cloudflow.oa.domain.vo.VehicleVO;
 import com.cloudflow.oa.domain.vo.MeetingViews;
 import com.cloudflow.oa.domain.vo.VehicleScheduleItemVO;
 import com.cloudflow.oa.service.remote.OaAuthReferenceClient;
@@ -220,12 +220,12 @@ public class OaRemoteReferenceService {
         return hasPermission(tenantId, userId, "workflow:task:complete", true, true);
     }
 
-    public void hydrateVehicles(Long tenantId, List<SysVehicle> vehicles) {
+    public void hydrateVehicles(Long tenantId, List<VehicleVO> vehicles) {
         if (vehicles == null || vehicles.isEmpty()) {
             return;
         }
         Set<Long> userIds = new LinkedHashSet<>();
-        for (SysVehicle vehicle : vehicles) {
+        for (VehicleVO vehicle : vehicles) {
             if (vehicle == null) {
                 continue;
             }
@@ -240,7 +240,7 @@ public class OaRemoteReferenceService {
             return;
         }
         Map<Long, OaRemoteModels.UserOptionVO> users = userMap(tenantId, userIds, true);
-        for (SysVehicle vehicle : vehicles) {
+        for (VehicleVO vehicle : vehicles) {
             if (vehicle == null) {
                 continue;
             }
@@ -253,18 +253,18 @@ public class OaRemoteReferenceService {
         }
     }
 
-    public void hydrateVehicleUsage(Long tenantId, VehicleUsage usage) {
+    public void hydrateVehicleUsage(Long tenantId, VehicleUsageVO usage) {
         if (usage != null) {
             hydrateVehicleUsages(tenantId, List.of(usage));
         }
     }
 
-    public void hydrateVehicleUsages(Long tenantId, List<VehicleUsage> usages) {
+    public void hydrateVehicleUsages(Long tenantId, List<VehicleUsageVO> usages) {
         if (usages == null || usages.isEmpty()) {
             return;
         }
         Set<Long> userIds = new LinkedHashSet<>();
-        for (VehicleUsage usage : usages) {
+        for (VehicleUsageVO usage : usages) {
             if (usage == null) {
                 continue;
             }
@@ -279,7 +279,7 @@ public class OaRemoteReferenceService {
             return;
         }
         Map<Long, OaRemoteModels.UserOptionVO> users = userMap(tenantId, userIds, true);
-        for (VehicleUsage usage : usages) {
+        for (VehicleUsageVO usage : usages) {
             if (usage == null) {
                 continue;
             }

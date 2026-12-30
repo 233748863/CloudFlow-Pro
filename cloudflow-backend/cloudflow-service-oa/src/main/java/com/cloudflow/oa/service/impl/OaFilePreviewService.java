@@ -6,13 +6,9 @@ import com.cloudflow.common.core.file.FilePreviewBinding;
 import com.cloudflow.common.core.file.FilePreviewReferences;
 import com.cloudflow.common.core.file.FilePreviewRequest;
 import com.cloudflow.common.security.file.FilePreviewAccess;
-import com.cloudflow.oa.domain.BizExpenseClaim;
-import com.cloudflow.oa.domain.BizExpenseItem;
 import com.cloudflow.oa.domain.KnowledgeDocVersion;
-import com.cloudflow.oa.domain.KnowledgeDocument;
 import com.cloudflow.oa.domain.OaContract;
 import com.cloudflow.oa.domain.OaContractFulfilmentTerm;
-import com.cloudflow.oa.domain.OaInvoice;
 import com.cloudflow.oa.domain.OaLicense;
 import com.cloudflow.oa.domain.OaLicenseBorrow;
 import com.cloudflow.oa.domain.OaSealApplication;
@@ -23,8 +19,13 @@ import com.cloudflow.oa.domain.OaLicenseHandoverLog;
 import com.cloudflow.oa.domain.OaSealHandoverLog;
 import com.cloudflow.oa.domain.BusinessTrip;
 import com.cloudflow.oa.domain.BizPaymentRequest;
-import com.cloudflow.oa.domain.BizPurchaseRequest;
 import com.cloudflow.oa.domain.OaContractMilestone;
+import com.cloudflow.oa.domain.vo.ContractVO;
+import com.cloudflow.oa.domain.vo.ExpenseClaimVO;
+import com.cloudflow.oa.domain.vo.ExpenseItemVO;
+import com.cloudflow.oa.domain.vo.InvoiceVO;
+import com.cloudflow.oa.domain.vo.KnowledgeDocumentVO;
+import com.cloudflow.oa.domain.vo.PurchaseRequestVO;
 import com.cloudflow.oa.service.IPurchaseRequestService;
 import com.cloudflow.oa.service.IOaContractMilestoneService;
 import com.cloudflow.oa.service.IPaymentRequestService;
@@ -82,14 +83,14 @@ public class OaFilePreviewService {
         request.validated();
         if ("OA_PURCHASE_REQUEST".equals(request.bizType())) {
             StpUtil.checkPermission("oa:purchase:list");
-            BizPurchaseRequest record = purchases.getAccessibleRequestWithItems(request.businessId());
+            PurchaseRequestVO record = purchases.getAccessibleRequestWithItems(request.businessId());
             if (record == null || !Integer.valueOf(0).equals(record.getDeleted())) throw FilePreviewReferences.denied();
             tenant(record.getTenantId());
             return binding(request, record.getAttachmentUrl(), String.valueOf(record.getVersion()));
         }
         if ("OA_CONTRACT_MILESTONE".equals(request.bizType())) {
             StpUtil.checkPermission("oa:contract:list");
-            OaContract parent = contracts.getContractInfo(request.businessId());
+            ContractVO parent = contracts.getContractInfo(request.businessId());
             if (parent == null || !Integer.valueOf(0).equals(parent.getDeleted())) throw FilePreviewReferences.denied();
             tenant(parent.getTenantId());
             OaContractMilestone record = milestones.listByContract(request.businessId()).stream()
@@ -228,7 +229,7 @@ public class OaFilePreviewService {
 
     private FilePreviewBinding contract(FilePreviewRequest request) {
         StpUtil.checkPermission("oa:contract:list");
-        OaContract record = contracts.getContractInfo(request.businessId());
+        ContractVO record = contracts.getContractInfo(request.businessId());
         tenant(record.getTenantId());
         return binding(request, "archive".equals(request.slot()) ? record.getArchiveAttachmentUrl() : record.getAttachmentUrl(), String.valueOf(record.getVersion()));
     }
@@ -242,7 +243,7 @@ public class OaFilePreviewService {
 
     private FilePreviewBinding knowledge(FilePreviewRequest request) {
         StpUtil.checkPermission("oa:knowledge:list");
-        KnowledgeDocument record = knowledge.getReadableDetail(request.businessId());
+        KnowledgeDocumentVO record = knowledge.getReadableDetail(request.businessId());
         tenant(record.getTenantId());
         if (request.versionNo() == null) return binding(request, record.getAttachmentUrl(), String.valueOf(record.getVersion()));
         KnowledgeDocVersion version = versions.getVersion(record.getDocumentId(), request.versionNo());
@@ -253,9 +254,9 @@ public class OaFilePreviewService {
 
     private FilePreviewBinding expense(FilePreviewRequest request) {
         StpUtil.checkPermission("oa:expense:list");
-        BizExpenseClaim record = expenses.getClaimWithItems(request.businessId());
+        ExpenseClaimVO record = expenses.getClaimWithItems(request.businessId());
         tenant(record.getTenantId());
-        BizExpenseItem item = record.getItems() == null ? null : record.getItems().stream()
+        ExpenseItemVO item = record.getItems() == null ? null : record.getItems().stream()
                 .filter(value -> Objects.equals(value.getId(), request.childId()) && Objects.equals(value.getClaimId(), record.getId()))
                 .findFirst().orElse(null);
         if (item == null) throw FilePreviewReferences.denied();
@@ -264,7 +265,7 @@ public class OaFilePreviewService {
 
     private FilePreviewBinding invoice(FilePreviewRequest request) {
         StpUtil.checkPermission("oa:invoice:list");
-        OaInvoice record = invoices.getInvoiceInfo(request.businessId());
+        InvoiceVO record = invoices.getInvoiceInfo(request.businessId());
         tenant(record.getTenantId());
         return binding(request, record.getImageUrl(), String.valueOf(record.getVersion()));
     }

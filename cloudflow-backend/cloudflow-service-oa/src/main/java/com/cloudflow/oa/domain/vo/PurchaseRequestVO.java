@@ -2,6 +2,7 @@ package com.cloudflow.oa.domain.vo;
 
 import com.cloudflow.oa.domain.BizPurchaseRequest;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Data;
 import org.springframework.beans.BeanUtils;
 
@@ -45,6 +46,8 @@ public class PurchaseRequestVO {
     private String customerName;
     private String budgetSubjectCode;
     private String budgetSubjectName;
+    @JsonIgnore
+    private Integer deleted;
     private Integer version;
     private String createBy;
 
@@ -65,9 +68,6 @@ public class PurchaseRequestVO {
         }
         PurchaseRequestVO vo = new PurchaseRequestVO();
         BeanUtils.copyProperties(entity, vo, "items");
-        if (entity.getItems() != null) {
-            vo.setItems(entity.getItems().stream().map(PurchaseItemVO::from).toList());
-        }
         return vo;
     }
 }

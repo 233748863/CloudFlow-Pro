@@ -1,7 +1,5 @@
 package com.cloudflow.oa.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudflow.common.core.context.UserContext;
@@ -10,7 +8,6 @@ import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.common.redis.core.SysConfigHelper;
 import com.cloudflow.oa.domain.OaLicenseExpiryReminderLog;
 import com.cloudflow.oa.domain.OaLicense;
-import com.cloudflow.oa.domain.OaLicenseBorrow;
 import com.cloudflow.oa.mapper.OaLicenseExpiryReminderLogMapper;
 import com.cloudflow.oa.mapper.OaLicenseBorrowMapper;
 import com.cloudflow.oa.mapper.OaLicenseMapper;
@@ -48,24 +45,19 @@ public class OaLicenseServiceImpl extends ServiceImpl<OaLicenseMapper, OaLicense
 
     @Override
     public PageResult<OaLicense> queryPage(OaLicense query, PageQuery pageQuery) {
-        LambdaQueryWrapper<OaLicense> wrapper = new LambdaQueryWrapper<>();
-        wrapper.like(StringUtils.hasText(query.getLicenseName()), OaLicense::getLicenseName, query.getLicenseName())
-                .like(StringUtils.hasText(query.getLicenseCode()), OaLicense::getLicenseCode, query.getLicenseCode())
-                .like(StringUtils.hasText(query.getLicenseNo()), OaLicense::getLicenseNo, query.getLicenseNo())
-                .eq(StringUtils.hasText(query.getLicenseType()), OaLicense::getLicenseType, query.getLicenseType())
-                .eq(StringUtils.hasText(query.getStatus()), OaLicense::getStatus, query.getStatus())
-                .eq(OaLicense::getDeleted, "0")
-                .orderByDesc(OaLicense::getCreateTime);
-        Page<OaLicense> page = page(pageQuery.build(), wrapper);
+        Page<OaLicense> page = baseMapper.selectLicensePage(
+                pageQuery.build(),
+                StringUtils.hasText(query.getLicenseName()) ? query.getLicenseName() : null,
+                StringUtils.hasText(query.getLicenseCode()) ? query.getLicenseCode() : null,
+                StringUtils.hasText(query.getLicenseNo()) ? query.getLicenseNo() : null,
+                StringUtils.hasText(query.getLicenseType()) ? query.getLicenseType() : null,
+                StringUtils.hasText(query.getStatus()) ? query.getStatus() : null);
         return PageResult.build(page);
     }
 
     @Override
     public List<OaLicense> listAvailable() {
-        return list(new LambdaQueryWrapper<OaLicense>()
-                .eq(OaLicense::getStatus, OaBorrowConstants.RESOURCE_AVAILABLE)
-                .eq(OaLicense::getDeleted, "0")
-                .orderByAsc(OaLicense::getLicenseName));
+        return baseMapper.selectAvailableList(OaBorrowConstants.RESOURCE_AVAILABLE);
     }
 
     @Override
@@ -81,21 +73,17 @@ public class OaLicenseServiceImpl extends ServiceImpl<OaLicenseMapper, OaLicense
     public PageResult<OaLicense> queryExpiringPage(Integer days, PageQuery pageQuery) {
         int window = days == null || days < 0 ? 30 : days;
         LocalDate today = LocalDate.now();
-        LambdaQueryWrapper<OaLicense> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(OaLicense::getDeleted, "0")
-                .ne(OaLicense::getStatus, OaBorrowConstants.RESOURCE_DISABLED)
-                .isNotNull(OaLicense::getExpireDate)
-                .between(OaLicense::getExpireDate, today, today.plusDays(window))
-                .orderByAsc(OaLicense::getExpireDate);
-        Page<OaLicense> page = page(pageQuery.build(), wrapper);
+        Page<OaLicense> page = baseMapper.selectExpiringPage(
+                pageQuery.build(),
+                OaBorrowConstants.RESOURCE_DISABLED,
+                today,
+                today.plusDays(window));
         return PageResult.build(page);
     }
 
     @Override
     public List<OaLicenseExpiryReminderLog> listExpiryReminderLogs(Long licenseId) {
-        return expiryReminderLogMapper.selectList(new LambdaQueryWrapper<OaLicenseExpiryReminderLog>()
-                .eq(OaLicenseExpiryReminderLog::getLicenseId, licenseId)
-                .orderByDesc(OaLicenseExpiryReminderLog::getReminderTime));
+        return expiryReminderLogMapper.selectByLicenseId(licenseId);
     }
 
     @Override
@@ -124,10 +112,8 @@ public class OaLicenseServiceImpl extends ServiceImpl<OaLicenseMapper, OaLicense
         int handled = 0;
         for (Integer daysBefore : parseReminderDays()) {
             LocalDate targetDate = today.plusDays(daysBefore);
-            List<OaLicense> licenses = list(new LambdaQueryWrapper<OaLicense>()
-                    .eq(OaLicense::getDeleted, "0")
-                    .ne(OaLicense::getStatus, OaBorrowConstants.RESOURCE_DISABLED)
-                    .eq(OaLicense::getExpireDate, targetDate));
+            List<OaLicense> licenses = baseMapper.selectByExpireDateExcludingStatus(
+                    OaBorrowConstants.RESOURCE_DISABLED, targetDate);
             for (OaLicense license : licenses) {
                 if (sendExpiryReminder(license, OaBorrowConstants.REMINDER_AUTO,
                         buildExpiryReminderContent(license), daysBefore, true)) {
@@ -199,11 +185,13 @@ public class OaLicenseServiceImpl extends ServiceImpl<OaLicenseMapper, OaLicense
             if (isLicenseBorrowLocked(id, license)) {
                 throw new IllegalArgumentException("借出中的证照不能删除");
             }
-            OaRecordSupport.saved(baseMapper.update(null, new LambdaUpdateWrapper<OaLicense>()
-                    .eq(OaLicense::getLicenseId, id).eq(OaLicense::getTenantId, OaRecordSupport.tenantId())
-                    .eq(OaLicense::getVersion, license.getVersion())
-                    .set(OaLicense::getDeleted, 1).set(OaLicense::getVersion, license.getVersion() + 1)
-                    .set(OaLicense::getUpdateBy, UserContext.getUserName()).set(OaLicense::getUpdateTime, now)));
+            OaRecordSupport.saved(baseMapper.softDeleteByVersion(
+                    id,
+                    OaRecordSupport.tenantId(),
+                    license.getVersion(),
+                    license.getVersion() + 1,
+                    UserContext.getUserName(),
+                    now));
         }
         return true;
     }
@@ -212,13 +200,10 @@ public class OaLicenseServiceImpl extends ServiceImpl<OaLicenseMapper, OaLicense
         if (license != null && OaBorrowConstants.RESOURCE_BORROWED.equals(license.getStatus())) {
             return true;
         }
-        Long activeCount = licenseBorrowMapper.selectCount(new LambdaQueryWrapper<OaLicenseBorrow>()
-                .eq(OaLicenseBorrow::getLicenseId, licenseId)
-                .eq(OaLicenseBorrow::getDeleted, "0")
-                .in(OaLicenseBorrow::getStatus,
-                        OaBorrowConstants.STATUS_BORROWED,
-                        OaBorrowConstants.STATUS_OVERDUE));
-        return activeCount != null && activeCount > 0;
+        long activeCount = licenseBorrowMapper.countActiveByLicenseId(
+                licenseId,
+                List.of(OaBorrowConstants.STATUS_BORROWED, OaBorrowConstants.STATUS_OVERDUE));
+        return activeCount > 0L;
     }
 
     private void validateLedgerStatus(String status) {

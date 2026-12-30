@@ -101,11 +101,11 @@ public class ProcurementController {
     @GetMapping("/purchase/request/{id}")
     @SaCheckPermission("oa:purchase:list")
     public R<PurchaseRequestVO> getPurchaseInfo(@PathVariable("id") Long id) {
-        BizPurchaseRequest purchase = purchaseRequestService.getAccessibleRequestWithItems(id);
+        PurchaseRequestVO purchase = purchaseRequestService.getAccessibleRequestWithItems(id);
         if (purchase == null || !Integer.valueOf(0).equals(purchase.getDeleted())) {
             return R.fail("采购申请不存在");
         }
-        return R.ok(PurchaseRequestVO.from(purchase));
+        return R.ok(purchase);
     }
 
     @SysLog("新增采购申请")
@@ -114,7 +114,7 @@ public class ProcurementController {
     @SaCheckPermission("oa:purchase:add")
     public R<Void> addPurchase(@RequestBody PurchaseRequestInput request) {
         try {
-            return purchaseRequestService.createPurchase(request.toEntity()) ? R.ok() : R.fail("创建失败");
+            return purchaseRequestService.createPurchase(request.toEntity(), request.toItemEntities()) ? R.ok() : R.fail("创建失败");
         } catch (IllegalArgumentException e) {
             return R.fail(e.getMessage());
         }
@@ -126,7 +126,7 @@ public class ProcurementController {
     @SaCheckPermission("oa:purchase:add")
     public R<PurchaseRequestVO> createPurchaseFromSuggestion(@RequestBody PurchaseFromSuggestionDTO dto) {
         try {
-            return R.ok(PurchaseRequestVO.from(purchaseRequestService.createFromSuggestion(dto)));
+            return R.ok(purchaseRequestService.createFromSuggestion(dto));
         } catch (IllegalArgumentException | IllegalStateException e) {
             return R.fail(e.getMessage());
         }
@@ -137,7 +137,7 @@ public class ProcurementController {
     @SaCheckPermission("oa:purchase:edit")
     public R<Void> editPurchase(@RequestBody PurchaseRequestInput request) {
         try {
-            return purchaseRequestService.updatePurchase(request.toEntity()) ? R.ok() : R.fail("更新失败");
+            return purchaseRequestService.updatePurchase(request.toEntity(), request.toItemEntities()) ? R.ok() : R.fail("更新失败");
         } catch (IllegalArgumentException e) {
             return R.fail(e.getMessage());
         }
@@ -390,7 +390,7 @@ public class ProcurementController {
     @RepeatSubmit
     @SysLog("中标结果生成采购申请")
     public R<PurchaseRequestVO> createPurchaseFromRfq(@PathVariable("id") Long id) {
-        return R.ok(PurchaseRequestVO.from(awards.createPurchase(id)));
+        return R.ok(awards.createPurchase(id));
     }
 
     private <S, T> PageResult<T> mapPageResult(PageResult<S> source, Function<S, T> mapper) {

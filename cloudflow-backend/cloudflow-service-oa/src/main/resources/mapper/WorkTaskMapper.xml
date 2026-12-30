@@ -6,4 +6,83 @@
         task_id, tenant_id, title, description, assignee_id, owner_id, dept_id, project_id, milestone_id, wbs_code, priority, status, due_date, planned_start_time, planned_end_time, baseline_start_time, baseline_end_time, actual_start_time, actual_end_time, progress, estimated_hours, actual_hours, tags, parent_id, sort_order, create_by, create_time, update_by, update_time, deleted, version
     </sql>
 
+    <select id="countActiveByMilestoneId" resultType="long">
+        SELECT COUNT(1)
+        FROM oa_work_task
+        WHERE milestone_id = #{milestoneId}
+          AND deleted = 0
+    </select>
+
+    <select id="selectMyTasks" resultType="com.cloudflow.oa.domain.WorkTask">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_work_task
+        WHERE deleted = 0
+          AND (assignee_id = #{userId} OR owner_id = #{userId})
+          <if test="status != null and status != ''">
+              AND status = #{status}
+          </if>
+        ORDER BY create_time DESC
+    </select>
+
+    <update id="updateTaskStatus">
+        UPDATE oa_work_task
+        SET status = #{status},
+            <if test="actualStartTime != null">
+                actual_start_time = #{actualStartTime},
+            </if>
+            <if test="actualEndTime != null">
+                actual_end_time = #{actualEndTime},
+            </if>
+            <if test="progress != null">
+                progress = #{progress},
+            </if>
+            update_time = #{updateTime}
+        WHERE task_id = #{taskId}
+          AND deleted = 0
+    </update>
+
+    <select id="selectByProjectIdOrdered" resultType="com.cloudflow.oa.domain.WorkTask">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_work_task
+        WHERE project_id = #{projectId}
+          AND deleted = 0
+        ORDER BY sort_order ASC, parent_id ASC, wbs_code ASC, planned_start_time ASC, task_id ASC
+    </select>
+
+    <update id="softDeleteByIds">
+        UPDATE oa_work_task
+        SET deleted = 1
+        WHERE task_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+          AND deleted = 0
+    </update>
+
+    <update id="updateTreeNode">
+        UPDATE oa_work_task
+        SET parent_id = #{parentId},
+            sort_order = #{sortOrder},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE task_id = #{taskId}
+          AND deleted = 0
+    </update>
+
+    <select id="selectActiveByTaskId" resultType="com.cloudflow.oa.domain.WorkTask">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_work_task
+        WHERE task_id = #{taskId}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="countUnfinishedChildren" resultType="long">
+        SELECT COUNT(1)
+        FROM oa_work_task
+        WHERE parent_id = #{parentId}
+          AND deleted = 0
+          AND status &lt;&gt; 'DONE'
+    </select>
+
 </mapper>

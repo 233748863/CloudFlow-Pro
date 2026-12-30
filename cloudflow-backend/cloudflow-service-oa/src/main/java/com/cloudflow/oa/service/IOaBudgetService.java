@@ -5,23 +5,26 @@ import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.oa.domain.OaBudgetAdjustment;
 import com.cloudflow.oa.domain.OaBudgetLedger;
+import com.cloudflow.oa.domain.OaBudgetLine;
 import com.cloudflow.oa.domain.OaBudgetPlan;
 import com.cloudflow.oa.domain.OaBudgetSubject;
 import com.cloudflow.oa.domain.vo.BudgetExecutionSummaryVO;
+import com.cloudflow.oa.domain.vo.BudgetPlanVO;
+import java.util.List;
 
 public interface IOaBudgetService extends IService<OaBudgetPlan> {
 
-    PageResult<OaBudgetPlan> queryBudgetPage(OaBudgetPlan query, PageQuery pageQuery);
+    PageResult<BudgetPlanVO> queryBudgetPage(OaBudgetPlan query, PageQuery pageQuery);
 
     PageResult<OaBudgetSubject> querySubjectPage(OaBudgetSubject query, PageQuery pageQuery);
 
     PageResult<OaBudgetAdjustment> queryAdjustmentPage(OaBudgetAdjustment query, PageQuery pageQuery);
 
-    boolean createBudget(OaBudgetPlan budgetPlan);
+    boolean createBudget(OaBudgetPlan budgetPlan, List<OaBudgetLine> lines);
 
-    boolean updateBudget(OaBudgetPlan budgetPlan);
+    boolean updateBudget(OaBudgetPlan budgetPlan, List<OaBudgetLine> lines);
 
-    OaBudgetPlan getBudgetDetail(Long budgetId);
+    BudgetPlanVO getBudgetDetail(Long budgetId);
 
     boolean createSubject(OaBudgetSubject subject);
 
