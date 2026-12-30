@@ -1,6 +1,5 @@
 package com.cloudflow.workflow.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.exception.ServiceException;
@@ -265,47 +264,25 @@ public class HotUpdateServiceImpl implements IHotUpdateService {
 
     @Override
     public List<WfHotUpdateRecord> getHistory(String processKey) {
-        LambdaQueryWrapper<WfHotUpdateRecord> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(WfHotUpdateRecord::getProcessKey, processKey)
-               .orderByDesc(WfHotUpdateRecord::getExecutedAt);
-        return hotUpdateRecordMapper.selectList(wrapper);
+        return hotUpdateRecordMapper.selectByProcessKeyDesc(processKey);
     }
 
     private WfProcessDefinition resolveTargetDefinition(HotUpdateRequest request) {
-        LambdaQueryWrapper<WfProcessDefinition> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(WfProcessDefinition::getProcessKey, request.getProcessKey())
-               .eq(WfProcessDefinition::getStatus, "PUBLISHED");
-
-        if (request.getTargetVersion() != null) {
-            wrapper.eq(WfProcessDefinition::getVersion, request.getTargetVersion());
-        } else {
-            wrapper.orderByDesc(WfProcessDefinition::getVersion);
-        }
-
-        return definitionMapper.selectPage(new Page<>(1, 1, false), wrapper)
-                .getRecords().stream().findFirst().orElse(null);
+        return definitionMapper.selectPublishedByKeyAndVersion(request.getProcessKey(), request.getTargetVersion());
     }
 
     private List<WfProcessInstance> findRunningInstances(HotUpdateRequest request, String excludeDefinitionId) {
-        LambdaQueryWrapper<WfProcessInstance> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(WfProcessInstance::getProcessDefKey, request.getProcessKey())
-               .in(WfProcessInstance::getStatus, com.cloudflow.workflow.domain.enums.WfProcessStatus.activeCodes())
-               .ne(WfProcessInstance::getDefinitionId, excludeDefinitionId);
-
-        if (request.getInstanceIds() != null && !request.getInstanceIds().isEmpty()) {
-            wrapper.in(WfProcessInstance::getInstanceId, request.getInstanceIds());
-        }
-
-        return instanceMapper.selectList(wrapper);
+        return instanceMapper.selectRunningForHotUpdate(
+                request.getProcessKey(),
+                com.cloudflow.workflow.domain.enums.WfProcessStatus.activeCodes(),
+                excludeDefinitionId,
+                request.getInstanceIds());
     }
 
     private String resolveCurrentNodeKey(WfProcessInstance instance) {
-        LambdaQueryWrapper<WfTask> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(WfTask::getInstanceId, instance.getInstanceId())
-               .in(WfTask::getStatus, WfTaskStatus.TODO.getCode(), "PENDING")
-               .orderByAsc(WfTask::getCreateTime);
-        WfTask task = taskMapper.selectPage(new Page<>(1, 1, false), wrapper)
-                .getRecords().stream().findFirst().orElse(null);
+        WfTask task = taskMapper.selectEarliestByInstanceAndStatuses(
+                instance.getInstanceId(),
+                java.util.List.of(WfTaskStatus.TODO.getCode(), "PENDING"));
         return task != null ? task.getNodeKey() : null;
     }
 

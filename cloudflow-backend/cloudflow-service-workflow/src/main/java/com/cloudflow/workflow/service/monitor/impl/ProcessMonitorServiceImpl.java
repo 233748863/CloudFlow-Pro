@@ -1,6 +1,5 @@
 package com.cloudflow.workflow.service.monitor.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.core.utils.SecurityUtils;
 import com.cloudflow.workflow.domain.monitor.ProcessMonitor;
 import com.cloudflow.workflow.mapper.ProcessMonitorMapper;
@@ -174,11 +173,7 @@ public class ProcessMonitorServiceImpl implements IProcessMonitorService {
     public int cleanExpiredData(int retentionDays) {
         try {
             LocalDateTime expireTime = LocalDateTime.now().minusDays(retentionDays);
-            LambdaQueryWrapper<ProcessMonitor> wrapper = new LambdaQueryWrapper<>();
-            wrapper.eq(ProcessMonitor::getTenantId, SecurityUtils.getTenantId())
-                    .lt(ProcessMonitor::getCreateTime, expireTime);
-
-            int count = processMonitorMapper.delete(wrapper);
+            int count = processMonitorMapper.deleteExpired(SecurityUtils.getTenantId(), expireTime);
             log.info("清理过期流程监控数据: retentionDays={}, count={}", retentionDays, count);
             return count;
         } catch (Exception e) {

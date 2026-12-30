@@ -18,4 +18,8 @@ public interface WfTransactionMessageMapper extends BaseMapper<WfTransactionMess
             @Param("observedAt") LocalDateTime observedAt, @Param("limit") int limit);
 
     WfTransactionMessage selectForRetry(@Param("tenantId") Long tenantId, @Param("messageId") String messageId);
+
+    long countByStatus(@Param("status") String status);
+
+    int deleteSuccessBefore(@Param("beforeTime") LocalDateTime beforeTime);
 }

@@ -168,4 +168,17 @@
          AND anomaly_stats.process_def_key = base.process_def_key
     </select>
 
+    <select id="selectByTenantDateAndKey" resultMap="PerformanceStatsResult">
+        SELECT
+            id, tenant_id, stat_date, process_def_key, process_def_name,
+            total_count, completed_count, failed_count, timeout_count,
+            timeout_instance_count, anomaly_count, anomaly_instance_count,
+            avg_duration, min_duration, max_duration, create_time, update_time
+        FROM wf_performance_stats
+        WHERE tenant_id = #{tenantId}
+          AND stat_date = #{statDate}
+          AND process_def_key = #{processDefKey}
+        LIMIT 1
+    </select>
+
 </mapper>

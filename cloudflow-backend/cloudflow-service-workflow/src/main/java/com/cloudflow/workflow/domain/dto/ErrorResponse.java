@@ -42,7 +42,7 @@ public class ErrorResponse implements Serializable {
     /**
      * 附加数据（如冲突信息、建议操作等）
      */
-    private Map<String, Object> data;
+    private Map<String, ?> data;
     
     /**
      * 错误发生时间

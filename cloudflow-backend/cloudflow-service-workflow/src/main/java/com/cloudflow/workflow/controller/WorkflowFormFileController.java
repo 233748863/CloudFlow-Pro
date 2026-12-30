@@ -11,7 +11,6 @@ import com.cloudflow.common.ratelimiter.enums.LimitType;
 import com.cloudflow.workflow.domain.vo.FormFileMetaVO;
 import com.cloudflow.workflow.service.WorkflowFormFileService;
 import jakarta.servlet.http.HttpServletResponse;
-import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -40,7 +39,7 @@ public class WorkflowFormFileController {
                                     @RequestParam(required = false) String taskId,
                                     @RequestParam String fieldPath) {
         StpUtil.checkPermission(instanceId == null ? "workflow:process:start" : "workflow:task:complete");
-        return R.ok(toMetaVO(files.upload(file, definitionId, instanceId, taskId, fieldPath)));
+        return R.ok(files.uploadMeta(file, definitionId, instanceId, taskId, fieldPath));
     }
 
     @GetMapping("/{fileId}")
@@ -50,7 +49,7 @@ public class WorkflowFormFileController {
                                       @RequestParam(required = false) String instanceId,
                                       @RequestParam(required = false) String taskId,
                                       @RequestParam String fieldPath) {
-        return R.ok(toMetaVO(files.metadata(fileId, definitionId, instanceId, taskId, fieldPath)));
+        return R.ok(files.metadataVO(fileId, definitionId, instanceId, taskId, fieldPath));
     }
 
     @GetMapping("/{fileId}/content")
@@ -63,29 +62,5 @@ public class WorkflowFormFileController {
                         @RequestParam String fieldPath,
                         HttpServletResponse response) {
         files.download(fileId, definitionId, instanceId, taskId, fieldPath, response);
-    }
-
-    private FormFileMetaVO toMetaVO(Map<String, Object> raw) {
-        if (raw == null) {
-            return null;
-        }
-        Object sizeObj = raw.get("size");
-        Long size = null;
-        if (sizeObj instanceof Number num) {
-            size = num.longValue();
-        } else if (sizeObj != null) {
-            try {
-                size = Long.parseLong(String.valueOf(sizeObj));
-            } catch (NumberFormatException ignored) {
-                size = null;
-            }
-        }
-        return FormFileMetaVO.builder()
-                .fileId(raw.get("fileId") != null ? String.valueOf(raw.get("fileId")) : null)
-                .fileName(raw.get("fileName") != null ? String.valueOf(raw.get("fileName")) : null)
-                .size(size)
-                .extension(raw.get("extension") != null ? String.valueOf(raw.get("extension")) : null)
-                .url(raw.get("url") != null ? String.valueOf(raw.get("url")) : null)
-                .build();
     }
 }

@@ -1,6 +1,5 @@
 package com.cloudflow.workflow.validator;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.workflow.domain.WfProcessDefinition;
 import com.cloudflow.workflow.domain.dto.ValidationResultDTO;
 import com.cloudflow.workflow.domain.dto.WorkflowExportFormat;
@@ -278,10 +277,7 @@ public class ImportValidator {
         }
 
         try {
-            LambdaQueryWrapper<WfProcessDefinition> wrapper = new LambdaQueryWrapper<>();
-            wrapper.eq(WfProcessDefinition::getProcessName, workflowName);
-
-            WfProcessDefinition existing = definitionMapper.selectOne(wrapper);
+            WfProcessDefinition existing = definitionMapper.selectByProcessName(workflowName, null);
             if (existing != null) {
                 result.put("conflictingWorkflowId", existing.getDefinitionId());
             }

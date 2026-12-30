@@ -6,4 +6,11 @@
         id, process_key, from_version, to_version, migration_mode, total_instances, migrated_count, skipped_count, failed_count, executed_by, executed_at, details_json, tenant_id
     </sql>
 
+    <select id="selectByProcessKeyDesc" resultType="com.cloudflow.workflow.domain.entity.WfHotUpdateRecord">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_hot_update_record
+        WHERE process_key = #{processKey}
+        ORDER BY executed_at DESC
+    </select>
+
 </mapper>

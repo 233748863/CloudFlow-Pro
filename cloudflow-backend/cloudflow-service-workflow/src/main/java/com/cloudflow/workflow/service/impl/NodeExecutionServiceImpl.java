@@ -413,17 +413,17 @@ public class NodeExecutionServiceImpl implements INodeExecutionService {
      */
     private void handleConditionGateway(WfNodeConfig node, WfProcessInstance instance, Map<String, Object> variables, int depth, WfNodeConfig rootNode) {
         BranchRouting routing = resolveBranchRouting(node, rootNode);
-        List<WfNodeConfig> branches = routing.branches();
+        List<BranchCandidate> branches = routing.branches();
         boolean branchTaken = false;
         if (branches != null && !branches.isEmpty()) {
-            for (WfNodeConfig branch : branches) {
-                if (evaluateCondition(branch.getCondition(), variables)) {
-                    WfNodeConfig branchEntry = resolveExclusiveBranchEntry(branch, rootNode);
+            for (BranchCandidate branch : branches) {
+                if (evaluateCondition(branch.condition(), variables)) {
+                    WfNodeConfig branchEntry = resolveExclusiveBranchEntry(branch.target(), rootNode);
                     if (branchEntry == null) {
                         throw WorkflowException.validationError(String.format(
                             "排他分支节点 %s(%s) 未配置有效后继节点",
-                            branch.getTitle(),
-                            branch.getId()));
+                            branch.target().getTitle(),
+                            branch.target().getId()));
                     }
                     runNode(instance, branchEntry, variables, depth + 1, rootNode);
                     branchTaken = true;
@@ -435,7 +435,7 @@ public class NodeExecutionServiceImpl implements INodeExecutionService {
             // P1-9: 排他网关无分支匹配时记录告警日志，便于排查配置问题。
             if (branches != null && !branches.isEmpty()) {
                 List<String> conditions = branches.stream()
-                    .map(b -> b.getCondition() != null ? b.getCondition() : "(空)")
+                    .map(b -> b.condition() != null ? b.condition() : "(空)")
                     .collect(Collectors.toList());
                 log.warn("[handleConditionGateway] 排他网关 '{}' (id={}) 所有分支条件均不满足，将走默认出边(default)。 instanceId={}, 分支条件={}",
                     node.getTitle(), node.getId(), instance.getInstanceId(), conditions);
@@ -512,7 +512,6 @@ public class NodeExecutionServiceImpl implements INodeExecutionService {
         if (outgoingEdges.size() == 1) {
             WorkflowRuntimeGraph.EdgeLink edge = outgoingEdges.get(0);
             WfNodeConfig nextNode = runtimeGraph.getNode(edge.getTargetId());
-            applyEdgeCondition(nextNode, edge.getCondition());
             return new BranchRouting(List.of(), nextNode);
         }
 
@@ -524,35 +523,32 @@ public class NodeExecutionServiceImpl implements INodeExecutionService {
             }
         }
 
-        List<WfNodeConfig> branchNodes = new ArrayList<>();
+        List<BranchCandidate> branchCandidates = new ArrayList<>();
         WfNodeConfig defaultNext = null;
         for (WorkflowRuntimeGraph.EdgeLink edge : outgoingEdges) {
             WfNodeConfig targetNode = runtimeGraph.getNode(edge.getTargetId());
             if (targetNode == null) {
                 continue;
             }
-            applyEdgeCondition(targetNode, edge.getCondition());
             if (defaultEdge != null && edge == defaultEdge) {
                 defaultNext = targetNode;
             } else {
-                branchNodes.add(targetNode);
+                branchCandidates.add(new BranchCandidate(targetNode, resolveEdgeCondition(targetNode, edge.getCondition())));
             }
         }
 
         if (defaultEdge == null) {
             // 无默认边时，全部出边都视为分支。
-            return new BranchRouting(branchNodes, null);
+            return new BranchRouting(branchCandidates, null);
         }
-        return new BranchRouting(branchNodes, defaultNext);
+        return new BranchRouting(branchCandidates, defaultNext);
     }
 
-    private void applyEdgeCondition(WfNodeConfig targetNode, String edgeCondition) {
-        if (targetNode == null) {
-            return;
+    private String resolveEdgeCondition(WfNodeConfig targetNode, String edgeCondition) {
+        if (StringUtils.hasText(edgeCondition)) {
+            return edgeCondition;
         }
-        if (!StringUtils.hasText(targetNode.getCondition()) && StringUtils.hasText(edgeCondition)) {
-            targetNode.setCondition(edgeCondition);
-        }
+        return targetNode == null ? null : targetNode.getCondition();
     }
 
     private WfNodeConfig resolveParallelBranchEntry(WfNodeConfig branch, WfNodeConfig rootNode) {
@@ -585,12 +581,12 @@ public class NodeExecutionServiceImpl implements INodeExecutionService {
         if (routing.defaultNext() != null) {
             return routing.defaultNext();
         }
-        List<WfNodeConfig> branchNodes = routing.branches();
+        List<BranchCandidate> branchNodes = routing.branches();
         if (branchNodes == null || branchNodes.isEmpty()) {
             return null;
         }
         if (branchNodes.size() == 1) {
-            return branchNodes.get(0);
+            return branchNodes.get(0).target();
         }
         throw WorkflowException.validationError(String.format(
             "%s 分支入口节点 %s(%s) 存在多条非默认出边，无法确定唯一下一节点，请配置 default 边",
@@ -599,7 +595,10 @@ public class NodeExecutionServiceImpl implements INodeExecutionService {
             conditionNode.getId()));
     }
 
-    private record BranchRouting(List<WfNodeConfig> branches, WfNodeConfig defaultNext) {
+    private record BranchCandidate(WfNodeConfig target, String condition) {
+    }
+
+    private record BranchRouting(List<BranchCandidate> branches, WfNodeConfig defaultNext) {
         private static BranchRouting empty() {
             return new BranchRouting(List.of(), null);
         }
@@ -618,7 +617,7 @@ public class NodeExecutionServiceImpl implements INodeExecutionService {
         }
 
         BranchRouting routing = resolveBranchRouting(currentNode, rootNode);
-        List<WfNodeConfig> branches = routing.branches();
+        List<BranchCandidate> branches = routing.branches();
 
         if (branches != null && !branches.isEmpty()) {
             String strategy = StringUtils.hasText(currentNode.getBranchStrategy())
@@ -645,15 +644,15 @@ public class NodeExecutionServiceImpl implements INodeExecutionService {
 
             // EXCLUSIVE
             boolean exclusiveBranchTaken = false;
-            for (WfNodeConfig branch : branches) {
-                if (evaluateCondition(branch.getCondition(), variables)) {
+            for (BranchCandidate branch : branches) {
+                if (evaluateCondition(branch.condition(), variables)) {
                     exclusiveBranchTaken = true;
-                    WfNodeConfig branchEntry = resolveExclusiveBranchEntry(branch, rootNode);
+                    WfNodeConfig branchEntry = resolveExclusiveBranchEntry(branch.target(), rootNode);
                     if (branchEntry == null) {
                         throw WorkflowException.validationError(String.format(
                             "排他分支节点 %s(%s) 未配置有效后继节点",
-                            branch.getTitle(),
-                            branch.getId()));
+                            branch.target().getTitle(),
+                            branch.target().getId()));
                     }
                     runNode(instance, branchEntry, variables, depth + 1, rootNode);
                     return;
@@ -662,7 +661,7 @@ public class NodeExecutionServiceImpl implements INodeExecutionService {
 
             if (!exclusiveBranchTaken) {
                 List<String> conditions = branches.stream()
-                    .map(b -> b.getCondition() != null ? b.getCondition() : "(空)")
+                    .map(b -> b.condition() != null ? b.condition() : "(空)")
                     .collect(Collectors.toList());
                 log.warn("[advanceAfterNode] 排他网关 '{}' (id={}) 所有分支条件均不满足，将走默认出边(default)。 instanceId={}, 分支条件={}",
                     currentNode.getTitle(), currentNode.getId(), instance.getInstanceId(), conditions);
@@ -745,9 +744,7 @@ public class NodeExecutionServiceImpl implements INodeExecutionService {
         if (edge == null) {
             return null;
         }
-        WfNodeConfig nextNode = runtimeGraph.getNode(edge.getTargetId());
-        applyEdgeCondition(nextNode, edge.getCondition());
-        return nextNode;
+        return runtimeGraph.getNode(edge.getTargetId());
     }
 
     @Override
@@ -824,8 +821,8 @@ public class NodeExecutionServiceImpl implements INodeExecutionService {
             if (routing.branches() != null && !routing.branches().isEmpty()) {
                 try {
                     List<List<Map<String, String>>> branchStepsList = new ArrayList<>();
-                    for (WfNodeConfig branch : routing.branches()) {
-                        WfNodeConfig branchEntry = resolveParallelBranchEntry(branch, root);
+                    for (BranchCandidate branch : routing.branches()) {
+                        WfNodeConfig branchEntry = resolveParallelBranchEntry(branch.target(), root);
                         if (branchEntry == null || !StringUtils.hasText(branchEntry.getId())) {
                             continue;
                         }
@@ -854,8 +851,8 @@ public class NodeExecutionServiceImpl implements INodeExecutionService {
             if (routing.branches() != null && !routing.branches().isEmpty()) {
                 try {
                     List<List<Map<String, String>>> branchStepsList = new ArrayList<>();
-                    for (WfNodeConfig branch : routing.branches()) {
-                        WfNodeConfig branchEntry = resolveExclusiveBranchEntry(branch, root);
+                    for (BranchCandidate branch : routing.branches()) {
+                        WfNodeConfig branchEntry = resolveExclusiveBranchEntry(branch.target(), root);
                         if (branchEntry == null || !StringUtils.hasText(branchEntry.getId())) {
                             continue;
                         }

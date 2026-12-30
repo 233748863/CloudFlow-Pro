@@ -1,6 +1,5 @@
 package com.cloudflow.workflow.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.PageQuery;
@@ -78,12 +77,7 @@ public class WfFormServiceImpl implements IWfFormService {
         }
         if (currentUserId != null && !permissionService.isAdmin(currentUserId)) {
             // 非管理员必须只访问“自己发起过或参与过”的流程所绑定表单
-            LambdaQueryWrapper<WfProcessDefinition> relatedDefsQuery = new LambdaQueryWrapper<WfProcessDefinition>()
-                    .eq(WfProcessDefinition::getFormId, formId);
-            if (currentTenantId != null) {
-                relatedDefsQuery.eq(WfProcessDefinition::getTenantId, currentTenantId);
-            }
-            List<WfProcessDefinition> relatedDefs = processDefinitionMapper.selectList(relatedDefsQuery);
+            List<WfProcessDefinition> relatedDefs = processDefinitionMapper.selectByFormId(formId, currentTenantId, null);
 
             if (relatedDefs == null || relatedDefs.isEmpty()) {
                 throw new PermissionDeniedException("您没有权限访问此表单定义");
@@ -109,39 +103,20 @@ public class WfFormServiceImpl implements IWfFormService {
                 throw new PermissionDeniedException("您没有权限访问此表单定义");
             }
 
-            LambdaQueryWrapper<WfProcessInstance> startedQuery = new LambdaQueryWrapper<WfProcessInstance>()
-                    .in(WfProcessInstance::getProcessDefKey, processKeys)
-                    .eq(WfProcessInstance::getStartUserId, currentUserId);
-            if (currentTenantId != null) {
-                startedQuery.eq(WfProcessInstance::getTenantId, currentTenantId);
-            }
-            Long startedCount = processInstanceMapper.selectCount(startedQuery);
+            long startedCount = processInstanceMapper.countByDefKeysAndStartUser(processKeys, currentUserId, currentTenantId);
 
             // 关键修复：待办任务必须限定到该表单关联流程，不能用“任意待办”放行
-            LambdaQueryWrapper<WfProcessInstance> relatedInstancesQuery = new LambdaQueryWrapper<WfProcessInstance>()
-                    .select(WfProcessInstance::getInstanceId)
-                    .in(WfProcessInstance::getProcessDefKey, processKeys);
-            if (currentTenantId != null) {
-                relatedInstancesQuery.eq(WfProcessInstance::getTenantId, currentTenantId);
-            }
-            List<WfProcessInstance> relatedInstances = processInstanceMapper.selectList(relatedInstancesQuery);
-            List<String> relatedInstanceIds = relatedInstances == null
-                    ? new ArrayList<>()
-                    : relatedInstances.stream()
-                            .map(WfProcessInstance::getInstanceId)
-                            .filter(StringUtils::hasText)
-                            .collect(Collectors.toList());
+            List<String> relatedInstanceIds = processInstanceMapper.selectIdsByDefKeys(processKeys, currentTenantId)
+                    .stream()
+                    .filter(StringUtils::hasText)
+                    .collect(Collectors.toList());
 
-            Long taskCount = 0L;
+            long taskCount = 0L;
             if (!relatedInstanceIds.isEmpty()) {
-                taskCount = taskMapper.selectCount(
-                        new LambdaQueryWrapper<WfTask>()
-                                .in(WfTask::getInstanceId, relatedInstanceIds)
-                                .eq(WfTask::getAssignee, currentUserId)
-                );
+                taskCount = taskMapper.countByInstanceIdsAndAssignee(relatedInstanceIds, currentUserId);
             }
 
-            if ((startedCount == null || startedCount == 0) && (taskCount == null || taskCount == 0)) {
+            if (startedCount == 0L && taskCount == 0L) {
                 throw new PermissionDeniedException("您没有权限访问此表单定义");
             }
         }
@@ -154,28 +129,14 @@ public class WfFormServiceImpl implements IWfFormService {
         log.info("[listFormDefinitions] 查询表单定义列表, pageNum={}, pageSize={}", pageQuery.getPageNum(), pageQuery.getPageSize());
 
         Page<WfFormDefinition> page = new Page<>(pageQuery.getPageNum(), pageQuery.getPageSize());
-        LambdaQueryWrapper<WfFormDefinition> queryWrapper = new LambdaQueryWrapper<>();
-        queryWrapper.eq(WfFormDefinition::getIsLatest, 1);
         Long currentTenantId = UserContext.getTenantId();
         Map<String, Object> params = com.cloudflow.workflow.domain.dto.WorkflowFilterPageQuery.extractParams(pageQuery);
 
-        if (currentTenantId != null) {
-            queryWrapper.eq(WfFormDefinition::getTenantId, currentTenantId);
-        }
-
         String status = Objects.toString(params.get("status"), null);
-        if (StringUtils.hasText(status)) {
-            queryWrapper.eq(WfFormDefinition::getStatus, status);
-        }
-
         String keyword = Objects.toString(params.get("keyword"), null);
-        if (StringUtils.hasText(keyword)) {
-            queryWrapper.like(WfFormDefinition::getFormName, keyword);
-        }
 
-        queryWrapper.orderByDesc(WfFormDefinition::getCreateTime);
-
-        Page<WfFormDefinition> resultPage = formDefinitionMapper.selectPage(page, queryWrapper);
+        Page<WfFormDefinition> resultPage = formDefinitionMapper.selectFormDefinitionsPage(
+                page, currentTenantId, status, keyword);
         return new PageResult<>(resultPage.getRecords(), resultPage.getTotal(), resultPage.getCurrent(), resultPage.getSize());
     }
 }

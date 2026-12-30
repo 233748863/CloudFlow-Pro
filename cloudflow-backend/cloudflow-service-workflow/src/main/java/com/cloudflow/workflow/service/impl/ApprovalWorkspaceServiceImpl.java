@@ -53,7 +53,7 @@ import org.springframework.util.StringUtils;
 public class ApprovalWorkspaceServiceImpl implements ApprovalWorkspaceService {
 
     private static final List<String> DEFAULT_REJECT_STRATEGIES = List.of(
-            "TO_INITIATOR", "TO_PREVIOUS", "TO_SELECTED_RETURN"
+            "TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "TERMINATE"
     );
 
     private final ApprovalCenterMapper approvalCenterMapper;
@@ -450,14 +450,14 @@ public class ApprovalWorkspaceServiceImpl implements ApprovalWorkspaceService {
         fields.add(field);
     }
 
-    private String resolveRoutePath(String prefix, String businessKey) {
+    String resolveRoutePath(String prefix, String businessKey) {
         if (!StringUtils.hasText(prefix)) {
             return null;
         }
         String lower = prefix.toLowerCase(Locale.ROOT);
         String basePath = null;
         if (lower.contains("quote")) {
-            basePath = "/crm/quotes";
+            basePath = "/office/crm/quotes";
         } else if (lower.contains("opportunity") || lower.contains("opp")) {
             basePath = "/crm/opportunities";
         } else if (lower.contains("refund") || lower.contains("receivable") || lower.contains("commission")) {
@@ -469,33 +469,33 @@ public class ApprovalWorkspaceServiceImpl implements ApprovalWorkspaceService {
         } else if (lower.contains("contract")) {
             basePath = "/office/contracts";
         } else if (lower.contains("trip")) {
-            basePath = "/expense/trip";
+            basePath = "/office/business-trip";
         } else if (lower.contains("expense")) {
             basePath = "/expense/claim";
         } else if (lower.contains("payment")) {
             basePath = "/payment/request";
         } else if (lower.contains("budget")) {
-            basePath = "/finance/budget";
+            basePath = "/office/budget";
         } else if (lower.contains("rfq")) {
-            basePath = "/office/rfq";
+            basePath = "/office/rfqs";
         } else if (lower.contains("purchase")) {
             basePath = "/office/purchase-request";
         } else if (lower.contains("timesheet")) {
-            basePath = "/projects/timesheets";
+            basePath = "/office/project/timesheets";
         } else if (lower.contains("project")) {
-            basePath = "/projects/list";
+            basePath = "/office/project";
         } else if (lower.contains("meeting")) {
-            basePath = "/office/meeting";
+            basePath = "/meeting-room";
         } else if (lower.contains("seal") || lower.contains("license")) {
-            basePath = "/office/seals";
+            basePath = "/admin/seal";
         } else if (lower.contains("vehicle")) {
-            basePath = "/office/vehicles";
+            basePath = "/admin/vehicle/list";
         } else if (lower.contains("asset")) {
-            basePath = "/office/assets";
+            basePath = "/admin/asset";
         } else if (lower.contains("consumable")) {
-            basePath = "/office/consumables";
+            basePath = "/admin/consumable";
         } else if (lower.contains("settlement") || lower.contains("severance")) {
-            basePath = "/hr/settlement";
+            basePath = "/hr/final-settlements";
         } else if (lower.contains("lifecycle") || lower.contains("onboard") || lower.contains("resign")
                 || lower.contains("transfer") || lower.contains("regular")) {
             basePath = "/hr/lifecycle";
@@ -503,7 +503,7 @@ public class ApprovalWorkspaceServiceImpl implements ApprovalWorkspaceService {
                 || lower.contains("shift") || lower.contains("appeal")) {
             basePath = "/hr/attendance";
         } else if (lower.contains("advance")) {
-            basePath = "/hr/advance";
+            basePath = "/hr/advances";
         } else if (lower.contains("benefit")) {
             basePath = "/hr/benefits";
         } else if (lower.contains("payroll") || lower.contains("salary") || lower.contains("comp")) {

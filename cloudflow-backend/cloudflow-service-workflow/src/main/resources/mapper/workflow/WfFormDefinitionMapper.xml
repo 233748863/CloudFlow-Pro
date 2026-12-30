@@ -128,4 +128,20 @@
                 AND instance.form_version = #{version}
           )
     </delete>
+
+    <select id="selectFormDefinitionsPage" resultMap="formVersion">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_form_definition
+        WHERE is_latest = 1
+        <if test="tenantId != null">
+          AND tenant_id = #{tenantId}
+        </if>
+        <if test="status != null and status != ''">
+          AND status = #{status}
+        </if>
+        <if test="keyword != null and keyword != ''">
+          AND form_name LIKE CONCAT('%', #{keyword}, '%')
+        </if>
+        ORDER BY create_time DESC
+    </select>
 </mapper>

@@ -1,6 +1,5 @@
 package com.cloudflow.workflow.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import java.time.LocalDateTime;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.core.context.UserContext;
@@ -352,7 +351,6 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
     @Override
     public PageResult<WfProcessDefinition> listProcessDefinitions(PageQuery pageQuery) {
         Page<WfProcessDefinition> page = new Page<>(pageQuery.getPageNum(), pageQuery.getPageSize());
-        LambdaQueryWrapper<WfProcessDefinition> queryWrapper = new LambdaQueryWrapper<>();
         Map<String, Object> params = com.cloudflow.workflow.domain.dto.WorkflowFilterPageQuery.extractParams(pageQuery);
 
         String status = Objects.toString(params.get("status"), null);
@@ -360,45 +358,15 @@ public class WfDefinitionServiceImpl implements IWfDefinitionService {
         Long currentTenantId = UserContext.getTenantId();
         boolean isAdmin = permissionService.isAdmin(currentUserId);
 
-        // 租户隔离：同租户内可见（管理员/普通用户一致）
-        if (currentTenantId != null) {
-            queryWrapper.eq(WfProcessDefinition::getTenantId, currentTenantId);
-        }
-
         // 非管理员仅可见已发布流程，避免草稿定义信息泄露
-        if (!isAdmin) {
-            queryWrapper.eq(WfProcessDefinition::getStatus, "PUBLISHED");
-        } else if (StringUtils.hasText(status)) {
-            queryWrapper.eq(WfProcessDefinition::getStatus, status);
-        }
-
+        String effectiveStatus = !isAdmin ? "PUBLISHED" : (StringUtils.hasText(status) ? status : null);
         String keyword = Objects.toString(params.get("keyword"), null);
-        if (StringUtils.hasText(keyword)) {
-            queryWrapper.and(w -> w
-                .like(WfProcessDefinition::getProcessName, keyword)
-                .or()
-                .like(WfProcessDefinition::getProcessKey, keyword)
-            );
-        }
-
         String showLatestOnly = Objects.toString(params.get("latestOnly"), null);
-        if (!"false".equalsIgnoreCase(showLatestOnly)) {
-            queryWrapper.eq(WfProcessDefinition::getIsLatest, 1);
-        }
-
+        boolean latestOnly = !"false".equalsIgnoreCase(showLatestOnly);
         String category = Objects.toString(params.get("category"), null);
-        if (StringUtils.hasText(category)) {
-            queryWrapper.eq(WfProcessDefinition::getCategory, category);
-        }
 
-        queryWrapper.and(w -> w
-            .isNull(WfProcessDefinition::getIsArchived)
-            .or()
-            .eq(WfProcessDefinition::getIsArchived, 0));
-
-        queryWrapper.orderByDesc(WfProcessDefinition::getCreateTime);
-
-        Page<WfProcessDefinition> resultPage = processDefinitionMapper.selectPage(page, queryWrapper);
+        Page<WfProcessDefinition> resultPage = processDefinitionMapper.selectDefinitionsPage(
+                page, currentTenantId, effectiveStatus, keyword, latestOnly, category);
         resultPage.getRecords().forEach(definition -> definition.setModelJson(triggerSecrets.maskModel(definition.getModelJson())));
         return new PageResult<>(resultPage.getRecords(), resultPage.getTotal(), resultPage.getCurrent(), resultPage.getSize());
     }

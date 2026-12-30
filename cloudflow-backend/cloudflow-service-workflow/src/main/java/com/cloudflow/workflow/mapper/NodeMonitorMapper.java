@@ -55,4 +55,9 @@ public interface NodeMonitorMapper extends BaseMapper<NodeMonitor> {
             @Param("tenantId") Long tenantId,
             @Param("nodeKey") String nodeKey
     );
+
+    NodeMonitor selectLatestRunningByInstanceAndNode(@Param("instanceId") String instanceId,
+                                                     @Param("nodeKey") String nodeKey);
+
+    List<NodeMonitor> selectRunningByInstance(@Param("instanceId") String instanceId);
 }

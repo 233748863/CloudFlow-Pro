@@ -23,4 +23,8 @@ public interface WfFormDefinitionMapper extends BaseMapper<WfFormDefinition> {
     List<String> latestFormIds(@Param("tenantId") Long tenantId);
     List<WfFormDefinition> cleanupCandidates(@Param("tenantId") Long tenantId, @Param("formId") String formId, @Param("keepFrom") Integer keepFrom);
     int deleteUnusedVersion(@Param("tenantId") Long tenantId, @Param("id") Long id, @Param("formId") String formId, @Param("version") Integer version);
+    Page<WfFormDefinition> selectFormDefinitionsPage(Page<WfFormDefinition> page,
+                                                     @Param("tenantId") Long tenantId,
+                                                     @Param("status") String status,
+                                                     @Param("keyword") String keyword);
 }

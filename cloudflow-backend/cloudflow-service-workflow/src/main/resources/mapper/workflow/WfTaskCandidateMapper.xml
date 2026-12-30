@@ -60,4 +60,15 @@
           AND status = 'PENDING'
         ORDER BY task_id ASC
     </select>
+
+    <select id="selectInitiatorSelected" resultType="com.cloudflow.workflow.domain.WfTaskCandidate">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_task_candidate
+        WHERE tenant_id = #{tenantId}
+          AND instance_id = #{instanceId}
+          AND node_key = #{nodeKey}
+          AND source = 'INITIATOR_SELECTED'
+          AND task_id IS NULL
+        ORDER BY create_time ASC, candidate_id ASC
+    </select>
 </mapper>

@@ -167,7 +167,7 @@ public class WorkflowExceptionHandler {
             String code,
             String message,
             java.util.List<ErrorResponse.FieldError> errors,
-            java.util.Map<String, Object> data,
+            java.util.Map<String, ?> data,
             HttpServletRequest request
     ) {
         ErrorResponse body = ErrorResponse.builder()

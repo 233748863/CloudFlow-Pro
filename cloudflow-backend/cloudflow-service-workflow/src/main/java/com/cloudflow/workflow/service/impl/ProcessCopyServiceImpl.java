@@ -1,8 +1,6 @@
 package com.cloudflow.workflow.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import java.time.LocalDateTime;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.PageQuery;
@@ -91,25 +89,18 @@ public class ProcessCopyServiceImpl implements IProcessCopyService {
                 userId, pageQuery.getPageNum(), pageQuery.getPageSize());
 
         Page<WfProcessCopy> page = new Page<>(pageQuery.getPageNum(), pageQuery.getPageSize());
-        LambdaQueryWrapper<WfProcessCopy> wrapper = new LambdaQueryWrapper<>();
         Map<String, Object> params = com.cloudflow.workflow.domain.dto.WorkflowFilterPageQuery.extractParams(pageQuery);
-        wrapper.eq(WfProcessCopy::getUserId, userId);
         Long tenantId = UserContext.getTenantId();
-        if (tenantId != null) {
-            wrapper.eq(WfProcessCopy::getTenantId, tenantId);
-        }
 
         // 关键字搜索（按流程标题模糊匹配）
         String keyword = Objects.toString(params.get("keyword"), null);
-        if (StringUtils.hasText(keyword)) {
-            wrapper.like(WfProcessCopy::getTitle, keyword);
-        }
 
         // 已读状态筛选
+        Integer isReadVal = null;
         String isRead = Objects.toString(params.get("isRead"), null);
         if (StringUtils.hasText(isRead)) {
             try {
-                wrapper.eq(WfProcessCopy::getIsRead, Integer.parseInt(isRead));
+                isReadVal = Integer.parseInt(isRead);
             } catch (NumberFormatException e) {
                 log.warn("[getMyCopyList] isRead 参数格式非法: {}", isRead);
             }
@@ -117,13 +108,9 @@ public class ProcessCopyServiceImpl implements IProcessCopyService {
 
         // 流程类型筛选
         String processDefKey = Objects.toString(params.get("processDefKey"), null);
-        if (StringUtils.hasText(processDefKey)) {
-            wrapper.eq(WfProcessCopy::getProcessDefKey, processDefKey);
-        }
 
-        wrapper.orderByDesc(WfProcessCopy::getCreateTime);
-
-        Page<WfProcessCopy> resultPage = processCopyMapper.selectPage(page, wrapper);
+        Page<WfProcessCopy> resultPage = processCopyMapper.selectMyCopyPage(
+                page, userId, tenantId, keyword, isReadVal, processDefKey);
         List<WfProcessCopy> records = resultPage.getRecords();
 
         // 批量填充关联信息（流程名称、流程状态）
@@ -170,30 +157,14 @@ public class ProcessCopyServiceImpl implements IProcessCopyService {
             return;
         }
         Long tenantId = UserContext.getTenantId();
-        LambdaUpdateWrapper<WfProcessCopy> updateWrapper = new LambdaUpdateWrapper<WfProcessCopy>()
-                .in(WfProcessCopy::getId, copyIds)
-                .eq(WfProcessCopy::getUserId, userId)
-                .eq(WfProcessCopy::getIsRead, 0)
-                .set(WfProcessCopy::getIsRead, 1)
-                .set(WfProcessCopy::getReadTime, LocalDateTime.now());
-        if (tenantId != null) {
-            updateWrapper.eq(WfProcessCopy::getTenantId, tenantId);
-        }
-        processCopyMapper.update(null, updateWrapper);
+        processCopyMapper.batchMarkReadByIds(copyIds, userId, tenantId, LocalDateTime.now());
         log.info("[batchMarkAsRead] 批量标记已读, userId={}, count={}", userId, copyIds.size());
     }
 
     @Override
     public int getUnreadCount(Long userId) {
         Long tenantId = UserContext.getTenantId();
-        LambdaQueryWrapper<WfProcessCopy> queryWrapper = new LambdaQueryWrapper<WfProcessCopy>()
-                .eq(WfProcessCopy::getUserId, userId)
-                .eq(WfProcessCopy::getIsRead, 0);
-        if (tenantId != null) {
-            queryWrapper.eq(WfProcessCopy::getTenantId, tenantId);
-        }
-        Long count = processCopyMapper.selectCount(queryWrapper);
-        return count != null ? count.intValue() : 0;
+        return processCopyMapper.countUnreadByUser(tenantId, userId);
     }
 
     /**
@@ -212,12 +183,7 @@ public class ProcessCopyServiceImpl implements IProcessCopyService {
         // 批量查询流程实例（获取状态）
         Map<String, WfProcessInstance> instanceMap = new HashMap<>();
         if (!instanceIds.isEmpty()) {
-            LambdaQueryWrapper<WfProcessInstance> instanceQuery = new LambdaQueryWrapper<WfProcessInstance>()
-                    .in(WfProcessInstance::getInstanceId, instanceIds);
-            if (tenantId != null) {
-                instanceQuery.eq(WfProcessInstance::getTenantId, tenantId);
-            }
-            List<WfProcessInstance> instances = processInstanceMapper.selectList(instanceQuery);
+            List<WfProcessInstance> instances = processInstanceMapper.selectByInstanceIds(instanceIds, tenantId);
             for (WfProcessInstance inst : instances) {
                 instanceMap.put(inst.getInstanceId(), inst);
             }
@@ -231,12 +197,7 @@ public class ProcessCopyServiceImpl implements IProcessCopyService {
                 .distinct()
                 .collect(Collectors.toList());
         if (!definitionIds.isEmpty()) {
-            LambdaQueryWrapper<WfProcessDefinition> definitionIdQuery = new LambdaQueryWrapper<WfProcessDefinition>()
-                    .in(WfProcessDefinition::getDefinitionId, definitionIds);
-            if (tenantId != null) {
-                definitionIdQuery.eq(WfProcessDefinition::getTenantId, tenantId);
-            }
-            List<WfProcessDefinition> definitionsById = processDefinitionMapper.selectList(definitionIdQuery);
+            List<WfProcessDefinition> definitionsById = processDefinitionMapper.selectByDefinitionIds(definitionIds, tenantId);
             for (WfProcessDefinition def : definitionsById) {
                 if (def != null && StringUtils.hasText(def.getDefinitionId())) {
                     processNameByDefinitionId.put(def.getDefinitionId(), def.getProcessName());

@@ -11,7 +11,6 @@ import com.cloudflow.workflow.domain.WfTaskHistory;
 import com.cloudflow.workflow.mapper.WfProcessInstanceMapper;
 import com.cloudflow.workflow.mapper.WfTaskHistoryMapper;
 import com.cloudflow.workflow.mapper.WfTaskMapper;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -78,10 +77,7 @@ public class WorkflowSagaServiceImpl implements IWorkflowSagaService {
 
         try {
             // 1. 删除该实例的所有活动任务
-            taskMapper.delete(
-                new LambdaQueryWrapper<WfTask>()
-                    .eq(WfTask::getInstanceId, instanceId)
-            );
+            taskMapper.deleteByInstanceId(instanceId);
             log.info("[compensate] 已清理活动任务, instanceId={}", instanceId);
 
             // 2. 更新实例状态为 FAILED
@@ -154,10 +150,8 @@ public class WorkflowSagaServiceImpl implements IWorkflowSagaService {
         }
         // 如果实例处于 RUNNING 状态但没有活动任务，可能需要补偿
         if (com.cloudflow.workflow.domain.enums.WfProcessStatus.isActive(instance.getStatus())) {
-            Long activeTaskCount = taskMapper.selectCount(
-                new LambdaQueryWrapper<WfTask>().eq(WfTask::getInstanceId, instanceId)
-            );
-            if (activeTaskCount == 0) {
+            long activeTaskCount = taskMapper.countByInstanceId(instanceId);
+            if (activeTaskCount == 0L) {
                 log.warn("[needsCompensation] 实例处于RUNNING状态但无活动任务, instanceId={}", instanceId);
                 return true;
             }

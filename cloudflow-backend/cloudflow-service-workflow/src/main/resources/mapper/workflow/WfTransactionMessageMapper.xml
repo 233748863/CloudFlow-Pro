@@ -21,4 +21,16 @@
         WHERE tenant_id = #{tenantId} AND message_id = #{messageId}
         FOR UPDATE
     </select>
+
+    <select id="countByStatus" resultType="long">
+        SELECT COUNT(1)
+        FROM wf_transaction_message
+        WHERE status = #{status}
+    </select>
+
+    <delete id="deleteSuccessBefore">
+        DELETE FROM wf_transaction_message
+        WHERE status = 'SUCCESS'
+          AND update_time &lt; #{beforeTime}
+    </delete>
 </mapper>

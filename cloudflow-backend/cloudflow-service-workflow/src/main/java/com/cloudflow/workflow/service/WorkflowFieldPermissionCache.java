@@ -1,6 +1,5 @@
 package com.cloudflow.workflow.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.workflow.domain.WfFormFieldPermission;
 import com.cloudflow.workflow.domain.vo.FieldPermissionVO;
 import com.cloudflow.workflow.mapper.WfFormFieldPermissionMapper;
@@ -19,8 +18,7 @@ public class WorkflowFieldPermissionCache {
 
     @Cacheable(value = "workflowFormPermissions", key = "#tenantId + ':' + #definitionId", sync = true)
     public List<FieldPermissionVO> get(Long tenantId, String definitionId) {
-        return permissions.selectList(new LambdaQueryWrapper<WfFormFieldPermission>()
-                .eq(WfFormFieldPermission::getTenantId, tenantId).eq(WfFormFieldPermission::getDefinitionId, definitionId))
+        return permissions.selectByTenantAndDefinition(tenantId, definitionId)
                 .stream().map(permission -> new FieldPermissionVO(permission.getNodeKey(), permission.getFieldId(),
                         permission.getVisibleFlag(), permission.getEditableFlag(), permission.getRequiredFlag())).collect(Collectors.toCollection(ArrayList::new));
     }

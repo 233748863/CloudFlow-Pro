@@ -1,6 +1,5 @@
 package com.cloudflow.workflow.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.workflow.domain.WfNodeConfig;
 import com.cloudflow.workflow.domain.WfProcessDefinition;
@@ -31,11 +30,8 @@ public class WorkflowNodePolicy {
         if (StringUtils.hasText(instance.getDefinitionId())) {
             definition = definitionMapper.selectById(instance.getDefinitionId());
         } else {
-            definition = definitionMapper.selectPage(new Page<>(1, 1, false),
-                    new LambdaQueryWrapper<WfProcessDefinition>()
-                            .eq(WfProcessDefinition::getTenantId, instance.getTenantId())
-                            .eq(WfProcessDefinition::getProcessKey, instance.getProcessDefKey())
-                            .orderByDesc(WfProcessDefinition::getVersion)).getRecords().stream().findFirst().orElse(null);
+            definition = definitionMapper.selectLatestVersionByKey(
+                    instance.getTenantId(), instance.getProcessDefKey());
         }
         if (definition == null || !StringUtils.hasText(definition.getModelJson())) {
             return null;

@@ -392,7 +392,7 @@
         </if>
     </select>
 
-    <select id="selectAllTodoByTenant" resultType="com.cloudflow.workflow.domain.WfTask">
+    <select id="selectAllTodoByTenant" resultMap="TaskResult">
         SELECT <include refid="Base_Column_List"/>
         FROM wf_task
         WHERE status = 'TODO'
@@ -401,7 +401,7 @@
         </if>
     </select>
 
-    <select id="selectTodoTasksPage" resultType="com.cloudflow.workflow.domain.WfTask">
+    <select id="selectTodoTasksPage" resultMap="TaskResult">
         SELECT <include refid="Base_Column_List"/>
         FROM wf_task
         WHERE status = 'TODO'
@@ -432,7 +432,7 @@
         ORDER BY create_time DESC
     </select>
 
-    <select id="selectByInstanceForCancel" resultType="com.cloudflow.workflow.domain.WfTask">
+    <select id="selectByInstanceForCancel" resultMap="TaskResult">
         SELECT <include refid="Base_Column_List"/>
         FROM wf_task
         WHERE instance_id = #{instanceId}
@@ -452,7 +452,7 @@
           AND assignee = #{assignee}
     </select>
 
-    <select id="selectTodoByInstanceNodeAssignee" resultType="com.cloudflow.workflow.domain.WfTask">
+    <select id="selectTodoByInstanceNodeAssignee" resultMap="TaskResult">
         SELECT <include refid="Base_Column_List"/>
         FROM wf_task
         WHERE instance_id = #{instanceId}
@@ -461,7 +461,7 @@
           AND status = 'TODO'
     </select>
 
-    <select id="selectTodoByInstanceAndActor" resultType="com.cloudflow.workflow.domain.WfTask">
+    <select id="selectTodoByInstanceAndActor" resultMap="TaskResult">
         SELECT <include refid="Base_Column_List"/>
         FROM wf_task
         WHERE tenant_id = #{tenantId}
@@ -484,4 +484,84 @@
           AND assignee = #{userId}
           AND status = 'TODO'
     </update>
+
+    <select id="selectEarliestByInstanceAndStatuses" resultMap="TaskResult">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_task
+        WHERE instance_id = #{instanceId}
+          AND status IN
+          <foreach collection="statuses" item="st" open="(" separator="," close=")">#{st}</foreach>
+        ORDER BY create_time ASC
+        LIMIT 1
+    </select>
+
+    <select id="countByInstanceIdsAndAssignee" resultType="long">
+        SELECT COUNT(1)
+        FROM wf_task
+        WHERE assignee = #{assignee}
+          AND instance_id IN
+          <foreach collection="instanceIds" item="iid" open="(" separator="," close=")">#{iid}</foreach>
+    </select>
+
+    <select id="selectByInstanceAndStatuses" resultMap="TaskResult">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_task
+        WHERE instance_id = #{instanceId}
+          AND status IN
+          <foreach collection="statuses" item="st" open="(" separator="," close=")">#{st}</foreach>
+    </select>
+
+    <select id="countByTenantInstanceAndStatuses" resultType="long">
+        SELECT COUNT(1)
+        FROM wf_task
+        WHERE instance_id = #{instanceId}
+        <if test="tenantId != null">
+          AND tenant_id = #{tenantId}
+        </if>
+          AND status IN
+          <foreach collection="statuses" item="st" open="(" separator="," close=")">#{st}</foreach>
+    </select>
+
+    <select id="countByAssigneeAndStatuses" resultType="long">
+        SELECT COUNT(1)
+        FROM wf_task
+        WHERE assignee = #{assignee}
+          AND status IN
+          <foreach collection="statuses" item="st" open="(" separator="," close=")">#{st}</foreach>
+    </select>
+
+    <select id="countByStatus" resultType="long">
+        SELECT COUNT(1)
+        FROM wf_task
+        WHERE status = #{status}
+    </select>
+
+    <select id="selectDistinctInstanceIdsByStatus" resultType="java.lang.String">
+        SELECT DISTINCT instance_id
+        FROM wf_task
+        WHERE status = #{status}
+          AND instance_id IN
+          <foreach collection="instanceIds" item="iid" open="(" separator="," close=")">#{iid}</foreach>
+    </select>
+
+    <delete id="deleteByInstanceId">
+        DELETE FROM wf_task
+        WHERE instance_id = #{instanceId}
+    </delete>
+
+    <select id="countByInstanceId" resultType="long">
+        SELECT COUNT(1)
+        FROM wf_task
+        WHERE instance_id = #{instanceId}
+    </select>
+
+    <select id="countByTenantInstanceAndOptionalStatus" resultType="long">
+        SELECT COUNT(1)
+        FROM wf_task
+        WHERE tenant_id = #{tenantId}
+          AND instance_id = #{instanceId}
+        <if test="status != null and status != ''">
+          AND status = #{status}
+        </if>
+    </select>
 </mapper>

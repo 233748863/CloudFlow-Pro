@@ -90,4 +90,8 @@ public interface AnomalyAlertMapper extends BaseMapper<AnomalyAlert> {
                                                @Param("severity") String severity,
                                                @Param("resolved") Boolean resolved,
                                                @Param("tenantId") Long tenantId);
+
+    List<AnomalyAlert> selectUnresolvedByInstanceAndTypeOrdered(@Param("tenantId") Long tenantId,
+                                                                @Param("instanceId") String instanceId,
+                                                                @Param("anomalyType") String anomalyType);
 }

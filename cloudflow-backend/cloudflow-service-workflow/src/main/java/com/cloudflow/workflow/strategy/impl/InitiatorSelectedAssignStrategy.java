@@ -1,6 +1,5 @@
 package com.cloudflow.workflow.strategy.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.workflow.domain.WfNodeConfig;
 import com.cloudflow.workflow.domain.WfProcessInstance;
 import com.cloudflow.workflow.domain.WfTaskCandidate;
@@ -24,13 +23,8 @@ public class InitiatorSelectedAssignStrategy implements AssignUserStrategy {
 
     @Override
     public List<Long> resolveMultiple(WfNodeConfig node, WfProcessInstance instance) {
-        List<Long> selected = candidateMapper.selectList(new LambdaQueryWrapper<WfTaskCandidate>()
-                        .eq(WfTaskCandidate::getTenantId, instance.getTenantId())
-                        .eq(WfTaskCandidate::getInstanceId, instance.getInstanceId())
-                        .eq(WfTaskCandidate::getNodeKey, node.getId())
-                        .eq(WfTaskCandidate::getSource, "INITIATOR_SELECTED")
-                        .isNull(WfTaskCandidate::getTaskId)
-                        .orderByAsc(WfTaskCandidate::getCreateTime, WfTaskCandidate::getCandidateId))
+        List<Long> selected = candidateMapper.selectInitiatorSelected(
+                        instance.getTenantId(), instance.getInstanceId(), node.getId())
                 .stream().map(WfTaskCandidate::getUserId).distinct().toList();
         if (selected.isEmpty()) {
             throw new AssigneeResolutionException("节点[" + node.getTitle() + "]缺少发起人选定的审批人");

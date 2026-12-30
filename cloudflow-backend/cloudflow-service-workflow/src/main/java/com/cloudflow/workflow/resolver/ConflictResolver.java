@@ -1,6 +1,5 @@
 package com.cloudflow.workflow.resolver;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.workflow.domain.WfProcessDefinition;
 import com.cloudflow.workflow.domain.dto.ConflictResolution;
@@ -50,13 +49,7 @@ public class ConflictResolver {
 
         try {
             Long tenantId = UserContext.getTenantId();
-            LambdaQueryWrapper<WfProcessDefinition> wrapper = new LambdaQueryWrapper<>();
-            wrapper.eq(WfProcessDefinition::getProcessName, workflowName);
-            if (tenantId != null) {
-                wrapper.eq(WfProcessDefinition::getTenantId, tenantId);
-            }
-            
-            WfProcessDefinition existing = definitionMapper.selectOne(wrapper);
+            WfProcessDefinition existing = definitionMapper.selectByProcessName(workflowName, tenantId);
             
             if (existing != null) {
                 log.info("检测到流程名称冲突, workflowName={}, existingId={}", 

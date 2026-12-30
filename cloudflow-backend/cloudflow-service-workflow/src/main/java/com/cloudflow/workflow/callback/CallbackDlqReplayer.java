@@ -1,7 +1,6 @@
 package com.cloudflow.workflow.callback;
 
 import com.cloudflow.common.redis.core.RedisStreamUtil;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.tenant.TenantContext;
 import com.cloudflow.common.workflow.callback.config.WorkflowCallbackConstants;
@@ -55,9 +54,8 @@ public class CallbackDlqReplayer {
                     || !Objects.equals(dlq.getBusinessId(), number(payload.get("businessId")))) {
                 throw new IllegalArgumentException("死信回调身份不一致");
             }
-            WfProcessInstance instance = instanceMapper.selectOne(new LambdaQueryWrapper<WfProcessInstance>()
-                    .eq(WfProcessInstance::getTenantId, tenantId)
-                    .eq(WfProcessInstance::getInstanceId, dlq.getProcessInstanceId()));
+            WfProcessInstance instance = instanceMapper.selectByInstanceIdAndTenant(
+                    dlq.getProcessInstanceId(), tenantId);
             if (instance == null || !Objects.equals(tenantId, instance.getTenantId())
                     || !Objects.equals(dlq.getProcessInstanceId(), instance.getInstanceId())
                     || Integer.valueOf(1).equals(instance.getDeleted())) {

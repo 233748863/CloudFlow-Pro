@@ -99,4 +99,36 @@
           AND user_id = #{userId}
         ORDER BY create_time DESC
     </select>
+
+    <select id="selectMyCopyPage" resultType="com.cloudflow.workflow.domain.WfProcessCopy">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_process_copy
+        WHERE user_id = #{userId}
+        <if test="tenantId != null">
+          AND tenant_id = #{tenantId}
+        </if>
+        <if test="keyword != null and keyword != ''">
+          AND title LIKE CONCAT('%', #{keyword}, '%')
+        </if>
+        <if test="isRead != null">
+          AND is_read = #{isRead}
+        </if>
+        <if test="processDefKey != null and processDefKey != ''">
+          AND process_def_key = #{processDefKey}
+        </if>
+        ORDER BY create_time DESC
+    </select>
+
+    <update id="batchMarkReadByIds">
+        UPDATE wf_process_copy
+        SET is_read = 1,
+            read_time = #{readTime}
+        WHERE user_id = #{userId}
+          AND is_read = 0
+          AND id IN
+          <foreach collection="copyIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
+        <if test="tenantId != null">
+          AND tenant_id = #{tenantId}
+        </if>
+    </update>
 </mapper>

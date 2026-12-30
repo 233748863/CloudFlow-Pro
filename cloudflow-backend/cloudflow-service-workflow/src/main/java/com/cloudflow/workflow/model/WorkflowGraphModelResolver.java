@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -209,23 +210,12 @@ public class WorkflowGraphModelResolver {
         }
 
         String startId = resolveSingleStartNodeId(nodeMap);
-
-        // END 始终允许多入边；普通节点仅允许作为同一上游路由的受限汇聚点，
-        // 用于支持设计器"共享 END 前追加公共节点"场景，避免开放任意 DAG 多入边。
-        for (Map.Entry<String, Integer> entry : incomingCount.entrySet()) {
-            String nodeId = entry.getKey();
-            int inDegree = entry.getValue();
-            if (nodeId.equals(startId) || inDegree <= 1) {
-                continue;
-            }
-            JsonNode targetNode = nodeMap.get(nodeId);
-            if (!"END".equalsIgnoreCase(text(targetNode, "type"))
-                    && !isGatewayControlNode(targetNode)
-                    && !isPairedJoinNode(nodeId, nodeMap, outgoing)
-                    && !isLegalBranchMergeNode(nodeId, nodeMap, incoming, outgoing)) {
-                throw WorkflowException.validationError("暂不支持多入边汇聚节点，请先拆分节点: " + nodeId);
-            }
+        if (incomingCount.getOrDefault(startId, 0) > 0) {
+            throw WorkflowException.validationError("开始节点(START)不能配置入边: " + startId);
         }
+
+        // 支持任意无环多分支自由汇聚（DAG）；并行/包容网关的配对汇合与分支隔离由 WorkflowGatewayTopology 继续强校验。
+        assertAcyclic(startId, nodeMap.keySet(), outgoing);
 
         for (Map.Entry<String, JsonNode> entry : nodeMap.entrySet()) {
             if ("END".equalsIgnoreCase(text(entry.getValue(), "type"))
@@ -304,6 +294,8 @@ public class WorkflowGraphModelResolver {
         if (!hasEnd) {
             throw WorkflowException.validationError("流程图缺少结束节点(END)");
         }
+
+        assertAllReachEnd(nodeMap, incoming);
 
         return new GraphParseResult(nodeMap, outgoing, incoming, startId);
     }
@@ -527,95 +519,58 @@ public class WorkflowGraphModelResolver {
         return outgoing.getOrDefault(upstreamId, List.of()).size() >= 2;
     }
 
-    private boolean isLegalBranchMergeNode(String mergeNodeId,
-                                           Map<String, JsonNode> nodeMap,
-                                           Map<String, List<EdgeLink>> incoming,
-                                           Map<String, List<EdgeLink>> outgoing) {
-        if (outgoing.getOrDefault(mergeNodeId, List.of()).size() > 1) {
-            return false;
+    private void assertAcyclic(String startId,
+                               Set<String> allNodeIds,
+                               Map<String, List<EdgeLink>> outgoing) {
+        Map<String, Integer> state = new HashMap<>();
+        dfsCheckCycle(startId, outgoing, state);
+        for (String nodeId : allNodeIds) {
+            if (state.getOrDefault(nodeId, 0) == 0) {
+                dfsCheckCycle(nodeId, outgoing, state);
+            }
         }
-        if (incoming.getOrDefault(mergeNodeId, List.of()).size() <= 1) {
-            return true;
-        }
+    }
 
-        for (Map.Entry<String, List<EdgeLink>> entry : outgoing.entrySet()) {
-            String routerId = entry.getKey();
-            if (mergeNodeId.equals(routerId) || entry.getValue().size() < 2) {
-                continue;
+    private void dfsCheckCycle(String currentId,
+                               Map<String, List<EdgeLink>> outgoing,
+                               Map<String, Integer> state) {
+        state.put(currentId, 1);
+        for (EdgeLink edge : outgoing.getOrDefault(currentId, List.of())) {
+            String nextId = edge.targetId();
+            int nextState = state.getOrDefault(nextId, 0);
+            if (nextState == 1) {
+                throw WorkflowException.validationError("流程图存在环路，不支持循环连线: " + currentId + " -> " + nextId);
             }
-            if (!nodeMap.containsKey(routerId)) {
-                continue;
+            if (nextState == 0) {
+                dfsCheckCycle(nextId, outgoing, state);
             }
-            JsonNode routerNode = nodeMap.get(routerId);
-            if ("PARALLEL".equalsIgnoreCase(text(routerNode, "type")) && isMultiBranchDecisionNode(routerNode)) {
-                EdgeLink defaultEdge = resolveDefaultEdge(routerId, entry.getValue());
-                if (defaultEdge == null || !mergeNodeId.equals(defaultEdge.targetId())) {
-                    continue;
+        }
+        state.put(currentId, 2);
+    }
+
+    private void assertAllReachEnd(Map<String, JsonNode> nodeMap,
+                                   Map<String, List<EdgeLink>> incoming) {
+        Set<String> canReachEnd = new HashSet<>();
+        ArrayDeque<String> queue = new ArrayDeque<>();
+        for (Map.Entry<String, JsonNode> entry : nodeMap.entrySet()) {
+            if ("END".equalsIgnoreCase(text(entry.getValue(), "type"))) {
+                canReachEnd.add(entry.getKey());
+                queue.addLast(entry.getKey());
+            }
+        }
+        while (!queue.isEmpty()) {
+            String currentId = queue.removeFirst();
+            for (EdgeLink edge : incoming.getOrDefault(currentId, List.of())) {
+                if (canReachEnd.add(edge.sourceId())) {
+                    queue.addLast(edge.sourceId());
                 }
             }
-            boolean allBranchesReachMerge = true;
-            for (EdgeLink edge : entry.getValue()) {
-                if (!isReachableToTarget(edge.targetId(), mergeNodeId, outgoing, new HashSet<>())) {
-                    allBranchesReachMerge = false;
-                    break;
-                }
-            }
-            if (allBranchesReachMerge
-                    && allIncomingSourcesBelongToRouterBranches(mergeNodeId, routerId, entry.getValue(), incoming, outgoing)) {
-                return true;
+        }
+        for (String nodeId : nodeMap.keySet()) {
+            if (!canReachEnd.contains(nodeId)) {
+                throw WorkflowException.validationError("流程图存在无法到达结束节点(END)的死胡同节点: " + nodeId);
             }
         }
-        return false;
-    }
-
-    private boolean allIncomingSourcesBelongToRouterBranches(String mergeNodeId,
-                                                             String routerId,
-                                                             List<EdgeLink> routerEdges,
-                                                             Map<String, List<EdgeLink>> incoming,
-                                                             Map<String, List<EdgeLink>> outgoing) {
-        Set<String> branchScope = new HashSet<>();
-        branchScope.add(routerId);
-        for (EdgeLink edge : routerEdges) {
-            collectBranchScopeUntilTarget(edge.targetId(), mergeNodeId, outgoing, branchScope, new HashSet<>());
-        }
-        for (EdgeLink incomingEdge : incoming.getOrDefault(mergeNodeId, List.of())) {
-            if (!branchScope.contains(incomingEdge.sourceId())) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private void collectBranchScopeUntilTarget(String currentId,
-                                               String targetId,
-                                               Map<String, List<EdgeLink>> outgoing,
-                                               Set<String> branchScope,
-                                               Set<String> visited) {
-        if (!StringUtils.hasText(currentId) || currentId.equals(targetId) || !visited.add(currentId)) {
-            return;
-        }
-        branchScope.add(currentId);
-        for (EdgeLink edge : outgoing.getOrDefault(currentId, List.of())) {
-            collectBranchScopeUntilTarget(edge.targetId(), targetId, outgoing, branchScope, visited);
-        }
-    }
-
-    private boolean isReachableToTarget(String currentId,
-                                        String targetId,
-                                        Map<String, List<EdgeLink>> outgoing,
-                                        Set<String> visited) {
-        if (!StringUtils.hasText(currentId) || !visited.add(currentId)) {
-            return false;
-        }
-        if (currentId.equals(targetId)) {
-            return true;
-        }
-        for (EdgeLink edge : outgoing.getOrDefault(currentId, List.of())) {
-            if (isReachableToTarget(edge.targetId(), targetId, outgoing, visited)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private boolean isMultiBranchDecisionNode(JsonNode node) {

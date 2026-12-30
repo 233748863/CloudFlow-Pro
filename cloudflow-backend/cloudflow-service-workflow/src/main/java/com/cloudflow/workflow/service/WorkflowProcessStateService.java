@@ -1,6 +1,5 @@
 package com.cloudflow.workflow.service;
 
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.workflow.domain.WfProcessInstance;
 import com.cloudflow.workflow.domain.enums.WfProcessStatus;
 import com.cloudflow.workflow.domain.monitor.ProcessMonitor;
@@ -45,13 +44,9 @@ public class WorkflowProcessStateService {
         }
         Long duration = endTime != null && instance.getStartTime() != null
                 ? Duration.between(instance.getStartTime(), endTime).toMillis() : null;
-        monitorMapper.update(null, new LambdaUpdateWrapper<ProcessMonitor>()
-                .eq(ProcessMonitor::getInstanceId, instance.getInstanceId())
-                .eq(ProcessMonitor::getTenantId, instance.getTenantId())
-                .set(ProcessMonitor::getStatus, target.getCode())
-                .set(ProcessMonitor::getEndTime, endTime)
-                .set(ProcessMonitor::getDuration, duration)
-                .set(ProcessMonitor::getUpdateTime, LocalDateTime.now()));
+        monitorMapper.updateStatusByInstance(
+                instance.getInstanceId(), instance.getTenantId(),
+                target.getCode(), endTime, duration, LocalDateTime.now());
         if (target.isTerminal()) {
             gatewayMapper.markCancelled(instance.getTenantId(), instance.getInstanceId());
             timerScheduler.cancelAfterCommit(instance.getInstanceId());

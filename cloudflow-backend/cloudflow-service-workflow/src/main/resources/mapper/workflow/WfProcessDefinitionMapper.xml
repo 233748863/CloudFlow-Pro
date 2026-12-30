@@ -137,4 +137,103 @@
         LIMIT 1
     </select>
 
+    <select id="selectPublishedByKeyAndVersion" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_process_definition
+        WHERE process_key = #{processKey}
+          AND status = 'PUBLISHED'
+          AND deleted = 0
+        <if test="targetVersion != null">
+          AND version = #{targetVersion}
+        </if>
+        ORDER BY version DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectPublishedLatestForWarmup" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_process_definition
+        WHERE status = 'PUBLISHED'
+          AND is_latest = 1
+          AND deleted = 0
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectByProcessName" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_process_definition
+        WHERE process_name = #{processName}
+          AND deleted = 0
+        <if test="tenantId != null">
+          AND tenant_id = #{tenantId}
+        </if>
+        LIMIT 1
+    </select>
+
+    <select id="countByProcessKey" resultType="long">
+        SELECT COUNT(1)
+        FROM wf_process_definition
+        WHERE process_key = #{processKey}
+          AND deleted = 0
+        <if test="tenantId != null">
+          AND tenant_id = #{tenantId}
+        </if>
+    </select>
+
+    <select id="selectByDefinitionIds" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_process_definition
+        WHERE deleted = 0
+          AND definition_id IN
+          <foreach collection="definitionIds" item="defId" open="(" separator="," close=")">#{defId}</foreach>
+        <if test="tenantId != null">
+          AND tenant_id = #{tenantId}
+        </if>
+    </select>
+
+    <select id="selectDefinitionsPage" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_process_definition
+        WHERE deleted = 0
+          AND (is_archived IS NULL OR is_archived = 0)
+        <if test="tenantId != null">
+          AND tenant_id = #{tenantId}
+        </if>
+        <if test="status != null and status != ''">
+          AND status = #{status}
+        </if>
+        <if test="keyword != null and keyword != ''">
+          AND (process_name LIKE CONCAT('%', #{keyword}, '%') OR process_key LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="latestOnly">
+          AND is_latest = 1
+        </if>
+        <if test="category != null and category != ''">
+          AND category = #{category}
+        </if>
+        ORDER BY create_time DESC
+    </select>
+
+    <select id="selectByFormId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_process_definition
+        WHERE form_id = #{formId}
+          AND deleted = 0
+        <if test="tenantId != null">
+          AND tenant_id = #{tenantId}
+        </if>
+        <if test="status != null and status != ''">
+          AND status = #{status}
+        </if>
+    </select>
+
+    <select id="selectActiveReferencingModel" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_process_definition
+        WHERE definition_id != #{excludeDefinitionId}
+          AND model_json LIKE CONCAT('%', #{keyword}, '%')
+          AND (is_archived IS NULL OR is_archived = 0)
+          AND deleted = 0
+    </select>
+
 </mapper>

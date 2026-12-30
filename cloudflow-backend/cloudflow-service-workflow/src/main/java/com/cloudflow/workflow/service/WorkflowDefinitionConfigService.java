@@ -1,6 +1,5 @@
 package com.cloudflow.workflow.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.workflow.domain.WfFormDefinition;
 import com.cloudflow.workflow.domain.WfFormFieldPermission;
@@ -89,7 +88,8 @@ public class WorkflowDefinitionConfigService {
     public List<FieldPermissionVO> fieldPermissions(String definitionId) {
         permissions.checkDefinitionPermission("查看字段权限配置");
         WfProcessDefinition definition = requireDefinition(definitionId);
-        return fields.selectList(query(definition)).stream().map(field -> new FieldPermissionVO(field.getNodeKey(),
+        return fields.selectByTenantAndDefinition(definition.getTenantId(), definition.getDefinitionId()).stream()
+                .map(field -> new FieldPermissionVO(field.getNodeKey(),
                 field.getFieldId(), field.getVisibleFlag(), field.getEditableFlag(), field.getRequiredFlag())).toList();
     }
 
@@ -137,7 +137,7 @@ public class WorkflowDefinitionConfigService {
             record.setCreateTime(LocalDateTime.now()); record.setUpdateBy(record.getCreateBy()); record.setUpdateTime(record.getCreateTime());
             records.add(record);
         }
-        fields.delete(query(definition));
+        fields.deleteByTenantAndDefinition(definition.getTenantId(), definition.getDefinitionId());
         for (WfFormFieldPermission record : records) {
             if (fields.insert(record) != 1) throw WorkflowException.invalidState("字段权限保存失败");
         }
@@ -157,7 +157,7 @@ public class WorkflowDefinitionConfigService {
             collectFields(root.isArray() ? root : root.path("fields"), "", validFields);
         } catch (Exception invalidForm) { throw WorkflowException.validationError("绑定表单字段无法解析"); }
         WorkflowRuntimeGraph graph = graphs.parseRuntimeGraph(target.getModelJson());
-        for (WfFormFieldPermission permission : fields.selectList(query(source))) {
+        for (WfFormFieldPermission permission : fields.selectByTenantAndDefinition(source.getTenantId(), source.getDefinitionId())) {
             if (!validFields.contains(permission.getFieldId()) || !"__START__".equals(permission.getNodeKey()) && graph.getNode(permission.getNodeKey()) == null) continue;
             WfFormFieldPermission copy = new WfFormFieldPermission();
             copy.setPermissionId(UUID.randomUUID().toString()); copy.setTenantId(tenantId); copy.setDefinitionId(target.getDefinitionId());
@@ -176,11 +176,6 @@ public class WorkflowDefinitionConfigService {
             throw WorkflowException.permissionDenied("无权访问其他租户的流程配置");
         }
         return definition;
-    }
-
-    private LambdaQueryWrapper<WfFormFieldPermission> query(WfProcessDefinition definition) {
-        return new LambdaQueryWrapper<WfFormFieldPermission>().eq(WfFormFieldPermission::getTenantId, definition.getTenantId())
-                .eq(WfFormFieldPermission::getDefinitionId, definition.getDefinitionId());
     }
 
     private void collectFields(JsonNode nodes, String prefix, Set<String> identifiers) {

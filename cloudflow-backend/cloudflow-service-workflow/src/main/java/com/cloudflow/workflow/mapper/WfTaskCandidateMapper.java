@@ -24,4 +24,8 @@ public interface WfTaskCandidateMapper extends BaseMapper<WfTaskCandidate> {
 
     List<WfTaskCandidate> selectPendingByUser(@Param("tenantId") Long tenantId,
                                               @Param("userId") Long userId);
+
+    List<WfTaskCandidate> selectInitiatorSelected(@Param("tenantId") Long tenantId,
+                                                  @Param("instanceId") String instanceId,
+                                                  @Param("nodeKey") String nodeKey);
 }

@@ -211,6 +211,16 @@
         ORDER BY count DESC, aa.anomaly_type ASC
     </select>
 
+    <select id="selectUnresolvedByInstanceAndTypeOrdered" resultMap="AnomalyAlertResult">
+        SELECT <include refid="AnomalyAlertColumns"/>
+        FROM wf_anomaly_alert aa
+        WHERE aa.tenant_id = #{tenantId}
+          AND aa.instance_id = #{instanceId}
+          AND aa.anomaly_type = #{anomalyType}
+          AND aa.resolved = 'N'
+        ORDER BY aa.id ASC
+    </select>
+
     <!--
         updateById 使用 MyBatis-Plus 默认实现。
         原因：BaseMapper.updateById(entity) 的实体参数名为 et，

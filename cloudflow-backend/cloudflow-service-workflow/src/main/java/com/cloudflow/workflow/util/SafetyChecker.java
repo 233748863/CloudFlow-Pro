@@ -1,7 +1,5 @@
 package com.cloudflow.workflow.util;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.workflow.domain.WfProcessDefinition;
 import com.cloudflow.workflow.domain.WfProcessInstance;
@@ -89,11 +87,9 @@ public class SafetyChecker {
             return;
         }
         Map<String, Long> runningCounts = new HashMap<>();
-        List<Map<String, Object>> counts = instanceMapper.selectMaps(new QueryWrapper<WfProcessInstance>()
-            .select("definition_id AS definitionId", "COUNT(*) AS runningCount")
-            .in("definition_id", definitions.keySet())
-            .in("status", com.cloudflow.workflow.domain.enums.WfProcessStatus.openCodes())
-            .groupBy("definition_id"));
+        List<Map<String, Object>> counts = instanceMapper.selectOpenCountsByDefinitionIds(
+            definitions.keySet(),
+            com.cloudflow.workflow.domain.enums.WfProcessStatus.openCodes());
         for (Map<String, Object> count : counts) {
             runningCounts.put((String) count.get("definitionId"), ((Number) count.get("runningCount")).longValue());
         }
@@ -125,15 +121,7 @@ public class SafetyChecker {
                 continue;
             }
 
-            LambdaQueryWrapper<WfProcessDefinition> queryWrapper = new LambdaQueryWrapper<>();
-            queryWrapper.ne(WfProcessDefinition::getDefinitionId, workflowId)
-                .like(WfProcessDefinition::getModelJson, workflowId)
-                .and(w -> w
-                    .isNull(WfProcessDefinition::getIsArchived)
-                    .or()
-                    .eq(WfProcessDefinition::getIsArchived, 0));
-
-            List<WfProcessDefinition> referencedBy = definitionMapper.selectList(queryWrapper).stream()
+            List<WfProcessDefinition> referencedBy = definitionMapper.selectActiveReferencingModel(workflowId, workflowId).stream()
                 .filter(item -> !selectedWorkflowIds.contains(item.getDefinitionId()))
                 .collect(Collectors.toList());
 

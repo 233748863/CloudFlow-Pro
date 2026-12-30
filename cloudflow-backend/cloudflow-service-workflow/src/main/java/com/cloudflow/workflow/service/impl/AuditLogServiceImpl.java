@@ -1,6 +1,5 @@
 package com.cloudflow.workflow.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.utils.IpUtils;
@@ -99,35 +98,10 @@ public class AuditLogServiceImpl implements IAuditLogService {
         log.info("查询审计日志列表: operationType={}, targetType={}, operatorId={}, startTime={}, endTime={}, pageNum={}, pageSize={}",
             operationType, targetType, operatorId, startTime, endTime, pageNum, pageSize);
 
-        // 构建查询条件
-        LambdaQueryWrapper<WfAuditLog> queryWrapper = new LambdaQueryWrapper<>();
         Long currentTenantId = UserContext.getTenantId();
-        if (currentTenantId != null) {
-            queryWrapper.eq(WfAuditLog::getTenantId, currentTenantId);
-        }
-        
-        if (StringUtils.hasText(operationType)) {
-            queryWrapper.eq(WfAuditLog::getOperationType, operationType);
-        }
-        if (StringUtils.hasText(targetType)) {
-            queryWrapper.eq(WfAuditLog::getTargetType, targetType);
-        }
-        if (StringUtils.hasText(operatorId)) {
-            queryWrapper.eq(WfAuditLog::getOperatorId, operatorId);
-        }
-        if (startTime != null) {
-            queryWrapper.ge(WfAuditLog::getOperationTime, startTime);
-        }
-        if (endTime != null) {
-            queryWrapper.le(WfAuditLog::getOperationTime, endTime);
-        }
-        
-        // 按操作时间倒序
-        queryWrapper.orderByDesc(WfAuditLog::getOperationTime);
-
-        // 分页查询
         Page<WfAuditLog> page = new Page<>(pageNum, pageSize);
-        Page<WfAuditLog> auditLogPage = auditLogMapper.selectPage(page, queryWrapper);
+        Page<WfAuditLog> auditLogPage = auditLogMapper.selectAuditLogPage(
+            page, currentTenantId, operationType, targetType, operatorId, startTime, endTime);
 
         // 转换为 DTO
         Page<AuditLogDTO> resultPage = new Page<>(pageNum, pageSize);

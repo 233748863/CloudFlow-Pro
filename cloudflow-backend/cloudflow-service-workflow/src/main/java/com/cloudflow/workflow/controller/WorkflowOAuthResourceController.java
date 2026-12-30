@@ -7,11 +7,8 @@ import com.cloudflow.common.security.oauth2.OAuthFailure;
 import com.cloudflow.common.security.oauth2.OAuthIdentity;
 import com.cloudflow.common.security.oauth2.OAuthResourceContext;
 import com.cloudflow.common.security.oauth2.OAuthResources;
-import com.cloudflow.workflow.domain.WfProcessInstance;
-import com.cloudflow.workflow.service.IWfInstanceService;
-import com.cloudflow.workflow.service.WorkflowFormAccessService;
+import com.cloudflow.workflow.service.WorkflowOAuthResourceService;
 import com.cloudflow.workflow.service.remote.OAuthVerificationClient;
-import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -23,8 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class WorkflowOAuthResourceController {
     private final OAuthVerificationClient verifier;
-    private final IWfInstanceService instances;
-    private final WorkflowFormAccessService forms;
+    private final WorkflowOAuthResourceService oauthResources;
 
     @PostMapping("/instance")
     @Inner(allowedServices = "cloudflow-auth")
@@ -33,13 +29,8 @@ public class WorkflowOAuthResourceController {
         if (request.instanceId() == null || !request.instanceId().matches("[A-Za-z0-9_-]{1,64}")) throw OAuthFailure.invalid("流程编号不合法");
         R<OAuthIdentity> result = verifier.verify(new OAuthResources.Verification(request.tokenHash()));
         if (result == null || !result.isSuccess() || result.getData() == null || !request.tokenHash().equals(result.getData().tokenHash())) throw OAuthFailure.unauthenticated();
-        return OAuthResourceContext.read(result.getData(), "workflow.instance.read", () -> {
-            WfProcessInstance instance = instances.getProcessInstance(request.instanceId());
-            WorkflowFormAccessService.ReadContext context = forms.instance(instance.getInstanceId(), null);
-            Map<String, Object> visible = context.form() == null ? Map.of() : forms.projection(context, context.rawValues()).values();
-            return R.ok(new OAuthResources.Instance(instance.getInstanceId(), instance.getProcessNo(), instance.getTitle(), instance.getStatus(),
-                    instance.getStartTime(), instance.getEndTime(), context.form() == null ? "UNDECLARED" : "DECLARED", visible));
-        });
+        return OAuthResourceContext.read(result.getData(), "workflow.instance.read", () ->
+                R.ok(oauthResources.readInstance(request.instanceId())));
     }
 }
 

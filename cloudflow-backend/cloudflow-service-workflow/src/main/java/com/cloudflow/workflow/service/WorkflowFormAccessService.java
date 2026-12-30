@@ -1,6 +1,5 @@
 package com.cloudflow.workflow.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.workflow.domain.WfFormDefinition;
 import com.cloudflow.workflow.domain.WfNodeConfig;
@@ -81,9 +80,8 @@ public class WorkflowFormAccessService {
         else if (StringUtils.hasText(definitionId)) context = start(definitionId);
         else {
             WorkflowPermissionService.StartPermissionCheck startPermission = authorization.startPermissionCheck(WorkflowLaunchContextService.requireUser());
-            List<WfProcessDefinition> accessible = definitions.selectList(new LambdaQueryWrapper<WfProcessDefinition>()
-                            .eq(WfProcessDefinition::getTenantId, WorkflowLaunchContextService.requireTenant())
-                            .eq(WfProcessDefinition::getFormId, formId).eq(WfProcessDefinition::getStatus, "PUBLISHED"))
+            List<WfProcessDefinition> accessible = definitions.selectByFormId(
+                            formId, WorkflowLaunchContextService.requireTenant(), "PUBLISHED")
                     .stream().filter(definition -> startPermission.allows(definition.getStartPermissionType(), definition.getStartPermissionValue())).toList();
             if (accessible.size() != 1) throw WorkflowException.permissionDenied("请指定有权访问的流程定义或实例后读取表单");
             context = start(accessible.get(0).getDefinitionId());

@@ -8,7 +8,6 @@ import com.cloudflow.common.message.api.MessageSendRequest;
 import com.cloudflow.common.tenant.TenantBroker;
 import com.cloudflow.common.tenant.TenantContext;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.job.annotation.DistributedJob;
 import com.cloudflow.common.redis.core.SysConfigHelper;
 import com.cloudflow.common.tenant.support.TenantIterator;
@@ -167,15 +166,11 @@ public class AnomalyDetectionServiceImpl implements IAnomalyDetectionService {
         ProcessMonitor process = processMonitorMapper.lockForAnomalyScan(tenantId, id);
         if (process == null || !"RUNNING".equals(process.getStatus())) return new ScanCounts(0, 0);
         if (deadlock && !process.getStartTime().isBefore(observedAt.minusHours(threshold))) return new ScanCounts(0, 0);
-        LambdaQueryWrapper<WfTask> tasks = new LambdaQueryWrapper<>();
-        tasks.eq(WfTask::getTenantId, tenantId).eq(WfTask::getInstanceId, process.getInstanceId());
-        if (deadlock) tasks.eq(WfTask::getStatus, "TODO");
-        if (taskMapper.selectCount(tasks) != 0) return new ScanCounts(0, 0);
+        if (taskMapper.countByTenantInstanceAndOptionalStatus(
+                tenantId, process.getInstanceId(), deadlock ? "TODO" : null) != 0L) return new ScanCounts(0, 0);
         String type = deadlock ? "DEADLOCK" : "DATA_INCONSISTENCY";
-        LambdaQueryWrapper<AnomalyAlert> existing = new LambdaQueryWrapper<>();
-        existing.eq(AnomalyAlert::getTenantId, tenantId).eq(AnomalyAlert::getInstanceId, process.getInstanceId())
-                .eq(AnomalyAlert::getAnomalyType, type).eq(AnomalyAlert::getResolved, "N").orderByAsc(AnomalyAlert::getId);
-        List<AnomalyAlert> alerts = anomalyAlertMapper.selectList(existing);
+        List<AnomalyAlert> alerts = anomalyAlertMapper.selectUnresolvedByInstanceAndTypeOrdered(
+                tenantId, process.getInstanceId(), type);
         if (!alerts.isEmpty()) {
             if (alerts.stream().allMatch(alert -> "Y".equals(alert.getNotificationSent()))) return new ScanCounts(0, 0);
             performanceStatsRefreshService.lockAnomalyScanBucket(process);

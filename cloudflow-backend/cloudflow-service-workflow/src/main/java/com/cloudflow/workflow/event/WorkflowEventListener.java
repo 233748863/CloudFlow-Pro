@@ -1,7 +1,5 @@
 package com.cloudflow.workflow.event;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.workflow.domain.WfProcessInstance;
 import com.cloudflow.workflow.domain.WfNodeRecord;
@@ -187,13 +185,8 @@ public class WorkflowEventListener {
             LocalDateTime now = event.getEventTime();
 
             // 查找该节点最近一条 RUNNING 状态的记录
-            WfNodeRecord existingRecord = nodeRecordMapper.selectPage(new Page<>(1, 1, false),
-                    new LambdaQueryWrapper<WfNodeRecord>()
-                            .eq(WfNodeRecord::getInstanceId, event.getInstanceId())
-                            .eq(WfNodeRecord::getNodeKey, event.getNodeKey())
-                            .eq(WfNodeRecord::getStatus, "RUNNING")
-                            .orderByDesc(WfNodeRecord::getStartTime))
-                    .getRecords().stream().findFirst().orElse(null);
+            WfNodeRecord existingRecord = nodeRecordMapper.selectLatestRunningByInstanceAndNode(
+                    event.getInstanceId(), event.getNodeKey());
 
             if (existingRecord != null) {
                 existingRecord.setStatus("COMPLETED");
@@ -248,13 +241,10 @@ public class WorkflowEventListener {
                     event.getAssigneeName(), event.getAssigneeId());
 
             // 避免重复创建（会签场景同一节点可能分配多个任务）
-            Long existCount = nodeRecordMapper.selectCount(
-                    new LambdaQueryWrapper<WfNodeRecord>()
-                            .eq(WfNodeRecord::getInstanceId, event.getInstanceId())
-                            .eq(WfNodeRecord::getNodeKey, event.getNodeKey())
-                            .eq(WfNodeRecord::getStatus, "RUNNING"));
+            long existCount = nodeRecordMapper.countRunningByInstanceAndNode(
+                    event.getInstanceId(), event.getNodeKey());
 
-            if (existCount == null || existCount == 0) {
+            if (existCount == 0L) {
                 WfNodeRecord record = new WfNodeRecord();
                 record.setInstanceId(event.getInstanceId());
                 record.setProcessDefKey(event.getProcessDefKey());
@@ -290,13 +280,8 @@ public class WorkflowEventListener {
 
             LocalDateTime now = event.getEventTime();
 
-            WfNodeRecord existingRecord = nodeRecordMapper.selectPage(new Page<>(1, 1, false),
-                    new LambdaQueryWrapper<WfNodeRecord>()
-                            .eq(WfNodeRecord::getInstanceId, event.getInstanceId())
-                            .eq(WfNodeRecord::getNodeKey, event.getNodeKey())
-                            .eq(WfNodeRecord::getStatus, "RUNNING")
-                            .orderByDesc(WfNodeRecord::getStartTime))
-                    .getRecords().stream().findFirst().orElse(null);
+            WfNodeRecord existingRecord = nodeRecordMapper.selectLatestRunningByInstanceAndNode(
+                    event.getInstanceId(), event.getNodeKey());
 
             if (existingRecord != null) {
                 String extraData = buildTaskExtraData(existingRecord.getExtraData(), event.getAction(), event.getComment());
@@ -345,12 +330,7 @@ public class WorkflowEventListener {
      * 关闭指定流程实例下所有 RUNNING 状态的节点记录
      */
     private void closeRunningNodeRecords(String instanceId) {
-        nodeRecordMapper.update(null,
-                new LambdaUpdateWrapper<WfNodeRecord>()
-                        .eq(WfNodeRecord::getInstanceId, instanceId)
-                        .eq(WfNodeRecord::getStatus, "RUNNING")
-                        .set(WfNodeRecord::getStatus, "COMPLETED")
-                        .set(WfNodeRecord::getEndTime, LocalDateTime.now()));
+        nodeRecordMapper.closeRunningByInstance(instanceId, LocalDateTime.now());
         closeRunningNodeMonitors(instanceId);
     }
 
@@ -381,13 +361,7 @@ public class WorkflowEventListener {
     private void completeNodeMonitor(String instanceId, String nodeKey, String nodeName,
                                      String nodeType, LocalDateTime completeTime, long durationMs) {
         try {
-            NodeMonitor monitor = nodeMonitorMapper.selectPage(new Page<>(1, 1, false),
-                    new LambdaQueryWrapper<NodeMonitor>()
-                            .eq(NodeMonitor::getInstanceId, instanceId)
-                            .eq(NodeMonitor::getNodeKey, nodeKey)
-                            .eq(NodeMonitor::getStatus, "RUNNING")
-                            .orderByDesc(NodeMonitor::getStartTime))
-                    .getRecords().stream().findFirst().orElse(null);
+            NodeMonitor monitor = nodeMonitorMapper.selectLatestRunningByInstanceAndNode(instanceId, nodeKey);
 
             if (monitor == null) {
                 createCompletedNodeMonitor(instanceId, nodeKey, nodeName, nodeType, completeTime, durationMs);
@@ -433,10 +407,7 @@ public class WorkflowEventListener {
     private void closeRunningNodeMonitors(String instanceId) {
         try {
             LocalDateTime now = LocalDateTime.now();
-            List<NodeMonitor> runningMonitors = nodeMonitorMapper.selectList(
-                    new LambdaQueryWrapper<NodeMonitor>()
-                            .eq(NodeMonitor::getInstanceId, instanceId)
-                            .eq(NodeMonitor::getStatus, "RUNNING"));
+            List<NodeMonitor> runningMonitors = nodeMonitorMapper.selectRunningByInstance(instanceId);
             for (NodeMonitor monitor : runningMonitors) {
                 monitor.setStatus("COMPLETED");
                 monitor.setEndTime(now);

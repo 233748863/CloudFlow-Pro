@@ -78,4 +78,21 @@
         GROUP BY tenant_id, node_key
     </select>
 
+    <select id="selectLatestRunningByInstanceAndNode" resultMap="NodeMonitorResult">
+        SELECT <include refid="NodeMonitorColumns"/>
+        FROM wf_node_monitor
+        WHERE instance_id = #{instanceId}
+          AND node_key = #{nodeKey}
+          AND status = 'RUNNING'
+        ORDER BY start_time DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectRunningByInstance" resultMap="NodeMonitorResult">
+        SELECT <include refid="NodeMonitorColumns"/>
+        FROM wf_node_monitor
+        WHERE instance_id = #{instanceId}
+          AND status = 'RUNNING'
+    </select>
+
 </mapper>

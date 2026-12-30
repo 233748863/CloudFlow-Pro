@@ -7,6 +7,7 @@ import com.cloudflow.common.core.utils.file.FileUploadUtils;
 import com.cloudflow.workflow.domain.WfProcessInstance;
 import com.cloudflow.workflow.domain.WfTask;
 import com.cloudflow.workflow.domain.dto.RemoteWorkflowFormFileBindReq;
+import com.cloudflow.workflow.domain.vo.FormFileMetaVO;
 import com.cloudflow.workflow.domain.vo.RemoteWorkflowFormFileVO;
 import com.cloudflow.workflow.exception.WorkflowException;
 import com.cloudflow.workflow.mapper.WfTaskMapper;
@@ -44,6 +45,38 @@ public class WorkflowFormFileService {
     private final RemoteWorkflowFormFileService storage;
     private final JsonSchemaValidator validator;
     private final WorkflowDraftJson json;
+
+    public FormFileMetaVO uploadMeta(MultipartFile upload, String definitionId, String instanceId, String taskId, String requestedField) {
+        return toMetaVO(upload(upload, definitionId, instanceId, taskId, requestedField));
+    }
+
+    public FormFileMetaVO metadataVO(Long fileId, String definitionId, String instanceId, String taskId, String requestedField) {
+        return toMetaVO(metadata(fileId, definitionId, instanceId, taskId, requestedField));
+    }
+
+    private FormFileMetaVO toMetaVO(Map<String, Object> raw) {
+        if (raw == null) {
+            return null;
+        }
+        Object sizeObj = raw.get("size");
+        Long size = null;
+        if (sizeObj instanceof Number num) {
+            size = num.longValue();
+        } else if (sizeObj != null) {
+            try {
+                size = Long.parseLong(String.valueOf(sizeObj));
+            } catch (NumberFormatException ignored) {
+                size = null;
+            }
+        }
+        return FormFileMetaVO.builder()
+                .fileId(raw.get("fileId") != null ? String.valueOf(raw.get("fileId")) : null)
+                .fileName(raw.get("fileName") != null ? String.valueOf(raw.get("fileName")) : null)
+                .size(size)
+                .extension(raw.get("extension") != null ? String.valueOf(raw.get("extension")) : null)
+                .url(raw.get("url") != null ? String.valueOf(raw.get("url")) : null)
+                .build();
+    }
 
     public Map<String, Object> upload(MultipartFile upload, String definitionId, String instanceId, String taskId, String requestedField) {
         ReadContext context = context(definitionId, instanceId, taskId);

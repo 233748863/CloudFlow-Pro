@@ -1,6 +1,5 @@
 package com.cloudflow.workflow.handler.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.workflow.domain.WfNodeConfig;
@@ -105,12 +104,7 @@ public class SubprocessNodeHandler implements INodeHandler {
         }
 
         // 查找子流程定义（取最新已发布版本）
-        WfProcessDefinition subDef = processDefinitionMapper.selectPage(new Page<>(1, 1, false),
-                new LambdaQueryWrapper<WfProcessDefinition>()
-                        .eq(WfProcessDefinition::getProcessKey, subprocessId)
-                        .eq(WfProcessDefinition::getStatus, "PUBLISHED")
-                        .orderByDesc(WfProcessDefinition::getVersion))
-                .getRecords().stream().findFirst().orElse(null);
+        WfProcessDefinition subDef = processDefinitionMapper.selectPublishedByKeyAndVersion(subprocessId, null);
 
         if (subDef == null) {
             throw WorkflowException.processNotFound(subprocessId);

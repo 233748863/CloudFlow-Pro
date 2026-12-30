@@ -34,4 +34,8 @@ public interface PerformanceStatsMapper extends BaseMapper<PerformanceStats> {
     PerformanceStats selectPerformanceSnapshot(@Param("tenantId") Long tenantId,
                                                @Param("statDate") LocalDate statDate,
                                                @Param("processDefKey") String processDefKey);
+
+    PerformanceStats selectByTenantDateAndKey(@Param("tenantId") Long tenantId,
+                                              @Param("statDate") LocalDate statDate,
+                                              @Param("processDefKey") String processDefKey);
 }

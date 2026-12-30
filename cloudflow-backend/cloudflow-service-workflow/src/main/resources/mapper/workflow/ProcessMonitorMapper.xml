@@ -383,4 +383,20 @@
         </if>
     </select>
 
+    <delete id="deleteExpired">
+        DELETE FROM wf_process_monitor
+        WHERE tenant_id = #{tenantId}
+          AND create_time &lt; #{expireTime}
+    </delete>
+
+    <update id="updateStatusByInstance">
+        UPDATE wf_process_monitor
+        SET status = #{status},
+            end_time = #{endTime},
+            duration = #{duration},
+            update_time = #{updateTime}
+        WHERE instance_id = #{instanceId}
+          AND tenant_id = #{tenantId}
+    </update>
+
 </mapper>

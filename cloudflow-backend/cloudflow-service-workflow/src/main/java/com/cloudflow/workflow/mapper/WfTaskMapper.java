@@ -164,4 +164,33 @@ public interface WfTaskMapper extends BaseMapper<WfTask> {
                                 @Param("assigneeName") String assigneeName,
                                 @Param("nextVersion") int nextVersion,
                                 @Param("sourceEventId") String sourceEventId);
+
+    WfTask selectEarliestByInstanceAndStatuses(@Param("instanceId") String instanceId,
+                                               @Param("statuses") Collection<String> statuses);
+
+    long countByInstanceIdsAndAssignee(@Param("instanceIds") Collection<String> instanceIds,
+                                       @Param("assignee") Long assignee);
+
+    List<WfTask> selectByInstanceAndStatuses(@Param("instanceId") String instanceId,
+                                             @Param("statuses") Collection<String> statuses);
+
+    long countByTenantInstanceAndStatuses(@Param("tenantId") Long tenantId,
+                                          @Param("instanceId") String instanceId,
+                                          @Param("statuses") Collection<String> statuses);
+
+    long countByAssigneeAndStatuses(@Param("assignee") Long assignee,
+                                    @Param("statuses") Collection<String> statuses);
+
+    long countByStatus(@Param("status") String status);
+
+    List<String> selectDistinctInstanceIdsByStatus(@Param("instanceIds") Collection<String> instanceIds,
+                                                   @Param("status") String status);
+
+    int deleteByInstanceId(@Param("instanceId") String instanceId);
+
+    long countByInstanceId(@Param("instanceId") String instanceId);
+
+    long countByTenantInstanceAndOptionalStatus(@Param("tenantId") Long tenantId,
+                                                @Param("instanceId") String instanceId,
+                                                @Param("status") String status);
 }

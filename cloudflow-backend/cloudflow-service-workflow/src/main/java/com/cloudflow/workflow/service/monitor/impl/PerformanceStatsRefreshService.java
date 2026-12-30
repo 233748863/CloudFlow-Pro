@@ -1,6 +1,5 @@
 package com.cloudflow.workflow.service.monitor.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.workflow.domain.monitor.AnomalyAlert;
 import com.cloudflow.workflow.domain.monitor.PerformanceStats;
 import com.cloudflow.workflow.domain.monitor.ProcessMonitor;
@@ -106,12 +105,7 @@ public class PerformanceStatsRefreshService {
             return;
         }
 
-        LambdaQueryWrapper<PerformanceStats> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(PerformanceStats::getTenantId, tenantId)
-                .eq(PerformanceStats::getStatDate, statDate)
-                .eq(PerformanceStats::getProcessDefKey, processDefKey);
-
-        PerformanceStats existing = performanceStatsMapper.selectOne(wrapper);
+        PerformanceStats existing = performanceStatsMapper.selectByTenantDateAndKey(tenantId, statDate, processDefKey);
         LocalDateTime now = LocalDateTime.now();
 
         if (existing == null) {

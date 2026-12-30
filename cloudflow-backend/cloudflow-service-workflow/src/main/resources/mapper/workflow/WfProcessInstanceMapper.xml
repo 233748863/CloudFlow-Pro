@@ -121,6 +121,7 @@
           AND instance_id = #{instanceId}
           AND start_user_id = #{startUserId}
           AND starter_left = 0
+          AND deleted = 0
           AND status IN
           <foreach collection="statuses" item="st" open="(" separator="," close=")">
               #{st}
@@ -174,5 +175,142 @@
         <if test="startUserName != null and startUserName != ''">
           AND start_user_name LIKE CONCAT('%', #{startUserName}, '%')
         </if>
+    </select>
+
+    <select id="selectByInstanceIdAndTenant" resultType="com.cloudflow.workflow.domain.WfProcessInstance">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_process_instance
+        WHERE instance_id = #{instanceId}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+    </select>
+
+    <select id="selectRunningForHotUpdate" resultType="com.cloudflow.workflow.domain.WfProcessInstance">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_process_instance
+        WHERE process_def_key = #{processDefKey}
+          AND deleted = 0
+          AND status IN
+          <foreach collection="statuses" item="st" open="(" separator="," close=")">#{st}</foreach>
+          AND definition_id != #{excludeDefinitionId}
+        <if test="instanceIds != null and instanceIds.size() > 0">
+          AND instance_id IN
+          <foreach collection="instanceIds" item="iid" open="(" separator="," close=")">#{iid}</foreach>
+        </if>
+    </select>
+
+    <select id="selectByInstanceIds" resultType="com.cloudflow.workflow.domain.WfProcessInstance">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_process_instance
+        WHERE deleted = 0
+          AND instance_id IN
+          <foreach collection="instanceIds" item="iid" open="(" separator="," close=")">#{iid}</foreach>
+        <if test="tenantId != null">
+          AND tenant_id = #{tenantId}
+        </if>
+    </select>
+
+    <select id="countByDefKeysAndStartUser" resultType="long">
+        SELECT COUNT(1)
+        FROM wf_process_instance
+        WHERE deleted = 0
+          AND start_user_id = #{startUserId}
+          AND process_def_key IN
+          <foreach collection="processDefKeys" item="key" open="(" separator="," close=")">#{key}</foreach>
+        <if test="tenantId != null">
+          AND tenant_id = #{tenantId}
+        </if>
+    </select>
+
+    <select id="selectIdsByDefKeys" resultType="java.lang.String">
+        SELECT instance_id
+        FROM wf_process_instance
+        WHERE deleted = 0
+          AND process_def_key IN
+          <foreach collection="processDefKeys" item="key" open="(" separator="," close=")">#{key}</foreach>
+        <if test="tenantId != null">
+          AND tenant_id = #{tenantId}
+        </if>
+    </select>
+
+    <select id="selectMyInstancesPage" resultType="com.cloudflow.workflow.domain.WfProcessInstance">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_process_instance
+        WHERE deleted = 0
+          AND start_user_id = #{startUserId}
+        <if test="tenantId != null">
+          AND tenant_id = #{tenantId}
+        </if>
+        <if test="status != null and status != ''">
+          AND status = #{status}
+        </if>
+        <if test="keyword != null and keyword != ''">
+          AND (title LIKE CONCAT('%', #{keyword}, '%') OR process_no LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="processDefKey != null and processDefKey != ''">
+          AND process_def_key = #{processDefKey}
+        </if>
+        <if test="priority != null and priority != ''">
+          AND priority = #{priority}
+        </if>
+        <if test="processNo != null and processNo != ''">
+          AND process_no LIKE CONCAT('%', #{processNo}, '%')
+        </if>
+        <if test="startUserName != null and startUserName != ''">
+          AND start_user_name LIKE CONCAT('%', #{startUserName}, '%')
+        </if>
+        <if test="startTimeFrom != null">
+          AND start_time <![CDATA[>=]]> #{startTimeFrom}
+        </if>
+        <if test="startTimeTo != null">
+          AND start_time <![CDATA[<=]]> #{startTimeTo}
+        </if>
+        ORDER BY start_time DESC
+    </select>
+
+    <select id="selectLatestByBusinessKey" resultType="com.cloudflow.workflow.domain.WfProcessInstance">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_process_instance
+        WHERE business_key = #{businessKey}
+          AND deleted = 0
+        <if test="tenantId != null">
+          AND tenant_id = #{tenantId}
+        </if>
+        ORDER BY start_time DESC
+        LIMIT 1
+    </select>
+
+    <select id="countByStartUserAndStatuses" resultType="long">
+        SELECT COUNT(1)
+        FROM wf_process_instance
+        WHERE start_user_id = #{startUserId}
+          AND deleted = 0
+          AND status IN
+          <foreach collection="statuses" item="st" open="(" separator="," close=")">#{st}</foreach>
+    </select>
+
+    <select id="countByStatus" resultType="long">
+        SELECT COUNT(1)
+        FROM wf_process_instance
+        WHERE status = #{status}
+          AND deleted = 0
+    </select>
+
+    <select id="selectIdsByStatus" resultType="java.lang.String">
+        SELECT instance_id
+        FROM wf_process_instance
+        WHERE status = #{status}
+          AND deleted = 0
+    </select>
+
+    <select id="selectOpenCountsByDefinitionIds" resultType="java.util.Map">
+        SELECT definition_id AS definitionId, COUNT(*) AS runningCount
+        FROM wf_process_instance
+        WHERE deleted = 0
+          AND definition_id IN
+          <foreach collection="definitionIds" item="defId" open="(" separator="," close=")">#{defId}</foreach>
+          AND status IN
+          <foreach collection="statuses" item="st" open="(" separator="," close=")">#{st}</foreach>
+        GROUP BY definition_id
     </select>
 </mapper>

@@ -114,4 +114,14 @@ public interface ProcessMonitorMapper extends BaseMapper<ProcessMonitor> {
                                          @Param("processDefKey") String processDefKey,
                                          @Param("startTime") LocalDateTime startTime,
                                          @Param("endTime") LocalDateTime endTime);
+
+    int deleteExpired(@Param("tenantId") Long tenantId,
+                      @Param("expireTime") LocalDateTime expireTime);
+
+    int updateStatusByInstance(@Param("instanceId") String instanceId,
+                               @Param("tenantId") Long tenantId,
+                               @Param("status") String status,
+                               @Param("endTime") LocalDateTime endTime,
+                               @Param("duration") Long duration,
+                               @Param("updateTime") LocalDateTime updateTime);
 }

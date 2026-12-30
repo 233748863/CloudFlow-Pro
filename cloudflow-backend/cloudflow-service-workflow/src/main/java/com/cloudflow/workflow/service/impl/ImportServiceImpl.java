@@ -2,7 +2,6 @@ package com.cloudflow.workflow.service.impl;
 
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.audit.annotation.Audit;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.workflow.domain.WfProcessDefinition;
 import com.cloudflow.workflow.domain.dto.ConflictResolution;
 import com.cloudflow.workflow.domain.dto.ImportResultDTO;
@@ -533,17 +532,8 @@ public class ImportServiceImpl implements IImportService {
      * 校验流程 key 是否已存在（同租户内）。
      */
     private boolean processKeyExists(String processKey) {
-        LambdaQueryWrapper<WfProcessDefinition> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(WfProcessDefinition::getProcessKey, processKey)
-            .eq(WfProcessDefinition::getDeleted, "0");
-
         Long tenantId = UserContext.getTenantId();
-        if (tenantId != null) {
-            wrapper.eq(WfProcessDefinition::getTenantId, tenantId);
-        }
-
-        Long count = definitionMapper.selectCount(wrapper);
-        return count != null && count > 0;
+        return definitionMapper.countByProcessKey(processKey, tenantId) > 0L;
     }
 
     /**

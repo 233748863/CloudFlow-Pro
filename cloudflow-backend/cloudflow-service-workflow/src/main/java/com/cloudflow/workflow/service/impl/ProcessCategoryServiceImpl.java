@@ -1,6 +1,5 @@
 package com.cloudflow.workflow.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.workflow.domain.WfProcessCategory;
@@ -31,14 +30,7 @@ public class ProcessCategoryServiceImpl implements IProcessCategoryService {
     @Override
     public List<ProcessCategoryVO> listCategoryTree() {
         Long currentTenantId = UserContext.getTenantId();
-        LambdaQueryWrapper<WfProcessCategory> wrapper = new LambdaQueryWrapper<WfProcessCategory>()
-                .eq(WfProcessCategory::getStatus, "0")
-                .orderByAsc(WfProcessCategory::getSortOrder)
-                .orderByAsc(WfProcessCategory::getCategoryId);
-        if (currentTenantId != null) {
-            wrapper.eq(WfProcessCategory::getTenantId, currentTenantId);
-        }
-        List<ProcessCategoryVO> allCategories = categoryMapper.selectList(wrapper).stream()
+        List<ProcessCategoryVO> allCategories = categoryMapper.selectOrdered(currentTenantId, "0").stream()
                 .map(ProcessCategoryVO::from)
                 .collect(Collectors.toList());
         return buildTree(allCategories);
@@ -47,13 +39,7 @@ public class ProcessCategoryServiceImpl implements IProcessCategoryService {
     @Override
     public List<ProcessCategoryVO> listAll() {
         Long currentTenantId = UserContext.getTenantId();
-        LambdaQueryWrapper<WfProcessCategory> wrapper = new LambdaQueryWrapper<WfProcessCategory>()
-                .orderByAsc(WfProcessCategory::getSortOrder)
-                .orderByAsc(WfProcessCategory::getCategoryId);
-        if (currentTenantId != null) {
-            wrapper.eq(WfProcessCategory::getTenantId, currentTenantId);
-        }
-        return categoryMapper.selectList(wrapper).stream()
+        return categoryMapper.selectOrdered(currentTenantId, null).stream()
                 .map(ProcessCategoryVO::from)
                 .collect(Collectors.toList());
     }
@@ -149,13 +135,8 @@ public class ProcessCategoryServiceImpl implements IProcessCategoryService {
         }
         assertCategoryTenantAccess(category, "删除分类");
         Long currentTenantId = UserContext.getTenantId();
-        LambdaQueryWrapper<WfProcessCategory> childQuery = new LambdaQueryWrapper<WfProcessCategory>()
-                .eq(WfProcessCategory::getParentId, categoryId);
-        if (currentTenantId != null) {
-            childQuery.eq(WfProcessCategory::getTenantId, currentTenantId);
-        }
-        Long childCount = categoryMapper.selectCount(childQuery);
-        if (childCount != null && childCount > 0) {
+        long childCount = categoryMapper.countByParentId(categoryId, currentTenantId);
+        if (childCount > 0L) {
             throw WorkflowException.validationError("该分类下存在子分类，无法删除");
         }
         categoryMapper.deleteById(categoryId);
@@ -165,15 +146,8 @@ public class ProcessCategoryServiceImpl implements IProcessCategoryService {
     @Override
     public boolean checkCodeUnique(WfProcessCategory category) {
         Long currentTenantId = UserContext.getTenantId();
-        LambdaQueryWrapper<WfProcessCategory> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(WfProcessCategory::getCategoryCode, category.getCategoryCode());
-        if (category.getCategoryId() != null) {
-            wrapper.ne(WfProcessCategory::getCategoryId, category.getCategoryId());
-        }
-        if (currentTenantId != null) {
-            wrapper.eq(WfProcessCategory::getTenantId, currentTenantId);
-        }
-        return categoryMapper.selectCount(wrapper) == 0;
+        return categoryMapper.countByCategoryCode(
+                category.getCategoryCode(), category.getCategoryId(), currentTenantId) == 0L;
     }
 
     private void assertCategoryTenantAccess(WfProcessCategory category, String operation) {

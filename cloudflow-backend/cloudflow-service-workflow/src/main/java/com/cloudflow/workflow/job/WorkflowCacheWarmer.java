@@ -1,6 +1,5 @@
 package com.cloudflow.workflow.job;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.workflow.domain.WfProcessDefinition;
@@ -26,9 +25,7 @@ public class WorkflowCacheWarmer implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         try {
-            List<WfProcessDefinition> definitions = definitionMapper.selectPage(new Page<>(1, 200, false), new LambdaQueryWrapper<WfProcessDefinition>()
-                    .eq(WfProcessDefinition::getStatus, "PUBLISHED")
-                    .eq(WfProcessDefinition::getIsLatest, 1)).getRecords();
+            List<WfProcessDefinition> definitions = definitionMapper.selectPublishedLatestForWarmup(200);
             for (WfProcessDefinition definition : definitions) {
                 runAsTenant(definition.getTenantId(), () -> {
                     workflowCacheService.getDefinition(definition.getDefinitionId());

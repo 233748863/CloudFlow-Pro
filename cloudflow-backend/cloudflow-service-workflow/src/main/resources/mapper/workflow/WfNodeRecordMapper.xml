@@ -19,4 +19,37 @@
           </foreach>
     </update>
 
+    <select id="selectLatestRunningByInstanceAndNode" resultType="com.cloudflow.workflow.domain.WfNodeRecord">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_node_record
+        WHERE instance_id = #{instanceId}
+          AND node_key = #{nodeKey}
+          AND status = 'RUNNING'
+        ORDER BY start_time DESC
+        LIMIT 1
+    </select>
+
+    <select id="countRunningByInstanceAndNode" resultType="long">
+        SELECT COUNT(1)
+        FROM wf_node_record
+        WHERE instance_id = #{instanceId}
+          AND node_key = #{nodeKey}
+          AND status = 'RUNNING'
+    </select>
+
+    <update id="closeRunningByInstance">
+        UPDATE wf_node_record
+        SET status = 'COMPLETED',
+            end_time = #{endTime}
+        WHERE instance_id = #{instanceId}
+          AND status = 'RUNNING'
+    </update>
+
+    <select id="selectByInstanceOrdered" resultType="com.cloudflow.workflow.domain.WfNodeRecord">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_node_record
+        WHERE instance_id = #{instanceId}
+        ORDER BY start_time ASC
+    </select>
+
 </mapper>

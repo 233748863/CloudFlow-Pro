@@ -3,7 +3,6 @@ package com.cloudflow.workflow.service.impl;
 import com.cloudflow.workflow.service.WorkflowBusinessLockService;
 import com.cloudflow.workflow.service.WorkflowBusinessLockService.BusinessLock;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.workflow.domain.vo.DraftLaunchContextVO;
 import com.cloudflow.workflow.domain.vo.WorkflowGatewayTrace;
 import com.cloudflow.workflow.domain.vo.WorkflowUrgeTiming;
@@ -222,11 +221,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
         }
 
         // 检查是否只在第一个审批节点（未被审批过）
-        List<WfTaskHistory> histories = taskHistoryMapper.selectList(
-            new LambdaQueryWrapper<WfTaskHistory>()
-                .eq(WfTaskHistory::getInstanceId, instanceId)
-                .orderByAsc(WfTaskHistory::getCreateTime)
-        );
+        List<WfTaskHistory> histories = taskHistoryMapper.selectByInstanceOrdered(null, instanceId);
         if (histories != null && !histories.isEmpty()) {
             throw WorkflowException.invalidState("流程已有审批记录，无法撤回");
         }
@@ -343,21 +338,10 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
         }
         permissionService.checkViewInstancePermission(instance);
 
-        List<WfTaskHistory> histories = taskHistoryMapper.selectList(
-            new LambdaQueryWrapper<WfTaskHistory>()
-                .eq(WfTaskHistory::getInstanceId, instanceId)
-                .orderByAsc(WfTaskHistory::getCreateTime)
-        );
-        List<WfTask> activeTasks = taskMapper.selectList(
-            new LambdaQueryWrapper<WfTask>()
-                .eq(WfTask::getInstanceId, instanceId)
-                .eq(WfTask::getStatus, WfTaskStatus.TODO.getCode())
-        );
-        List<WfNodeRecord> nodeRecords = nodeRecordMapper.selectList(
-            new LambdaQueryWrapper<WfNodeRecord>()
-                .eq(WfNodeRecord::getInstanceId, instanceId)
-                .orderByAsc(WfNodeRecord::getStartTime)
-        );
+        List<WfTaskHistory> histories = taskHistoryMapper.selectByInstanceOrdered(null, instanceId);
+        List<WfTask> activeTasks = taskMapper.selectByInstanceAndStatus(
+            null, instanceId, WfTaskStatus.TODO.getCode());
+        List<WfNodeRecord> nodeRecords = nodeRecordMapper.selectByInstanceOrdered(instanceId);
         List<String> finishedNodeKeys = new ArrayList<>(
             collectFinishedNodeKeys(instance.getStatus(), histories, nodeRecords));
         List<String> activeNodeKeys = new ArrayList<>(
@@ -734,80 +718,42 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
     public PageResult<WfProcessInstance> getMyInstances(Long userId, PageQuery pageQuery) {
         Page<WfProcessInstance> page = new Page<>(pageQuery.getPageNum(), pageQuery.getPageSize());
         Map<String, Object> params = com.cloudflow.workflow.domain.dto.WorkflowFilterPageQuery.extractParams(pageQuery);
-        LambdaQueryWrapper<WfProcessInstance> queryWrapper = new LambdaQueryWrapper<>();
-        queryWrapper.eq(WfProcessInstance::getStartUserId, userId);
         Long currentTenantId = UserContext.getTenantId();
-        if (currentTenantId != null) {
-            queryWrapper.eq(WfProcessInstance::getTenantId, currentTenantId);
-        }
-
         String status = (String) params.get("status");
-        if (StringUtils.hasText(status)) {
-            queryWrapper.eq(WfProcessInstance::getStatus, status);
-        }
-
         String keyword = (String) params.get("keyword");
-        if (StringUtils.hasText(keyword)) {
-            queryWrapper.and(w -> w
-                .like(WfProcessInstance::getTitle, keyword)
-                .or()
-                .like(WfProcessInstance::getProcessNo, keyword)
-            );
-        }
-
-        // 与前端筛选参数对齐：流程类型
         String processDefKey = (String) params.get("processDefKey");
-        if (StringUtils.hasText(processDefKey)) {
-            queryWrapper.eq(WfProcessInstance::getProcessDefKey, processDefKey);
-        }
-
-        // 与前端筛选参数对齐：优先级
         String priority = (String) params.get("priority");
-        if (StringUtils.hasText(priority)) {
-            queryWrapper.eq(WfProcessInstance::getPriority, priority);
-        }
-
-        // 与前端筛选参数对齐：流程编号（单独搜索）
         String processNo = (String) params.get("processNo");
-        if (StringUtils.hasText(processNo)) {
-            queryWrapper.like(WfProcessInstance::getProcessNo, processNo);
-        }
-
-        // 与前端筛选参数对齐：发起人姓名（我的申请场景通常为当前用户，但保持兼容）
         String startUserName = (String) params.get("startUserName");
-        if (StringUtils.hasText(startUserName)) {
-            queryWrapper.like(WfProcessInstance::getStartUserName, startUserName);
-        }
 
-        // 与前端筛选参数对齐：开始时间范围（yyyy-MM-dd）
+        LocalDateTime fromDate = null;
         String startTimeFrom = (String) params.get("startTimeFrom");
         if (StringUtils.hasText(startTimeFrom)) {
             try {
-                LocalDateTime fromDate = java.time.LocalDate
+                fromDate = java.time.LocalDate
                     .parse(startTimeFrom, DateTimeFormatter.ofPattern("yyyy-MM-dd"))
                     .atStartOfDay();
-                queryWrapper.ge(WfProcessInstance::getStartTime, fromDate);
             } catch (Exception e) {
                 log.warn("[getMyInstances] 解析开始时间失败: {}", startTimeFrom);
             }
         }
 
+        LocalDateTime endOfDay = null;
         String startTimeTo = (String) params.get("startTimeTo");
         if (StringUtils.hasText(startTimeTo)) {
             try {
                 LocalDateTime toDate = java.time.LocalDate
                     .parse(startTimeTo, DateTimeFormatter.ofPattern("yyyy-MM-dd"))
                     .atStartOfDay();
-                LocalDateTime endOfDay = toDate.withHour(23).withMinute(59).withSecond(59);
-                queryWrapper.le(WfProcessInstance::getStartTime, endOfDay);
+                endOfDay = toDate.withHour(23).withMinute(59).withSecond(59);
             } catch (Exception e) {
                 log.warn("[getMyInstances] 解析结束时间失败: {}", startTimeTo);
             }
         }
 
-        queryWrapper.orderByDesc(WfProcessInstance::getStartTime);
-
-        Page<WfProcessInstance> resultPage = processInstanceMapper.selectPage(page, queryWrapper);
+        Page<WfProcessInstance> resultPage = processInstanceMapper.selectMyInstancesPage(
+            page, userId, currentTenantId, status, keyword, processDefKey,
+            priority, processNo, startUserName, fromDate, endOfDay);
         List<WfProcessInstance> instances = resultPage.getRecords();
         if (instances != null && !instances.isEmpty()) {
             enrichMyInstances(instances);
@@ -1109,21 +1055,10 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
             throw WorkflowException.processNotFound(instance.getProcessDefKey());
         }
 
-        List<WfTaskHistory> histories = taskHistoryMapper.selectList(
-            new LambdaQueryWrapper<WfTaskHistory>()
-                .eq(WfTaskHistory::getInstanceId, instanceId)
-                .orderByAsc(WfTaskHistory::getCreateTime)
-        );
-        List<WfNodeRecord> nodeRecords = nodeRecordMapper.selectList(
-            new LambdaQueryWrapper<WfNodeRecord>()
-                .eq(WfNodeRecord::getInstanceId, instanceId)
-                .orderByAsc(WfNodeRecord::getStartTime)
-        );
-        List<WfTask> activeTasks = taskMapper.selectList(
-            new LambdaQueryWrapper<WfTask>()
-                .eq(WfTask::getInstanceId, instanceId)
-                .eq(WfTask::getStatus, WfTaskStatus.TODO.getCode())
-        );
+        List<WfTaskHistory> histories = taskHistoryMapper.selectByInstanceOrdered(null, instanceId);
+        List<WfNodeRecord> nodeRecords = nodeRecordMapper.selectByInstanceOrdered(instanceId);
+        List<WfTask> activeTasks = taskMapper.selectByInstanceAndStatus(
+            null, instanceId, WfTaskStatus.TODO.getCode());
 
         Set<String> finishedNodeKeys = collectFinishedNodeKeys(instance.getStatus(), histories, nodeRecords);
         Set<String> activeNodeKeys = collectActiveNodeKeys(instance.getStatus(), activeTasks, nodeRecords);
@@ -1312,14 +1247,12 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
         }
 
         // 1. 删除所有待办任务
-        List<WfTask> pendingTasks = taskMapper.selectList(
-            new LambdaQueryWrapper<WfTask>()
-                .eq(WfTask::getInstanceId, instanceId)
-                .in(WfTask::getStatus, Arrays.asList(
-                    WfTaskStatus.TODO.getCode(),
-                    WfTaskStatus.SUSPENDED.getCode(),
-                    WfTaskStatus.DELEGATED.getCode()))
-        );
+        List<WfTask> pendingTasks = taskMapper.selectByInstanceAndStatuses(
+            instanceId,
+            Arrays.asList(
+                WfTaskStatus.TODO.getCode(),
+                WfTaskStatus.SUSPENDED.getCode(),
+                WfTaskStatus.DELEGATED.getCode()));
         for (WfTask task : pendingTasks) {
             // 记录任务作废历史
             WfTaskHistory h = new WfTaskHistory();
@@ -1556,15 +1489,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
     }
 
     private WfProcessInstance findExistingBusinessInstance(Long tenantId, String businessKey) {
-        LambdaQueryWrapper<WfProcessInstance> wrapper = new LambdaQueryWrapper<WfProcessInstance>()
-                .eq(WfProcessInstance::getBusinessKey, businessKey)
-                .eq(WfProcessInstance::getDeleted, 0)
-                .orderByDesc(WfProcessInstance::getStartTime);
-        if (tenantId != null) {
-            wrapper.eq(WfProcessInstance::getTenantId, tenantId);
-        }
-        return processInstanceMapper.selectPage(new Page<>(1, 1, false), wrapper)
-                .getRecords().stream().findFirst().orElse(null);
+        return processInstanceMapper.selectLatestByBusinessKey(businessKey, tenantId);
     }
 
     private ProcessStartResult buildStartResult(WfProcessInstance instance) {
@@ -1737,12 +1662,7 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
 
         Map<String, WfTask> activeTaskByInstance = new HashMap<>();
         if (!instanceIds.isEmpty()) {
-            List<WfTask> activeTasks = taskMapper.selectList(
-                new LambdaQueryWrapper<WfTask>()
-                    .in(WfTask::getInstanceId, instanceIds)
-                    .eq(WfTask::getStatus, WfTaskStatus.TODO.getCode())
-                    .orderByAsc(WfTask::getCreateTime)
-            );
+            List<WfTask> activeTasks = taskMapper.selectTodoByInstanceIds(null, instanceIds);
             for (WfTask task : activeTasks) {
                 activeTaskByInstance.putIfAbsent(task.getInstanceId(), task);
             }
@@ -1826,15 +1746,13 @@ public class WfInstanceServiceImpl implements IWfInstanceService {
             return R.fail("只能终止运行中或已暂停的流程，当前状态: " + instance.getStatus());
         }
 
-        long deletedTasks = taskMapper.selectCount(
-            new LambdaQueryWrapper<WfTask>()
-                .eq(WfTask::getTenantId, instance.getTenantId())
-                .eq(WfTask::getInstanceId, instanceId)
-                .in(WfTask::getStatus,
-                    WfTaskStatus.TODO.getCode(),
-                    WfTaskStatus.DELEGATED.getCode(),
-                    WfTaskStatus.SUSPENDED.getCode())
-        );
+        long deletedTasks = taskMapper.countByTenantInstanceAndStatuses(
+            instance.getTenantId(),
+            instanceId,
+            Arrays.asList(
+                WfTaskStatus.TODO.getCode(),
+                WfTaskStatus.DELEGATED.getCode(),
+                WfTaskStatus.SUSPENDED.getCode()));
 
         // 7. 更新流程实例状态（乐观锁：0 行说明与其他操作并发冲突，回滚整个终止事务）
         processStateService.transition(instance, WfProcessStatus.TERMINATED);

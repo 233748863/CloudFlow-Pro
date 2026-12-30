@@ -1,7 +1,6 @@
 package com.cloudflow.workflow.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.common.core.domain.R;
@@ -37,15 +36,9 @@ public class CallbackDlqAdminController {
             @RequestParam(defaultValue = "20") long size,
             @RequestParam(required = false) String status,
             @RequestParam(required = false) Long tenantId) {
-        LambdaQueryWrapper<WfCallbackDeadLetter> q = new LambdaQueryWrapper<>();
-        if (status != null && !status.isBlank()) {
-            q.eq(WfCallbackDeadLetter::getStatus, status);
-        }
-        if (tenantId != null) {
-            q.eq(WfCallbackDeadLetter::getTenantId, tenantId);
-        }
-        q.orderByDesc(WfCallbackDeadLetter::getId);
-        Page<WfCallbackDeadLetter> result = deadLetterMapper.selectPage(new Page<>(current, size), q);
+        String normalizedStatus = status != null && !status.isBlank() ? status : null;
+        Page<WfCallbackDeadLetter> result = deadLetterMapper.selectDlqPage(
+                new Page<>(current, size), normalizedStatus, tenantId);
         List<CallbackDeadLetterVO> items = result.getRecords().stream()
                 .map(entry -> {
                     CallbackDeadLetterVO vo = CallbackDeadLetterVO.from(entry);

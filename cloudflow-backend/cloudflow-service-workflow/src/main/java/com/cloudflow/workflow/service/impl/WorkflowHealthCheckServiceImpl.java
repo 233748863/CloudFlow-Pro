@@ -1,6 +1,5 @@
 package com.cloudflow.workflow.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.redis.core.RedisCache;
 import com.cloudflow.workflow.domain.WfProcessInstance;
 import com.cloudflow.workflow.domain.WfTask;
@@ -92,12 +91,8 @@ public class WorkflowHealthCheckServiceImpl implements IWorkflowHealthCheckServi
         }
 
         try {
-            Long runningCount = processInstanceMapper.selectCount(
-                    new LambdaQueryWrapper<WfProcessInstance>().eq(WfProcessInstance::getStatus, "RUNNING")
-            );
-            Long pendingTaskCount = taskMapper.selectCount(
-                    new LambdaQueryWrapper<WfTask>().eq(WfTask::getStatus, "TODO")
-            );
+            Long runningCount = processInstanceMapper.countByStatus("RUNNING");
+            Long pendingTaskCount = taskMapper.countByStatus("TODO");
             engineHealth = WorkflowHealthVO.EngineHealthVO.builder()
                     .status("UP")
                     .runningInstances(runningCount)
@@ -111,24 +106,11 @@ public class WorkflowHealthCheckServiceImpl implements IWorkflowHealthCheckServi
         }
 
         try {
-            List<String> runningInstanceIds = processInstanceMapper.selectList(
-                    new LambdaQueryWrapper<WfProcessInstance>()
-                            .select(WfProcessInstance::getInstanceId)
-                            .eq(WfProcessInstance::getStatus, "RUNNING")
-            ).stream()
-                    .map(WfProcessInstance::getInstanceId)
-                    .collect(Collectors.toList());
+            List<String> runningInstanceIds = processInstanceMapper.selectIdsByStatus("RUNNING");
 
             if (!runningInstanceIds.isEmpty()) {
-                Set<String> activeInstanceIds = new HashSet<>(taskMapper.selectList(
-                        new LambdaQueryWrapper<WfTask>()
-                                .select(WfTask::getInstanceId)
-                                .in(WfTask::getInstanceId, runningInstanceIds)
-                                .eq(WfTask::getStatus, "TODO")
-                ).stream()
-                        .map(WfTask::getInstanceId)
-                        .distinct()
-                        .collect(Collectors.toList()));
+                Set<String> activeInstanceIds = new HashSet<>(
+                        taskMapper.selectDistinctInstanceIdsByStatus(runningInstanceIds, "TODO"));
                 zombieCount = runningInstanceIds.stream()
                         .filter(instanceId -> !activeInstanceIds.contains(instanceId))
                         .count();

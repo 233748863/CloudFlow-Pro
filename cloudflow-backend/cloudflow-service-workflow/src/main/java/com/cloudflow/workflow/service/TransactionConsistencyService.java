@@ -3,7 +3,6 @@ package com.cloudflow.workflow.service;
 import com.cloudflow.common.job.annotation.JobHandler;
 import com.cloudflow.common.job.model.JobResult;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.common.redis.core.RedisCache;
 import com.cloudflow.common.redis.core.SysConfigHelper;
 import com.cloudflow.common.job.annotation.DistributedJob;
@@ -348,22 +347,17 @@ public class TransactionConsistencyService {
      * 获取消息统计信息
      */
     public Map<String, Object> getMessageStatistics() {
-        Long pending = messageMapper.selectCount(
-            new LambdaQueryWrapper<WfTransactionMessage>().eq(WfTransactionMessage::getStatus, "PENDING"));
-        Long processing = messageMapper.selectCount(
-            new LambdaQueryWrapper<WfTransactionMessage>().eq(WfTransactionMessage::getStatus, "PROCESSING"));
-        Long success = messageMapper.selectCount(
-            new LambdaQueryWrapper<WfTransactionMessage>().eq(WfTransactionMessage::getStatus, "SUCCESS"));
-        Long failed = messageMapper.selectCount(
-            new LambdaQueryWrapper<WfTransactionMessage>().eq(WfTransactionMessage::getStatus, "FAILED"));
+        long pending = messageMapper.countByStatus("PENDING");
+        long processing = messageMapper.countByStatus("PROCESSING");
+        long success = messageMapper.countByStatus("SUCCESS");
+        long failed = messageMapper.countByStatus("FAILED");
 
         return Map.of(
-            "pending", pending != null ? pending : 0,
-            "processing", processing != null ? processing : 0,
-            "success", success != null ? success : 0,
-            "failed", failed != null ? failed : 0,
-            "total", (pending != null ? pending : 0) + (processing != null ? processing : 0) 
-                     + (success != null ? success : 0) + (failed != null ? failed : 0)
+            "pending", pending,
+            "processing", processing,
+            "success", success,
+            "failed", failed,
+            "total", pending + processing + success + failed
         );
     }
 
@@ -382,9 +376,7 @@ public class TransactionConsistencyService {
             acquired = lock.tryLock(1, TimeUnit.SECONDS);
             if (!acquired) return skipped("事务消息清理已有任务执行，已跳过");
             LocalDateTime sevenDaysAgo = LocalDateTime.now().minusDays(7);
-            int deleted = TenantBroker.applyWithoutTenant(ignored -> messageMapper.delete(
-                    new LambdaQueryWrapper<WfTransactionMessage>().eq(WfTransactionMessage::getStatus, "SUCCESS")
-                            .lt(WfTransactionMessage::getUpdateTime, sevenDaysAgo)));
+            int deleted = TenantBroker.applyWithoutTenant(ignored -> messageMapper.deleteSuccessBefore(sevenDaysAgo));
             return JobResult.success(deleted, "事务消息清理完成：删除" + deleted + "条七天前的成功记录");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

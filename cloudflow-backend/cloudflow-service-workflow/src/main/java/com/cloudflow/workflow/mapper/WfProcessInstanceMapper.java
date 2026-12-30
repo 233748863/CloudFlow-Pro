@@ -2,10 +2,13 @@ package com.cloudflow.workflow.mapper;
 
 import com.baomidou.mybatisplus.annotation.InterceptorIgnore;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.workflow.domain.WfProcessInstance;
 import com.cloudflow.workflow.domain.vo.ProcessInstanceVO;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -57,4 +60,47 @@ public interface WfProcessInstanceMapper extends BaseMapper<WfProcessInstance> {
                                    @Param("keyword") String keyword,
                                    @Param("processDefKey") String processDefKey,
                                    @Param("startUserName") String startUserName);
+
+    WfProcessInstance selectByInstanceIdAndTenant(@Param("instanceId") String instanceId,
+                                                  @Param("tenantId") Long tenantId);
+
+    List<WfProcessInstance> selectRunningForHotUpdate(@Param("processDefKey") String processDefKey,
+                                                      @Param("statuses") Collection<String> statuses,
+                                                      @Param("excludeDefinitionId") String excludeDefinitionId,
+                                                      @Param("instanceIds") Collection<String> instanceIds);
+
+    List<WfProcessInstance> selectByInstanceIds(@Param("instanceIds") Collection<String> instanceIds,
+                                                @Param("tenantId") Long tenantId);
+
+    long countByDefKeysAndStartUser(@Param("processDefKeys") Collection<String> processDefKeys,
+                                    @Param("startUserId") Long startUserId,
+                                    @Param("tenantId") Long tenantId);
+
+    List<String> selectIdsByDefKeys(@Param("processDefKeys") Collection<String> processDefKeys,
+                                    @Param("tenantId") Long tenantId);
+
+    Page<WfProcessInstance> selectMyInstancesPage(Page<WfProcessInstance> page,
+                                                  @Param("startUserId") Long startUserId,
+                                                  @Param("tenantId") Long tenantId,
+                                                  @Param("status") String status,
+                                                  @Param("keyword") String keyword,
+                                                  @Param("processDefKey") String processDefKey,
+                                                  @Param("priority") String priority,
+                                                  @Param("processNo") String processNo,
+                                                  @Param("startUserName") String startUserName,
+                                                  @Param("startTimeFrom") LocalDateTime startTimeFrom,
+                                                  @Param("startTimeTo") LocalDateTime startTimeTo);
+
+    WfProcessInstance selectLatestByBusinessKey(@Param("businessKey") String businessKey,
+                                                @Param("tenantId") Long tenantId);
+
+    long countByStartUserAndStatuses(@Param("startUserId") Long startUserId,
+                                     @Param("statuses") Collection<String> statuses);
+
+    long countByStatus(@Param("status") String status);
+
+    List<String> selectIdsByStatus(@Param("status") String status);
+
+    List<Map<String, Object>> selectOpenCountsByDefinitionIds(@Param("definitionIds") Collection<String> definitionIds,
+                                                              @Param("statuses") Collection<String> statuses);
 }

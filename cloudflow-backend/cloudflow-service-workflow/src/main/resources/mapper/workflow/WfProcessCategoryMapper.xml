@@ -6,4 +6,39 @@
         category_id, parent_id, category_name, category_code, icon, sort_order, status, version, remark, tenant_id, create_by, create_time, update_by, update_time
     </sql>
 
+    <select id="selectOrdered" resultType="com.cloudflow.workflow.domain.WfProcessCategory">
+        SELECT <include refid="Base_Column_List"/>
+        FROM wf_process_category
+        <where>
+            <if test="status != null and status != ''">
+                AND status = #{status}
+            </if>
+            <if test="tenantId != null">
+                AND tenant_id = #{tenantId}
+            </if>
+        </where>
+        ORDER BY sort_order ASC, category_id ASC
+    </select>
+
+    <select id="countByParentId" resultType="long">
+        SELECT COUNT(1)
+        FROM wf_process_category
+        WHERE parent_id = #{parentId}
+        <if test="tenantId != null">
+            AND tenant_id = #{tenantId}
+        </if>
+    </select>
+
+    <select id="countByCategoryCode" resultType="long">
+        SELECT COUNT(1)
+        FROM wf_process_category
+        WHERE category_code = #{categoryCode}
+        <if test="excludeCategoryId != null">
+            AND category_id != #{excludeCategoryId}
+        </if>
+        <if test="tenantId != null">
+            AND tenant_id = #{tenantId}
+        </if>
+    </select>
+
 </mapper>
