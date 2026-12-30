@@ -1,6 +1,5 @@
 package com.cloudflow.auth.domain;
 
-import com.baomidou.mybatisplus.annotation.TableField;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -8,9 +7,7 @@ import com.baomidou.mybatisplus.annotation.Version;
 import lombok.Data;
 
 import java.io.Serializable;
-import java.util.ArrayList;
 import java.time.LocalDateTime;
-import java.util.List;
 
 /**
  * 菜单权限表 sys_menu
@@ -81,8 +78,4 @@ public class SysMenu implements Serializable {
 
     /** 备注 */
     private String remark;
-
-    /** 子菜单 */
-    @TableField(exist = false)
-    private List<SysMenu> children = new ArrayList<>();
 }

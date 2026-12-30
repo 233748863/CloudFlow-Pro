@@ -1,8 +1,6 @@
 package com.cloudflow.auth.service;
 
 import cn.hutool.core.codec.Base32;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.auth.config.properties.TotpProperties;
 import com.cloudflow.auth.domain.SysUser;
 import com.cloudflow.auth.domain.SysUserTotp;
@@ -106,20 +104,9 @@ public class TotpService {
             // 覆盖上一次未完成的设置：旧二维码/密钥就此作废。
             // 前端据此提示用户「已重新生成，请以本次二维码为准」，避免多端并发设置时
             // 先扫的那台设备拿着失效密钥反复报「验证码错误」却不知原因。
-            SysUserTotp update = new SysUserTotp();
-            update.setId(existing.getId());
-            update.setSecretCiphertext(secretCipher.encrypt(secret));
-            update.setEnabled(0);
-            update.setEnabledAt(null);
-            update.setLastUsedStep(null);
-            update.setUpdateTime(now);
-            TenantBroker.applyWithoutTenant(ignored -> totpMapper.update(
-                    update,
-                    new LambdaUpdateWrapper<SysUserTotp>()
-                            .eq(SysUserTotp::getId, existing.getId())
-                            .set(SysUserTotp::getEnabledAt, null)
-                            .set(SysUserTotp::getLastUsedStep, null)
-            ));
+            String encryptedSecret = secretCipher.encrypt(secret);
+            TenantBroker.applyWithoutTenant(ignored -> totpMapper.resetPendingSetup(
+                    existing.getId(), encryptedSecret, now));
         }
 
         return new TotpSetupVO(secret, buildOtpAuthUri(user, secret), existing != null);
@@ -283,17 +270,8 @@ public class TotpService {
      * 并发下两个请求带同一个码时，只有一个能更新成功。
      */
     private boolean consumeStep(Long recordId, long step) {
-        Integer affected = TenantBroker.applyWithoutTenant(ignored -> totpMapper.update(
-                null,
-                new LambdaUpdateWrapper<SysUserTotp>()
-                        .eq(SysUserTotp::getId, recordId)
-                        .and(wrapper -> wrapper
-                                .isNull(SysUserTotp::getLastUsedStep)
-                                .or()
-                                .lt(SysUserTotp::getLastUsedStep, step))
-                        .set(SysUserTotp::getLastUsedStep, step)
-                        .set(SysUserTotp::getUpdateTime, LocalDateTime.now())
-        ));
+        Integer affected = TenantBroker.applyWithoutTenant(ignored -> totpMapper.consumeStep(
+                recordId, step, LocalDateTime.now()));
         return affected != null && affected > 0;
     }
 
@@ -311,11 +289,7 @@ public class TotpService {
     }
 
     private SysUserTotp findRecord(Long userId, Long tenantId) {
-        return TenantBroker.applyWithoutTenant(ignored -> totpMapper.selectOne(
-                new LambdaQueryWrapper<SysUserTotp>()
-                        .eq(SysUserTotp::getUserId, userId)
-                        .eq(SysUserTotp::getTenantId, tenantId)
-        ));
+        return TenantBroker.applyWithoutTenant(ignored -> totpMapper.selectOneByUserAndTenant(userId, tenantId));
     }
 
     private SysUserTotp requireRecord(Long userId, Long tenantId) {

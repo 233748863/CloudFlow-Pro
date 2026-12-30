@@ -1,7 +1,5 @@
 package com.cloudflow.auth.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.auth.domain.SysMessageChannel;
 import com.cloudflow.auth.domain.SysSmsCode;
 import com.cloudflow.auth.domain.dto.SmsCodeSendDTO;
@@ -135,27 +133,14 @@ public class SmsCodeService {
         }
         if (!matched) {
             // Increment only the failure counter. A stale reader must never restore used_flag=0.
-            int updated = codeMapper.update(null, activeCode(record)
-                    .setSql("verify_fail_count = verify_fail_count + 1"));
+            int updated = codeMapper.incrementVerifyFailCount(
+                    record.getCodeId(), tenantId(), record.getPhone(), record.getBizScene(), LocalDateTime.now());
             if (updated == 0) throw new ServiceException("验证码已失效或错误次数过多，请重新获取");
             throw new ServiceException("验证码错误");
         }
-        int updated = codeMapper.update(null, activeCode(record)
-                .set(SysSmsCode::getUsedFlag, 1)
-                .set(SysSmsCode::getUsedTime, LocalDateTime.now()));
+        int updated = codeMapper.markCodeUsed(
+                record.getCodeId(), tenantId(), record.getPhone(), record.getBizScene(), LocalDateTime.now());
         if (updated == 0) throw new ServiceException("验证码已使用、已过期或错误次数过多");
-    }
-
-    private LambdaUpdateWrapper<SysSmsCode> activeCode(SysSmsCode record) {
-        // Recheck all mutable acceptance conditions atomically at the database write.
-        return new LambdaUpdateWrapper<SysSmsCode>()
-                .eq(SysSmsCode::getCodeId, record.getCodeId())
-                .eq(SysSmsCode::getTenantId, tenantId())
-                .eq(SysSmsCode::getPhone, record.getPhone())
-                .eq(SysSmsCode::getBizScene, record.getBizScene())
-                .eq(SysSmsCode::getUsedFlag, 0)
-                .gt(SysSmsCode::getExpireTime, LocalDateTime.now())
-                .lt(SysSmsCode::getVerifyFailCount, 5);
     }
 
     private Long tenantId() {

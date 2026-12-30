@@ -1,6 +1,5 @@
 package com.cloudflow.auth.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.auth.domain.SysUser;
 import com.cloudflow.auth.domain.dto.MessageDeliveryResolveDTO;
 import com.cloudflow.auth.domain.vo.MessageDeliveryVO;

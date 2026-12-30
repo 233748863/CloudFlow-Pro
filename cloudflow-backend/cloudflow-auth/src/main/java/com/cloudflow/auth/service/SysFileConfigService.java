@@ -1,9 +1,8 @@
 package com.cloudflow.auth.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.cloudflow.auth.domain.SysFile;
 import com.cloudflow.auth.domain.SysFileConfig;
+import com.cloudflow.auth.domain.dto.SysFileConfigSaveDTO;
 import com.cloudflow.auth.enums.FileStorageType;
 import com.cloudflow.auth.mapper.SysFileConfigMapper;
 import com.cloudflow.auth.mapper.SysFileMapper;
@@ -44,9 +43,7 @@ public class SysFileConfigService {
     }
 
     public SysFileConfig require(Long configId) {
-        SysFileConfig config = mapper.selectOne(new LambdaQueryWrapper<SysFileConfig>()
-                .eq(SysFileConfig::getConfigId, configId).eq(SysFileConfig::getTenantId, tenantId())
-                .eq(SysFileConfig::getDeleted, 0));
+        SysFileConfig config = mapper.selectByIdAndTenant(configId, tenantId());
         if (config == null) throw new ServiceException("存储配置不存在或无权访问", 403);
         return config;
     }
@@ -63,16 +60,14 @@ public class SysFileConfigService {
 
     public SysFileConfig requireForStorage(Long configId) {
         Long tenantId = tenantId();
-        SysFileConfig config = withoutTenant(() -> mapper.selectOne(new LambdaQueryWrapper<SysFileConfig>()
-                .eq(SysFileConfig::getConfigId, configId).in(SysFileConfig::getTenantId, List.of(tenantId, 0L))
-                .eq(SysFileConfig::getDeleted, 0)));
+        SysFileConfig config = withoutTenant(() -> mapper.selectByIdForStorage(configId, tenantId));
         if (config == null) throw new ServiceException("存储配置不存在或无权访问", 403);
         return config;
     }
 
     @Transactional(rollbackFor = Exception.class)
     @Audit(name = "保存文件存储配置", highRisk = true)
-    public SysFileConfig save(SysFileConfig request, boolean creating) {
+    public SysFileConfig save(SysFileConfigSaveDTO request, boolean creating) {
         Long tenantId = tenantId();
         lockTenant(tenantId);
         if (creating && request.getConfigId() != null) throw new ServiceException("新增配置不能指定主键");
@@ -160,8 +155,7 @@ public class SysFileConfigService {
     }
 
     private boolean referenced(Long configId) {
-        return withoutTenant(() -> fileMapper.selectCount(new LambdaQueryWrapper<SysFile>()
-                .eq(SysFile::getConfigId, configId).eq(SysFile::getDeleted, 0))) > 0;
+        return withoutTenant(() -> fileMapper.countActiveByConfigId(configId)) > 0;
     }
 
     private boolean locationChanged(SysFileConfig previous, SysFileConfig next) {
@@ -176,7 +170,6 @@ public class SysFileConfigService {
         SysFileConfig result = new SysFileConfig();
         BeanUtils.copyProperties(source, result);
         result.setSecretKeyCipher(null);
-        result.setSecretKey(null);
         if (result.getAccessKey() != null) result.setAccessKey("****");
         return result;
     }

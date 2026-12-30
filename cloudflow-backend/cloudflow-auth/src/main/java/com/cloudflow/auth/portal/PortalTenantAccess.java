@@ -1,6 +1,5 @@
 package com.cloudflow.auth.portal;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.auth.domain.SysTenant;
 import com.cloudflow.auth.mapper.SysTenantMapper;
 import com.cloudflow.common.tenant.TenantBroker;
@@ -15,8 +14,7 @@ public class PortalTenantAccess {
 
     public SysTenant byCode(String code) {
         if (code == null || !code.matches("[A-Za-z0-9][A-Za-z0-9_-]{0,49}")) return null;
-        SysTenant tenant = TenantBroker.applyWithoutTenant(ignored -> tenants.selectOne(new LambdaQueryWrapper<SysTenant>()
-                .eq(SysTenant::getTenantCode, code).eq(SysTenant::getDeleted, 0)));
+        SysTenant tenant = TenantBroker.applyWithoutTenant(ignored -> tenants.selectByTenantCode(code));
         return active(tenant) ? tenant : null;
     }
 

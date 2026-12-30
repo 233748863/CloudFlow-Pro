@@ -2,6 +2,7 @@ package com.cloudflow.auth.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.cloudflow.auth.im.ImBindingAccounts;
+import com.cloudflow.auth.domain.vo.ImFailureVO;
 import com.cloudflow.auth.im.ImBindingAction;
 import com.cloudflow.auth.im.ImBindingFlow;
 import com.cloudflow.auth.im.ImBindingHttp;
@@ -133,8 +134,8 @@ public class ImBindingController {
     }
 
     @ExceptionHandler(ImFailure.class)
-    public ResponseEntity<Map<String, Object>> error(ImFailure failure) {
+    public ResponseEntity<ImFailureVO> error(ImFailure failure) {
         return ResponseEntity.status(failure.getCode()).header("Cache-Control", "no-store").header("Referrer-Policy", "no-referrer")
-                .body(Map.of("code", failure.getCode(), "msg", failure.getMessage(), "reasonCode", failure.getReasonCode()));
+                .body(new ImFailureVO(failure.getCode(), failure.getMessage(), failure.getReasonCode()));
     }
 }

@@ -17,4 +17,12 @@ public interface SysFileConfigMapper extends BaseMapper<SysFileConfig> {
     long countCode(@Param("tenantId") Long tenantId, @Param("configCode") String configCode, @Param("configId") Long configId);
     Long lockTenant(@Param("tenantId") Long tenantId);
     int clearMaster(@Param("tenantId") Long tenantId, @Param("configId") Long configId);
+
+    @InterceptorIgnore(tenantLine = "true")
+    List<SysFileConfig> selectAllEnabled();
+
+    SysFileConfig selectByIdAndTenant(@Param("configId") Long configId, @Param("tenantId") Long tenantId);
+
+    @InterceptorIgnore(tenantLine = "true")
+    SysFileConfig selectByIdForStorage(@Param("configId") Long configId, @Param("tenantId") Long tenantId);
 }

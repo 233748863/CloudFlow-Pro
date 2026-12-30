@@ -7,6 +7,7 @@ import com.cloudflow.auth.domain.dto.ResetPasswordDTO;
 import com.cloudflow.auth.domain.dto.SysUserQueryDTO;
 import com.cloudflow.auth.domain.dto.SysUserSaveDTO;
 import com.cloudflow.auth.domain.vo.SysUserOptionVO;
+import com.cloudflow.auth.domain.vo.SysUserSensitiveVO;
 import com.cloudflow.auth.domain.vo.SysUserVO;
 import com.cloudflow.auth.service.ISysUserService;
 import com.cloudflow.auth.service.PasswordPolicyService;
@@ -57,6 +58,12 @@ public class SysUserController {
         return R.ok(sysUserService.selectUserDetailVO(userId));
     }
 
+    @GetMapping("/{userId}/sensitive")
+    @SaCheckPermission("system:user:query")
+    public R<SysUserSensitiveVO> getSensitive(@PathVariable("userId") Long userId) {
+        return R.ok(sysUserService.selectUserSensitive(userId));
+    }
+
     @PostMapping
     @RepeatSubmit
     @SaCheckPermission("system:user:add")
@@ -64,7 +71,7 @@ public class SysUserController {
         try {
             SysUser user = toEntity(dto);
             user.setPwdResetRequired("1");
-            return R.ok(sysUserService.insertUser(user));
+            return R.ok(sysUserService.insertUser(user, dto.getRoleIds(), dto.getPostIds()));
         } catch (IllegalStateException ex) {
             return R.fail(ex.getMessage());
         }
@@ -74,7 +81,7 @@ public class SysUserController {
     @RepeatSubmit
     @SaCheckPermission("system:user:edit")
     public R<Integer> edit(@Valid @RequestBody SysUserSaveDTO dto) {
-        return R.ok(sysUserService.updateUser(toEntity(dto)));
+        return R.ok(sysUserService.updateUser(toEntity(dto), dto.getRoleIds(), dto.getPostIds()));
     }
 
     @PutMapping("/{userId}/password")
@@ -121,9 +128,6 @@ public class SysUserController {
         user.setStatus(dto.getStatus());
         user.setVersion(dto.getVersion());
         user.setRemark(dto.getRemark());
-        user.setRoleIds(dto.getRoleIds());
-        user.setPostIds(dto.getPostIds());
-        user.setForceDeptSync(dto.getForceDeptSync());
         return user;
     }
 }

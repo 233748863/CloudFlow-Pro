@@ -3,7 +3,6 @@ package com.cloudflow.auth.service.impl;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.net.URLDecoder;
 import cn.hutool.core.util.StrUtil;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.auth.config.properties.AuthOssProperties;
 import com.cloudflow.auth.config.properties.FileUploadProperties;
@@ -325,49 +324,27 @@ public class SysFileServiceImpl implements ISysFileService {
     public PageResult<SysFile> selectFileList(SysFile sysFile, PageQuery pageQuery) {
         Long tenantId = requireCurrentTenantId();
         Page<SysFile> page = new Page<>(pageQuery.getPageNum(), pageQuery.getPageSize());
-        LambdaQueryWrapper<SysFile> wrapper = new LambdaQueryWrapper<>();
-
-        if (sysFile != null && StrUtil.isNotBlank(sysFile.getFileName())) {
-            wrapper.like(SysFile::getFileName, sysFile.getFileName());
-        }
+        String fileName = sysFile != null && StrUtil.isNotBlank(sysFile.getFileName()) ? sysFile.getFileName() : null;
+        String exactFileType = null;
+        List<String> fileTypeAliases = null;
+        List<String> fileTypePrefixes = null;
         if (sysFile != null && StrUtil.isNotBlank(sysFile.getFileType())) {
-            applyFileTypeFilter(wrapper, sysFile.getFileType());
+            String normalizedType = StrUtil.blankToDefault(sysFile.getFileType(), "").trim();
+            List<String> aliases = resolveFileTypeAliases(normalizedType);
+            List<String> prefixes = resolveFileTypePrefixes(normalizedType);
+            if (aliases.isEmpty() && prefixes.isEmpty()) {
+                exactFileType = sysFile.getFileType();
+            } else {
+                fileTypeAliases = aliases;
+                fileTypePrefixes = prefixes;
+            }
         }
 
-        wrapper.eq(SysFile::getDeleted, "0");
-        wrapper.eq(SysFile::getTenantId, tenantId);
-        wrapper.isNull(SysFile::getPortalOwnerId);
-        wrapper.eq(SysFile::getCreateBy, UserContext.getUserName());
-        wrapper.and(filter -> filter.isNull(SysFile::getBizType).or().eq(SysFile::getBizType, ""));
-        wrapper.and(filter -> filter.isNull(SysFile::getFileType).or().notIn(SysFile::getFileType, BUSINESS_PRIVATE_TYPES));
-        wrapper.orderByDesc(SysFile::getCreateTime);
-
-        Page<SysFile> result = sysFileMapper.selectPage(page, wrapper);
+        Page<SysFile> result = sysFileMapper.selectUserPublicFilePage(
+                page, tenantId, UserContext.getUserName(), fileName,
+                exactFileType, fileTypeAliases, fileTypePrefixes, BUSINESS_PRIVATE_TYPES);
         fillAccessibleUrl(result.getRecords());
         return new PageResult<>(result.getRecords(), result.getTotal(), result.getCurrent(), result.getSize());
-    }
-
-    private void applyFileTypeFilter(LambdaQueryWrapper<SysFile> wrapper, String fileType) {
-        String normalizedType = StrUtil.blankToDefault(fileType, "").trim();
-        List<String> aliases = resolveFileTypeAliases(normalizedType);
-        List<String> prefixes = resolveFileTypePrefixes(normalizedType);
-
-        if (aliases.isEmpty() && prefixes.isEmpty()) {
-            wrapper.eq(SysFile::getFileType, fileType);
-            return;
-        }
-
-        wrapper.and(group -> {
-            if (!aliases.isEmpty()) {
-                group.in(SysFile::getFileType, aliases);
-            }
-            for (int index = 0; index < prefixes.size(); index++) {
-                if (!aliases.isEmpty() || index > 0) {
-                    group.or();
-                }
-                group.likeRight(SysFile::getFileType, prefixes.get(index));
-            }
-        });
     }
 
     private List<String> resolveFileTypeAliases(String category) {
@@ -419,10 +396,7 @@ public class SysFileServiceImpl implements ISysFileService {
         if (fileIds == null || fileIds.length == 0) throw new ServiceException("请选择文件");
         fileConfigurations.lockTenant(tenantId);
         for (Long id : fileIds) {
-            SysFile existingFile = sysFileMapper.selectOne(new LambdaQueryWrapper<SysFile>()
-                    .eq(SysFile::getFileId, id)
-                    .eq(SysFile::getTenantId, tenantId)
-                    .eq(SysFile::getDeleted, 0));
+            SysFile existingFile = sysFileMapper.selectByIdAndTenant(tenantId, id);
             if (existingFile == null || !Integer.valueOf(0).equals(existingFile.getDeleted())) {
                 throw new ServiceException("文件不存在或无权删除", 403);
             }
@@ -461,8 +435,7 @@ public class SysFileServiceImpl implements ISysFileService {
     @Override
     public SysFile getPublicPreviewFile(Long fileId, String reference) {
         if (fileId == null) return requireAccessibleFile(reference);
-        SysFile file = sysFileMapper.selectOne(new LambdaQueryWrapper<SysFile>()
-                .eq(SysFile::getFileId, fileId).eq(SysFile::getTenantId, requireCurrentTenantId()).eq(SysFile::getDeleted, 0));
+        SysFile file = sysFileMapper.selectByIdAndTenant(requireCurrentTenantId(), fileId);
         if (file == null) throw new ServiceException("文件不存在或无权访问", 403);
         assertPublicFile(file);
         return file;

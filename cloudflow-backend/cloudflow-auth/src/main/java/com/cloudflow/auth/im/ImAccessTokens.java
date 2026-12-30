@@ -24,22 +24,37 @@ public class ImAccessTokens {
     private final ImSecretCipher cipher;
 
     public String resolve(WeComCredentials credentials, Supplier<Grant> refresh) {
+        return resolveToken(credentials.tenantId(), ImProviderTypes.WECOM, credentials.cacheKey(), refresh);
+    }
+
+    public String resolve(ImProviderCredentials credentials, Supplier<Grant> refresh) {
+        return resolveToken(credentials.tenantId(), credentials.imType(), credentials.cacheKey(), refresh);
+    }
+
+    public void discard(WeComCredentials credentials, String rejectedToken) {
+        discardToken(credentials.tenantId(), ImProviderTypes.WECOM, credentials.cacheKey(), rejectedToken);
+    }
+
+    public void discard(ImProviderCredentials credentials, String rejectedToken) {
+        discardToken(credentials.tenantId(), credentials.imType(), credentials.cacheKey(), rejectedToken);
+    }
+
+    private String resolveToken(long tenantId, String imType, String cacheKey, Supplier<Grant> refresh) {
         cipher.requireKey();
-        String cacheKey = credentials.cacheKey();
         try {
-            String cached = cached(credentials, cacheKey);
+            String cached = cached(tenantId, imType, cacheKey);
             if (cached != null) return cached;
             RLock lock = redisson.getLock(cacheKey + ":lock");
             if (!lock.tryLock(5, 30, TimeUnit.SECONDS)) throw ImFailure.remote();
             try {
-                cached = cached(credentials, cacheKey);
+                cached = cached(tenantId, imType, cacheKey);
                 if (cached != null) return cached;
                 long started = System.nanoTime();
                 Grant grant = refresh.get();
                 long elapsed = TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - started) + 1;
                 long lifetime = grant.expiresIn() - 120L - elapsed;
                 if (lifetime <= 0 || !lock.isHeldByCurrentThread()) throw ImFailure.remote();
-                String encrypted = cipher.encrypt(credentials.tenantId(), "WECOM", ImSecretCipher.Field.ACCESS_TOKEN, grant.token());
+                String encrypted = cipher.encrypt(tenantId, imType, ImSecretCipher.Field.ACCESS_TOKEN, grant.token());
                 redis.opsForValue().set(cacheKey, encrypted, Duration.ofSeconds(lifetime));
                 return grant.token();
             } finally {
@@ -55,12 +70,11 @@ public class ImAccessTokens {
         }
     }
 
-    public void discard(WeComCredentials credentials, String rejectedToken) {
+    private void discardToken(long tenantId, String imType, String cacheKey, String rejectedToken) {
         try {
-            String cacheKey = credentials.cacheKey();
             String encrypted = redis.opsForValue().get(cacheKey);
             if (encrypted == null) return;
-            String cachedToken = cipher.decrypt(credentials.tenantId(), "WECOM", ImSecretCipher.Field.ACCESS_TOKEN, encrypted);
+            String cachedToken = cipher.decrypt(tenantId, imType, ImSecretCipher.Field.ACCESS_TOKEN, encrypted);
             if (rejectedToken != null && MessageDigest.isEqual(cachedToken.getBytes(StandardCharsets.UTF_8),
                     rejectedToken.getBytes(StandardCharsets.UTF_8))) redis.execute(DISCARD, List.of(cacheKey), encrypted);
         } catch (RuntimeException failure) {
@@ -68,9 +82,9 @@ public class ImAccessTokens {
         }
     }
 
-    private String cached(WeComCredentials credentials, String cacheKey) {
+    private String cached(long tenantId, String imType, String cacheKey) {
         String encrypted = redis.opsForValue().get(cacheKey);
-        return encrypted == null ? null : cipher.decrypt(credentials.tenantId(), "WECOM", ImSecretCipher.Field.ACCESS_TOKEN, encrypted);
+        return encrypted == null ? null : cipher.decrypt(tenantId, imType, ImSecretCipher.Field.ACCESS_TOKEN, encrypted);
     }
 
     public record Grant(@JsonIgnore String token, int expiresIn) {

@@ -18,4 +18,6 @@ public interface ISysPostService extends IService<SysPost> {
     PageResult<SysPostVO> selectPostPage(String postCode, String postName, String status, PageQuery pageQuery);
 
     List<SysPostVO> selectActivePostOptions();
+
+    List<SysPost> selectAllOrdered();
 }

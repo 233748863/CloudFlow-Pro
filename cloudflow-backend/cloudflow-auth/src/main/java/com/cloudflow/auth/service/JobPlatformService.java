@@ -1,7 +1,5 @@
 package com.cloudflow.auth.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.auth.domain.SysJob;
 import com.cloudflow.auth.domain.SysJobHandler;
@@ -166,17 +164,16 @@ public class JobPlatformService {
 
     @Transactional(readOnly = true)
     public PageResult<SysJobVO> list(SysJob query, int pageNum, int pageSize) {
-        LambdaQueryWrapper<SysJob> wrapper = new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<SysJob>()
-                .eq(SysJob::getTenantId, tenantId()).eq(SysJob::getDeleted, 0)
-                .like(query != null && StringUtils.hasText(query.getJobName()), SysJob::getJobName, query == null ? null : query.getJobName())
-                .eq(query != null && StringUtils.hasText(query.getJobGroup()), SysJob::getJobGroup, query == null ? null : query.getJobGroup())
-                .eq(query != null && StringUtils.hasText(query.getServiceName()), SysJob::getServiceName, query == null ? null : query.getServiceName())
-                .eq(query != null && StringUtils.hasText(query.getStatus()), SysJob::getStatus, query == null ? null : query.getStatus())
-                .eq(query != null && StringUtils.hasText(query.getTriggerType()), SysJob::getTriggerType, query == null ? null : query.getTriggerType())
-                .orderByDesc(SysJob::getJobId);
         int requestedPage = Math.max(1, pageNum);
         int requestedSize = Math.max(1, Math.min(200, pageSize));
-        Page<SysJob> page = jobMapper.selectPage(new Page<>(requestedPage, requestedSize), wrapper);
+        Page<SysJob> page = jobMapper.selectJobPage(
+                new Page<>(requestedPage, requestedSize),
+                tenantId(),
+                query != null && StringUtils.hasText(query.getJobName()) ? query.getJobName() : null,
+                query != null && StringUtils.hasText(query.getJobGroup()) ? query.getJobGroup() : null,
+                query != null && StringUtils.hasText(query.getServiceName()) ? query.getServiceName() : null,
+                query != null && StringUtils.hasText(query.getStatus()) ? query.getStatus() : null,
+                query != null && StringUtils.hasText(query.getTriggerType()) ? query.getTriggerType() : null);
         List<SysJobVO> rows = page.getRecords().stream().map(job -> {
             SysJobVO vo = new SysJobVO(); BeanUtils.copyProperties(job, vo); return vo;
         }).toList();
@@ -191,10 +188,8 @@ public class JobPlatformService {
     public List<SysJobHandlerVO> handlers(String serviceName) {
         markStaleHandlersOffline();
         String canonicalService = canonicalServiceName(serviceName);
-        LambdaQueryWrapper<SysJobHandler> wrapper = new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<SysJobHandler>()
-                .eq(StringUtils.hasText(canonicalService), SysJobHandler::getServiceName, canonicalService)
-                .orderByAsc(SysJobHandler::getServiceName, SysJobHandler::getHandlerName);
-        return handlerMapper.selectList(wrapper).stream().map(item -> {
+        return handlerMapper.selectHandlersByService(StringUtils.hasText(canonicalService) ? canonicalService : null)
+                .stream().map(item -> {
             SysJobHandlerVO vo = new SysJobHandlerVO(); BeanUtils.copyProperties(item, vo); return vo;
         }).toList();
     }
@@ -249,13 +244,9 @@ public class JobPlatformService {
                 throw new ServiceException("关键任务删除需要二次确认");
             }
             // The logical-delete column is excluded from entity updates; persist it explicitly.
-            LambdaUpdateWrapper<SysJob> deletion = new LambdaUpdateWrapper<SysJob>()
-                    .eq(SysJob::getJobId, id).eq(SysJob::getTenantId, tenantId())
-                    .eq(SysJob::getDeleted, 0).eq(SysJob::getVersion, job.getVersion())
-                    .set(SysJob::getDeleted, 1).set(SysJob::getStatus, "PAUSED")
-                    .set(SysJob::getUpdateBy, userName()).set(SysJob::getUpdateTime, LocalDateTime.now())
-                    .set(SysJob::getVersion, job.getVersion() + 1);
-            if (jobMapper.update(null, deletion) != 1) throw new ServiceException("任务已变化，请重新读取后删除", 409);
+            if (jobMapper.softDeleteJob(id, tenantId(), job.getVersion(), userName(), LocalDateTime.now()) != 1) {
+                throw new ServiceException("任务已变化，请重新读取后删除", 409);
+            }
             recordJobAudit("删除定时任务", "job:" + id, job.getStatus(), "DELETED");
         }
         runAfterCommit(() -> ids.forEach(this::cancel));
@@ -284,9 +275,7 @@ public class JobPlatformService {
         recordJobAudit("启停定时任务", "job:" + jobId, job.getStatus(), dto.getStatus());
         job.setStatus(dto.getStatus()); job.setUpdateBy(userName()); job.setUpdateTime(LocalDateTime.now()); jobMapper.updateById(job);
         if ("PAUSED".equals(dto.getStatus())) {
-            jobMapper.update(null, new LambdaUpdateWrapper<SysJob>()
-                    .eq(SysJob::getJobId, jobId)
-                    .set(SysJob::getNextFireTime, null));
+            jobMapper.clearNextFireTime(jobId);
         }
         runAfterCommit(() -> {
             cancel(jobId);
@@ -336,8 +325,7 @@ public class JobPlatformService {
     }
 
     public SysJobLogVO log(Long logId) {
-        SysJobLog row = logMapper.selectOne(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<SysJobLog>()
-                .eq(SysJobLog::getLogId, logId).eq(SysJobLog::getTenantId, tenantId()));
+        SysJobLog row = logMapper.selectByLogIdAndTenant(logId, tenantId());
         if (row == null) throw new ServiceException("任务日志不存在", 404);
         SysJobLogVO vo = new SysJobLogVO(); BeanUtils.copyProperties(row, vo); return vo;
     }
@@ -370,15 +358,14 @@ public class JobPlatformService {
             reported.add(info.getHandlerName());
             handlerMapper.upsert(serviceName, info.getHandlerName(), info.getHandlerDesc(), now);
         }
-        List<SysJobHandler> existing = handlerMapper.selectList(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<SysJobHandler>().eq(SysJobHandler::getServiceName, serviceName));
+        List<SysJobHandler> existing = handlerMapper.selectHandlersByService(serviceName);
         for (SysJobHandler row : existing) if (!reported.contains(row.getHandlerName())) { row.setStatus("OFFLINE"); row.setUpdateTime(now); handlerMapper.updateById(row); }
     }
 
     @Transactional(rollbackFor = Exception.class)
     public void reportResult(JobResultReportDTO dto, String sourceService) {
         if (dto == null || !StringUtils.hasText(dto.getExecuteNo())) throw new ServiceException("执行编号不能为空");
-        SysJobLog row = logMapper.selectOne(new LambdaQueryWrapper<SysJobLog>()
-                .eq(SysJobLog::getExecuteNo, dto.getExecuteNo()));
+        SysJobLog row = logMapper.selectByExecuteNo(dto.getExecuteNo());
         if (row == null || !"RUNNING".equals(row.getExecuteStatus())) return;
         if ("RUNNING".equals(dto.getExecuteStatus())) return;
         SysJob job = jobMapper.selectIncludingDeleted(row.getJobId());
@@ -415,8 +402,7 @@ public class JobPlatformService {
         if (businessJobs.isEmpty()) throw new ServiceException("当前租户尚未配置该业务任务的无固定参数配置");
         if (businessJobs.size() != 1) throw new ServiceException("该业务任务存在多份无固定参数配置，请管理员核定", 409);
         SysJob job = businessJobs.get(0);
-        SysJobLog existing = logMapper.selectOne(new LambdaQueryWrapper<SysJobLog>()
-                .eq(SysJobLog::getTenantId, tenantId()).eq(SysJobLog::getExecuteNo, request.getExecuteNo()));
+        SysJobLog existing = logMapper.selectByTenantAndExecuteNo(tenantId(), request.getExecuteNo());
         if (existing != null) throw new ServiceException("业务任务执行编号已使用");
         SysJobLog entry = new SysJobLog();
         entry.setTenantId(tenantId());
@@ -626,9 +612,7 @@ public class JobPlatformService {
                 if (current.getNextFireTime() != null && current.getNextFireTime().isAfter(LocalDateTime.now())) {
                     return new JobTriggerResultVO(executeNo, false, "WAITING_INTERVAL");
                 }
-                if (logMapper.selectCount(new LambdaQueryWrapper<SysJobLog>()
-                        .eq(SysJobLog::getJobId, job.getJobId())
-                        .eq(SysJobLog::getExecuteStatus, "RUNNING")) > 0) {
+                if (logMapper.countRunningByJobId(job.getJobId()) > 0) {
                     return new JobTriggerResultVO(executeNo, false, "RUNNING");
                 }
             }
@@ -668,9 +652,7 @@ public class JobPlatformService {
                     updateDispatchRetryIndex(executionLog.getLogId(), attempt);
                     LocalDateTime firedAt = LocalDateTime.now();
                     if ("FIXED_DELAY".equals(job.getTriggerType())) {
-                        jobMapper.update(null, new LambdaUpdateWrapper<SysJob>()
-                                .eq(SysJob::getJobId, job.getJobId())
-                                .set(SysJob::getLastFireTime, firedAt));
+                        jobMapper.updateLastFireTime(job.getJobId(), firedAt);
                     } else {
                         updateFireTimes(job, firedAt, calculateNextFireTime(job, firedAt));
                     }
@@ -722,14 +704,8 @@ public class JobPlatformService {
 
     private boolean markDispatchFailed(SysJob job, SysJobLog executionLog, String detail) {
         LocalDateTime now = LocalDateTime.now();
-        int updated = logMapper.update(null, new LambdaUpdateWrapper<SysJobLog>()
-                .eq(SysJobLog::getExecuteNo, executionLog.getExecuteNo())
-                .eq(SysJobLog::getExecuteStatus, "RUNNING")
-                .set(SysJobLog::getExecuteStatus, "DISPATCH_FAILED")
-                .set(SysJobLog::getResultMsg, "网络调度失败")
-                .set(SysJobLog::getExceptionStack, detail)
-                .set(SysJobLog::getDispatchRetryIndex, executionLog.getDispatchRetryIndex())
-                .set(SysJobLog::getEndTime, now));
+        int updated = logMapper.markDispatchFailed(
+                executionLog.getExecuteNo(), detail, executionLog.getDispatchRetryIndex(), now);
         if (updated > 0) {
             scheduleAfterCompletion(job, executionLog, now);
             alarm(job, "网络调度失败", executionLog.getExecuteNo(), detail);
@@ -745,21 +721,14 @@ public class JobPlatformService {
 
     private void markSkippedIfRunning(SysJob job, SysJobLog executionLog, String reason) {
         LocalDateTime now = LocalDateTime.now();
-        int updated = logMapper.update(null, new LambdaUpdateWrapper<SysJobLog>()
-                .eq(SysJobLog::getExecuteNo, executionLog.getExecuteNo())
-                .eq(SysJobLog::getExecuteStatus, "RUNNING")
-                .set(SysJobLog::getExecuteStatus, "SKIPPED")
-                .set(SysJobLog::getResultMsg, reason)
-                .set(SysJobLog::getDispatchRetryIndex, executionLog.getDispatchRetryIndex())
-                .set(SysJobLog::getEndTime, now));
+        int updated = logMapper.markSkippedIfRunning(
+                executionLog.getExecuteNo(), reason, executionLog.getDispatchRetryIndex(), now);
         if (updated > 0) scheduleAfterCompletion(job, executionLog, now);
     }
 
     private void updateDispatchRetryIndex(Long logId, int retryIndex) {
         if (logId == null || retryIndex <= 0) return;
-        logMapper.update(null, new LambdaUpdateWrapper<SysJobLog>()
-                .eq(SysJobLog::getLogId, logId)
-                .set(SysJobLog::getDispatchRetryIndex, retryIndex));
+        logMapper.updateDispatchRetryIndex(logId, retryIndex);
     }
 
     /**
@@ -774,9 +743,7 @@ public class JobPlatformService {
     private void reconcileSchedulesInternal() {
         List<SysJob> enabledJobs;
         try {
-            enabledJobs = TenantBroker.applyWithoutTenant(ignored -> jobMapper.selectList(new LambdaQueryWrapper<SysJob>()
-                    .eq(SysJob::getStatus, "ENABLED")
-                    .eq(SysJob::getDeleted, 0)));
+            enabledJobs = TenantBroker.applyWithoutTenant(ignored -> jobMapper.selectEnabledJobs());
         } catch (RuntimeException e) {
             log.error("读取集中任务配置失败", e);
             return;
@@ -850,29 +817,19 @@ public class JobPlatformService {
     }
 
     private void updateFireTimes(SysJob job, LocalDateTime lastFireTime, LocalDateTime nextFireTime) {
-        LambdaUpdateWrapper<SysJob> update = new LambdaUpdateWrapper<SysJob>()
-                .eq(SysJob::getJobId, job.getJobId());
-        if (lastFireTime != null) update.set(SysJob::getLastFireTime, lastFireTime);
-        update.set(SysJob::getNextFireTime, nextFireTime);
-        jobMapper.update(null, update);
+        jobMapper.updateFireTimes(job.getJobId(), lastFireTime, nextFireTime);
     }
 
     private void markStaleHandlersOffline() {
         long seconds = Math.max(30L, handlerOfflineThresholdSeconds);
-        handlerMapper.update(null, new LambdaUpdateWrapper<SysJobHandler>()
-                .eq(SysJobHandler::getStatus, "ONLINE")
-                .lt(SysJobHandler::getLastReportTime, LocalDateTime.now().minusSeconds(seconds))
-                .set(SysJobHandler::getStatus, "OFFLINE")
-                .set(SysJobHandler::getUpdateBy, "system-heartbeat")
-                .set(SysJobHandler::getUpdateTime, LocalDateTime.now()));
+        LocalDateTime now = LocalDateTime.now();
+        handlerMapper.markStaleHandlersOffline(now.minusSeconds(seconds), now);
     }
 
     /** 扫描回报丢失的执行记录；先反查业务服务，反查失败才标记 TIMEOUT。 */
     public void inspectTimeouts() {
         LocalDateTime now = LocalDateTime.now();
-        List<SysJobLog> rows = TenantBroker.applyWithoutTenant(ignored -> logMapper.selectList(new LambdaQueryWrapper<SysJobLog>()
-                .eq(SysJobLog::getExecuteStatus, "RUNNING")
-                .lt(SysJobLog::getStartTime, now.minusSeconds(1))));
+        List<SysJobLog> rows = TenantBroker.applyWithoutTenant(ignored -> logMapper.selectRunningBefore(now.minusSeconds(1)));
         for (SysJobLog row : rows) {
             try {
                 TenantBroker.runAs(row.getTenantId(), ignored -> inspectTimeout(row, now));
@@ -934,19 +891,17 @@ public class JobPlatformService {
             if (resultMsg == null || !resultMsg.startsWith(reference)) resultMsg = reference + (resultMsg == null ? "" : resultMsg);
             if (resultMsg.length() > 1000) resultMsg = resultMsg.substring(0, 1000);
         }
-        int updated = logMapper.update(null, new LambdaUpdateWrapper<SysJobLog>()
-                .eq(SysJobLog::getExecuteNo, row.getExecuteNo())
-                .eq(SysJobLog::getExecuteStatus, "RUNNING")
-                .eq(managedSync && row.getResultMsg() != null, SysJobLog::getResultMsg, row.getResultMsg())
-                .isNull(managedSync && row.getResultMsg() == null, SysJobLog::getResultMsg)
-                .set(SysJobLog::getExecuteStatus, status)
-                .set(SysJobLog::getAffectedRows, affectedRows)
-                .set(SysJobLog::getResultMsg, resultMsg)
-                .set(SysJobLog::getExceptionStack, exceptionStack)
-                .set(executorIp != null, SysJobLog::getExecutorIp, executorIp)
-                .set(SysJobLog::getDurationMs, durationMs)
-                .set(SysJobLog::getEndTime, completedAt)
-                .set(SysJobLog::getReportTime, completedAt));
+        int updated = logMapper.completeIfRunning(
+                row.getExecuteNo(),
+                managedSync,
+                row.getResultMsg(),
+                status,
+                affectedRows,
+                resultMsg,
+                exceptionStack,
+                executorIp,
+                durationMs,
+                completedAt);
         if (updated == 0) {
             if (managedSync && retryLinkRace) {
                 SysJobLog latest = logMapper.lockRunningOrganizationSync(row.getTenantId(), row.getExecuteNo());
@@ -970,13 +925,9 @@ public class JobPlatformService {
         if (job == null) return;
         scheduleAfterCompletion(job, row, row.getEndTime() == null ? LocalDateTime.now() : row.getEndTime());
         if ("SUCCESS".equals(status)) {
-            jobMapper.update(null, new LambdaUpdateWrapper<SysJob>()
-                    .eq(SysJob::getJobId, job.getJobId())
-                    .set(SysJob::getConsecutiveFailCount, 0));
+            jobMapper.updateConsecutiveFailCount(job.getJobId(), 0);
             if (Integer.valueOf(0).equals(job.getLogSuccessFlag())) {
-                logMapper.delete(new LambdaQueryWrapper<SysJobLog>()
-                        .eq(SysJobLog::getExecuteNo, row.getExecuteNo())
-                        .eq(SysJobLog::getExecuteStatus, "SUCCESS"));
+                logMapper.deleteSuccessByExecuteNo(row.getExecuteNo());
             }
             return;
         }
@@ -989,9 +940,7 @@ public class JobPlatformService {
                 return;
             }
             int failures = (job.getConsecutiveFailCount() == null ? 0 : job.getConsecutiveFailCount()) + 1;
-            jobMapper.update(null, new LambdaUpdateWrapper<SysJob>()
-                    .eq(SysJob::getJobId, job.getJobId())
-                    .set(SysJob::getConsecutiveFailCount, failures));
+            jobMapper.updateConsecutiveFailCount(job.getJobId(), failures);
             String message = failures >= Math.max(1, alarmEscalationThreshold)
                     ? "任务连续执行失败" : "任务执行失败";
             alarm(job, message, row.getExecuteNo(), row.getExceptionStack());
@@ -1178,7 +1127,7 @@ public class JobPlatformService {
     }
 
     private SysJob owned(Long id) {
-        SysJob job = jobMapper.selectOne(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<SysJob>().eq(SysJob::getJobId, id).eq(SysJob::getTenantId, tenantId()).eq(SysJob::getDeleted, 0));
+        SysJob job = jobMapper.selectOwnedJob(id, tenantId());
         if (job == null) throw new ServiceException("定时任务不存在", 404); return job;
     }
 
@@ -1186,10 +1135,7 @@ public class JobPlatformService {
         if (dto == null || !StringUtils.hasText(dto.getServiceName()) || !StringUtils.hasText(dto.getHandlerName()) || !StringUtils.hasText(dto.getJobName())) throw new ServiceException("任务名称、服务名和 Handler 不能为空");
         String serviceName = canonicalServiceName(dto.getServiceName());
         if (!isSupportedService(serviceName)) throw new ServiceException("任务归属服务不受支持");
-        SysJobHandler handler = handlerMapper.selectOne(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<SysJobHandler>()
-                .eq(SysJobHandler::getServiceName, serviceName)
-                .eq(SysJobHandler::getHandlerName, dto.getHandlerName())
-                .eq(SysJobHandler::getStatus, "ONLINE"));
+        SysJobHandler handler = handlerMapper.selectOnlineHandler(serviceName, dto.getHandlerName());
         if (handler == null) throw new ServiceException("Handler 尚未上报或已离线");
         String type = dto.getTriggerType() == null ? "CRON" : dto.getTriggerType();
         if (!Set.of("CRON", "FIXED_RATE", "FIXED_DELAY").contains(type)) throw new ServiceException("触发类型不合法");

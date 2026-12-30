@@ -1,6 +1,5 @@
 package com.cloudflow.auth.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.auth.domain.SysRole;
 import com.cloudflow.auth.domain.SysRoleMutex;
 import com.cloudflow.auth.domain.dto.RoleMutexRequest;
@@ -34,13 +33,7 @@ public class RoleMutexService {
     }
 
     public List<SysRoleMutex> listRules() {
-        LambdaQueryWrapper<SysRoleMutex> wrapper = new LambdaQueryWrapper<SysRoleMutex>()
-                .orderByAsc(SysRoleMutex::getId);
-        Long tenantId = UserContext.getTenantId();
-        if (tenantId != null) {
-            wrapper.eq(SysRoleMutex::getTenantId, tenantId);
-        }
-        return roleMutexMapper.selectList(wrapper);
+        return roleMutexMapper.selectAllOrdered(UserContext.getTenantId());
     }
 
     @Audit(name = "新增角色互斥规则", highRisk = true)
@@ -51,11 +44,8 @@ public class RoleMutexService {
         validateRoleExists(pair.left(), tenantId);
         validateRoleExists(pair.right(), tenantId);
 
-        Long existing = roleMutexMapper.selectCount(new LambdaQueryWrapper<SysRoleMutex>()
-                .eq(tenantId != null, SysRoleMutex::getTenantId, tenantId)
-                .eq(SysRoleMutex::getRoleId1, pair.left())
-                .eq(SysRoleMutex::getRoleId2, pair.right()));
-        if (existing != null && existing > 0) {
+        long existing = roleMutexMapper.countByPair(tenantId, pair.left(), pair.right());
+        if (existing > 0) {
             throw new ServiceException("角色互斥规则已存在", ErrorCodeConstants.CONCURRENT_MODIFICATION);
         }
 
@@ -73,13 +63,7 @@ public class RoleMutexService {
         if (id == null) {
             return 0;
         }
-        LambdaQueryWrapper<SysRoleMutex> wrapper = new LambdaQueryWrapper<SysRoleMutex>()
-                .eq(SysRoleMutex::getId, id);
-        Long tenantId = UserContext.getTenantId();
-        if (tenantId != null) {
-            wrapper.eq(SysRoleMutex::getTenantId, tenantId);
-        }
-        return roleMutexMapper.delete(wrapper);
+        return roleMutexMapper.deleteByIdAndTenant(id, UserContext.getTenantId());
     }
 
     @Audit(name = "按角色批量删除互斥规则", highRisk = true)
@@ -109,8 +93,7 @@ public class RoleMutexService {
             return;
         }
 
-        List<SysRoleMutex> rules = roleMutexMapper.selectList(new LambdaQueryWrapper<SysRoleMutex>()
-                .eq(tenantId != null, SysRoleMutex::getTenantId, tenantId));
+        List<SysRoleMutex> rules = roleMutexMapper.selectAllOrdered(tenantId);
         for (SysRoleMutex rule : rules) {
             if (normalized.contains(rule.getRoleId1()) && normalized.contains(rule.getRoleId2())) {
                 String left = resolveRoleDisplayName(rule.getRoleId1());
@@ -122,9 +105,7 @@ public class RoleMutexService {
     }
 
     private void validateRoleExists(Long roleId, Long tenantId) {
-        SysRole role = roleMapper.selectOne(new LambdaQueryWrapper<SysRole>()
-                .eq(SysRole::getRoleId, roleId)
-                .eq(tenantId != null, SysRole::getTenantId, tenantId));
+        SysRole role = roleMapper.selectByRoleIdAndTenant(roleId, tenantId);
         if (role == null) {
             throw new ServiceException("角色不存在: " + roleId, ErrorCodeConstants.BAD_REQUEST);
         }

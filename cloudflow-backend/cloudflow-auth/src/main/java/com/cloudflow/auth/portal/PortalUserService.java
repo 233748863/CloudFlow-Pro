@@ -1,6 +1,5 @@
 package com.cloudflow.auth.portal;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.auth.domain.SysPortalUser;
 import com.cloudflow.auth.domain.SysTenant;

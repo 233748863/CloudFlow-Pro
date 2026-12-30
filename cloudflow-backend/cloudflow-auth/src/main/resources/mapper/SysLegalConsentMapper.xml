@@ -8,4 +8,12 @@
         accepted_at, accepted_ip, user_agent, source, create_by, create_time
     </sql>
 
+    <select id="countByTenantUserRelease" resultType="long">
+        SELECT COUNT(1)
+        FROM sys_legal_consent
+        WHERE tenant_id = #{tenantId}
+          AND user_id = #{userId}
+          AND release_code = #{releaseCode}
+    </select>
+
 </mapper>

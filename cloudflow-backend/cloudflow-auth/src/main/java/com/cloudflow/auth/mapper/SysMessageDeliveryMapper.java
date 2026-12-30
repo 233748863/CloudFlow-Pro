@@ -40,4 +40,14 @@ public interface SysMessageDeliveryMapper extends BaseMapper<SysMessageDelivery>
             @Param("attemptNo") int attemptNo);
 
     int writeState(@Param("delivery") SysMessageDelivery delivery);
+
+    SysMessageDelivery selectByTenantAndRecordId(@Param("tenantId") Long tenantId, @Param("recordId") Long recordId);
+
+    SysMessageDelivery selectByTenantAndDeliveryId(@Param("tenantId") Long tenantId, @Param("deliveryId") Long deliveryId);
+
+    List<SysMessageDelivery> selectIdsByTenantAndRecordIds(
+            @Param("tenantId") Long tenantId,
+            @Param("recordIds") List<Long> recordIds);
+
+    int clearExpiredPayloads(@Param("tenantId") Long tenantId, @Param("cutoff") LocalDateTime cutoff);
 }

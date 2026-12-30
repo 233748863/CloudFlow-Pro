@@ -49,7 +49,7 @@ public class SysFileConfigController {
     @RepeatSubmit
     @SaCheckPermission("system:file:config:add")
     public R<SysFileConfigVO> create(@Valid @RequestBody SysFileConfigSaveDTO request) {
-        return R.ok(toVO(service.save(toEntity(request), true)));
+        return R.ok(toVO(service.save(request, true)));
     }
 
     @PutMapping
@@ -57,7 +57,7 @@ public class SysFileConfigController {
     @RepeatSubmit
     @SaCheckPermission("system:file:config:edit")
     public R<SysFileConfigVO> update(@Valid @RequestBody SysFileConfigSaveDTO request) {
-        return R.ok(toVO(service.save(toEntity(request), false)));
+        return R.ok(toVO(service.save(request, false)));
     }
 
     @DeleteMapping("/{configId}")
@@ -75,12 +75,6 @@ public class SysFileConfigController {
     public R<Void> testConnection(@PathVariable("configId") Long configId) {
         service.storage(service.require(configId)).testConnection();
         return R.ok();
-    }
-
-    private SysFileConfig toEntity(SysFileConfigSaveDTO dto) {
-        SysFileConfig entity = new SysFileConfig();
-        BeanUtils.copyProperties(dto, entity);
-        return entity;
     }
 
     private SysFileConfigVO toVO(SysFileConfig entity) {

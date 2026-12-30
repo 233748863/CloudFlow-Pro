@@ -1,6 +1,5 @@
 package com.cloudflow.auth.message;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.auth.domain.SysMessageChannel;
 import com.cloudflow.auth.domain.SysUser;
 import com.cloudflow.auth.mapper.SysMessageChannelMapper;
@@ -152,10 +151,7 @@ public class EmailChannelSender implements MessageChannelSender {
     }
 
     private SysMessageChannel channel(Long tenantId, Long channelId) {
-        SysMessageChannel channel = channels.selectOne(new LambdaQueryWrapper<SysMessageChannel>()
-                .eq(SysMessageChannel::getTenantId, tenantId).eq(SysMessageChannel::getChannelId, channelId)
-                .eq(SysMessageChannel::getChannelType, "EMAIL").eq(SysMessageChannel::getDeleted, 0)
-                .eq(SysMessageChannel::getStatus, "ENABLED"));
+        SysMessageChannel channel = channels.selectEnabledByIdAndType(tenantId, channelId, "EMAIL");
         if (channel == null) throw new IllegalArgumentException("SMTP_CHANNEL_DISABLED");
         return channel;
     }
@@ -163,8 +159,7 @@ public class EmailChannelSender implements MessageChannelSender {
     private String recipient(ChannelSendContext context) {
         if (context.getReceiver() == null) throw new IllegalArgumentException("MAIL_RECEIVER_MISSING");
         if (context.getReceiver().getReceiverId() == null) return MessageEmailAddress.normalize(context.getReceiver().getReceiverAddress());
-        SysUser user = users.selectOne(new LambdaQueryWrapper<SysUser>().eq(SysUser::getTenantId, context.getTenantId())
-                .eq(SysUser::getUserId, context.getReceiver().getReceiverId()).eq(SysUser::getStatus, "0").eq(SysUser::getDeleted, 0));
+        SysUser user = users.selectActiveByTenantAndId(context.getTenantId(), context.getReceiver().getReceiverId());
         if (user == null) throw new IllegalArgumentException("MAIL_RECEIVER_UNAVAILABLE");
         return MessageEmailAddress.normalize(user.getEmail());
     }

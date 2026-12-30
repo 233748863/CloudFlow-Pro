@@ -23,4 +23,35 @@
         ORDER BY dict_id ASC
     </select>
 
+    <select id="selectAllDictTypes" resultType="java.lang.String">
+        SELECT dict_type
+        FROM sys_dict_type
+    </select>
+
+    <select id="selectActiveAll" resultType="com.cloudflow.auth.domain.SysDictType">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_dict_type
+        WHERE status = '0'
+        ORDER BY dict_id ASC
+    </select>
+
+    <select id="countByDictType" resultType="long">
+        SELECT COUNT(1)
+        FROM sys_dict_type
+        WHERE dict_type = #{dictType}
+        <if test="excludeDictId != null">
+            AND dict_id &lt;&gt; #{excludeDictId}
+        </if>
+    </select>
+
+    <select id="selectOneByDictType" resultType="com.cloudflow.auth.domain.SysDictType">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_dict_type
+        WHERE dict_type = #{dictType}
+        <if test="tenantId != null">
+            AND tenant_id = #{tenantId}
+        </if>
+        LIMIT 1
+    </select>
+
 </mapper>

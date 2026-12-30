@@ -24,4 +24,21 @@
         ORDER BY config_id ASC
     </select>
 
+    <select id="selectByConfigKey" resultType="com.cloudflow.auth.domain.SysConfig">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_config
+        WHERE config_key = #{configKey}
+        LIMIT 1
+    </select>
+
+    <select id="countByConfigKey" resultType="long">
+        SELECT COUNT(1)
+        FROM sys_config
+        WHERE config_key = #{configKey}
+          AND tenant_id = #{tenantId}
+        <if test="excludeConfigId != null">
+            AND config_id &lt;&gt; #{excludeConfigId}
+        </if>
+    </select>
+
 </mapper>

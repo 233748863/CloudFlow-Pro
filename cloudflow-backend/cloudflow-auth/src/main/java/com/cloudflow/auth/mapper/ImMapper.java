@@ -25,6 +25,7 @@ public interface ImMapper {
             @Param("version") int version, @Param("beforeStatus") String beforeStatus, @Param("afterStatus") String afterStatus,
             @Param("operator") String operator);
     List<ImBindingRow> ownBindings(@Param("tenantId") long tenantId, @Param("userId") long userId);
+    List<ImBindingRow> ownBindingsByType(@Param("tenantId") long tenantId, @Param("userId") long userId, @Param("imType") String imType);
     List<ImBindingRow> bindingConflicts(@Param("tenantId") long tenantId, @Param("configId") long configId,
             @Param("userId") long userId, @Param("externalUserId") String externalUserId);
     int insertBinding(ImBindingRow row);
@@ -32,6 +33,7 @@ public interface ImMapper {
             @Param("mappingId") long mappingId, @Param("version") int version);
     List<Long> loginTenants(@Param("tenantCode") String tenantCode);
     List<ImConfigRow> loginConfigurations(@Param("tenantId") long tenantId);
+    List<ImConfigRow> configsByType(@Param("tenantId") long tenantId, @Param("imType") String imType);
     List<ImLoginAccounts.Binding> loginBindings(@Param("tenantId") long tenantId, @Param("configId") long configId,
             @Param("externalUserId") String externalUserId);
     SysUser loginUser(@Param("tenantId") long tenantId, @Param("userId") long userId);

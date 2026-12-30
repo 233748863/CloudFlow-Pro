@@ -29,9 +29,7 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 
 @RestController
 @RequestMapping({"/system/print/templates", "/system/print/template"})
@@ -47,9 +45,7 @@ public class SysPrintTemplateController {
     public ResponseEntity<byte[]> preview(@PathVariable("id") Long id,
                                           @RequestBody(required = false) PrintPreviewRequestDTO request,
                                           @RequestParam(required = false) String outputFormat) {
-        Map<String, Object> variables = request == null || request.getVariables() == null
-                ? Collections.emptyMap() : request.getVariables();
-        return SysPrintController.response(printing.preview(id, variables, outputFormat));
+        return SysPrintController.response(printing.preview(id, request, outputFormat));
     }
 
     @GetMapping({"", "/list"})

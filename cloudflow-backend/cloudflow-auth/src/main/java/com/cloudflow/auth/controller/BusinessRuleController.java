@@ -62,7 +62,7 @@ public class BusinessRuleController {
     @SaCheckPermission("system:rule:edit")
     public R<Void> add(@Valid @RequestBody BusinessRuleSaveDTO dto) {
         try {
-            return R.result(businessRuleService.createRule(toEntity(dto)));
+            return R.result(businessRuleService.createRule(toEntity(dto), dto.getConditionExpression()));
         } catch (IllegalArgumentException e) {
             return R.fail(e.getMessage());
         }
@@ -73,7 +73,7 @@ public class BusinessRuleController {
     @SaCheckPermission("system:rule:edit")
     public R<BusinessRuleVersionVO> draft(@Valid @RequestBody BusinessRuleSaveDTO dto) {
         try {
-            return R.ok(businessRuleService.createDraftVO(toEntity(dto)));
+            return R.ok(businessRuleService.createDraftVO(toEntity(dto), dto.getConditionExpression()));
         } catch (IllegalArgumentException e) {
             return R.fail(e.getMessage());
         }
@@ -165,7 +165,6 @@ public class BusinessRuleController {
         rule.setEnabled(dto.getEnabled());
         rule.setPriority(dto.getPriority());
         rule.setRemark(dto.getRemark());
-        rule.setConditionExpression(dto.getConditionExpression());
         return rule;
     }
 }

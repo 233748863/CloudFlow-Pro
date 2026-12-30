@@ -27,4 +27,6 @@ public interface SysPortalUserMapper extends BaseMapper<SysPortalUser> {
     int writeState(@Param("user") SysPortalUser user);
 
     PortalDeliveryView latestDelivery(@Param("tenantId") Long tenantId, @Param("portalUserId") Long portalUserId);
+
+    SysPortalUser selectActiveByTenantAndId(@Param("tenantId") Long tenantId, @Param("portalUserId") Long portalUserId);
 }

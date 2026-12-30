@@ -1,6 +1,5 @@
 package com.cloudflow.auth.message;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.auth.domain.SysPortalUser;
 import com.cloudflow.auth.mapper.SysPortalUserMapper;
 import com.cloudflow.auth.portal.PortalAccountRules;
@@ -36,8 +35,7 @@ public class PortalActivationMessageSourceGuard implements MessageDeliverySource
         String businessId = payload.request().getBizId();
         if (businessId == null || !businessId.matches("[0-9]{1,18}")) return "SOURCE_INVALID";
         return TenantBroker.applyAs(payload.tenantId(), ignored -> {
-            SysPortalUser user = users.selectOne(new LambdaQueryWrapper<SysPortalUser>()
-                    .eq(SysPortalUser::getTenantId, payload.tenantId()).eq(SysPortalUser::getPortalUserId, Long.valueOf(businessId)));
+            SysPortalUser user = users.selectActiveByTenantAndId(payload.tenantId(), Long.valueOf(businessId));
             Object activationHash = payload.request().safeParams().get("activationHash");
             if (!(activationHash instanceof String hash) || !PortalAccountRules.canActivate(user, hash, LocalDateTime.now())
                     || payload.request().safeReceivers().size() != 1

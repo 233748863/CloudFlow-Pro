@@ -1,6 +1,5 @@
 package com.cloudflow.auth.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudflow.auth.constant.AuthBusinessTypes;
@@ -201,9 +200,7 @@ public class SysDictTypeServiceImpl extends ServiceImpl<SysDictTypeMapper, SysDi
 
     @Override
     public List<SysDictType> selectDictTypeAll() {
-        return list(new LambdaQueryWrapper<SysDictType>()
-                .eq(SysDictType::getStatus, "0")
-                .orderByAsc(SysDictType::getDictId));
+        return this.baseMapper.selectActiveAll();
     }
 
     @Override
@@ -237,12 +234,7 @@ public class SysDictTypeServiceImpl extends ServiceImpl<SysDictTypeMapper, SysDi
 
     @Override
     public boolean checkDictTypeUnique(SysDictType dictType) {
-        LambdaQueryWrapper<SysDictType> wrapper = new LambdaQueryWrapper<SysDictType>()
-                .eq(SysDictType::getDictType, dictType.getDictType());
-        if (dictType.getDictId() != null) {
-            wrapper.ne(SysDictType::getDictId, dictType.getDictId());
-        }
-        return count(wrapper) == 0;
+        return this.baseMapper.countByDictType(dictType.getDictType(), dictType.getDictId()) == 0;
     }
 
     @Override
@@ -262,10 +254,7 @@ public class SysDictTypeServiceImpl extends ServiceImpl<SysDictTypeMapper, SysDi
         SysDictType oldDict = getById(dictType.getDictId());
         if (oldDict != null && !oldDict.getDictType().equals(dictType.getDictType())) {
             assertDictTypeRenameAllowed(oldDict.getDictType());
-            SysDictData updateData = new SysDictData();
-            updateData.setDictType(dictType.getDictType());
-            dictDataMapper.update(updateData, new LambdaQueryWrapper<SysDictData>()
-                    .eq(SysDictData::getDictType, oldDict.getDictType()));
+            dictDataMapper.updateDictTypeCode(oldDict.getDictType(), dictType.getDictType());
             log.info("dict type code changed, old={}, new={}", oldDict.getDictType(), dictType.getDictType());
             sysDictHelper.removeDictDataCache(oldDict.getDictType());
             refreshDictCache(dictType.getDictType());
@@ -290,8 +279,7 @@ public class SysDictTypeServiceImpl extends ServiceImpl<SysDictTypeMapper, SysDi
         for (SysDictType dictType : dictTypes) {
             assertDictTypeNotReferenced(dictType.getDictType());
             recordSnapshot(dictType.getDictType());
-            dictDataMapper.delete(new LambdaQueryWrapper<SysDictData>()
-                    .eq(SysDictData::getDictType, dictType.getDictType()));
+            dictDataMapper.deleteByDictType(dictType.getDictType(), null);
             sysDictHelper.removeDictDataCache(dictType.getDictType());
         }
         removeByIds(Arrays.asList(dictIds));
@@ -380,10 +368,8 @@ public class SysDictTypeServiceImpl extends ServiceImpl<SysDictTypeMapper, SysDi
             throw new ServiceException("字典版本快照损坏", ErrorCodeConstants.CONCURRENT_MODIFICATION);
         }
 
-        SysDictType currentType = page(new Page<>(1, 1, false), new LambdaQueryWrapper<SysDictType>()
-                .eq(SysDictType::getDictType, snapshot.type().getDictType())
-                .eq(version.getTenantId() != null, SysDictType::getTenantId, version.getTenantId()))
-                .getRecords().stream().findFirst().orElse(null);
+        SysDictType currentType = this.baseMapper.selectOneByDictType(
+                snapshot.type().getDictType(), version.getTenantId());
         SysDictType typeToPersist = snapshot.type();
         if (currentType != null) {
             typeToPersist.setDictId(currentType.getDictId());
@@ -393,9 +379,7 @@ public class SysDictTypeServiceImpl extends ServiceImpl<SysDictTypeMapper, SysDi
             save(typeToPersist);
         }
 
-        dictDataMapper.delete(new LambdaQueryWrapper<SysDictData>()
-                .eq(SysDictData::getDictType, snapshot.type().getDictType())
-                .eq(version.getTenantId() != null, SysDictData::getTenantId, version.getTenantId()));
+        dictDataMapper.deleteByDictType(snapshot.type().getDictType(), version.getTenantId());
         for (SysDictData item : snapshot.data()) {
             item.setDictCode(null);
             dictDataMapper.insert(item);
@@ -557,11 +541,8 @@ public class SysDictTypeServiceImpl extends ServiceImpl<SysDictTypeMapper, SysDi
         if (dictValue != null) {
             values = List.of(dictValue);
         } else {
-            values = dictDataMapper.selectList(new LambdaQueryWrapper<SysDictData>()
-                            .select(SysDictData::getDictValue)
-                            .eq(SysDictData::getDictType, dictType))
+            values = dictDataMapper.selectDistinctDictValuesByType(dictType)
                     .stream()
-                    .map(SysDictData::getDictValue)
                     .filter(value -> value != null && !value.isBlank())
                     .distinct()
                     .toList();
@@ -600,10 +581,7 @@ public class SysDictTypeServiceImpl extends ServiceImpl<SysDictTypeMapper, SysDi
         if (dictType == null || dictType.isBlank()) {
             return;
         }
-        SysDictType dictTypeEntity = page(new Page<>(1, 1, false), new LambdaQueryWrapper<SysDictType>()
-                .eq(SysDictType::getDictType, dictType)
-                .eq(UserContext.getTenantId() != null, SysDictType::getTenantId, UserContext.getTenantId()))
-                .getRecords().stream().findFirst().orElse(null);
+        SysDictType dictTypeEntity = this.baseMapper.selectOneByDictType(dictType, UserContext.getTenantId());
         if (dictTypeEntity == null) {
             return;
         }

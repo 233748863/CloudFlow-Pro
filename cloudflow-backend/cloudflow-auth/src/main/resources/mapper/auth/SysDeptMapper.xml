@@ -34,6 +34,13 @@
         ORDER BY d.order_num ASC, d.dept_id ASC
     </select>
 
+    <select id="selectAllOrdered" resultType="com.cloudflow.auth.domain.SysDept">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_dept
+        WHERE deleted = 0
+        ORDER BY order_num ASC
+    </select>
+
     <select id="selectSubtreeDeptIds" resultType="java.lang.Long">
         SELECT dept_id
         FROM sys_dept
@@ -43,5 +50,60 @@
         </if>
           AND (dept_id = #{deptId} OR FIND_IN_SET(#{deptId}, ancestors) &gt; 0)
     </select>
+
+    <select id="selectActiveByTenant" resultType="com.cloudflow.auth.domain.SysDept">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_dept
+        WHERE tenant_id = #{tenantId}
+          AND status = '0'
+          AND deleted = 0
+    </select>
+
+    <select id="selectByDeptIdAndTenant" resultType="com.cloudflow.auth.domain.SysDept">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_dept
+        WHERE dept_id = #{deptId}
+          AND deleted = 0
+        <if test="tenantId != null">
+            AND tenant_id = #{tenantId}
+        </if>
+        LIMIT 1
+    </select>
+
+    <select id="countChildren" resultType="long">
+        SELECT COUNT(1)
+        FROM sys_dept
+        WHERE parent_id = #{parentId}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+    </select>
+
+    <update id="updateDeptAdmin">
+        UPDATE sys_dept
+        <set>
+            <if test="dept.parentId != null">parent_id = #{dept.parentId},</if>
+            <if test="dept.ancestors != null">ancestors = #{dept.ancestors},</if>
+            <if test="dept.deptName != null">dept_name = #{dept.deptName},</if>
+            <if test="dept.orderNum != null">order_num = #{dept.orderNum},</if>
+            <choose>
+                <when test="clearLeaderUserId">leader_user_id = NULL,</when>
+                <when test="dept.leaderUserId != null">leader_user_id = #{dept.leaderUserId},</when>
+            </choose>
+            <if test="dept.phone != null">phone = #{dept.phone},</if>
+            <if test="dept.email != null">email = #{dept.email},</if>
+            <choose>
+                <when test="clearHolidayCalendarId">holiday_calendar_id = NULL,</when>
+                <when test="dept.holidayCalendarId != null">holiday_calendar_id = #{dept.holidayCalendarId},</when>
+            </choose>
+            <if test="dept.status != null">status = #{dept.status},</if>
+            version = version + 1
+        </set>
+        WHERE dept_id = #{dept.deptId}
+          AND tenant_id = #{dept.tenantId}
+          AND deleted = 0
+        <if test="dept.version != null">
+            AND version = #{dept.version}
+        </if>
+    </update>
 
 </mapper>

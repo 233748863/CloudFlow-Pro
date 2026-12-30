@@ -8,7 +8,6 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.Version;
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.Data;
 import lombok.ToString;
@@ -36,10 +35,6 @@ public class SysFileConfig implements Serializable {
     @JsonIgnore
     @ToString.Exclude
     private String secretKeyCipher;
-    @TableField(exist = false)
-    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
-    @ToString.Exclude
-    private String secretKey;
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String basePath;
     @TableField(updateStrategy = FieldStrategy.ALWAYS)

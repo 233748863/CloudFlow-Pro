@@ -72,4 +72,30 @@ public interface SysUserMapper extends BaseMapper<SysUser> {
     List<String> selectActiveRoleKeysByUserId(
             @Param("tenantId") Long tenantId,
             @Param("userId") Long userId);
+
+    List<SysUser> selectByDeptAndTenant(@Param("deptId") Long deptId, @Param("tenantId") Long tenantId);
+
+    long countByDeptAndTenant(@Param("deptId") Long deptId, @Param("tenantId") Long tenantId);
+
+    List<SysUser> selectByDeptIds(@Param("deptIds") java.util.Collection<Long> deptIds);
+
+    SysUser selectByUserNameAndTenant(@Param("userName") String userName, @Param("tenantId") Long tenantId);
+
+    SysUser selectByUserIdAndTenant(@Param("userId") Long userId, @Param("tenantId") Long tenantId);
+
+    List<SysUser> selectUserListByFilter(@Param("tenantId") Long tenantId,
+                                         @Param("deptId") Long deptId,
+                                         @Param("userName") String userName,
+                                         @Param("phonenumber") String phonenumber,
+                                         @Param("status") String status);
+
+    long countByUserIdAndTenant(@Param("userId") Long userId, @Param("tenantId") Long tenantId);
+
+    int softDeleteByUserIdAndTenant(@Param("userId") Long userId, @Param("tenantId") Long tenantId);
+
+    SysUser selectCredentialMeta(@Param("userId") Long userId, @Param("tenantId") Long tenantId);
+
+    SysUser selectByPhoneAndTenant(@Param("phonenumber") String phonenumber, @Param("tenantId") Long tenantId);
+
+    SysUser selectByEmailAndTenant(@Param("email") String email, @Param("tenantId") Long tenantId);
 }

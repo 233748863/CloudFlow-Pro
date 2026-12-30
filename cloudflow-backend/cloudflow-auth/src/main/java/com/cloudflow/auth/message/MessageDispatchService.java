@@ -1,6 +1,5 @@
 package com.cloudflow.auth.message;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.auth.domain.SysMessageChannel;
 import com.cloudflow.auth.domain.SysMessageRecord;
 import com.cloudflow.auth.domain.SysMessageSubscribe;
@@ -381,8 +380,7 @@ public class MessageDispatchService {
         }
         Map<Long, Set<Long>> roleMembers = new LinkedHashMap<>();
         if (!roleIds.isEmpty()) {
-            for (SysUserRole binding : userRoleMapper.selectList(new LambdaQueryWrapper<SysUserRole>()
-                    .in(SysUserRole::getRoleId, roleIds).eq(SysUserRole::getTenantId, tenantId))) {
+            for (SysUserRole binding : userRoleMapper.selectByRoleIdsAndTenant(tenantId, roleIds)) {
                 if (binding.getUserId() != null) roleMembers.computeIfAbsent(binding.getRoleId(), ignored -> new java.util.LinkedHashSet<>())
                         .add(binding.getUserId());
             }
@@ -390,8 +388,7 @@ public class MessageDispatchService {
         Map<Long, List<Long>> departmentChildren = new LinkedHashMap<>();
         Set<Long> validDepartments = new java.util.HashSet<>();
         if (!departmentRoots.isEmpty()) {
-            for (SysDept department : deptMapper.selectList(new LambdaQueryWrapper<SysDept>()
-                    .eq(SysDept::getTenantId, tenantId).eq(SysDept::getStatus, "0").eq(SysDept::getDeleted, 0))) {
+            for (SysDept department : deptMapper.selectActiveByTenant(tenantId)) {
                 validDepartments.add(department.getDeptId());
                 departmentChildren.computeIfAbsent(department.getParentId(), ignored -> new ArrayList<>()).add(department.getDeptId());
             }
@@ -515,10 +512,8 @@ public class MessageDispatchService {
      */
     private SysMessageRecord findExistingRecord(Long tenantId, String eventId,
                                                 MessageChannelType channelType, MessageReceiver receiver) {
-        List<SysMessageRecord> candidates = recordMapper.selectList(new LambdaQueryWrapper<SysMessageRecord>()
-                .eq(SysMessageRecord::getTenantId, tenantId)
-                .eq(SysMessageRecord::getOutboxEventId, eventId)
-                .eq(SysMessageRecord::getChannelType, channelType.name()));
+        List<SysMessageRecord> candidates = recordMapper.selectByOutboxEventAndChannel(
+                tenantId, eventId, channelType.name());
         String expectedType = normalizedReceiverType(receiver);
         for (SysMessageRecord candidate : candidates) {
             if (receiver.getReceiverId() != null) {

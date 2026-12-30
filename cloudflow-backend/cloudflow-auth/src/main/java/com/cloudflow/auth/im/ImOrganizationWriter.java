@@ -52,6 +52,10 @@ public class ImOrganizationWriter {
             throw ImFailure.orgLocal();
         }
         ImOrgSnapshot source = application.preview().source();
+        ImConfigRow config = mapper.config(actor.tenantId(), source.configId());
+        String imType = config != null && ImProviderTypes.isSupported(config.getImType())
+                ? config.getImType()
+                : ImProviderTypes.WECOM;
         ImLocalOrganization local = reader.read(mapper, actor.tenantId(), source.configId());
         application.requireLocalHash(codec.localHash(local));
         Map<Long, ImLocalOrganization.Department> departments = new LinkedHashMap<>();
@@ -70,12 +74,12 @@ public class ImOrganizationWriter {
             ImSyncApplication.Outcome outcome;
             if (index < application.preview().departments().size()) {
                 ImSyncPreview.DepartmentChange change = application.preview().departments().get(index);
-                outcome = department(index, change, source, departments, parents, actor, now);
+                outcome = department(index, change, source, imType, departments, parents, actor, now);
                 parents.put(change.source().id(), outcome);
                 changedDepartments |= outcome.changed();
             } else {
                 ImSyncPreview.UserChange change = application.preview().users().get(index - application.preview().departments().size());
-                outcome = user(index, change, source, parents, users, actor, now);
+                outcome = user(index, change, source, imType, parents, users, actor, now);
                 if (outcome.changed()) affectedUsers.add(outcome.localId());
             }
             completed.add(outcome);
@@ -91,7 +95,7 @@ public class ImOrganizationWriter {
     }
 
     private ImSyncApplication.Outcome department(int index, ImSyncPreview.DepartmentChange change, ImOrgSnapshot source,
-            Map<Long, ImLocalOrganization.Department> departments, Map<Long, ImSyncApplication.Outcome> parents,
+            String imType, Map<Long, ImLocalOrganization.Department> departments, Map<Long, ImSyncApplication.Outcome> parents,
             ImActors.Actor actor, LocalDateTime now) {
         Long localId = change.local() == null ? null : change.local().id();
         Long existingId = localId;
@@ -147,7 +151,7 @@ public class ImOrganizationWriter {
             if (row.getDeptId() == null || row.getDeptId() <= 0) throw ImFailure.orgApplyPersistence();
             localId = row.getDeptId();
             departments.put(localId, new ImLocalOrganization.Department(actor.tenantId(), localId, parentId, ancestors, row.getDeptName(), row.getOrderNum(), "0", 0, 0));
-            requireOne(writes.insertDepartmentMapping(actor.tenantId(), source.configId(), localId, change.source(), operator, now));
+            requireOne(writes.insertDepartmentMapping(actor.tenantId(), source.configId(), localId, imType, change.source(), operator, now));
         } else {
             if (change.action() == ImSyncPreview.Action.UPDATE) {
                 row.setVersion(departments.get(localId).version());
@@ -157,13 +161,13 @@ public class ImOrganizationWriter {
                 }
                 departments.putAll(replacements);
             }
-            requireOne(writes.updateDepartmentMapping(change.mapping(), change.source(), operator, now));
+            requireOne(writes.updateDepartmentMapping(change.mapping(), imType, change.source(), operator, now));
         }
         return new ImSyncApplication.Outcome(index, ImSyncApplication.Kind.DEPARTMENT, externalId, localId, change.action(), change.reasons());
     }
 
     private ImSyncApplication.Outcome user(int index, ImSyncPreview.UserChange change, ImOrgSnapshot source,
-            Map<Long, ImSyncApplication.Outcome> parents, Map<Long, ImLocalOrganization.User> users, ImActors.Actor actor, LocalDateTime now) {
+            String imType, Map<Long, ImSyncApplication.Outcome> parents, Map<Long, ImLocalOrganization.User> users, ImActors.Actor actor, LocalDateTime now) {
         Long localId = change.local() == null ? null : change.local().id();
         String externalId = change.source() == null ? change.mapping().externalId() : change.source().id();
         if (change.action() == ImSyncPreview.Action.CONFLICT) return conflict(index, ImSyncApplication.Kind.USER, externalId, localId, change.reasons());
@@ -173,7 +177,7 @@ public class ImOrganizationWriter {
         ImLocalOrganization.User current = localId == null ? null : users.get(localId);
         if (localId != null && current == null) throw ImFailure.orgLocal();
         if (change.action() == ImSyncPreview.Action.RELEASE) {
-            requireOne(writes.releaseUserMapping(change.mapping(), Long.toString(actor.userId()), now));
+            requireOne(writes.releaseUserMapping(change.mapping(), imType, Long.toString(actor.userId()), now));
             return new ImSyncApplication.Outcome(index, ImSyncApplication.Kind.USER, externalId, localId, change.action(), change.reasons());
         }
         if (current != null && (current.version() < 0 || current.version() == Integer.MAX_VALUE)) {
@@ -204,14 +208,14 @@ public class ImOrganizationWriter {
             finally { row.setPassword(null); }
             if (row.getUserId() == null || row.getUserId() <= 0) throw ImFailure.orgApplyPersistence();
             localId = row.getUserId();
-            requireOne(writes.insertUserMapping(actor.tenantId(), source.configId(), localId, change.source(), operator, now));
+            requireOne(writes.insertUserMapping(actor.tenantId(), source.configId(), localId, imType, change.source(), operator, now));
         } else {
             if (change.action() != ImSyncPreview.Action.UNCHANGED) {
                 row.setVersion(current.version());
                 requireOne(writes.updateUser(row, operator, now));
                 if (change.action() == ImSyncPreview.Action.DISABLE) disabledEvent(row, now);
             }
-            requireOne(writes.updateUserMapping(change.mapping(), change.source(), operator, now));
+            requireOne(writes.updateUserMapping(change.mapping(), imType, change.source(), operator, now));
         }
         return new ImSyncApplication.Outcome(index, ImSyncApplication.Kind.USER, externalId, localId, change.action(), change.reasons());
     }

@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.auth.mapper.SysFileConfigMapper">
+    <sql id="Base_Column_List">
+        config_id, tenant_id, config_code, config_name, storage_type, master_flag,
+        endpoint, region, bucket, access_key, secret_key_cipher, base_path, domain,
+        max_file_size, allowed_extensions, signed_url_expire_seconds, access_policy,
+        status, remark, deleted, version, create_by, create_time, update_by, update_time
+    </sql>
     <select id="selectConfigPage" resultType="com.cloudflow.auth.domain.SysFileConfig">
         SELECT * FROM sys_file_config
         WHERE tenant_id = #{tenantId} AND deleted = 0
@@ -27,4 +33,26 @@
         WHERE tenant_id = #{tenantId} AND deleted = 0 AND master_flag = 1
         <if test="configId != null">AND config_id != #{configId}</if>
     </update>
+    <select id="selectAllEnabled" resultType="com.cloudflow.auth.domain.SysFileConfig">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_file_config
+        WHERE deleted = 0
+          AND status = 'ENABLED'
+    </select>
+    <select id="selectByIdAndTenant" resultType="com.cloudflow.auth.domain.SysFileConfig">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_file_config
+        WHERE config_id = #{configId}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+    <select id="selectByIdForStorage" resultType="com.cloudflow.auth.domain.SysFileConfig">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_file_config
+        WHERE config_id = #{configId}
+          AND tenant_id IN (#{tenantId}, 0)
+          AND deleted = 0
+        LIMIT 1
+    </select>
 </mapper>

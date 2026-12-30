@@ -29,9 +29,15 @@ public class ImConfigRules {
 
     public void request(ImConfigRequest request, boolean creating) {
         if (request == null || !validator.validate(request).isEmpty()) throw ImFailure.configuration();
-        if (!"WECOM".equals(request.getImType())) throw ImFailure.unsupported();
-        if (!request.getCorpId().matches("[A-Za-z0-9_-]{1,100}")) throw ImFailure.configuration();
-        agent(request.getAgentId());
+        if (!ImProviderTypes.isSupported(request.getImType())) throw ImFailure.unsupported();
+        String imType = ImProviderTypes.normalize(request.getImType());
+        if (ImProviderTypes.FEISHU.equals(imType)) {
+            if (!request.getCorpId().matches("[A-Za-z0-9_.-]{1,100}")
+                    || !request.getAgentId().matches("[A-Za-z0-9_.-]{1,100}")) throw ImFailure.configuration();
+        } else {
+            if (!request.getCorpId().matches("[A-Za-z0-9_-]{1,100}")) throw ImFailure.configuration();
+            agent(request.getAgentId());
+        }
         if (!"ENABLED".equals(request.getStatus()) && !"DISABLED".equals(request.getStatus())) throw ImFailure.configuration();
         if (creating && (request.getConfigId() != null || request.getVersion() != null
                 || !"DISABLED".equals(request.getStatus()) || request.getCallbackUrl() != null
@@ -63,7 +69,7 @@ public class ImConfigRules {
         row.setTodoEnabled(request.getTodoEnabled());
         row.setSyncScope(scopeJson(request.getSyncScope()));
         row.setStatus(request.getStatus());
-        credentials(row, row.getConfigId() == null ? 1 : row.getConfigId());
+        providerCredentials(row, row.getConfigId() == null ? 1 : row.getConfigId());
         callback(row);
     }
 
@@ -81,7 +87,7 @@ public class ImConfigRules {
         if (!properties.isEnabled()) return "企业通信接入未启用，原账号登录和审批照常使用";
         if (!canConfigure()) return "企业通信独立加密密钥未配置，配置写入和外部请求已停用";
         if (origin(properties.getPublicUrl()) == null) return "未配置有效的HTTPS站点地址，扫码登录和待办回调不可启用";
-        return "企业微信按租户独立配置；钉钉、飞书尚未实现";
+        return "企业微信、钉钉、飞书按租户独立配置";
     }
 
     public String expectedCallbackUrl(Long configId) {
@@ -91,6 +97,10 @@ public class ImConfigRules {
 
     public WeComCredentials credentials(ImConfigRow row) {
         return credentials(row, row.getConfigId());
+    }
+
+    public ImProviderCredentials providerCredentials(ImConfigRow row) {
+        return providerCredentials(row, row.getConfigId());
     }
 
     public ImConfigRequest.SyncScope readScope(String value) {
@@ -127,6 +137,23 @@ public class ImConfigRules {
         };
     }
 
+    private ImProviderCredentials providerCredentials(ImConfigRow row, Long configId) {
+        if (row == null || configId == null || !ImProviderTypes.isSupported(row.getImType())) {
+            throw ImFailure.configuration();
+        }
+        return new ImProviderCredentials(
+                row.getImType(),
+                row.getTenantId(),
+                configId,
+                row.getVersion(),
+                row.getCorpId(),
+                row.getAgentId(),
+                decrypt(row, ImSecretCipher.Field.APP_KEY, row.getAppKeyEncrypted()),
+                decrypt(row, ImSecretCipher.Field.APP_SECRET, row.getAppSecretEncrypted()),
+                decrypt(row, ImSecretCipher.Field.TOKEN, row.getTokenEncrypted()),
+                decrypt(row, ImSecretCipher.Field.AES_KEY, row.getAesKeyEncrypted()));
+    }
+
     private WeComCredentials credentials(ImConfigRow row, Long configId) {
         if (configId == null || !"WECOM".equals(row.getImType())) throw ImFailure.configuration();
         return new WeComCredentials(row.getTenantId(), configId, row.getVersion(), row.getCorpId(), agent(row.getAgentId()),
@@ -143,7 +170,10 @@ public class ImConfigRules {
         String expected = expectedCallbackUrl(row.getConfigId());
         if (row.getCallbackUrl() != null && (expected == null || !expected.equals(row.getCallbackUrl()))) throw ImFailure.configuration();
         if (Boolean.TRUE.equals(row.getLoginEnabled()) || Boolean.TRUE.equals(row.getTodoEnabled())) {
-            if (row.getCallbackUrl() == null || row.getTokenEncrypted() == null || row.getAesKeyEncrypted() == null) {
+            boolean missingSecret = ImProviderTypes.FEISHU.equals(row.getImType())
+                    ? row.getTokenEncrypted() == null
+                    : (row.getTokenEncrypted() == null || row.getAesKeyEncrypted() == null);
+            if (row.getCallbackUrl() == null || missingSecret) {
                 throw ImFailure.configuration();
             }
         }

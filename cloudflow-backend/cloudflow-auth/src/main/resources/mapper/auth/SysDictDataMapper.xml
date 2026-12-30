@@ -39,4 +39,24 @@
         WHERE ${columnName} = #{dictValue}
     </select>
 
+    <update id="updateDictTypeCode">
+        UPDATE sys_dict_data
+        SET dict_type = #{newDictType}
+        WHERE dict_type = #{oldDictType}
+    </update>
+
+    <delete id="deleteByDictType">
+        DELETE FROM sys_dict_data
+        WHERE dict_type = #{dictType}
+        <if test="tenantId != null">
+            AND tenant_id = #{tenantId}
+        </if>
+    </delete>
+
+    <select id="selectDistinctDictValuesByType" resultType="java.lang.String">
+        SELECT DISTINCT dict_value
+        FROM sys_dict_data
+        WHERE dict_type = #{dictType}
+    </select>
+
 </mapper>

@@ -8,4 +8,37 @@
         last_used_step, create_time, update_time
     </sql>
 
+    <select id="selectByTenantAndUser" resultType="com.cloudflow.auth.domain.SysUserTotp">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_user_totp
+        WHERE tenant_id = #{tenantId}
+          AND user_id = #{userId}
+    </select>
+
+    <select id="selectOneByUserAndTenant" resultType="com.cloudflow.auth.domain.SysUserTotp">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_user_totp
+        WHERE user_id = #{userId}
+          AND tenant_id = #{tenantId}
+        LIMIT 1
+    </select>
+
+    <update id="resetPendingSetup">
+        UPDATE sys_user_totp
+        SET secret_ciphertext = #{secretCiphertext},
+            enabled = 0,
+            enabled_at = NULL,
+            last_used_step = NULL,
+            update_time = #{updateTime}
+        WHERE id = #{id}
+    </update>
+
+    <update id="consumeStep">
+        UPDATE sys_user_totp
+        SET last_used_step = #{step},
+            update_time = #{updateTime}
+        WHERE id = #{id}
+          AND (last_used_step IS NULL OR last_used_step &lt; #{step})
+    </update>
+
 </mapper>

@@ -1,6 +1,8 @@
 package com.cloudflow.auth.mapper;
 
+import com.baomidou.mybatisplus.annotation.InterceptorIgnore;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.auth.domain.SysFile;
 import com.cloudflow.auth.domain.vo.InnerWorkflowFormFileVO;
 import org.apache.ibatis.annotations.Mapper;
@@ -53,4 +55,26 @@ public interface SysFileMapper extends BaseMapper<SysFile> {
                                                         @Param("definitionId") String definitionId,
                                                         @Param("instanceId") String instanceId,
                                                         @Param("fieldPath") String fieldPath);
+
+    @InterceptorIgnore(tenantLine = "true")
+    long countActiveByConfigId(@Param("configId") Long configId);
+
+    Page<SysFile> selectUserPublicFilePage(
+            Page<SysFile> page,
+            @Param("tenantId") Long tenantId,
+            @Param("createBy") String createBy,
+            @Param("fileName") String fileName,
+            @Param("exactFileType") String exactFileType,
+            @Param("fileTypeAliases") List<String> fileTypeAliases,
+            @Param("fileTypePrefixes") List<String> fileTypePrefixes,
+            @Param("privateTypes") List<String> privateTypes);
+
+    SysFile selectByIdAndTenant(@Param("tenantId") Long tenantId, @Param("fileId") Long fileId);
+
+    int bindUnboundBizFile(
+            @Param("tenantId") Long tenantId,
+            @Param("fileId") Long fileId,
+            @Param("bizType") String bizType,
+            @Param("bizId") String bizId,
+            @Param("accessType") String accessType);
 }

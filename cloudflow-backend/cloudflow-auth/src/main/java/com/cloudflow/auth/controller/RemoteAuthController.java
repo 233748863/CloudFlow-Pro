@@ -1,13 +1,15 @@
 package com.cloudflow.auth.controller;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.auth.domain.SysDept;
 import com.cloudflow.auth.domain.SysPost;
 import com.cloudflow.auth.domain.SysTenant;
 import com.cloudflow.auth.domain.SysUser;
 import com.cloudflow.auth.domain.dto.HrUserProfileSyncDTO;
 import com.cloudflow.auth.domain.dto.HrUserProvisionDTO;
+import com.cloudflow.auth.domain.dto.SysUserSaveDTO;
+import com.cloudflow.auth.domain.vo.SysDeptTreeVO;
 import com.cloudflow.auth.domain.vo.SysTenantStatusVO;
+import com.cloudflow.auth.domain.vo.SysUserVO;
 import com.cloudflow.auth.mapper.SysDeptMapper;
 import com.cloudflow.auth.mapper.SysTenantMapper;
 import com.cloudflow.auth.service.ForcePasswordChangeService;
@@ -83,21 +85,20 @@ public class RemoteAuthController {
 
     @Inner(allowedServices = {HR_CALLERS})
     @GetMapping("/dept/tree")
-    public R<List<SysDept>> getDeptTree(@RequestParam(value = "tenantId", required = false) Long tenantId) {
-        List<SysDept> depts = sysDeptMapper.selectList(new LambdaQueryWrapper<SysDept>()
-                .orderByAsc(SysDept::getOrderNum));
-        sysDeptAdminService.enrichLeaders(depts);
-        return R.ok(DeptTreeBuilder.build(depts));
+    public R<List<SysDeptTreeVO>> getDeptTree(@RequestParam(value = "tenantId", required = false) Long tenantId) {
+        List<SysDept> depts = sysDeptMapper.selectAllOrdered();
+        return R.ok(DeptTreeBuilder.build(sysDeptAdminService.toDeptTreeVOs(depts)));
     }
 
     @Inner(allowedServices = {HR_CALLERS})
     @GetMapping("/dept/{deptId}")
-    public R<SysDept> getDeptById(@PathVariable Long deptId) {
+    public R<SysDeptTreeVO> getDeptById(@PathVariable Long deptId) {
         SysDept dept = sysDeptMapper.selectById(deptId);
-        if (dept != null) {
-            sysDeptAdminService.enrichLeaders(List.of(dept));
+        if (dept == null) {
+            return R.ok(null);
         }
-        return R.ok(dept);
+        List<SysDeptTreeVO> vos = sysDeptAdminService.toDeptTreeVOs(List.of(dept));
+        return R.ok(vos.isEmpty() ? null : vos.get(0));
     }
 
     @Inner(allowedServices = {HR_CALLERS})
@@ -122,8 +123,7 @@ public class RemoteAuthController {
     @Inner(allowedServices = {HR_CALLERS})
     @GetMapping("/post/list")
     public R<List<SysPost>> getPostList(@RequestParam(value = "tenantId", required = false) Long tenantId) {
-        List<SysPost> posts = sysPostService.list(new LambdaQueryWrapper<SysPost>()
-                .orderByAsc(SysPost::getPostSort));
+        List<SysPost> posts = sysPostService.selectAllOrdered();
         return R.ok(posts);
     }
 
@@ -148,30 +148,37 @@ public class RemoteAuthController {
 
     @Inner(allowedServices = {HR_CALLERS, WORKFLOW_CALLERS})
     @GetMapping("/user/{userId}")
-    public R<SysUser> getUser(@PathVariable Long userId) {
-        return R.ok(sysUserService.selectUserById(userId));
+    public R<SysUserVO> getUser(@PathVariable Long userId) {
+        return R.ok(sysUserService.selectUserDetailVO(userId));
     }
 
     @Inner(allowedServices = {HR_CALLERS})
     @GetMapping("/user/by-username")
-    public R<SysUser> getUserByUserName(@RequestParam String userName) {
-        return R.ok(sysUserService.selectUserByUserName(userName));
+    public R<SysUserVO> getUserByUserName(@RequestParam String userName) {
+        return R.ok(sysUserService.selectUserDetailVOByUserName(userName));
     }
 
     @Inner(allowedServices = {HR_CALLERS, WORKFLOW_CALLERS})
     @PostMapping("/user/batch")
-    public R<List<SysUser>> batchGetUsers(@RequestBody List<Long> userIds) {
-        return R.ok(sysUserService.selectUserByIds(userIds));
+    public R<List<SysUserVO>> batchGetUsers(@RequestBody List<Long> userIds) {
+        return R.ok(sysUserService.selectUserVOByIds(userIds));
     }
 
     @Inner(allowedServices = {HR_CALLERS})
     @PostMapping("/user")
-    public R<Long> createUser(@RequestBody SysUser user) {
-        if (!StringUtils.hasText(user.getStatus())) {
-            user.setStatus("0");
-        }
+    public R<Long> createUser(@RequestBody SysUserSaveDTO dto) {
+        SysUser user = new SysUser();
+        user.setDeptId(dto.getDeptId());
+        user.setUserName(dto.getUserName());
+        user.setNickName(dto.getNickName());
+        user.setEmail(dto.getEmail());
+        user.setPhonenumber(dto.getPhonenumber());
+        user.setSex(dto.getSex());
+        user.setPassword(dto.getPassword());
+        user.setStatus(StringUtils.hasText(dto.getStatus()) ? dto.getStatus() : "0");
+        user.setRemark(dto.getRemark());
         user.setPwdResetRequired(ForcePasswordChangeService.REQUIRED);
-        sysUserService.insertUser(user);
+        sysUserService.insertUser(user, dto.getRoleIds(), dto.getPostIds());
         return R.ok(user.getUserId());
     }
 
@@ -197,20 +204,18 @@ public class RemoteAuthController {
         user.setPassword(dto.getPassword());
         user.setStatus(StringUtils.hasText(dto.getStatus()) ? dto.getStatus() : "0");
         user.setRemark(dto.getRemark());
-        if (dto.getPostIds() != null && !dto.getPostIds().isEmpty()) {
-            user.setPostIds(dto.getPostIds().toArray(new Long[0]));
-        }
-        if (dto.getRoleIds() != null && !dto.getRoleIds().isEmpty()) {
-            user.setRoleIds(dto.getRoleIds().toArray(new Long[0]));
-        }
+        Long[] postIds = dto.getPostIds() != null && !dto.getPostIds().isEmpty()
+                ? dto.getPostIds().toArray(new Long[0]) : null;
+        Long[] roleIds = dto.getRoleIds() != null && !dto.getRoleIds().isEmpty()
+                ? dto.getRoleIds().toArray(new Long[0]) : null;
         user.setPwdResetRequired(ForcePasswordChangeService.REQUIRED);
-        sysUserService.insertUser(user);
+        sysUserService.insertUser(user, roleIds, postIds);
         return R.ok(user.getUserId());
     }
 
     @Inner(allowedServices = {HR_CALLERS})
     @PutMapping("/user/{userId}")
-    public R<Void> updateUser(@PathVariable Long userId, @RequestBody SysUser request) {
+    public R<Void> updateUser(@PathVariable Long userId, @RequestBody SysUserSaveDTO request) {
         SysUser existing = sysUserService.selectUserById(userId);
         if (existing == null) {
             return R.fail("用户不存在");
@@ -236,17 +241,13 @@ public class RemoteAuthController {
         if (request.getStatus() != null) {
             existing.setStatus(request.getStatus());
         }
-        if (request.getRoleIds() != null) {
-            existing.setRoleIds(request.getRoleIds());
-        }
-        if (request.getPostIds() != null) {
-            existing.setPostIds(request.getPostIds());
-        }
         if (StringUtils.hasText(request.getPassword())) {
             existing.setPassword(request.getPassword());
+        } else {
+            existing.setPassword(null);
         }
 
-        sysUserService.updateUser(existing);
+        sysUserService.updateUser(existing, request.getRoleIds(), request.getPostIds());
         return R.ok();
     }
 
@@ -274,10 +275,8 @@ public class RemoteAuthController {
         if (dto.getPhonenumber() != null) {
             existing.setPhonenumber(dto.getPhonenumber().trim());
         }
-        if (dto.getPostIds() != null) {
-            existing.setPostIds(dto.getPostIds().toArray(new Long[0]));
-        }
-        sysUserService.updateUser(existing);
+        Long[] postIds = dto.getPostIds() != null ? dto.getPostIds().toArray(new Long[0]) : null;
+        sysUserService.updateUser(existing, null, postIds);
         return R.ok();
     }
 

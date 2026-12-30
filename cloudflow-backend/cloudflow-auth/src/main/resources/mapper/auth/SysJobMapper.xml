@@ -43,4 +43,97 @@
         FOR UPDATE
     </select>
 
+    <sql id="Base_Column_List">
+        job_id, tenant_id, job_name, job_group, service_name, handler_name, handler_param,
+        trigger_type, cron_expression, interval_ms, status, concurrent_flag, misfire_strategy,
+        retry_count, retry_interval_sec, dispatch_retry_count, dispatch_retry_interval_sec,
+        timeout_seconds, lock_time_seconds, critical_flag, log_success_flag, alarm_on_fail_flag,
+        alarm_receiver, consecutive_fail_count, last_fire_time, next_fire_time, remark,
+        deleted, version, create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectJobPage" resultType="com.cloudflow.auth.domain.SysJob">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_job
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="jobName != null and jobName != ''">
+            AND job_name LIKE CONCAT('%', #{jobName}, '%')
+        </if>
+        <if test="jobGroup != null and jobGroup != ''">
+            AND job_group = #{jobGroup}
+        </if>
+        <if test="serviceName != null and serviceName != ''">
+            AND service_name = #{serviceName}
+        </if>
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+        <if test="triggerType != null and triggerType != ''">
+            AND trigger_type = #{triggerType}
+        </if>
+        ORDER BY job_id DESC
+    </select>
+
+    <select id="selectOwnedJob" resultType="com.cloudflow.auth.domain.SysJob">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_job
+        WHERE job_id = #{jobId}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <update id="softDeleteJob">
+        UPDATE sys_job
+        SET deleted = 1,
+            status = 'PAUSED',
+            update_by = #{updateBy},
+            update_time = #{updateTime},
+            version = version + 1
+        WHERE job_id = #{jobId}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+          AND version = #{version}
+    </update>
+
+    <update id="clearNextFireTime">
+        UPDATE sys_job
+        SET next_fire_time = NULL
+        WHERE job_id = #{jobId}
+          AND deleted = 0
+    </update>
+
+    <update id="updateLastFireTime">
+        UPDATE sys_job
+        SET last_fire_time = #{lastFireTime}
+        WHERE job_id = #{jobId}
+          AND deleted = 0
+    </update>
+
+    <update id="updateFireTimes">
+        UPDATE sys_job
+        SET
+        <if test="lastFireTime != null">
+            last_fire_time = #{lastFireTime},
+        </if>
+            next_fire_time = #{nextFireTime}
+        WHERE job_id = #{jobId}
+          AND deleted = 0
+    </update>
+
+    <select id="selectEnabledJobs" resultType="com.cloudflow.auth.domain.SysJob">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_job
+        WHERE status = 'ENABLED'
+          AND deleted = 0
+    </select>
+
+    <update id="updateConsecutiveFailCount">
+        UPDATE sys_job
+        SET consecutive_fail_count = #{failCount}
+        WHERE job_id = #{jobId}
+          AND deleted = 0
+    </update>
+
 </mapper>

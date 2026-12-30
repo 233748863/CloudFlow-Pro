@@ -1,6 +1,5 @@
 package com.cloudflow.auth.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudflow.auth.domain.SysMessageRecord;
@@ -183,8 +182,7 @@ public class MessageRecordService extends ServiceImpl<SysMessageRecordMapper, Sy
         }
         int accepted = 0;
         for (Long id : recordIds) {
-            SysMessageRecord record = getOne(new LambdaQueryWrapper<SysMessageRecord>()
-                    .eq(SysMessageRecord::getRecordId, id).eq(SysMessageRecord::getTenantId, tenantId()));
+            SysMessageRecord record = baseMapper.selectByTenantAndId(tenantId(), id);
             if (record == null || !"FAILED".equals(record.getSendStatus())) {
                 continue;
             }

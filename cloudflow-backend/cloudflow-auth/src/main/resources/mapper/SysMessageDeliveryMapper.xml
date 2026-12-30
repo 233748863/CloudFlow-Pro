@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.auth.mapper.SysMessageDeliveryMapper">
+    <sql id="Base_Column_List">
+        delivery_id, tenant_id, record_id, outbox_event_id, channel_type, receiver_key,
+        payload_hash, payload_encrypted, status, claim_owner, claim_until, send_started_time,
+        attempt_count, next_attempt_time, provider_message_id, accepted_time, bounced_time,
+        last_error_code, resolved_by, resolution_reason, version, create_by, create_time,
+        update_by, update_time
+    </sql>
     <select id="selectBySourceKey" resultType="com.cloudflow.auth.domain.SysMessageDelivery">
         SELECT * FROM sys_message_delivery
         WHERE tenant_id = #{tenantId}
@@ -63,5 +70,37 @@
             payload_encrypted = #{delivery.payloadEncrypted}, update_by = #{delivery.updateBy},
             update_time = #{delivery.updateTime}, version = version + 1
         WHERE tenant_id = #{delivery.tenantId} AND delivery_id = #{delivery.deliveryId} AND version = #{delivery.version}
+    </update>
+    <select id="selectByTenantAndRecordId" resultType="com.cloudflow.auth.domain.SysMessageDelivery">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_message_delivery
+        WHERE tenant_id = #{tenantId}
+          AND record_id = #{recordId}
+        LIMIT 1
+    </select>
+    <select id="selectByTenantAndDeliveryId" resultType="com.cloudflow.auth.domain.SysMessageDelivery">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_message_delivery
+        WHERE tenant_id = #{tenantId}
+          AND delivery_id = #{deliveryId}
+        LIMIT 1
+    </select>
+    <select id="selectIdsByTenantAndRecordIds" resultType="com.cloudflow.auth.domain.SysMessageDelivery">
+        SELECT record_id, delivery_id
+        FROM sys_message_delivery
+        WHERE tenant_id = #{tenantId}
+          AND record_id IN
+        <foreach collection="recordIds" item="recordId" open="(" separator="," close=")">
+            #{recordId}
+        </foreach>
+    </select>
+    <update id="clearExpiredPayloads">
+        UPDATE sys_message_delivery
+        SET payload_encrypted = NULL
+        WHERE tenant_id = #{tenantId}
+          AND status IN ('SENT', 'FAILED', 'SKIPPED', 'CANCELLED')
+          AND update_time &lt; #{cutoff}
+          AND claim_owner IS NULL
+          AND payload_encrypted IS NOT NULL
     </update>
 </mapper>

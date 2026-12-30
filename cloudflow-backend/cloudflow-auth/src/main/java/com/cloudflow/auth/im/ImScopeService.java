@@ -14,7 +14,7 @@ public class ImScopeService {
     private final ImActors actors;
     private final ImDatabase database;
     private final ImConfigRules rules;
-    private final ImOrgProvider provider;
+    private final List<ImOrgProvider> providers;
 
     public PageResult<ImViews.DepartmentOption> localDepartments(String keyword, int pageNum, int pageSize) {
         ImActors.Actor actor = actors.management(MANAGE);
@@ -39,8 +39,8 @@ public class ImScopeService {
             requireActive(config);
             return config;
         });
-        WeComCredentials credentials = rules.credentials(original);
-        if (!Objects.equals(provider.providerType(), original.getImType())) throw ImFailure.unsupported();
+        ImProviderCredentials credentials = rules.providerCredentials(original);
+        ImOrgProvider provider = providerFor(original.getImType());
         List<ImOrgSnapshot.Department> departments = provider.departments(credentials);
         return database.read(actor.tenantId(), mapper -> {
             actors.verify(mapper, actor, MANAGE, false);
@@ -54,8 +54,15 @@ public class ImScopeService {
         });
     }
 
+    private ImOrgProvider providerFor(String imType) {
+        return providers.stream()
+                .filter(candidate -> Objects.equals(candidate.providerType(), imType))
+                .findFirst()
+                .orElseThrow(ImFailure::unsupported);
+    }
+
     private static void requireActive(ImConfigRow config) {
-        if (!"WECOM".equals(config.getImType())) throw ImFailure.unsupported();
+        if (!ImProviderTypes.isSupported(config.getImType())) throw ImFailure.unsupported();
         if (!"ENABLED".equals(config.getStatus())) throw ImFailure.disabled();
     }
 }

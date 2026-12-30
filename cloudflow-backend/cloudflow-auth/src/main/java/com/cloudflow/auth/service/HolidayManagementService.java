@@ -1,6 +1,5 @@
 package com.cloudflow.auth.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.auth.domain.dto.HolidayCalendarDTO;
 import com.cloudflow.auth.domain.dto.HolidayDateBatchDTO;
 import com.cloudflow.auth.domain.dto.HolidayDateItemDTO;
@@ -97,9 +96,7 @@ public class HolidayManagementService {
     }
 
     public HolidayCalendar get(Long id) {
-        HolidayCalendar row = calendarMapper.selectOne(new LambdaQueryWrapper<HolidayCalendar>()
-                .eq(HolidayCalendar::getCalendarId, id).eq(HolidayCalendar::getTenantId, tenantId())
-                .eq(HolidayCalendar::getDeleted, 0));
+        HolidayCalendar row = calendarMapper.selectActiveByIdAndTenant(id, tenantId());
         if (row == null) throw new ServiceException("节假日日历不存在", 404);
         return row;
     }
@@ -135,10 +132,7 @@ public class HolidayManagementService {
         if (ids == null) return;
         for (Long id : ids) {
             HolidayCalendar row = get(id);
-            long refs = dateMapper.selectCount(new LambdaQueryWrapper<HolidayDate>()
-                    .eq(HolidayDate::getTenantId, tenantId())
-                    .eq(HolidayDate::getCalendarId, id)
-                    .eq(HolidayDate::getDeleted, 0));
+            long refs = dateMapper.countActiveByCalendar(tenantId(), id);
             if (refs > 0) throw new ServiceException("日历已存在日期明细，不能删除");
             long deptRefs = resolverMapper.countDeptCalendarReferences(id, tenantId());
             long shiftRefs = resolverMapper.hasShiftCalendarColumn()
@@ -152,10 +146,7 @@ public class HolidayManagementService {
                 if (slaRefs > 0) references.add("SLA策略");
                 throw new ServiceException("日历已被" + String.join("、", references) + "引用，不能删除");
             }
-            int removed = calendarMapper.delete(new LambdaQueryWrapper<HolidayCalendar>()
-                    .eq(HolidayCalendar::getCalendarId, id)
-                    .eq(HolidayCalendar::getTenantId, tenantId())
-                    .eq(HolidayCalendar::getVersion, row.getVersion()));
+            int removed = calendarMapper.softDeleteByIdTenantVersion(id, tenantId(), row.getVersion());
             if (removed != 1) throw new ServiceException("日历已被其他操作修改，请刷新后重试", 409);
             invalidate(id);
         }
@@ -177,10 +168,7 @@ public class HolidayManagementService {
         if (dateWriteMapper.lockCalendar(dto.getCalendarId(), tenantId()) == null) {
             throw new ServiceException("节假日日历不存在", 404);
         }
-        dateMapper.delete(new LambdaQueryWrapper<HolidayDate>()
-                .eq(HolidayDate::getTenantId, tenantId())
-                .eq(HolidayDate::getCalendarId, dto.getCalendarId())
-                .eq(HolidayDate::getYearNo, dto.getYearNo()));
+        dateMapper.softDeleteByCalendarAndYear(tenantId(), dto.getCalendarId(), dto.getYearNo());
         java.util.Set<LocalDate> seenDates = new java.util.HashSet<>();
         for (HolidayDateItemDTO item : dto.getDates() == null ? List.<HolidayDateItemDTO>of() : dto.getDates()) {
             if (item == null || item.getHolidayDate() == null) continue;
@@ -240,10 +228,8 @@ public class HolidayManagementService {
     @Audit(name = "删除节假日日期明细", highRisk = true)
     public void removeDates(List<Long> ids) {
         if (ids == null || ids.isEmpty()) return;
-        List<HolidayDate> existing = dateMapper.selectList(new LambdaQueryWrapper<HolidayDate>()
-                .in(HolidayDate::getDateId, ids).eq(HolidayDate::getTenantId, tenantId()));
-        dateMapper.delete(new LambdaQueryWrapper<HolidayDate>().in(HolidayDate::getDateId, ids)
-                .eq(HolidayDate::getTenantId, tenantId()));
+        List<HolidayDate> existing = dateMapper.selectActiveByIdsAndTenant(ids, tenantId());
+        dateMapper.softDeleteByIdsAndTenant(ids, tenantId());
         Set<String> invalidated = new HashSet<>();
         for (HolidayDate row : existing) {
             if (row.getCalendarId() == null || row.getYearNo() == null) continue;

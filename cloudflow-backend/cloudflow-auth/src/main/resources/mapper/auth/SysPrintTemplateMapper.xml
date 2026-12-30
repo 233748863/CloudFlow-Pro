@@ -4,6 +4,22 @@
         "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.auth.mapper.SysPrintTemplateMapper">
 
+    <sql id="Base_Column_List">
+        template_id, tenant_id, template_code, template_name, biz_type, template_format,
+        output_format, template_content, template_file_url, paper_size, orientation,
+        paper_width_mm, paper_height_mm, margin_top, margin_bottom, margin_left, margin_right,
+        variables_declare, default_flag, version, status, remark, deleted,
+        create_by, create_time, update_by, update_time
+    </sql>
+
+    <sql id="Summary_Column_List">
+        template_id, tenant_id, template_code, template_name, biz_type, template_format,
+        output_format, template_file_url, paper_size, orientation,
+        paper_width_mm, paper_height_mm, margin_top, margin_bottom, margin_left, margin_right,
+        default_flag, version, status, remark, deleted,
+        create_by, create_time, update_by, update_time
+    </sql>
+
     <select id="countCode" resultType="long">
         SELECT COUNT(*)
         FROM sys_print_template
@@ -31,6 +47,102 @@
           AND deleted = 0
           AND default_flag = 1
           AND template_id != #{templateId}
+    </update>
+
+    <select id="selectTemplatePage" resultType="com.cloudflow.auth.domain.SysPrintTemplate">
+        SELECT <include refid="Summary_Column_List"/>
+        FROM sys_print_template
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="templateCode != null and templateCode != ''">
+          AND template_code LIKE CONCAT('%', #{templateCode}, '%')
+        </if>
+        <if test="bizType != null and bizType != ''">
+          AND biz_type = #{bizType}
+        </if>
+        <if test="status != null and status != ''">
+          AND status = #{status}
+        </if>
+        ORDER BY default_flag DESC, template_id DESC
+    </select>
+
+    <select id="selectEnabledOptionsByBizType" resultType="com.cloudflow.auth.domain.SysPrintTemplate">
+        SELECT template_id, template_code, template_name, template_format, output_format, default_flag
+        FROM sys_print_template
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND biz_type = #{bizType}
+          AND status = 'ENABLED'
+        ORDER BY default_flag DESC, template_id ASC
+    </select>
+
+    <select id="selectEnabledForPrint" resultType="com.cloudflow.auth.domain.SysPrintTemplate">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_print_template
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND biz_type = #{bizType}
+          AND status = 'ENABLED'
+        <choose>
+            <when test="templateCode != null">
+              AND template_code = #{templateCode}
+            </when>
+            <otherwise>
+              AND default_flag = 1
+            </otherwise>
+        </choose>
+    </select>
+
+    <select id="selectByIdAndTenant" resultType="com.cloudflow.auth.domain.SysPrintTemplate">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_print_template
+        WHERE tenant_id = #{tenantId}
+          AND template_id = #{templateId}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <update id="updateByIdTenantAndVersion">
+        UPDATE sys_print_template
+        SET template_code = #{template.templateCode},
+            template_name = #{template.templateName},
+            biz_type = #{template.bizType},
+            template_format = #{template.templateFormat},
+            output_format = #{template.outputFormat},
+            template_content = #{template.templateContent},
+            template_file_url = #{template.templateFileUrl},
+            paper_size = #{template.paperSize},
+            orientation = #{template.orientation},
+            paper_width_mm = #{template.paperWidthMm},
+            paper_height_mm = #{template.paperHeightMm},
+            margin_top = #{template.marginTop},
+            margin_bottom = #{template.marginBottom},
+            margin_left = #{template.marginLeft},
+            margin_right = #{template.marginRight},
+            variables_declare = #{template.variablesDeclare},
+            default_flag = #{template.defaultFlag},
+            version = #{template.version},
+            status = #{template.status},
+            remark = #{template.remark},
+            update_by = #{template.updateBy},
+            update_time = #{template.updateTime}
+        WHERE template_id = #{template.templateId}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+          AND version = #{expectedVersion}
+    </update>
+
+    <update id="softDeleteByIdTenantAndVersion">
+        UPDATE sys_print_template
+        SET deleted = 1,
+            default_flag = 0,
+            version = #{nextVersion},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE template_id = #{templateId}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+          AND version = #{expectedVersion}
     </update>
 
 </mapper>

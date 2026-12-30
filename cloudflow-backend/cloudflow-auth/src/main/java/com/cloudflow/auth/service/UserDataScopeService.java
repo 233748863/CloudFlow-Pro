@@ -1,6 +1,5 @@
 package com.cloudflow.auth.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.auth.domain.SysDept;
 import com.cloudflow.auth.domain.SysRole;
 import com.cloudflow.auth.domain.SysUser;
@@ -51,8 +50,7 @@ public class UserDataScopeService {
         }
 
         try {
-            List<SysUserRole> userRoles = sysUserRoleMapper.selectList(
-                    new LambdaQueryWrapper<SysUserRole>().eq(SysUserRole::getUserId, userId));
+            List<SysUserRole> userRoles = sysUserRoleMapper.selectByUserId(userId);
             if (userRoles == null || userRoles.isEmpty()) {
                 return snapshot;
             }
@@ -107,10 +105,8 @@ public class UserDataScopeService {
         if (roleId == null) {
             return;
         }
-        List<SysUserRole> bindings = sysUserRoleMapper.selectList(
-                new LambdaQueryWrapper<SysUserRole>().eq(SysUserRole::getRoleId, roleId));
-        bindings.stream()
-                .map(SysUserRole::getUserId)
+        List<Long> userIds = sysUserRoleMapper.selectUserIdsByRoleId(roleId);
+        userIds.stream()
                 .filter(Objects::nonNull)
                 .distinct()
                 .forEach(this::refresh);
@@ -131,10 +127,11 @@ public class UserDataScopeService {
             descendants.put(rootId, ids);
             affected.addAll(ids);
         }
-        List<SysUser> users = sysUserMapper.selectList(new LambdaQueryWrapper<SysUser>().in(SysUser::getDeptId, affected));
+        if (affected.isEmpty()) return;
+        List<SysUser> users = sysUserMapper.selectByDeptIds(affected);
         if (users.isEmpty()) return;
-        List<SysUserRole> bindings = sysUserRoleMapper.selectList(new LambdaQueryWrapper<SysUserRole>()
-                .in(SysUserRole::getUserId, users.stream().map(SysUser::getUserId).toList()));
+        List<Long> userIds = users.stream().map(SysUser::getUserId).filter(Objects::nonNull).toList();
+        List<SysUserRole> bindings = userIds.isEmpty() ? List.of() : sysUserRoleMapper.selectByUserIds(userIds);
         Set<Long> roleIds = bindings.stream().map(SysUserRole::getRoleId).filter(Objects::nonNull).collect(Collectors.toSet());
         Map<Long, SysRole> roles = roleIds.isEmpty() ? Map.of() : sysRoleMapper.selectBatchIds(roleIds).stream()
                 .collect(Collectors.toMap(SysRole::getRoleId, role -> role));

@@ -1,6 +1,5 @@
 package com.cloudflow.auth.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudflow.auth.domain.SysConfig;
@@ -82,9 +81,7 @@ public class SysConfigServiceImpl extends ServiceImpl<SysConfigMapper, SysConfig
         if (cachedValue != null) {
             return cachedValue;
         }
-        LambdaQueryWrapper<SysConfig> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(SysConfig::getConfigKey, configKey);
-        SysConfig config = this.getOne(wrapper);
+        SysConfig config = this.baseMapper.selectByConfigKey(configKey);
         if (config != null) {
             setCacheByScope(config);
             return config.getConfigValue();
@@ -103,12 +100,7 @@ public class SysConfigServiceImpl extends ServiceImpl<SysConfigMapper, SysConfig
             return false;
         }
         config.setTenantId(tenantId);
-        LambdaQueryWrapper<SysConfig> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(SysConfig::getConfigKey, config.getConfigKey()).eq(SysConfig::getTenantId, tenantId);
-        if (config.getConfigId() != null) {
-            wrapper.ne(SysConfig::getConfigId, config.getConfigId());
-        }
-        return this.count(wrapper) == 0;
+        return this.baseMapper.countByConfigKey(config.getConfigKey(), tenantId, config.getConfigId()) == 0;
     }
 
     @Override

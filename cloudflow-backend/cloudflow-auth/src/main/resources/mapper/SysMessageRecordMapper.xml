@@ -174,4 +174,51 @@
           AND send_status IN ('SENDING', 'SUCCESS')
           AND create_time &gt;= #{threshold}
     </select>
+
+    <delete id="deleteArchivedBefore">
+        DELETE FROM sys_message_record
+        WHERE create_time &lt; #{before}
+          AND send_status IN ('SUCCESS', 'SKIPPED', 'FAILED')
+    </delete>
+
+    <update id="updateSendTime">
+        UPDATE sys_message_record
+        SET send_time = #{sendTime}
+        WHERE tenant_id = #{tenantId}
+          AND record_id = #{recordId}
+    </update>
+
+    <update id="updateChannelId">
+        UPDATE sys_message_record
+        SET channel_id = #{channelId}
+        WHERE tenant_id = #{tenantId}
+          AND record_id = #{recordId}
+    </update>
+
+    <update id="updateDeliveryOutcome">
+        UPDATE sys_message_record
+        SET send_status = #{sendStatus},
+            skip_reason = #{skipReason},
+            error_msg = #{errorMsg},
+            retry_count = #{retryCount},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND record_id = #{recordId}
+    </update>
+
+    <select id="selectByTenantAndId" resultType="com.cloudflow.auth.domain.SysMessageRecord">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_message_record
+        WHERE tenant_id = #{tenantId}
+          AND record_id = #{recordId}
+        LIMIT 1
+    </select>
+
+    <select id="selectByOutboxEventAndChannel" resultType="com.cloudflow.auth.domain.SysMessageRecord">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_message_record
+        WHERE tenant_id = #{tenantId}
+          AND outbox_event_id = #{outboxEventId}
+          AND channel_type = #{channelType}
+    </select>
 </mapper>

@@ -24,4 +24,6 @@ public interface SysUserLoginHistoryMapper extends BaseMapper<SysUserLoginHistor
     SysLoginLogVO selectLoginHistoryById(@Param("id") Long id);
 
     List<LogTrendPointVO> selectLoginHistoryTrend(@Param("startTime") LocalDateTime startTime);
+
+    SysUserLoginHistory selectLatestByUser(@Param("userId") Long userId, @Param("tenantId") Long tenantId);
 }

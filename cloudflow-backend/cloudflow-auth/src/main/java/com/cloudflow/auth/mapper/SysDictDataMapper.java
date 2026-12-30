@@ -22,4 +22,10 @@ public interface SysDictDataMapper extends BaseMapper<SysDictData> {
     Long countDictReferences(@Param("tableName") String tableName,
                              @Param("columnName") String columnName,
                              @Param("dictValue") String dictValue);
+
+    int updateDictTypeCode(@Param("oldDictType") String oldDictType, @Param("newDictType") String newDictType);
+
+    int deleteByDictType(@Param("dictType") String dictType, @Param("tenantId") Long tenantId);
+
+    List<String> selectDistinctDictValuesByType(@Param("dictType") String dictType);
 }

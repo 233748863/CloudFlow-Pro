@@ -100,4 +100,35 @@
         GROUP BY tenant_id
     </select>
 
+    <select id="selectActiveTenantIds" resultType="java.lang.Long">
+        SELECT tenant_id
+        FROM sys_tenant
+        WHERE status = '0'
+          AND deleted = 0
+    </select>
+
+    <select id="selectAllExistingTenantIds" resultType="java.lang.Long">
+        SELECT tenant_id
+        FROM sys_tenant
+        WHERE deleted = 0
+    </select>
+
+    <select id="selectByTenantCode" resultType="com.cloudflow.auth.domain.SysTenant">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_tenant
+        WHERE tenant_code = #{tenantCode}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectActiveByTenantCode" resultType="com.cloudflow.auth.domain.SysTenant">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_tenant
+        WHERE tenant_code = #{tenantCode}
+          AND status = '0'
+          AND deleted = 0
+        ORDER BY tenant_id ASC
+        LIMIT 1
+    </select>
+
 </mapper>

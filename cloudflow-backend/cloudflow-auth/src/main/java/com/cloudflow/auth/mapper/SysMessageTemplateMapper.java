@@ -38,4 +38,8 @@ public interface SysMessageTemplateMapper extends BaseMapper<SysMessageTemplate>
             @Param("tenantId") Long tenantId,
             @Param("bizModule") String bizModule,
             @Param("channelType") String channelType);
+
+    SysMessageTemplate selectByIdAndTenant(
+            @Param("tenantId") Long tenantId,
+            @Param("templateId") Long templateId);
 }

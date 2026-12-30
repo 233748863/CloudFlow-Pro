@@ -17,6 +17,8 @@ public interface ISysRoleService {
     List<RoleOptionDTO> selectRoleOptions();
     SysRole selectRoleById(Long roleId);
     int insertRole(SysRole role);
+    int insertRole(SysRole role, Long[] menuIds);
     int updateRole(SysRole role);
+    int updateRole(SysRole role, Long[] menuIds);
     int deleteRoleByIds(Long[] roleIds);
 }

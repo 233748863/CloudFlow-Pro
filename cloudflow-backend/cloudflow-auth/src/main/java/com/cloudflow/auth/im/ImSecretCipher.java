@@ -51,7 +51,7 @@ public class ImSecretCipher {
 
     private MessageSecretCipher delegate(long tenantId, String provider, Field field) {
         requireKey();
-        if (tenantId <= 0 || !"WECOM".equals(provider) || field == null) throw ImFailure.configuration();
+        if (tenantId <= 0 || !ImProviderTypes.isSupported(provider) || field == null) throw ImFailure.configuration();
         return new MessageSecretCipher("cloudflow:im:v1:" + tenantId + ":" + provider + ":" + field.name()
                 + ":" + properties.getSecretKey().trim());
     }

@@ -3,10 +3,7 @@ package com.cloudflow.auth.job;
 import com.cloudflow.common.job.annotation.JobHandler;
 import com.cloudflow.common.job.model.JobResult;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.auth.domain.SysDictOrphanAlert;
-import com.cloudflow.auth.domain.SysDictType;
-import com.cloudflow.auth.domain.SysTenant;
 import com.cloudflow.auth.mapper.SysDictOrphanAlertMapper;
 import com.cloudflow.auth.mapper.SysDictTypeMapper;
 import com.cloudflow.auth.mapper.SysTenantMapper;
@@ -67,26 +64,16 @@ public class SysDictOrphanAlertScanJob {
     }
 
     private List<Long> loadActiveTenantIds() {
-        return TenantBroker.applyWithoutTenant(ignored -> sysTenantMapper.selectList(new LambdaQueryWrapper<SysTenant>()
-                        .select(SysTenant::getTenantId)
-                        .eq(SysTenant::getStatus, "0"))
-                .stream()
-                .map(SysTenant::getTenantId)
-                .toList());
+        return TenantBroker.applyWithoutTenant(ignored -> sysTenantMapper.selectActiveTenantIds());
     }
 
     private int refreshTenantAlerts(Long tenantId, List<DictReferenceRegistry.ImplicitDictReferenceAlert> implicitAlerts) {
-        orphanAlertMapper.delete(new LambdaQueryWrapper<SysDictOrphanAlert>()
-                .eq(SysDictOrphanAlert::getTenantId, tenantId));
+        orphanAlertMapper.deleteByTenantId(tenantId);
         if (implicitAlerts.isEmpty()) {
             log.info("dict orphan alert scan completed, tenantId={}, alertCount=0", tenantId);
             return 0;
         }
-        Set<String> existingDictTypes = dictTypeMapper.selectList(new LambdaQueryWrapper<SysDictType>()
-                        .select(SysDictType::getDictType))
-                .stream()
-                .map(SysDictType::getDictType)
-                .collect(Collectors.toSet());
+        Set<String> existingDictTypes = new java.util.HashSet<>(dictTypeMapper.selectAllDictTypes());
         LocalDateTime now = LocalDateTime.now();
         List<SysDictOrphanAlert> alerts = new ArrayList<>();
         for (DictReferenceRegistry.ImplicitDictReferenceAlert implicitAlert : implicitAlerts) {

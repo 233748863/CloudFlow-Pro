@@ -45,7 +45,7 @@
     <insert id="insertDepartmentMapping">
         INSERT INTO sys_im_dept_mapping (tenant_id, config_id, dept_id, im_type, im_dept_id, im_dept_name,
             im_parent_dept_id, sync_time, status, version, create_by, create_time, update_by, update_time)
-        VALUES (#{tenantId}, #{configId}, #{deptId}, 'WECOM', #{source.id}, #{source.name}, #{source.parentId},
+        VALUES (#{tenantId}, #{configId}, #{deptId}, #{imType}, #{source.id}, #{source.name}, #{source.parentId},
             #{now}, 'ACTIVE', 0, #{actor}, #{now}, #{actor}, #{now})
     </insert>
     <update id="updateDepartmentMapping">
@@ -53,7 +53,7 @@
             sync_time = #{now}, version = version + 1, update_by = #{actor}, update_time = #{now}
         WHERE tenant_id = #{mapping.tenantId} AND config_id = #{mapping.configId} AND mapping_id = #{mapping.id}
             AND dept_id = #{mapping.departmentId} AND im_dept_id = #{mapping.externalId}
-            AND im_type = 'WECOM' AND status = 'ACTIVE' AND version = #{mapping.version}
+            AND im_type = #{imType} AND status = 'ACTIVE' AND version = #{mapping.version}
     </update>
     <insert id="insertUser" useGeneratedKeys="true" keyProperty="row.userId">
         INSERT INTO sys_user (tenant_id, dept_id, user_name, nick_name, phonenumber, email, avatar, password,
@@ -75,7 +75,7 @@
     <insert id="insertUserMapping">
         INSERT INTO sys_im_user_mapping (tenant_id, config_id, user_id, im_type, im_user_id, im_name, im_avatar,
             bind_type, bind_time, last_sync_time, status, version, create_by, create_time, update_by, update_time)
-        VALUES (#{tenantId}, #{configId}, #{userId}, 'WECOM', #{source.id}, #{source.name}, #{source.avatar.value},
+        VALUES (#{tenantId}, #{configId}, #{userId}, #{imType}, #{source.id}, #{source.name}, #{source.avatar.value},
             'AUTO_SYNC', #{now}, #{now}, 'ACTIVE', 0, #{actor}, #{now}, #{actor}, #{now})
     </insert>
     <update id="updateUserMapping">
@@ -84,13 +84,13 @@
             status = 'ACTIVE', last_sync_time = #{now}, version = version + 1, update_by = #{actor}, update_time = #{now}
         WHERE tenant_id = #{mapping.tenantId} AND config_id = #{mapping.configId} AND mapping_id = #{mapping.id}
             AND user_id = #{mapping.userId} AND im_user_id = #{mapping.externalId}
-            AND im_type = 'WECOM' AND status = #{mapping.status} AND status IN ('ACTIVE', 'OUT_OF_SCOPE') AND version = #{mapping.version}
+            AND im_type = #{imType} AND status = #{mapping.status} AND status IN ('ACTIVE', 'OUT_OF_SCOPE') AND version = #{mapping.version}
     </update>
     <update id="releaseUserMapping">
         UPDATE sys_im_user_mapping SET status = 'OUT_OF_SCOPE', last_sync_time = #{now}, version = version + 1,
             update_by = #{actor}, update_time = #{now}
         WHERE tenant_id = #{mapping.tenantId} AND config_id = #{mapping.configId} AND mapping_id = #{mapping.id}
             AND user_id = #{mapping.userId} AND im_user_id = #{mapping.externalId}
-            AND im_type = 'WECOM' AND status = 'ACTIVE' AND last_sync_time IS NOT NULL AND version = #{mapping.version}
+            AND im_type = #{imType} AND status = 'ACTIVE' AND last_sync_time IS NOT NULL AND version = #{mapping.version}
     </update>
 </mapper>

@@ -101,7 +101,13 @@ public class BusinessRuleServiceImpl extends ServiceImpl<BusinessRuleMapper, Bus
     @Override
     @Transactional(rollbackFor = Exception.class)
     public BusinessRuleVersionVO createDraftVO(BusinessRule rule) {
-        return toVersionVO(createDraft(rule));
+        return toVersionVO(createDraft(rule, null));
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public BusinessRuleVersionVO createDraftVO(BusinessRule rule, String conditionExpression) {
+        return toVersionVO(createDraft(rule, conditionExpression));
     }
 
     @Override
@@ -277,11 +283,18 @@ public class BusinessRuleServiceImpl extends ServiceImpl<BusinessRuleMapper, Bus
     @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean createRule(BusinessRule rule) {
+        return createRule(rule, null);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean createRule(BusinessRule rule, String conditionExpression) {
         normalizeRule(rule, true);
+        String normalizedExpr = normalizeConditionExpression(conditionExpression);
         ensureRuleCodeUnique(rule);
         boolean saved = save(rule);
         if (saved) {
-            BusinessRuleVersion version = buildVersion(rule, "PUBLISHED");
+            BusinessRuleVersion version = buildVersion(rule, "PUBLISHED", normalizedExpr);
             version.setVersionNo(1);
             version.setPublisherName(resolveUserName());
             version.setPublishedTime(LocalDateTime.now());
@@ -293,13 +306,19 @@ public class BusinessRuleServiceImpl extends ServiceImpl<BusinessRuleMapper, Bus
     @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean updateRule(BusinessRule rule) {
-        createDraft(rule);
+        createDraft(rule, null);
         return true;
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public BusinessRuleVersion createDraft(BusinessRule rule) {
+        return createDraft(rule, null);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public BusinessRuleVersion createDraft(BusinessRule rule, String conditionExpression) {
         if (rule == null || rule.getId() == null) {
             throw new IllegalArgumentException("规则ID不能为空");
         }
@@ -309,8 +328,11 @@ public class BusinessRuleServiceImpl extends ServiceImpl<BusinessRuleMapper, Bus
         }
         BusinessRule draftRule = copyEditableFields(existing, rule);
         normalizeRule(draftRule, false);
+        String effectiveExpr = conditionExpression == null
+                ? resolvePublishedConditionExpression(existing)
+                : normalizeConditionExpression(conditionExpression);
         ensureRuleCodeUnique(draftRule);
-        BusinessRuleVersion version = buildVersion(draftRule, "DRAFT");
+        BusinessRuleVersion version = buildVersion(draftRule, "DRAFT", effectiveExpr);
         version.setVersionNo(nextVersionNo(existing.getId()));
         versionMapper.insert(version);
         return version;
@@ -333,6 +355,7 @@ public class BusinessRuleServiceImpl extends ServiceImpl<BusinessRuleMapper, Bus
         if (rule == null) {
             throw new IllegalArgumentException("业务规则不存在");
         }
+        String versionExpr = extractConditionExpression(version.getSnapshotJson());
         applyVersion(rule, version);
         rule.setUpdateBy(resolveUserName());
         rule.setUpdateTime(LocalDateTime.now());
@@ -342,7 +365,7 @@ public class BusinessRuleServiceImpl extends ServiceImpl<BusinessRuleMapper, Bus
         version.setPublishedTime(LocalDateTime.now());
         version.setUpdateBy(resolveUserName());
         version.setUpdateTime(LocalDateTime.now());
-        version.setSnapshotJson(toSnapshotJson(rule));
+        version.setSnapshotJson(toSnapshotJson(rule, versionExpr));
         versionMapper.updateById(version);
         archiveOtherPublishedVersions(rule.getId(), version.getId());
         return true;
@@ -359,16 +382,17 @@ public class BusinessRuleServiceImpl extends ServiceImpl<BusinessRuleMapper, Bus
         if (rule == null || source == null || !ruleId.equals(source.getRuleId())) {
             throw new IllegalArgumentException("规则版本不存在");
         }
+        String sourceExpr = extractConditionExpression(source.getSnapshotJson());
         applyVersion(rule, source);
         rule.setUpdateBy(resolveUserName());
         rule.setUpdateTime(LocalDateTime.now());
         updateById(rule);
-        BusinessRuleVersion rollback = buildVersion(rule, "PUBLISHED");
+        BusinessRuleVersion rollback = buildVersion(rule, "PUBLISHED", sourceExpr);
         rollback.setVersionNo(nextVersionNo(ruleId));
         rollback.setPublisherName(resolveUserName());
         rollback.setPublishedTime(LocalDateTime.now());
         rollback.setRemark(appendRollbackRemark(source));
-        rollback.setSnapshotJson(toSnapshotJson(rule));
+        rollback.setSnapshotJson(toSnapshotJson(rule, sourceExpr));
         versionMapper.insert(rollback);
         archiveOtherPublishedVersions(ruleId, rollback.getId());
         return true;
@@ -440,7 +464,7 @@ public class BusinessRuleServiceImpl extends ServiceImpl<BusinessRuleMapper, Bus
         boolean updated = updateById(rule);
         if (updated) {
             existing.setEnabled(enabled);
-            BusinessRuleVersion version = buildVersion(existing, "PUBLISHED");
+            BusinessRuleVersion version = buildVersion(existing, "PUBLISHED", null);
             version.setVersionNo(nextVersionNo(id));
             version.setPublisherName(resolveUserName());
             version.setPublishedTime(LocalDateTime.now());
@@ -463,15 +487,12 @@ public class BusinessRuleServiceImpl extends ServiceImpl<BusinessRuleMapper, Bus
         rule.setEnabled(patch.getEnabled() == null ? existing.getEnabled() : patch.getEnabled());
         rule.setPriority(patch.getPriority() == null ? existing.getPriority() : patch.getPriority());
         rule.setRemark(patch.getRemark() == null ? existing.getRemark() : patch.getRemark());
-        rule.setConditionExpression(patch.getConditionExpression() == null
-                ? resolvePublishedConditionExpression(existing)
-                : normalizeConditionExpression(patch.getConditionExpression()));
         rule.setCreateBy(existing.getCreateBy());
         rule.setCreateTime(existing.getCreateTime());
         return rule;
     }
 
-    private BusinessRuleVersion buildVersion(BusinessRule rule, String status) {
+    private BusinessRuleVersion buildVersion(BusinessRule rule, String status, String conditionExpression) {
         BusinessRuleVersion version = new BusinessRuleVersion();
         version.setTenantId(rule.getTenantId());
         version.setRuleId(rule.getId());
@@ -482,7 +503,7 @@ public class BusinessRuleServiceImpl extends ServiceImpl<BusinessRuleMapper, Bus
         version.setPriority(rule.getPriority());
         version.setRemark(rule.getRemark());
         version.setStatus(normalizeStatus(status));
-        version.setSnapshotJson(toSnapshotJson(rule));
+        version.setSnapshotJson(toSnapshotJson(rule, conditionExpression));
         version.setCreateBy(resolveUserName());
         version.setCreateTime(LocalDateTime.now());
         version.setUpdateBy(resolveUserName());
@@ -496,7 +517,6 @@ public class BusinessRuleServiceImpl extends ServiceImpl<BusinessRuleMapper, Bus
         rule.setEnabled(version.getEnabled());
         rule.setPriority(version.getPriority());
         rule.setRemark(version.getRemark());
-        rule.setConditionExpression(extractConditionExpression(version.getSnapshotJson()));
     }
 
     private Integer nextVersionNo(Long ruleId) {
@@ -514,9 +534,13 @@ public class BusinessRuleServiceImpl extends ServiceImpl<BusinessRuleMapper, Bus
         return base.isBlank() ? suffix : base + "；" + suffix;
     }
 
-    private String toSnapshotJson(BusinessRule rule) {
+    private String toSnapshotJson(BusinessRule rule, String conditionExpression) {
         try {
-            return objectMapper.writeValueAsString(rule);
+            com.fasterxml.jackson.databind.node.ObjectNode node = objectMapper.valueToTree(rule);
+            if (conditionExpression != null) {
+                node.put("conditionExpression", conditionExpression);
+            }
+            return objectMapper.writeValueAsString(node);
         } catch (JsonProcessingException e) {
             log.warn("序列化规则快照失败，ruleCode={}", rule.getRuleCode(), e);
             return "{}";
@@ -566,7 +590,6 @@ public class BusinessRuleServiceImpl extends ServiceImpl<BusinessRuleMapper, Bus
         if (rule.getTenantId() == null) {
             rule.setTenantId(resolveTenantId());
         }
-        rule.setConditionExpression(normalizeConditionExpression(rule.getConditionExpression()));
         LocalDateTime now = LocalDateTime.now();
         if (created) {
             rule.setCreateBy(resolveUserName());
@@ -628,13 +651,7 @@ public class BusinessRuleServiceImpl extends ServiceImpl<BusinessRuleMapper, Bus
     }
 
     private String resolvePublishedConditionExpression(BusinessRule rule) {
-        if (rule == null) {
-            return null;
-        }
-        if (StringUtils.hasText(rule.getConditionExpression())) {
-            return rule.getConditionExpression();
-        }
-        if (rule.getId() == null) {
+        if (rule == null || rule.getId() == null) {
             return null;
         }
         Long tenantId = rule.getTenantId() == null ? resolveTenantId() : rule.getTenantId();

@@ -47,4 +47,19 @@
         ORDER BY post_sort ASC, post_id ASC
     </select>
 
+    <select id="selectAllOrdered" resultType="com.cloudflow.auth.domain.SysPost">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_post
+        ORDER BY post_sort ASC
+    </select>
+
+    <select id="countByPostCode" resultType="long">
+        SELECT COUNT(1)
+        FROM sys_post
+        WHERE post_code = #{postCode}
+        <if test="excludePostId != null">
+            AND post_id != #{excludePostId}
+        </if>
+    </select>
+
 </mapper>

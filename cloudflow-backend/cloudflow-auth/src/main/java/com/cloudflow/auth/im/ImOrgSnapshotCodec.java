@@ -198,9 +198,14 @@ public class ImOrgSnapshotCodec {
         return new Context(credentials.tenantId(), credentials.configId(), credentials.version(), credentials.corpId(), credentials.agentId());
     }
 
+    public static Context context(ImProviderCredentials credentials) {
+        return new Context(credentials.tenantId(), credentials.configId(), credentials.version(),
+                credentials.corpId(), credentials.numericAgentId());
+    }
+
     public record Context(long tenantId, long configId, int version, String corpId, long agentId) {
         public Context {
-            if (tenantId <= 0 || configId <= 0 || version < 0 || corpId == null || !corpId.matches("[A-Za-z0-9_-]{1,100}") || agentId <= 0) throw ImFailure.secret();
+            if (tenantId <= 0 || configId <= 0 || version < 0 || corpId == null || !corpId.matches("[A-Za-z0-9_.-]{1,100}") || agentId <= 0) throw ImFailure.secret();
         }
     }
 

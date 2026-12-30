@@ -19,4 +19,38 @@
             update_time = VALUES(update_time)
     </insert>
 
+    <sql id="Base_Column_List">
+        handler_id, service_name, handler_name, handler_desc, status,
+        last_report_time, create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectHandlersByService" resultType="com.cloudflow.auth.domain.SysJobHandler">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_job_handler
+        <where>
+            <if test="serviceName != null and serviceName != ''">
+                AND service_name = #{serviceName}
+            </if>
+        </where>
+        ORDER BY service_name ASC, handler_name ASC
+    </select>
+
+    <update id="markStaleHandlersOffline">
+        UPDATE sys_job_handler
+        SET status = 'OFFLINE',
+            update_by = 'system-heartbeat',
+            update_time = #{updateTime}
+        WHERE status = 'ONLINE'
+          AND last_report_time &lt; #{cutoffTime}
+    </update>
+
+    <select id="selectOnlineHandler" resultType="com.cloudflow.auth.domain.SysJobHandler">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_job_handler
+        WHERE service_name = #{serviceName}
+          AND handler_name = #{handlerName}
+          AND status = 'ONLINE'
+        LIMIT 1
+    </select>
+
 </mapper>

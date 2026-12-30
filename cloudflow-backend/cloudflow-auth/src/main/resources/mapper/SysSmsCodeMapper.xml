@@ -28,4 +28,29 @@
         ORDER BY create_time DESC
     </select>
 
+    <update id="incrementVerifyFailCount">
+        UPDATE sys_sms_code
+        SET verify_fail_count = verify_fail_count + 1
+        WHERE code_id = #{codeId}
+          AND tenant_id = #{tenantId}
+          AND phone = #{phone}
+          AND biz_scene = #{bizScene}
+          AND used_flag = 0
+          AND expire_time &gt; #{now}
+          AND verify_fail_count &lt; 5
+    </update>
+
+    <update id="markCodeUsed">
+        UPDATE sys_sms_code
+        SET used_flag = 1,
+            used_time = #{now}
+        WHERE code_id = #{codeId}
+          AND tenant_id = #{tenantId}
+          AND phone = #{phone}
+          AND biz_scene = #{bizScene}
+          AND used_flag = 0
+          AND expire_time &gt; #{now}
+          AND verify_fail_count &lt; 5
+    </update>
+
 </mapper>

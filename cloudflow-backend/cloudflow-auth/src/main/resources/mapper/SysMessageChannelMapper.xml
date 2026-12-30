@@ -31,4 +31,96 @@
         ORDER BY priority ASC, channel_id ASC
     </select>
 
+    <select id="selectEnabledByIdAndType" resultType="com.cloudflow.auth.domain.SysMessageChannel">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_message_channel
+        WHERE tenant_id = #{tenantId}
+          AND channel_id = #{channelId}
+          AND channel_type = #{channelType}
+          AND status = 'ENABLED'
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="countEnabledImplemented" resultType="long">
+        SELECT COUNT(1)
+        FROM sys_message_channel
+        WHERE tenant_id = #{tenantId}
+          AND channel_type = #{channelType}
+          AND status = 'ENABLED'
+          AND implemented_flag = 1
+          AND deleted = 0
+    </select>
+
+    <select id="selectChannelPage" resultType="com.cloudflow.auth.domain.SysMessageChannel">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_message_channel
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="channelType != null and channelType != ''">
+            AND channel_type = #{channelType}
+        </if>
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+        ORDER BY priority ASC, channel_id ASC
+    </select>
+
+    <select id="selectByIdAndTenant" resultType="com.cloudflow.auth.domain.SysMessageChannel">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_message_channel
+        WHERE channel_id = #{channelId}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <update id="updateOwnedChannel">
+        UPDATE sys_message_channel
+        <set>
+            <if test="channel.channelType != null">channel_type = #{channel.channelType},</if>
+            <if test="channel.channelCode != null">channel_code = #{channel.channelCode},</if>
+            <if test="channel.channelName != null">channel_name = #{channel.channelName},</if>
+            <if test="channel.provider != null">provider = #{channel.provider},</if>
+            <if test="channel.signature != null">signature = #{channel.signature},</if>
+            <if test="channel.apiKey != null">api_key = #{channel.apiKey},</if>
+            <if test="channel.apiSecretCipher != null">api_secret_cipher = #{channel.apiSecretCipher},</if>
+            <if test="channel.endpoint != null">endpoint = #{channel.endpoint},</if>
+            <if test="channel.smtpHost != null">smtp_host = #{channel.smtpHost},</if>
+            <if test="channel.smtpPort != null">smtp_port = #{channel.smtpPort},</if>
+            <if test="channel.smtpSslFlag != null">smtp_ssl_flag = #{channel.smtpSslFlag},</if>
+            <if test="channel.smtpUsername != null">smtp_username = #{channel.smtpUsername},</if>
+            <if test="channel.smtpPwdCipher != null">smtp_pwd_cipher = #{channel.smtpPwdCipher},</if>
+            from_address = #{channel.fromAddress},
+            <if test="channel.fromName != null">from_name = #{channel.fromName},</if>
+            <if test="channel.callbackUrl != null">callback_url = #{channel.callbackUrl},</if>
+            <if test="channel.priority != null">priority = #{channel.priority},</if>
+            rate_limit_minute = #{channel.rateLimitMinute},
+            daily_limit = #{channel.dailyLimit},
+            <if test="channel.retryCount != null">retry_count = #{channel.retryCount},</if>
+            <if test="channel.retryIntervalSec != null">retry_interval_sec = #{channel.retryIntervalSec},</if>
+            <if test="channel.implementedFlag != null">implemented_flag = #{channel.implementedFlag},</if>
+            <if test="channel.status != null">status = #{channel.status},</if>
+            <if test="channel.remark != null">remark = #{channel.remark},</if>
+            <if test="channel.updateBy != null">update_by = #{channel.updateBy},</if>
+            <if test="channel.updateTime != null">update_time = #{channel.updateTime},</if>
+            version = COALESCE(version, 0) + 1
+        </set>
+        WHERE channel_id = #{channel.channelId}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="channel.version != null">
+          AND version = #{channel.version}
+        </if>
+    </update>
+
+    <update id="softDeleteByIdTenantAndVersion">
+        UPDATE sys_message_channel
+        SET deleted = 1
+        WHERE channel_id = #{channelId}
+          AND tenant_id = #{tenantId}
+          AND version = #{version}
+          AND deleted = 0
+    </update>
+
 </mapper>

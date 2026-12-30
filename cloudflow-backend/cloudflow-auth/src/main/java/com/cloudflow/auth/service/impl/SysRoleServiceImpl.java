@@ -11,6 +11,7 @@ import com.cloudflow.auth.domain.vo.SysRoleVO;
 import com.cloudflow.auth.domain.vo.SysRoleWorkspaceVO;
 import com.cloudflow.auth.mapper.SysRoleMapper;
 import com.cloudflow.auth.mapper.SysRoleMenuMapper;
+import com.cloudflow.auth.mapper.SysUserRoleMapper;
 import com.cloudflow.auth.service.ISysMenuService;
 import com.cloudflow.auth.service.ISysRoleService;
 import com.cloudflow.auth.service.ISysUserService;
@@ -54,6 +55,9 @@ public class SysRoleServiceImpl implements ISysRoleService {
     private SysRoleMenuMapper roleMenuMapper;
 
     @Autowired
+    private SysUserRoleMapper userRoleMapper;
+
+    @Autowired
     private ISysMenuService sysMenuService;
 
     @Autowired
@@ -86,8 +90,13 @@ public class SysRoleServiceImpl implements ISysRoleService {
 
     @Override
     public SysRoleVO selectRoleDetailVO(Long roleId) {
-        SysRole role = selectRoleById(roleId);
-        return role == null ? null : toVO(role);
+        SysRole role = roleMapper.selectById(roleId);
+        if (role == null) {
+            return null;
+        }
+        SysRoleVO vo = toVO(role);
+        vo.setMenuIds(roleMenuMapper.selectMenuIdsByRoleId(roleId));
+        return vo;
     }
 
     @Override
@@ -117,9 +126,7 @@ public class SysRoleServiceImpl implements ISysRoleService {
         String roleName = role == null ? null : role.getRoleName();
         String roleKey = role == null ? null : role.getRoleKey();
         String status = role == null ? null : role.getStatus();
-        List<SysRole> roles = roleMapper.selectRoleListByFilter(roleName, roleKey, status);
-        fillRoleMenuIds(roles);
-        return roles;
+        return roleMapper.selectRoleListByFilter(roleName, roleKey, status);
     }
 
     @Override
@@ -129,21 +136,23 @@ public class SysRoleServiceImpl implements ISysRoleService {
 
     @Override
     public SysRole selectRoleById(Long roleId) {
-        SysRole role = roleMapper.selectById(roleId);
-        if (role != null) {
-            List<Long> menuIds = roleMenuMapper.selectMenuIdsByRoleId(roleId);
-            role.setMenuIds(menuIds.toArray(new Long[0]));
-        }
-        return role;
+        return roleMapper.selectById(roleId);
     }
 
     @Override
     @Transactional
     @CacheEvict(value = {CacheConstants.MENU_DETAILS, CacheConstants.USER_MENUS, CacheConstants.USER_DETAILS}, allEntries = true)
     public int insertRole(SysRole role) {
+        return insertRole(role, null);
+    }
+
+    @Override
+    @Transactional
+    @CacheEvict(value = {CacheConstants.MENU_DETAILS, CacheConstants.USER_MENUS, CacheConstants.USER_DETAILS}, allEntries = true)
+    public int insertRole(SysRole role, Long[] menuIds) {
         role.setTenantId(requireCurrentTenant());
         int rows = roleMapper.insert(role);
-        insertRoleMenu(role);
+        insertRoleMenu(role.getRoleId(), menuIds);
         return rows;
     }
 
@@ -153,18 +162,28 @@ public class SysRoleServiceImpl implements ISysRoleService {
     @Transactional
     @CacheEvict(value = {CacheConstants.MENU_DETAILS, CacheConstants.USER_MENUS, CacheConstants.USER_DETAILS}, allEntries = true)
     public int updateRole(SysRole role) {
+        return updateRole(role, null);
+    }
+
+    @Override
+    @HighRiskAction
+    @Audit(name = "更新角色", spel = "#role", oldVal = "@sysRoleServiceImpl.selectRoleAuditSnapshot(#role.roleId)", diff = true, highRisk = true)
+    @Transactional
+    @CacheEvict(value = {CacheConstants.MENU_DETAILS, CacheConstants.USER_MENUS, CacheConstants.USER_DETAILS}, allEntries = true)
+    public int updateRole(SysRole role, Long[] menuIds) {
         role.setTenantId(requireStoredRole(role.getRoleId()).getTenantId());
         int rows = roleMapper.updateById(role);
-        roleMenuMapper.deleteByRoleId(role.getRoleId());
-        insertRoleMenu(role);
+        if (menuIds != null) {
+            roleMenuMapper.deleteByRoleId(role.getRoleId());
+            insertRoleMenu(role.getRoleId(), menuIds);
+        }
         revokeSessionsByRole(role.getRoleId());
         userDataScopeService.refreshByRoleId(role.getRoleId());
         return rows;
     }
 
-    public void insertRoleMenu(SysRole role) {
-        SysRole stored = requireStoredRole(role.getRoleId());
-        Long[] menuIds = role.getMenuIds();
+    public void insertRoleMenu(Long roleId, Long[] menuIds) {
+        SysRole stored = requireStoredRole(roleId);
         if (menuIds != null && menuIds.length > 0) {
             Entitlement entitlement = currentPermissions.current(stored.getTenantId());
             for (Long menuId : menuIds) {
@@ -174,7 +193,7 @@ public class SysRoleServiceImpl implements ISysRoleService {
             }
             for (Long menuId : menuIds) {
                 SysRoleMenu rm = new SysRoleMenu();
-                rm.setRoleId(role.getRoleId());
+                rm.setRoleId(roleId);
                 rm.setMenuId(menuId);
                 rm.setTenantId(stored.getTenantId());
                 roleMenuMapper.insert(rm);
@@ -198,28 +217,6 @@ public class SysRoleServiceImpl implements ISysRoleService {
         return stored;
     }
 
-    private void fillRoleMenuIds(List<SysRole> roles) {
-        if (roles == null || roles.isEmpty()) {
-            return;
-        }
-        List<Long> roleIds = roles.stream()
-                .map(SysRole::getRoleId)
-                .filter(id -> id != null)
-                .collect(Collectors.toList());
-        if (roleIds.isEmpty()) {
-            return;
-        }
-        Map<Long, List<Long>> menuIdsByRole = roleMenuMapper.selectByRoleIds(roleIds).stream()
-                .collect(Collectors.groupingBy(
-                        SysRoleMenu::getRoleId,
-                        Collectors.mapping(SysRoleMenu::getMenuId, Collectors.toList())
-                ));
-        for (SysRole role : roles) {
-            List<Long> menuIds = menuIdsByRole.getOrDefault(role.getRoleId(), List.of());
-            role.setMenuIds(menuIds.toArray(new Long[0]));
-        }
-    }
-
     @Override
     @HighRiskAction
     @Transactional
@@ -236,20 +233,18 @@ public class SysRoleServiceImpl implements ISysRoleService {
         return roleIds.length;
     }
 
-    public SysRole selectRoleAuditSnapshot(Long roleId) {
-        return selectRoleById(roleId);
+    public SysRoleVO selectRoleAuditSnapshot(Long roleId) {
+        return selectRoleDetailVO(roleId);
     }
 
     private void revokeSessionsByRole(Long roleId) {
         if (roleId == null) {
             return;
         }
-        sysUserService.selectUserList(new com.cloudflow.auth.domain.SysUser()).stream()
-                .filter(user -> user.getRoleIds() != null)
-                .filter(user -> Arrays.stream(user.getRoleIds()).anyMatch(roleId::equals))
-                .map(com.cloudflow.auth.domain.SysUser::getUserId)
-                .distinct()
-                .forEach(userSessionRevoker::revokeByUserId);
+        List<Long> userIds = userRoleMapper.selectUserIdsByRoleId(roleId);
+        if (userIds != null) {
+            userIds.stream().filter(id -> id != null).distinct().forEach(userSessionRevoker::revokeByUserId);
+        }
     }
 
     private void fillRoleVOMenuIds(List<SysRoleVO> roles) {
@@ -283,7 +278,7 @@ public class SysRoleServiceImpl implements ISysRoleService {
         vo.setStatus(role.getStatus());
         vo.setDsType(role.getDsType());
         vo.setDsScope(role.getDsScope());
-        vo.setMenuIds(role.getMenuIds() == null ? List.of() : Arrays.asList(role.getMenuIds()));
+        vo.setMenuIds(List.of());
         vo.setVersion(role.getVersion());
         vo.setCreateTime(role.getCreateTime());
         return vo;

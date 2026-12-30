@@ -1,7 +1,5 @@
 package com.cloudflow.auth.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudflow.auth.domain.SysLegalConsent;
 import com.cloudflow.auth.domain.SysLegalDocument;
@@ -89,12 +87,8 @@ public class LegalAgreementServiceImpl extends ServiceImpl<SysLegalReleaseMapper
         if (release == null) {
             return;
         }
-        Long existingCount = TenantBroker.applyWithoutTenant(ignored -> legalConsentMapper.selectCount(
-                new LambdaQueryWrapper<SysLegalConsent>()
-                        .eq(SysLegalConsent::getTenantId, user.getTenantId())
-                        .eq(SysLegalConsent::getUserId, user.getUserId())
-                        .eq(SysLegalConsent::getReleaseCode, release.getReleaseCode())
-        ));
+        Long existingCount = TenantBroker.applyWithoutTenant(ignored -> legalConsentMapper.countByTenantUserRelease(
+                user.getTenantId(), user.getUserId(), release.getReleaseCode()));
         if (existingCount != null && existingCount > 0) {
             return;
         }
@@ -118,13 +112,7 @@ public class LegalAgreementServiceImpl extends ServiceImpl<SysLegalReleaseMapper
         if (!StringUtils.hasText(tenantCode)) {
             return null;
         }
-        return TenantBroker.applyWithoutTenant(ignored -> firstRecord(
-                sysTenantMapper.selectPage(new Page<>(1, 1, false),
-                        new LambdaQueryWrapper<SysTenant>()
-                                .eq(SysTenant::getTenantCode, tenantCode.trim())
-                                .eq(SysTenant::getStatus, "0")
-                                .orderByAsc(SysTenant::getTenantId))
-        ));
+        return TenantBroker.applyWithoutTenant(ignored -> sysTenantMapper.selectActiveByTenantCode(tenantCode.trim()));
     }
 
     private SysLegalRelease resolveActiveRelease(Long tenantId) {
@@ -147,39 +135,20 @@ public class LegalAgreementServiceImpl extends ServiceImpl<SysLegalReleaseMapper
         if (tenantId == null) {
             return null;
         }
-        return TenantBroker.applyWithoutTenant(ignored -> firstRecord(
-                this.page(new Page<>(1, 1, false),
-                        effectiveReleaseQuery(tenantId, today)
-                                .orderByDesc(SysLegalRelease::getEffectiveDate)
-                                .orderByDesc(SysLegalRelease::getReleaseId))
-        ));
+        return TenantBroker.applyWithoutTenant(ignored -> this.baseMapper.selectLatestPublished(
+                tenantId, STATUS_PUBLISHED, today));
     }
 
     private SysLegalRelease findPublishedByCode(Long tenantId, String releaseCode, LocalDate today) {
         if (tenantId == null) {
             return null;
         }
-        return TenantBroker.applyWithoutTenant(ignored -> firstRecord(
-                this.page(new Page<>(1, 1, false),
-                        effectiveReleaseQuery(tenantId, today)
-                                .eq(SysLegalRelease::getReleaseCode, releaseCode)
-                                .orderByDesc(SysLegalRelease::getReleaseId))
-        ));
-    }
-
-    private LambdaQueryWrapper<SysLegalRelease> effectiveReleaseQuery(Long tenantId, LocalDate today) {
-        return new LambdaQueryWrapper<SysLegalRelease>()
-                .eq(SysLegalRelease::getTenantId, tenantId)
-                .eq(SysLegalRelease::getStatus, STATUS_PUBLISHED)
-                .le(SysLegalRelease::getEffectiveDate, today);
+        return TenantBroker.applyWithoutTenant(ignored -> this.baseMapper.selectPublishedByCode(
+                tenantId, STATUS_PUBLISHED, today, releaseCode));
     }
 
     private List<SysLegalDocument> listDocuments(SysLegalRelease release) {
         return legalDocumentMapper.selectActiveByRelease(release.getReleaseId(), DOCUMENT_STATUS_ACTIVE);
-    }
-
-    private <T> T firstRecord(Page<T> page) {
-        return page.getRecords().isEmpty() ? null : page.getRecords().get(0);
     }
 
     private LegalReleaseVO toReleaseVO(SysLegalRelease release, List<SysLegalDocument> documents) {

@@ -1,7 +1,5 @@
 package com.cloudflow.auth.message;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.auth.domain.SysMessageChannel;
 import com.cloudflow.auth.domain.MessageAttemptCounts;
 import com.cloudflow.auth.domain.SysMessageDelivery;
@@ -105,7 +103,7 @@ public class MessageDeliveryService {
                 : type == MessageChannelType.EMAIL ? MessageTemplateRendering.renderHtml(template.getContentTemplate(), request.safeParams())
                 : MessageTemplateRendering.render(template.getContentTemplate(), request.safeParams());
         String linkUrl = request.getLinkUrl();
-        if (type == MessageChannelType.WECOM) {
+        if (Set.of(MessageChannelType.WECOM, MessageChannelType.DINGTALK, MessageChannelType.FEISHU).contains(type)) {
             String linkTemplate = StringUtils.hasText(linkUrl) ? linkUrl : template == null ? null : template.getLinkUrlTemplate();
             linkUrl = MessageTemplateRendering.render(linkTemplate, request.safeParams());
         }
@@ -287,8 +285,7 @@ public class MessageDeliveryService {
         delivery.setNextAttemptTime("PENDING".equals(delivery.getStatus()) ? LocalDateTime.now().plusSeconds(30) : null);
         write(delivery);
         LocalDateTime previousAttempt = attempts.isEmpty() ? null : attempts.get(attempts.size() - 1).startedAt();
-        records.update(null, new LambdaUpdateWrapper<SysMessageRecord>().eq(SysMessageRecord::getTenantId, tenantId)
-                .eq(SysMessageRecord::getRecordId, delivery.getRecordId()).set(SysMessageRecord::getSendTime, previousAttempt));
+        records.updateSendTime(tenantId, delivery.getRecordId(), previousAttempt);
     }
 
     private void finishPreparation(Long tenantId, Long deliveryId, String owner, String reason) {
@@ -381,8 +378,7 @@ public class MessageDeliveryService {
             throw new IllegalStateException("发送尝试占额记录保存失败");
         }
         write(delivery);
-        records.update(null, new LambdaUpdateWrapper<SysMessageRecord>().eq(SysMessageRecord::getTenantId, tenantId)
-                .eq(SysMessageRecord::getRecordId, delivery.getRecordId()).set(SysMessageRecord::getSendTime, now));
+        records.updateSendTime(tenantId, delivery.getRecordId(), now);
         LinkedHashMap<String, Object> params = new java.util.LinkedHashMap<>(payload.context().getParams());
         params.put("_deliveryChannelType", delivery.getChannelType());
         return payload.context().toBuilder().deliveryId(deliveryId).params(params).build();
@@ -497,8 +493,7 @@ public class MessageDeliveryService {
         delivery.setPayloadEncrypted(encode(new MessageDeliveryPayload(payload.tenantId(), payload.eventId(), payload.sourceModule(),
                 payload.request(), context, payload.inputHash(), payload.templateId(), payload.templateVersion(), payload.attempts())));
         delivery.setNextAttemptTime(LocalDateTime.now());
-        int updated = records.update(null, new LambdaUpdateWrapper<SysMessageRecord>().eq(SysMessageRecord::getTenantId, delivery.getTenantId())
-                .eq(SysMessageRecord::getRecordId, delivery.getRecordId()).set(SysMessageRecord::getChannelId, next.getChannelId()));
+        int updated = records.updateChannelId(delivery.getTenantId(), delivery.getRecordId(), next.getChannelId());
         if (updated != 1) throw new ServiceException("消息记录缺失，已停止切换渠道", 409);
         return true;
     }
@@ -518,13 +513,14 @@ public class MessageDeliveryService {
         if (deliveries.writeState(delivery) != 1) throw new ServiceException("投递状态已变更，请刷新重试", 409);
         delivery.setVersion(delivery.getVersion() + 1);
         String recordStatus = "SENT".equals(delivery.getStatus()) ? "SUCCESS" : delivery.getStatus();
-        int updated = records.update(null, new LambdaUpdateWrapper<SysMessageRecord>()
-                .eq(SysMessageRecord::getTenantId, delivery.getTenantId()).eq(SysMessageRecord::getRecordId, delivery.getRecordId())
-                .set(SysMessageRecord::getSendStatus, recordStatus)
-                .set(SysMessageRecord::getSkipReason, "SKIPPED".equals(recordStatus) ? delivery.getLastErrorCode() : null)
-                .set(SysMessageRecord::getErrorMsg, delivery.getLastErrorCode())
-                .set(SysMessageRecord::getRetryCount, Math.max(0, delivery.getAttemptCount() - 1))
-                .set(SysMessageRecord::getUpdateTime, delivery.getUpdateTime()));
+        int updated = records.updateDeliveryOutcome(
+                delivery.getTenantId(),
+                delivery.getRecordId(),
+                recordStatus,
+                "SKIPPED".equals(recordStatus) ? delivery.getLastErrorCode() : null,
+                delivery.getLastErrorCode(),
+                Math.max(0, delivery.getAttemptCount() - 1),
+                delivery.getUpdateTime());
         if (updated != 1) throw new ServiceException("消息记录缺失，已停止投递", 409);
         publishOutcome(delivery, ownedRecord(delivery.getTenantId(), delivery.getRecordId()));
     }
@@ -547,14 +543,12 @@ public class MessageDeliveryService {
 
     public SysMessageDelivery findByRecord(Long tenantId, Long recordId) {
         requireTenant(tenantId);
-        return deliveries.selectOne(new LambdaQueryWrapper<SysMessageDelivery>()
-                .eq(SysMessageDelivery::getTenantId, tenantId).eq(SysMessageDelivery::getRecordId, recordId));
+        return deliveries.selectByTenantAndRecordId(tenantId, recordId);
     }
 
     public SysMessageDelivery getOwned(Long tenantId, Long deliveryId) {
         requireTenant(tenantId);
-        SysMessageDelivery delivery = deliveries.selectOne(new LambdaQueryWrapper<SysMessageDelivery>()
-                .eq(SysMessageDelivery::getTenantId, tenantId).eq(SysMessageDelivery::getDeliveryId, deliveryId));
+        SysMessageDelivery delivery = deliveries.selectByTenantAndDeliveryId(tenantId, deliveryId);
         if (delivery == null) throw new ServiceException("投递记录不存在", 404);
         return delivery;
     }
@@ -574,9 +568,7 @@ public class MessageDeliveryService {
     public java.util.Map<Long, Long> deliveryIds(Long tenantId, List<Long> recordIds) {
         requireTenant(tenantId);
         if (recordIds.isEmpty()) return java.util.Map.of();
-        return deliveries.selectList(new LambdaQueryWrapper<SysMessageDelivery>()
-                .select(SysMessageDelivery::getRecordId, SysMessageDelivery::getDeliveryId)
-                .eq(SysMessageDelivery::getTenantId, tenantId).in(SysMessageDelivery::getRecordId, recordIds)).stream()
+        return deliveries.selectIdsByTenantAndRecordIds(tenantId, recordIds).stream()
                 .collect(java.util.stream.Collectors.toMap(SysMessageDelivery::getRecordId, SysMessageDelivery::getDeliveryId));
     }
 
@@ -610,11 +602,7 @@ public class MessageDeliveryService {
     public int expirePayloads(Long tenantId, int retentionDays) {
         requireTenant(tenantId);
         if (retentionDays < 1 || retentionDays > 3650) throw new ServiceException("发送载荷保留天数必须在1至3650之间");
-        return deliveries.update(null, new LambdaUpdateWrapper<SysMessageDelivery>()
-                .eq(SysMessageDelivery::getTenantId, tenantId).in(SysMessageDelivery::getStatus, "SENT", "FAILED", "SKIPPED", "CANCELLED")
-                .lt(SysMessageDelivery::getUpdateTime, LocalDateTime.now().minusDays(retentionDays))
-                .isNull(SysMessageDelivery::getClaimOwner).isNotNull(SysMessageDelivery::getPayloadEncrypted)
-                .set(SysMessageDelivery::getPayloadEncrypted, null));
+        return deliveries.clearExpiredPayloads(tenantId, LocalDateTime.now().minusDays(retentionDays));
     }
 
     @Audit(name = "人工重新登记外部消息", highRisk = true)
@@ -683,11 +671,18 @@ public class MessageDeliveryService {
         String type = receiver.getReceiverType() == null ? "USER" : receiver.getReceiverType().trim().toUpperCase(Locale.ROOT);
         String address = receiver.getReceiverAddress();
         if ("EMAIL".equals(type)) address = MessageEmailAddress.normalize(address);
+        if ("PHONE".equals(type) || "SMS".equals(type)) {
+            try { address = SmsChannelSender.normalizePhone(address); }
+            catch (IllegalArgumentException invalid) { throw new ServiceException("短信手机号格式无效"); }
+        }
         if ("USER".equals(type) && receiver.getReceiverId() == null || !"USER".equals(type) && receiver.getReceiverId() != null) {
             throw new ServiceException("消息接收人类型与身份不一致");
         }
         if (channel == MessageChannelType.EMAIL && !List.of("USER", "EMAIL").contains(type)) {
             throw new ServiceException("邮件渠道只接受用户或邮箱接收人");
+        }
+        if (channel == MessageChannelType.SMS && !List.of("USER", "PHONE", "SMS").contains(type)) {
+            throw new ServiceException("短信渠道只接受用户或手机号接收人");
         }
         return MessageReceiver.builder().receiverType(type).receiverId(receiver.getReceiverId())
                 .receiverAddress(address).receiverName(receiver.getReceiverName()).build();
@@ -750,8 +745,7 @@ public class MessageDeliveryService {
     }
 
     private SysMessageRecord ownedRecord(Long tenantId, Long recordId) {
-        SysMessageRecord record = records.selectOne(new LambdaQueryWrapper<SysMessageRecord>()
-                .eq(SysMessageRecord::getTenantId, tenantId).eq(SysMessageRecord::getRecordId, recordId));
+        SysMessageRecord record = records.selectByTenantAndId(tenantId, recordId);
         if (record == null) throw new ServiceException("消息记录不存在", 404);
         return record;
     }

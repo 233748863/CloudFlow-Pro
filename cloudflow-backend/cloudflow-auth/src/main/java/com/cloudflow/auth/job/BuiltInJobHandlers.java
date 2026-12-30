@@ -1,7 +1,5 @@
 package com.cloudflow.auth.job;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.cloudflow.auth.domain.SysMessageRecord;
 import com.cloudflow.auth.mapper.SysMessageRecordMapper;
 import com.cloudflow.auth.service.JobPlatformService;
 import com.cloudflow.auth.service.HolidayYearlyReminderService;
@@ -35,9 +33,7 @@ public class BuiltInJobHandlers {
     @JobHandler(value = "messageRecordArchive", desc = "归档消息记录")
     public JobResult archiveMessageRecords() {
         LocalDateTime before = LocalDateTime.now().minusMonths(6);
-        int count = messageRecordMapper.delete(new LambdaQueryWrapper<SysMessageRecord>()
-                .lt(SysMessageRecord::getCreateTime, before)
-                .in(SysMessageRecord::getSendStatus, "SUCCESS", "SKIPPED", "FAILED"));
+        int count = messageRecordMapper.deleteArchivedBefore(before);
         return JobResult.success(count, "已归档消息记录 " + count + " 条");
     }
 

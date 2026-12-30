@@ -23,4 +23,8 @@ public interface SysRoleMapper extends BaseMapper<SysRole> {
                                          @Param("status") String status);
 
     List<RoleOptionDTO> selectActiveRoleOptions();
+
+    SysRole selectByRoleIdAndTenant(@Param("roleId") Long roleId, @Param("tenantId") Long tenantId);
+
+    SysRole selectOneByRoleKey(@Param("roleKey") String roleKey, @Param("tenantId") Long tenantId);
 }

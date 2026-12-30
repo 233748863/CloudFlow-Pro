@@ -1,7 +1,5 @@
 package com.cloudflow.auth.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.auth.domain.SysFile;
 import com.cloudflow.auth.domain.SysPrintTemplate;
@@ -42,13 +40,9 @@ public class SysPrintTemplateService {
     private final ObjectMapper json;
 
     public PageResult<SysPrintTemplate> list(String code, String bizType, String status, int pageNum, int pageSize) {
-        LambdaQueryWrapper<SysPrintTemplate> query = scope(tenantId())
-                .select(SysPrintTemplate.class, field -> !List.of("template_content", "variables_declare").contains(field.getColumn()))
-                .like(trim(code) != null, SysPrintTemplate::getTemplateCode, trim(code))
-                .eq(trim(bizType) != null, SysPrintTemplate::getBizType, upper(bizType))
-                .eq(trim(status) != null, SysPrintTemplate::getStatus, upper(status))
-                .orderByDesc(SysPrintTemplate::getDefaultFlag).orderByDesc(SysPrintTemplate::getTemplateId);
-        Page<SysPrintTemplate> page = mapper.selectPage(new Page<>(Math.max(1, pageNum), Math.max(1, Math.min(200, pageSize))), query);
+        Page<SysPrintTemplate> page = mapper.selectTemplatePage(
+                new Page<>(Math.max(1, pageNum), Math.max(1, Math.min(200, pageSize))),
+                tenantId(), trim(code), upper(bizType), upper(status));
         return new PageResult<>(page.getRecords(), page.getTotal(), page.getCurrent(), page.getSize());
     }
 
@@ -58,11 +52,7 @@ public class SysPrintTemplateService {
 
     /** 业务用户只读取启用模板的展示信息，不向其返回模板正文或私有附件。 */
     public List<PrintTemplateOption> optionsForPrint(String bizType) {
-        return mapper.selectList(scope(tenantId()).eq(SysPrintTemplate::getBizType, bizType)
-                .eq(SysPrintTemplate::getStatus, "ENABLED")
-                .select(SysPrintTemplate::getTemplateId, SysPrintTemplate::getTemplateCode, SysPrintTemplate::getTemplateName,
-                        SysPrintTemplate::getTemplateFormat, SysPrintTemplate::getOutputFormat, SysPrintTemplate::getDefaultFlag)
-                .orderByDesc(SysPrintTemplate::getDefaultFlag).orderByAsc(SysPrintTemplate::getTemplateId))
+        return mapper.selectEnabledOptionsByBizType(tenantId(), bizType)
                 .stream().map(row -> new PrintTemplateOption(row.getTemplateCode(), row.getTemplateName(),
                         row.getTemplateFormat(), row.getOutputFormat(), row.getDefaultFlag())).toList();
     }
@@ -70,11 +60,8 @@ public class SysPrintTemplateService {
     public record PrintTemplateOption(String templateCode, String templateName, String templateFormat, String outputFormat, Integer defaultFlag) { }
 
     public SysPrintTemplate selectForPrint(String bizType, String code) {
-        LambdaQueryWrapper<SysPrintTemplate> query = scope(tenantId())
-                .eq(SysPrintTemplate::getBizType, bizType).eq(SysPrintTemplate::getStatus, "ENABLED");
-        if (trim(code) == null) query.eq(SysPrintTemplate::getDefaultFlag, 1);
-        else query.eq(SysPrintTemplate::getTemplateCode, required(code, 50, "模板编码"));
-        List<SysPrintTemplate> matches = mapper.selectList(query);
+        String templateCode = trim(code) == null ? null : required(code, 50, "模板编码");
+        List<SysPrintTemplate> matches = mapper.selectEnabledForPrint(tenantId(), bizType, templateCode);
         if (matches.isEmpty()) throw new ServiceException("未找到启用的打印模板，请先配置模板", 404);
         if (matches.size() != 1) throw new ServiceException("打印模板配置冲突，请联系管理员", 409);
         return matches.get(0);
@@ -140,16 +127,11 @@ public class SysPrintTemplateService {
             next.setCreateBy(operator());
             next.setCreateTime(next.getUpdateTime());
             if (mapper.insert(next) != 1) throw new ServiceException("模板保存失败");
-        } else if (mapper.update(next, new LambdaUpdateWrapper<SysPrintTemplate>()
-                .eq(SysPrintTemplate::getTemplateId, next.getTemplateId()).eq(SysPrintTemplate::getTenantId, tenant)
-                .eq(SysPrintTemplate::getDeleted, 0).eq(SysPrintTemplate::getVersion, previous.getVersion())) != 1) {
+        } else if (mapper.updateByIdTenantAndVersion(next, tenant, previous.getVersion()) != 1) {
             throw new ServiceException("模板已被修改，请刷新后重试", 409);
         }
-        if (uploaded != null && fileMapper.update(null, new LambdaUpdateWrapper<SysFile>()
-                .eq(SysFile::getFileId, uploaded.getFileId()).eq(SysFile::getTenantId, tenant)
-                .eq(SysFile::getDeleted, 0).isNull(SysFile::getBizType)
-                .set(SysFile::getBizType, "PRINT_TEMPLATE").set(SysFile::getBizId, next.getTemplateId().toString())
-                .set(SysFile::getAccessType, "PRIVATE")) != 1) {
+        if (uploaded != null && fileMapper.bindUnboundBizFile(
+                tenant, uploaded.getFileId(), "PRINT_TEMPLATE", next.getTemplateId().toString(), "PRIVATE") != 1) {
             throw new ServiceException("模板附件绑定失败", 409);
         }
         if (next.getDefaultFlag() == 1) mapper.clearOtherDefaults(tenant, next.getBizType(), next.getTemplateId(), operator());
@@ -167,12 +149,8 @@ public class SysPrintTemplateService {
         lockTenant(tenant);
         SysPrintTemplate previous = require(id, tenant);
         if (version == null || !version.equals(previous.getVersion())) throw new ServiceException("模板已被修改，请刷新后重试", 409);
-        if (mapper.update(null, new LambdaUpdateWrapper<SysPrintTemplate>()
-                .eq(SysPrintTemplate::getTemplateId, id).eq(SysPrintTemplate::getTenantId, tenant)
-                .eq(SysPrintTemplate::getDeleted, 0).eq(SysPrintTemplate::getVersion, version)
-                .set(SysPrintTemplate::getDeleted, 1).set(SysPrintTemplate::getDefaultFlag, 0)
-                .set(SysPrintTemplate::getVersion, Math.addExact(version, 1))
-                .set(SysPrintTemplate::getUpdateBy, operator()).set(SysPrintTemplate::getUpdateTime, LocalDateTime.now())) != 1) {
+        if (mapper.softDeleteByIdTenantAndVersion(
+                id, tenant, version, Math.addExact(version, 1), operator(), LocalDateTime.now()) != 1) {
             throw new ServiceException("模板已被修改，请刷新后重试", 409);
         }
         if (previous.getTemplateFileUrl() != null) {
@@ -252,7 +230,7 @@ public class SysPrintTemplateService {
 
     private SysPrintTemplate require(Long id, Long tenant) {
         if (id == null || id <= 0) throw new ServiceException("模板ID无效", 400);
-        SysPrintTemplate template = mapper.selectOne(scope(tenant).eq(SysPrintTemplate::getTemplateId, id));
+        SysPrintTemplate template = mapper.selectByIdAndTenant(tenant, id);
         if (template == null) throw new ServiceException("模板不存在或无权访问", 404);
         return template;
     }
@@ -264,9 +242,6 @@ public class SysPrintTemplateService {
         return file;
     }
 
-    private LambdaQueryWrapper<SysPrintTemplate> scope(Long tenant) {
-        return new LambdaQueryWrapper<SysPrintTemplate>().eq(SysPrintTemplate::getTenantId, tenant).eq(SysPrintTemplate::getDeleted, 0);
-    }
     private void lockTenant(Long tenant) { if (mapper.lockTenant(tenant) == null) throw new ServiceException("租户不存在", 403); }
     private Long tenantId() {
         if (UserContext.getUserId() == null || UserContext.getTenantId() == null) throw new ServiceException("缺少当前用户或租户", 403);

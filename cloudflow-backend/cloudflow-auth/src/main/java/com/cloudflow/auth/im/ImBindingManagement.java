@@ -105,7 +105,7 @@ public class ImBindingManagement {
     private void validate(ImActors.Actor actor, ImBindingRow row) {
         if (row == null || !Objects.equals(row.getTenantId(), actor.tenantId()) || row.getMappingId() == null || row.getMappingId() <= 0
                 || row.getConfigId() == null || row.getConfigId() <= 0 || row.getUserId() == null || row.getUserId() <= 0
-                || !"WECOM".equals(row.getImType()) || row.getVersion() == null || row.getVersion() < 0 || row.getVersion() == Integer.MAX_VALUE
+                || !ImProviderTypes.isSupported(row.getImType()) || row.getVersion() == null || row.getVersion() < 0 || row.getVersion() == Integer.MAX_VALUE
                 || row.getBindType() == null || !List.of("AUTO_SYNC", "MANUAL_BIND", "SCAN_BIND").contains(row.getBindType())
                 || row.getStatus() == null || !List.of("ACTIVE", "OUT_OF_SCOPE", "DISABLED").contains(row.getStatus())) throw ImFailure.bindingChanged();
     }

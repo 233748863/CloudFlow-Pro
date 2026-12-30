@@ -54,7 +54,9 @@ public class SysDeptController {
     @SysLog("修改部门")
     @SaCheckPermission("system:dept:edit")
     public R<Boolean> edit(@Valid @RequestBody SysDeptSaveDTO dto) {
-        return R.ok(sysDeptAdminService.updateDept(toEntity(dto)));
+        boolean leaderSpecified = Boolean.TRUE.equals(dto.getLeaderUserIdSpecified()) || dto.getLeaderUserId() != null;
+        boolean calendarSpecified = Boolean.TRUE.equals(dto.getHolidayCalendarIdSpecified()) || dto.getHolidayCalendarId() != null;
+        return R.ok(sysDeptAdminService.updateDept(toEntity(dto), leaderSpecified, calendarSpecified));
     }
 
     @PostMapping("/migrate")

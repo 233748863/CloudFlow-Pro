@@ -1,6 +1,5 @@
 package com.cloudflow.auth.portal;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.auth.domain.SysFile;
 import com.cloudflow.auth.mapper.SysFileMapper;
 import com.cloudflow.auth.service.remote.RemotePortalKnowledgeService;
@@ -55,8 +54,7 @@ public class PortalKnowledgeFileService {
     }
 
     private SysFile storedFile(PortalIdentity identity, PortalKnowledgeFile allowed) {
-        SysFile file = files.selectOne(new LambdaQueryWrapper<SysFile>().eq(SysFile::getTenantId, identity.tenantId())
-                .eq(SysFile::getFileId, allowed.attachment().getFileId()).eq(SysFile::getDeleted, 0));
+        SysFile file = files.selectByIdAndTenant(identity.tenantId(), allowed.attachment().getFileId());
         if (file == null || !"PRIVATE".equals(file.getAccessType()) || file.getBizType() != null && !file.getBizType().isBlank()
                 || file.getFileType() == null || !file.getFileType().matches("[a-z0-9]{1,10}")
                 || !Objects.equals(file.getFileName(), allowed.attachment().getFileName())

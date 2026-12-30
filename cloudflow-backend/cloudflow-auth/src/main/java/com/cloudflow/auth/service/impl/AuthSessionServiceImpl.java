@@ -259,7 +259,7 @@ public class AuthSessionServiceImpl implements AuthSessionService {
         List<String> effectivePermissions = new ArrayList<>(
                 currentPermissions.internalPermissions(userId, sessionTenantId, rawPermissions));
 
-        List<SysMenu> menuEntities = loadMenusForSession(userId, sessionTenantId, effectivePermissions);
+        List<com.cloudflow.auth.domain.vo.SysMenuTreeVO> menuEntities = loadMenusForSession(userId, sessionTenantId, effectivePermissions);
         List<AuthMenuNodeVO> menus = convertMenuTree(menuEntities);
 
         AuthCookieSupport.addAuthCookies(request, response, rawToken, tokenService.getExpirationSeconds());
@@ -395,7 +395,7 @@ public class AuthSessionServiceImpl implements AuthSessionService {
                 ? new ArrayList<>(userInfo.getPermissions()) : Collections.emptyList();
         List<String> effectivePermissions = new ArrayList<>(
                 currentPermissions.internalPermissions(user.getUserId(), tenant.getTenantId(), rawPermissions));
-        List<SysMenu> menuEntities = loadMenusForSession(user.getUserId(), tenant.getTenantId(), effectivePermissions);
+        List<com.cloudflow.auth.domain.vo.SysMenuTreeVO> menuEntities = loadMenusForSession(user.getUserId(), tenant.getTenantId(), effectivePermissions);
 
         TotpStatusVO totpStatus = totpService.getStatus(user.getUserId(), user.getTenantId());
         AuthUserProfileVO profile = buildProfile(user, tenant, tenant.getTenantId(),
@@ -413,7 +413,7 @@ public class AuthSessionServiceImpl implements AuthSessionService {
         return vo;
     }
 
-    private List<SysMenu> loadMenusForSession(Long userId, Long tenantId, List<String> effectivePermissions) {
+    private List<com.cloudflow.auth.domain.vo.SysMenuTreeVO> loadMenusForSession(Long userId, Long tenantId, List<String> effectivePermissions) {
         Long prevUserId = UserContext.getUserId();
         Long prevTenantId = UserContext.getTenantId();
         Set<String> prevPermissions = UserContext.getPermissions();
@@ -463,12 +463,12 @@ public class AuthSessionServiceImpl implements AuthSessionService {
         return profile;
     }
 
-    private List<AuthMenuNodeVO> convertMenuTree(List<SysMenu> entities) {
+    private List<AuthMenuNodeVO> convertMenuTree(List<com.cloudflow.auth.domain.vo.SysMenuTreeVO> entities) {
         if (entities == null || entities.isEmpty()) {
             return Collections.emptyList();
         }
         List<AuthMenuNodeVO> nodes = new ArrayList<>(entities.size());
-        for (SysMenu entity : entities) {
+        for (com.cloudflow.auth.domain.vo.SysMenuTreeVO entity : entities) {
             AuthMenuNodeVO node = new AuthMenuNodeVO();
             node.setMenuId(entity.getMenuId());
             node.setParentId(entity.getParentId());

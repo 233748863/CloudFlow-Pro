@@ -1,6 +1,5 @@
 package com.cloudflow.auth.importing;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.auth.domain.dto.HolidayDateItemDTO;
 import com.cloudflow.auth.mapper.HolidayImportMapper;
 import com.cloudflow.auth.service.HolidayManagementService;
@@ -62,9 +61,7 @@ public class HolidayImport implements ImportDefinition<HolidayImport.Row>, Impor
 
     @Override
     public void prepare(ImportContext context) {
-        context.addReferences("CALENDAR", calendars.selectList(new LambdaQueryWrapper<HolidayCalendar>()
-                .eq(HolidayCalendar::getTenantId, context.getTenantId()).eq(HolidayCalendar::getDeleted, 0)
-                .eq(HolidayCalendar::getStatus, "ENABLED")).stream()
+        context.addReferences("CALENDAR", calendars.selectEnabledByTenant(context.getTenantId()).stream()
                 .map(calendar -> new ImportReference(calendar.getCalendarCode(), calendar.getCalendarName(), calendar.getCalendarId())).toList());
     }
 

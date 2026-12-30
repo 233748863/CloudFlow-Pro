@@ -32,9 +32,6 @@ public class SysRole {
      */
     private String dsScope;
 
-    @TableField(exist = false)
-    private Long[] menuIds;
-    
     /**
      * 创建人
      */

@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.auth.mapper.SysFileMapper">
+    <sql id="Base_Column_List">
+        file_id, tenant_id, file_name, file_path, url, storage_type, config_id,
+        file_hash, bucket, object_key, access_type, biz_type, biz_id, portal_owner_id,
+        ref_count, file_size, file_type, create_by, create_time, deleted, remark
+    </sql>
     <select id="lockReusableId" resultType="java.lang.Long" useCache="false" flushCache="true">
         SELECT MIN(file_id) FROM sys_file WHERE tenant_id = #{tenantId} AND deleted = 0 AND file_hash = #{hash}
             AND file_size = #{size} AND storage_type = #{storageType}
@@ -162,4 +167,72 @@
           </choose>
         LIMIT 1
     </select>
+
+    <select id="countActiveByConfigId" resultType="long">
+        SELECT COUNT(1)
+        FROM sys_file
+        WHERE config_id = #{configId}
+          AND deleted = 0
+    </select>
+
+    <select id="selectUserPublicFilePage" resultType="com.cloudflow.auth.domain.SysFile">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_file
+        WHERE deleted = 0
+          AND tenant_id = #{tenantId}
+          AND portal_owner_id IS NULL
+          AND create_by = #{createBy}
+          AND (biz_type IS NULL OR biz_type = '')
+          AND (file_type IS NULL OR file_type NOT IN
+            <foreach collection="privateTypes" item="privateType" open="(" separator="," close=")">
+                #{privateType}
+            </foreach>)
+        <if test="fileName != null and fileName != ''">
+          AND file_name LIKE CONCAT('%', #{fileName}, '%')
+        </if>
+        <choose>
+            <when test="(fileTypeAliases != null and fileTypeAliases.size() &gt; 0) or (fileTypePrefixes != null and fileTypePrefixes.size() &gt; 0)">
+                AND (
+                    1 = 0
+                    <if test="fileTypeAliases != null and fileTypeAliases.size() &gt; 0">
+                        OR file_type IN
+                        <foreach collection="fileTypeAliases" item="alias" open="(" separator="," close=")">
+                            #{alias}
+                        </foreach>
+                    </if>
+                    <if test="fileTypePrefixes != null and fileTypePrefixes.size() &gt; 0">
+                        <foreach collection="fileTypePrefixes" item="prefix">
+                            OR file_type LIKE CONCAT(#{prefix}, '%')
+                        </foreach>
+                    </if>
+                )
+            </when>
+            <when test="exactFileType != null and exactFileType != ''">
+                AND file_type = #{exactFileType}
+            </when>
+        </choose>
+        ORDER BY create_time DESC
+    </select>
+
+    <select id="selectByIdAndTenant" resultType="com.cloudflow.auth.domain.SysFile">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_file
+        WHERE file_id = #{fileId}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <update id="bindUnboundBizFile">
+        UPDATE sys_file
+        SET biz_type = #{bizType},
+            biz_id = #{bizId}
+            <if test="accessType != null and accessType != ''">
+                , access_type = #{accessType}
+            </if>
+        WHERE file_id = #{fileId}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+          AND biz_type IS NULL
+    </update>
 </mapper>

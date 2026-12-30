@@ -1,6 +1,5 @@
 package com.cloudflow.auth.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.auth.domain.SysMenu;
 import com.cloudflow.auth.domain.vo.SysMenuTreeVO;
 import com.cloudflow.auth.mapper.SysMenuMapper;
@@ -69,15 +68,9 @@ public class SysMenuServiceImpl implements ISysMenuService {
 
     @Override
     public List<SysMenu> selectMenuList(SysMenu menu, Long userId) {
-        LambdaQueryWrapper<SysMenu> wrapper = new LambdaQueryWrapper<>();
-        if (menu != null && StringUtils.hasText(menu.getMenuName())) {
-            wrapper.like(SysMenu::getMenuName, menu.getMenuName());
-        }
-        if (menu != null && StringUtils.hasText(menu.getStatus())) {
-            wrapper.eq(SysMenu::getStatus, menu.getStatus());
-        }
-        wrapper.orderByAsc(SysMenu::getParentId, SysMenu::getOrderNum);
-        return permittedMenus(menuMapper.selectList(wrapper));
+        String menuName = menu != null && StringUtils.hasText(menu.getMenuName()) ? menu.getMenuName() : null;
+        String status = menu != null && StringUtils.hasText(menu.getStatus()) ? menu.getStatus() : null;
+        return permittedMenus(menuMapper.selectMenuListByFilter(menuName, status));
     }
 
     @Override
@@ -96,15 +89,11 @@ public class SysMenuServiceImpl implements ISysMenuService {
     }
 
     @Override
-    public List<SysMenu> selectMenuTreeByUserId(Long userId) {
+    public List<SysMenuTreeVO> selectMenuTreeByUserId(Long userId) {
         if (SecurityUtils.isAdmin(userId)) {
-            LambdaQueryWrapper<SysMenu> wrapper = new LambdaQueryWrapper<>();
-            wrapper.in(SysMenu::getMenuType, "M", "C");
-            wrapper.eq(SysMenu::getStatus, "0");
-            wrapper.orderByAsc(SysMenu::getParentId, SysMenu::getOrderNum);
-            return getChildPerms(permittedTreeMenus(menuMapper.selectList(wrapper), userId), 0);
+            return buildMenuTreeVOByParent(permittedTreeMenus(menuMapper.selectActiveAdminMenuTree(), userId), 0L);
         }
-        return getChildPerms(permittedTreeMenus(menuMapper.selectMenuTreeByUserId(userId), userId), 0);
+        return buildMenuTreeVOByParent(permittedTreeMenus(menuMapper.selectMenuTreeByUserId(userId), userId), 0L);
     }
 
     private List<SysMenu> permittedMenus(List<SysMenu> menus) {
@@ -188,9 +177,7 @@ public class SysMenuServiceImpl implements ISysMenuService {
     @Audit(name = "删除菜单", highRisk = true)
     @CacheEvict(value = {CacheConstants.MENU_DETAILS, CacheConstants.USER_MENUS}, allEntries = true)
     public int deleteMenuById(Long menuId) {
-        LambdaQueryWrapper<SysMenu> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(SysMenu::getParentId, menuId);
-        if (menuMapper.selectCount(wrapper) > 0) {
+        if (menuMapper.countByParentId(menuId) > 0) {
             throw new RuntimeException("存在子菜单,不允许删除");
         }
         int rows = menuMapper.deleteById(menuId);
@@ -204,27 +191,27 @@ public class SysMenuServiceImpl implements ISysMenuService {
         }
     }
 
-    public List<SysMenu> getChildPerms(List<SysMenu> list, int parentId) {
-        Map<Long, List<SysMenu>> children = new HashMap<>();
+    private List<SysMenuTreeVO> buildMenuTreeVOByParent(List<SysMenu> list, Long parentId) {
+        Map<Long, List<SysMenuTreeVO>> children = new HashMap<>();
         for (SysMenu menu : list) {
-            children.computeIfAbsent(menu.getParentId(), ignored -> new ArrayList<>()).add(menu);
+            children.computeIfAbsent(menu.getParentId(), ignored -> new ArrayList<>()).add(toVO(menu));
         }
-        List<SysMenu> roots = children.getOrDefault((long) parentId, List.of());
+        List<SysMenuTreeVO> roots = children.getOrDefault(parentId, List.of());
         Set<Long> visited = new HashSet<>();
-        for (SysMenu root : roots) {
-            attachChildren(root, children, visited);
+        for (SysMenuTreeVO root : roots) {
+            attachChildrenVO(root, children, visited);
         }
         return roots;
     }
 
-    private void attachChildren(SysMenu menu, Map<Long, List<SysMenu>> children, Set<Long> visited) {
+    private void attachChildrenVO(SysMenuTreeVO menu, Map<Long, List<SysMenuTreeVO>> children, Set<Long> visited) {
         if (!visited.add(menu.getMenuId())) {
             throw new IllegalStateException("菜单关系存在循环或重复编号");
         }
-        List<SysMenu> nested = children.getOrDefault(menu.getMenuId(), List.of());
+        List<SysMenuTreeVO> nested = children.getOrDefault(menu.getMenuId(), List.of());
         menu.setChildren(nested);
-        for (SysMenu child : nested) {
-            attachChildren(child, children, visited);
+        for (SysMenuTreeVO child : nested) {
+            attachChildrenVO(child, children, visited);
         }
     }
 

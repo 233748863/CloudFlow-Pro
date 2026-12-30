@@ -7,4 +7,18 @@
         user_id, post_id, tenant_id
     </sql>
 
+    <select id="selectByUserIds" resultType="com.cloudflow.auth.domain.SysUserPost">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_user_post
+        WHERE user_id IN
+        <foreach collection="userIds" item="userId" open="(" separator="," close=")">
+            #{userId}
+        </foreach>
+    </select>
+
+    <delete id="deleteByUserId">
+        DELETE FROM sys_user_post
+        WHERE user_id = #{userId}
+    </delete>
+
 </mapper>

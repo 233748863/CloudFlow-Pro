@@ -10,7 +10,7 @@ public interface ISysMenuService {
     List<SysMenu> selectMenuList(SysMenu menu, Long userId);
     List<SysMenuTreeVO> selectMenuTreeVO(String menuName, String status, Long userId);
     SysMenuTreeVO selectMenuDetailVO(Long menuId);
-    List<SysMenu> selectMenuTreeByUserId(Long userId);
+    List<SysMenuTreeVO> selectMenuTreeByUserId(Long userId);
     SysMenu selectMenuById(Long menuId);
     Set<String> selectMenuPermsByUserId(Long userId);
     int insertMenu(SysMenu menu);

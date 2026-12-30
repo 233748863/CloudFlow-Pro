@@ -24,8 +24,10 @@ public class ImConfigService {
     private static final String LIST = "system:im:config:list";
     private static final String MANAGE = "system:im:config:manage";
     private static final String TEST = "system:im:config:test";
-    private static final List<ImViews.Provider> PROVIDERS = List.of(new ImViews.Provider("WECOM", "企业微信", true),
-            new ImViews.Provider("DINGTALK", "钉钉", false), new ImViews.Provider("FEISHU", "飞书", false));
+    private static final List<ImViews.Provider> PROVIDERS = List.of(
+            new ImViews.Provider(ImProviderTypes.WECOM, "企业微信", true),
+            new ImViews.Provider(ImProviderTypes.DINGTALK, "钉钉", true),
+            new ImViews.Provider(ImProviderTypes.FEISHU, "飞书", true));
     private final ImActors actors;
     private final ImDatabase database;
     private final ImConfigRules rules;
@@ -112,12 +114,13 @@ public class ImConfigService {
             ImConfigRules.version(current, request.getVersion());
             return current;
         });
-        WeComCredentials credentials = rules.credentials(row);
+        ImProviderCredentials credentials = rules.providerCredentials(row);
         long started = System.nanoTime();
         ImViews.TestResult result;
         try {
             probe.test(credentials);
-            result = new ImViews.TestResult(true, "IM_CONNECTION_VERIFIED", "企业微信凭据验证通过",
+            result = new ImViews.TestResult(true, "IM_CONNECTION_VERIFIED",
+                    ImProviderTypes.displayName(row.getImType()) + "凭据验证通过",
                     elapsed(started), row.getVersion());
         } catch (ImFailure failure) {
             result = new ImViews.TestResult(false, failure.getReasonCode(), failure.getMessage(), elapsed(started), row.getVersion());

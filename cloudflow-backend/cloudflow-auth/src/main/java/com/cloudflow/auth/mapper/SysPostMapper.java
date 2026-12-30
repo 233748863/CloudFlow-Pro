@@ -18,4 +18,8 @@ public interface SysPostMapper extends BaseMapper<SysPost> {
                                    @Param("status") String status);
 
     List<SysPostVO> selectActivePostOptions();
+
+    List<SysPost> selectAllOrdered();
+
+    long countByPostCode(@Param("postCode") String postCode, @Param("excludePostId") Long excludePostId);
 }

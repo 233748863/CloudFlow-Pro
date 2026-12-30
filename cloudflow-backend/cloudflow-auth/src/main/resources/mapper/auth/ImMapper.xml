@@ -3,26 +3,30 @@
 <mapper namespace="com.cloudflow.auth.mapper.ImMapper">
     <select id="managedBindings" resultType="com.cloudflow.auth.im.ImBindingRow">
         SELECT mapping_id, tenant_id, config_id, user_id, im_type, im_user_id, bind_type, bind_time, last_sync_time, status, version
-        FROM sys_im_user_mapping WHERE tenant_id = #{tenantId} AND im_type = 'WECOM'
+        FROM sys_im_user_mapping WHERE tenant_id = #{tenantId} AND im_type IN ('WECOM', 'DINGTALK', 'FEISHU')
         ORDER BY mapping_id LIMIT #{limit} OFFSET #{offset}
     </select>
     <select id="countManagedBindings" resultType="long">
-        SELECT COUNT(*) FROM sys_im_user_mapping WHERE tenant_id = #{tenantId} AND im_type = 'WECOM'
+        SELECT COUNT(*) FROM sys_im_user_mapping WHERE tenant_id = #{tenantId} AND im_type IN ('WECOM', 'DINGTALK', 'FEISHU')
     </select>
     <select id="managedBinding" resultType="com.cloudflow.auth.im.ImBindingRow">
         SELECT mapping_id, tenant_id, config_id, user_id, im_type, im_user_id, bind_type, bind_time, last_sync_time, status, version
-        FROM sys_im_user_mapping WHERE tenant_id = #{tenantId} AND mapping_id = #{mappingId} AND im_type = 'WECOM'
+        FROM sys_im_user_mapping WHERE tenant_id = #{tenantId} AND mapping_id = #{mappingId} AND im_type IN ('WECOM', 'DINGTALK', 'FEISHU')
     </select>
     <update id="changeManagedBinding">
         UPDATE sys_im_user_mapping SET status = #{afterStatus}, version = version + 1, update_by = #{operator}, update_time = NOW()
         WHERE tenant_id = #{tenantId} AND mapping_id = #{mappingId} AND version = #{version}
-          AND version &lt; 2147483647 AND im_type = 'WECOM' AND bind_type = 'AUTO_SYNC' AND status = #{beforeStatus}
+          AND version &lt; 2147483647 AND im_type IN ('WECOM', 'DINGTALK', 'FEISHU') AND bind_type = 'AUTO_SYNC' AND status = #{beforeStatus}
           AND ((#{afterStatus} = 'DISABLED' AND status IN ('ACTIVE', 'OUT_OF_SCOPE'))
             OR (#{afterStatus} = 'ACTIVE' AND status = 'DISABLED'))
     </update>
     <select id="ownBindings" resultType="com.cloudflow.auth.im.ImBindingRow">
         SELECT mapping_id, tenant_id, config_id, user_id, im_type, im_user_id, bind_type, bind_time, last_sync_time, status, version
         FROM sys_im_user_mapping WHERE tenant_id = #{tenantId} AND user_id = #{userId} AND im_type = 'WECOM' LIMIT 2
+    </select>
+    <select id="ownBindingsByType" resultType="com.cloudflow.auth.im.ImBindingRow">
+        SELECT mapping_id, tenant_id, config_id, user_id, im_type, im_user_id, bind_type, bind_time, last_sync_time, status, version
+        FROM sys_im_user_mapping WHERE tenant_id = #{tenantId} AND user_id = #{userId} AND im_type = #{imType} LIMIT 2
     </select>
     <select id="bindingConflicts" resultType="com.cloudflow.auth.im.ImBindingRow">
         SELECT mapping_id, tenant_id, config_id, user_id, im_type, im_user_id, bind_type, bind_time, last_sync_time, status, version
@@ -46,6 +50,9 @@
     </select>
     <select id="loginConfigurations" resultType="com.cloudflow.auth.im.ImConfigRow">
         SELECT * FROM sys_im_config WHERE tenant_id = #{tenantId} AND im_type = 'WECOM' AND deleted = 0 LIMIT 2
+    </select>
+    <select id="configsByType" resultType="com.cloudflow.auth.im.ImConfigRow">
+        SELECT * FROM sys_im_config WHERE tenant_id = #{tenantId} AND im_type = #{imType} AND deleted = 0 LIMIT 2
     </select>
     <select id="loginBindings" resultType="com.cloudflow.auth.im.ImLoginAccounts$Binding">
         SELECT mapping_id, tenant_id, config_id, user_id, im_user_id AS external_user_id, status, version
@@ -168,12 +175,12 @@
     <select id="organizationDepartmentMappings" resultType="com.cloudflow.auth.im.ImLocalOrganization$DepartmentMapping">
         SELECT tenant_id, mapping_id AS id, config_id, dept_id AS department_id, im_dept_id AS external_id,
             im_parent_dept_id AS external_parent_id, status, version
-        FROM sys_im_dept_mapping WHERE tenant_id = #{tenantId} AND config_id = #{configId} AND im_type = 'WECOM'
+        FROM sys_im_dept_mapping WHERE tenant_id = #{tenantId} AND config_id = #{configId}
         ORDER BY mapping_id LIMIT #{limit}
     </select>
     <select id="organizationUserMappings" resultType="com.cloudflow.auth.im.ImLocalOrganization$UserMapping">
         SELECT tenant_id, mapping_id AS id, config_id, user_id, im_user_id AS external_id, bind_type, last_sync_time, status, version
-        FROM sys_im_user_mapping WHERE tenant_id = #{tenantId} AND config_id = #{configId} AND im_type = 'WECOM'
+        FROM sys_im_user_mapping WHERE tenant_id = #{tenantId} AND config_id = #{configId}
         ORDER BY mapping_id LIMIT #{limit}
     </select>
     <select id="protectedOrganizationUsers" resultType="long">

@@ -1,6 +1,5 @@
 package com.cloudflow.auth.config;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.auth.config.properties.AuthOssProperties;
 import com.cloudflow.auth.config.properties.FileStorageProperties;
 import com.cloudflow.auth.domain.SysFileConfig;
@@ -33,8 +32,7 @@ public class FileStorageStartupValidator implements ApplicationRunner {
         boolean skipped = Boolean.TRUE.equals(TenantContext.getTenantSkip());
         try {
             TenantContext.setTenantSkip();
-            for (SysFileConfig config : mapper.selectList(new LambdaQueryWrapper<SysFileConfig>()
-                    .eq(SysFileConfig::getDeleted, 0).eq(SysFileConfig::getStatus, "ENABLED"))) {
+            for (SysFileConfig config : mapper.selectAllEnabled()) {
                 configurations.storage(config);
             }
         } finally {

@@ -1,7 +1,5 @@
 package com.cloudflow.auth.portal;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.cloudflow.auth.domain.SysMessageChannel;
 import com.cloudflow.auth.domain.SysPortalUser;
 import com.cloudflow.auth.mapper.SysMessageChannelMapper;
 import com.cloudflow.auth.message.MessageDeliveryService;
@@ -50,10 +48,7 @@ public class PortalInvitationMail {
         String reason = access.unavailableReason();
         if (reason != null) return reason;
         if (!encryptionConfigured) return "尚未配置邮件载荷加密密钥，邀请未发送";
-        Long available = channels.selectCount(new LambdaQueryWrapper<SysMessageChannel>()
-                .eq(SysMessageChannel::getTenantId, tenantId).eq(SysMessageChannel::getChannelType, "EMAIL")
-                .eq(SysMessageChannel::getStatus, "ENABLED").eq(SysMessageChannel::getImplementedFlag, 1)
-                .eq(SysMessageChannel::getDeleted, 0));
+        long available = channels.countEnabledImplemented(tenantId, "EMAIL");
         return available == 0 ? "尚未配置可用邮件渠道，邀请未发送" : null;
     }
 

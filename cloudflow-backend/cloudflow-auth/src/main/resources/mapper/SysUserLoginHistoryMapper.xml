@@ -68,4 +68,15 @@
         ORDER BY date ASC
     </select>
 
+    <select id="selectLatestByUser" resultType="com.cloudflow.auth.domain.SysUserLoginHistory">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_user_login_history
+        WHERE user_id = #{userId}
+        <if test="tenantId != null">
+            AND tenant_id = #{tenantId}
+        </if>
+        ORDER BY login_time DESC
+        LIMIT 1
+    </select>
+
 </mapper>

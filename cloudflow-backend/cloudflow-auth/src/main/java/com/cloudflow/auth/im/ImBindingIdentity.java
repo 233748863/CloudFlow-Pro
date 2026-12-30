@@ -1,6 +1,5 @@
 package com.cloudflow.auth.im;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.auth.domain.SysUser;
 import com.cloudflow.auth.domain.SysUserTotp;
 import com.cloudflow.auth.mapper.SysUserTotpMapper;
@@ -100,8 +99,7 @@ public class ImBindingIdentity {
                     || user.getVersion() == null || user.getVersion() < 0 || user.getVersion() == Integer.MAX_VALUE
                     || user.getPassword() == null || user.getPassword().isBlank() || user.getUserName() == null || user.getUserName().isBlank()
                     || blacklist.isBanned(actor.userId()) || locks.isLocked(user.getUserName(), actor.tenantId())) throw ImFailure.unauthenticated();
-            List<SysUserTotp> records = totpAccounts.selectList(new LambdaQueryWrapper<SysUserTotp>()
-                    .eq(SysUserTotp::getTenantId, actor.tenantId()).eq(SysUserTotp::getUserId, actor.userId()));
+            List<SysUserTotp> records = totpAccounts.selectByTenantAndUser(actor.tenantId(), actor.userId());
             if (records.size() > 1) throw ImFailure.bindingVerificationUnavailable();
             SysUserTotp record = records.isEmpty() ? null : records.get(0);
             if (record != null && (record.getId() == null || record.getId() <= 0

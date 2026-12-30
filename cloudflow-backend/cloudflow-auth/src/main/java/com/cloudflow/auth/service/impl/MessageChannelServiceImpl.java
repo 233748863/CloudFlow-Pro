@@ -1,7 +1,5 @@
 package com.cloudflow.auth.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.auth.domain.SysMessageChannel;
@@ -52,15 +50,10 @@ public class MessageChannelServiceImpl extends ServiceImpl<SysMessageChannelMapp
     public PageResult<SysMessageChannelVO> list(String channelType, String status, int pageNum, int pageSize) {
         String normalizedType = StringUtils.hasText(channelType) ? channelType.toUpperCase(Locale.ROOT) : null;
         String normalizedStatus = StringUtils.hasText(status) ? status.toUpperCase(Locale.ROOT) : null;
-        LambdaQueryWrapper<SysMessageChannel> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(SysMessageChannel::getTenantId, tenantId())
-                .eq(SysMessageChannel::getDeleted, 0)
-                .eq(StringUtils.hasText(normalizedType), SysMessageChannel::getChannelType, normalizedType)
-                .eq(StringUtils.hasText(normalizedStatus), SysMessageChannel::getStatus, normalizedStatus)
-                .orderByAsc(SysMessageChannel::getPriority, SysMessageChannel::getChannelId);
         int safePage = Math.max(1, pageNum);
         int safeSize = Math.max(1, Math.min(200, pageSize));
-        Page<SysMessageChannel> page = baseMapper.selectPage(new Page<>(safePage, safeSize), wrapper);
+        Page<SysMessageChannel> page = baseMapper.selectChannelPage(
+                new Page<>(safePage, safeSize), tenantId(), normalizedType, normalizedStatus);
         List<SysMessageChannelVO> result = page.getRecords().stream().map(this::toVO).toList();
         return new PageResult<>(result, page.getTotal(), page.getCurrent(), page.getSize());
     }
@@ -128,13 +121,7 @@ public class MessageChannelServiceImpl extends ServiceImpl<SysMessageChannelMapp
                 : (StringUtils.hasText(oldStatus) ? oldStatus.trim().toUpperCase(Locale.ROOT) : "ENABLED"));
         channel.setUpdateBy(userName());
         channel.setUpdateTime(LocalDateTime.now());
-        boolean updated = update(channel, new LambdaUpdateWrapper<SysMessageChannel>()
-                .eq(SysMessageChannel::getChannelId, channel.getChannelId())
-                .eq(SysMessageChannel::getTenantId, tenantId())
-                .eq(SysMessageChannel::getDeleted, 0)
-                .set(channel.getFromAddress() == null, SysMessageChannel::getFromAddress, null)
-                .set(channel.getRateLimitMinute() == null, SysMessageChannel::getRateLimitMinute, null)
-                .set(channel.getDailyLimit() == null, SysMessageChannel::getDailyLimit, null));
+        boolean updated = baseMapper.updateOwnedChannel(tenantId(), channel) > 0;
         if (!updated) throw new ServiceException("消息渠道已被其他操作修改，请刷新后重试", 409);
         auditChange("修改消息渠道", channel, oldStatus, channel.getStatus());
     }
@@ -167,10 +154,7 @@ public class MessageChannelServiceImpl extends ServiceImpl<SysMessageChannelMapp
         if (ids == null || ids.isEmpty()) return;
         for (Long id : ids) {
             SysMessageChannel channel = getOwned(id);
-            int removed = baseMapper.delete(new LambdaQueryWrapper<SysMessageChannel>()
-                    .eq(SysMessageChannel::getChannelId, id)
-                    .eq(SysMessageChannel::getTenantId, tenantId())
-                    .eq(SysMessageChannel::getVersion, channel.getVersion()));
+            int removed = baseMapper.softDeleteByIdTenantAndVersion(tenantId(), id, channel.getVersion());
             if (removed != 1) throw new ServiceException("消息渠道已被其他操作修改，请刷新后重试", 409);
             auditChange("删除消息渠道", channel, channel.getStatus(), "DELETED");
         }
@@ -200,10 +184,7 @@ public class MessageChannelServiceImpl extends ServiceImpl<SysMessageChannelMapp
     }
 
     private SysMessageChannel getOwned(Long id) {
-        SysMessageChannel channel = getOne(new LambdaQueryWrapper<SysMessageChannel>()
-                .eq(SysMessageChannel::getChannelId, id)
-                .eq(SysMessageChannel::getTenantId, tenantId())
-                .eq(SysMessageChannel::getDeleted, 0));
+        SysMessageChannel channel = baseMapper.selectByIdAndTenant(tenantId(), id);
         if (channel == null) throw new ServiceException("消息渠道不存在", 404);
         return channel;
     }

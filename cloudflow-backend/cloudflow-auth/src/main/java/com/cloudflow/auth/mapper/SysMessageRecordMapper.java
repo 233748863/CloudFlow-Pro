@@ -89,4 +89,34 @@ public interface SysMessageRecordMapper extends BaseMapper<SysMessageRecord> {
             @Param("channelType") String channelType,
             @Param("bizId") String bizId,
             @Param("threshold") LocalDateTime threshold);
+
+    int deleteArchivedBefore(@Param("before") LocalDateTime before);
+
+    int updateSendTime(
+            @Param("tenantId") Long tenantId,
+            @Param("recordId") Long recordId,
+            @Param("sendTime") LocalDateTime sendTime);
+
+    int updateChannelId(
+            @Param("tenantId") Long tenantId,
+            @Param("recordId") Long recordId,
+            @Param("channelId") Long channelId);
+
+    int updateDeliveryOutcome(
+            @Param("tenantId") Long tenantId,
+            @Param("recordId") Long recordId,
+            @Param("sendStatus") String sendStatus,
+            @Param("skipReason") String skipReason,
+            @Param("errorMsg") String errorMsg,
+            @Param("retryCount") Integer retryCount,
+            @Param("updateTime") LocalDateTime updateTime);
+
+    SysMessageRecord selectByTenantAndId(
+            @Param("tenantId") Long tenantId,
+            @Param("recordId") Long recordId);
+
+    List<SysMessageRecord> selectByOutboxEventAndChannel(
+            @Param("tenantId") Long tenantId,
+            @Param("outboxEventId") String outboxEventId,
+            @Param("channelType") String channelType);
 }

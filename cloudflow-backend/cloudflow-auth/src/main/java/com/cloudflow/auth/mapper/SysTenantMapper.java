@@ -26,4 +26,12 @@ public interface SysTenantMapper extends BaseMapper<SysTenant> {
     SysTenantVO selectTenantDetailVO(@Param("tenantId") Long tenantId);
 
     List<Map<String, Object>> countActiveUsersByTenantIds(@Param("tenantIds") List<Long> tenantIds);
+
+    List<Long> selectActiveTenantIds();
+
+    List<Long> selectAllExistingTenantIds();
+
+    SysTenant selectByTenantCode(@Param("tenantCode") String tenantCode);
+
+    SysTenant selectActiveByTenantCode(@Param("tenantCode") String tenantCode);
 }

@@ -44,4 +44,15 @@
           </if>
         ORDER BY portal_user_id DESC
     </select>
+    <select id="selectActiveByTenantAndId" resultType="com.cloudflow.auth.domain.SysPortalUser">
+        SELECT portal_user_id, tenant_id, user_type, ref_biz_type, ref_biz_id, customer_id, login_account,
+               password_hash, email, phone, status, last_login_time, last_login_ip, fail_count, locked_until,
+               activate_token_hash, activate_expire_time, activate_consumed_time, session_version,
+               deleted, version, create_by, create_time, update_by, update_time
+        FROM sys_portal_user
+        WHERE tenant_id = #{tenantId}
+          AND portal_user_id = #{portalUserId}
+          AND deleted = 0
+        LIMIT 1
+    </select>
 </mapper>

@@ -37,7 +37,7 @@ public class ImSyncService {
     private final ImActors actors;
     private final ImDatabase database;
     private final ImConfigRules rules;
-    private final ImOrgProvider provider;
+    private final List<ImOrgProvider> providers;
     private final ImLocalOrganizationReader localReader;
     private final ImSyncPlanner planner;
     private final ImOrgSnapshotCodec codec;
@@ -84,11 +84,11 @@ public class ImSyncService {
         ImOrgScope frozen = ImOrgScope.copy(scope);
         Set<String> managedUserIds = database.read(actor.tenantId(), mapper -> managedUsers(
                 localReader.read(mapper, actor.tenantId(), configId), frozen.localRootDeptId()));
-        WeComCredentials credentials = rules.credentials(config);
+        ImProviderCredentials credentials = rules.providerCredentials(config);
         LocalDateTime started = LocalDateTime.now();
         ImOrgSnapshot source;
         try {
-            if (!provider.providerType().equals(config.getImType())) throw ImFailure.unsupported();
+            ImOrgProvider provider = providerFor(config.getImType());
             source = provider.snapshot(credentials, scope, managedUserIds);
         } catch (ImFailure failure) {
             if (!REMOTE_FAILURES.contains(failure.getReasonCode())) throw failure;
@@ -144,7 +144,7 @@ public class ImSyncService {
         return database.read(actor.tenantId(), mapper -> {
             actors.verify(mapper, actor, LIST, false);
             List<ImSyncViews.Configuration> configurations = mapper.configurations(actor.tenantId(), 0, 100).stream()
-                    .filter(config -> "WECOM".equals(config.getImType()))
+                    .filter(config -> ImProviderTypes.isSupported(config.getImType()))
                     .map(config -> new ImSyncViews.Configuration(config.getConfigId(), config.getCorpId(), config.getAgentId(),
                             config.getStatus(), config.getVersion(), rules.readScope(config.getSyncScope()))).toList();
             return new ImSyncViews.Overview(properties.isEnabled(), rules.canConfigure(), rules.reason(), configurations);
@@ -175,7 +175,9 @@ public class ImSyncService {
                 return ImSyncViews.report(row, config.getVersion(), null, failure.reasonCode(), pageNum, pageSize);
             }
             if (!"PREVIEWED".equals(row.getStatus()) || !Boolean.TRUE.equals(row.getFullSnapshotFlag()) || !"PREVIEW".equals(row.getMode())) throw ImFailure.orgLocal();
-            ImOrgSnapshotCodec.Context context = new ImOrgSnapshotCodec.Context(row.getTenantId(), config.getConfigId(), row.getConfigVersion(), config.getCorpId(), agent(config.getAgentId()));
+            ImProviderCredentials credentials = rules.providerCredentials(config);
+            ImOrgSnapshotCodec.Context context = new ImOrgSnapshotCodec.Context(
+                    row.getTenantId(), config.getConfigId(), row.getConfigVersion(), config.getCorpId(), credentials.numericAgentId());
             ImSyncPreview preview = codec.decodePreview(context, new ImOrgSnapshotCodec.Sealed(row.getSnapshotHash(), row.getSnapshotEncrypted()));
             try {
                 if (!Objects.equals(json.readValue(row.getResultSummary(), ImSyncPreview.Summary.class), preview.summary())) throw ImFailure.secret();
@@ -215,8 +217,15 @@ public class ImSyncService {
         return current;
     }
 
+    private ImOrgProvider providerFor(String imType) {
+        return providers.stream()
+                .filter(candidate -> Objects.equals(candidate.providerType(), imType))
+                .findFirst()
+                .orElseThrow(ImFailure::unsupported);
+    }
+
     private static void requireActive(ImConfigRow config) {
-        if (!"WECOM".equals(config.getImType())) throw ImFailure.unsupported();
+        if (!ImProviderTypes.isSupported(config.getImType())) throw ImFailure.unsupported();
         if (!"ENABLED".equals(config.getStatus())) throw ImFailure.disabled();
     }
 

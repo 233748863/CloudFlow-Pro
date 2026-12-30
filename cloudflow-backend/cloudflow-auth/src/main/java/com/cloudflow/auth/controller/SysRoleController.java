@@ -64,14 +64,14 @@ public class SysRoleController {
     @RepeatSubmit
     @SaCheckPermission("system:role:add")
     public R<Integer> add(@Valid @RequestBody SysRoleSaveDTO dto) {
-        return R.ok(sysRoleService.insertRole(toEntity(dto)));
+        return R.ok(sysRoleService.insertRole(toEntity(dto), dto.getMenuIds()));
     }
 
     @PutMapping
     @RepeatSubmit
     @SaCheckPermission("system:role:edit")
     public R<Integer> edit(@Valid @RequestBody SysRoleSaveDTO dto) {
-        return R.ok(sysRoleService.updateRole(toEntity(dto)));
+        return R.ok(sysRoleService.updateRole(toEntity(dto), dto.getMenuIds()));
     }
 
     @DeleteMapping("/{roleIds}")
@@ -89,7 +89,6 @@ public class SysRoleController {
         role.setStatus(dto.getStatus());
         role.setDsType(dto.getDsType());
         role.setDsScope(dto.getDsScope());
-        role.setMenuIds(dto.getMenuIds());
         role.setVersion(dto.getVersion());
         return role;
     }

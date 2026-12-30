@@ -34,6 +34,8 @@ public interface IBusinessRuleService extends IService<BusinessRule> {
 
     BusinessRuleVersionVO createDraftVO(BusinessRule rule);
 
+    BusinessRuleVersionVO createDraftVO(BusinessRule rule, String conditionExpression);
+
     RuleEvaluateResultVO evaluateRule(RuleEvaluateRequestDTO request);
 
     List<PublishedRuleVO> getPublishedHrAdvancePolicy(boolean payrollDeduction);
@@ -46,11 +48,15 @@ public interface IBusinessRuleService extends IService<BusinessRule> {
 
     boolean createRule(BusinessRule rule);
 
+    boolean createRule(BusinessRule rule, String conditionExpression);
+
     boolean updateRule(BusinessRule rule);
 
     boolean setEnabled(Long id, Integer enabled);
 
     BusinessRuleVersion createDraft(BusinessRule rule);
+
+    BusinessRuleVersion createDraft(BusinessRule rule, String conditionExpression);
 
     boolean publishVersion(Long versionId);
 

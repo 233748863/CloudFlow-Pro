@@ -1,7 +1,5 @@
 package com.cloudflow.auth.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.auth.domain.SysFile;
 import com.cloudflow.auth.mapper.SysFileMapper;
 import com.cloudflow.auth.storage.FileStorageRegistry;
@@ -84,9 +82,8 @@ public class LocalImportFileStore implements ImportFileStore {
         configurations.lockTenant(task.getTenantId());
         if (errorFile && task.getErrorFileUrl() != null) discardReference(task, task.getErrorFileUrl());
         SysFile file = fileService.uploadFile(upload);
-        int bound = fileMapper.update(null, new LambdaUpdateWrapper<SysFile>().eq(SysFile::getTenantId, task.getTenantId())
-                .eq(SysFile::getFileId, file.getFileId()).eq(SysFile::getDeleted, 0).isNull(SysFile::getBizType)
-                .set(SysFile::getBizType, "IMPORT_TASK").set(SysFile::getBizId, String.valueOf(taskId)));
+        int bound = fileMapper.bindUnboundBizFile(
+                task.getTenantId(), file.getFileId(), "IMPORT_TASK", String.valueOf(taskId), null);
         if (bound != 1) throw new ServiceException("导入文件绑定失败");
         String reference = "/api/auth/system/file/" + file.getFileId() + "/content";
         if (tasks.setFile(task.getTenantId(), task.getOperatorId(), taskId, reference, errorFile) != 1) throw new ServiceException("导入任务文件引用保存失败");

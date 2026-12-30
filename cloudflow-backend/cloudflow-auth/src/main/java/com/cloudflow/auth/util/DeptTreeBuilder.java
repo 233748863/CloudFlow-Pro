@@ -1,6 +1,6 @@
 package com.cloudflow.auth.util;
 
-import com.cloudflow.auth.domain.SysDept;
+import com.cloudflow.auth.domain.vo.SysDeptTreeVO;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -15,15 +15,15 @@ public final class DeptTreeBuilder {
     private DeptTreeBuilder() {
     }
 
-    public static List<SysDept> build(List<SysDept> departments) {
-        List<SysDept> roots = new ArrayList<>();
+    public static List<SysDeptTreeVO> build(List<SysDeptTreeVO> departments) {
+        List<SysDeptTreeVO> roots = new ArrayList<>();
         Set<Long> ids = new HashSet<>();
-        Map<Long, List<SysDept>> children = new HashMap<>();
-        for (SysDept dept : departments) {
+        Map<Long, List<SysDeptTreeVO>> children = new HashMap<>();
+        for (SysDeptTreeVO dept : departments) {
             ids.add(dept.getDeptId());
             children.computeIfAbsent(dept.getParentId(), ignored -> new ArrayList<>()).add(dept);
         }
-        for (SysDept dept : departments) {
+        for (SysDeptTreeVO dept : departments) {
             if (!ids.contains(dept.getParentId())) {
                 attachChildren(dept, children, new HashSet<>());
                 roots.add(dept);
@@ -32,13 +32,13 @@ public final class DeptTreeBuilder {
         return roots.isEmpty() ? departments : roots;
     }
 
-    private static void attachChildren(SysDept dept, Map<Long, List<SysDept>> children, Set<Long> visited) {
+    private static void attachChildren(SysDeptTreeVO dept, Map<Long, List<SysDeptTreeVO>> children, Set<Long> visited) {
         if (!visited.add(dept.getDeptId())) {
             throw new IllegalStateException("部门关系存在循环或重复编号");
         }
-        List<SysDept> nested = children.getOrDefault(dept.getDeptId(), List.of());
+        List<SysDeptTreeVO> nested = children.getOrDefault(dept.getDeptId(), List.of());
         dept.setChildren(nested);
-        for (SysDept child : nested) {
+        for (SysDeptTreeVO child : nested) {
             attachChildren(child, children, visited);
         }
     }

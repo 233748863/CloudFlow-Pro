@@ -39,4 +39,103 @@
           AND execute_status != 'RUNNING'
     </delete>
 
+    <sql id="Base_Column_List">
+        log_id, tenant_id, job_id, job_name, handler_name, execute_no, trigger_type, trigger_by,
+        start_time, end_time, duration_ms, execute_status, affected_rows, result_msg,
+        exception_stack, executor_ip, dispatcher_ip, dispatch_retry_index, retry_index,
+        report_time, create_time
+    </sql>
+
+    <select id="selectByLogIdAndTenant" resultType="com.cloudflow.auth.domain.SysJobLog">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_job_log
+        WHERE log_id = #{logId}
+          AND tenant_id = #{tenantId}
+        LIMIT 1
+    </select>
+
+    <select id="selectByExecuteNo" resultType="com.cloudflow.auth.domain.SysJobLog">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_job_log
+        WHERE execute_no = #{executeNo}
+        LIMIT 1
+    </select>
+
+    <select id="selectByTenantAndExecuteNo" resultType="com.cloudflow.auth.domain.SysJobLog">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_job_log
+        WHERE tenant_id = #{tenantId}
+          AND execute_no = #{executeNo}
+        LIMIT 1
+    </select>
+
+    <select id="countRunningByJobId" resultType="long">
+        SELECT COUNT(1)
+        FROM sys_job_log
+        WHERE job_id = #{jobId}
+          AND execute_status = 'RUNNING'
+    </select>
+
+    <update id="markDispatchFailed">
+        UPDATE sys_job_log
+        SET execute_status = 'DISPATCH_FAILED',
+            result_msg = '网络调度失败',
+            exception_stack = #{detail},
+            dispatch_retry_index = #{dispatchRetryIndex},
+            end_time = #{endTime}
+        WHERE execute_no = #{executeNo}
+          AND execute_status = 'RUNNING'
+    </update>
+
+    <update id="markSkippedIfRunning">
+        UPDATE sys_job_log
+        SET execute_status = 'SKIPPED',
+            result_msg = #{reason},
+            dispatch_retry_index = #{dispatchRetryIndex},
+            end_time = #{endTime}
+        WHERE execute_no = #{executeNo}
+          AND execute_status = 'RUNNING'
+    </update>
+
+    <update id="updateDispatchRetryIndex">
+        UPDATE sys_job_log
+        SET dispatch_retry_index = #{dispatchRetryIndex}
+        WHERE log_id = #{logId}
+    </update>
+
+    <select id="selectRunningBefore" resultType="com.cloudflow.auth.domain.SysJobLog">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_job_log
+        WHERE execute_status = 'RUNNING'
+          AND start_time &lt; #{beforeTime}
+    </select>
+
+    <update id="completeIfRunning">
+        UPDATE sys_job_log
+        SET execute_status = #{status},
+            affected_rows = #{affectedRows},
+            result_msg = #{resultMsg},
+            exception_stack = #{exceptionStack},
+        <if test="executorIp != null">
+            executor_ip = #{executorIp},
+        </if>
+            duration_ms = #{durationMs},
+            end_time = #{completedAt},
+            report_time = #{completedAt}
+        WHERE execute_no = #{executeNo}
+          AND execute_status = 'RUNNING'
+        <if test="managedSync and expectedResultMsg != null">
+            AND result_msg = #{expectedResultMsg}
+        </if>
+        <if test="managedSync and expectedResultMsg == null">
+            AND result_msg IS NULL
+        </if>
+    </update>
+
+    <delete id="deleteSuccessByExecuteNo">
+        DELETE FROM sys_job_log
+        WHERE execute_no = #{executeNo}
+          AND execute_status = 'SUCCESS'
+    </delete>
+
 </mapper>

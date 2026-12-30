@@ -438,7 +438,7 @@ public class AuthController {
     public R<List<AuthMenuNodeVO>> getRouters(HttpServletRequest request) {
         LoginSessionPrincipal principal = requireLoginUser(request);
         Long userId = requireUserId(principal);
-        List<SysMenu> menus = TenantBroker.applyWithoutTenant(ignored ->
+        List<com.cloudflow.auth.domain.vo.SysMenuTreeVO> menus = TenantBroker.applyWithoutTenant(ignored ->
                 sysMenuService.selectMenuTreeByUserId(userId));
         return R.ok(convertMenuTree(menus));
     }
@@ -509,12 +509,12 @@ public class AuthController {
         return R.ok(PageResult.of(page.getRecords(), page.getTotal(), (int) page.getCurrent(), (int) page.getSize()));
     }
 
-    private List<AuthMenuNodeVO> convertMenuTree(List<SysMenu> entities) {
+    private List<AuthMenuNodeVO> convertMenuTree(List<com.cloudflow.auth.domain.vo.SysMenuTreeVO> entities) {
         if (entities == null || entities.isEmpty()) {
             return Collections.emptyList();
         }
         List<AuthMenuNodeVO> nodes = new ArrayList<>(entities.size());
-        for (SysMenu entity : entities) {
+        for (com.cloudflow.auth.domain.vo.SysMenuTreeVO entity : entities) {
             AuthMenuNodeVO node = new AuthMenuNodeVO();
             node.setMenuId(entity.getMenuId());
             node.setParentId(entity.getParentId());

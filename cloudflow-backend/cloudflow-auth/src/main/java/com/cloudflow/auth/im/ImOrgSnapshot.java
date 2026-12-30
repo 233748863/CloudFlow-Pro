@@ -23,7 +23,7 @@ public record ImOrgSnapshot(long tenantId, long configId, int configVersion, Str
 
     public ImOrgSnapshot {
         if (tenantId <= 0 || configId <= 0 || configVersion < 0 || agentId <= 0 || corpId == null
-                || !corpId.matches("[A-Za-z0-9_-]{1,100}") || capturedAt == null
+                || !corpId.matches("[A-Za-z0-9_.-]{1,100}") || capturedAt == null
                 || departments == null || departments.isEmpty() || departments.size() > WeComOrgReader.MAX_DEPARTMENTS
                 || members == null || members.size() > WeComOrgReader.MAX_MEMBERS) throw ImFailure.orgIncomplete();
         ImOrgScope scope = new ImOrgScope(localRootDeptId, roots, primaryDepartments);
@@ -110,7 +110,11 @@ public record ImOrgSnapshot(long tenantId, long configId, int configVersion, Str
         try {
             URI uri = URI.create(field.value());
             if (!"https".equals(uri.getScheme()) || uri.getHost() == null
-                    || !Set.of("wework.qpic.cn", "wework.qlogo.cn", "wx.qlogo.cn").contains(uri.getHost())
+                    || !Set.of(
+                            "wework.qpic.cn", "wework.qlogo.cn", "wx.qlogo.cn",
+                            "static-legacy.dingtalk.com", "static.dingtalk.com",
+                            "s1-imfile.feishucdn.com", "s3-imfile.feishucdn.com", "p1-lark-file.byteimg.com"
+                    ).contains(uri.getHost())
                     || uri.getPort() != -1 || uri.getRawUserInfo() != null || uri.getRawFragment() != null) throw ImFailure.orgIncomplete();
         } catch (IllegalArgumentException failure) { throw ImFailure.orgIncomplete(); }
     }

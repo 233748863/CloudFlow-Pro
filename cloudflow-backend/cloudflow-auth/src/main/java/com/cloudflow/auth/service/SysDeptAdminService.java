@@ -1,7 +1,5 @@
 package com.cloudflow.auth.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.auth.domain.SysDept;
 import com.cloudflow.auth.domain.SysUser;
 import com.cloudflow.auth.domain.vo.SysDeptTreeVO;
@@ -105,6 +103,11 @@ public class SysDeptAdminService {
 
     @Transactional(rollbackFor = Exception.class)
     public boolean updateDept(SysDept dept) {
+        return updateDept(dept, dept.getLeaderUserId() != null, dept.getHolidayCalendarId() != null);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public boolean updateDept(SysDept dept, boolean leaderUserIdSpecified, boolean holidayCalendarIdSpecified) {
         SysDept current = requireDept(dept.getDeptId());
         Long previousParentId = current.getParentId();
         if (dept.getParentId() != null && dept.getParentId() > 0L) {
@@ -117,7 +120,7 @@ public class SysDeptAdminService {
             dept.setParentId(0L);
         }
         dept.setTenantId(current.getTenantId());
-        if (dept.isLeaderUserIdSpecified()) validateLeader(dept.getLeaderUserId(), current.getTenantId());
+        if (leaderUserIdSpecified) validateLeader(dept.getLeaderUserId(), current.getTenantId());
         if (dept.getVersion() == null) {
             dept.setVersion(current.getVersion());
         }
@@ -125,13 +128,10 @@ public class SysDeptAdminService {
                 && !Objects.equals(dept.getHolidayCalendarId(), current.getHolidayCalendarId())) {
             holidayCalendarService.getDateType(dept.getHolidayCalendarId(), LocalDate.now());
         }
-        LambdaUpdateWrapper<SysDept> changes = new LambdaUpdateWrapper<SysDept>()
-                .eq(SysDept::getDeptId, current.getDeptId())
-                .eq(SysDept::getTenantId, current.getTenantId())
-                .set(dept.isLeaderUserIdSpecified() && dept.getLeaderUserId() == null, SysDept::getLeaderUserId, null)
-                .set(dept.isHolidayCalendarIdSpecified() && dept.getHolidayCalendarId() == null,
-                        SysDept::getHolidayCalendarId, null);
-        if (sysDeptMapper.update(dept, changes) != 1) {
+        if (sysDeptMapper.updateDeptAdmin(
+                dept,
+                leaderUserIdSpecified && dept.getLeaderUserId() == null,
+                holidayCalendarIdSpecified && dept.getHolidayCalendarId() == null) != 1) {
             throw new ServiceException("部门已被其他操作修改，请刷新后重试", ErrorCodeConstants.CONCURRENT_MODIFICATION);
         }
         List<Long> refreshIds = new ArrayList<>();
@@ -159,9 +159,7 @@ public class SysDeptAdminService {
             throw new ServiceException("不允许跨租户迁移部门成员", ErrorCodeConstants.BAD_REQUEST);
         }
 
-        List<SysUser> users = sysUserMapper.selectList(new LambdaQueryWrapper<SysUser>()
-                .eq(SysUser::getDeptId, sourceDeptId)
-                .eq(SysUser::getTenantId, source.getTenantId()));
+        List<SysUser> users = sysUserMapper.selectByDeptAndTenant(sourceDeptId, source.getTenantId());
         if (users.isEmpty()) {
             return 0;
         }
@@ -179,17 +177,13 @@ public class SysDeptAdminService {
     public void assertDeptRemovable(Long deptId) {
         SysDept dept = requireDept(deptId);
 
-        Long childCount = sysDeptMapper.selectCount(new LambdaQueryWrapper<SysDept>()
-                .eq(SysDept::getParentId, deptId)
-                .eq(SysDept::getTenantId, dept.getTenantId()));
-        if (childCount != null && childCount > 0) {
+        long childCount = sysDeptMapper.countChildren(deptId, dept.getTenantId());
+        if (childCount > 0) {
             throw new ServiceException("存在子部门，不允许删除", ErrorCodeConstants.CONCURRENT_MODIFICATION);
         }
 
-        Long userCount = sysUserMapper.selectCount(new LambdaQueryWrapper<SysUser>()
-                .eq(SysUser::getDeptId, deptId)
-                .eq(SysUser::getTenantId, dept.getTenantId()));
-        if (userCount != null && userCount > 0) {
+        long userCount = sysUserMapper.countByDeptAndTenant(deptId, dept.getTenantId());
+        if (userCount > 0) {
             throw new ServiceException("部门下仍有 " + userCount + " 个用户，请先迁移", ErrorCodeConstants.CONCURRENT_MODIFICATION);
         }
     }
@@ -208,24 +202,45 @@ public class SysDeptAdminService {
 
     private SysDept requireDept(Long deptId) {
         Long tenantId = UserContext.getTenantId();
-        SysDept dept = sysDeptMapper.selectOne(new LambdaQueryWrapper<SysDept>()
-                .eq(SysDept::getDeptId, deptId)
-                .eq(tenantId != null, SysDept::getTenantId, tenantId));
+        SysDept dept = sysDeptMapper.selectByDeptIdAndTenant(deptId, tenantId);
         if (dept == null) {
             throw new ServiceException("部门不存在: " + deptId, ErrorCodeConstants.BAD_REQUEST);
         }
         return dept;
     }
 
-    public void enrichLeaders(List<SysDept> departments) {
-        Set<Long> userIds = departments.stream().map(SysDept::getLeaderUserId).filter(Objects::nonNull).collect(Collectors.toSet());
-        if (userIds.isEmpty()) return;
-        Map<Long, SysUser> users = sysUserMapper.selectBatchIds(userIds).stream()
-                .collect(Collectors.toMap(SysUser::getUserId, user -> user));
-        for (SysDept dept : departments) {
-            SysUser user = users.get(dept.getLeaderUserId());
-            if (user != null && Objects.equals(user.getTenantId(), dept.getTenantId())) dept.setLeaderName(user.getNickName());
+    public List<SysDeptTreeVO> toDeptTreeVOs(List<SysDept> departments) {
+        if (departments == null || departments.isEmpty()) {
+            return List.of();
         }
+        Set<Long> userIds = departments.stream().map(SysDept::getLeaderUserId).filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, SysUser> users = userIds.isEmpty()
+                ? Map.of()
+                : sysUserMapper.selectBatchIds(userIds).stream()
+                        .collect(Collectors.toMap(SysUser::getUserId, user -> user));
+        List<SysDeptTreeVO> result = new ArrayList<>(departments.size());
+        for (SysDept dept : departments) {
+            SysDeptTreeVO vo = new SysDeptTreeVO();
+            vo.setDeptId(dept.getDeptId());
+            vo.setTenantId(dept.getTenantId());
+            vo.setParentId(dept.getParentId());
+            vo.setAncestors(dept.getAncestors());
+            vo.setDeptName(dept.getDeptName());
+            vo.setOrderNum(dept.getOrderNum());
+            vo.setLeaderUserId(dept.getLeaderUserId());
+            SysUser user = dept.getLeaderUserId() == null ? null : users.get(dept.getLeaderUserId());
+            if (user != null && Objects.equals(user.getTenantId(), dept.getTenantId())) {
+                vo.setLeaderName(user.getNickName());
+            }
+            vo.setPhone(dept.getPhone());
+            vo.setEmail(dept.getEmail());
+            vo.setHolidayCalendarId(dept.getHolidayCalendarId());
+            vo.setStatus(dept.getStatus());
+            vo.setVersion(dept.getVersion());
+            vo.setChildren(new ArrayList<>());
+            result.add(vo);
+        }
+        return result;
     }
 
     private void validateLeader(Long userId, Long tenantId) {

@@ -20,4 +20,16 @@ public interface SysSmsCodeMapper extends BaseMapper<SysSmsCode> {
                                        @Param("phone") String phone,
                                        @Param("bizScene") String bizScene,
                                        @Param("now") LocalDateTime now);
+
+    int incrementVerifyFailCount(@Param("codeId") Long codeId,
+                                 @Param("tenantId") Long tenantId,
+                                 @Param("phone") String phone,
+                                 @Param("bizScene") String bizScene,
+                                 @Param("now") LocalDateTime now);
+
+    int markCodeUsed(@Param("codeId") Long codeId,
+                     @Param("tenantId") Long tenantId,
+                     @Param("phone") String phone,
+                     @Param("bizScene") String bizScene,
+                     @Param("now") LocalDateTime now);
 }

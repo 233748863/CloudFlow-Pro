@@ -1,7 +1,6 @@
 package com.cloudflow.auth.platform;
 
 import cn.dev33.satoken.stp.StpUtil;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.auth.domain.SysUser;
 import com.cloudflow.auth.domain.SysUserTotp;
 import com.cloudflow.auth.mapper.SysUserMapper;
@@ -153,9 +152,7 @@ public class PlatformAccessService {
         if (user == null || !userId.equals(user.getUserId()) || !tenantId.equals(user.getTenantId())
                 || !"0".equals(user.getStatus()) || !Integer.valueOf(0).equals(user.getDeleted())
                 || user.getVersion() == null || user.getPassword() == null) throw identityRequired();
-        SysUserTotp challenge = TenantBroker.applyWithoutTenant(ignored -> totpAccounts.selectOne(
-                new LambdaQueryWrapper<SysUserTotp>().eq(SysUserTotp::getUserId, userId)
-                        .eq(SysUserTotp::getTenantId, tenantId)));
+        SysUserTotp challenge = TenantBroker.applyWithoutTenant(ignored -> totpAccounts.selectOneByUserAndTenant(userId, tenantId));
         boolean required = challenge != null && Integer.valueOf(1).equals(challenge.getEnabled());
         String challengeStamp = required ? String.valueOf(challenge.getSecretCiphertext()) : "DISABLED";
         String credentialStamp = PlatformAuthenticationStore.digest(user.getPassword() + ":" + user.getVersion()

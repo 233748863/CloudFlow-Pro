@@ -1,7 +1,5 @@
 package com.cloudflow.auth.im;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.cloudflow.auth.domain.SysMessageChannel;
 import com.cloudflow.auth.domain.SysTenant;
 import com.cloudflow.auth.domain.SysUser;
 import com.cloudflow.auth.mapper.ImMapper;
@@ -135,9 +133,7 @@ public class ImMessageChannelSender implements MessageChannelSender {
     }
 
     private boolean activeChannel(long tenantId, long channelId) {
-        return channels.selectOne(new LambdaQueryWrapper<SysMessageChannel>().eq(SysMessageChannel::getTenantId, tenantId)
-                .eq(SysMessageChannel::getChannelId, channelId).eq(SysMessageChannel::getChannelType, "WECOM")
-                .eq(SysMessageChannel::getStatus, "ENABLED").eq(SysMessageChannel::getDeleted, 0)) != null;
+        return channels.selectEnabledByIdAndType(tenantId, channelId, "WECOM") != null;
     }
 
     private static boolean identifier(Long value) { return value != null && value > 0; }

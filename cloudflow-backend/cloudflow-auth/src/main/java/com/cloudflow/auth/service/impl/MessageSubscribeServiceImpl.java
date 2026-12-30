@@ -1,7 +1,5 @@
 package com.cloudflow.auth.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudflow.auth.domain.SysMessageSubscribe;
 import com.cloudflow.auth.domain.dto.SubscribeDTO;
 import com.cloudflow.auth.domain.vo.SubscribeVO;
@@ -33,8 +31,7 @@ public class MessageSubscribeServiceImpl implements MessageSubscribeService {
     @Override
     public List<SubscribeVO> mine() {
         Long userId = userId();
-        List<SysMessageSubscribe> rows = mapper.selectList(new LambdaQueryWrapper<SysMessageSubscribe>()
-                .eq(SysMessageSubscribe::getTenantId, tenantId()).eq(SysMessageSubscribe::getUserId, userId));
+        List<SysMessageSubscribe> rows = mapper.selectByTenantAndUserId(tenantId(), userId);
         java.util.Map<String, SysMessageSubscribe> existing = new java.util.HashMap<>();
         rows.forEach(row -> existing.put(row.getMessageCategory() + ":" + row.getChannelType(), row));
         List<SubscribeVO> result = new ArrayList<>();
@@ -81,15 +78,15 @@ public class MessageSubscribeServiceImpl implements MessageSubscribeService {
             if (row.getSubscribeId() == null) {
                 mapper.insert(row);
             } else {
-                mapper.update(null, new LambdaUpdateWrapper<SysMessageSubscribe>()
-                        .eq(SysMessageSubscribe::getSubscribeId, row.getSubscribeId())
-                        .eq(SysMessageSubscribe::getTenantId, tenantId())
-                        .eq(SysMessageSubscribe::getUserId, userId)
-                        .set(SysMessageSubscribe::getEnabledFlag, row.getEnabledFlag())
-                        .set(SysMessageSubscribe::getQuietStart, row.getQuietStart())
-                        .set(SysMessageSubscribe::getQuietEnd, row.getQuietEnd())
-                        .set(SysMessageSubscribe::getUpdateTime, row.getUpdateTime())
-                        .set(SysMessageSubscribe::getUpdateBy, row.getUpdateBy()));
+                mapper.updateMineSubscription(
+                        row.getSubscribeId(),
+                        tenantId(),
+                        userId,
+                        row.getEnabledFlag(),
+                        row.getQuietStart(),
+                        row.getQuietEnd(),
+                        row.getUpdateTime(),
+                        row.getUpdateBy());
             }
         }
     }

@@ -8,4 +8,25 @@
         create_by, create_time, update_by, update_time, remark
     </sql>
 
+    <select id="selectLatestPublished" resultType="com.cloudflow.auth.domain.SysLegalRelease">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_legal_release
+        WHERE tenant_id = #{tenantId}
+          AND status = #{status}
+          AND effective_date &lt;= #{today}
+        ORDER BY effective_date DESC, release_id DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectPublishedByCode" resultType="com.cloudflow.auth.domain.SysLegalRelease">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_legal_release
+        WHERE tenant_id = #{tenantId}
+          AND status = #{status}
+          AND effective_date &lt;= #{today}
+          AND release_code = #{releaseCode}
+        ORDER BY release_id DESC
+        LIMIT 1
+    </select>
+
 </mapper>

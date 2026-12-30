@@ -1,6 +1,5 @@
 package com.cloudflow.auth.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudflow.auth.domain.SysDept;
 import com.cloudflow.auth.domain.SysRole;
@@ -10,8 +9,11 @@ import com.cloudflow.auth.domain.SysUserPost;
 import com.cloudflow.auth.domain.dto.SysUserQueryDTO;
 import com.cloudflow.auth.domain.dto.UserInfo;
 import com.cloudflow.auth.domain.vo.SysUserOptionVO;
+import com.cloudflow.auth.domain.vo.SysUserSensitiveVO;
 import com.cloudflow.auth.domain.vo.SysUserVO;
 import com.cloudflow.auth.domain.vo.PasswordResetAuditSnapshot;
+import com.cloudflow.common.sensitive.context.SensitiveContext;
+import com.cloudflow.common.sensitive.utils.SensitiveUtils;
 import com.cloudflow.common.tenant.TenantBroker;
 import java.util.Arrays;
 import java.util.Objects;
@@ -152,10 +154,7 @@ public class SysUserServiceImpl implements ISysUserService {
             return null;
         }
         // 查询用户
-        LambdaQueryWrapper<SysUser> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(SysUser::getUserName, username);
-        wrapper.eq(tenantId != null, SysUser::getTenantId, tenantId);
-        SysUser user = sysUserMapper.selectOne(wrapper);
+        SysUser user = sysUserMapper.selectByUserNameAndTenant(username, tenantId);
         if (user == null) {
             stringRedisTemplate.opsForValue().set(nullKey, "1", 30, TimeUnit.SECONDS);
             return null;
@@ -223,60 +222,12 @@ public class SysUserServiceImpl implements ISysUserService {
 
     @Override
     public List<SysUser> selectUserList(SysUser user) {
-        LambdaQueryWrapper<SysUser> wrapper = new LambdaQueryWrapper<>();
-
-        Long tenantId = UserContext.getTenantId();
-        if (tenantId != null) {
-            wrapper.eq(SysUser::getTenantId, tenantId);
-        }
-
-        if (user.getDeptId() != null && user.getDeptId() > 0) {
-            wrapper.eq(SysUser::getDeptId, user.getDeptId());
-        }
-        if (StringUtils.hasText(user.getUserName())) {
-            wrapper.like(SysUser::getUserName, user.getUserName());
-        }
-        if (StringUtils.hasText(user.getPhonenumber())) {
-            wrapper.like(SysUser::getPhonenumber, user.getPhonenumber());
-        }
-        if (StringUtils.hasText(user.getStatus())) {
-            wrapper.eq(SysUser::getStatus, user.getStatus());
-        }
-
-        List<SysUser> users = sysUserMapper.selectList(wrapper);
-        if (users.isEmpty()) return users;
-        List<SysUserRole> bindings = sysUserRoleMapper.selectList(new LambdaQueryWrapper<SysUserRole>()
-                .in(SysUserRole::getUserId, users.stream().map(SysUser::getUserId).toList()));
-        Map<Long, Set<Long>> usersByRole = new HashMap<>();
-        for (SysUserRole binding : bindings) {
-            usersByRole.computeIfAbsent(binding.getRoleId(), ignored -> new HashSet<>()).add(binding.getUserId());
-        }
-        List<SysRole> allRoles = usersByRole.isEmpty() ? List.of() : sysRoleMapper.selectBatchIds(usersByRole.keySet());
-        Map<Long, List<SysRole>> rolesByUser = new HashMap<>();
-        for (SysRole role : allRoles) {
-            for (Long userId : usersByRole.get(role.getRoleId())) {
-                rolesByUser.computeIfAbsent(userId, ignored -> new ArrayList<>()).add(role);
-            }
-        }
-        Set<Long> departmentIds = users.stream().map(SysUser::getDeptId)
-                .filter(deptId -> deptId != null && deptId > 0).collect(Collectors.toSet());
-        Map<Long, SysDept> departments = departmentIds.isEmpty() ? Map.of() : sysDeptMapper.selectBatchIds(departmentIds)
-                .stream().collect(Collectors.toMap(SysDept::getDeptId, dept -> dept));
-        for (SysUser u : users) {
-            List<SysRole> roles = rolesByUser.getOrDefault(u.getUserId(), List.of());
-            if (!roles.isEmpty()) {
-                u.setRole(roles.get(0).getRoleName());
-                u.setRoleIds(roles.stream().map(SysRole::getRoleId).toArray(Long[]::new));
-            }
-            if (u.getDeptId() != null && u.getDeptId() > 0) {
-                SysDept dept = departments.get(u.getDeptId());
-                if (dept != null) {
-                    u.setDeptName(dept.getDeptName());
-                }
-            }
-        }
-
-        return users;
+        return sysUserMapper.selectUserListByFilter(
+                UserContext.getTenantId(),
+                user.getDeptId(),
+                StringUtils.hasText(user.getUserName()) ? user.getUserName() : null,
+                StringUtils.hasText(user.getPhonenumber()) ? user.getPhonenumber() : null,
+                StringUtils.hasText(user.getStatus()) ? user.getStatus() : null);
     }
 
     @Override
@@ -312,6 +263,38 @@ public class SysUserServiceImpl implements ISysUserService {
         }
         SysUserVO vo = toUserVO(user);
         hydrateUserRoles(List.of(vo));
+        hydrateUserDeptAndPosts(List.of(vo));
+        return vo;
+    }
+
+    @Override
+    @HighRiskAction
+    @Audit(name = "查看用户联系方式明文", highRisk = true)
+    public SysUserSensitiveVO selectUserSensitive(Long userId) {
+        if (userId == null || userId <= 0L) {
+            throw new ServiceException("用户不存在", ErrorCodeConstants.NOT_FOUND);
+        }
+        SysUser user = selectUserById(userId);
+        if (user == null) {
+            throw new ServiceException("用户不存在或无权查看", ErrorCodeConstants.NOT_FOUND);
+        }
+        SensitiveContext.allowPlaintextForCurrentRequest();
+        SysUserSensitiveVO vo = new SysUserSensitiveVO();
+        vo.setUserId(user.getUserId());
+        vo.setPhonenumber(user.getPhonenumber());
+        vo.setEmail(user.getEmail());
+        return vo;
+    }
+
+    @Override
+    public SysUserVO selectUserDetailVOByUserName(String userName) {
+        SysUser user = selectUserByUserName(userName);
+        if (user == null) {
+            return null;
+        }
+        SysUserVO vo = toUserVO(user);
+        hydrateUserRoles(List.of(vo));
+        hydrateUserDeptAndPosts(List.of(vo));
         return vo;
     }
 
@@ -323,6 +306,7 @@ public class SysUserServiceImpl implements ISysUserService {
         }
         List<SysUserVO> vos = users.stream().map(this::toUserVO).collect(Collectors.toList());
         hydrateUserRoles(vos);
+        hydrateUserDeptAndPosts(vos);
         return vos;
     }
 
@@ -344,8 +328,7 @@ public class SysUserServiceImpl implements ISysUserService {
         if (userIds.isEmpty()) {
             return;
         }
-        List<SysUserRole> bindings = sysUserRoleMapper.selectList(new LambdaQueryWrapper<SysUserRole>()
-                .in(SysUserRole::getUserId, userIds));
+        List<SysUserRole> bindings = sysUserRoleMapper.selectByUserIds(userIds);
         Map<Long, Set<Long>> usersByRole = new HashMap<>();
         for (SysUserRole binding : bindings) {
             usersByRole.computeIfAbsent(binding.getRoleId(), ignored -> new HashSet<>()).add(binding.getUserId());
@@ -367,11 +350,43 @@ public class SysUserServiceImpl implements ISysUserService {
         }
     }
 
+    private void hydrateUserDeptAndPosts(List<SysUserVO> rows) {
+        if (rows == null || rows.isEmpty()) {
+            return;
+        }
+        Set<Long> deptIds = rows.stream()
+                .map(SysUserVO::getDeptId)
+                .filter(id -> id != null && id > 0)
+                .collect(Collectors.toSet());
+        Map<Long, String> deptNames = deptIds.isEmpty()
+                ? Map.of()
+                : sysDeptMapper.selectBatchIds(deptIds).stream()
+                        .collect(Collectors.toMap(SysDept::getDeptId, SysDept::getDeptName, (a, b) -> a));
+        List<Long> userIds = rows.stream().map(SysUserVO::getUserId).filter(Objects::nonNull).toList();
+        Map<Long, List<Long>> postIdsByUser = new HashMap<>();
+        if (!userIds.isEmpty()) {
+            List<SysUserPost> userPosts = sysUserPostMapper.selectByUserIds(userIds);
+            for (SysUserPost up : userPosts) {
+                postIdsByUser.computeIfAbsent(up.getUserId(), ignored -> new ArrayList<>()).add(up.getPostId());
+            }
+        }
+        for (SysUserVO vo : rows) {
+            if (vo.getDeptName() == null && vo.getDeptId() != null) {
+                vo.setDeptName(deptNames.get(vo.getDeptId()));
+            }
+            if (vo.getPostIds() == null && vo.getUserId() != null) {
+                List<Long> posts = postIdsByUser.get(vo.getUserId());
+                if (posts != null && !posts.isEmpty()) {
+                    vo.setPostIds(posts);
+                }
+            }
+        }
+    }
+
     private SysUserVO toUserVO(SysUser user) {
         SysUserVO vo = new SysUserVO();
         vo.setUserId(user.getUserId());
         vo.setDeptId(user.getDeptId());
-        vo.setDeptName(user.getDeptName());
         vo.setUserName(user.getUserName());
         vo.setNickName(user.getNickName());
         vo.setEmail(user.getEmail());
@@ -387,54 +402,21 @@ public class SysUserServiceImpl implements ISysUserService {
         vo.setCreateBy(user.getCreateBy());
         vo.setCreateTime(user.getCreateTime());
         vo.setRemark(user.getRemark());
-        vo.setRole(user.getRole());
-        if (user.getRoleIds() != null) {
-            vo.setRoleIds(Arrays.asList(user.getRoleIds()));
-        }
-        if (user.getPostIds() != null) {
-            vo.setPostIds(Arrays.asList(user.getPostIds()));
-        }
         return vo;
     }
 
     @Override
     public SysUser selectUserById(Long userId) {
-        LambdaQueryWrapper<SysUser> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(SysUser::getUserId, userId);
-
-        Long tenantId = UserContext.getTenantId();
-        if (tenantId != null) {
-            wrapper.eq(SysUser::getTenantId, tenantId);
-        }
-
-        SysUser user = sysUserMapper.selectOne(wrapper);
-        if (user != null) {
-            List<SysRole> roles = selectRolesByUserId(userId);
-            if (!roles.isEmpty()) {
-                user.setRole(roles.get(0).getRoleKey());
-                user.setRoleIds(roles.stream().map(SysRole::getRoleId).toArray(Long[]::new));
-            }
-        }
-        return user;
+        return sysUserMapper.selectByUserIdAndTenant(userId, UserContext.getTenantId());
     }
 
     @Override
     public SysUser selectUserByUserName(String userName) {
-        LambdaQueryWrapper<SysUser> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(SysUser::getUserName, userName);
-
-        Long tenantId = UserContext.getTenantId();
-        if (tenantId != null) {
-            wrapper.eq(SysUser::getTenantId, tenantId);
-        }
-
-        return sysUserMapper.selectOne(wrapper);
+        return sysUserMapper.selectByUserNameAndTenant(userName, UserContext.getTenantId());
     }
 
     private List<SysRole> selectRolesByUserId(Long userId) {
-        LambdaQueryWrapper<SysUserRole> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(SysUserRole::getUserId, userId);
-        List<SysUserRole> urs = sysUserRoleMapper.selectList(wrapper);
+        List<SysUserRole> urs = sysUserRoleMapper.selectByUserId(userId);
         if (urs.isEmpty()) return new ArrayList<>();
 
         List<Long> roleIds = urs.stream().map(SysUserRole::getRoleId).collect(Collectors.toList());
@@ -444,6 +426,12 @@ public class SysUserServiceImpl implements ISysUserService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public int insertUser(SysUser user) {
+        return insertUser(user, null, null);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int insertUser(SysUser user, Long[] roleIds, Long[] postIds) {
         validateNickname(user.getNickName());
         user.setCreateTime(LocalDateTime.now());
 
@@ -454,7 +442,7 @@ public class SysUserServiceImpl implements ISysUserService {
 
         Long targetTenantId = user.getTenantId();
         tenantQuotas.requireUserCapacity(targetTenantId);
-        roleMutexService.assertNoConflict(user.getRoleIds(), targetTenantId);
+        roleMutexService.assertNoConflict(roleIds, targetTenantId);
 
         boolean forcePasswordChange = false;
         if (StringUtils.hasText(user.getPassword())) {
@@ -469,11 +457,7 @@ public class SysUserServiceImpl implements ISysUserService {
         int result = sysUserMapper.insert(user);
 
         if (result > 0) {
-            SysRole defaultRole = sysRoleMapper.selectPage(new Page<>(1, 1, false),
-                new LambdaQueryWrapper<SysRole>()
-                    .eq(SysRole::getRoleKey, "common")
-                    .eq(targetTenantId != null, SysRole::getTenantId, targetTenantId))
-                    .getRecords().stream().findFirst().orElse(null);
+            SysRole defaultRole = sysRoleMapper.selectOneByRoleKey("common", targetTenantId);
 
             if (defaultRole != null) {
                 SysUserRole userRole = new SysUserRole();
@@ -483,8 +467,8 @@ public class SysUserServiceImpl implements ISysUserService {
                 sysUserRoleMapper.insert(userRole);
             }
 
-            insertUserRole(user);
-            insertUserPost(user);
+            insertUserRole(user, roleIds);
+            insertUserPost(user, postIds);
         }
 
         return result;
@@ -496,14 +480,20 @@ public class SysUserServiceImpl implements ISysUserService {
     @Transactional(rollbackFor = Exception.class)
     @CacheEvict(value = CacheConstants.USER_DETAILS, allEntries = true)
     public int updateUser(SysUser user) {
+        return updateUser(user, null, null);
+    }
+
+    @Override
+    @HighRiskAction
+    @Audit(name = "更新用户", spel = "#user", oldVal = "@sysUserServiceImpl.selectUserAuditSnapshot(#user.userId)", diff = true, highRisk = true)
+    @Transactional(rollbackFor = Exception.class)
+    @CacheEvict(value = CacheConstants.USER_DETAILS, allEntries = true)
+    public int updateUser(SysUser user, Long[] roleIds, Long[] postIds) {
         validateNickname(user.getNickName());
         SysUser persisted = sysUserMapper.selectById(user.getUserId());
         Long tenantId = UserContext.getTenantId();
         if (tenantId != null) {
-            LambdaQueryWrapper<SysUser> checkWrapper = new LambdaQueryWrapper<>();
-            checkWrapper.eq(SysUser::getUserId, user.getUserId())
-                       .eq(SysUser::getTenantId, tenantId);
-            if (sysUserMapper.selectCount(checkWrapper) == 0) {
+            if (sysUserMapper.countByUserIdAndTenant(user.getUserId(), tenantId) == 0) {
                 throw new RuntimeException("无权修改此用户");
             }
         }
@@ -515,22 +505,32 @@ public class SysUserServiceImpl implements ISysUserService {
         } else {
             user.setPassword(null);
         }
-        roleMutexService.assertNoConflict(user.getRoleIds(), persisted != null ? persisted.getTenantId() : UserContext.getTenantId());
+        if (roleIds != null) {
+            roleMutexService.assertNoConflict(roleIds, persisted != null ? persisted.getTenantId() : UserContext.getTenantId());
+        }
+
+        if (persisted != null) {
+            if (isMaskedPlaceholder(user.getPhonenumber(), SensitiveUtils.maskPhone(persisted.getPhonenumber()))) {
+                user.setPhonenumber(persisted.getPhonenumber());
+            }
+            if (isMaskedPlaceholder(user.getEmail(), SensitiveUtils.maskEmail(persisted.getEmail()))) {
+                user.setEmail(persisted.getEmail());
+            }
+        }
 
         int rows = sysUserMapper.updateById(user);
 
-        LambdaQueryWrapper<SysUserRole> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(SysUserRole::getUserId, user.getUserId());
-        sysUserRoleMapper.delete(wrapper);
-
-        insertUserRole(user);
-        replaceUserPostIfSpecified(user);
+        if (roleIds != null) {
+            sysUserRoleMapper.deleteByUserId(user.getUserId());
+            insertUserRole(user, roleIds);
+        }
+        replaceUserPostIfSpecified(user, postIds);
 
         // 同时清除用户菜单树缓存
         sysMenuService.evictUserMenuCache(user.getUserId());
         userDataScopeService.refresh(user.getUserId());
         publishUserDisabledEventIfNeeded(persisted, user);
-        revokeSessionIfNeeded(persisted, user);
+        revokeSessionIfNeeded(persisted, user, roleIds != null);
 
         return rows;
     }
@@ -541,8 +541,18 @@ public class SysUserServiceImpl implements ISysUserService {
         }
     }
 
-    private void insertUserRole(SysUser user) {
-        Long[] roleIds = user.getRoleIds();
+    private boolean isMaskedPlaceholder(String incoming, String maskedPersisted) {
+        if (!StringUtils.hasText(incoming)) {
+            return false;
+        }
+        String trimmed = incoming.trim();
+        if (trimmed.equals(maskedPersisted)) {
+            return true;
+        }
+        return trimmed.contains("***");
+    }
+
+    private void insertUserRole(SysUser user, Long[] roleIds) {
         if (roleIds != null && roleIds.length > 0) {
             Long tenantId = user.getTenantId() != null ? user.getTenantId() : UserContext.getTenantId();
             for (Long roleId : roleIds) {
@@ -555,18 +565,15 @@ public class SysUserServiceImpl implements ISysUserService {
         }
     }
 
-    private void replaceUserPostIfSpecified(SysUser user) {
-        if (user.getPostIds() == null) {
+    private void replaceUserPostIfSpecified(SysUser user, Long[] postIds) {
+        if (postIds == null) {
             return;
         }
-        LambdaQueryWrapper<SysUserPost> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(SysUserPost::getUserId, user.getUserId());
-        sysUserPostMapper.delete(wrapper);
-        insertUserPost(user);
+        sysUserPostMapper.deleteByUserId(user.getUserId());
+        insertUserPost(user, postIds);
     }
 
-    private void insertUserPost(SysUser user) {
-        Long[] postIds = user.getPostIds();
+    private void insertUserPost(SysUser user, Long[] postIds) {
         if (postIds == null || postIds.length == 0) {
             return;
         }
@@ -602,36 +609,20 @@ public class SysUserServiceImpl implements ISysUserService {
                 userDataScopeService.clear(existingUser.getTenantId(), userId);
             }
 
-            LambdaQueryWrapper<SysUser> userWrapper = new LambdaQueryWrapper<>();
-            userWrapper.eq(SysUser::getUserId, userId);
-            if (tenantId != null) {
-                userWrapper.eq(SysUser::getTenantId, tenantId);
-            }
-            sysUserMapper.delete(userWrapper);
-
-            LambdaQueryWrapper<SysUserRole> roleWrapper = new LambdaQueryWrapper<>();
-            roleWrapper.eq(SysUserRole::getUserId, userId);
-            sysUserRoleMapper.delete(roleWrapper);
-
-            LambdaQueryWrapper<SysUserPost> postWrapper = new LambdaQueryWrapper<>();
-            postWrapper.eq(SysUserPost::getUserId, userId);
-            sysUserPostMapper.delete(postWrapper);
+            sysUserMapper.softDeleteByUserIdAndTenant(userId, tenantId);
+            sysUserRoleMapper.deleteByUserId(userId);
+            sysUserPostMapper.deleteByUserId(userId);
         }
         return userIds.length;
     }
 
-    public SysUser selectUserAuditSnapshot(Long userId) {
-        return selectUserById(userId);
+    public SysUserVO selectUserAuditSnapshot(Long userId) {
+        return selectUserDetailVO(userId);
     }
 
     /** 不读取密码；每次真实重置发布的唯一事件使重复重置也有审计依据。 */
     public PasswordResetAuditSnapshot selectCredentialAuditSnapshot(Long userId) {
-        Long tenantId = UserContext.getTenantId();
-        LambdaQueryWrapper<SysUser> userQuery = new LambdaQueryWrapper<SysUser>()
-                .select(SysUser::getUserId, SysUser::getTenantId, SysUser::getPwdResetRequired)
-                .eq(SysUser::getUserId, userId)
-                .eq(tenantId != null, SysUser::getTenantId, tenantId);
-        SysUser user = sysUserMapper.selectOne(userQuery);
+        SysUser user = sysUserMapper.selectCredentialMeta(userId, UserContext.getTenantId());
         if (user == null) {
             return null;
         }
@@ -648,12 +639,11 @@ public class SysUserServiceImpl implements ISysUserService {
         }
     }
 
-    private void revokeSessionIfNeeded(SysUser persisted, SysUser incoming) {
+    private void revokeSessionIfNeeded(SysUser persisted, SysUser incoming, boolean roleChanged) {
         if (persisted == null || incoming == null) {
             return;
         }
         boolean disabledNow = "1".equals(incoming.getStatus()) && !"1".equals(persisted.getStatus());
-        boolean roleChanged = incoming.getRoleIds() != null;
         if (disabledNow || roleChanged) {
             userSessionRevoker.revokeByUserId(incoming.getUserId());
         }
@@ -695,10 +685,7 @@ public class SysUserServiceImpl implements ISysUserService {
     public int resetPwd(Long userId, String password) {
         Long tenantId = UserContext.getTenantId();
         if (tenantId != null) {
-            LambdaQueryWrapper<SysUser> checkWrapper = new LambdaQueryWrapper<>();
-            checkWrapper.eq(SysUser::getUserId, userId)
-                       .eq(SysUser::getTenantId, tenantId);
-            if (sysUserMapper.selectCount(checkWrapper) == 0) {
+            if (sysUserMapper.countByUserIdAndTenant(userId, tenantId) == 0) {
                 throw new RuntimeException("无权重置此用户密码");
             }
         }
@@ -723,15 +710,7 @@ public class SysUserServiceImpl implements ISysUserService {
 
     @Override
     public String checkUserNameUnique(SysUser user) {
-        LambdaQueryWrapper<SysUser> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(SysUser::getUserName, user.getUserName());
-
-        Long tenantId = UserContext.getTenantId();
-        if (tenantId != null) {
-            wrapper.eq(SysUser::getTenantId, tenantId);
-        }
-
-        SysUser info = sysUserMapper.selectOne(wrapper);
+        SysUser info = sysUserMapper.selectByUserNameAndTenant(user.getUserName(), UserContext.getTenantId());
         if (info != null && !info.getUserId().equals(user.getUserId())) {
             return "1";
         }
@@ -740,15 +719,7 @@ public class SysUserServiceImpl implements ISysUserService {
 
     @Override
     public String checkPhoneUnique(SysUser user) {
-        LambdaQueryWrapper<SysUser> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(SysUser::getPhonenumber, user.getPhonenumber());
-
-        Long tenantId = UserContext.getTenantId();
-        if (tenantId != null) {
-            wrapper.eq(SysUser::getTenantId, tenantId);
-        }
-
-        SysUser info = sysUserMapper.selectOne(wrapper);
+        SysUser info = sysUserMapper.selectByPhoneAndTenant(user.getPhonenumber(), UserContext.getTenantId());
         if (info != null && !info.getUserId().equals(user.getUserId())) {
             return "1";
         }
@@ -757,15 +728,7 @@ public class SysUserServiceImpl implements ISysUserService {
 
     @Override
     public String checkEmailUnique(SysUser user) {
-        LambdaQueryWrapper<SysUser> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(SysUser::getEmail, user.getEmail());
-
-        Long tenantId = UserContext.getTenantId();
-        if (tenantId != null) {
-            wrapper.eq(SysUser::getTenantId, tenantId);
-        }
-
-        SysUser info = sysUserMapper.selectOne(wrapper);
+        SysUser info = sysUserMapper.selectByEmailAndTenant(user.getEmail(), UserContext.getTenantId());
         if (info != null && !info.getUserId().equals(user.getUserId())) {
             return "1";
         }

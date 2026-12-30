@@ -291,4 +291,124 @@
             AND r.tenant_id = #{tenantId}
         </if>
     </select>
+
+    <select id="selectByDeptAndTenant" resultType="com.cloudflow.auth.domain.SysUser">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_user
+        WHERE dept_id = #{deptId}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+    </select>
+
+    <select id="countByDeptAndTenant" resultType="long">
+        SELECT COUNT(1)
+        FROM sys_user
+        WHERE dept_id = #{deptId}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+    </select>
+
+    <select id="selectByDeptIds" resultType="com.cloudflow.auth.domain.SysUser">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_user
+        WHERE deleted = 0
+          AND dept_id IN
+        <foreach collection="deptIds" item="deptId" open="(" separator="," close=")">
+            #{deptId}
+        </foreach>
+    </select>
+
+    <select id="selectByUserNameAndTenant" resultType="com.cloudflow.auth.domain.SysUser">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_user
+        WHERE user_name = #{userName}
+          AND deleted = 0
+        <if test="tenantId != null">
+            AND tenant_id = #{tenantId}
+        </if>
+        LIMIT 1
+    </select>
+
+    <select id="selectByUserIdAndTenant" resultType="com.cloudflow.auth.domain.SysUser">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_user
+        WHERE user_id = #{userId}
+          AND deleted = 0
+        <if test="tenantId != null">
+            AND tenant_id = #{tenantId}
+        </if>
+        LIMIT 1
+    </select>
+
+    <select id="selectUserListByFilter" resultType="com.cloudflow.auth.domain.SysUser">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_user
+        WHERE deleted = 0
+        <if test="tenantId != null">
+            AND tenant_id = #{tenantId}
+        </if>
+        <if test="deptId != null and deptId &gt; 0">
+            AND dept_id = #{deptId}
+        </if>
+        <if test="userName != null and userName != ''">
+            AND user_name LIKE CONCAT('%', #{userName}, '%')
+        </if>
+        <if test="phonenumber != null and phonenumber != ''">
+            AND phonenumber LIKE CONCAT('%', #{phonenumber}, '%')
+        </if>
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+    </select>
+
+    <select id="countByUserIdAndTenant" resultType="long">
+        SELECT COUNT(1)
+        FROM sys_user
+        WHERE user_id = #{userId}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+    </select>
+
+    <update id="softDeleteByUserIdAndTenant">
+        UPDATE sys_user
+        SET deleted = 1
+        WHERE user_id = #{userId}
+          AND deleted = 0
+        <if test="tenantId != null">
+            AND tenant_id = #{tenantId}
+        </if>
+    </update>
+
+    <select id="selectCredentialMeta" resultType="com.cloudflow.auth.domain.SysUser">
+        SELECT user_id, tenant_id, pwd_reset_required
+        FROM sys_user
+        WHERE user_id = #{userId}
+          AND deleted = 0
+        <if test="tenantId != null">
+            AND tenant_id = #{tenantId}
+        </if>
+        LIMIT 1
+    </select>
+
+    <select id="selectByPhoneAndTenant" resultType="com.cloudflow.auth.domain.SysUser">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_user
+        WHERE phonenumber = #{phonenumber}
+          AND deleted = 0
+        <if test="tenantId != null">
+            AND tenant_id = #{tenantId}
+        </if>
+        LIMIT 1
+    </select>
+
+    <select id="selectByEmailAndTenant" resultType="com.cloudflow.auth.domain.SysUser">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_user
+        WHERE email = #{email}
+          AND deleted = 0
+        <if test="tenantId != null">
+            AND tenant_id = #{tenantId}
+        </if>
+        LIMIT 1
+    </select>
 </mapper>

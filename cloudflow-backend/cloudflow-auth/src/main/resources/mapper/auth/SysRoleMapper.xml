@@ -61,4 +61,26 @@
         ORDER BY role_sort ASC, role_id ASC
     </select>
 
+    <select id="selectByRoleIdAndTenant" resultType="com.cloudflow.auth.domain.SysRole">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_role
+        WHERE role_id = #{roleId}
+          AND deleted = 0
+        <if test="tenantId != null">
+            AND tenant_id = #{tenantId}
+        </if>
+        LIMIT 1
+    </select>
+
+    <select id="selectOneByRoleKey" resultType="com.cloudflow.auth.domain.SysRole">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_role
+        WHERE role_key = #{roleKey}
+          AND deleted = 0
+        <if test="tenantId != null">
+            AND tenant_id = #{tenantId}
+        </if>
+        LIMIT 1
+    </select>
+
 </mapper>

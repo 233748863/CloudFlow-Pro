@@ -17,4 +17,10 @@ public interface SysConfigMapper extends BaseMapper<SysConfig> {
             @Param("configName") String configName,
             @Param("configKey") String configKey,
             @Param("configType") String configType);
+
+    SysConfig selectByConfigKey(@Param("configKey") String configKey);
+
+    long countByConfigKey(@Param("configKey") String configKey,
+                          @Param("tenantId") Long tenantId,
+                          @Param("excludeConfigId") Long excludeConfigId);
 }

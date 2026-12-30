@@ -2,6 +2,7 @@ package com.cloudflow.auth.service;
 
 import com.cloudflow.auth.domain.SysPrintRecord;
 import com.cloudflow.auth.domain.SysPrintTemplate;
+import com.cloudflow.auth.domain.dto.PrintPreviewRequestDTO;
 import com.cloudflow.auth.printing.*;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.exception.ServiceException;
@@ -62,6 +63,13 @@ public class SysPrintService {
     public List<SysPrintTemplateService.PrintTemplateOption> options(String suppliedType, Long bizId) {
         PrintData data = authorizedData(suppliedType, bizId);
         return templates.optionsForPrint(data.bizType());
+    }
+
+    /** 示例预览只接受调用方提供的数据，不查询业务对象，也不产生业务打印记录。 */
+    public PrintOutput preview(Long templateId, PrintPreviewRequestDTO request, String outputFormat) {
+        Map<String, Object> variables = request == null || request.getVariables() == null
+                ? java.util.Collections.emptyMap() : request.getVariables();
+        return preview(templateId, variables, outputFormat);
     }
 
     /** 示例预览只接受调用方提供的数据，不查询业务对象，也不产生业务打印记录。 */

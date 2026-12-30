@@ -34,4 +34,38 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         WHERE m.status = '0' AND rm.role_id = #{roleId}
     </select>
 
+    <sql id="Base_Column_List">
+        menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache,
+        menu_type, visible, status, perms, icon, create_by, version, create_time, update_by,
+        update_time, remark
+    </sql>
+
+    <select id="selectMenuListByFilter" resultType="com.cloudflow.auth.domain.SysMenu">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_menu
+        <where>
+            <if test="menuName != null and menuName != ''">
+                AND menu_name LIKE CONCAT('%', #{menuName}, '%')
+            </if>
+            <if test="status != null and status != ''">
+                AND status = #{status}
+            </if>
+        </where>
+        ORDER BY parent_id ASC, order_num ASC
+    </select>
+
+    <select id="selectActiveAdminMenuTree" resultType="com.cloudflow.auth.domain.SysMenu">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_menu
+        WHERE menu_type IN ('M', 'C')
+          AND status = '0'
+        ORDER BY parent_id ASC, order_num ASC
+    </select>
+
+    <select id="countByParentId" resultType="long">
+        SELECT COUNT(1)
+        FROM sys_menu
+        WHERE parent_id = #{parentId}
+    </select>
+
 </mapper>

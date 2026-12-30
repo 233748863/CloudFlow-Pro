@@ -66,10 +66,10 @@ public class ImSyncBatchExecutor {
                 ImConfigRules.version(config, version);
                 if (!Objects.equals(row.getConfigVersion(), version) || !Objects.equals(row.getSnapshotHash(), previewHash)
                         || !Boolean.TRUE.equals(row.getFullSnapshotFlag())) throw ImFailure.orgLocal();
-                if (!"WECOM".equals(config.getImType())) throw ImFailure.unsupported();
+                if (!ImProviderTypes.isSupported(config.getImType())) throw ImFailure.unsupported();
                 if (!"ENABLED".equals(config.getStatus())) throw ImFailure.disabled();
                 rules.requireDeployment();
-                ImOrgSnapshotCodec.Context context = ImOrgSnapshotCodec.context(rules.credentials(config));
+                ImOrgSnapshotCodec.Context context = ImOrgSnapshotCodec.context(rules.providerCredentials(config));
                 ImSyncApplication application = decode(row, context);
                 ImOrgScope scope = ImOrgScope.copy(rules.readScope(config.getSyncScope()));
                 ImOrgSnapshot source = application.preview().source();

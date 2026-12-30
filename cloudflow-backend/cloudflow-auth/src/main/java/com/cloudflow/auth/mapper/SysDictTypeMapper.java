@@ -6,6 +6,8 @@ import com.cloudflow.auth.domain.SysDictType;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import java.util.List;
+
 /**
  * 字典类型 Mapper
  */
@@ -17,4 +19,12 @@ public interface SysDictTypeMapper extends BaseMapper<SysDictType> {
             @Param("dictName") String dictName,
             @Param("dictType") String dictType,
             @Param("status") String status);
+
+    List<String> selectAllDictTypes();
+
+    List<SysDictType> selectActiveAll();
+
+    long countByDictType(@Param("dictType") String dictType, @Param("excludeDictId") Long excludeDictId);
+
+    SysDictType selectOneByDictType(@Param("dictType") String dictType, @Param("tenantId") Long tenantId);
 }

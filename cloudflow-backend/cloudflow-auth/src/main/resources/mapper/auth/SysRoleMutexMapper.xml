@@ -2,9 +2,44 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.auth.mapper.SysRoleMutexMapper">
 
+    <resultMap id="SysRoleMutexResultMap" type="com.cloudflow.auth.domain.SysRoleMutex" autoMapping="true">
+        <id column="id" property="id"/>
+        <result column="role_id_1" property="roleId1"/>
+        <result column="role_id_2" property="roleId2"/>
+    </resultMap>
+
     <sql id="Base_Column_List">
         id, tenant_id, role_id_1, role_id_2, create_by, create_time
     </sql>
+
+    <select id="selectAllOrdered" resultMap="SysRoleMutexResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_role_mutex
+        <where>
+            <if test="tenantId != null">
+                AND tenant_id = #{tenantId}
+            </if>
+        </where>
+        ORDER BY id ASC
+    </select>
+
+    <select id="countByPair" resultType="long">
+        SELECT COUNT(1)
+        FROM sys_role_mutex
+        WHERE role_id_1 = #{roleId1}
+          AND role_id_2 = #{roleId2}
+        <if test="tenantId != null">
+            AND tenant_id = #{tenantId}
+        </if>
+    </select>
+
+    <delete id="deleteByIdAndTenant">
+        DELETE FROM sys_role_mutex
+        WHERE id = #{id}
+        <if test="tenantId != null">
+            AND tenant_id = #{tenantId}
+        </if>
+    </delete>
 
     <select id="selectMutexRuleList" resultType="com.cloudflow.auth.domain.vo.SysRoleMutexVO">
         SELECT m.id AS id,

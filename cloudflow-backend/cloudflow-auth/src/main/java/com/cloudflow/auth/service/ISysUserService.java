@@ -4,6 +4,7 @@ import com.cloudflow.auth.domain.SysUser;
 import com.cloudflow.auth.domain.dto.SysUserQueryDTO;
 import com.cloudflow.auth.domain.dto.UserInfo;
 import com.cloudflow.auth.domain.vo.SysUserOptionVO;
+import com.cloudflow.auth.domain.vo.SysUserSensitiveVO;
 import com.cloudflow.auth.domain.vo.SysUserVO;
 import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
@@ -13,6 +14,8 @@ public interface ISysUserService {
     PageResult<SysUserOptionVO> selectUserOptions(PageQuery page);
     PageResult<SysUserVO> selectUserPage(SysUserQueryDTO query, PageQuery pageQuery);
     SysUserVO selectUserDetailVO(Long userId);
+    SysUserSensitiveVO selectUserSensitive(Long userId);
+    SysUserVO selectUserDetailVOByUserName(String userName);
     List<SysUserVO> selectUserVOByIds(List<Long> userIds);
     void updateUserProfile(Long userId, String nickName, String email, String phonenumber);
     void changePasswordDirect(Long userId, String encodedPassword, String pwdResetRequired);
@@ -20,7 +23,9 @@ public interface ISysUserService {
     SysUser selectUserById(Long userId);
     SysUser selectUserByUserName(String userName);
     int insertUser(SysUser user);
+    int insertUser(SysUser user, Long[] roleIds, Long[] postIds);
     int updateUser(SysUser user);
+    int updateUser(SysUser user, Long[] roleIds, Long[] postIds);
     int deleteUserByIds(Long[] userIds);
     int resetPwd(Long userId, String password);
     String checkUserNameUnique(SysUser user);

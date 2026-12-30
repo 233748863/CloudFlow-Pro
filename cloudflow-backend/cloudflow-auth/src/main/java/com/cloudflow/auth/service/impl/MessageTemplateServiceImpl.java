@@ -1,6 +1,5 @@
 package com.cloudflow.auth.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudflow.auth.domain.SysMessageTemplate;
@@ -60,10 +59,7 @@ public class MessageTemplateServiceImpl extends ServiceImpl<SysMessageTemplateMa
 
     @Override
     public SysMessageTemplate get(Long id) {
-        SysMessageTemplate template = getOne(new LambdaQueryWrapper<SysMessageTemplate>()
-                .eq(SysMessageTemplate::getTemplateId, id)
-                .eq(SysMessageTemplate::getTenantId, tenantId())
-                .eq(SysMessageTemplate::getDeleted, 0));
+        SysMessageTemplate template = baseMapper.selectByIdAndTenant(tenantId(), id);
         if (template == null) {
             throw new ServiceException("消息模板不存在", 404);
         }

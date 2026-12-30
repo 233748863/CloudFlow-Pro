@@ -3,8 +3,13 @@
 <mapper namespace="com.cloudflow.auth.mapper.SysDictOrphanAlertMapper">
 
     <sql id="Base_Column_List">
-        id, tenant_id, dict_type, table_name, column_name, orphan_value, orphan_count,
-        status, detected_at, resolved_at, remark
+        id, tenant_id, dict_type, reason, binding_summary, binding_count,
+        create_by, create_time, update_by, update_time
     </sql>
+
+    <delete id="deleteByTenantId">
+        DELETE FROM sys_dict_orphan_alert
+        WHERE tenant_id = #{tenantId}
+    </delete>
 
 </mapper>

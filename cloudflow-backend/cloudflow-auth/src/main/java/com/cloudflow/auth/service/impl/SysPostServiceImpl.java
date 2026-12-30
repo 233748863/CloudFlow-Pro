@@ -1,6 +1,5 @@
 package com.cloudflow.auth.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudflow.auth.domain.SysPost;
@@ -23,12 +22,7 @@ public class SysPostServiceImpl extends ServiceImpl<SysPostMapper, SysPost> impl
 
     @Override
     public boolean checkPostCodeUnique(SysPost post) {
-        LambdaQueryWrapper<SysPost> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(SysPost::getPostCode, post.getPostCode());
-        if (post.getPostId() != null) {
-            wrapper.ne(SysPost::getPostId, post.getPostId());
-        }
-        return this.count(wrapper) == 0;
+        return baseMapper.countByPostCode(post.getPostCode(), post.getPostId()) == 0;
     }
 
     @Override
@@ -42,5 +36,10 @@ public class SysPostServiceImpl extends ServiceImpl<SysPostMapper, SysPost> impl
     @Override
     public List<SysPostVO> selectActivePostOptions() {
         return baseMapper.selectActivePostOptions();
+    }
+
+    @Override
+    public List<SysPost> selectAllOrdered() {
+        return baseMapper.selectAllOrdered();
     }
 }

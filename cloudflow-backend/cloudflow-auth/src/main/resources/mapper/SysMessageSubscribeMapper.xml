@@ -17,4 +17,23 @@
         LIMIT 1
     </select>
 
+    <select id="selectByTenantAndUserId" resultType="com.cloudflow.auth.domain.SysMessageSubscribe">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_message_subscribe
+        WHERE tenant_id = #{tenantId}
+          AND user_id = #{userId}
+    </select>
+
+    <update id="updateMineSubscription">
+        UPDATE sys_message_subscribe
+        SET enabled_flag = #{enabledFlag},
+            quiet_start = #{quietStart},
+            quiet_end = #{quietEnd},
+            update_time = #{updateTime},
+            update_by = #{updateBy}
+        WHERE subscribe_id = #{subscribeId}
+          AND tenant_id = #{tenantId}
+          AND user_id = #{userId}
+    </update>
+
 </mapper>

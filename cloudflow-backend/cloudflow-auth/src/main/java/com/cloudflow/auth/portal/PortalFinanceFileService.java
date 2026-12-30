@@ -1,6 +1,5 @@
 package com.cloudflow.auth.portal;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudflow.auth.domain.SysFile;
 import com.cloudflow.auth.mapper.SysFileMapper;
 import com.cloudflow.auth.storage.FileStorageRegistry;

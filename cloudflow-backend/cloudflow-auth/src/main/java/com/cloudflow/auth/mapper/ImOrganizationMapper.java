@@ -24,15 +24,15 @@ public interface ImOrganizationMapper {
     int updateAncestors(@Param("tenantId") long tenantId, @Param("id") long id, @Param("version") int version,
             @Param("ancestors") String ancestors, @Param("actor") String actor, @Param("now") LocalDateTime now);
     int insertDepartmentMapping(@Param("tenantId") long tenantId, @Param("configId") long configId, @Param("deptId") long deptId,
-            @Param("source") ImOrgSnapshot.Department source, @Param("actor") String actor, @Param("now") LocalDateTime now);
+            @Param("imType") String imType, @Param("source") ImOrgSnapshot.Department source, @Param("actor") String actor, @Param("now") LocalDateTime now);
     int updateDepartmentMapping(@Param("mapping") ImLocalOrganization.DepartmentMapping mapping,
-            @Param("source") ImOrgSnapshot.Department source, @Param("actor") String actor, @Param("now") LocalDateTime now);
+            @Param("imType") String imType, @Param("source") ImOrgSnapshot.Department source, @Param("actor") String actor, @Param("now") LocalDateTime now);
     int insertUser(@Param("row") SysUser row, @Param("actor") String actor, @Param("now") LocalDateTime now);
     int updateUser(@Param("row") SysUser row, @Param("actor") String actor, @Param("now") LocalDateTime now);
     int advanceUserRevisions(@Param("tenantId") long tenantId);
     int insertUserMapping(@Param("tenantId") long tenantId, @Param("configId") long configId, @Param("userId") long userId,
-            @Param("source") ImOrgSnapshot.Member source, @Param("actor") String actor, @Param("now") LocalDateTime now);
+            @Param("imType") String imType, @Param("source") ImOrgSnapshot.Member source, @Param("actor") String actor, @Param("now") LocalDateTime now);
     int updateUserMapping(@Param("mapping") ImLocalOrganization.UserMapping mapping,
-            @Param("source") ImOrgSnapshot.Member source, @Param("actor") String actor, @Param("now") LocalDateTime now);
-    int releaseUserMapping(@Param("mapping") ImLocalOrganization.UserMapping mapping, @Param("actor") String actor, @Param("now") LocalDateTime now);
+            @Param("imType") String imType, @Param("source") ImOrgSnapshot.Member source, @Param("actor") String actor, @Param("now") LocalDateTime now);
+    int releaseUserMapping(@Param("mapping") ImLocalOrganization.UserMapping mapping, @Param("imType") String imType, @Param("actor") String actor, @Param("now") LocalDateTime now);
 }

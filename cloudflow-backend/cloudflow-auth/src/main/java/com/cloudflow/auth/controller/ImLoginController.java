@@ -1,6 +1,7 @@
 package com.cloudflow.auth.controller;
 
 import cn.dev33.satoken.annotation.SaIgnore;
+import com.cloudflow.auth.domain.vo.ImFailureVO;
 import com.cloudflow.auth.im.ImFailure;
 import com.cloudflow.auth.im.ImLoginAuthorization;
 import com.cloudflow.auth.im.ImLoginChallenges;
@@ -114,9 +115,9 @@ public class ImLoginController {
     }
 
     @ExceptionHandler(ImFailure.class)
-    public ResponseEntity<Map<String, Object>> error(ImFailure failure) {
+    public ResponseEntity<ImFailureVO> error(ImFailure failure) {
         return ResponseEntity.status(failure.getCode()).header("Cache-Control", "no-store").header("Referrer-Policy", "no-referrer")
-                .body(Map.of("code", failure.getCode(), "msg", failure.getMessage(), "reasonCode", failure.getReasonCode()));
+                .body(new ImFailureVO(failure.getCode(), failure.getMessage(), failure.getReasonCode()));
     }
 
     private void parameters(HttpServletRequest request, Set<String> allowed) {
