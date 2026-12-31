@@ -1,1047 +1,776 @@
 -- =========================================================
--- CloudFlow Pro - 工作流引擎核心模块数据库脚本
--- 模块：流程定义、流程实例、任务管理、表单定义、通知
--- 版本：v1.1
--- 创建日期：2026-02-09
+-- CloudFlow Pro - 工作流引擎与低代码表单核心模块数据库脚本（v2.1 推倒重做版）
+-- 架构：26 张核心业务表 + 1 张不可篡改合规审计表 = 27 张表（原 46 张净减 19 张）
+-- 编码规范：InnoDB / utf8mb4 / utf8mb4_0900_ai_ci / 多租户 tenant_id / 乐观锁 lock_version
 -- =========================================================
 
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
--- 说明：本文件仅保留表结构与约束，初始化/演示种子数据已统一迁移至 06.cloudflow-business-seed.sql。
-
 -- =========================================================
---
+-- 0. 清理旧版 46 张 wf_* 表及历史触发器（含全部僵尸发布表/双写监控表/碎片表）
+-- 注：wf_callback_side_effect 已归位至业务消费侧脚本 03.cloudflow-hr.sql
 -- =========================================================
-
---
-DROP TABLE IF EXISTS wf_process_definition;
-CREATE TABLE wf_process_definition (
-  definition_id     VARCHAR(64)     NOT NULL COMMENT '流程定义ID',
-  tenant_id         BIGINT(20)      DEFAULT 100000 COMMENT '租户ID',
-  process_name      VARCHAR(64)     NOT NULL COMMENT '流程名称',
-  process_key       VARCHAR(64)     NOT NULL COMMENT '流程Key',
-  version           INT             DEFAULT 1 COMMENT '版本号',
-  lock_version      INT             DEFAULT 1 COMMENT '乐观锁版本号',
-  form_id           VARCHAR(64)     DEFAULT NULL COMMENT '表单ID',
-  model_json        LONGTEXT COMMENT '流程模型JSON',
-  status            VARCHAR(20)     DEFAULT 'DRAFT' COMMENT '状态',
-  is_latest         TINYINT(1)      DEFAULT 1 COMMENT '是否最新版本',
-  category_id       BIGINT(20)      DEFAULT NULL COMMENT '流程分类ID(关联wf_process_category)',
-  category          VARCHAR(64)     DEFAULT NULL COMMENT '分类编码快照',
-  tags              VARCHAR(500)    DEFAULT NULL COMMENT '标签',
-  start_permission_type VARCHAR(20) DEFAULT 'ALL' COMMENT '启动权限类型',
-  start_permission_value TEXT COMMENT '启动权限值',
-  description       VARCHAR(500)    DEFAULT NULL COMMENT '描述',
-  dept_id           BIGINT(20)      DEFAULT NULL COMMENT '部门ID',
-  create_by         VARCHAR(64)     DEFAULT '' COMMENT '创建人',
-  update_by         VARCHAR(64)     DEFAULT '' COMMENT '更新人',
-  create_time       DATETIME        DEFAULT NULL COMMENT '创建时间',
-  update_time       DATETIME        DEFAULT NULL COMMENT '更新时间',
-  deleted           TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '逻辑删除(0=未删除 1=已删除)',
-  template_id       VARCHAR(64)     DEFAULT NULL COMMENT '模板ID',
-  current_version   VARCHAR(20)     DEFAULT '1.0.0' COMMENT '当前版本号',
-  change_log        VARCHAR(500)    DEFAULT NULL COMMENT '版本变更说明(C6:版本体系统一后由本行承载)',
-  change_type       VARCHAR(20)     DEFAULT NULL COMMENT '版本变更类型(major/minor/patch)',
-  checksum          VARCHAR(64)     DEFAULT NULL COMMENT '模型内容SHA-256校验和',
-  is_rollback       TINYINT(1)      DEFAULT 0 COMMENT '是否回滚产生的版本',
-  rollback_from_version VARCHAR(20) DEFAULT NULL COMMENT '回滚源版本号',
-  is_archived       TINYINT(1)      DEFAULT 0 COMMENT '是否归档',
-  PRIMARY KEY (definition_id),
-  KEY idx_process_key (process_key),
-  KEY idx_status (status),
-  KEY idx_is_latest (is_latest),
-  KEY idx_dept_id (dept_id),
-  KEY idx_create_by (create_by),
-  KEY idx_deleted (deleted),
-  KEY idx_template (template_id),
-  KEY idx_archived (is_archived),
-  KEY idx_version (current_version),
-  KEY idx_template_archived (template_id, is_archived) COMMENT '模板归档索引',
-  KEY idx_current_version (current_version) COMMENT '当前版本索引',
-  KEY idx_category_id (category_id),
-  KEY idx_category_status (category, status, is_archived) COMMENT '分类状态索引',
-  UNIQUE KEY uk_proc_def_key_ver_tenant (process_key, version, tenant_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='流程定义表';
-
---
-DROP TABLE IF EXISTS `wf_process_category`;
-CREATE TABLE `wf_process_category` (
-    `category_id`   BIGINT       NOT NULL AUTO_INCREMENT COMMENT '分类ID',
-    `parent_id`     BIGINT       DEFAULT 0 COMMENT '父级ID',
-    `category_name` VARCHAR(100) NOT NULL COMMENT '分类名称',
-    `category_code` VARCHAR(100) NOT NULL COMMENT '分类编码',
-    `icon`          VARCHAR(100) DEFAULT NULL COMMENT '图标',
-    `sort_order`    INT          DEFAULT 0 COMMENT '排序号',
-    `status`        CHAR(1)      DEFAULT '0' COMMENT '状态',
-    version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
-    `remark`        VARCHAR(500) DEFAULT NULL COMMENT '备注',
-    `tenant_id`     BIGINT       DEFAULT NULL COMMENT '租户ID',
-    `create_by`     VARCHAR(64)  DEFAULT NULL COMMENT '创建人',
-    `create_time`   DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    `update_by`     VARCHAR(64)  DEFAULT NULL COMMENT '更新人',
-    `update_time`   DATETIME     DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-    PRIMARY KEY (`category_id`),
-    UNIQUE KEY `uk_category_code` (`category_code`, `tenant_id`),
-    KEY `idx_parent_id` (`parent_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='流程分类表';
-
---
-DROP TABLE IF EXISTS wf_form_definition;
-CREATE TABLE wf_form_definition (
-  id                BIGINT(20)      NOT NULL AUTO_INCREMENT COMMENT '版本记录ID',
-  form_id           VARCHAR(64)     NOT NULL COMMENT '表单ID',
-  tenant_id         BIGINT(20)      DEFAULT 100000 COMMENT '租户ID',
-  form_name         VARCHAR(64)     NOT NULL COMMENT '表单名称',
-  form_key          VARCHAR(64)     DEFAULT NULL COMMENT '表单Key',
-  form_schema       LONGTEXT COMMENT '表单Schema JSON（唯一标准定义列）',
-  status            VARCHAR(20)     DEFAULT 'ACTIVE' COMMENT '状态',
-  version           INT             DEFAULT 1 COMMENT '版本号',
-  version_lock      INT             NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
-  is_latest         TINYINT(1)      DEFAULT 1 COMMENT '是否最新版本',
-  checksum          VARCHAR(64)     DEFAULT NULL COMMENT '字段定义哈希',
-  change_log        VARCHAR(500)    DEFAULT NULL COMMENT '变更说明',
-  change_type       VARCHAR(30)     DEFAULT NULL COMMENT '变更类型',
-  is_rollback       TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '是否回滚产生',
-  rollback_from_version INT         DEFAULT NULL COMMENT '回滚来源版本',
-  create_time       DATETIME        DEFAULT NULL COMMENT '创建时间',
-  PRIMARY KEY (id),
-  UNIQUE KEY uk_form_version (tenant_id, form_id, version),
-  UNIQUE KEY uk_form_key_version (tenant_id, form_key, version),
-  KEY idx_form_latest (tenant_id, form_id, is_latest),
-  KEY idx_form_key_latest (tenant_id, form_key, is_latest),
-  KEY idx_form_tenant (tenant_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='表单定义表';
-
--- =========================================================
---
--- =========================================================
-
---
-DROP TABLE IF EXISTS wf_process_instance;
-CREATE TABLE wf_process_instance (
-  instance_id       VARCHAR(64)     NOT NULL COMMENT '流程实例ID',
-  tenant_id         BIGINT(20)      DEFAULT 100000 COMMENT '租户ID',
-  process_def_key   VARCHAR(64)     NOT NULL COMMENT '流程定义Key',
-  form_version      INT             DEFAULT NULL COMMENT '发起时绑定的表单版本',
-  definition_id     VARCHAR(64)     DEFAULT NULL COMMENT '流程定义ID',
-  business_key      VARCHAR(64)     NOT NULL COMMENT '业务主键',
-  title             VARCHAR(255)    DEFAULT NULL COMMENT '标题',
-  lock_version      INT             DEFAULT 1 COMMENT '乐观锁版本号',
-  start_user_id     BIGINT(20)      NOT NULL COMMENT '发起人ID',
-  start_user_name   VARCHAR(100)    DEFAULT NULL COMMENT '发起人姓名',
-  status            VARCHAR(20)     DEFAULT 'RUNNING' COMMENT '实例状态：DRAFT/RUNNING/PASSED/AUTO_PASSED/REJECTED/TERMINATED/INVALIDATED/CANCELLED/WITHDRAWN/TASK_BACK/PAUSED/RESTARTED/PENDING/FAILED',
-  starter_left      TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '发起人是否已离职(0否 1是)',
-  start_time        DATETIME        DEFAULT NULL COMMENT '开始时间',
-  end_time          DATETIME        DEFAULT NULL COMMENT '结束时间',
-  form_data_json    JSON            DEFAULT NULL COMMENT '业务表单数据JSON',
-  engine_context_json JSON          DEFAULT NULL COMMENT '引擎运行时控制上下文JSON',
-  variables         JSON            DEFAULT NULL COMMENT '流程变量快照',
-  priority          VARCHAR(20)     DEFAULT 'NORMAL' COMMENT '优先级',
-  process_no        VARCHAR(64)     DEFAULT NULL COMMENT '流程编号',
-  dept_id           BIGINT(20)      DEFAULT NULL COMMENT '部门ID',
-  create_by         VARCHAR(64)     DEFAULT '' COMMENT '创建人',
-  update_by         VARCHAR(64)     DEFAULT '' COMMENT '更新人',
-  create_time       DATETIME        DEFAULT NULL COMMENT '创建时间',
-  update_time       DATETIME        DEFAULT NULL COMMENT '更新时间',
-  deleted           TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '逻辑删除(0=未删除 1=已删除)',
-  parent_instance_id VARCHAR(64)    DEFAULT NULL COMMENT '父流程实例ID',
-  parent_node_key   VARCHAR(64)     DEFAULT NULL COMMENT '父节点Key',
-  PRIMARY KEY (instance_id),
-  KEY idx_start_user (start_user_id),
-  UNIQUE KEY uk_tenant_business_key (tenant_id, business_key),
-  KEY idx_proc_inst_tenant (tenant_id),
-  KEY idx_start_user_status (start_user_id, status),
-  KEY idx_start_user_status_left (start_user_id, status, starter_left),
-  KEY idx_process_key_status (process_def_key, status),
-  KEY idx_start_time (start_time),
-  KEY idx_dept_id (dept_id),
-  KEY idx_create_by (create_by),
-  KEY idx_deleted (deleted),
-  KEY idx_parent_instance (parent_instance_id),
-  UNIQUE KEY uk_tenant_process_no (tenant_id, process_no)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='流程实例表';
-
---
-DROP TABLE IF EXISTS wf_task;
-CREATE TABLE wf_task (
-  task_id           VARCHAR(64)     NOT NULL COMMENT '任务ID',
-  tenant_id         BIGINT(20)      DEFAULT 100000 COMMENT '租户ID',
-  instance_id       VARCHAR(64)     NOT NULL COMMENT '流程实例ID',
-  node_key          VARCHAR(64)     NOT NULL COMMENT '节点Key',
-  node_name         VARCHAR(64)     NOT NULL COMMENT '节点名称',
-  assignee          BIGINT(20)      DEFAULT NULL COMMENT '处理人ID',
-  assignee_name     VARCHAR(100)    DEFAULT NULL COMMENT '处理人姓名',
-  proxy_user_id     BIGINT(20)      DEFAULT NULL COMMENT '代理人ID',
-  agent_setting_id  VARCHAR(64)     DEFAULT NULL COMMENT '服务器关联的代理设置ID',
-  execution_context JSON           DEFAULT NULL COMMENT '服务器持久执行上下文，禁止客户端写入',
-  disabled_from_user_id BIGINT(20)  DEFAULT NULL COMMENT '账号停用释放前处理人ID',
-  disabled_from_user_name VARCHAR(100) DEFAULT NULL COMMENT '账号停用释放前处理人姓名',
-  disabled_release_version INT     DEFAULT NULL COMMENT '账号停用释放后任务版本',
-  disabled_release_event_id VARCHAR(64) DEFAULT NULL COMMENT '账号停用释放来源事件ID',
-  candidate_roles   VARCHAR(255)    DEFAULT NULL COMMENT '候选角色',
-  task_type         VARCHAR(30)     NOT NULL DEFAULT 'APPROVAL' COMMENT '任务语义类型',
-  task_kind         VARCHAR(30)     NOT NULL DEFAULT 'NORMAL' COMMENT '任务形态(NORMAL/COUNTERSIGN/ADD_SIGN/CONSULT)',
-  parent_task_id    VARCHAR(64)     DEFAULT NULL COMMENT '父任务ID(加签/委派源任务)',
-  countersign_group_id VARCHAR(64)  DEFAULT NULL COMMENT '会签分组ID',
-  status            VARCHAR(20)     DEFAULT 'TODO' COMMENT '状态',
-  lock_version      INT             DEFAULT 1 COMMENT '乐观锁版本号',
-  priority          VARCHAR(20)     DEFAULT 'NORMAL' COMMENT '优先级',
-  is_timeout        TINYINT(1)      DEFAULT 0 COMMENT '是否超时',
-  create_time       DATETIME        DEFAULT NULL COMMENT '创建时间',
-  due_time          DATETIME        DEFAULT NULL COMMENT '截止时间',
-  next_check_time   DATETIME        DEFAULT NULL COMMENT '下次SLA巡检时间',
-  PRIMARY KEY (task_id),
-  KEY idx_assignee (assignee),
-  KEY idx_instance (instance_id),
-  KEY idx_task_tenant (tenant_id),
-  KEY idx_disabled_handover (tenant_id, disabled_from_user_id, status),
-  KEY idx_assignee_status (assignee, status),
-  KEY idx_instance_status (instance_id, status),
-  KEY idx_status (status),
-  KEY idx_create_time (create_time),
-  KEY idx_task_parent (parent_task_id),
-  KEY idx_task_cs_group (countersign_group_id),
-  KEY idx_task_sla (tenant_id, status, due_time, next_check_time),
-  KEY idx_task_composite (assignee, status, create_time)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='任务表';
-
---
-DROP TABLE IF EXISTS wf_task_history;
-CREATE TABLE wf_task_history (
-  history_id        VARCHAR(64)     NOT NULL COMMENT '历史记录ID',
-  tenant_id         BIGINT(20)      DEFAULT 100000 COMMENT '租户ID',
-  task_id           VARCHAR(64)     NOT NULL COMMENT '任务ID',
-  instance_id       VARCHAR(64)     NOT NULL COMMENT '流程实例ID',
-  node_name         VARCHAR(64)     DEFAULT NULL COMMENT '节点名称',
-  node_key          VARCHAR(64)     DEFAULT NULL COMMENT '节点Key',
-  operator_id       BIGINT(20)      DEFAULT NULL COMMENT '操作人ID',
-  operator_name     VARCHAR(100)    DEFAULT NULL COMMENT '操作人姓名',
-  on_behalf_of_user_id BIGINT(20)   DEFAULT NULL COMMENT '代理操作归属的被代理人ID',
-  on_behalf_of_user_name VARCHAR(100) DEFAULT NULL COMMENT '被代理人姓名快照',
-  action            VARCHAR(64)     DEFAULT NULL COMMENT '操作动作',
-  task_type         VARCHAR(30)     NOT NULL DEFAULT 'APPROVAL' COMMENT '任务语义类型',
-  comment           VARCHAR(1000)   DEFAULT NULL COMMENT '处理意见(预留系统拼接前缀余量)',
-  duration_seconds  INT             DEFAULT NULL COMMENT '处理耗时秒数',
-  variables_changed TEXT COMMENT '变量变更内容',
-  create_time       DATETIME        DEFAULT NULL COMMENT '创建时间',
-  PRIMARY KEY (history_id),
-  KEY idx_instance_hist (instance_id),
-  KEY idx_operator_id (operator_id),
-  KEY idx_create_time (create_time),
-  KEY idx_instance_create_time (instance_id, create_time),
-  KEY idx_operator_create_time (operator_id, create_time)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='任务历史表';
-
--- =========================================================
---
--- =========================================================
-
---
-DROP TABLE IF EXISTS wf_task_read;
-CREATE TABLE wf_task_read (
-  id                BIGINT(20)      NOT NULL AUTO_INCREMENT COMMENT '主键ID',
-  tenant_id         BIGINT(20)      DEFAULT 100000 COMMENT '租户ID',
-  task_id           VARCHAR(64)     NOT NULL COMMENT '任务ID',
-  user_id           BIGINT(20)      NOT NULL COMMENT '用户ID',
-  read_time         DATETIME COMMENT '阅读时间',
-  PRIMARY KEY (id),
-  UNIQUE KEY uk_task_user (task_id, user_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='任务已读表';
-
---
-DROP TABLE IF EXISTS wf_task_urge;
-CREATE TABLE wf_task_urge (
-  id                BIGINT(20)      NOT NULL AUTO_INCREMENT COMMENT '主键ID',
-  tenant_id         BIGINT(20)      DEFAULT 100000 COMMENT '租户ID',
-  task_id           VARCHAR(64)     NOT NULL COMMENT '任务ID',
-  sender_id         BIGINT(20)      DEFAULT NULL COMMENT '发送人ID，系统提醒为空',
-  recipient_id      BIGINT(20)      NOT NULL COMMENT '接收人ID',
-  reason            VARCHAR(200)    DEFAULT NULL COMMENT '原因',
-  create_time       DATETIME COMMENT '创建时间',
-  source_key        VARCHAR(160)    DEFAULT NULL COMMENT '系统提醒稳定去重标识，人工催办为空',
-  PRIMARY KEY (id),
-  UNIQUE KEY uk_task_urge_source (tenant_id, source_key),
-  KEY idx_task_urge_latest (tenant_id, task_id, create_time, id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='任务催办表';
-
---
-DROP TABLE IF EXISTS wf_task_attachment;
-CREATE TABLE wf_task_attachment (
-  attachment_id     VARCHAR(64)     NOT NULL COMMENT '附件ID',
-  tenant_id         BIGINT(20)      DEFAULT 100000 COMMENT '租户ID',
-  task_id           VARCHAR(64)     DEFAULT NULL COMMENT '任务ID(流程级附件可为空)',
-  instance_id       VARCHAR(64)     NOT NULL COMMENT '流程实例ID',
-  file_name         VARCHAR(255)    NOT NULL COMMENT '文件名称',
-  file_path         VARCHAR(500)    NOT NULL COMMENT '文件路径',
-  file_size         BIGINT          DEFAULT 0 COMMENT '文件大小',
-  file_type         VARCHAR(50)     DEFAULT NULL COMMENT '文件类型',
-  upload_user_id    BIGINT(20)      DEFAULT NULL COMMENT '上传人ID',
-  uploader_name     VARCHAR(100)    DEFAULT NULL COMMENT '上传人姓名',
-  upload_time       DATETIME        DEFAULT CURRENT_TIMESTAMP COMMENT '上传时间',
-  PRIMARY KEY (attachment_id),
-  KEY idx_task_id (task_id),
-  KEY idx_instance_id (instance_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='任务附件表';
-
---
-DROP TABLE IF EXISTS wf_task_delegation;
-CREATE TABLE wf_task_delegation (
-  delegation_id     VARCHAR(64)     NOT NULL COMMENT '委派ID',
-  tenant_id         BIGINT(20)      DEFAULT 100000 COMMENT '租户ID',
-  task_id           VARCHAR(64)     DEFAULT NULL COMMENT '任务ID(审批代理可为空)',
-  instance_id       VARCHAR(64)     DEFAULT NULL COMMENT '流程实例ID(审批代理可为空)',
-  from_user_id      BIGINT(20)      NOT NULL COMMENT '原处理人ID',
-  from_user_name    VARCHAR(100)    DEFAULT NULL COMMENT '原处理人姓名',
-  to_user_id        BIGINT(20)      NOT NULL COMMENT '目标处理人ID',
-  to_user_name      VARCHAR(100)    DEFAULT NULL COMMENT '目标处理人姓名',
-  delegation_type   VARCHAR(20)     DEFAULT 'DELEGATE' COMMENT '委派类型(DELEGATE/DELEGATE_RETURN/PROXY/TRANSFER)',
-  agent_mode        VARCHAR(20)     DEFAULT 'DELEGATE' COMMENT '模式：DELEGATE委派/AGENT代理/AGENT_ASSIST协办',
-  setting_id        VARCHAR(64)     DEFAULT NULL COMMENT '代理设置来源ID，普通委派为空',
-  reason            VARCHAR(500)    DEFAULT NULL COMMENT '原因',
-  status            VARCHAR(20)     DEFAULT 'ACTIVE' COMMENT '状态(ACTIVE/COMPLETED/CANCELLED)',
-  start_time        DATETIME        DEFAULT NULL COMMENT '开始时间',
-  end_time          DATETIME        DEFAULT NULL COMMENT '结束时间',
-  version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
-  create_time       DATETIME        DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  PRIMARY KEY (delegation_id),
-  KEY idx_task_id (task_id),
-  KEY idx_from_user (from_user_id),
-  KEY idx_to_user (to_user_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='任务委派表';
-
---
-DROP TABLE IF EXISTS wf_agent_setting;
-CREATE TABLE wf_agent_setting (
-  setting_id          VARCHAR(64) NOT NULL COMMENT '代理设置ID',
-  tenant_id           BIGINT(20) NOT NULL COMMENT '租户ID',
-  principal_user_id   BIGINT(20) NOT NULL COMMENT '被代理人用户ID',
-  agent_user_id       BIGINT(20) NOT NULL COMMENT '代理人用户ID',
-  agent_mode          VARCHAR(20) NOT NULL COMMENT 'AGENT或AGENT_ASSIST',
-  definition_ids      JSON DEFAULT NULL COMMENT '适用的已发布流程定义ID集合，空集合表示全部',
-  start_time          DATETIME NOT NULL COMMENT '生效时间，含此刻',
-  end_time            DATETIME NOT NULL COMMENT '失效时间，不含此刻',
-  reason              VARCHAR(500) DEFAULT NULL COMMENT '代理原因',
-  status              VARCHAR(20) NOT NULL DEFAULT 'ACTIVE' COMMENT 'ACTIVE或DISABLED',
-  version             INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本',
-  create_by           VARCHAR(64) DEFAULT '' COMMENT '创建者',
-  create_time         DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  update_by           VARCHAR(64) DEFAULT '' COMMENT '更新者',
-  update_time         DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-  PRIMARY KEY (setting_id),
-  KEY idx_agent_principal (tenant_id, principal_user_id, status, start_time, end_time),
-  KEY idx_agent_delegate (tenant_id, agent_user_id, status),
-  CONSTRAINT chk_agent_window CHECK (end_time > start_time),
-  CONSTRAINT chk_agent_mode CHECK (agent_mode IN ('AGENT','AGENT_ASSIST')),
-  CONSTRAINT chk_agent_distinct CHECK (principal_user_id <> agent_user_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户代理设置';
-
-DROP TABLE IF EXISTS wf_task_candidate;
-CREATE TABLE wf_task_candidate (
-  candidate_id      VARCHAR(64)     NOT NULL COMMENT '候选记录ID',
-  tenant_id         BIGINT(20)      DEFAULT 100000 COMMENT '租户ID',
-  task_id           VARCHAR(64)     DEFAULT NULL COMMENT '任务ID，发起时选人尚未产生任务可为空',
-  instance_id       VARCHAR(64)     NOT NULL COMMENT '流程实例ID',
-  node_key          VARCHAR(64)     DEFAULT NULL COMMENT '节点Key，发起时选人的节点归属',
-  source            VARCHAR(30)     NOT NULL DEFAULT 'NODE_CONFIG' COMMENT '来源：NODE_CONFIG/INITIATOR_SELECTED/ADD_SIGN',
-  user_id           BIGINT(20)      NOT NULL COMMENT '候选用户ID',
-  user_name         VARCHAR(100)    DEFAULT NULL COMMENT '候选用户姓名',
-  candidate_type    VARCHAR(20)     NOT NULL COMMENT '候选人类型',
-  status            VARCHAR(20)     NOT NULL DEFAULT 'PENDING' COMMENT '状态 PENDING/CLAIMED/CANCELLED',
-  create_time       DATETIME        DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  version           INT             NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
-  claim_time        DATETIME        DEFAULT NULL COMMENT '认领时间',
-  PRIMARY KEY (candidate_id),
-  KEY idx_task_id (task_id),
-  KEY idx_instance_id (instance_id),
-  KEY idx_user_status (tenant_id, user_id, status),
-  KEY idx_task_status (tenant_id, task_id, status),
-  KEY idx_candidate_node_source (tenant_id, instance_id, node_key, source)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='任务候选人表';
-
---
-DROP TABLE IF EXISTS wf_task_add_sign;
-CREATE TABLE wf_task_add_sign (
-  add_sign_id       VARCHAR(64)     NOT NULL COMMENT '加签ID',
-  tenant_id         BIGINT(20)      DEFAULT 100000 COMMENT '租户ID',
-  task_id           VARCHAR(64)     NOT NULL COMMENT '任务ID',
-  instance_id       VARCHAR(64)     NOT NULL COMMENT '流程实例ID',
-  sign_type         VARCHAR(20)     NOT NULL DEFAULT 'BEFORE' COMMENT '签核类型',
-  sign_user_ids     VARCHAR(500)    NOT NULL COMMENT '加签用户ID列表',
-  sign_user_names   VARCHAR(500)    DEFAULT NULL COMMENT '加签用户姓名列表',
-  initiator_id      BIGINT(20)      NOT NULL COMMENT '发起操作人ID',
-  initiator_name    VARCHAR(100)    DEFAULT NULL COMMENT '发起操作人姓名',
-  reason            VARCHAR(500)    DEFAULT NULL COMMENT '原因',
-  status            VARCHAR(20)     DEFAULT 'PENDING' COMMENT '状态',
-  version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
-  create_time       DATETIME        DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  complete_time     DATETIME        DEFAULT NULL COMMENT '完成时间',
-  PRIMARY KEY (add_sign_id),
-  KEY idx_task_id (task_id),
-  KEY idx_instance_id (instance_id),
-  KEY idx_initiator_id (initiator_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='任务加签表';
-
--- =========================================================
---
--- =========================================================
-
---
-DROP TABLE IF EXISTS wf_countersign_task;
-CREATE TABLE wf_countersign_task (
-  countersign_id    VARCHAR(64)     NOT NULL COMMENT '会签ID',
-  tenant_id         BIGINT(20)      DEFAULT 100000 COMMENT '租户ID',
-  instance_id       VARCHAR(64)     NOT NULL COMMENT '流程实例ID',
-  node_key          VARCHAR(64)     NOT NULL COMMENT '节点Key',
-  node_name         VARCHAR(64)     DEFAULT NULL COMMENT '节点名称',
-  sign_type         VARCHAR(20)     NOT NULL COMMENT '签核类型',
-  pass_percent      INT             DEFAULT NULL COMMENT '通过比例',
-  total_count       INT             DEFAULT 0 COMMENT '总数',
-  voted_count       INT             DEFAULT 0 COMMENT '已投票数',
-  approve_count     INT             DEFAULT 0 COMMENT '同意数',
-  reject_count      INT             DEFAULT 0 COMMENT '拒绝数',
-  total_weight      DECIMAL(10,2)   DEFAULT NULL COMMENT '总权重',
-  approve_weight    DECIMAL(10,2)   NOT NULL DEFAULT 0.00 COMMENT '同意权重累计',
-  reject_weight     DECIMAL(10,2)   NOT NULL DEFAULT 0.00 COMMENT '反对权重累计',
-  pass_weight       DECIMAL(10,2)   DEFAULT NULL COMMENT '通过所需权重阈值',
-  status            VARCHAR(20)     DEFAULT 'VOTING' COMMENT '状态',
-  version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
-  assignee_order    TEXT            DEFAULT NULL COMMENT '处理人顺序',
-  current_index     INT             DEFAULT NULL COMMENT '当前顺序索引',
-  create_time       DATETIME        DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  complete_time     DATETIME        DEFAULT NULL COMMENT '完成时间',
-  PRIMARY KEY (countersign_id),
-  KEY idx_instance_id (instance_id),
-  KEY idx_status (status)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='会签任务表';
-
---
-DROP TABLE IF EXISTS wf_countersign_vote;
-CREATE TABLE wf_countersign_vote (
-  vote_id           VARCHAR(64)     NOT NULL COMMENT '投票ID',
-  tenant_id         BIGINT(20)      DEFAULT 100000 COMMENT '租户ID',
-  countersign_id    VARCHAR(64)     NOT NULL COMMENT '会签ID',
-  task_id           VARCHAR(64)     DEFAULT NULL COMMENT '任务ID',
-  voter_id          BIGINT(20)      NOT NULL COMMENT '投票人ID',
-  voter_name        VARCHAR(100)    DEFAULT NULL COMMENT '投票人姓名',
-  vote_result       VARCHAR(20)     NOT NULL COMMENT 'APPROVE/REJECT;票权快照PENDING/REMOVED/AUTO_PASS/AUTO_REJECT',
-  vote_weight       DECIMAL(6,2)    NOT NULL DEFAULT 1.00 COMMENT '投票权重',
-  comment           VARCHAR(1000)   DEFAULT NULL COMMENT '处理意见(预留系统拼接前缀余量)',
-  vote_time         DATETIME        DEFAULT CURRENT_TIMESTAMP COMMENT '投票时间',
-  PRIMARY KEY (vote_id),
-  UNIQUE KEY uk_countersign_voter (countersign_id, voter_id),
-  KEY idx_voter_id (voter_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='会签投票表';
-
--- =========================================================
---
--- =========================================================
-
---
-DROP TABLE IF EXISTS wf_process_snapshot;
-CREATE TABLE wf_process_snapshot (
-  snapshot_id       VARCHAR(64)     NOT NULL COMMENT '快照ID',
-  tenant_id         BIGINT(20)      DEFAULT 100000 COMMENT '租户ID',
-  instance_id       VARCHAR(64)     NOT NULL COMMENT '流程实例ID',
-  node_key          VARCHAR(64)     DEFAULT NULL COMMENT '节点Key',
-  node_name         VARCHAR(64)     DEFAULT NULL COMMENT '节点名称',
-  status            VARCHAR(20)     DEFAULT NULL COMMENT '状态',
-  version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
-  variables         LONGTEXT COMMENT '流程变量',
-  active_tasks      LONGTEXT COMMENT '活动任务数据',
-  create_time       DATETIME        DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  PRIMARY KEY (snapshot_id),
-  KEY idx_instance_id (instance_id),
-  KEY idx_create_time (create_time)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='流程快照表';
-
---
-DROP TABLE IF EXISTS wf_node_record;
-CREATE TABLE wf_node_record (
-  id                BIGINT(20)      NOT NULL AUTO_INCREMENT COMMENT '主键ID',
-  tenant_id         BIGINT(20)      DEFAULT 100000 COMMENT '租户ID',
-  instance_id       VARCHAR(64)     NOT NULL COMMENT '流程实例ID',
-  process_def_key   VARCHAR(64)     DEFAULT NULL COMMENT '流程定义Key',
-  node_key          VARCHAR(64)     NOT NULL COMMENT '节点Key',
-  node_name         VARCHAR(128)    DEFAULT NULL COMMENT '节点名称',
-  node_type         VARCHAR(32)     DEFAULT NULL COMMENT '节点类型(APPROVAL/START)',
-  status            VARCHAR(20)     DEFAULT 'RUNNING' COMMENT '状态',
-  version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
-  executor_id       BIGINT(20)      DEFAULT NULL COMMENT '执行人ID',
-  executor_name     VARCHAR(100)    DEFAULT NULL COMMENT '执行人姓名',
-  start_time        DATETIME        DEFAULT NULL COMMENT '开始时间',
-  end_time          DATETIME        DEFAULT NULL COMMENT '结束时间',
-  duration_ms       BIGINT(20)      DEFAULT NULL COMMENT '耗时毫秒数',
-  extra_data        TEXT            DEFAULT NULL COMMENT '扩展数据',
-  event_type        VARCHAR(32)     DEFAULT NULL COMMENT '事件类型(NODE_COMPLETED/NODE_CREATED)',
-  event_time        DATETIME        DEFAULT NULL COMMENT '事件时间',
-  create_time       DATETIME        DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  PRIMARY KEY (id),
-  KEY idx_instance_id (instance_id),
-  KEY idx_node_key (node_key),
-  KEY idx_status (status),
-  KEY idx_instance_node_status (instance_id, node_key, status),
-  KEY idx_create_time (create_time)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='节点记录表';
-
---
-DROP TABLE IF EXISTS wf_transaction_message;
-CREATE TABLE wf_transaction_message (
-  message_id        VARCHAR(64)     NOT NULL COMMENT '消息ID',
-  tenant_id         BIGINT(20)      DEFAULT 100000 COMMENT '租户ID',
-  business_type     VARCHAR(50)     NOT NULL COMMENT '业务类型',
-  business_id       VARCHAR(64)     NOT NULL COMMENT '业务ID',
-  content           TEXT COMMENT '内容',
-  status            VARCHAR(20)     DEFAULT 'PENDING' COMMENT '状态',
-  version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
-  retry_count       INT             DEFAULT 0 COMMENT '重试次数',
-  max_retry_count   INT             DEFAULT 5 COMMENT '最大重试次数',
-  next_retry_time   DATETIME        DEFAULT NULL COMMENT '下次重试时间',
-  create_time       DATETIME        DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  update_time       DATETIME        DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-  error_message     TEXT COMMENT '错误信息',
-  PRIMARY KEY (message_id),
-  KEY idx_status_retry (status, next_retry_time, retry_count),
-  KEY idx_business (business_type, business_id),
-  KEY idx_create_time (create_time)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='事务消息表';
-
---
-DROP TABLE IF EXISTS wf_deploy_window;
-CREATE TABLE wf_deploy_window (
-  id                BIGINT(20)      NOT NULL AUTO_INCREMENT COMMENT 'ID',
-  tenant_id         BIGINT(20)      DEFAULT 100000 COMMENT '租户ID',
-  window_name       VARCHAR(100)    NOT NULL COMMENT '窗口名称',
-  window_type       VARCHAR(20)     NOT NULL COMMENT '窗口类型(DAILY/WEEKLY/MONTHLY/CUSTOM)',
-  start_time        TIME            NOT NULL COMMENT '开始时间',
-  end_time          TIME            NOT NULL COMMENT '结束时间',
-  week_days         VARCHAR(50)     DEFAULT NULL COMMENT '星期几',
-  month_days        VARCHAR(100)    DEFAULT NULL COMMENT '每月几号',
-  custom_dates      TEXT            DEFAULT NULL COMMENT '自定义日期',
-  is_enabled        TINYINT(1)      DEFAULT 1 COMMENT '是否启用',
-  description       VARCHAR(500)    DEFAULT NULL COMMENT '描述',
-  create_by         VARCHAR(64)     DEFAULT NULL COMMENT '创建者',
-  create_time       DATETIME        DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  update_by         VARCHAR(64)     DEFAULT NULL COMMENT '更新者',
-  update_time       DATETIME        DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-  PRIMARY KEY (id),
-  KEY idx_tenant_id (tenant_id),
-  KEY idx_window_type (window_type),
-  KEY idx_is_enabled (is_enabled),
-  KEY idx_tenant_enabled (tenant_id, is_enabled)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='发布窗口配置表';
-
-INSERT INTO wf_deploy_window (
-  tenant_id, window_name, window_type, start_time, end_time, week_days, month_days, custom_dates, is_enabled, description, create_by, create_time
-) VALUES
-(100000, '工作日发布窗口', 'WEEKLY', '09:00:00', '18:00:00', '1,2,3,4,5', NULL, NULL, 1, '周一至周五工作时间允许发布', 'system', NOW()),
-(100000, '周末维护窗口', 'WEEKLY', '00:00:00', '23:59:59', '6,7', NULL, NULL, 0, '周末维护窗口默认禁用', 'system', NOW());
-
---
-DROP TABLE IF EXISTS wf_deploy_record;
-CREATE TABLE wf_deploy_record (
-  id                BIGINT(20)      NOT NULL AUTO_INCREMENT COMMENT '主键ID',
-  tenant_id         BIGINT(20)      DEFAULT 100000 COMMENT '租户ID',
-  process_def_id    VARCHAR(64)     NOT NULL COMMENT '流程定义ID',
-  process_key       VARCHAR(64)     NOT NULL COMMENT '流程Key',
-  version           INT             NOT NULL COMMENT '版本号',
-  deploy_status     VARCHAR(20)     DEFAULT 'SUCCESS' COMMENT '发布状态',
-  deploy_by         BIGINT(20)      NOT NULL COMMENT '发布人ID',
-  deployer_name     VARCHAR(100)    DEFAULT NULL COMMENT '发布人姓名',
-  deploy_time       DATETIME        DEFAULT CURRENT_TIMESTAMP COMMENT '发布时间',
-  deploy_note       VARCHAR(500)    DEFAULT NULL COMMENT '发布说明',
-  change_log        TEXT COMMENT '变更日志',
-  can_rollback      TINYINT(1)      DEFAULT 1 COMMENT '是否允许回滚',
-  rollback_from_version INT         DEFAULT NULL COMMENT '回滚来源版本',
-  rollback_reason   VARCHAR(500)    DEFAULT NULL COMMENT '回滚原因',
-  rollback_by       BIGINT(20)      DEFAULT NULL COMMENT '回滚人ID',
-  rollback_time     DATETIME        DEFAULT NULL COMMENT '回滚时间',
-  approval_id       BIGINT(20)      DEFAULT NULL COMMENT '审批ID',
-  deploy_window_id  BIGINT(20)      DEFAULT NULL COMMENT '发布窗口ID',
-  impact_analysis   TEXT COMMENT '影响分析',
-  created_time      DATETIME        DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  updated_time      DATETIME        DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-  PRIMARY KEY (id),
-  KEY idx_process_def_id (process_def_id),
-  KEY idx_process_key (process_key),
-  KEY idx_version (version),
-  KEY idx_deploy_status (deploy_status),
-  KEY idx_deploy_time (deploy_time),
-  KEY idx_tenant_id (tenant_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='发布记录表';
-
---
-DROP TABLE IF EXISTS wf_deploy_approval;
-CREATE TABLE wf_deploy_approval (
-  id                BIGINT(20)      NOT NULL AUTO_INCREMENT COMMENT '主键ID',
-  tenant_id         BIGINT(20)      DEFAULT 100000 COMMENT '租户ID',
-  deploy_id         BIGINT(20)      NOT NULL COMMENT '发布记录ID',
-  process_def_id    VARCHAR(64)     NOT NULL COMMENT '流程定义ID',
-  approval_status   VARCHAR(20)     DEFAULT 'PENDING' COMMENT '审批状态',
-  current_step      INT             DEFAULT 1 COMMENT '当前审批步骤',
-  total_steps       INT             DEFAULT 1 COMMENT '总审批步骤数',
-  approval_config   TEXT            DEFAULT NULL COMMENT '审批配置',
-  submitter_id      BIGINT(20)      NOT NULL COMMENT '提交人ID',
-  submit_time       DATETIME        DEFAULT CURRENT_TIMESTAMP COMMENT '提交时间',
-  complete_time     DATETIME        DEFAULT NULL COMMENT '完成时间',
-  created_time      DATETIME        DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  updated_time      DATETIME        DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-  PRIMARY KEY (id),
-  KEY idx_deploy_id (deploy_id),
-  KEY idx_process_def_id (process_def_id),
-  KEY idx_submitter_id (submitter_id),
-  KEY idx_approval_status (approval_status),
-  KEY idx_submit_time (submit_time),
-  KEY idx_tenant_id (tenant_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='发布审批表';
-
---
-DROP TABLE IF EXISTS wf_deploy_approval_step;
-CREATE TABLE wf_deploy_approval_step (
-  id                 BIGINT(20)      NOT NULL AUTO_INCREMENT COMMENT '主键ID',
-  tenant_id          BIGINT(20)      DEFAULT 100000 COMMENT '租户ID',
-  approval_id        BIGINT(20)      NOT NULL COMMENT '审批ID',
-  step_no            INT             NOT NULL COMMENT '步骤序号',
-  step_name          VARCHAR(100)    DEFAULT NULL COMMENT '步骤名称',
-  approver_type      VARCHAR(20)     NOT NULL COMMENT '审批人类型(USER/ROLE/DEPT)',
-  approver_ids       VARCHAR(500)    NOT NULL COMMENT '审批人ID列表',
-  approval_mode      VARCHAR(20)     DEFAULT 'ANY' COMMENT '审批模式(ANY/ALL/SEQUENCE)',
-  step_status        VARCHAR(20)     DEFAULT 'PENDING' COMMENT '步骤状态',
-  actual_approver_id BIGINT(20)      DEFAULT NULL COMMENT '实际审批人ID',
-  approval_comment   VARCHAR(500)    DEFAULT NULL COMMENT '审批意见',
-  approval_time      DATETIME        DEFAULT NULL COMMENT '审批时间',
-  created_time       DATETIME        DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  PRIMARY KEY (id),
-  KEY idx_approval_id (approval_id),
-  KEY idx_step_no (step_no),
-  KEY idx_step_status (step_status),
-  KEY idx_approver_type (approver_type),
-  KEY idx_tenant_id (tenant_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='发布审批步骤表';
-
---
-DROP TABLE IF EXISTS wf_deploy_notification;
-CREATE TABLE wf_deploy_notification (
-  id                   BIGINT(20)      NOT NULL AUTO_INCREMENT COMMENT '主键ID',
-  tenant_id            BIGINT(20)      DEFAULT 100000 COMMENT '租户ID',
-  deploy_id            BIGINT(20)      NOT NULL COMMENT '发布记录ID',
-  notification_type    VARCHAR(20)     NOT NULL COMMENT '通知类型(EMAIL/SMS/WEBSOCKET/WECHAT)',
-  recipient_type       VARCHAR(20)     NOT NULL COMMENT '接收人类型(USER/ROLE/DEPT/ALL)',
-  recipient_ids        VARCHAR(500)    NOT NULL COMMENT '接收人ID列表',
-  notification_title   VARCHAR(200)    DEFAULT NULL COMMENT '通知标题',
-  notification_content TEXT            DEFAULT NULL COMMENT '通知内容',
-  send_status          VARCHAR(20)     DEFAULT 'PENDING' COMMENT '发送状态',
-  send_time            DATETIME        DEFAULT NULL COMMENT '发送时间',
-  error_message        TEXT            DEFAULT NULL COMMENT '错误信息',
-  created_time         DATETIME        DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  PRIMARY KEY (id),
-  KEY idx_deploy_id (deploy_id),
-  KEY idx_send_status (send_status),
-  KEY idx_created_time (created_time),
-  KEY idx_tenant_id (tenant_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='发布通知表';
-
--- C6: wf_process_version_snapshot 已下线(版本体系统一到 wf_process_definition 多版本行,回滚直接引用历史版本行)
-
--- 旧通知表已由统一消息中心（sys_message_*）替代，故不再建表。
-
---
-DROP TABLE IF EXISTS wf_urge_effect;
-CREATE TABLE wf_urge_effect (
-  history_id        VARCHAR(64)     NOT NULL COMMENT '真实任务完成历史ID',
-  tenant_id         BIGINT          NOT NULL COMMENT '租户ID',
-  urge_id           BIGINT          NOT NULL COMMENT '任务完成前最后一次催办ID',
-  PRIMARY KEY (history_id),
-  KEY idx_urge_effect_tenant_urge (tenant_id, urge_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='催办效果表';
-
---
-DROP TABLE IF EXISTS wf_process_copy;
-CREATE TABLE wf_process_copy (
-  `id`              BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键ID',
-  `tenant_id`       BIGINT       DEFAULT NULL COMMENT '租户ID',
-  `instance_id`     VARCHAR(64)  NOT NULL COMMENT '流程实例ID',
-  `process_def_key` VARCHAR(128) NOT NULL COMMENT '流程定义Key',
-  `title`           VARCHAR(256) DEFAULT NULL COMMENT '标题',
-  `node_id`         VARCHAR(64)  DEFAULT NULL COMMENT '节点ID',
-  `node_name`       VARCHAR(128) DEFAULT NULL COMMENT '节点名称',
-  `start_user_id`   BIGINT       DEFAULT NULL COMMENT '发起人ID',
-  `start_user_name` VARCHAR(100) DEFAULT NULL COMMENT '发起人姓名',
-  `user_id`         BIGINT       NOT NULL COMMENT '用户ID',
-  `form_data`       TEXT         DEFAULT NULL COMMENT '表单数据',
-  `is_read`         TINYINT      NOT NULL DEFAULT 0 COMMENT '是否已读',
-  `read_time`       DATETIME     DEFAULT NULL COMMENT '阅读时间',
-  `create_time`     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  PRIMARY KEY (`id`),
-  KEY `idx_user_id`     (`user_id`, `is_read`),
-  KEY `idx_instance_id` (`instance_id`),
-  KEY `idx_create_time` (`create_time`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='流程抄送表';
-
-SET FOREIGN_KEY_CHECKS = 1;
-DROP TABLE IF EXISTS wf_deploy_rollback_history;
-CREATE TABLE wf_deploy_rollback_history (
-  id                BIGINT(20)      NOT NULL AUTO_INCREMENT COMMENT '主键ID',
-  tenant_id         BIGINT(20)      DEFAULT 100000 COMMENT '租户ID',
-  original_deploy_id BIGINT(20)     NOT NULL COMMENT '原发布记录ID',
-  rollback_deploy_id BIGINT(20)     NOT NULL COMMENT '回滚发布记录ID',
-  process_def_id    VARCHAR(64)     NOT NULL COMMENT '流程定义ID',
-    from_version      INT             NOT NULL COMMENT '来源版本',
-    to_version        INT             NOT NULL COMMENT '目标版本',
-    rollback_type     VARCHAR(20)     DEFAULT 'MANUAL' COMMENT '回滚类型(MANUAL/AUTO)',
-    rollback_status   VARCHAR(20)     DEFAULT 'SUCCESS' COMMENT '回滚状态',
-    rollback_reason   VARCHAR(500)    DEFAULT NULL COMMENT '回滚原因',
-    rollback_by       BIGINT(20)      NOT NULL COMMENT '回滚人ID',
-  rollback_by_name  VARCHAR(100)    DEFAULT NULL COMMENT '回滚人姓名',
-  rollback_time     DATETIME        DEFAULT CURRENT_TIMESTAMP COMMENT '回滚时间',
-  error_message     TEXT            DEFAULT NULL COMMENT '错误信息',
-  PRIMARY KEY (id),
-  KEY idx_original_deploy (original_deploy_id),
-  KEY idx_rollback_deploy (rollback_deploy_id),
-  KEY idx_process_def_id (process_def_id),
-  KEY idx_tenant_id (tenant_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='发布回滚历史表';
-
---
-DROP TABLE IF EXISTS wf_deploy_impact;
-CREATE TABLE wf_deploy_impact (
-  id                BIGINT(20)      NOT NULL AUTO_INCREMENT COMMENT '主键ID',
-  tenant_id         BIGINT(20)      DEFAULT 100000 COMMENT '租户ID',
-  deploy_id         BIGINT(20)      NOT NULL COMMENT '发布ID',
-  impact_type       VARCHAR(30)     NOT NULL COMMENT '影响类型(RUNNING_INSTANCE/PENDING_TASK/FORM_CHANGE/NODE_CHANGE)',
-  impact_level      VARCHAR(20)     NOT NULL COMMENT '影响级别(LOW/MEDIUM/HIGH/CRITICAL)',
-  impact_count      INT             DEFAULT 0 COMMENT '影响数量',
-  impact_detail     TEXT            DEFAULT NULL COMMENT '影响详情',
-  mitigation_plan   TEXT            DEFAULT NULL COMMENT '缓解方案',
-  create_time       DATETIME        DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  PRIMARY KEY (id),
-  KEY idx_deploy_id (deploy_id),
-  KEY idx_impact_type (impact_type),
-  KEY idx_impact_level (impact_level),
-  KEY idx_tenant_id (tenant_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='发布影响表';
-
---
-DROP TABLE IF EXISTS wf_hot_update_record;
-CREATE TABLE wf_hot_update_record (
-  id                BIGINT(20)      NOT NULL AUTO_INCREMENT COMMENT '主键ID',
-  process_key       VARCHAR(128)    NOT NULL COMMENT '流程Key',
-  from_version      INT             NOT NULL COMMENT '源版本号',
-  to_version        INT             NOT NULL COMMENT '目标版本号',
-  migration_mode    VARCHAR(32)     NOT NULL COMMENT '迁移模式: COMPATIBLE/FORCE/RESTART',
-  total_instances   INT             DEFAULT 0 COMMENT '受影响实例总数',
-  migrated_count    INT             DEFAULT 0 COMMENT '成功迁移数',
-  skipped_count     INT             DEFAULT 0 COMMENT '跳过数',
-  failed_count      INT             DEFAULT 0 COMMENT '失败数',
-  executed_by       VARCHAR(64)     DEFAULT NULL COMMENT '执行人',
-  executed_at       DATETIME        DEFAULT NULL COMMENT '执行时间',
-  details_json      TEXT            DEFAULT NULL COMMENT '迁移详情JSON',
-  tenant_id         BIGINT(20)      DEFAULT NULL COMMENT '租户ID',
-  PRIMARY KEY (id),
-  KEY idx_process_key (process_key),
-  KEY idx_executed_at (executed_at),
-  KEY idx_tenant_id (tenant_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='工作流热更新记录';
-
--- =========================================================
---
--- =========================================================
-
---
-DROP TABLE IF EXISTS wf_template;
-CREATE TABLE wf_template (
-    id VARCHAR(64) PRIMARY KEY COMMENT '主键ID',
-    name VARCHAR(200) NOT NULL COMMENT '名称',
-    description TEXT COMMENT '描述',
-    category_id BIGINT(20) DEFAULT NULL COMMENT '流程分类ID(关联wf_process_category)',
-    tags JSON COMMENT '标签',
-    definition JSON NOT NULL COMMENT '定义内容',
-    preview_image VARCHAR(500) COMMENT '预览图',
-    created_by VARCHAR(64) NOT NULL COMMENT '创建人',
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-    usage_count INT DEFAULT 0 COMMENT '使用次数',
-    is_system TINYINT(1) DEFAULT 0 COMMENT '是否系统内置',
-    status VARCHAR(20) DEFAULT 'active' COMMENT '状态',
-    version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
-    tenant_id BIGINT(20) DEFAULT NULL COMMENT '租户ID',
-    INDEX idx_category (category_id),
-    INDEX idx_created_by (created_by),
-    INDEX idx_status (status),
-    INDEX idx_tenant (tenant_id),
-    INDEX idx_category_status (category_id, status) COMMENT '分类状态索引',
-    INDEX idx_usage_count (usage_count DESC) COMMENT '使用次数索引',
-    INDEX idx_created_at (created_at DESC) COMMENT '创建时间索引'
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='工作流模板表';
-
---
--- wf_template_category 已物理废弃，全模块流程与模板统一归口至 wf_process_category
-DROP TABLE IF EXISTS wf_template_category;
-
--- C6: wf_template_version 已下线(版本体系统一到 wf_process_definition 多版本行,语义化版本等元数据在 definition 行新列)
-
---
-DROP TABLE IF EXISTS wf_template_archive;
-CREATE TABLE wf_template_archive (
-    id VARCHAR(64) PRIMARY KEY COMMENT '主键ID',
-    workflow_id VARCHAR(64) NOT NULL COMMENT '工作流ID',
-    workflow_name VARCHAR(200) NOT NULL COMMENT '工作流名称',
-    archived_by VARCHAR(64) NOT NULL COMMENT '归档人',
-    archived_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '归档时间',
-    archive_reason TEXT COMMENT '归档原因',
-    can_restore TINYINT(1) DEFAULT 1 COMMENT '是否可恢复',
-    original_data JSON NOT NULL COMMENT '原始数据',
-    tenant_id BIGINT(20) DEFAULT 100000 COMMENT '租户ID',
-    INDEX idx_workflow (workflow_id),
-    INDEX idx_archived_by (archived_by),
-    INDEX idx_archived_at (archived_at),
-    INDEX idx_tenant (tenant_id),
-    INDEX idx_archived_at_desc (archived_at DESC) COMMENT '归档时间倒序索引',
-    INDEX idx_archived_by_time (archived_by, archived_at DESC) COMMENT '归档人时间索引',
-    INDEX idx_workflow_restore (workflow_id, can_restore) COMMENT '工作流恢复索引'
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='工作流归档表';
-
---
-DROP TABLE IF EXISTS wf_process_monitor;
-CREATE TABLE wf_process_monitor (
-    id BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '主键ID',
-    tenant_id BIGINT COMMENT '租户ID',
-    instance_id VARCHAR(64) NOT NULL COMMENT '流程实例ID',
-    process_def_id VARCHAR(64) COMMENT '流程定义ID',
-    process_def_key VARCHAR(100) NOT NULL COMMENT '流程定义Key',
-    process_def_name VARCHAR(200) COMMENT '流程定义名称',
-    business_key VARCHAR(100) COMMENT '业务主键',
-    status VARCHAR(30) NOT NULL DEFAULT 'RUNNING' COMMENT '状态',
-    version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
-    start_time DATETIME NOT NULL COMMENT '开始时间',
-    end_time DATETIME COMMENT '结束时间',
-    duration BIGINT COMMENT '耗时毫秒数',
-    node_count INT NOT NULL DEFAULT 0 COMMENT '节点数量',
-    task_count INT NOT NULL DEFAULT 0 COMMENT '任务数量',
-    start_user_id BIGINT COMMENT '发起人ID',
-    start_user_name VARCHAR(100) COMMENT '发起人姓名',
-    error_message TEXT COMMENT '错误信息',
-    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-    UNIQUE KEY uk_instance_id (instance_id),
-    INDEX idx_tenant_status (tenant_id, status),
-    INDEX idx_process_def_key (tenant_id, process_def_key),
-    INDEX idx_start_time (start_time),
-    INDEX idx_business_key (business_key)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='流程监控表';
-
---
-DROP TABLE IF EXISTS wf_task_monitor;
-CREATE TABLE wf_task_monitor (
-    id BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '主键ID',
-    tenant_id BIGINT COMMENT '租户ID',
-    task_id VARCHAR(64) NOT NULL COMMENT '任务ID',
-    instance_id VARCHAR(64) NOT NULL COMMENT '流程实例ID',
-    node_key VARCHAR(100) COMMENT '节点Key',
-    task_name VARCHAR(200) COMMENT '任务名称',
-    assignee_id BIGINT COMMENT '处理人ID',
-    assignee_name VARCHAR(100) COMMENT '处理人姓名',
-    create_time_task DATETIME NOT NULL COMMENT '任务创建时间',
-    claim_time DATETIME COMMENT '认领时间',
-    complete_time DATETIME COMMENT '完成时间',
-    wait_duration BIGINT COMMENT '等待耗时毫秒数',
-    handle_duration BIGINT COMMENT '处理耗时毫秒数',
-    total_duration BIGINT COMMENT '总耗时毫秒数',
-    status VARCHAR(30) NOT NULL DEFAULT 'PENDING' COMMENT '状态',
-    version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
-    action VARCHAR(30) COMMENT '操作动作(APPROVE/SUBMIT/URGE/DELEGATE/DISABLE/ESCALATE_REASSIGN/TRANSFER)',
-    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-    UNIQUE KEY uk_task_id (task_id),
-    INDEX idx_instance_id (instance_id),
-    INDEX idx_assignee_status (tenant_id, assignee_id, status),
-    INDEX idx_create_time_task (create_time_task)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='任务监控表';
-
---
-DROP TABLE IF EXISTS wf_node_monitor;
-CREATE TABLE wf_node_monitor (
-    id BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '主键ID',
-    tenant_id BIGINT COMMENT '租户ID',
-    instance_id VARCHAR(64) NOT NULL COMMENT '流程实例ID',
-    node_id VARCHAR(100) COMMENT '节点ID',
-    node_key VARCHAR(100) COMMENT '节点Key',
-    node_name VARCHAR(200) COMMENT '节点名称',
-    node_type VARCHAR(50) COMMENT '节点类型(APPROVAL/START)',
-    start_time DATETIME NOT NULL COMMENT '开始时间',
-    end_time DATETIME COMMENT '结束时间',
-    duration BIGINT COMMENT '耗时毫秒数',
-    status VARCHAR(30) NOT NULL DEFAULT 'RUNNING' COMMENT '状态',
-    version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
-    error_message TEXT COMMENT '错误信息',
-    retry_count INT NOT NULL DEFAULT 0 COMMENT '重试次数',
-    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-    INDEX idx_instance_id (instance_id),
-    INDEX idx_node_key (tenant_id, node_key),
-    INDEX idx_status (tenant_id, status),
-    INDEX idx_start_time (start_time)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='节点监控表';
-
---
-DROP TABLE IF EXISTS wf_timeout_alert;
-CREATE TABLE wf_timeout_alert (
-    id BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '主键ID',
-    tenant_id BIGINT COMMENT '租户ID',
-    alert_type VARCHAR(30) NOT NULL COMMENT '告警类型(TASK/PROCESS)',
-    target_id VARCHAR(64) NOT NULL COMMENT '目标ID',
-    target_name VARCHAR(200) COMMENT '目标名称',
-    timeout_level VARCHAR(30) NOT NULL COMMENT '超时级别(REMIND/WARNING/CRITICAL)',
-    timeout_duration BIGINT COMMENT '超时时长毫秒数',
-    threshold BIGINT COMMENT '阈值毫秒数',
-    assignee_id BIGINT COMMENT '处理人ID',
-    assignee_name VARCHAR(100) COMMENT '处理人姓名',
-    alert_time DATETIME NOT NULL COMMENT '告警时间',
-    notification_sent CHAR(1) NOT NULL DEFAULT 'N' COMMENT '是否已发送通知',
-    escalated CHAR(1) NOT NULL DEFAULT 'N' COMMENT '是否已升级',
-    escalated_to_id BIGINT COMMENT '升级接收人ID',
-    escalated_to_name VARCHAR(100) COMMENT '升级接收人姓名',
-    escalated_time DATETIME COMMENT '升级时间',
-    resolved CHAR(1) NOT NULL DEFAULT 'N' COMMENT '是否已解决',
-    resolved_by_id BIGINT COMMENT '解决人ID',
-    resolved_by_name VARCHAR(100) COMMENT '解决人姓名',
-    resolve_note TEXT COMMENT '解决说明',
-    resolve_time DATETIME COMMENT '解决时间',
-    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-    INDEX idx_tenant_level (tenant_id, timeout_level),
-    INDEX idx_target (alert_type, target_id),
-    INDEX idx_resolved (tenant_id, resolved),
-    INDEX idx_escalation_todo (tenant_id, escalated, escalated_to_id, resolved, escalated_time),
-    INDEX idx_alert_time (alert_time)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='超时告警表';
-
--- M4-1: 超时升级链配置
-DROP TABLE IF EXISTS wf_escalation_chain;
-CREATE TABLE wf_escalation_chain (
-    id BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '主键ID',
-    tenant_id BIGINT DEFAULT 100000 COMMENT '租户ID',
-    biz_module VARCHAR(32) NOT NULL COMMENT '业务模块(auth/workflow/oa/crm/hr/system)',
-    level_no INT NOT NULL COMMENT '升级级别',
-    timeout_minutes INT NOT NULL COMMENT '超时分钟数',
-    action_type VARCHAR(32) NOT NULL COMMENT '动作类型(NOTIFY/REASSIGN/ESCALATE)',
-    action_target VARCHAR(128) COMMENT '动作目标(CURRENT_ASSIGNEE/DIRECT_LEADER/ROLE:xxx/USER:xxx)',
-    status TINYINT(1) NOT NULL DEFAULT 1 COMMENT '状态(1启用 0停用)',
-    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-    UNIQUE KEY uk_tenant_module_level (tenant_id, biz_module, level_no),
-    KEY idx_module_status (tenant_id, biz_module, status),
-    KEY idx_timeout_minutes (timeout_minutes)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='工作流超时升级链配置';
-
--- M4-1: 超时升级执行日志，按 task_id + level_no 去重
-DROP TABLE IF EXISTS wf_escalation_log;
-CREATE TABLE wf_escalation_log (
-    id BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '主键ID',
-    tenant_id BIGINT DEFAULT 100000 COMMENT '租户ID',
-    task_id VARCHAR(64) NOT NULL COMMENT '任务ID',
-    instance_id VARCHAR(64) COMMENT '流程实例ID',
-    biz_module VARCHAR(32) NOT NULL COMMENT '业务模块',
-    level_no INT NOT NULL COMMENT '升级级别',
-    action_type VARCHAR(32) NOT NULL COMMENT '动作类型(ESCALATE/NOTIFY/REASSIGN)',
-    action_target VARCHAR(128) COMMENT '动作目标',
-    target_user_id BIGINT COMMENT '目标用户ID',
-    target_user_name VARCHAR(100) COMMENT '目标用户姓名',
-    trigger_at DATETIME NOT NULL COMMENT '触发时间',
-    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    UNIQUE KEY uk_task_level (task_id, level_no),
-    KEY idx_tenant_module (tenant_id, biz_module),
-    KEY idx_trigger_at (trigger_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='工作流超时升级日志';
-
---
-DROP TABLE IF EXISTS wf_anomaly_alert;
-CREATE TABLE wf_anomaly_alert (
-    id BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '主键ID',
-    tenant_id BIGINT COMMENT '租户ID',
-    instance_id VARCHAR(64) COMMENT '流程实例ID',
-    task_id VARCHAR(64) COMMENT '任务ID',
-    process_def_key VARCHAR(100) COMMENT '流程定义Key',
-    process_def_name VARCHAR(200) COMMENT '流程定义名称',
-    node_key VARCHAR(100) COMMENT '节点Key',
-    node_name VARCHAR(200) COMMENT '节点名称',
-    anomaly_type VARCHAR(50) NOT NULL COMMENT '异常类型(APPROVER_UNAVAILABLE/BUSINESS_EXCEPTION/CALLBACK_FAILED/DATA_INCONSISTENCY/DEADLOCK/EXECUTION_FAILED/NODE_TIMEOUT/NO_ASSIGNEE/SCHEDULER_EXCEPTION)',
-    severity VARCHAR(30) NOT NULL COMMENT '严重程度',
-    error_message TEXT COMMENT '错误信息',
-    stack_trace MEDIUMTEXT COMMENT '堆栈信息',
-    resolved CHAR(1) NOT NULL DEFAULT 'N' COMMENT '是否已解决',
-    resolve_note TEXT COMMENT '解决说明',
-    alert_time DATETIME NOT NULL COMMENT '告警时间',
-    resolve_time DATETIME COMMENT '解决时间',
-    notification_sent CHAR(1) NOT NULL DEFAULT 'N' COMMENT '是否已发送通知',
-    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-    INDEX idx_tenant_resolved (tenant_id, resolved),
-    INDEX idx_instance_id (instance_id),
-    INDEX idx_process_def_key (tenant_id, process_def_key),
-    INDEX idx_anomaly_type (tenant_id, anomaly_type),
-    INDEX idx_severity (tenant_id, severity),
-    INDEX idx_alert_time (alert_time)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='异常告警表';
-
---
-DROP TABLE IF EXISTS wf_performance_stats;
-CREATE TABLE wf_performance_stats (
-    id BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '主键ID',
-    tenant_id BIGINT COMMENT '租户ID',
-    stat_date DATE NOT NULL COMMENT '统计日期',
-    process_def_key VARCHAR(100) NOT NULL COMMENT '流程定义Key',
-    process_def_name VARCHAR(200) COMMENT '流程定义名称',
-    total_count INT NOT NULL DEFAULT 0 COMMENT '总数',
-    completed_count INT NOT NULL DEFAULT 0 COMMENT '完成数',
-    failed_count INT NOT NULL DEFAULT 0 COMMENT '失败数',
-    timeout_count INT NOT NULL DEFAULT 0 COMMENT '超时事件数',
-    timeout_instance_count INT NOT NULL DEFAULT 0 COMMENT '超时流程实例数',
-    anomaly_count INT NOT NULL DEFAULT 0 COMMENT '异常事件数',
-    anomaly_instance_count INT NOT NULL DEFAULT 0 COMMENT '异常流程实例数',
-    avg_duration BIGINT NOT NULL DEFAULT 0 COMMENT '平均耗时毫秒数',
-    min_duration BIGINT NOT NULL DEFAULT 0 COMMENT '最短耗时毫秒数',
-    max_duration BIGINT NOT NULL DEFAULT 0 COMMENT '最长耗时毫秒数',
-    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-    UNIQUE KEY uk_tenant_date_process (tenant_id, stat_date, process_def_key),
-    INDEX idx_stat_date (stat_date),
-    INDEX idx_process_def_key (process_def_key)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='性能统计表';
-
---
---
---
---
-DROP TABLE IF EXISTS wf_audit_log;
-CREATE TABLE wf_audit_log (
-    id VARCHAR(64) PRIMARY KEY COMMENT '主键ID',
-    operation_type VARCHAR(50) NOT NULL COMMENT '操作类型',
-    target_type VARCHAR(50) NOT NULL COMMENT '目标类型',
-    target_id VARCHAR(64) NOT NULL COMMENT '目标ID',
-    target_name VARCHAR(200) COMMENT '目标名称',
-    operator_id VARCHAR(64) NOT NULL COMMENT '操作人ID',
-    operator_name VARCHAR(100) COMMENT '操作人姓名',
-    operation_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '操作时间',
-    operation_reason TEXT COMMENT '操作原因',
-    operation_details TEXT COMMENT '操作详情',
-    operation_result VARCHAR(20) NOT NULL DEFAULT 'SUCCESS' COMMENT '操作结果',
-    error_message TEXT COMMENT '错误信息',
-    ip_address VARCHAR(50) COMMENT 'IP地址',
-    user_agent VARCHAR(500) COMMENT '用户代理',
-    tenant_id BIGINT COMMENT '租户ID',
-    INDEX idx_operation_type (operation_type),
-    INDEX idx_target_type (target_type),
-    INDEX idx_target_id (target_id),
-    INDEX idx_operator_id (operator_id),
-    INDEX idx_operation_time (operation_time),
-    INDEX idx_tenant_id (tenant_id),
-    INDEX idx_target_operation (target_type, target_id, operation_type) COMMENT '目标操作索引',
-    INDEX idx_operator_time (operator_id, operation_time DESC) COMMENT '操作人时间索引'
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='工作流审计日志表';
-
 DROP TRIGGER IF EXISTS trg_wf_audit_log_no_delete;
 DROP TRIGGER IF EXISTS trg_wf_audit_log_no_update;
+
+-- 旧版废弃/合并表清理
+DROP TABLE IF EXISTS wf_deploy_approval_step;
+DROP TABLE IF EXISTS wf_deploy_approval;
+DROP TABLE IF EXISTS wf_deploy_impact;
+DROP TABLE IF EXISTS wf_deploy_notification;
+DROP TABLE IF EXISTS wf_deploy_rollback_history;
+DROP TABLE IF EXISTS wf_deploy_record;
+DROP TABLE IF EXISTS wf_deploy_window;
+DROP TABLE IF EXISTS wf_hot_update_record;
+DROP TABLE IF EXISTS wf_template_archive;
+DROP TABLE IF EXISTS wf_process_category;
+DROP TABLE IF EXISTS wf_process_definition;
+DROP TABLE IF EXISTS wf_form_definition;
+DROP TABLE IF EXISTS wf_form_field_permission;
+DROP TABLE IF EXISTS wf_form_draft;
+DROP TABLE IF EXISTS wf_process_instance;
+DROP TABLE IF EXISTS wf_process_snapshot;
+DROP TABLE IF EXISTS wf_node_record;
+DROP TABLE IF EXISTS wf_task_history;
+DROP TABLE IF EXISTS wf_task_read;
+DROP TABLE IF EXISTS wf_task_urge;
+DROP TABLE IF EXISTS wf_urge_effect;
+DROP TABLE IF EXISTS wf_task_attachment;
+DROP TABLE IF EXISTS wf_task_delegation;
+DROP TABLE IF EXISTS wf_task_add_sign;
+DROP TABLE IF EXISTS wf_countersign_task;
+DROP TABLE IF EXISTS wf_process_copy;
+DROP TABLE IF EXISTS wf_parallel_join;
+DROP TABLE IF EXISTS wf_agent_setting;
+DROP TABLE IF EXISTS wf_process_monitor;
+DROP TABLE IF EXISTS wf_task_monitor;
+DROP TABLE IF EXISTS wf_node_monitor;
+DROP TABLE IF EXISTS wf_timeout_alert;
+DROP TABLE IF EXISTS wf_anomaly_alert;
+DROP TABLE IF EXISTS wf_reconcile_alert;
+DROP TABLE IF EXISTS wf_escalation_chain;
+DROP TABLE IF EXISTS wf_escalation_log;
+DROP TABLE IF EXISTS wf_performance_stats;
+DROP TABLE IF EXISTS wf_callback_dead_letter;
+DROP TABLE IF EXISTS wf_transaction_message;
+
+-- 新版 27 张表幂等重置
+DROP TABLE IF EXISTS wf_audit_log;
+DROP TABLE IF EXISTS wf_sequence;
+DROP TABLE IF EXISTS wf_instance_link;
+DROP TABLE IF EXISTS wf_metric_hourly;
+DROP TABLE IF EXISTS wf_dead_letter;
+DROP TABLE IF EXISTS wf_alert;
+DROP TABLE IF EXISTS wf_sla_escalation_rule;
+DROP TABLE IF EXISTS wf_agent_rule;
+DROP TABLE IF EXISTS wf_gateway_branch_arrival;
+DROP TABLE IF EXISTS wf_gateway_activation;
+DROP TABLE IF EXISTS wf_copy_record;
+DROP TABLE IF EXISTS wf_countersign_vote;
+DROP TABLE IF EXISTS wf_countersign_group;
+DROP TABLE IF EXISTS wf_task_candidate;
+DROP TABLE IF EXISTS wf_task_action_log;
+DROP TABLE IF EXISTS wf_task;
+DROP TABLE IF EXISTS wf_node_execution;
+DROP TABLE IF EXISTS wf_instance;
+DROP TABLE IF EXISTS wf_launch_draft;
+DROP TABLE IF EXISTS wf_node_field_permission;
+DROP TABLE IF EXISTS wf_form_version;
+DROP TABLE IF EXISTS wf_form;
+DROP TABLE IF EXISTS wf_hot_migration_log;
+DROP TABLE IF EXISTS wf_template;
+DROP TABLE IF EXISTS wf_definition_version;
+DROP TABLE IF EXISTS wf_definition;
+DROP TABLE IF EXISTS wf_category;
+
+-- =========================================================
+-- 域一：流程定义、多级分类与模板市场（5 张表）
+-- =========================================================
+
+-- 1. 多级流程分类树
+CREATE TABLE wf_category (
+  category_id     BIGINT          NOT NULL AUTO_INCREMENT COMMENT '分类ID',
+  tenant_id       BIGINT          NOT NULL DEFAULT 100000 COMMENT '租户ID',
+  parent_id       BIGINT          NOT NULL DEFAULT 0 COMMENT '父级分类ID(0为顶级)',
+  ancestors       VARCHAR(255)    NOT NULL DEFAULT '0' COMMENT '祖级路径(逗号分隔)',
+  category_code   VARCHAR(64)     NOT NULL COMMENT '分类编码',
+  category_name   VARCHAR(100)    NOT NULL COMMENT '分类名称',
+  icon            VARCHAR(64)     DEFAULT 'folder' COMMENT '图标标识',
+  sort_order      INT             NOT NULL DEFAULT 0 COMMENT '同级排序号',
+  status          VARCHAR(20)     NOT NULL DEFAULT 'ACTIVE' COMMENT '状态(ACTIVE/DISABLED)',
+  remark          VARCHAR(500)    DEFAULT NULL COMMENT '备注',
+  lock_version    INT             NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  create_by       VARCHAR(64)     DEFAULT '' COMMENT '创建人',
+  create_time     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_by       VARCHAR(64)     DEFAULT '' COMMENT '更新人',
+  update_time     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (category_id),
+  UNIQUE KEY uk_wf_cat_tenant_code (tenant_id, category_code),
+  KEY idx_wf_cat_tenant_parent (tenant_id, parent_id, sort_order)
+) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='多级流程分类树';
+
+-- 2. 流程定义逻辑主档（1 process_key = 1 行，列表查询零 LONGTEXT 扫表）
+CREATE TABLE wf_definition (
+  definition_id     VARCHAR(64)     NOT NULL COMMENT '流程定义主档ID',
+  tenant_id         BIGINT          NOT NULL DEFAULT 100000 COMMENT '租户ID',
+  process_key       VARCHAR(64)     NOT NULL COMMENT '流程唯一编码Key',
+  process_name      VARCHAR(100)    NOT NULL COMMENT '流程名称',
+  category_id       BIGINT          DEFAULT NULL COMMENT '所属分类ID',
+  business_type     VARCHAR(64)     DEFAULT NULL COMMENT '关联跨模块标准业务类型编码',
+  icon              VARCHAR(64)     DEFAULT 'git-branch' COMMENT '展示图标',
+  description       VARCHAR(500)    DEFAULT NULL COMMENT '流程说明',
+  tags_json         JSON            DEFAULT NULL COMMENT '标签数组JSON',
+  active_version_id VARCHAR(64)     DEFAULT NULL COMMENT '当前线上已发布版本ID',
+  active_version_no INT             DEFAULT NULL COMMENT '当前线上已发布版本号',
+  draft_version_id  VARCHAR(64)     DEFAULT NULL COMMENT '当前最新草稿版本ID',
+  start_perm_type   VARCHAR(20)     NOT NULL DEFAULT 'ALL' COMMENT '发起权限类型(ALL/DEPT/ROLE/USER)',
+  start_perm_json   JSON            DEFAULT NULL COMMENT '发起权限目标ID集合JSON',
+  status            VARCHAR(20)     NOT NULL DEFAULT 'DRAFT' COMMENT '状态(DRAFT/ACTIVE/DISABLED/ARCHIVED)',
+  archived_at       DATETIME        DEFAULT NULL COMMENT '归档时间',
+  archived_by       VARCHAR(64)     DEFAULT NULL COMMENT '归档操作人',
+  template_id       VARCHAR(64)     DEFAULT NULL COMMENT '来源模板ID',
+  dept_id           BIGINT          DEFAULT NULL COMMENT '归属部门ID',
+  lock_version      INT             NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  deleted           TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '逻辑删除(0否 1是)',
+  create_by         VARCHAR(64)     DEFAULT '' COMMENT '创建人',
+  create_time       DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_by         VARCHAR(64)     DEFAULT '' COMMENT '更新人',
+  update_time       DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (definition_id),
+  UNIQUE KEY uk_wf_def_tenant_key (tenant_id, process_key),
+  KEY idx_wf_def_cat_status (tenant_id, category_id, status, deleted),
+  KEY idx_wf_def_biz_type (tenant_id, business_type, status),
+  KEY idx_wf_def_status (tenant_id, status, deleted)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='流程定义逻辑主档表';
+
+-- 3. 不可变流程定义版本表（支持极简流/专业画布双模式共享标准 DSL v2）
+CREATE TABLE wf_definition_version (
+  version_id          VARCHAR(64)   NOT NULL COMMENT '版本主键ID',
+  tenant_id           BIGINT        NOT NULL DEFAULT 100000 COMMENT '租户ID',
+  definition_id       VARCHAR(64)   NOT NULL COMMENT '流程定义主档ID',
+  process_key         VARCHAR(64)   NOT NULL COMMENT '流程Key快照',
+  version_no          INT           NOT NULL COMMENT '递增整数版本号',
+  semantic_version    VARCHAR(24)   NOT NULL DEFAULT '1.0.0' COMMENT '语义化版本号',
+  status              VARCHAR(20)   NOT NULL DEFAULT 'DRAFT' COMMENT '版本状态(DRAFT/PUBLISHED/DEPRECATED)',
+  form_id             VARCHAR(64)   DEFAULT NULL COMMENT '绑定表单ID',
+  form_version_no     INT           DEFAULT NULL COMMENT '绑定表单版本号(发布时锁定)',
+  graph_json          LONGTEXT      NOT NULL COMMENT '标准 WorkflowGraphDSL v2 JSON',
+  settings_json       JSON          DEFAULT NULL COMMENT '全局流程策略快照(去重/防重/标题模板等)',
+  model_digest        CHAR(64)      NOT NULL COMMENT 'SHA-256模型内容校验摘要',
+  change_type         VARCHAR(20)   DEFAULT 'minor' COMMENT '变更类型(major/minor/patch)',
+  change_log          VARCHAR(500)  DEFAULT NULL COMMENT '版本变更说明',
+  is_rollback         TINYINT(1)    NOT NULL DEFAULT 0 COMMENT '是否由历史回滚产生',
+  rollback_from_ver   INT           DEFAULT NULL COMMENT '回滚来源版本号',
+  published_by        BIGINT        DEFAULT NULL COMMENT '发布人ID',
+  published_by_name   VARCHAR(100)  DEFAULT NULL COMMENT '发布人姓名',
+  published_at        DATETIME      DEFAULT NULL COMMENT '发布时间',
+  create_by           VARCHAR(64)   DEFAULT '' COMMENT '创建人',
+  create_time         DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time         DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (version_id),
+  UNIQUE KEY uk_wf_defver_num (tenant_id, definition_id, version_no),
+  KEY idx_wf_defver_def_status (tenant_id, definition_id, status, version_no DESC),
+  KEY idx_wf_defver_key (tenant_id, process_key, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='流程定义不可变版本表';
+
+-- 4. 模板市场表（自带完整流程 DSL + 配套表单 Schema，支持双视图预览与一键克隆）
+CREATE TABLE wf_template (
+  template_id       VARCHAR(64)     NOT NULL COMMENT '模板ID',
+  tenant_id         BIGINT          NOT NULL DEFAULT 100000 COMMENT '租户ID',
+  category_id       BIGINT          DEFAULT NULL COMMENT '所属分类ID',
+  name              VARCHAR(120)    NOT NULL COMMENT '模板名称',
+  description       VARCHAR(1000)   DEFAULT NULL COMMENT '适用场景与说明',
+  icon              VARCHAR(64)     DEFAULT 'sparkles' COMMENT '图标标识',
+  tags_json         JSON            DEFAULT NULL COMMENT '场景标签数组JSON',
+  graph_json        LONGTEXT        NOT NULL COMMENT '标准 WorkflowGraphDSL v2 JSON',
+  form_schema_json  LONGTEXT        DEFAULT NULL COMMENT '配套 FormSchemaDSL v2 JSON',
+  is_system         TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '是否官方内置模板(0否 1是)',
+  usage_count       INT             NOT NULL DEFAULT 0 COMMENT '累计安装使用次数',
+  status            VARCHAR(20)     NOT NULL DEFAULT 'ACTIVE' COMMENT '状态(ACTIVE/DISABLED)',
+  lock_version      INT             NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  create_by         VARCHAR(64)     DEFAULT '' COMMENT '创建人',
+  create_time       DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_by         VARCHAR(64)     DEFAULT '' COMMENT '更新人',
+  update_time       DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (template_id),
+  KEY idx_wf_tpl_cat_status (tenant_id, category_id, status, usage_count DESC),
+  KEY idx_wf_tpl_system (is_system, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='流程模板市场表';
+
+-- 5. 在途实例热迁移记录表
+CREATE TABLE wf_hot_migration_log (
+  id                BIGINT          NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+  tenant_id         BIGINT          NOT NULL DEFAULT 100000 COMMENT '租户ID',
+  definition_id     VARCHAR(64)     NOT NULL COMMENT '流程定义ID',
+  process_key       VARCHAR(64)     NOT NULL COMMENT '流程Key',
+  from_version_no   INT             NOT NULL COMMENT '源版本号',
+  to_version_no     INT             NOT NULL COMMENT '目标版本号',
+  migration_mode    VARCHAR(32)     NOT NULL COMMENT '迁移模式(COMPATIBLE/FORCE_REMAP/RESTART)',
+  total_count       INT             NOT NULL DEFAULT 0 COMMENT '受影响在途实例总数',
+  migrated_count    INT             NOT NULL DEFAULT 0 COMMENT '迁移成功数',
+  skipped_count     INT             NOT NULL DEFAULT 0 COMMENT '跳过数',
+  failed_count      INT             NOT NULL DEFAULT 0 COMMENT '失败数',
+  detail_json       LONGTEXT        DEFAULT NULL COMMENT '逐实例迁移明细JSON',
+  executed_by       BIGINT          DEFAULT NULL COMMENT '执行人ID',
+  executed_by_name  VARCHAR(100)    DEFAULT NULL COMMENT '执行人姓名',
+  executed_at       DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '执行时间',
+  PRIMARY KEY (id),
+  KEY idx_wf_hotmig_def (tenant_id, definition_id, executed_at DESC)
+) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='运行中实例热迁移日志表';
+
+-- =========================================================
+-- 域二：低代码表单、权限、草稿与原子流水号（5 张表）
+-- =========================================================
+
+-- 6. 低代码表单逻辑主档表
+CREATE TABLE wf_form (
+  form_id               VARCHAR(64)   NOT NULL COMMENT '表单ID',
+  tenant_id             BIGINT        NOT NULL DEFAULT 100000 COMMENT '租户ID',
+  form_key              VARCHAR(64)   NOT NULL COMMENT '表单唯一Key',
+  form_name             VARCHAR(100)  NOT NULL COMMENT '表单名称',
+  category_id           BIGINT        DEFAULT NULL COMMENT '所属分类ID',
+  description           VARCHAR(500)  DEFAULT NULL COMMENT '表单说明',
+  latest_version_no     INT           NOT NULL DEFAULT 1 COMMENT '最新版本号',
+  published_version_no  INT           DEFAULT NULL COMMENT '当前已发布版本号',
+  status                VARCHAR(20)   NOT NULL DEFAULT 'PUBLISHED' COMMENT '状态(DRAFT/PUBLISHED/DISABLED)',
+  lock_version          INT           NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  deleted               TINYINT(1)    NOT NULL DEFAULT 0 COMMENT '逻辑删除(0否 1是)',
+  create_by             VARCHAR(64)   DEFAULT '' COMMENT '创建人',
+  create_time           DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_by             VARCHAR(64)   DEFAULT '' COMMENT '更新人',
+  update_time           DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (form_id),
+  UNIQUE KEY uk_wf_form_tenant_key (tenant_id, form_key),
+  KEY idx_wf_form_status (tenant_id, status, deleted)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='低代码表单逻辑主档表';
+
+-- 7. 不可变低代码表单版本表
+CREATE TABLE wf_form_version (
+  form_version_id       VARCHAR(64)   NOT NULL COMMENT '表单版本ID',
+  tenant_id             BIGINT        NOT NULL DEFAULT 100000 COMMENT '租户ID',
+  form_id               VARCHAR(64)   NOT NULL COMMENT '表单主档ID',
+  form_key              VARCHAR(64)   NOT NULL COMMENT '表单Key快照',
+  version_no            INT           NOT NULL COMMENT '递增版本号',
+  schema_json           LONGTEXT      NOT NULL COMMENT '标准 FormSchemaDSL v2 JSON(42类控件+联动+跨字段校验)',
+  schema_digest         CHAR(64)      NOT NULL COMMENT 'SHA-256 Schema校验摘要',
+  change_log            VARCHAR(500)  DEFAULT NULL COMMENT '变更说明',
+  is_rollback           TINYINT(1)    NOT NULL DEFAULT 0 COMMENT '是否回滚生成',
+  rollback_from_ver     INT           DEFAULT NULL COMMENT '回滚源版本号',
+  create_by             VARCHAR(64)   DEFAULT '' COMMENT '创建人',
+  create_time           DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (form_version_id),
+  UNIQUE KEY uk_wf_formver_num (tenant_id, form_id, version_no),
+  KEY idx_wf_formver_form (tenant_id, form_id, version_no DESC)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='低代码表单不可变版本表';
+
+-- 8. 节点级表单字段权限矩阵（强绑定不可变流程版本，历史单据权限永不漂移）
+CREATE TABLE wf_node_field_permission (
+  id                    BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+  tenant_id             BIGINT        NOT NULL DEFAULT 100000 COMMENT '租户ID',
+  definition_version_id VARCHAR(64)   NOT NULL COMMENT '绑定流程定义版本ID',
+  node_key              VARCHAR(64)   NOT NULL COMMENT '节点Key(__START__表示发起环节)',
+  field_id              VARCHAR(128)  NOT NULL COMMENT '字段ID(子表列格式: subTableId.columnId)',
+  visible_flag          TINYINT(1)    NOT NULL DEFAULT 1 COMMENT '是否可见(0隐藏 1可见)',
+  editable_flag         TINYINT(1)    NOT NULL DEFAULT 0 COMMENT '是否可编辑(0只读 1可编辑)',
+  required_flag         TINYINT(1)    DEFAULT NULL COMMENT '是否必填(NULL继承表单定义)',
+  mask_rule             VARCHAR(32)   NOT NULL DEFAULT 'NONE' COMMENT '脱敏规则(NONE/PHONE/ID_CARD/BANK_CARD/AMOUNT)',
+  create_time           DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time           DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_wf_nfp_ver_node_field (tenant_id, definition_version_id, node_key, field_id),
+  KEY idx_wf_nfp_ver_node (tenant_id, definition_version_id, node_key)
+) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='节点级表单字段权限与脱敏表';
+
+-- 9. 发起草稿箱（30天自动过期）
+CREATE TABLE wf_launch_draft (
+  draft_id              VARCHAR(64)   NOT NULL COMMENT '草稿ID',
+  tenant_id             BIGINT        NOT NULL DEFAULT 100000 COMMENT '租户ID',
+  definition_id         VARCHAR(64)   NOT NULL COMMENT '流程定义主档ID',
+  definition_version_id VARCHAR(64)   NOT NULL COMMENT '草稿对应版本ID',
+  user_id               BIGINT        NOT NULL COMMENT '草稿所属用户ID',
+  title                 VARCHAR(255)  DEFAULT NULL COMMENT '申请标题',
+  form_data_json        LONGTEXT      DEFAULT NULL COMMENT '表单填报JSON',
+  node_assignees_json   JSON          DEFAULT NULL COMMENT '发起人自选审批人JSON',
+  snapshot_digest       CHAR(64)      NOT NULL COMMENT '流程与表单版本摘要',
+  lock_version          INT           NOT NULL DEFAULT 1 COMMENT '乐观锁版本号',
+  last_saved_at         DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '最近保存时间',
+  expire_at             DATETIME      NOT NULL COMMENT '过期时间(保存后30天)',
+  create_time           DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time           DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (draft_id),
+  UNIQUE KEY uk_wf_draft_user_def (tenant_id, user_id, definition_id),
+  KEY idx_wf_draft_user_time (tenant_id, user_id, last_saved_at DESC),
+  KEY idx_wf_draft_expire (expire_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='流程发起草稿箱表';
+
+-- 10. 低代码表单与流程原子流水号发号表（支撑 serial-no 控件按日/月/年归零发号）
+CREATE TABLE wf_sequence (
+  id                    BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+  tenant_id             BIGINT        NOT NULL DEFAULT 100000 COMMENT '租户ID',
+  seq_key               VARCHAR(128)  NOT NULL COMMENT '序列标识(如 form:bx_claim:applyNo)',
+  period_key            VARCHAR(20)   NOT NULL COMMENT '周期键(YYYYMMDD/YYYYMM/YYYY/ALL)',
+  current_val           BIGINT        NOT NULL DEFAULT 0 COMMENT '当前已发放序号',
+  lock_version          INT           NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  update_time           DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_wf_seq_key_period (tenant_id, seq_key, period_key)
+) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='低代码表单原子流水号发号表';
+
+-- =========================================================
+-- 域三：流程实例、节点执行、任务、动作轨迹、会签、抄送与单据关联（9 张表）
+-- =========================================================
+
+-- 11. 流程运行实例主表（三份 JSON 正交隔离，内置监控汇总字段，消灭监控双写表）
+CREATE TABLE wf_instance (
+  instance_id           VARCHAR(64)   NOT NULL COMMENT '流程实例ID',
+  tenant_id             BIGINT        NOT NULL DEFAULT 100000 COMMENT '租户ID',
+  definition_id         VARCHAR(64)   NOT NULL COMMENT '流程定义主档ID',
+  definition_version_id VARCHAR(64)   NOT NULL COMMENT '锁定流程定义版本ID',
+  process_key           VARCHAR(64)   NOT NULL COMMENT '流程Key',
+  process_name          VARCHAR(100)  NOT NULL COMMENT '流程名称快照',
+  form_id               VARCHAR(64)   DEFAULT NULL COMMENT '绑定表单ID',
+  form_version_no       INT           DEFAULT NULL COMMENT '锁定表单版本号',
+  process_no            VARCHAR(64)   NOT NULL COMMENT '流程流水编号',
+  title                 VARCHAR(255)  NOT NULL COMMENT '申请标题',
+  business_type         VARCHAR(64)   DEFAULT NULL COMMENT '标准业务类型编码',
+  business_id           BIGINT        DEFAULT NULL COMMENT '业务主键ID',
+  business_no           VARCHAR(100)  DEFAULT NULL COMMENT '业务单据号',
+  business_key          VARCHAR(128)  NOT NULL COMMENT '业务唯一幂等键',
+  callback_stream_key   VARCHAR(128)  DEFAULT NULL COMMENT '业务回调Redis Stream键名',
+  priority              VARCHAR(20)   NOT NULL DEFAULT 'NORMAL' COMMENT '优先级(LOW/NORMAL/HIGH/URGENT)',
+  status                VARCHAR(24)   NOT NULL DEFAULT 'RUNNING' COMMENT '10态实例状态(RUNNING/PAUSED/PASSED/AUTO_PASSED/REJECTED/WITHDRAWN/TERMINATED/INVALIDATED/CANCELLED/FAILED)',
+  current_node_keys     VARCHAR(500)  DEFAULT NULL COMMENT '当前活跃节点Key(逗号分隔)',
+  current_node_names    VARCHAR(500)  DEFAULT NULL COMMENT '当前活跃节点名(逗号分隔)',
+  start_user_id         BIGINT        NOT NULL COMMENT '发起人用户ID',
+  start_user_name       VARCHAR(100)  DEFAULT NULL COMMENT '发起人姓名',
+  start_dept_id         BIGINT        DEFAULT NULL COMMENT '发起人部门ID',
+  starter_left          TINYINT(1)    NOT NULL DEFAULT 0 COMMENT '发起人是否已离职(0否 1是)',
+  form_data_json        JSON          DEFAULT NULL COMMENT '用户填报表单数据JSON(可受节点权限更新)',
+  business_vars_json    JSON          DEFAULT NULL COMMENT '业务方传入不可变变量与回调上下文JSON',
+  engine_state_json     JSON          DEFAULT NULL COMMENT '引擎运行时控制上下文(等待状态/退回直返锚点等)',
+  governance_json       JSON          DEFAULT NULL COMMENT '声明式参与人治理契约(回避人/冻结审批人/摘要)',
+  parent_instance_id    VARCHAR(64)   DEFAULT NULL COMMENT '父流程实例ID',
+  parent_node_key       VARCHAR(64)   DEFAULT NULL COMMENT '父流程节点Key',
+  start_time            DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '发起时间',
+  end_time              DATETIME      DEFAULT NULL COMMENT '终结时间',
+  duration_ms           BIGINT        DEFAULT NULL COMMENT '总耗时毫秒数',
+  node_count            INT           NOT NULL DEFAULT 0 COMMENT '累计执行节点数',
+  task_count            INT           NOT NULL DEFAULT 0 COMMENT '累计生成任务数',
+  lock_version          INT           NOT NULL DEFAULT 1 COMMENT '乐观锁版本号',
+  deleted               TINYINT(1)    NOT NULL DEFAULT 0 COMMENT '逻辑删除(0否 1是)',
+  create_time           DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time           DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (instance_id),
+  UNIQUE KEY uk_wf_inst_tenant_bizkey (tenant_id, business_key),
+  UNIQUE KEY uk_wf_inst_tenant_procno (tenant_id, process_no),
+  KEY idx_wf_inst_starter (tenant_id, start_user_id, status, start_time DESC),
+  KEY idx_wf_inst_def_status (tenant_id, process_key, status, start_time DESC),
+  KEY idx_wf_inst_form (tenant_id, form_id, status, start_time DESC),
+  KEY idx_wf_inst_biz (tenant_id, business_type, business_id),
+  KEY idx_wf_inst_parent (tenant_id, parent_instance_id),
+  KEY idx_wf_inst_status_time (tenant_id, status, start_time DESC)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='流程运行实例主表';
+
+-- 12. 节点执行流水表（合并原 wf_node_record 与 wf_node_monitor，消灭双写）
+CREATE TABLE wf_node_execution (
+  execution_id          BIGINT        NOT NULL AUTO_INCREMENT COMMENT '执行流水ID',
+  tenant_id             BIGINT        NOT NULL DEFAULT 100000 COMMENT '租户ID',
+  instance_id           VARCHAR(64)   NOT NULL COMMENT '流程实例ID',
+  process_key           VARCHAR(64)   DEFAULT NULL COMMENT '流程Key',
+  node_key              VARCHAR(64)   NOT NULL COMMENT '节点Key',
+  node_name             VARCHAR(128)  DEFAULT NULL COMMENT '节点名称',
+  node_type             VARCHAR(32)   NOT NULL COMMENT '13类正交节点类型',
+  attempt_no            INT           NOT NULL DEFAULT 1 COMMENT '节点进入次数(支持退回重入)',
+  status                VARCHAR(20)   NOT NULL DEFAULT 'RUNNING' COMMENT '状态(RUNNING/COMPLETED/FAILED/SKIPPED/CANCELLED)',
+  executor_id           BIGINT        DEFAULT NULL COMMENT '执行人ID',
+  executor_name         VARCHAR(100)  DEFAULT NULL COMMENT '执行人姓名',
+  start_time            DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '进入时间',
+  end_time              DATETIME      DEFAULT NULL COMMENT '完成时间',
+  duration_ms           BIGINT        DEFAULT NULL COMMENT '耗时毫秒数',
+  retry_count           INT           NOT NULL DEFAULT 0 COMMENT '重试次数',
+  error_message         TEXT          DEFAULT NULL COMMENT '错误信息',
+  meta_json             JSON          DEFAULT NULL COMMENT '扩展元数据(条件命中/外调回执等)',
+  lock_version          INT           NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  PRIMARY KEY (execution_id),
+  KEY idx_wf_nodeexec_inst (tenant_id, instance_id, start_time),
+  KEY idx_wf_nodeexec_node (tenant_id, instance_id, node_key, status),
+  KEY idx_wf_nodeexec_stat (tenant_id, process_key, node_key, start_time)
+) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='流程节点执行流水表';
+
+-- 13. 任务主表（含审批/经办/会签/加签/征询，内联 read_at 与耗时统计，消灭 wf_task_monitor/wf_task_read）
+CREATE TABLE wf_task (
+  task_id                 VARCHAR(64)   NOT NULL COMMENT '任务ID',
+  tenant_id               BIGINT        NOT NULL DEFAULT 100000 COMMENT '租户ID',
+  instance_id             VARCHAR(64)   NOT NULL COMMENT '流程实例ID',
+  node_execution_id       BIGINT        DEFAULT NULL COMMENT '关联节点执行流水ID',
+  node_key                VARCHAR(64)   NOT NULL COMMENT '节点Key',
+  node_name               VARCHAR(128)  NOT NULL COMMENT '节点名称',
+  task_kind               VARCHAR(24)   NOT NULL DEFAULT 'NORMAL' COMMENT '任务形态(NORMAL/HANDLING/COUNTERSIGN/ADD_SIGN/CONSULT)',
+  sign_mode               VARCHAR(24)   DEFAULT NULL COMMENT '签核方式(SINGLE/ANY/ALL/PERCENT/SEQUENTIAL/WEIGHT)',
+  parent_task_id          VARCHAR(64)   DEFAULT NULL COMMENT '父任务ID(加签/征询源任务)',
+  countersign_group_id    VARCHAR(64)   DEFAULT NULL COMMENT '会签组ID',
+  assignee_id             BIGINT        DEFAULT NULL COMMENT '当前办理人ID',
+  assignee_name           VARCHAR(100)  DEFAULT NULL COMMENT '当前办理人姓名',
+  proxy_user_id           BIGINT        DEFAULT NULL COMMENT '代理人ID',
+  proxy_user_name         VARCHAR(100)  DEFAULT NULL COMMENT '代理人姓名',
+  agent_rule_id           VARCHAR(64)   DEFAULT NULL COMMENT '关联代理规则ID',
+  disabled_from_user_id   BIGINT        DEFAULT NULL COMMENT '停用账号释放前原办理人ID',
+  disabled_release_ver    INT           DEFAULT NULL COMMENT '停用释放版本号',
+  status                  VARCHAR(20)   NOT NULL DEFAULT 'TODO' COMMENT '任务状态(TODO/COMPLETED/REJECTED/TRANSFERRED/CANCELLED/SUSPENDED)',
+  priority                VARCHAR(20)   NOT NULL DEFAULT 'NORMAL' COMMENT '优先级',
+  read_at                 DATETIME      DEFAULT NULL COMMENT '办理人首次阅读时间',
+  create_time             DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '任务创建时间',
+  claim_time              DATETIME      DEFAULT NULL COMMENT '认领时间',
+  complete_time           DATETIME      DEFAULT NULL COMMENT '完成时间',
+  wait_ms                 BIGINT        DEFAULT NULL COMMENT '等待耗时毫秒数',
+  handle_ms               BIGINT        DEFAULT NULL COMMENT '实际处理耗时毫秒数',
+  due_time                DATETIME      DEFAULT NULL COMMENT 'SLA截止时间(支持工作日历)',
+  next_check_time         DATETIME      DEFAULT NULL COMMENT '下次SLA巡检时间',
+  sla_level               TINYINT       NOT NULL DEFAULT 0 COMMENT '当前SLA升级级别(0正常/1/2/3)',
+  is_timeout              TINYINT(1)    NOT NULL DEFAULT 0 COMMENT '是否已超时(0否 1是)',
+  execution_context_json  JSON          DEFAULT NULL COMMENT '服务端执行上下文(禁止客户端写入)',
+  lock_version            INT           NOT NULL DEFAULT 1 COMMENT '乐观锁版本号',
+  PRIMARY KEY (task_id),
+  KEY idx_wf_task_todo (tenant_id, assignee_id, status, create_time DESC),
+  KEY idx_wf_task_proxy (tenant_id, proxy_user_id, status, create_time DESC),
+  KEY idx_wf_task_inst (tenant_id, instance_id, status),
+  KEY idx_wf_task_sla (tenant_id, status, next_check_time, due_time),
+  KEY idx_wf_task_parent (tenant_id, parent_task_id),
+  KEY idx_wf_task_cs (tenant_id, countersign_group_id),
+  KEY idx_wf_task_disabled (tenant_id, disabled_from_user_id, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='流程审批与经办任务主表';
+
+-- 14. 不可变任务动作与审批轨迹表（统一承载历史/加签/委派/催办/评论/手写签名/二次核验）
+CREATE TABLE wf_task_action_log (
+  action_id               VARCHAR(64)   NOT NULL COMMENT '动作流水ID',
+  tenant_id               BIGINT        NOT NULL DEFAULT 100000 COMMENT '租户ID',
+  instance_id             VARCHAR(64)   NOT NULL COMMENT '流程实例ID',
+  task_id                 VARCHAR(64)   DEFAULT NULL COMMENT '任务ID(实例级动作可空)',
+  node_key                VARCHAR(64)   DEFAULT NULL COMMENT '节点Key',
+  node_name               VARCHAR(128)  DEFAULT NULL COMMENT '节点名称',
+  action_type             VARCHAR(32)   NOT NULL COMMENT '动作枚举(SUBMIT/APPROVE/COMPLETE_HANDLING/REJECT/REJECT_JUMP/TRANSFER/CONSULT/CONSULT_RETURN/ADD_SIGN/REMOVE_SIGN/WITHDRAW/TERMINATE/PAUSE/RESUME/URGE/SYSTEM_REMIND/COMMENT/AUTO_PASS/AUTO_REJECT/AUTO_SKIP/ESCALATE_REASSIGN)',
+  operator_id             BIGINT        DEFAULT NULL COMMENT '实际操作人ID(系统自动可空)',
+  operator_name           VARCHAR(100)  DEFAULT NULL COMMENT '实际操作人姓名',
+  on_behalf_of_user_id    BIGINT        DEFAULT NULL COMMENT '代理操作归属原处理人ID',
+  on_behalf_of_user_name  VARCHAR(100)  DEFAULT NULL COMMENT '被代理人姓名快照',
+  target_user_ids_json    JSON          DEFAULT NULL COMMENT '关联目标人ID列表(转办/加签/减签/@评论)',
+  comment                 VARCHAR(1000) DEFAULT NULL COMMENT '审批意见/评论/操作说明',
+  signature_file_id       VARCHAR(64)   DEFAULT NULL COMMENT '高敏节点手写电子签名文件ID(关联sys_file)',
+  verified_mode           VARCHAR(20)   NOT NULL DEFAULT 'NONE' COMMENT '二次核验方式(NONE/PASSWORD/SMS_OTP/TOTP)',
+  form_delta_json         JSON          DEFAULT NULL COMMENT '本次办理修改的表单字段增量JSON',
+  duration_ms             BIGINT        DEFAULT NULL COMMENT '本步处理耗时毫秒数',
+  last_urge_action_id     VARCHAR(64)   DEFAULT NULL COMMENT '完成前最近一次催办动作ID(用于核算催办提速)',
+  source_channel          VARCHAR(20)   NOT NULL DEFAULT 'WEB' COMMENT '来源渠道(WEB/MOBILE/IM/SYSTEM)',
+  source_dedup_key        VARCHAR(160)  DEFAULT NULL COMMENT '幂等去重键(系统提醒与IM回调防重)',
+  create_time             DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '操作时间',
+  PRIMARY KEY (action_id),
+  UNIQUE KEY uk_wf_act_dedup (tenant_id, source_dedup_key),
+  KEY idx_wf_act_inst_time (tenant_id, instance_id, create_time),
+  KEY idx_wf_act_op_time (tenant_id, operator_id, create_time DESC),
+  KEY idx_wf_act_task_type (tenant_id, task_id, action_type)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='不可变审批轨迹与任务动作流水表';
+
+-- 15. 任务候选人与发起人自选审批人表
+CREATE TABLE wf_task_candidate (
+  candidate_id          VARCHAR(64)   NOT NULL COMMENT '候选记录ID',
+  tenant_id             BIGINT        NOT NULL DEFAULT 100000 COMMENT '租户ID',
+  instance_id           VARCHAR(64)   NOT NULL COMMENT '流程实例ID',
+  task_id               VARCHAR(64)   DEFAULT NULL COMMENT '关联任务ID(发起预选可空)',
+  node_key              VARCHAR(64)   NOT NULL COMMENT '节点Key',
+  source                VARCHAR(24)   NOT NULL DEFAULT 'NODE_CONFIG' COMMENT '来源(NODE_CONFIG/INITIATOR_SELECTED/ADD_SIGN)',
+  user_id               BIGINT        NOT NULL COMMENT '候选用户ID',
+  user_name             VARCHAR(100)  DEFAULT NULL COMMENT '候选用户姓名',
+  status                VARCHAR(20)   NOT NULL DEFAULT 'PENDING' COMMENT '状态(PENDING/CLAIMED/CANCELLED)',
+  claim_time            DATETIME      DEFAULT NULL COMMENT '认领时间',
+  lock_version          INT           NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  create_time           DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (candidate_id),
+  KEY idx_wf_cand_user (tenant_id, user_id, status),
+  KEY idx_wf_cand_inst_node (tenant_id, instance_id, node_key, source),
+  KEY idx_wf_cand_task (tenant_id, task_id, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='任务候选人与发起自选审批人表';
+
+-- 16. 会签/票签权重分组主表
+CREATE TABLE wf_countersign_group (
+  group_id              VARCHAR(64)     NOT NULL COMMENT '会签分组ID',
+  tenant_id             BIGINT          NOT NULL DEFAULT 100000 COMMENT '租户ID',
+  instance_id           VARCHAR(64)     NOT NULL COMMENT '流程实例ID',
+  node_key              VARCHAR(64)     NOT NULL COMMENT '节点Key',
+  node_name             VARCHAR(128)    DEFAULT NULL COMMENT '节点名称',
+  sign_mode             VARCHAR(24)     NOT NULL COMMENT '签核模式(ALL/ANY/PERCENT/SEQUENTIAL/WEIGHT)',
+  pass_percent          INT             DEFAULT NULL COMMENT '比例签通过阈值(1~100)',
+  total_count           INT             NOT NULL DEFAULT 0 COMMENT '参与总人数',
+  voted_count           INT             NOT NULL DEFAULT 0 COMMENT '已表决人数',
+  approve_count         INT             NOT NULL DEFAULT 0 COMMENT '同意人数',
+  reject_count          INT             NOT NULL DEFAULT 0 COMMENT '驳回人数',
+  total_weight          DECIMAL(10,2)   DEFAULT NULL COMMENT '总票权权重',
+  approve_weight        DECIMAL(10,2)   NOT NULL DEFAULT 0.00 COMMENT '累计同意权重',
+  reject_weight         DECIMAL(10,2)   NOT NULL DEFAULT 0.00 COMMENT '累计反对权重',
+  pass_weight           DECIMAL(10,2)   DEFAULT NULL COMMENT '通过所需权重阈值',
+  assignee_order_json   JSON            DEFAULT NULL COMMENT '顺序签人员顺序数组JSON',
+  current_index         INT             DEFAULT NULL COMMENT '顺序签当前索引',
+  status                VARCHAR(20)     NOT NULL DEFAULT 'VOTING' COMMENT '状态(VOTING/PASSED/REJECTED/CANCELLED)',
+  complete_time         DATETIME        DEFAULT NULL COMMENT '完结时间',
+  lock_version          INT             NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  create_time           DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (group_id),
+  KEY idx_wf_cs_inst (tenant_id, instance_id, node_key, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='会签与权重票签分组表';
+
+-- 17. 会签投票与票权快照表
+CREATE TABLE wf_countersign_vote (
+  vote_id               VARCHAR(64)     NOT NULL COMMENT '投票ID',
+  tenant_id             BIGINT          NOT NULL DEFAULT 100000 COMMENT '租户ID',
+  group_id              VARCHAR(64)     NOT NULL COMMENT '会签分组ID',
+  task_id               VARCHAR(64)     DEFAULT NULL COMMENT '关联任务ID',
+  voter_id              BIGINT          NOT NULL COMMENT '投票人ID',
+  voter_name            VARCHAR(100)    DEFAULT NULL COMMENT '投票人姓名',
+  vote_result           VARCHAR(20)     NOT NULL DEFAULT 'PENDING' COMMENT '结果(PENDING/APPROVE/REJECT/REMOVED/AUTO_PASS/AUTO_REJECT)',
+  vote_weight           DECIMAL(8,2)    NOT NULL DEFAULT 1.00 COMMENT '成员投票权重',
+  comment               VARCHAR(1000)   DEFAULT NULL COMMENT '表决意见',
+  vote_time             DATETIME        DEFAULT NULL COMMENT '表决时间',
+  PRIMARY KEY (vote_id),
+  UNIQUE KEY uk_wf_csvote_group_voter (group_id, voter_id),
+  KEY idx_wf_csvote_voter (tenant_id, voter_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='会签投票与票权明细表';
+
+-- 18. 流程抄送表（不冗余存 form_data，读取时统一走服务端权限裁剪）
+CREATE TABLE wf_copy_record (
+  copy_id               BIGINT          NOT NULL AUTO_INCREMENT COMMENT '抄送ID',
+  tenant_id             BIGINT          NOT NULL DEFAULT 100000 COMMENT '租户ID',
+  instance_id           VARCHAR(64)     NOT NULL COMMENT '流程实例ID',
+  process_key           VARCHAR(64)     NOT NULL COMMENT '流程Key',
+  title                 VARCHAR(255)    DEFAULT NULL COMMENT '流程标题快照',
+  node_key              VARCHAR(64)     NOT NULL COMMENT '抄送节点Key',
+  node_name             VARCHAR(128)    DEFAULT NULL COMMENT '抄送节点名',
+  start_user_id         BIGINT          DEFAULT NULL COMMENT '发起人ID',
+  start_user_name       VARCHAR(100)    DEFAULT NULL COMMENT '发起人姓名',
+  user_id               BIGINT          NOT NULL COMMENT '被抄送人ID',
+  is_read               TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '是否已读(0未读 1已读)',
+  read_time             DATETIME        DEFAULT NULL COMMENT '阅读时间',
+  create_time           DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '抄送时间',
+  PRIMARY KEY (copy_id),
+  UNIQUE KEY uk_wf_copy_inst_node_user (tenant_id, instance_id, node_key, user_id),
+  KEY idx_wf_copy_user (tenant_id, user_id, is_read, create_time DESC),
+  KEY idx_wf_copy_inst (tenant_id, instance_id)
+) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='流程抄送知会记录表';
+
+-- 19. 关联已有审批单与防重独占引用表（支撑 linked-process 控件防重复报销/双向穿透）
+CREATE TABLE wf_instance_link (
+  id                    BIGINT          NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+  tenant_id             BIGINT          NOT NULL DEFAULT 100000 COMMENT '租户ID',
+  source_instance_id    VARCHAR(64)     NOT NULL COMMENT '当前单据实例ID(如报销单)',
+  source_process_key    VARCHAR(64)     NOT NULL COMMENT '当前流程Key',
+  source_field_id       VARCHAR(100)    NOT NULL COMMENT '表单关联控件字段ID',
+  target_instance_id    VARCHAR(64)     NOT NULL COMMENT '被关联前置单据实例ID(如出差单)',
+  target_process_key    VARCHAR(64)     NOT NULL COMMENT '被关联前置流程Key',
+  exclusive_lock_flag   TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '是否开启独占防重(0否 1是)',
+  exclusive_lock_key    VARCHAR(160)    DEFAULT NULL COMMENT '独占约束键(生效态填 targetInstanceId:sourceProcessKey, 释放态置NULL)',
+  status                VARCHAR(20)     NOT NULL DEFAULT 'ACTIVE' COMMENT '状态(ACTIVE/RELEASED)',
+  create_time           DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '建立时间',
+  update_time           DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_wf_link_src_target (tenant_id, source_instance_id, source_field_id, target_instance_id),
+  UNIQUE KEY uk_wf_link_exclusive (tenant_id, exclusive_lock_key),
+  KEY idx_wf_link_target (tenant_id, target_instance_id, status)
+) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='流程关联单据与独占防重引用表';
+
+-- =========================================================
+-- 域四：网关并行/包容汇聚与个人审批代理（3 张表）
+-- =========================================================
+
+-- 20. 并行/包容网关分流激活轮次表
+CREATE TABLE wf_gateway_activation (
+  activation_id           VARCHAR(64)   NOT NULL COMMENT '网关本轮激活ID',
+  tenant_id               BIGINT        NOT NULL DEFAULT 100000 COMMENT '租户ID',
+  instance_id             VARCHAR(64)   NOT NULL COMMENT '流程实例ID',
+  gateway_id              VARCHAR(64)   NOT NULL COMMENT '分流网关节点Key',
+  join_node_key           VARCHAR(64)   NOT NULL COMMENT '对应汇聚节点Key',
+  join_type               VARCHAR(20)   NOT NULL COMMENT '类型(PARALLEL/INCLUSIVE)',
+  activated_branches_json JSON          NOT NULL COMMENT '本轮激活出口边ID集合',
+  expected_count          INT           NOT NULL COMMENT '本轮应到达分支数',
+  parent_context_json     JSON          DEFAULT NULL COMMENT '父层上下文快照',
+  status                  VARCHAR(20)   NOT NULL DEFAULT 'WAITING' COMMENT '状态(WAITING/RELEASED/CANCELLED)',
+  released_at             DATETIME      DEFAULT NULL COMMENT '汇聚放行时间',
+  lock_version            INT           NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  create_time             DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time             DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (activation_id),
+  KEY idx_wf_gw_inst (tenant_id, instance_id, status),
+  KEY idx_wf_gw_gateway (tenant_id, instance_id, gateway_id),
+  CONSTRAINT chk_wf_gw_expected CHECK (expected_count > 0),
+  CONSTRAINT chk_wf_gw_type CHECK (join_type IN ('PARALLEL', 'INCLUSIVE'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='网关分流激活与汇聚控制表';
+
+-- 21. 网关分支到达防重记录表
+CREATE TABLE wf_gateway_branch_arrival (
+  id                    BIGINT          NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+  tenant_id             BIGINT          NOT NULL DEFAULT 100000 COMMENT '租户ID',
+  instance_id           VARCHAR(64)     NOT NULL COMMENT '流程实例ID',
+  gateway_id            VARCHAR(64)     NOT NULL COMMENT '分流网关节点Key',
+  activation_id         VARCHAR(64)     NOT NULL COMMENT '所属激活轮次ID',
+  branch_key            VARCHAR(64)     NOT NULL COMMENT '到达出口边ID',
+  arrived_at            DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '到达时间',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_wf_gwarr_act_branch (tenant_id, activation_id, branch_key),
+  KEY idx_wf_gwarr_inst (tenant_id, instance_id, gateway_id)
+) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='网关分支到达防重记录表';
+
+-- 22. 个人审批代理与协办规则表
+CREATE TABLE wf_agent_rule (
+  rule_id               VARCHAR(64)     NOT NULL COMMENT '代理规则ID',
+  tenant_id             BIGINT          NOT NULL DEFAULT 100000 COMMENT '租户ID',
+  principal_user_id     BIGINT          NOT NULL COMMENT '被代理人用户ID',
+  principal_user_name   VARCHAR(100)    DEFAULT NULL COMMENT '被代理人姓名',
+  agent_user_id         BIGINT          NOT NULL COMMENT '代理人用户ID',
+  agent_user_name       VARCHAR(100)    DEFAULT NULL COMMENT '代理人姓名',
+  agent_mode            VARCHAR(20)     NOT NULL DEFAULT 'AGENT' COMMENT '模式(AGENT全权代理/AGENT_ASSIST协办意见)',
+  definition_ids_json   JSON            DEFAULT NULL COMMENT '适用流程定义ID列表(空数组代表全部流程)',
+  start_time            DATETIME        NOT NULL COMMENT '生效开始时间(含)',
+  end_time              DATETIME        NOT NULL COMMENT '生效结束时间(不含)',
+  reason                VARCHAR(500)    DEFAULT NULL COMMENT '代理原因',
+  status                VARCHAR(20)     NOT NULL DEFAULT 'ACTIVE' COMMENT '状态(ACTIVE/DISABLED)',
+  lock_version          INT             NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  create_by             VARCHAR(64)     DEFAULT '' COMMENT '创建人',
+  create_time           DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_by             VARCHAR(64)     DEFAULT '' COMMENT '更新人',
+  update_time           DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (rule_id),
+  KEY idx_wf_agent_principal (tenant_id, principal_user_id, status, start_time, end_time),
+  KEY idx_wf_agent_delegate (tenant_id, agent_user_id, status),
+  CONSTRAINT chk_wf_agent_window CHECK (end_time > start_time),
+  CONSTRAINT chk_wf_agent_mode CHECK (agent_mode IN ('AGENT', 'AGENT_ASSIST')),
+  CONSTRAINT chk_wf_agent_distinct CHECK (principal_user_id <> agent_user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='个人审批代理与协办规则表';
+
+-- =========================================================
+-- 域五：SLA 升级链、统一告警中心、死信队列、真实分位监控与防篡改审计（5 张表）
+-- =========================================================
+
+-- 23. 多级 SLA 超时升级链配置表
+CREATE TABLE wf_sla_escalation_rule (
+  id                    BIGINT          NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+  tenant_id             BIGINT          NOT NULL DEFAULT 100000 COMMENT '租户ID',
+  business_module       VARCHAR(32)     NOT NULL COMMENT '业务域(OA/HR/CRM/AUTH/WORKFLOW)',
+  level_no              INT             NOT NULL COMMENT '升级级别(1/2/3)',
+  timeout_minutes       INT             NOT NULL COMMENT '超时触发分钟数',
+  action_type           VARCHAR(32)     NOT NULL COMMENT '触发动作(NOTIFY/ESCALATE/REASSIGN)',
+  action_target         VARCHAR(128)    NOT NULL COMMENT '目标(CURRENT_ASSIGNEE/DIRECT_LEADER/ROLE:xxx/USER:xxx)',
+  enabled               TINYINT(1)      NOT NULL DEFAULT 1 COMMENT '是否启用(0停用 1启用)',
+  create_time           DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time           DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_wf_sla_mod_level (tenant_id, business_module, level_no),
+  KEY idx_wf_sla_enabled (tenant_id, business_module, enabled)
+) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='工作流多级SLA超时升级规则表';
+
+-- 24. 三合一统一告警中心表（SLA超时 + 引擎异常 + 跨服务业务对账，带根因诊断树 JSON）
+CREATE TABLE wf_alert (
+  alert_id              BIGINT          NOT NULL AUTO_INCREMENT COMMENT '告警ID',
+  tenant_id             BIGINT          NOT NULL DEFAULT 100000 COMMENT '租户ID(运维排障可跨租户查询)',
+  alert_category        VARCHAR(24)     NOT NULL COMMENT '大类(SLA_TIMEOUT/ENGINE_ANOMALY/BIZ_RECONCILE)',
+  alert_code            VARCHAR(64)     NOT NULL COMMENT '细类编码(TASK_TIMEOUT/NO_ASSIGNEE/DEADLOCK/SCRIPT_ERROR/CALLBACK_FAILED/STATUS_DRIFT等)',
+  severity              VARCHAR(16)     NOT NULL DEFAULT 'WARN' COMMENT '严重级(INFO/WARN/CRITICAL)',
+  instance_id           VARCHAR(64)     DEFAULT NULL COMMENT '关联流程实例ID',
+  task_id               VARCHAR(64)     DEFAULT NULL COMMENT '关联任务ID',
+  process_key           VARCHAR(64)     DEFAULT NULL COMMENT '流程Key',
+  process_name          VARCHAR(100)    DEFAULT NULL COMMENT '流程名称',
+  node_key              VARCHAR(64)     DEFAULT NULL COMMENT '节点Key',
+  node_name             VARCHAR(128)    DEFAULT NULL COMMENT '节点名称',
+  business_module       VARCHAR(32)     DEFAULT NULL COMMENT '所属业务域',
+  business_type         VARCHAR(64)     DEFAULT NULL COMMENT '业务类型编码',
+  business_id           BIGINT          DEFAULT NULL COMMENT '业务主键ID',
+  assignee_id           BIGINT          DEFAULT NULL COMMENT '当前责任/处理人ID',
+  assignee_name         VARCHAR(100)    DEFAULT NULL COMMENT '当前责任/处理人姓名',
+  level_no              INT             DEFAULT NULL COMMENT 'SLA超时升级级别',
+  summary               VARCHAR(500)    NOT NULL COMMENT '告警摘要说明',
+  diagnostic_json       JSON            DEFAULT NULL COMMENT '结构化根因诊断树与错误堆栈JSON',
+  dedup_key             VARCHAR(160)    DEFAULT NULL COMMENT '去重键(防同轮重复刷告警)',
+  resolved_flag         TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '是否已处置(0未处置 1已解决)',
+  resolved_by           BIGINT          DEFAULT NULL COMMENT '处置人ID',
+  resolved_by_name      VARCHAR(100)    DEFAULT NULL COMMENT '处置人姓名',
+  resolve_action        VARCHAR(32)     DEFAULT NULL COMMENT '处置方式(URGE/ESCALATE/REASSIGN/RETRY/MANUAL_CLOSE)',
+  resolve_note          VARCHAR(500)    DEFAULT NULL COMMENT '处置备注',
+  alert_time            DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '告警触发时间',
+  resolved_at           DATETIME        DEFAULT NULL COMMENT '解决时间',
+  lock_version          INT             NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  PRIMARY KEY (alert_id),
+  UNIQUE KEY uk_wf_alert_dedup (tenant_id, dedup_key),
+  KEY idx_wf_alert_cat_res (tenant_id, alert_category, resolved_flag, alert_time DESC),
+  KEY idx_wf_alert_inst (instance_id),
+  KEY idx_wf_alert_assignee (tenant_id, assignee_id, resolved_flag)
+) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='工作流统一告警与根因诊断表';
+
+-- 25. 统一死信队列表（彻底修复旧表 UNIQUE(process_instance_id) 冲突，支持同实例多条失败共存）
+CREATE TABLE wf_dead_letter (
+  id                    BIGINT          NOT NULL AUTO_INCREMENT COMMENT '死信ID',
+  tenant_id             BIGINT          NOT NULL DEFAULT 100000 COMMENT '租户ID',
+  source_type           VARCHAR(24)     NOT NULL COMMENT '来源类型(BIZ_CALLBACK/HTTP_TRIGGER)',
+  stream_key            VARCHAR(128)    NOT NULL COMMENT '目标Stream或触发URL标识',
+  instance_id           VARCHAR(64)     DEFAULT NULL COMMENT '流程实例ID',
+  node_key              VARCHAR(64)     DEFAULT NULL COMMENT '节点Key(HTTP触发器记录)',
+  business_type         VARCHAR(64)     DEFAULT NULL COMMENT '业务类型编码',
+  business_id           BIGINT          DEFAULT NULL COMMENT '业务主键ID',
+  dedup_key             VARCHAR(128)    NOT NULL COMMENT '同实例内细分去重键(如 eventId 或 nodeKey:attempt)',
+  payload_json          JSON            NOT NULL COMMENT '原始投递载荷JSON',
+  retry_count           INT             NOT NULL DEFAULT 0 COMMENT '累计重试次数',
+  last_error            TEXT            DEFAULT NULL COMMENT '最后一次失败原因',
+  status                VARCHAR(20)     NOT NULL DEFAULT 'PENDING' COMMENT '状态(PENDING/REPLAYED/IGNORED)',
+  lock_version          INT             NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  create_time           DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '入队时间',
+  update_time           DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_wf_dlq_composite (tenant_id, source_type, instance_id, dedup_key),
+  KEY idx_wf_dlq_status (tenant_id, status, create_time DESC),
+  KEY idx_wf_dlq_inst (instance_id)
+) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='回调与外调统一死信队列表';
+
+-- 26. 真实小时级效能与 P50/P95 分位监控聚合表（杜绝前端伪造延迟曲线）
+CREATE TABLE wf_metric_hourly (
+  id                    BIGINT          NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+  tenant_id             BIGINT          NOT NULL DEFAULT 100000 COMMENT '租户ID',
+  bucket_hour           DATETIME        NOT NULL COMMENT '统计小时桶(整点)',
+  process_key           VARCHAR(64)     NOT NULL COMMENT '流程Key(__ALL__表示租户全量汇总)',
+  business_module       VARCHAR(32)     NOT NULL DEFAULT 'WORKFLOW' COMMENT '业务域',
+  started_count         INT             NOT NULL DEFAULT 0 COMMENT '小时内发起数',
+  completed_count       INT             NOT NULL DEFAULT 0 COMMENT '小时内通过完结数',
+  rejected_count        INT             NOT NULL DEFAULT 0 COMMENT '小时内驳回数',
+  withdrawn_count       INT             NOT NULL DEFAULT 0 COMMENT '小时内撤回/终止数',
+  timeout_count         INT             NOT NULL DEFAULT 0 COMMENT '小时内超时触发数',
+  anomaly_count         INT             NOT NULL DEFAULT 0 COMMENT '小时内异常告警数',
+  avg_duration_ms       BIGINT          NOT NULL DEFAULT 0 COMMENT '真实平均办结耗时毫秒',
+  p50_duration_ms       BIGINT          NOT NULL DEFAULT 0 COMMENT '真实P50中位耗时毫秒',
+  p95_duration_ms       BIGINT          NOT NULL DEFAULT 0 COMMENT '真实P95长尾耗时毫秒',
+  max_duration_ms       BIGINT          NOT NULL DEFAULT 0 COMMENT '最大耗时毫秒',
+  node_metrics_json     JSON            DEFAULT NULL COMMENT '各节点计划SLA vs 实际均值快照JSON',
+  update_time           DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_wf_metric_hour (tenant_id, bucket_hour, process_key),
+  KEY idx_wf_metric_range (tenant_id, process_key, bucket_hour DESC)
+) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='工作流真实小时级效能与分位统计表';
+
+-- 27. 不可篡改工作流合规审计日志表（带数据库触发器保护）
+CREATE TABLE wf_audit_log (
+  audit_id              VARCHAR(64)     NOT NULL COMMENT '审计记录ID',
+  tenant_id             BIGINT          NOT NULL DEFAULT 100000 COMMENT '租户ID',
+  operation_type        VARCHAR(64)     NOT NULL COMMENT '操作类型',
+  target_type           VARCHAR(64)     NOT NULL COMMENT '目标类型(DEFINITION/FORM/INSTANCE/TASK/DLQ/SLA)',
+  target_id             VARCHAR(64)     NOT NULL COMMENT '目标ID',
+  target_name           VARCHAR(200)    DEFAULT NULL COMMENT '目标名称',
+  operator_id           VARCHAR(64)     NOT NULL COMMENT '操作人ID',
+  operator_name         VARCHAR(100)    DEFAULT NULL COMMENT '操作人姓名',
+  operation_reason      VARCHAR(500)    DEFAULT NULL COMMENT '操作原因',
+  operation_details_json JSON           DEFAULT NULL COMMENT '操作变更详情JSON',
+  operation_result      VARCHAR(20)     NOT NULL DEFAULT 'SUCCESS' COMMENT '结果(SUCCESS/FAILED)',
+  error_message         TEXT            DEFAULT NULL COMMENT '失败信息',
+  ip_address            VARCHAR(64)     DEFAULT NULL COMMENT '来源IP',
+  create_time           DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '记录时间',
+  PRIMARY KEY (audit_id),
+  KEY idx_wf_audit_target (tenant_id, target_type, target_id, create_time DESC),
+  KEY idx_wf_audit_op (tenant_id, operator_id, create_time DESC),
+  KEY idx_wf_audit_time (tenant_id, create_time DESC)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='工作流不可篡改合规审计日志表';
 
 DELIMITER $$
 
@@ -1063,149 +792,4 @@ END$$
 
 DELIMITER ;
 
--- P0-2: 回调死信队列
--- tenant_id 用于运维侧按租户筛选死信，但本表纳入 cloudflow.tenant.ignore-tables，
--- 由消费者从消息载荷显式取 tenantId 写入；MP 不会自动追加 WHERE 条件，跨租户排障可直接列出。
-DROP TABLE IF EXISTS wf_callback_dead_letter;
-CREATE TABLE wf_callback_dead_letter (
-  id                  BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '主键ID',
-  tenant_id           BIGINT DEFAULT 100000 COMMENT '租户ID（运维筛选用，本表不参与 MP 自动租户过滤）',
-  stream_key          VARCHAR(128) NOT NULL COMMENT 'Redis Stream 键名',
-  process_instance_id VARCHAR(64) COMMENT '流程实例ID',
-  business_type       VARCHAR(64) COMMENT '业务类型(CRM_SALES_CONTRACT/HR_CONTRACT_RENEW/HR_RESIGNATION)',
-  business_id         BIGINT COMMENT '业务主键ID',
-  payload_json        JSON NOT NULL COMMENT '原始消息载荷(JSON)',
-  retry_count         INT DEFAULT 0 COMMENT '已重试次数',
-  last_error          TEXT COMMENT '最后一次错误信息',
-  status              VARCHAR(16) DEFAULT 'PENDING' COMMENT '处理状态(PENDING/REPLAYED/DISCARDED)',
-  version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
-  create_time         DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '入队时间',
-  update_time         DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '最近更新时间',
-  UNIQUE KEY uk_process_instance (process_instance_id),
-  KEY idx_dlq_tenant (tenant_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='回调死信队列';
-
--- 工作流回调业务副作用幂等表
--- 用于防止 DLQ 重放、Stream 重复投递导致培训人数、站内信、业务副作用重复执行。
-DROP TABLE IF EXISTS wf_callback_side_effect;
-CREATE TABLE wf_callback_side_effect (
-  id                  BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '主键ID',
-  tenant_id           BIGINT NOT NULL COMMENT '租户ID',
-  business_type       VARCHAR(64) NOT NULL COMMENT '业务类型',
-  business_id         BIGINT NOT NULL COMMENT '业务主键ID',
-  process_instance_id VARCHAR(64) NOT NULL COMMENT '流程实例ID',
-  effect_key          VARCHAR(64) NOT NULL COMMENT '副作用类型',
-  create_time         DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  UNIQUE KEY uk_wf_callback_side_effect (tenant_id, business_type, business_id, process_instance_id, effect_key),
-  KEY idx_wf_callback_side_effect_biz (tenant_id, business_type, business_id),
-  KEY idx_wf_callback_side_effect_inst (process_instance_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='工作流回调业务副作用幂等表';
-
--- P0-3: 流程-业务状态对账告警
--- tenant_id 由对账 Job 跨租户扫描后从业务行的 tenant_id 回写；本表纳入 cloudflow.tenant.ignore-tables，
--- MP 不会自动追加 WHERE 条件，平台运维侧可直接看到所有租户告警。
-DROP TABLE IF EXISTS wf_reconcile_alert;
-CREATE TABLE wf_reconcile_alert (
-  id                  BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '主键ID',
-  tenant_id           BIGINT DEFAULT 100000 COMMENT '租户ID（来自业务行；本表不参与 MP 自动租户过滤）',
-  biz_module          VARCHAR(32) NOT NULL COMMENT '业务模块',
-  biz_id              BIGINT NOT NULL COMMENT '业务主键ID',
-  wf_instance_id      VARCHAR(64) NOT NULL COMMENT '流程实例ID',
-  biz_status          VARCHAR(32) COMMENT '业务状态',
-  wf_status           VARCHAR(32) COMMENT '流程状态',
-  detected_at         DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '发现时间',
-  resolved_at         DATETIME COMMENT '解决时间',
-  resolved_by         BIGINT COMMENT '解决人',
-  create_time         DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  update_time         DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-  UNIQUE KEY uk_reconcile_open (wf_instance_id, biz_module, biz_id, biz_status, wf_status),
-  KEY idx_alert_tenant (tenant_id),
-  KEY idx_detected_at (detected_at),
-  KEY idx_resolved_at (resolved_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='流程业务状态对账告警';
-
-DROP TABLE IF EXISTS wf_gateway_activation;
-CREATE TABLE wf_gateway_activation (
-  activation_id       VARCHAR(64) NOT NULL COMMENT '网关本轮激活ID',
-  tenant_id           BIGINT(20) NOT NULL COMMENT '租户ID',
-  instance_id         VARCHAR(64) NOT NULL COMMENT '流程实例ID',
-  gateway_id          VARCHAR(64) NOT NULL COMMENT '分流网关节点ID',
-  join_node_key       VARCHAR(64) NOT NULL COMMENT '对应汇聚节点ID',
-  join_type           VARCHAR(20) NOT NULL COMMENT 'PARALLEL或INCLUSIVE',
-  activated_branches  JSON NOT NULL COMMENT '本轮实际激活的出口边ID集合',
-  expected_count      INT NOT NULL COMMENT '本轮应到分支数',
-  parent_context      JSON DEFAULT NULL COMMENT '服务器父层执行上下文',
-  status              VARCHAR(20) NOT NULL DEFAULT 'WAITING' COMMENT 'WAITING或RELEASED或CANCELLED',
-  released_time       DATETIME DEFAULT NULL COMMENT '本轮放行时间',
-  version             INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本',
-  create_time         DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  update_time         DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-  PRIMARY KEY (activation_id),
-  KEY idx_activation_instance (tenant_id, instance_id, status),
-  KEY idx_activation_gateway (tenant_id, instance_id, gateway_id),
-  CONSTRAINT chk_activation_expected CHECK (expected_count > 0),
-  CONSTRAINT chk_activation_type CHECK (join_type IN ('PARALLEL','INCLUSIVE'))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='网关实际激活分支及放行状态';
-
-DROP TABLE IF EXISTS wf_parallel_join;
-CREATE TABLE wf_parallel_join (
-  id                  BIGINT(20) NOT NULL AUTO_INCREMENT COMMENT '物理主键ID，保留既有类型',
-  tenant_id           BIGINT(20) NOT NULL COMMENT '租户ID',
-  instance_id         VARCHAR(64) NOT NULL COMMENT '流程实例ID',
-  gateway_id          VARCHAR(64) NOT NULL COMMENT '分流网关节点ID',
-  activation_id       VARCHAR(64) NOT NULL COMMENT '本轮网关激活ID',
-  branch_key          VARCHAR(64) NOT NULL COMMENT '实际激活的出口边ID',
-  join_type           VARCHAR(20) NOT NULL COMMENT 'PARALLEL或INCLUSIVE',
-  expected_count      INT NOT NULL COMMENT '本轮应到分支数快照',
-  create_time         DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '到达时间',
-  PRIMARY KEY (id),
-  UNIQUE KEY uk_join_arrival (tenant_id, activation_id, branch_key),
-  KEY idx_join_instance (tenant_id, instance_id, gateway_id),
-  CONSTRAINT chk_join_expected CHECK (expected_count > 0),
-  CONSTRAINT chk_join_type CHECK (join_type IN ('PARALLEL','INCLUSIVE'))
-) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COMMENT='网关本轮分支到达记录';
-
-DROP TABLE IF EXISTS wf_form_field_permission;
-CREATE TABLE wf_form_field_permission (
-  permission_id     VARCHAR(64)     NOT NULL COMMENT '权限ID',
-  tenant_id         BIGINT(20)      DEFAULT 100000 COMMENT '租户ID',
-  definition_id     VARCHAR(64)     NOT NULL COMMENT '流程定义ID',
-  node_key          VARCHAR(64)     NOT NULL COMMENT '节点Key，__START__表示发起环节',
-  field_id          VARCHAR(100)    NOT NULL COMMENT '字段ID，子表列使用subTableId.columnId',
-  visible_flag      TINYINT(1)      NOT NULL DEFAULT 1 COMMENT '是否可见',
-  editable_flag     TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '是否可编辑',
-  required_flag     TINYINT(1)      DEFAULT NULL COMMENT '是否必填，NULL继承字段定义',
-  create_by         VARCHAR(64)     DEFAULT '' COMMENT '创建者',
-  create_time       DATETIME        DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  update_by         VARCHAR(64)     DEFAULT '' COMMENT '更新者',
-  update_time       DATETIME        DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-  PRIMARY KEY (permission_id),
-  UNIQUE KEY uk_wffp_def_node_field (tenant_id, definition_id, node_key, field_id),
-  KEY idx_wffp_def_node (definition_id, node_key)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='表单字段权限表';
-
-DROP TABLE IF EXISTS wf_form_draft;
-CREATE TABLE wf_form_draft (
-  draft_id                 VARCHAR(64)   NOT NULL COMMENT '草稿ID',
-  tenant_id                BIGINT(20)    NOT NULL DEFAULT 100000 COMMENT '租户ID',
-  definition_id            VARCHAR(64)   NOT NULL COMMENT '流程定义ID',
-  definition_name          VARCHAR(100)  DEFAULT NULL COMMENT '流程名称快照',
-  form_id                  VARCHAR(64)   DEFAULT NULL COMMENT '绑定表单ID',
-  user_id                  BIGINT(20)    NOT NULL COMMENT '草稿所属用户ID',
-  title                    VARCHAR(200)  DEFAULT NULL COMMENT '申请标题',
-  form_data                LONGTEXT     COMMENT '表单数据JSON对象',
-  node_assignees           TEXT         COMMENT '发起人自选审批人JSON对象',
-  attachment_url           VARCHAR(1000) DEFAULT NULL COMMENT '预留附件引用，本轮不接受任意外部URL',
-  definition_snapshot_hash CHAR(64)      NOT NULL COMMENT '流程表单及发起配置SHA256摘要',
-  lock_version             INT          NOT NULL DEFAULT 1 COMMENT '草稿乐观锁版本号',
-  last_save_time           DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '最近有效保存时间',
-  expire_time              DATETIME     NOT NULL COMMENT '最近有效保存30天后的到期时间',
-  create_by                VARCHAR(64)   DEFAULT '' COMMENT '创建者',
-  create_time              DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  update_by                VARCHAR(64)   DEFAULT '' COMMENT '更新者',
-  update_time              DATETIME     DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-  PRIMARY KEY (draft_id),
-  UNIQUE KEY uk_wfdraft_user_def (tenant_id, user_id, definition_id),
-  KEY idx_wfdraft_expire (expire_time, draft_id),
-  KEY idx_wfdraft_user_save (tenant_id, user_id, last_save_time, draft_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='表单草稿表';
+SET FOREIGN_KEY_CHECKS = 1;

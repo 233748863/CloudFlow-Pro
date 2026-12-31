@@ -3120,4 +3120,18 @@ CREATE TABLE hr_exit_interview (
   KEY idx_exit_interview (tenant_id, lifecycle_application_id, interview_time)
 ) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COMMENT='离职面谈记录';
 
+-- HR 本地事务审批回调业务副作用幂等表（归位 HR 业务库，不再由 workflow 脚本维护）
+CREATE TABLE IF NOT EXISTS wf_callback_side_effect (
+  id                  BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '主键ID',
+  tenant_id           BIGINT NOT NULL COMMENT '租户ID',
+  business_type       VARCHAR(64) NOT NULL COMMENT '业务类型',
+  business_id         BIGINT NOT NULL COMMENT '业务主键ID',
+  process_instance_id VARCHAR(64) NOT NULL COMMENT '流程实例ID',
+  effect_key          VARCHAR(64) NOT NULL COMMENT '副作用类型',
+  create_time         DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  UNIQUE KEY uk_wf_callback_side_effect (tenant_id, business_type, business_id, process_instance_id, effect_key),
+  KEY idx_wf_callback_side_effect_biz (tenant_id, business_type, business_id),
+  KEY idx_wf_callback_side_effect_inst (process_instance_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='工作流回调业务副作用幂等表(HR本地事务)';
+
 SET FOREIGN_KEY_CHECKS = 1;

@@ -221,70 +221,6 @@ WHERE release_code = 'legal-2026-03-31';
 DELETE FROM cloud_flow_db.sys_legal_release
 WHERE release_code = 'legal-2026-03-31';
 
-DELETE FROM cloud_flow_db.wf_form_definition
-WHERE form_id IN (
-  'form_reimburse',
-  'form_payment',
-  'form_leave',
-  'form_contract',
-  'form_recruit',
-  'form_attendance_appeal',
-  'form_overtime_request',
-  'form_expense_claim',
-  'form_leave_request',
-  'form_offer_approval',
-  'form_onboarding_approval',
-  'form_probation_confirmation',
-  'form_resignation_approval',
-  'form_salary_adjustment',
-  'form_performance_plan',
-  'form_performance_result',
-  'form_transfer_approval',
-  'form_payment_request',
-  'form_purchase_request',
-  'form_business_trip',
-  'form_visitor_approval',
-  'form_vehicle_approval',
-  'form_seal_application',
-  'form_seal_renewal',
-  'form_license_borrow',
-  'form_license_renewal',
-  'form_knowledge_publish'
-);
-
-DELETE FROM cloud_flow_db.wf_process_definition
-WHERE definition_id IN (
-  'wf_reimburse_v2_legacy',
-  'wf_reimburse',
-  'wf_leave',
-  'wf_contract',
-  'wf_recruit',
-  'wf_payment',
-  'wf_attendance_appeal',
-  'wf_overtime_request',
-  'wf_expense_claim',
-  'wf_leave_request',
-  'wf_offer_approval',
-  'wf_onboarding_approval',
-  'wf_probation_confirmation_approval',
-  'wf_resignation_approval',
-  'wf_salary_adjustment_approval',
-  'wf_performance_plan_approval',
-  'wf_performance_result_approval',
-  'wf_transfer_approval',
-  'wf_payment_request',
-  'wf_purchase_request',
-  'wf_business_trip',
-  'wf_visitor_approval',
-  'wf_vehicle_approval',
-  'wf_knowledge_publish',
-  'wf_dict_change_approval',
-  'wf_seal_application',
-  'wf_seal_renewal',
-  'wf_license_borrow',
-  'wf_license_renewal'
-);
-
 DELETE FROM cloud_flow_db.oa_knowledge_read;
 DELETE FROM cloud_flow_db.oa_knowledge_document;
 DELETE FROM cloud_flow_db.oa_borrow_reminder_log WHERE id BETWEEN 9000 AND 9999;
@@ -298,134 +234,6 @@ DELETE FROM cloud_flow_db.oa_license_borrow WHERE id BETWEEN 9000 AND 9999;
 DELETE FROM cloud_flow_db.oa_license_renewal WHERE id BETWEEN 9000 AND 9999;
 DELETE FROM cloud_flow_db.oa_seal WHERE seal_id BETWEEN 9000 AND 9999;
 DELETE FROM cloud_flow_db.oa_license WHERE license_id BETWEEN 9000 AND 9999;
-
-DELETE FROM cloud_flow_db.wf_process_category
-WHERE category_id IN (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 20, 21, 22, 30, 31, 32);
-
-DELETE FROM cloud_flow_db.wf_template
-WHERE id LIKE 'tpl-%';
-
-DELETE FROM cloud_flow_db.wf_task_read
-WHERE task_id LIKE 'test_task_%'
-   OR task_id LIKE 'demo_task_%'
-   OR task_id LIKE 'hotdemo_task_%'
-   OR task_id LIKE 'seed_task_%';
-
-DELETE FROM cloud_flow_db.wf_task_urge
-WHERE task_id LIKE 'test_task_%'
-   OR task_id LIKE 'demo_task_%'
-   OR task_id LIKE 'hotdemo_task_%'
-   OR task_id LIKE 'seed_task_%';
-
-DELETE FROM cloud_flow_db.wf_task_attachment
-WHERE attachment_id LIKE 'demo_att_%'
-   OR attachment_id LIKE 'hotdemo_att_%'
-   OR attachment_id LIKE 'seed_att_%';
-
-DELETE FROM cloud_flow_db.wf_task_candidate
-WHERE task_id LIKE 'demo_task_%'
-   OR task_id LIKE 'hotdemo_task_%'
-   OR task_id LIKE 'seed_task_%';
-
-DELETE FROM cloud_flow_db.wf_task_delegation
-WHERE delegation_id LIKE 'demo_delegate_%'
-   OR delegation_id LIKE 'hotdemo_delegate_%'
-   OR delegation_id LIKE 'seed_delegate_%';
-
-DELETE FROM cloud_flow_db.wf_task_add_sign
-WHERE add_sign_id LIKE 'demo_addsign_%'
-   OR add_sign_id LIKE 'hotdemo_addsign_%'
-   OR add_sign_id LIKE 'seed_addsign_%';
-
-DELETE FROM cloud_flow_db.wf_countersign_vote
-WHERE vote_id LIKE 'demo_vote_%'
-   OR vote_id LIKE 'hotdemo_vote_%'
-   OR vote_id LIKE 'seed_vote_%'
-   OR countersign_id LIKE 'demo_cs_%'
-   OR countersign_id LIKE 'hotdemo_cs_%'
-   OR countersign_id LIKE 'seed_cs_%'
-   OR countersign_id LIKE 'cs_inst_%';
-
-DELETE FROM cloud_flow_db.wf_countersign_task
-WHERE countersign_id LIKE 'demo_cs_%'
-   OR countersign_id LIKE 'hotdemo_cs_%'
-   OR countersign_id LIKE 'seed_cs_%'
-   OR countersign_id LIKE 'cs_inst_%';
-
-DELETE FROM cloud_flow_db.wf_process_snapshot
-WHERE snapshot_id LIKE 'demo_snap_%'
-   OR snapshot_id LIKE 'hotdemo_snap_%'
-   OR snapshot_id LIKE 'seed_snap_%';
-
-DELETE FROM cloud_flow_db.wf_node_record
-WHERE instance_id LIKE 'test_inst_%'
-   OR instance_id LIKE 'demo_inst_%'
-   OR instance_id LIKE 'hotdemo_inst_%'
-   OR instance_id LIKE 'seed_inst_%'
-   OR instance_id LIKE 'seed_hr_inst_%';
-
-DELETE FROM cloud_flow_db.wf_process_copy
-WHERE instance_id LIKE 'test_inst_%'
-   OR instance_id LIKE 'demo_inst_%'
-   OR instance_id LIKE 'hotdemo_inst_%'
-   OR instance_id LIKE 'seed_inst_%'
-   OR instance_id LIKE 'seed_hr_inst_%';
-
-DELETE FROM cloud_flow_db.wf_task_history
-WHERE history_id LIKE 'test_hist_%'
-   OR history_id LIKE 'demo_hist_%'
-   OR history_id LIKE 'hotdemo_hist_%'
-   OR history_id LIKE 'seed_hist_%';
-
-DELETE FROM cloud_flow_db.wf_task
-WHERE task_id LIKE 'test_task_%'
-   OR task_id LIKE 'demo_task_%'
-   OR task_id LIKE 'hotdemo_task_%'
-   OR task_id LIKE 'seed_task_%'
-   OR instance_id LIKE 'test_inst_%'
-   OR instance_id LIKE 'demo_inst_%'
-   OR instance_id LIKE 'hotdemo_inst_%'
-   OR instance_id LIKE 'seed_inst_%'
-   OR instance_id LIKE 'seed_hr_inst_%';
-
-DELETE FROM cloud_flow_db.wf_process_instance
-WHERE instance_id LIKE 'test_inst_%'
-   OR instance_id LIKE 'demo_inst_%'
-   OR instance_id LIKE 'hotdemo_inst_%'
-   OR instance_id LIKE 'seed_inst_%'
-   OR instance_id LIKE 'seed_hr_inst_%';
-
-DELETE FROM cloud_flow_db.wf_transaction_message
-WHERE message_id LIKE 'demo_msg_%'
-   OR message_id LIKE 'seed_msg_%';
-
-DELETE effect FROM cloud_flow_db.wf_urge_effect effect
-JOIN cloud_flow_db.wf_task_urge urge ON urge.id=effect.urge_id AND urge.tenant_id=effect.tenant_id
-WHERE urge.task_id LIKE 'demo_task_%'
-   OR urge.task_id LIKE 'hotdemo_task_%'
-   OR urge.task_id LIKE 'seed_task_%';
-
-
-DELETE FROM cloud_flow_db.wf_hot_update_record
-WHERE executed_by = 'seed.hotupdate';
-
-DELETE FROM cloud_flow_db.wf_deploy_impact
-WHERE id BETWEEN 98001 AND 98007;
-
-DELETE FROM cloud_flow_db.wf_deploy_rollback_history
-WHERE id BETWEEN 98001 AND 98007;
-
-DELETE FROM cloud_flow_db.wf_deploy_record
-WHERE id BETWEEN 98001 AND 98007;
-
-
-DELETE FROM cloud_flow_db.wf_template_archive
-WHERE id LIKE 'demo_%'
-   OR id LIKE 'seed_%';
-
-DELETE FROM cloud_flow_db.wf_template
-WHERE id LIKE 'demo_%'
-   OR id LIKE 'seed_%';
 
 DELETE FROM cloud_flow_db.oa_announcement_read
 WHERE announcement_id BETWEEN 9600 AND 9999;
@@ -4363,3583 +4171,6 @@ INSERT IGNORE INTO cloud_flow_db.sys_dict_data (`dict_sort`, `dict_label`, `dict
 (6, '55000-80000元',      '80000',    'hr_personal_income_tax', '0.35', '7160'),
 (7, '80000元以上',        '99999999', 'hr_personal_income_tax', '0.45', '15160');
 
--- 工作流效能改进 dict_value=本档改进百分比下限
--- 已移除无实际评分用途的催办效果字典。
-
-
--- =========================================================
--- 二、工作流与模板种子数据（迁移自 02.cloudflow-workflow.sql）
--- =========================================================
-
--- =========================================================
--- 初始化数据 - 流程分类、表单、流程定义与示例数据
--- =========================================================
-INSERT IGNORE INTO cloud_flow_db.wf_process_category (`category_id`, `parent_id`, `category_name`, `category_code`, `icon`, `sort_order`, `status`) VALUES
-(1, 0, 'OA办公',       'oa',            'Briefcase',    1, '0'),
-(2, 0, '人事管理',     'hr',            'Users',        2, '0'),
-(3, 0, '财务管理',     'finance',       'DollarSign',   3, '0'),
-(4, 0, '行政管理',     'admin',         'Building',     4, '0'),
-(5, 0, '项目管理',     'project',       'FolderKanban', 5, '0'),
-(6, 0, '销售业务',     'sales',         'TrendingUp',   6, '0'),
-(7, 0, 'IT运维',       'it',            'Cpu',          7, '0'),
-(8, 0, '行业专属',     'industry',      'Layers',       8, '0'),
-(9, 0, '其他通用',     'other',         'MoreHorizontal', 9, '0'),
-(10, 2, '请假管理',    'hr_leave',      'Calendar',     1, '0'),
-(11, 2, '加班管理',    'hr_overtime',   'Clock',        2, '0'),
-(12, 1, '出差管理',    'oa_trip',       'Plane',        3, '0'),
-(13, 2, '考勤管理',    'hr_attendance', 'UserCheck',    4, '0'),
-(14, 1, '访客管理',    'oa_visitor',    'UserPlus',     5, '0'),
-(20, 3, '报销管理',    'fin_expense',   'Receipt',      1, '0'),
-(21, 3, '付款管理',    'fin_payment',   'CreditCard',   2, '0'),
-(22, 3, '预算管理',    'fin_budget',    'PieChart',     3, '0'),
-(30, 4, '车辆管理',    'adm_vehicle',   'Car',          1, '0'),
-(31, 4, '会议管理',    'adm_meeting',   'Video',        2, '0'),
-(32, 4, '通知管理',    'adm_notice',    'Bell',         3, '0');
-
--- 表单定义
-INSERT IGNORE INTO cloud_flow_db.wf_form_definition (form_id, form_name, form_schema, create_time) VALUES
-('form_reimburse', '财务报销表单', '[{"id":"f1","type":"SELECT","label":"报销类型","required":true,"options":["差旅费","招待费","办公费","团建费"]},{"id":"f2","type":"NUMBER","label":"报销金额","required":true},{"id":"f3","type":"DATE","label":"发生日期","required":true},{"id":"f4","type":"TEXTAREA","label":"费用明细说明","required":true}]', NOW()),
-('form_payment', '对公付款申请表单', '[{"id":"p1","type":"TEXT","label":"收款方名称","required":true},{"id":"p2","type":"TEXT","label":"银行账号","required":true},{"id":"p3","type":"NUMBER","label":"付款金额","required":true},{"id":"p4","type":"TEXT","label":"合同编号","required":false}]', NOW()),
-('form_leave', '请假申请表单', '[{"id":"l1","type":"SELECT","label":"请假类型","required":true,"options":["年假","事假","病假","婚假","产假"]},{"id":"l2","type":"DATE","label":"开始时间","required":true},{"id":"l3","type":"DATE","label":"结束时间","required":true},{"id":"l4","type":"NUMBER","label":"共计天数","required":true},{"id":"l5","type":"TEXTAREA","label":"请假事由","required":true}]', NOW()),
-('form_contract', '合同审批表单', '[{"id":"contractName","type":"TEXT","label":"合同名称","required":true},{"id":"counterpartyName","type":"TEXT","label":"对方单位","required":true},{"id":"amount","type":"NUMBER","label":"合同金额","required":true},{"id":"contractType","type":"SELECT","label":"合同类型","required":true,"options":["PURCHASE","SALES","SERVICE","OTHER"]},{"id":"remark","type":"TEXTAREA","label":"合同备注","required":false}]', NOW()),
-('form_recruit', '招聘申请表单', '[{"id":"r1","type":"TEXT","label":"招聘岗位","required":true},{"id":"r2","type":"NUMBER","label":"招聘人数","required":true},{"id":"r3","type":"SELECT","label":"职级","required":true,"options":["P5","P6","P7","P8"]},{"id":"r4","type":"TEXTAREA","label":"岗位职责","required":true},{"id":"r5","type":"NUMBER","label":"预算薪资（千元）","required":true}]', NOW());
-
--- 通用流程表单定义
-INSERT IGNORE INTO cloud_flow_db.wf_form_definition (form_id, form_name, form_schema, create_time) VALUES
-('form_attendance_appeal', '补卡/外勤审批表单', '[{"id":"appealType","type":"SELECT","label":"申请类型","required":true,"options":["补卡","外勤"]},{"id":"appealDate","type":"DATE","label":"申请日期","required":true},{"id":"timePoint","type":"TEXT","label":"异常时间点","required":true},{"id":"reason","type":"TEXTAREA","label":"申请说明","required":true}]', NOW()),
-('form_overtime_request', '加班审批表单', '[{"id":"overtimeDate","type":"DATE","label":"加班日期","required":true},{"id":"hours","type":"NUMBER","label":"加班时长（小时）","required":true},{"id":"workContent","type":"TEXTAREA","label":"加班内容","required":true},{"id":"compensationType","type":"SELECT","label":"补偿方式","required":true,"options":["调休","加班费"]}]', NOW()),
-('form_expense_claim', '报销审批表单', '[{"id":"expenseType","type":"SELECT","label":"费用类型","required":true,"options":["差旅费","交通费","招待费","办公费","其他"]},{"id":"amount","type":"NUMBER","label":"报销金额","required":true},{"id":"occurDate","type":"DATE","label":"发生日期","required":true},{"id":"description","type":"TEXTAREA","label":"费用说明","required":true}]', NOW()),
-('form_leave_request', '请假审批表单', '[{"id":"leaveType","type":"SELECT","label":"请假类型","required":true,"options":["年假","事假","病假","婚假","产假","调休"]},{"id":"startDate","type":"DATE","label":"开始日期","required":true},{"id":"endDate","type":"DATE","label":"结束日期","required":true},{"id":"days","type":"NUMBER","label":"请假天数","required":true},{"id":"reason","type":"TEXTAREA","label":"请假事由","required":true}]', NOW()),
-('form_offer_approval', 'Offer审批表单', '[{"id":"candidateName","type":"TEXT","label":"候选人姓名","required":true},{"id":"positionName","type":"TEXT","label":"拟聘岗位","required":true},{"id":"salary","type":"NUMBER","label":"月薪（元）","required":true},{"id":"expectedOnboardDate","type":"DATE","label":"预计入职日期","required":true},{"id":"remark","type":"TEXTAREA","label":"审批说明","required":false}]', NOW()),
-('form_onboarding_approval', '入职审批表单', '[{"id":"employeeName","type":"TEXT","label":"入职人姓名","required":true},{"id":"deptName","type":"TEXT","label":"入职部门","required":true},{"id":"positionName","type":"TEXT","label":"入职岗位","required":true},{"id":"onboardDate","type":"DATE","label":"入职日期","required":true},{"id":"remark","type":"TEXTAREA","label":"入职说明","required":false}]', NOW()),
-('form_probation_confirmation', '转正审批表单', '[{"id":"employeeName","type":"TEXT","label":"员工姓名","required":true},{"id":"deptName","type":"TEXT","label":"所属部门","required":true},{"id":"probationEndDate","type":"DATE","label":"试用期结束日期","required":true},{"id":"selfSummary","type":"TEXTAREA","label":"试用期总结","required":true}]', NOW()),
-('form_resignation_approval', '离职审批表单', '[{"id":"employeeName","type":"TEXT","label":"离职人姓名","required":true},{"id":"resignationDate","type":"DATE","label":"拟离职日期","required":true},{"id":"resignationType","type":"SELECT","label":"离职类型","required":true,"options":["主动离职","协商解除","合同到期"]},{"id":"reason","type":"TEXTAREA","label":"离职原因","required":true}]', NOW()),
-('form_salary_adjustment', '调薪审批表单', '[{"id":"employeeName","type":"TEXT","label":"员工姓名","required":true},{"id":"currentSalary","type":"NUMBER","label":"当前月薪（元）","required":true},{"id":"newSalary","type":"NUMBER","label":"调整后月薪（元）","required":true},{"id":"effectiveDate","type":"DATE","label":"生效日期","required":true},{"id":"reason","type":"TEXTAREA","label":"调薪原因","required":true}]', NOW()),
-('form_performance_plan', '绩效计划审批表单', '[{"id":"planName","type":"TEXT","label":"计划名称","required":true},{"id":"period","type":"TEXT","label":"绩效周期","required":true},{"id":"ownerName","type":"TEXT","label":"负责人","required":true},{"id":"objective","type":"TEXTAREA","label":"绩效目标","required":true}]', NOW()),
-('form_performance_result', '绩效结果审批表单', '[{"id":"period","type":"TEXT","label":"绩效周期","required":true},{"id":"employeeName","type":"TEXT","label":"员工姓名","required":true},{"id":"score","type":"NUMBER","label":"绩效得分","required":true},{"id":"resultLevel","type":"SELECT","label":"绩效等级","required":true,"options":["A","B","C","D"]},{"id":"summary","type":"TEXTAREA","label":"结果说明","required":true}]', NOW()),
-('form_transfer_approval', '调岗审批表单', '[{"id":"employeeId","type":"EMPLOYEE","label":"员工","required":true,"displayFieldId":"employeeName","placeholder":"搜索员工姓名 / 工号 / 部门","fillMappings":[{"targetFieldId":"employeeName","source":"name"},{"targetFieldId":"employeeNo","source":"employeeNo"},{"targetFieldId":"fromDeptId","source":"deptId"},{"targetFieldId":"fromDept","source":"deptName"},{"targetFieldId":"fromPositionId","source":"positionId"},{"targetFieldId":"fromPosition","source":"positionName"}]},{"id":"employeeName","type":"TEXT","label":"员工姓名","required":true,"readonly":true},{"id":"fromDept","type":"TEXT","label":"原部门","required":true,"readonly":true},{"id":"toDeptId","type":"DEPT","label":"目标部门","required":true,"displayFieldId":"toDept","placeholder":"选择目标部门","fillMappings":[{"targetFieldId":"toDept","source":"deptName"}]},{"id":"toPositionId","type":"POSITION","label":"目标岗位","required":true,"displayFieldId":"toPosition","filterByDeptFieldId":"toDeptId","placeholder":"选择目标岗位","fillMappings":[{"targetFieldId":"toPosition","source":"positionName"},{"targetFieldId":"toPostId","source":"postId"},{"targetFieldId":"toPostName","source":"postName"}]},{"id":"effectiveDate","type":"DATE","label":"生效日期","required":true},{"id":"reason","type":"TEXTAREA","label":"调岗原因","required":true}]', NOW()),
-('form_payment_request', '付款审批表单', '[{"id":"payeeName","type":"TEXT","label":"收款方名称","required":true},{"id":"bankAccount","type":"TEXT","label":"银行账号","required":true},{"id":"amount","type":"NUMBER","label":"付款金额","required":true},{"id":"contractNo","type":"TEXT","label":"合同编号","required":false},{"id":"purpose","type":"TEXTAREA","label":"付款用途","required":true}]', NOW()),
-('form_purchase_request', '采购审批表单', '[{"id":"itemName","type":"TEXT","label":"采购物品","required":true},{"id":"quantity","type":"NUMBER","label":"采购数量","required":true},{"id":"amount","type":"NUMBER","label":"采购金额","required":true},{"id":"expectedDate","type":"DATE","label":"期望到货日期","required":false},{"id":"reason","type":"TEXTAREA","label":"采购原因","required":true}]', NOW()),
-('form_business_trip', '出差审批表单', '[{"id":"destination","type":"TEXT","label":"出差地点","required":true},{"id":"startDate","type":"DATE","label":"开始日期","required":true},{"id":"endDate","type":"DATE","label":"结束日期","required":true},{"id":"budget","type":"NUMBER","label":"预算金额","required":true},{"id":"purpose","type":"TEXTAREA","label":"出差事由","required":true}]', NOW()),
-('form_visitor_approval', '访客预约审批表单', '[{"id":"visitorName","type":"TEXT","label":"访客姓名","required":true,"readonly":true},{"id":"visitorCompany","type":"TEXT","label":"访客单位","required":false,"readonly":true},{"id":"visitorCount","type":"NUMBER","label":"来访人数","required":true,"readonly":true},{"id":"visitDate","type":"DATE","label":"来访日期","required":true,"readonly":true},{"id":"hostName","type":"TEXT","label":"被访者","required":true,"readonly":true},{"id":"visitReason","type":"TEXTAREA","label":"来访事由","required":true,"readonly":true}]', NOW()),
-('form_vehicle_approval', '用车审批表单', '[{"id":"vehiclePurpose","type":"TEXT","label":"用车事由","required":true},{"id":"destination","type":"TEXT","label":"目的地","required":true},{"id":"startTime","type":"DATE","label":"用车日期","required":true},{"id":"passengerCount","type":"NUMBER","label":"乘车人数","required":true},{"id":"remark","type":"TEXTAREA","label":"备注","required":false}]', NOW()),
-('form_seal_application', '用印审批表单', '[{"id":"sealName","type":"TEXT","label":"印章名称","required":true},{"id":"documentName","type":"TEXT","label":"用印文件","required":true},{"id":"useCount","type":"NUMBER","label":"用印份数","required":true},{"id":"expectedReturnDate","type":"DATE","label":"预计归还日期","required":false},{"id":"purpose","type":"TEXTAREA","label":"用印事由","required":true}]', NOW()),
-('form_seal_renewal', '印章续期审批表单', '[{"id":"sealName","type":"TEXT","label":"印章名称","required":true},{"id":"oldExpireDate","type":"DATE","label":"原到期日期","required":false},{"id":"newExpireDate","type":"DATE","label":"新到期日期","required":true},{"id":"reason","type":"TEXTAREA","label":"续期原因","required":true}]', NOW()),
-('form_license_borrow', '证照借用审批表单', '[{"id":"licenseName","type":"TEXT","label":"证照名称","required":true},{"id":"borrowDate","type":"DATE","label":"借用日期","required":true},{"id":"expectedReturnDate","type":"DATE","label":"预计归还日期","required":true},{"id":"purpose","type":"TEXTAREA","label":"借用事由","required":true}]', NOW()),
-('form_license_renewal', '证照续期审批表单', '[{"id":"licenseName","type":"TEXT","label":"证照名称","required":true},{"id":"oldExpireDate","type":"DATE","label":"原到期日期","required":true},{"id":"newExpireDate","type":"DATE","label":"新到期日期","required":true},{"id":"reason","type":"TEXTAREA","label":"续期原因","required":true}]', NOW()),
-('form_knowledge_publish', '知识库发布审批表单', '[{"id":"documentTitle","type":"TEXT","label":"文档标题","required":true},{"id":"categoryName","type":"TEXT","label":"知识分类","required":true},{"id":"publishScope","type":"SELECT","label":"发布范围","required":true,"options":["全员","部门","指定角色"]},{"id":"summary","type":"TEXTAREA","label":"发布说明","required":true}]', NOW());
-
--- 核心流程定义（nodes + edges）
-INSERT IGNORE INTO cloud_flow_db.wf_process_definition (definition_id, process_name, process_key, version, status, is_latest, form_id, model_json, create_time) VALUES
-('wf_reimburse_v2_legacy', '财务报销流程（旧版）', 'biz_reimburse', 2, 'PUBLISHED', 0, 'form_reimburse', '{"nodes":[{"id":"root","type":"START","title":"提交报销"},{"id":"n1","type":"APPROVAL","title":"直属上级审批","approverType":"DIRECT_LEADER","props":{"buttons":["APPROVE","RETURN"]}},{"id":"n2","type":"APPROVAL","title":"票据与行程复核","approverType":"ROLE","approverValue":"finance","props":{"buttons":["APPROVE","REJECT","RETURN"]}},{"id":"b2","type":"APPROVAL","title":"财务总监审批","approverType":"ROLE","approverValue":"finance","props":{"buttons":["APPROVE","REJECT","RETURN","DELEGATE"]}},{"id":"end","type":"END","title":"流程结束"}],"edges":[{"id":"root->n1","source":"root","target":"n1"},{"id":"n1->n2","source":"n1","target":"n2"},{"id":"n2->b2","source":"n2","target":"b2"},{"id":"b2->end","source":"b2","target":"end"}]}', NOW()),
-('wf_reimburse', '财务报销流程', 'biz_reimburse', 3, 'PUBLISHED', 1, 'form_reimburse', '{"nodes":[{"id":"root","type":"START","title":"提交报销"},{"id":"n1","type":"APPROVAL","title":"直属上级审批","approverType":"DIRECT_LEADER","props":{"buttons":["APPROVE","RETURN"]}},{"id":"gw1","type":"CONDITION","title":"金额校验"},{"id":"b1","type":"APPROVAL","title":"财务主管审批","approverType":"ROLE","approverValue":"finance","condition":"amount < 1000","props":{"buttons":["APPROVE","REJECT","RETURN","DELEGATE"]}},{"id":"b2","type":"APPROVAL","title":"财务总监审批","approverType":"ROLE","approverValue":"finance","condition":"amount >= 1000","props":{"buttons":["APPROVE","REJECT","RETURN","DELEGATE"]}},{"id":"end","type":"END","title":"流程结束"}],"edges":[{"id":"root->n1","source":"root","target":"n1"},{"id":"n1->gw1","source":"n1","target":"gw1"},{"id":"gw1->b1","source":"gw1","target":"b1","isDefault":true},{"id":"gw1->b2","source":"gw1","target":"b2"},{"id":"b1->end","source":"b1","target":"end"},{"id":"b2->end","source":"b2","target":"end"}]}', NOW());
-
-INSERT IGNORE INTO cloud_flow_db.wf_process_definition (definition_id, process_name, process_key, version, status, is_latest, form_id, model_json, create_time) VALUES
-('wf_leave', '员工请假流程', 'biz_leave', 1, 'PUBLISHED', 1, 'form_leave', '{"nodes":[{"id":"root","type":"START","title":"提交请假"},{"id":"n1","type":"APPROVAL","title":"部门经理审批","approverType":"DEPT_MANAGER","props":{"buttons":["APPROVE","RETURN"]}},{"id":"gw_leave","type":"CONDITION","title":"天数校验"},{"id":"b1","type":"APPROVAL","title":"HR备案","approverType":"ROLE","approverValue":"hr","condition":"days <= 3","props":{"buttons":["APPROVE","REJECT","RETURN","DELEGATE"]}},{"id":"b2","type":"APPROVAL","title":"总经理审批","approverType":"ROLE","approverValue":"admin","condition":"days > 3","props":{"buttons":["APPROVE","REJECT","RETURN","DELEGATE"]}},{"id":"end","type":"END","title":"流程结束"}],"edges":[{"id":"root->n1","source":"root","target":"n1"},{"id":"n1->gw_leave","source":"n1","target":"gw_leave"},{"id":"gw_leave->b1","source":"gw_leave","target":"b1","isDefault":true},{"id":"gw_leave->b2","source":"gw_leave","target":"b2"},{"id":"b1->end","source":"b1","target":"end"},{"id":"b2->end","source":"b2","target":"end"}]}', NOW());
-
-INSERT IGNORE INTO cloud_flow_db.wf_process_definition (definition_id, process_name, process_key, version, status, is_latest, form_id, model_json, create_time) VALUES
-('wf_contract', '合同审批流程', 'biz_contract', 5, 'PUBLISHED', 1, 'form_contract', '{"nodes":[{"id":"root","type":"START","title":"发起合同"},{"id":"n1","type":"APPROVAL","title":"法务与财务会签","signType":"ALL","approverType":"USERS","approverValue":"3,6","props":{"buttons":["APPROVE","REJECT"]}},{"id":"n2","type":"APPROVAL","title":"总经理签发","approverType":"ROLE","approverValue":"admin","props":{"buttons":["APPROVE","REJECT","RETURN"]}},{"id":"end","type":"END","title":"流程结束"}],"edges":[{"id":"root->n1","source":"root","target":"n1"},{"id":"n1->n2","source":"n1","target":"n2"},{"id":"n2->end","source":"n2","target":"end"}]}', NOW());
-
-INSERT IGNORE INTO cloud_flow_db.wf_process_definition (definition_id, process_name, process_key, version, status, is_latest, form_id, model_json, create_time) VALUES
-('wf_recruit', '招聘申请流程', 'biz_recruit', 1, 'PUBLISHED', 1, 'form_recruit', '{"nodes":[{"id":"root","type":"START","title":"提交招聘需求"},{"id":"n1","type":"APPROVAL","title":"部门总监审批","approverType":"DEPT_MANAGER","props":{"buttons":["APPROVE","RETURN"]}},{"id":"n2","type":"APPROVAL","title":"HR审核","approverType":"ROLE","approverValue":"hr","props":{"buttons":["APPROVE","REJECT","DELEGATE"]}},{"id":"n3","type":"APPROVAL","title":"总经理审批","approverType":"ROLE","approverValue":"admin","props":{"buttons":["APPROVE","REJECT","RETURN","DELEGATE"]}},{"id":"end","type":"END","title":"流程结束"}],"edges":[{"id":"root->n1","source":"root","target":"n1"},{"id":"n1->n2","source":"n1","target":"n2"},{"id":"n2->n3","source":"n2","target":"n3"},{"id":"n3->end","source":"n3","target":"end"}]}', NOW());
-
-INSERT IGNORE INTO cloud_flow_db.wf_process_definition (definition_id, process_name, process_key, version, status, is_latest, form_id, model_json, create_time) VALUES
-('wf_payment', '对公付款流程', 'biz_payment', 1, 'PUBLISHED', 1, 'form_payment', '{"nodes":[{"id":"root","type":"START","title":"提交付款申请"},{"id":"n1","type":"APPROVAL","title":"财务主管审批","approverType":"ROLE","approverValue":"finance","props":{"buttons":["APPROVE","RETURN","DELEGATE"]}},{"id":"gw1","type":"CONDITION","title":"金额校验"},{"id":"b1","type":"APPROVAL","title":"财务总监审批","approverType":"ROLE","approverValue":"finance","condition":"amount < 50000","props":{"buttons":["APPROVE","REJECT","RETURN","DELEGATE"]}},{"id":"b2","type":"APPROVAL","title":"总经理审批","approverType":"ROLE","approverValue":"admin","condition":"amount >= 50000","props":{"buttons":["APPROVE","REJECT","RETURN","DELEGATE"]}},{"id":"end","type":"END","title":"流程结束"}],"edges":[{"id":"root->n1","source":"root","target":"n1"},{"id":"n1->gw1","source":"n1","target":"gw1"},{"id":"gw1->b1","source":"gw1","target":"b1","isDefault":true},{"id":"gw1->b2","source":"gw1","target":"b2"},{"id":"b1->end","source":"b1","target":"end"},{"id":"b2->end","source":"b2","target":"end"}]}', NOW());
-
--- 通用 OA 流程定义
-INSERT IGNORE INTO cloud_flow_db.wf_process_definition (definition_id, process_name, process_key, version, status, is_latest, category, model_json, create_time) VALUES
-('wf_attendance_appeal', '补卡/外勤审批流程', 'attendance_appeal', 1, 'PUBLISHED', 1, 'HR', '{"nodes":[{"id":"root","type":"START","title":"提交申请"},{"id":"n1","type":"APPROVAL","title":"直属上级审批","approverType":"DIRECT_LEADER"},{"id":"end","type":"END","title":"流程结束"}],"edges":[{"id":"root->n1","source":"root","target":"n1"},{"id":"n1->end","source":"n1","target":"end"}]}', NOW());
-
-INSERT IGNORE INTO cloud_flow_db.wf_process_definition (definition_id, process_name, process_key, version, status, is_latest, category, model_json, create_time) VALUES
-('wf_overtime_request', '加班审批流程（审批人待核定）', 'overtime_request', 1, 'DRAFT', 1, 'HR', '{"nodes":[{"id":"root","type":"START","title":"提交加班申请"},{"id":"responsible","type":"APPROVAL","title":"负责人审批","approverType":"VARIABLE_USER","approverValue":"responsibleApproverIds","approveSelf":"TO_DEPT_MANAGER","allowDelegate":false,"allowAddSign":false,"allowReduceSign":false},{"id":"hr","type":"APPROVAL","title":"人事审批","approverType":"VARIABLE_USER","approverValue":"hrApproverIds","approveSelf":"TO_DEPT_MANAGER","allowDelegate":false,"allowAddSign":false,"allowReduceSign":false},{"id":"end","type":"END","title":"流程结束"}],"edges":[{"id":"root-responsible","source":"root","target":"responsible"},{"id":"responsible-hr","source":"responsible","target":"hr"},{"id":"hr-end","source":"hr","target":"end"}]}', NOW());
-
-INSERT IGNORE INTO cloud_flow_db.wf_process_definition (definition_id, process_name, process_key, version, status, is_latest, category, model_json, create_time) VALUES
-('wf_expense_claim', '报销审批流程', 'expense_claim', 1, 'PUBLISHED', 1, 'OA', '{"nodes":[{"id":"root","type":"START","title":"提交报销"},{"id":"n1","type":"APPROVAL","title":"直属上级审批","approverType":"DIRECT_LEADER"},{"id":"n2","type":"APPROVAL","title":"财务审核","approverType":"ROLE","approverValue":"finance"},{"id":"end","type":"END","title":"流程结束"}],"edges":[{"id":"root->n1","source":"root","target":"n1"},{"id":"n1->n2","source":"n1","target":"n2"},{"id":"n2->end","source":"n2","target":"end"}]}', NOW());
-
-INSERT IGNORE INTO cloud_flow_db.wf_process_definition (definition_id, process_name, process_key, version, status, is_latest, category, model_json, create_time) VALUES
-('wf_leave_request', '请假审批流程', 'leave_request', 1, 'PUBLISHED', 1, 'HR', '{"nodes":[{"id":"root","type":"START","title":"提交请假"},{"id":"n1","type":"APPROVAL","title":"部门经理审批","approverType":"DEPT_MANAGER"},{"id":"n2","type":"APPROVAL","title":"HR备案","approverType":"ROLE","approverValue":"hr"},{"id":"end","type":"END","title":"流程结束"}],"edges":[{"id":"root->n1","source":"root","target":"n1"},{"id":"n1->n2","source":"n1","target":"n2"},{"id":"n2->end","source":"n2","target":"end"}]}', NOW());
-
--- HR 审批流程定义
-INSERT IGNORE INTO cloud_flow_db.wf_process_definition (definition_id, process_name, process_key, version, status, is_latest, category, model_json, create_time) VALUES
-('wf_offer_approval', 'Offer审批流程', 'offer_approval', 1, 'PUBLISHED', 1, 'HR', '{"nodes":[{"id":"root","type":"START","title":"提交Offer审批"},{"id":"n1","type":"APPROVAL","title":"总经理审批","approverType":"ROLE","approverValue":"admin","props":{"buttons":["APPROVE","REJECT","RETURN","DELEGATE"]}},{"id":"end","type":"END","title":"流程结束"}],"edges":[{"id":"root->n1","source":"root","target":"n1"},{"id":"n1->end","source":"n1","target":"end"}]}', NOW());
-
-INSERT IGNORE INTO cloud_flow_db.wf_process_definition (definition_id, process_name, process_key, version, status, is_latest, category, model_json, create_time) VALUES
-('wf_onboarding_approval', '入职审批流程', 'onboarding_approval', 1, 'PUBLISHED', 1, 'HR', '{"nodes":[{"id":"root","type":"START","title":"提交入职申请"},{"id":"n1","type":"APPROVAL","title":"总经理审批","approverType":"ROLE","approverValue":"admin","props":{"buttons":["APPROVE","REJECT","RETURN","DELEGATE"]}},{"id":"end","type":"END","title":"流程结束"}],"edges":[{"id":"root->n1","source":"root","target":"n1"},{"id":"n1->end","source":"n1","target":"end"}]}', NOW());
-
-INSERT IGNORE INTO cloud_flow_db.wf_process_definition (definition_id, process_name, process_key, version, status, is_latest, category, model_json, create_time) VALUES
-('wf_probation_confirmation_approval', '转正审批流程', 'probation_confirmation_approval', 1, 'PUBLISHED', 1, 'HR', '{"nodes":[{"id":"root","type":"START","title":"提交转正申请"},{"id":"n1","type":"APPROVAL","title":"总经理审批","approverType":"ROLE","approverValue":"admin","props":{"buttons":["APPROVE","REJECT","RETURN","DELEGATE"]}},{"id":"end","type":"END","title":"流程结束"}],"edges":[{"id":"root->n1","source":"root","target":"n1"},{"id":"n1->end","source":"n1","target":"end"}]}', NOW());
-
-INSERT IGNORE INTO cloud_flow_db.wf_process_definition (definition_id, process_name, process_key, version, status, is_latest, category, model_json, create_time) VALUES
-('wf_resignation_approval', '离职审批流程', 'resignation_approval', 1, 'PUBLISHED', 1, 'HR', '{"nodes":[{"id":"root","type":"START","title":"提交离职申请"},{"id":"n1","type":"APPROVAL","title":"总经理审批","approverType":"ROLE","approverValue":"admin","props":{"buttons":["APPROVE","REJECT","RETURN","DELEGATE"]}},{"id":"end","type":"END","title":"流程结束"}],"edges":[{"id":"root->n1","source":"root","target":"n1"},{"id":"n1->end","source":"n1","target":"end"}]}', NOW());
-
-INSERT IGNORE INTO cloud_flow_db.wf_process_definition (definition_id, process_name, process_key, version, status, is_latest, category, model_json, create_time) VALUES
-('wf_salary_adjustment_approval', '调薪审批流程', 'salary_adjustment_approval', 1, 'PUBLISHED', 1, 'HR', '{"nodes":[{"id":"root","type":"START","title":"提交调薪申请"},{"id":"n1","type":"APPROVAL","title":"总经理审批","approverType":"ROLE","approverValue":"admin","props":{"buttons":["APPROVE","REJECT","RETURN","DELEGATE"]}},{"id":"end","type":"END","title":"流程结束"}],"edges":[{"id":"root->n1","source":"root","target":"n1"},{"id":"n1->end","source":"n1","target":"end"}]}', NOW());
-
-INSERT IGNORE INTO cloud_flow_db.wf_process_definition (definition_id, process_name, process_key, version, status, is_latest, category, model_json, create_time) VALUES
-('wf_performance_plan_approval', '绩效计划审批流程', 'performance_plan_approval', 1, 'PUBLISHED', 1, 'HR', '{"nodes":[{"id":"root","type":"START","title":"提交绩效计划"},{"id":"n1","type":"APPROVAL","title":"总经理审批","approverType":"ROLE","approverValue":"admin","props":{"buttons":["APPROVE","REJECT","RETURN","DELEGATE"]}},{"id":"end","type":"END","title":"流程结束"}],"edges":[{"id":"root->n1","source":"root","target":"n1"},{"id":"n1->end","source":"n1","target":"end"}]}', NOW());
-
-INSERT IGNORE INTO cloud_flow_db.wf_process_definition (definition_id, process_name, process_key, version, status, is_latest, category, model_json, create_time) VALUES
-('wf_performance_result_approval', '绩效结果审批流程', 'performance_result_approval', 1, 'PUBLISHED', 1, 'HR', '{"nodes":[{"id":"root","type":"START","title":"提交绩效结果"},{"id":"n1","type":"APPROVAL","title":"总经理审批","approverType":"ROLE","approverValue":"admin","props":{"buttons":["APPROVE","REJECT","RETURN","DELEGATE"]}},{"id":"end","type":"END","title":"流程结束"}],"edges":[{"id":"root->n1","source":"root","target":"n1"},{"id":"n1->end","source":"n1","target":"end"}]}', NOW());
-
-INSERT IGNORE INTO cloud_flow_db.wf_process_definition (definition_id, process_name, process_key, version, status, is_latest, category, model_json, create_time) VALUES
-('wf_transfer_approval', '调岗审批流程', 'transfer_approval', 1, 'PUBLISHED', 1, 'HR', '{"nodes":[{"id":"root","type":"START","title":"提交调岗申请"},{"id":"n1","type":"APPROVAL","title":"总经理审批","approverType":"ROLE","approverValue":"admin","props":{"buttons":["APPROVE","REJECT","RETURN","DELEGATE"]}},{"id":"end","type":"END","title":"流程结束"}],"edges":[{"id":"root->n1","source":"root","target":"n1"},{"id":"n1->end","source":"n1","target":"end"}]}', NOW());
-
-INSERT IGNORE INTO cloud_flow_db.wf_process_definition (definition_id, process_name, process_key, version, status, is_latest, category, model_json, create_time) VALUES
-('wf_payment_request', '付款审批流程', 'payment_request', 1, 'PUBLISHED', 1, 'OA', '{"nodes":[{"id":"root","type":"START","title":"提交付款申请"},{"id":"n1","type":"APPROVAL","title":"财务主管审批","approverType":"ROLE","approverValue":"finance"},{"id":"gw1","type":"CONDITION","title":"金额校验"},{"id":"b1","type":"APPROVAL","title":"财务总监审批","approverType":"ROLE","approverValue":"finance","condition":"amount < 50000"},{"id":"b2","type":"APPROVAL","title":"总经理审批","approverType":"ROLE","approverValue":"admin","condition":"amount >= 50000"},{"id":"end","type":"END","title":"流程结束"}],"edges":[{"id":"root->n1","source":"root","target":"n1"},{"id":"n1->gw1","source":"n1","target":"gw1"},{"id":"gw1->b1","source":"gw1","target":"b1","isDefault":true},{"id":"gw1->b2","source":"gw1","target":"b2"},{"id":"b1->end","source":"b1","target":"end"},{"id":"b2->end","source":"b2","target":"end"}]}', NOW());
-
-INSERT IGNORE INTO cloud_flow_db.wf_process_definition (definition_id, process_name, process_key, version, status, is_latest, category, model_json, create_time) VALUES
-('wf_purchase_request', '采购审批流程', 'purchase_request', 1, 'PUBLISHED', 1, 'OA', '{"nodes":[{"id":"root","type":"START","title":"提交采购申请"},{"id":"n1","type":"APPROVAL","title":"直属上级审批","approverType":"DIRECT_LEADER"},{"id":"n2","type":"APPROVAL","title":"采购经理审批","approverType":"ROLE","approverValue":"manager"},{"id":"gw1","type":"CONDITION","title":"金额校验"},{"id":"b1","type":"CONDITION","title":"低金额采购","condition":"amount < 50000"},{"id":"b2","type":"APPROVAL","title":"管理员审批","approverType":"ROLE","approverValue":"admin","condition":"amount >= 50000"},{"id":"end","type":"END","title":"流程结束"}],"edges":[{"id":"root->n1","source":"root","target":"n1"},{"id":"n1->n2","source":"n1","target":"n2"},{"id":"n2->gw1","source":"n2","target":"gw1"},{"id":"gw1->b1","source":"gw1","target":"b1","isDefault":true},{"id":"gw1->b2","source":"gw1","target":"b2"},{"id":"b1->end","source":"b1","target":"end"},{"id":"b2->end","source":"b2","target":"end"}]}', NOW());
-
-INSERT IGNORE INTO cloud_flow_db.wf_process_definition (definition_id, process_name, process_key, version, status, is_latest, category, model_json, create_time) VALUES
-('wf_business_trip', '出差审批流程', 'business_trip', 1, 'PUBLISHED', 1, 'OA', '{"nodes":[{"id":"root","type":"START","title":"提交出差申请"},{"id":"n1","type":"APPROVAL","title":"部门经理审批","approverType":"DEPT_MANAGER"},{"id":"n2","type":"APPROVAL","title":"HR备案","approverType":"ROLE","approverValue":"hr"},{"id":"end","type":"END","title":"流程结束"}],"edges":[{"id":"root->n1","source":"root","target":"n1"},{"id":"n1->n2","source":"n1","target":"n2"},{"id":"n2->end","source":"n2","target":"end"}]}', NOW());
-
-INSERT IGNORE INTO cloud_flow_db.wf_process_definition (definition_id, process_name, process_key, version, status, is_latest, form_id, model_json, create_time) VALUES
-('wf_visitor_approval', '访客预约审批流程', 'visitor_approval', 1, 'PUBLISHED', 1, 'form_visitor_approval', '{"nodes":[{"id":"root","type":"START","title":"提交访客预约"},{"id":"n1","type":"APPROVAL","title":"被访者确认","approverType":"VARIABLE_USER","approverValue":"hostId","props":{"buttons":["APPROVE","REJECT"]}},{"id":"end","type":"END","title":"流程结束"}],"edges":[{"id":"root->n1","source":"root","target":"n1"},{"id":"n1->end","source":"n1","target":"end"}]}', NOW());
-
-INSERT IGNORE INTO cloud_flow_db.wf_process_definition (definition_id, process_name, process_key, version, status, is_latest, category, model_json, create_time) VALUES
-('wf_vehicle_approval', '用车审批流程', 'vehicle_approval', 1, 'PUBLISHED', 1, 'OA', '{"nodes":[{"id":"root","type":"START","title":"提交用车申请"},{"id":"n1","type":"APPROVAL","title":"直属上级审批","approverType":"DIRECT_LEADER"},{"id":"n2","type":"APPROVAL","title":"行政确认派车","approverType":"ROLE","approverValue":"admin"},{"id":"end","type":"END","title":"流程结束"}],"edges":[{"id":"root->n1","source":"root","target":"n1"},{"id":"n1->n2","source":"n1","target":"n2"},{"id":"n2->end","source":"n2","target":"end"}]}', NOW());
-
-INSERT IGNORE INTO cloud_flow_db.wf_process_definition (definition_id, process_name, process_key, version, status, is_latest, category, model_json, create_time) VALUES
-('wf_seal_application', '用印审批流程', 'seal_application', 1, 'PUBLISHED', 1, 'OA', '{"nodes":[{"id":"root","type":"START","title":"提交用印申请"},{"id":"n1","type":"APPROVAL","title":"直属上级审批","approverType":"DIRECT_LEADER"},{"id":"n2","type":"APPROVAL","title":"行政审批","approverType":"ROLE","approverValue":"admin"},{"id":"end","type":"END","title":"流程结束"}],"edges":[{"id":"root->n1","source":"root","target":"n1"},{"id":"n1->n2","source":"n1","target":"n2"},{"id":"n2->end","source":"n2","target":"end"}]}', NOW());
-
-INSERT IGNORE INTO cloud_flow_db.wf_process_definition (definition_id, process_name, process_key, version, status, is_latest, category, model_json, create_time) VALUES
-('wf_seal_renewal', '印章续期审批流程', 'seal_renewal', 1, 'PUBLISHED', 1, 'OA', '{"nodes":[{"id":"root","type":"START","title":"提交印章续期"},{"id":"n1","type":"APPROVAL","title":"直属上级审批","approverType":"DIRECT_LEADER"},{"id":"n2","type":"APPROVAL","title":"行政审批","approverType":"ROLE","approverValue":"admin"},{"id":"end","type":"END","title":"流程结束"}],"edges":[{"id":"root->n1","source":"root","target":"n1"},{"id":"n1->n2","source":"n1","target":"n2"},{"id":"n2->end","source":"n2","target":"end"}]}', NOW());
-
-INSERT IGNORE INTO cloud_flow_db.wf_process_definition (definition_id, process_name, process_key, version, status, is_latest, category, model_json, create_time) VALUES
-('wf_license_borrow', '证照借用审批流程', 'license_borrow', 1, 'PUBLISHED', 1, 'OA', '{"nodes":[{"id":"root","type":"START","title":"提交证照借用"},{"id":"n1","type":"APPROVAL","title":"直属上级审批","approverType":"DIRECT_LEADER"},{"id":"n2","type":"APPROVAL","title":"行政审批","approverType":"ROLE","approverValue":"admin"},{"id":"end","type":"END","title":"流程结束"}],"edges":[{"id":"root->n1","source":"root","target":"n1"},{"id":"n1->n2","source":"n1","target":"n2"},{"id":"n2->end","source":"n2","target":"end"}]}', NOW());
-
-INSERT IGNORE INTO cloud_flow_db.wf_process_definition (definition_id, process_name, process_key, version, status, is_latest, category, model_json, create_time) VALUES
-('wf_license_renewal', '证照续期审批流程', 'license_renewal', 1, 'PUBLISHED', 1, 'OA', '{"nodes":[{"id":"root","type":"START","title":"提交证照续期"},{"id":"n1","type":"APPROVAL","title":"直属上级审批","approverType":"DIRECT_LEADER"},{"id":"n2","type":"APPROVAL","title":"行政审批","approverType":"ROLE","approverValue":"admin"},{"id":"end","type":"END","title":"流程结束"}],"edges":[{"id":"root->n1","source":"root","target":"n1"},{"id":"n1->n2","source":"n1","target":"n2"},{"id":"n2->end","source":"n2","target":"end"}]}', NOW());
-
-INSERT IGNORE INTO cloud_flow_db.wf_process_definition (definition_id, process_name, process_key, version, status, is_latest, category, model_json, create_time) VALUES
-('wf_knowledge_publish', '知识库发布审批', 'knowledge_publish', 1, 'PUBLISHED', 1, 'OA', '{"nodes":[{"id":"root","type":"START","title":"提交知识文档"},{"id":"n1","type":"APPROVAL","title":"直属领导审批","approverType":"DIRECT_LEADER"},{"id":"n2","type":"APPROVAL","title":"管理员/HR发布审批","approverType":"ROLE","approverValue":"admin,hr","signType":"ANY"},{"id":"end","type":"END","title":"流程结束"}],"edges":[{"id":"root->n1","source":"root","target":"n1"},{"id":"n1->n2","source":"n1","target":"n2"},{"id":"n2->end","source":"n2","target":"end"}]}', NOW());
-
-INSERT IGNORE INTO cloud_flow_db.wf_process_definition (definition_id, process_name, process_key, version, status, is_latest, category, model_json, create_time) VALUES
-('wf_project_approval', '项目立项审批流程', 'project_approval', 1, 'PUBLISHED', 1, 'OA', '{"nodes":[{"id":"root","type":"START","title":"提交项目立项"},{"id":"n1","type":"APPROVAL","title":"项目经理初审","approverType":"ROLE","approverValue":"manager","props":{"buttons":["APPROVE","REJECT","RETURN","DELEGATE"]}},{"id":"n2","type":"APPROVAL","title":"财务预算复核","approverType":"ROLE","approverValue":"finance","props":{"buttons":["APPROVE","REJECT","RETURN","DELEGATE"]}},{"id":"n3","type":"APPROVAL","title":"管理员终审","approverType":"ROLE","approverValue":"admin","props":{"buttons":["APPROVE","REJECT","RETURN","DELEGATE"]}},{"id":"end","type":"END","title":"流程结束"}],"edges":[{"id":"root->n1","source":"root","target":"n1"},{"id":"n1->n2","source":"n1","target":"n2"},{"id":"n2->n3","source":"n2","target":"n3"},{"id":"n3->end","source":"n3","target":"end"}]}', NOW());
-
-INSERT IGNORE INTO cloud_flow_db.wf_process_definition (definition_id, process_name, process_key, version, status, is_latest, category, model_json, create_time) VALUES
-('wf_budget_plan_approval', '预算计划审批流程', 'budget_plan_approval', 1, 'PUBLISHED', 1, 'OA', '{"nodes":[{"id":"root","type":"START","title":"提交预算计划"},{"id":"n1","type":"APPROVAL","title":"部门负责人审核","approverType":"ROLE","approverValue":"manager","props":{"buttons":["APPROVE","REJECT","RETURN","DELEGATE"]}},{"id":"n2","type":"APPROVAL","title":"财务复核","approverType":"ROLE","approverValue":"finance","props":{"buttons":["APPROVE","REJECT","RETURN","DELEGATE"]}},{"id":"end","type":"END","title":"流程结束"}],"edges":[{"id":"root->n1","source":"root","target":"n1"},{"id":"n1->n2","source":"n1","target":"n2"},{"id":"n2->end","source":"n2","target":"end"}]}', NOW());
-
-INSERT IGNORE INTO cloud_flow_db.wf_process_definition (definition_id, process_name, process_key, version, status, is_latest, category, model_json, create_time) VALUES
-('wf_budget_adjustment_approval', '预算调整审批流程', 'budget_adjustment_approval', 1, 'PUBLISHED', 1, 'OA', '{"nodes":[{"id":"root","type":"START","title":"提交预算调整"},{"id":"n1","type":"APPROVAL","title":"财务复核","approverType":"ROLE","approverValue":"finance","props":{"buttons":["APPROVE","REJECT","RETURN","DELEGATE"]}},{"id":"n2","type":"APPROVAL","title":"部门负责人审批","approverType":"ROLE","approverValue":"manager","props":{"buttons":["APPROVE","REJECT","RETURN","DELEGATE"]}},{"id":"end","type":"END","title":"流程结束"}],"edges":[{"id":"root->n1","source":"root","target":"n1"},{"id":"n1->n2","source":"n1","target":"n2"},{"id":"n2->end","source":"n2","target":"end"}]}', NOW());
-
-INSERT IGNORE INTO cloud_flow_db.wf_process_definition (definition_id, process_name, process_key, version, status, is_latest, category, model_json, create_time) VALUES
-('wf_dict_change_approval', '高风险字典变更审批流程', 'dict_change_approval', 1, 'PUBLISHED', 1, 'AUTH', '{"nodes":[{"id":"root","type":"START","title":"提交高风险字典变更"},{"id":"n1","type":"APPROVAL","title":"系统管理员审批","approverType":"ROLE","approverValue":"admin","props":{"buttons":["APPROVE","REJECT","RETURN","DELEGATE"]}},{"id":"end","type":"END","title":"流程结束"}],"edges":[{"id":"root->n1","source":"root","target":"n1"},{"id":"n1->end","source":"n1","target":"end"}]}', NOW());
-
-UPDATE cloud_flow_db.wf_process_definition
-SET form_id = CASE definition_id
-  WHEN 'wf_attendance_appeal' THEN 'form_attendance_appeal'
-  WHEN 'wf_expense_claim' THEN 'form_expense_claim'
-  WHEN 'wf_leave_request' THEN 'form_leave_request'
-  WHEN 'wf_offer_approval' THEN 'form_offer_approval'
-  WHEN 'wf_onboarding_approval' THEN 'form_onboarding_approval'
-  WHEN 'wf_probation_confirmation_approval' THEN 'form_probation_confirmation'
-  WHEN 'wf_resignation_approval' THEN 'form_resignation_approval'
-  WHEN 'wf_salary_adjustment_approval' THEN 'form_salary_adjustment'
-  WHEN 'wf_performance_plan_approval' THEN 'form_performance_plan'
-  WHEN 'wf_performance_result_approval' THEN 'form_performance_result'
-  WHEN 'wf_transfer_approval' THEN 'form_transfer_approval'
-  WHEN 'wf_payment_request' THEN 'form_payment_request'
-  WHEN 'wf_purchase_request' THEN 'form_purchase_request'
-  WHEN 'wf_business_trip' THEN 'form_business_trip'
-  WHEN 'wf_visitor_approval' THEN 'form_visitor_approval'
-  WHEN 'wf_vehicle_approval' THEN 'form_vehicle_approval'
-  WHEN 'wf_seal_application' THEN 'form_seal_application'
-  WHEN 'wf_seal_renewal' THEN 'form_seal_renewal'
-  WHEN 'wf_license_borrow' THEN 'form_license_borrow'
-  WHEN 'wf_license_renewal' THEN 'form_license_renewal'
-  WHEN 'wf_knowledge_publish' THEN 'form_knowledge_publish'
-  ELSE form_id
-END
-WHERE definition_id IN (
-  'wf_attendance_appeal',
-  'wf_overtime_request',
-  'wf_expense_claim',
-  'wf_leave_request',
-  'wf_offer_approval',
-  'wf_onboarding_approval',
-  'wf_probation_confirmation_approval',
-  'wf_resignation_approval',
-  'wf_salary_adjustment_approval',
-  'wf_performance_plan_approval',
-  'wf_performance_result_approval',
-  'wf_transfer_approval',
-  'wf_payment_request',
-  'wf_purchase_request',
-  'wf_business_trip',
-  'wf_visitor_approval',
-  'wf_vehicle_approval',
-  'wf_seal_application',
-  'wf_seal_renewal',
-  'wf_license_borrow',
-  'wf_license_renewal',
-  'wf_knowledge_publish'
-);
-
--- 测试数据
--- 用于开发和测试环境
--- 插入测试流程实例
-DELETE FROM cloud_flow_db.wf_process_copy
-WHERE instance_id LIKE 'test_inst_%';
-
-DELETE FROM cloud_flow_db.wf_task_history
-WHERE instance_id LIKE 'test_inst_%';
-
-DELETE FROM cloud_flow_db.wf_countersign_vote
-WHERE countersign_id LIKE 'cs_inst_%';
-
-DELETE FROM cloud_flow_db.wf_countersign_task
-WHERE countersign_id LIKE 'cs_inst_%';
-
-DELETE FROM cloud_flow_db.wf_task
-WHERE instance_id LIKE 'test_inst_%';
-
-DELETE FROM cloud_flow_db.wf_process_instance
-WHERE instance_id LIKE 'test_inst_%';
-
-INSERT IGNORE INTO cloud_flow_db.wf_process_instance (
-  instance_id, tenant_id, process_def_key, definition_id, business_key,
-  title, start_user_id, start_user_name, status, start_time, end_time, variables, priority
-) VALUES
-('test_inst_001', 100000, 'biz_reimburse', 'wf_reimburse', 'BIZ_001', '张三的差旅费报销', 5, '张三', 'RUNNING', DATE_SUB(NOW(), INTERVAL 6 HOUR), NULL, '{"f1":"差旅费","f2":1500,"f3":"2026-02-08","f4":"北京客户拜访差旅报销"}', 'NORMAL'),
-('test_inst_002', 100000, 'biz_leave', 'wf_leave', 'BIZ_002', '张三的年假申请', 5, '张三', 'RUNNING', DATE_SUB(NOW(), INTERVAL 1 DAY), NULL, '{"l1":"年假","l2":"2026-02-15","l3":"2026-02-20","l4":5,"l5":"春节返乡探亲"}', 'URGENT'),
-('test_inst_003', 100000, 'biz_contract', 'wf_contract', 'BIZ_003', 'XX科技采购合同审批', 2, '李经理', 'RUNNING', DATE_SUB(NOW(), INTERVAL 12 HOUR), NULL, '{"c1":"XX科技办公设备采购合同","c2":"XX科技有限公司","c3":50000,"c4":"采购合同","c5":"采购办公电脑及相关设备"}', 'HIGH'),
-('test_inst_004', 100000, 'biz_payment', 'wf_payment', 'BIZ_004', '合同付款申请', 3, '王财务', 'RUNNING', DATE_SUB(NOW(), INTERVAL 10 HOUR), NULL, '{"p1":"杭州云启科技有限公司","p2":"6217000012345678901","p3":30000,"p4":"HT-2026-001"}', 'NORMAL'),
-('test_inst_005', 100000, 'biz_reimburse', 'wf_reimburse', 'BIZ_005', '李经理的客户招待费报销', 2, '李经理', 'PASSED', DATE_SUB(NOW(), INTERVAL 3 DAY), DATE_SUB(NOW(), INTERVAL 2 DAY), '{"f1":"招待费","f2":2500,"f3":"2026-02-09","f4":"客户商务宴请"}', 'URGENT'),
-('test_inst_006', 100000, 'biz_leave', 'wf_leave', 'BIZ_006', '赵HR的病假申请', 4, '赵HR', 'PASSED', DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_SUB(NOW(), INTERVAL 4 DAY), '{"l1":"病假","l2":"2026-02-11","l3":"2026-02-13","l4":2,"l5":"感冒发烧需要休息"}', 'NORMAL'),
-('test_inst_007', 100000, 'biz_recruit', 'wf_recruit', 'BIZ_007', '高级Java开发工程师招聘申请', 4, '赵HR', 'RUNNING', DATE_SUB(NOW(), INTERVAL 8 HOUR), NULL, '{"r1":"高级Java开发工程师","r2":2,"r3":"P7","r4":"负责核心业务系统开发","r5":35}', 'HIGH');
-
--- 插入待办任务
-INSERT IGNORE INTO cloud_flow_db.wf_task (
-  task_id, tenant_id, instance_id, node_key, node_name,
-  assignee, assignee_name, status, priority, create_time, due_time
-) VALUES
-('test_task_001', 100000, 'test_inst_001', 'n1', '直属上级审批', 2, '李经理', 'TODO', 'NORMAL', DATE_SUB(NOW(), INTERVAL 6 HOUR), DATE_ADD(NOW(), INTERVAL 2 DAY)),
-('test_task_002', 100000, 'test_inst_002', 'n1', '部门经理审批', 2, '李经理', 'TODO', 'URGENT', DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_ADD(NOW(), INTERVAL 1 DAY)),
-('test_task_003', 100000, 'test_inst_003', 'n1', '法务与财务会签', 6, '刘法务', 'TODO', 'HIGH', DATE_SUB(NOW(), INTERVAL 12 HOUR), DATE_ADD(NOW(), INTERVAL 3 DAY)),
-('test_task_004', 100000, 'test_inst_003', 'n1', '法务与财务会签', 3, '王财务', 'TODO', 'HIGH', DATE_SUB(NOW(), INTERVAL 12 HOUR), DATE_ADD(NOW(), INTERVAL 3 DAY)),
-('test_task_005', 100000, 'test_inst_004', 'n1', '财务主管审批', 3, '王财务', 'TODO', 'NORMAL', DATE_SUB(NOW(), INTERVAL 10 HOUR), DATE_ADD(NOW(), INTERVAL 2 DAY)),
-('test_task_006', 100000, 'test_inst_007', 'n2', 'HR审核', 4, '赵HR', 'TODO', 'HIGH', DATE_SUB(NOW(), INTERVAL 8 HOUR), DATE_ADD(NOW(), INTERVAL 2 DAY));
-
--- 插入会签任务记录
-INSERT IGNORE INTO cloud_flow_db.wf_countersign_task (
-  countersign_id, tenant_id, instance_id, node_key, node_name,
-  sign_type, total_count, voted_count, approve_count, reject_count, status, create_time
-) VALUES
-('cs_inst_003', 100000, 'test_inst_003', 'n1', '法务与财务会签', 'ALL', 2, 0, 0, 0, 'VOTING', DATE_SUB(NOW(), INTERVAL 12 HOUR));
-
--- 插入任务历史记录
-INSERT IGNORE INTO cloud_flow_db.wf_task_history (
-  history_id, tenant_id, task_id, instance_id, node_name, node_key,
-  operator_id, operator_name, action, comment, duration_seconds, create_time
-) VALUES
-('test_hist_001', 100000, 'test_task_done_001', 'test_inst_005', '直属上级审批', 'n1', 2, '李经理', 'APPROVE', '同意报销', 300, DATE_SUB(NOW(), INTERVAL 3 DAY)),
-('test_hist_002', 100000, 'test_task_done_002', 'test_inst_005', '财务主管审批', 'b1', 3, '王财务', 'APPROVE', '财务已审核', 600, DATE_SUB(NOW(), INTERVAL 2 DAY)),
-('test_hist_003', 100000, 'test_task_done_003', 'test_inst_006', '部门经理审批', 'n1', 2, '李经理', 'APPROVE', '同意请假', 180, DATE_SUB(NOW(), INTERVAL 5 DAY)),
-('test_hist_004', 100000, 'test_task_done_004', 'test_inst_006', 'HR备案', 'b1', 4, '赵HR', 'APPROVE', '已备案', 120, DATE_SUB(NOW(), INTERVAL 4 DAY));
-
--- 插入流程抄送记录
-INSERT IGNORE INTO cloud_flow_db.wf_process_copy (
-  tenant_id, instance_id, process_def_key, title, node_id, node_name,
-  start_user_id, start_user_name, user_id, form_data, is_read, read_time, create_time
-) VALUES
-(100000, 'test_inst_002', 'biz_leave', '张三的年假申请', 'n1', '部门经理审批', 5, '张三', 1, '{"l1":"年假","l2":"2026-02-15","l3":"2026-02-20","l4":5,"l5":"春节返乡探亲"}', 0, NULL, DATE_SUB(NOW(), INTERVAL 20 HOUR)),
-(100000, 'test_inst_003', 'biz_contract', 'XX科技采购合同审批', 'n1', '法务与财务会签', 2, '李经理', 1, '{"c1":"XX科技办公设备采购合同","c2":"XX科技有限公司","c3":50000,"c4":"采购合同","c5":"采购办公电脑及相关设备"}', 0, NULL, DATE_SUB(NOW(), INTERVAL 12 HOUR)),
-(100000, 'test_inst_004', 'biz_payment', '合同付款申请', 'n1', '财务主管审批', 3, '王财务', 1, '{"p1":"杭州云启科技有限公司","p2":"6217000012345678901","p3":30000,"p4":"HT-2026-001"}', 1, DATE_SUB(NOW(), INTERVAL 2 HOUR), DATE_SUB(NOW(), INTERVAL 10 HOUR)),
-(100000, 'test_inst_006', 'biz_leave', '赵HR的病假申请', 'b1', 'HR备案', 4, '赵HR', 1, '{"l1":"病假","l2":"2026-02-11","l3":"2026-02-13","l4":2,"l5":"感冒发烧需要休息"}', 1, DATE_SUB(NOW(), INTERVAL 3 DAY), DATE_SUB(NOW(), INTERVAL 4 DAY));
-
--- =========================================================
---
--- =========================================================
--- 模板分类已统一归口至 wf_process_category（category_id 1=OA办公,2=人事,3=财务,6=销售,7=IT运维,8=行业,9=其他）
-
--- 统一的系统模板库（平台级，tenant_id 为空）
-INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-leave-001', '请假审批', '员工提交 → 部门经理审批 → 完成', 2,
-'["请假","人事","模板"]',
-'{
-  "nodes": [
-    {
-      "id": "start",
-      "type": "START",
-      "title": "提交请假"
-    },
-    {
-      "id": "n1",
-      "type": "APPROVAL",
-      "title": "部门经理审批",
-      "approverType": "DEPT_MANAGER"
-    },
-    {
-      "id": "end",
-      "type": "END",
-      "title": "流程结束"
-    }
-  ],
-  "edges": [
-    {
-      "id": "start->n1",
-      "source": "start",
-      "target": "n1"
-    },
-    {
-      "id": "n1->end",
-      "source": "n1",
-      "target": "end"
-    }
-  ]
-}',
-1, 'active', 'system', NULL);
-
-INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-contract-001', '合同审批', '起草 → 法务审核 → 总经理签发 → 盖章归档', 1,
-'["合同","行政办公","模板"]',
-'{
-  "nodes": [
-    {
-      "id": "start",
-      "type": "START",
-      "title": "起草合同"
-    },
-    {
-      "id": "n1",
-      "type": "APPROVAL",
-      "title": "法务审核",
-      "approverType": "USER",
-      "approverValue": "6"
-    },
-    {
-      "id": "n2",
-      "type": "APPROVAL",
-      "title": "总经理签发",
-      "approverType": "ROLE",
-      "approverValue": "manager"
-    },
-    {
-      "id": "n3",
-      "type": "APPROVAL",
-      "title": "盖章归档",
-      "approverType": "ROLE",
-      "approverValue": "admin"
-    },
-    {
-      "id": "end",
-      "type": "END",
-      "title": "流程结束"
-    }
-  ],
-  "edges": [
-    {
-      "id": "start->n1",
-      "source": "start",
-      "target": "n1"
-    },
-    {
-      "id": "n1->n2",
-      "source": "n1",
-      "target": "n2"
-    },
-    {
-      "id": "n2->n3",
-      "source": "n2",
-      "target": "n3"
-    },
-    {
-      "id": "n3->end",
-      "source": "n3",
-      "target": "end"
-    }
-  ]
-}',
-1, 'active', 'system', NULL);
-
-INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-seal-001', '用印申请', '申请用印 → 部门审批 → 行政盖章 → 完成', 1,
-'["用印","行政办公","模板"]',
-'{
-  "nodes": [
-    {
-      "id": "start",
-      "type": "START",
-      "title": "申请用印"
-    },
-    {
-      "id": "n1",
-      "type": "APPROVAL",
-      "title": "部门经理审批",
-      "approverType": "DEPT_MANAGER"
-    },
-    {
-      "id": "n2",
-      "type": "APPROVAL",
-      "title": "行政盖章",
-      "approverType": "ROLE",
-      "approverValue": "admin"
-    },
-    {
-      "id": "end",
-      "type": "END",
-      "title": "流程结束"
-    }
-  ],
-  "edges": [
-    {
-      "id": "start->n1",
-      "source": "start",
-      "target": "n1"
-    },
-    {
-      "id": "n1->n2",
-      "source": "n1",
-      "target": "n2"
-    },
-    {
-      "id": "n2->end",
-      "source": "n2",
-      "target": "end"
-    }
-  ]
-}',
-1, 'active', 'system', NULL);
-
-INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-travel-001', '出差申请', '提交出差 → 部门审批 → 总经理审批 → 完成', 1,
-'["出差","行政办公","模板"]',
-'{
-  "nodes": [
-    {
-      "id": "start",
-      "type": "START",
-      "title": "提交出差申请"
-    },
-    {
-      "id": "n1",
-      "type": "APPROVAL",
-      "title": "部门经理审批",
-      "approverType": "DEPT_MANAGER"
-    },
-    {
-      "id": "n2",
-      "type": "APPROVAL",
-      "title": "总经理审批",
-      "approverType": "ROLE",
-      "approverValue": "manager"
-    },
-    {
-      "id": "end",
-      "type": "END",
-      "title": "流程结束"
-    }
-  ],
-  "edges": [
-    {
-      "id": "start->n1",
-      "source": "start",
-      "target": "n1"
-    },
-    {
-      "id": "n1->n2",
-      "source": "n1",
-      "target": "n2"
-    },
-    {
-      "id": "n2->end",
-      "source": "n2",
-      "target": "end"
-    }
-  ]
-}',
-1, 'active', 'system', NULL);
-
-INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-vehicle-001', '用车申请', '申请用车 → 行政审批 → 车辆调度 → 完成', 1,
-'["用车","行政办公","模板"]',
-'{
-  "nodes": [
-    {
-      "id": "start",
-      "type": "START",
-      "title": "申请用车"
-    },
-    {
-      "id": "n1",
-      "type": "APPROVAL",
-      "title": "行政审批",
-      "approverType": "ROLE",
-      "approverValue": "admin"
-    },
-    {
-      "id": "n2",
-      "type": "APPROVAL",
-      "title": "车辆调度确认",
-      "approverType": "ROLE",
-      "approverValue": "admin"
-    },
-    {
-      "id": "end",
-      "type": "END",
-      "title": "流程结束"
-    }
-  ],
-  "edges": [
-    {
-      "id": "start->n1",
-      "source": "start",
-      "target": "n1"
-    },
-    {
-      "id": "n1->n2",
-      "source": "n1",
-      "target": "n2"
-    },
-    {
-      "id": "n2->end",
-      "source": "n2",
-      "target": "end"
-    }
-  ]
-}',
-1, 'active', 'system', NULL);
-
-INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-reimbursement-001', '报销审批', '提交报销 → 部门经理 → 财务审核 → 完成', 3,
-'["报销","财务","模板"]',
-'{
-  "nodes": [
-    {
-      "id": "start",
-      "type": "START",
-      "title": "提交报销"
-    },
-    {
-      "id": "n1",
-      "type": "APPROVAL",
-      "title": "部门经理审批",
-      "approverType": "DEPT_MANAGER"
-    },
-    {
-      "id": "n2",
-      "type": "APPROVAL",
-      "title": "财务审核",
-      "approverType": "ROLE",
-      "approverValue": "finance"
-    },
-    {
-      "id": "end",
-      "type": "END",
-      "title": "流程结束"
-    }
-  ],
-  "edges": [
-    {
-      "id": "start->n1",
-      "source": "start",
-      "target": "n1"
-    },
-    {
-      "id": "n1->n2",
-      "source": "n1",
-      "target": "n2"
-    },
-    {
-      "id": "n2->end",
-      "source": "n2",
-      "target": "end"
-    }
-  ]
-}',
-1, 'active', 'system', NULL);
-
-INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-purchase-001', '采购审批', '提交采购 → 金额判断 → 分级审批 → 完成', 3,
-'["采购","财务","模板"]',
-'{
-  "nodes": [
-    {
-      "id": "start",
-      "type": "START",
-      "title": "提交采购申请"
-    },
-    {
-      "id": "n1",
-      "type": "APPROVAL",
-      "title": "部门经理审批",
-      "approverType": "DEPT_MANAGER",
-      "branchStrategy": "EXCLUSIVE"
-    },
-    {
-      "id": "end",
-      "type": "END",
-      "title": "流程结束"
-    },
-    {
-      "id": "b2",
-      "type": "CONDITION",
-      "title": "金额 > 5000",
-      "condition": "amount > 5000"
-    },
-    {
-      "id": "n2",
-      "type": "APPROVAL",
-      "title": "总经理审批",
-      "approverType": "ROLE",
-      "approverValue": "manager"
-    },
-    {
-      "id": "end_high",
-      "type": "END",
-      "title": "流程结束"
-    }
-  ],
-  "edges": [
-    {
-      "id": "start->n1",
-      "source": "start",
-      "target": "n1"
-    },
-    {
-      "id": "n1->end",
-      "source": "n1",
-      "target": "end",
-      "isDefault": true
-    },
-    {
-      "id": "n1->b2",
-      "source": "n1",
-      "target": "b2",
-      "condition": "amount > 5000"
-    },
-    {
-      "id": "b2->n2",
-      "source": "b2",
-      "target": "n2"
-    },
-    {
-      "id": "n2->end_high",
-      "source": "n2",
-      "target": "end_high"
-    }
-  ]
-}',
-1, 'active', 'system', NULL);
-
-INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-payment-001', '付款申请', '提交付款 → 财务审核 → 总经理审批 → 出纳付款', 3,
-'["付款","财务","模板"]',
-'{
-  "nodes": [
-    {
-      "id": "start",
-      "type": "START",
-      "title": "提交付款申请"
-    },
-    {
-      "id": "n1",
-      "type": "APPROVAL",
-      "title": "财务审核",
-      "approverType": "ROLE",
-      "approverValue": "finance"
-    },
-    {
-      "id": "n2",
-      "type": "APPROVAL",
-      "title": "总经理审批",
-      "approverType": "ROLE",
-      "approverValue": "manager"
-    },
-    {
-      "id": "n3",
-      "type": "APPROVAL",
-      "title": "出纳付款",
-      "approverType": "ROLE",
-      "approverValue": "finance"
-    },
-    {
-      "id": "end",
-      "type": "END",
-      "title": "流程结束"
-    }
-  ],
-  "edges": [
-    {
-      "id": "start->n1",
-      "source": "start",
-      "target": "n1"
-    },
-    {
-      "id": "n1->n2",
-      "source": "n1",
-      "target": "n2"
-    },
-    {
-      "id": "n2->n3",
-      "source": "n2",
-      "target": "n3"
-    },
-    {
-      "id": "n3->end",
-      "source": "n3",
-      "target": "end"
-    }
-  ]
-}',
-1, 'active', 'system', NULL);
-
-INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-budget-001', '预算审批', '编制预算 → 部门审核 → 财务审核 → 总经理批准', 3,
-'["预算","财务","模板"]',
-'{
-  "nodes": [
-    {
-      "id": "start",
-      "type": "START",
-      "title": "编制预算"
-    },
-    {
-      "id": "n1",
-      "type": "APPROVAL",
-      "title": "部门负责人审核",
-      "approverType": "DEPT_MANAGER"
-    },
-    {
-      "id": "n2",
-      "type": "APPROVAL",
-      "title": "财务部审核",
-      "approverType": "ROLE",
-      "approverValue": "finance"
-    },
-    {
-      "id": "n3",
-      "type": "APPROVAL",
-      "title": "总经理批准",
-      "approverType": "ROLE",
-      "approverValue": "manager"
-    },
-    {
-      "id": "end",
-      "type": "END",
-      "title": "流程结束"
-    }
-  ],
-  "edges": [
-    {
-      "id": "start->n1",
-      "source": "start",
-      "target": "n1"
-    },
-    {
-      "id": "n1->n2",
-      "source": "n1",
-      "target": "n2"
-    },
-    {
-      "id": "n2->n3",
-      "source": "n2",
-      "target": "n3"
-    },
-    {
-      "id": "n3->end",
-      "source": "n3",
-      "target": "end"
-    }
-  ]
-}',
-1, 'active', 'system', NULL);
-
-INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-onboarding-001', '入职审批', '提交入职 → HR审核 → 部门确认 → IT开通账号', 2,
-'["入职","人事","模板"]',
-'{
-  "nodes": [
-    {
-      "id": "start",
-      "type": "START",
-      "title": "提交入职申请"
-    },
-    {
-      "id": "n1",
-      "type": "APPROVAL",
-      "title": "HR审核",
-      "approverType": "ROLE",
-      "approverValue": "hr"
-    },
-    {
-      "id": "n2",
-      "type": "APPROVAL",
-      "title": "部门负责人确认",
-      "approverType": "DEPT_MANAGER"
-    },
-    {
-      "id": "n3",
-      "type": "APPROVAL",
-      "title": "IT开通账号",
-      "approverType": "ROLE",
-      "approverValue": "admin"
-    },
-    {
-      "id": "end",
-      "type": "END",
-      "title": "流程结束"
-    }
-  ],
-  "edges": [
-    {
-      "id": "start->n1",
-      "source": "start",
-      "target": "n1"
-    },
-    {
-      "id": "n1->n2",
-      "source": "n1",
-      "target": "n2"
-    },
-    {
-      "id": "n2->n3",
-      "source": "n2",
-      "target": "n3"
-    },
-    {
-      "id": "n3->end",
-      "source": "n3",
-      "target": "end"
-    }
-  ]
-}',
-1, 'active', 'system', NULL);
-
-INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-resignation-001', '离职审批', '提交离职 → 部门审批 → HR审核 → 资产交接', 2,
-'["离职","人事","模板"]',
-'{
-  "nodes": [
-    {
-      "id": "start",
-      "type": "START",
-      "title": "提交离职申请"
-    },
-    {
-      "id": "n1",
-      "type": "APPROVAL",
-      "title": "部门经理审批",
-      "approverType": "DEPT_MANAGER"
-    },
-    {
-      "id": "n2",
-      "type": "APPROVAL",
-      "title": "HR审核",
-      "approverType": "ROLE",
-      "approverValue": "hr"
-    },
-    {
-      "id": "n3",
-      "type": "APPROVAL",
-      "title": "资产交接确认",
-      "approverType": "ROLE",
-      "approverValue": "admin"
-    },
-    {
-      "id": "end",
-      "type": "END",
-      "title": "流程结束"
-    }
-  ],
-  "edges": [
-    {
-      "id": "start->n1",
-      "source": "start",
-      "target": "n1"
-    },
-    {
-      "id": "n1->n2",
-      "source": "n1",
-      "target": "n2"
-    },
-    {
-      "id": "n2->n3",
-      "source": "n2",
-      "target": "n3"
-    },
-    {
-      "id": "n3->end",
-      "source": "n3",
-      "target": "end"
-    }
-  ]
-}',
-1, 'active', 'system', NULL);
-
-INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-promotion-001', '晋升审批', '提名推荐 → 部门审核 → HR评估 → 总经理批准', 2,
-'["晋升","人事","模板"]',
-'{
-  "nodes": [
-    {
-      "id": "start",
-      "type": "START",
-      "title": "提名推荐"
-    },
-    {
-      "id": "n1",
-      "type": "APPROVAL",
-      "title": "部门负责人审核",
-      "approverType": "DEPT_MANAGER"
-    },
-    {
-      "id": "n2",
-      "type": "APPROVAL",
-      "title": "HR评估",
-      "approverType": "ROLE",
-      "approverValue": "hr"
-    },
-    {
-      "id": "n3",
-      "type": "APPROVAL",
-      "title": "总经理批准",
-      "approverType": "ROLE",
-      "approverValue": "manager"
-    },
-    {
-      "id": "end",
-      "type": "END",
-      "title": "流程结束"
-    }
-  ],
-  "edges": [
-    {
-      "id": "start->n1",
-      "source": "start",
-      "target": "n1"
-    },
-    {
-      "id": "n1->n2",
-      "source": "n1",
-      "target": "n2"
-    },
-    {
-      "id": "n2->n3",
-      "source": "n2",
-      "target": "n3"
-    },
-    {
-      "id": "n3->end",
-      "source": "n3",
-      "target": "end"
-    }
-  ]
-}',
-1, 'active', 'system', NULL);
-
-INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-training-001', '培训申请', '提交培训 → 部门审批 → HR审核 → 完成', 2,
-'["培训","人事","模板"]',
-'{
-  "nodes": [
-    {
-      "id": "start",
-      "type": "START",
-      "title": "提交培训申请"
-    },
-    {
-      "id": "n1",
-      "type": "APPROVAL",
-      "title": "部门经理审批",
-      "approverType": "DEPT_MANAGER"
-    },
-    {
-      "id": "n2",
-      "type": "APPROVAL",
-      "title": "HR审核",
-      "approverType": "ROLE",
-      "approverValue": "hr"
-    },
-    {
-      "id": "end",
-      "type": "END",
-      "title": "流程结束"
-    }
-  ],
-  "edges": [
-    {
-      "id": "start->n1",
-      "source": "start",
-      "target": "n1"
-    },
-    {
-      "id": "n1->n2",
-      "source": "n1",
-      "target": "n2"
-    },
-    {
-      "id": "n2->end",
-      "source": "n2",
-      "target": "end"
-    }
-  ]
-}',
-1, 'active', 'system', NULL);
-
-INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-quote-001', '报价审批', '提交报价 → 销售主管 → 金额判断 → 分级审批', 6,
-'["报价","销售业务","模板"]',
-'{
-  "nodes": [
-    {
-      "id": "start",
-      "type": "START",
-      "title": "提交报价单"
-    },
-    {
-      "id": "n1",
-      "type": "APPROVAL",
-      "title": "销售主管审核",
-      "approverType": "DIRECT_LEADER",
-      "branchStrategy": "EXCLUSIVE"
-    },
-    {
-      "id": "end",
-      "type": "END",
-      "title": "流程结束"
-    },
-    {
-      "id": "b2",
-      "type": "CONDITION",
-      "title": "金额 > 10万",
-      "condition": "amount > 100000"
-    },
-    {
-      "id": "n2",
-      "type": "APPROVAL",
-      "title": "总经理审批",
-      "approverType": "ROLE",
-      "approverValue": "manager"
-    },
-    {
-      "id": "end_high",
-      "type": "END",
-      "title": "流程结束"
-    }
-  ],
-  "edges": [
-    {
-      "id": "start->n1",
-      "source": "start",
-      "target": "n1"
-    },
-    {
-      "id": "n1->end",
-      "source": "n1",
-      "target": "end",
-      "isDefault": true
-    },
-    {
-      "id": "n1->b2",
-      "source": "n1",
-      "target": "b2",
-      "condition": "amount > 100000"
-    },
-    {
-      "id": "b2->n2",
-      "source": "b2",
-      "target": "n2"
-    },
-    {
-      "id": "n2->end_high",
-      "source": "n2",
-      "target": "end_high"
-    }
-  ]
-}',
-1, 'active', 'system', NULL);
-
-INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-discount-001', '折扣审批', '申请折扣 → 销售总监 → 财务确认 → 完成', 6,
-'["折扣","销售业务","模板"]',
-'{
-  "nodes": [
-    {
-      "id": "start",
-      "type": "START",
-      "title": "申请折扣"
-    },
-    {
-      "id": "n1",
-      "type": "APPROVAL",
-      "title": "销售总监审批",
-      "approverType": "ROLE",
-      "approverValue": "manager"
-    },
-    {
-      "id": "n2",
-      "type": "APPROVAL",
-      "title": "财务确认",
-      "approverType": "ROLE",
-      "approverValue": "finance"
-    },
-    {
-      "id": "end",
-      "type": "END",
-      "title": "流程结束"
-    }
-  ],
-  "edges": [
-    {
-      "id": "start->n1",
-      "source": "start",
-      "target": "n1"
-    },
-    {
-      "id": "n1->n2",
-      "source": "n1",
-      "target": "n2"
-    },
-    {
-      "id": "n2->end",
-      "source": "n2",
-      "target": "end"
-    }
-  ]
-}',
-1, 'active', 'system', NULL);
-
-INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-server-001', '服务器申请', '提交申请 → IT审核 → 安全审查 → 运维部署', 7,
-'["服务器","IT运维","模板"]',
-'{
-  "nodes": [
-    {
-      "id": "start",
-      "type": "START",
-      "title": "提交服务器申请"
-    },
-    {
-      "id": "n1",
-      "type": "APPROVAL",
-      "title": "IT主管审核",
-      "approverType": "ROLE",
-      "approverValue": "admin"
-    },
-    {
-      "id": "n2",
-      "type": "APPROVAL",
-      "title": "安全审查",
-      "approverType": "ROLE",
-      "approverValue": "admin"
-    },
-    {
-      "id": "n3",
-      "type": "APPROVAL",
-      "title": "运维部署",
-      "approverType": "ROLE",
-      "approverValue": "admin"
-    },
-    {
-      "id": "end",
-      "type": "END",
-      "title": "流程结束"
-    }
-  ],
-  "edges": [
-    {
-      "id": "start->n1",
-      "source": "start",
-      "target": "n1"
-    },
-    {
-      "id": "n1->n2",
-      "source": "n1",
-      "target": "n2"
-    },
-    {
-      "id": "n2->n3",
-      "source": "n2",
-      "target": "n3"
-    },
-    {
-      "id": "n3->end",
-      "source": "n3",
-      "target": "end"
-    }
-  ]
-}',
-1, 'active', 'system', NULL);
-
-INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-permission-001', '权限申请', '提交权限 → 部门审批 → IT审核 → 安全确认', 7,
-'["权限","IT运维","模板"]',
-'{
-  "nodes": [
-    {
-      "id": "start",
-      "type": "START",
-      "title": "提交权限申请"
-    },
-    {
-      "id": "n1",
-      "type": "APPROVAL",
-      "title": "部门经理审批",
-      "approverType": "DEPT_MANAGER"
-    },
-    {
-      "id": "n2",
-      "type": "APPROVAL",
-      "title": "IT审核",
-      "approverType": "ROLE",
-      "approverValue": "admin"
-    },
-    {
-      "id": "n3",
-      "type": "APPROVAL",
-      "title": "安全确认",
-      "approverType": "ROLE",
-      "approverValue": "admin"
-    },
-    {
-      "id": "end",
-      "type": "END",
-      "title": "流程结束"
-    }
-  ],
-  "edges": [
-    {
-      "id": "start->n1",
-      "source": "start",
-      "target": "n1"
-    },
-    {
-      "id": "n1->n2",
-      "source": "n1",
-      "target": "n2"
-    },
-    {
-      "id": "n2->n3",
-      "source": "n2",
-      "target": "n3"
-    },
-    {
-      "id": "n3->end",
-      "source": "n3",
-      "target": "end"
-    }
-  ]
-}',
-1, 'active', 'system', NULL);
-
-INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-change-001', '变更发布', '提交变更 → 技术评审 → 测试验证 → 上线审批', 7,
-'["变更发布","IT运维","模板"]',
-'{
-  "nodes": [
-    {
-      "id": "start",
-      "type": "START",
-      "title": "提交变更申请"
-    },
-    {
-      "id": "n1",
-      "type": "APPROVAL",
-      "title": "技术评审",
-      "approverType": "ROLE",
-      "approverValue": "admin"
-    },
-    {
-      "id": "n2",
-      "type": "APPROVAL",
-      "title": "测试验证",
-      "approverType": "ROLE",
-      "approverValue": "admin"
-    },
-    {
-      "id": "n3",
-      "type": "APPROVAL",
-      "title": "上线审批",
-      "approverType": "ROLE",
-      "approverValue": "manager"
-    },
-    {
-      "id": "end",
-      "type": "END",
-      "title": "流程结束"
-    }
-  ],
-  "edges": [
-    {
-      "id": "start->n1",
-      "source": "start",
-      "target": "n1"
-    },
-    {
-      "id": "n1->n2",
-      "source": "n1",
-      "target": "n2"
-    },
-    {
-      "id": "n2->n3",
-      "source": "n2",
-      "target": "n3"
-    },
-    {
-      "id": "n3->end",
-      "source": "n3",
-      "target": "end"
-    }
-  ]
-}',
-1, 'active', 'system', NULL);
-
-INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-medical-001', '医疗器械采购', '科室申请 → 设备科审核 → 院长审批 → 招标采购', 8,
-'["医疗器械采购","行业专属","模板"]',
-'{
-  "nodes": [
-    {
-      "id": "start",
-      "type": "START",
-      "title": "科室提交申请"
-    },
-    {
-      "id": "n1",
-      "type": "APPROVAL",
-      "title": "设备科审核",
-      "approverType": "ROLE",
-      "approverValue": "admin"
-    },
-    {
-      "id": "n2",
-      "type": "APPROVAL",
-      "title": "院长审批",
-      "approverType": "ROLE",
-      "approverValue": "manager"
-    },
-    {
-      "id": "n3",
-      "type": "APPROVAL",
-      "title": "招标采购",
-      "approverType": "ROLE",
-      "approverValue": "finance"
-    },
-    {
-      "id": "end",
-      "type": "END",
-      "title": "流程结束"
-    }
-  ],
-  "edges": [
-    {
-      "id": "start->n1",
-      "source": "start",
-      "target": "n1"
-    },
-    {
-      "id": "n1->n2",
-      "source": "n1",
-      "target": "n2"
-    },
-    {
-      "id": "n2->n3",
-      "source": "n2",
-      "target": "n3"
-    },
-    {
-      "id": "n3->end",
-      "source": "n3",
-      "target": "end"
-    }
-  ]
-}',
-1, 'active', 'system', NULL);
-
-INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-construction-001', '工程验收', '提交验收 → 监理审核 → 质检验收 → 甲方确认', 8,
-'["工程验收","行业专属","模板"]',
-'{
-  "nodes": [
-    {
-      "id": "start",
-      "type": "START",
-      "title": "提交验收申请"
-    },
-    {
-      "id": "n1",
-      "type": "APPROVAL",
-      "title": "监理审核",
-      "approverType": "ROLE",
-      "approverValue": "admin"
-    },
-    {
-      "id": "n2",
-      "type": "APPROVAL",
-      "title": "质检验收",
-      "approverType": "ROLE",
-      "approverValue": "admin"
-    },
-    {
-      "id": "n3",
-      "type": "APPROVAL",
-      "title": "甲方确认",
-      "approverType": "ROLE",
-      "approverValue": "manager"
-    },
-    {
-      "id": "end",
-      "type": "END",
-      "title": "流程结束"
-    }
-  ],
-  "edges": [
-    {
-      "id": "start->n1",
-      "source": "start",
-      "target": "n1"
-    },
-    {
-      "id": "n1->n2",
-      "source": "n1",
-      "target": "n2"
-    },
-    {
-      "id": "n2->n3",
-      "source": "n2",
-      "target": "n3"
-    },
-    {
-      "id": "n3->end",
-      "source": "n3",
-      "target": "end"
-    }
-  ]
-}',
-1, 'active', 'system', NULL);
-
-INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-education-001', '课程审批', '教师提交 → 教研组审核 → 教务处审批 → 完成', 8,
-'["课程","行业专属","模板"]',
-'{
-  "nodes": [
-    {
-      "id": "start",
-      "type": "START",
-      "title": "提交课程方案"
-    },
-    {
-      "id": "n1",
-      "type": "APPROVAL",
-      "title": "教研组审核",
-      "approverType": "DIRECT_LEADER"
-    },
-    {
-      "id": "n2",
-      "type": "APPROVAL",
-      "title": "教务处审批",
-      "approverType": "ROLE",
-      "approverValue": "manager"
-    },
-    {
-      "id": "end",
-      "type": "END",
-      "title": "流程结束"
-    }
-  ],
-  "edges": [
-    {
-      "id": "start->n1",
-      "source": "start",
-      "target": "n1"
-    },
-    {
-      "id": "n1->n2",
-      "source": "n1",
-      "target": "n2"
-    },
-    {
-      "id": "n2->end",
-      "source": "n2",
-      "target": "end"
-    }
-  ]
-}',
-1, 'active', 'system', NULL);
-
-INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-maintenance-001', '设备维修', '报修 → 维修主管派单 → 维修完成 → 验收确认', 8,
-'["设备维修","行业专属","模板"]',
-'{
-  "nodes": [
-    {
-      "id": "start",
-      "type": "START",
-      "title": "提交报修"
-    },
-    {
-      "id": "n1",
-      "type": "APPROVAL",
-      "title": "维修主管派单",
-      "approverType": "ROLE",
-      "approverValue": "admin"
-    },
-    {
-      "id": "n2",
-      "type": "APPROVAL",
-      "title": "维修完成确认",
-      "approverType": "ROLE",
-      "approverValue": "admin"
-    },
-    {
-      "id": "n3",
-      "type": "APPROVAL",
-      "title": "报修人验收",
-      "approverType": "INITIATOR"
-    },
-    {
-      "id": "end",
-      "type": "END",
-      "title": "流程结束"
-    }
-  ],
-  "edges": [
-    {
-      "id": "start->n1",
-      "source": "start",
-      "target": "n1"
-    },
-    {
-      "id": "n1->n2",
-      "source": "n1",
-      "target": "n2"
-    },
-    {
-      "id": "n2->n3",
-      "source": "n2",
-      "target": "n3"
-    },
-    {
-      "id": "n3->end",
-      "source": "n3",
-      "target": "end"
-    }
-  ]
-}',
-1, 'active', 'system', NULL);
-
-INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-logistics-001', '发货审批', '创建发货单 → 仓库确认 → 物流安排 → 完成', 8,
-'["发货","行业专属","模板"]',
-'{
-  "nodes": [
-    {
-      "id": "start",
-      "type": "START",
-      "title": "创建发货单"
-    },
-    {
-      "id": "n1",
-      "type": "APPROVAL",
-      "title": "仓库确认库存",
-      "approverType": "ROLE",
-      "approverValue": "admin"
-    },
-    {
-      "id": "n2",
-      "type": "APPROVAL",
-      "title": "物流安排",
-      "approverType": "ROLE",
-      "approverValue": "admin"
-    },
-    {
-      "id": "end",
-      "type": "END",
-      "title": "流程结束"
-    }
-  ],
-  "edges": [
-    {
-      "id": "start->n1",
-      "source": "start",
-      "target": "n1"
-    },
-    {
-      "id": "n1->n2",
-      "source": "n1",
-      "target": "n2"
-    },
-    {
-      "id": "n2->end",
-      "source": "n2",
-      "target": "end"
-    }
-  ]
-}',
-1, 'active', 'system', NULL);
-
-INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-checklist-001', '审核清单', '提交清单 → 逐项审核 → 最终确认 → 完成', 9,
-'["审核清单","其他","模板"]',
-'{
-  "nodes": [
-    {
-      "id": "start",
-      "type": "START",
-      "title": "提交审核清单"
-    },
-    {
-      "id": "n1",
-      "type": "APPROVAL",
-      "title": "逐项审核",
-      "approverType": "ROLE",
-      "approverValue": "admin"
-    },
-    {
-      "id": "n2",
-      "type": "APPROVAL",
-      "title": "最终确认",
-      "approverType": "ROLE",
-      "approverValue": "manager"
-    },
-    {
-      "id": "end",
-      "type": "END",
-      "title": "流程结束"
-    }
-  ],
-  "edges": [
-    {
-      "id": "start->n1",
-      "source": "start",
-      "target": "n1"
-    },
-    {
-      "id": "n1->n2",
-      "source": "n1",
-      "target": "n2"
-    },
-    {
-      "id": "n2->end",
-      "source": "n2",
-      "target": "end"
-    }
-  ]
-}',
-1, 'active', 'system', NULL);
-
-INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-purchase_advanced-001', '大额采购全流程', '部门审批 → 金额分级 → 多级审批 → 通知结果', 3,
-'["大额采购","财务","模板"]',
-'{
-  "nodes": [
-    {
-      "id": "start",
-      "type": "START",
-      "title": "提交采购申请"
-    },
-    {
-      "id": "pa_n1",
-      "type": "APPROVAL",
-      "title": "部门经理审批",
-      "approverType": "DEPT_MANAGER",
-      "branchStrategy": "EXCLUSIVE"
-    },
-    {
-      "id": "pa_n5",
-      "type": "NOTIFICATION",
-      "title": "通知采购结果",
-      "props": {
-        "recipientType": "INITIATOR",
-        "notificationTitle": "采购审批结果通知",
-        "notificationContent": "您的采购申请（金额: ${amount}）已审批完成，请查看结果。"
-      }
-    },
-    {
-      "id": "pa_end",
-      "type": "END",
-      "title": "流程结束"
-    },
-    {
-      "id": "pa_b2",
-      "type": "CONDITION",
-      "title": "5000 < 金额 ≤ 50000",
-      "condition": "amount > 5000 && amount <= 50000"
-    },
-    {
-      "id": "pa_n2",
-      "type": "APPROVAL",
-      "title": "财务总监审核",
-      "approverType": "ROLE",
-      "approverValue": "finance"
-    },
-    {
-      "id": "pa_b3",
-      "type": "CONDITION",
-      "title": "金额 > 50000",
-      "condition": "amount > 50000"
-    },
-    {
-      "id": "pa_n3",
-      "type": "APPROVAL",
-      "title": "总经理审批",
-      "approverType": "ROLE",
-      "approverValue": "manager"
-    },
-    {
-      "id": "pa_n4",
-      "type": "APPROVAL",
-      "title": "财务总监审核",
-      "approverType": "ROLE",
-      "approverValue": "finance"
-    },
-    {
-      "id": "pa_n5_mid",
-      "type": "NOTIFICATION",
-      "title": "通知采购结果",
-      "props": {
-        "recipientType": "INITIATOR",
-        "notificationTitle": "采购审批结果通知",
-        "notificationContent": "您的采购申请（金额: ${amount}）已审批完成，请查看结果。"
-      }
-    },
-    {
-      "id": "pa_end_mid",
-      "type": "END",
-      "title": "流程结束"
-    },
-    {
-      "id": "pa_n5_high",
-      "type": "NOTIFICATION",
-      "title": "通知采购结果",
-      "props": {
-        "recipientType": "INITIATOR",
-        "notificationTitle": "采购审批结果通知",
-        "notificationContent": "您的采购申请（金额: ${amount}）已审批完成，请查看结果。"
-      }
-    },
-    {
-      "id": "pa_end_high",
-      "type": "END",
-      "title": "流程结束"
-    }
-  ],
-  "edges": [
-    {
-      "id": "start->pa_n1",
-      "source": "start",
-      "target": "pa_n1"
-    },
-    {
-      "id": "pa_n1->pa_n5",
-      "source": "pa_n1",
-      "target": "pa_n5",
-      "isDefault": true
-    },
-    {
-      "id": "pa_n5->pa_end",
-      "source": "pa_n5",
-      "target": "pa_end"
-    },
-    {
-      "id": "pa_n1->pa_b2",
-      "source": "pa_n1",
-      "target": "pa_b2",
-      "condition": "amount > 5000 && amount <= 50000"
-    },
-    {
-      "id": "pa_b2->pa_n2",
-      "source": "pa_b2",
-      "target": "pa_n2"
-    },
-    {
-      "id": "pa_n1->pa_b3",
-      "source": "pa_n1",
-      "target": "pa_b3",
-      "condition": "amount > 50000"
-    },
-    {
-      "id": "pa_b3->pa_n3",
-      "source": "pa_b3",
-      "target": "pa_n3"
-    },
-    {
-      "id": "pa_n3->pa_n4",
-      "source": "pa_n3",
-      "target": "pa_n4"
-    },
-    {
-      "id": "pa_n2->pa_n5_mid",
-      "source": "pa_n2",
-      "target": "pa_n5_mid"
-    },
-    {
-      "id": "pa_n5_mid->pa_end_mid",
-      "source": "pa_n5_mid",
-      "target": "pa_end_mid"
-    },
-    {
-      "id": "pa_n4->pa_n5_high",
-      "source": "pa_n4",
-      "target": "pa_n5_high"
-    },
-    {
-      "id": "pa_n5_high->pa_end_high",
-      "source": "pa_n5_high",
-      "target": "pa_end_high"
-    }
-  ]
-}',
-1, 'active', 'system', NULL);
-
-INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-project_approval-001', '项目立项审批', '部门审核 → 技术+财务并行评审 → 总经理审批 → 通知', 9,
-'["项目立项","其他","模板"]',
-'{
-  "nodes": [
-    {
-      "id": "start",
-      "type": "START",
-      "title": "提交立项申请"
-    },
-    {
-      "id": "proj_n1",
-      "type": "APPROVAL",
-      "title": "部门负责人审核",
-      "approverType": "DEPT_MANAGER"
-    },
-    {
-      "id": "proj_n2",
-      "type": "PARALLEL",
-      "title": "并行评审（技术+财务）",
-      "approverType": "ROLE",
-      "approverValue": "admin,finance",
-      "branchStrategy": "PARALLEL"
-    },
-    {
-      "id": "proj_n5",
-      "type": "APPROVAL",
-      "title": "总经理审批",
-      "approverType": "ROLE",
-      "approverValue": "manager"
-    },
-    {
-      "id": "proj_n6",
-      "type": "NOTIFICATION",
-      "title": "通知立项结果",
-      "props": {
-        "recipientType": "INITIATOR",
-        "notificationTitle": "项目立项结果",
-        "notificationContent": "您的项目立项申请已完成审批，请登录系统查看详情。"
-      }
-    },
-    {
-      "id": "proj_end",
-      "type": "END",
-      "title": "流程结束"
-    },
-    {
-      "id": "proj_b1",
-      "type": "CONDITION",
-      "title": "技术可行性评审"
-    },
-    {
-      "id": "proj_n3",
-      "type": "APPROVAL",
-      "title": "技术委员会评审",
-      "approverType": "ROLE",
-      "approverValue": "admin"
-    },
-    {
-      "id": "proj_b2",
-      "type": "CONDITION",
-      "title": "财务预算评估"
-    },
-    {
-      "id": "proj_n4",
-      "type": "APPROVAL",
-      "title": "财务部预算评估",
-      "approverType": "ROLE",
-      "approverValue": "finance"
-    }
-  ],
-  "edges": [
-    {
-      "id": "start->proj_n1",
-      "source": "start",
-      "target": "proj_n1"
-    },
-    {
-      "id": "proj_n1->proj_n2",
-      "source": "proj_n1",
-      "target": "proj_n2"
-    },
-    {
-      "id": "proj_n2->proj_n5",
-      "source": "proj_n2",
-      "target": "proj_n5",
-      "isDefault": true
-    },
-    {
-      "id": "proj_n5->proj_n6",
-      "source": "proj_n5",
-      "target": "proj_n6"
-    },
-    {
-      "id": "proj_n6->proj_end",
-      "source": "proj_n6",
-      "target": "proj_end"
-    },
-    {
-      "id": "proj_n2->proj_b1",
-      "source": "proj_n2",
-      "target": "proj_b1"
-    },
-    {
-      "id": "proj_b1->proj_n3",
-      "source": "proj_b1",
-      "target": "proj_n3"
-    },
-    {
-      "id": "proj_n2->proj_b2",
-      "source": "proj_n2",
-      "target": "proj_b2"
-    },
-    {
-      "id": "proj_b2->proj_n4",
-      "source": "proj_b2",
-      "target": "proj_n4"
-    }
-  ]
-}',
-1, 'active', 'system', NULL);
-
-INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-regularization-001', '员工转正审批', '定时提醒 → 部门评估 → HR审核 → 并行办理 → 通知', 2,
-'["员工转正","人事","模板"]',
-'{
-  "nodes": [
-    {
-      "id": "start",
-      "type": "START",
-      "title": "发起转正流程"
-    },
-    {
-      "id": "reg_n1",
-      "type": "TIMER",
-      "title": "试用期到期提醒",
-      "props": {
-        "timerType": "DELAY",
-        "delayMinutes": 1
-      }
-    },
-    {
-      "id": "reg_n2",
-      "type": "APPROVAL",
-      "title": "部门负责人评估",
-      "approverType": "DEPT_MANAGER"
-    },
-    {
-      "id": "reg_n3",
-      "type": "APPROVAL",
-      "title": "HR综合审核",
-      "approverType": "ROLE",
-      "approverValue": "hr"
-    },
-    {
-      "id": "reg_n4",
-      "type": "PARALLEL",
-      "title": "并行办理（IT+行政）",
-      "approverType": "ROLE",
-      "approverValue": "admin",
-      "branchStrategy": "PARALLEL"
-    },
-    {
-      "id": "reg_n7",
-      "type": "NOTIFICATION",
-      "title": "通知转正结果",
-      "props": {
-        "recipientType": "INITIATOR",
-        "notificationTitle": "转正审批结果",
-        "notificationContent": "恭喜！您的转正申请已通过，欢迎成为正式员工。"
-      }
-    },
-    {
-      "id": "reg_end",
-      "type": "END",
-      "title": "流程结束"
-    },
-    {
-      "id": "reg_b1",
-      "type": "CONDITION",
-      "title": "IT权限开通"
-    },
-    {
-      "id": "reg_n5",
-      "type": "MANUAL",
-      "title": "IT开通正式权限",
-      "approverType": "ROLE",
-      "approverValue": "admin",
-      "props": {
-        "taskDescription": "为转正员工开通正式员工系统权限、邮箱等",
-        "priority": "HIGH"
-      }
-    },
-    {
-      "id": "reg_b2",
-      "type": "CONDITION",
-      "title": "行政手续办理"
-    },
-    {
-      "id": "reg_n6",
-      "type": "MANUAL",
-      "title": "行政办理工牌社保",
-      "approverType": "ROLE",
-      "approverValue": "admin",
-      "props": {
-        "taskDescription": "办理正式工牌、更新社保信息、签订正式合同",
-        "priority": "MEDIUM"
-      }
-    }
-  ],
-  "edges": [
-    {
-      "id": "start->reg_n1",
-      "source": "start",
-      "target": "reg_n1"
-    },
-    {
-      "id": "reg_n1->reg_n2",
-      "source": "reg_n1",
-      "target": "reg_n2"
-    },
-    {
-      "id": "reg_n2->reg_n3",
-      "source": "reg_n2",
-      "target": "reg_n3"
-    },
-    {
-      "id": "reg_n3->reg_n4",
-      "source": "reg_n3",
-      "target": "reg_n4"
-    },
-    {
-      "id": "reg_n4->reg_n7",
-      "source": "reg_n4",
-      "target": "reg_n7",
-      "isDefault": true
-    },
-    {
-      "id": "reg_n7->reg_end",
-      "source": "reg_n7",
-      "target": "reg_end"
-    },
-    {
-      "id": "reg_n4->reg_b1",
-      "source": "reg_n4",
-      "target": "reg_b1"
-    },
-    {
-      "id": "reg_b1->reg_n5",
-      "source": "reg_b1",
-      "target": "reg_n5"
-    },
-    {
-      "id": "reg_n4->reg_b2",
-      "source": "reg_n4",
-      "target": "reg_b2"
-    },
-    {
-      "id": "reg_b2->reg_n6",
-      "source": "reg_b2",
-      "target": "reg_n6"
-    }
-  ]
-}',
-1, 'active', 'system', NULL);
-
-INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-incident-001', 'IT故障处理', '自动分级 → 按级别分流 → 处理 → 验证确认', 7,
-'["IT故障","IT运维","模板"]',
-'{
-  "nodes": [
-    {
-      "id": "start",
-      "type": "START",
-      "title": "提交故障报告"
-    },
-    {
-      "id": "inc_n1",
-      "type": "SCRIPT",
-      "title": "自动故障分级",
-      "props": {
-        "scriptType": "GROOVY",
-        "scriptContent": "def level = severity >= 8 ? \\\"P1\\\" : severity >= 5 ? \\\"P2\\\" : \\\"P3\\\"; return [incidentLevel: level]",
-        "continueOnError": false
-      },
-      "branchStrategy": "EXCLUSIVE"
-    },
-    {
-      "id": "inc_n7",
-      "type": "MANUAL",
-      "title": "报修人验证确认",
-      "approverType": "INITIATOR",
-      "props": {
-        "taskDescription": "请确认故障是否已修复，如未修复请退回重新处理",
-        "priority": "MEDIUM"
-      }
-    },
-    {
-      "id": "inc_n8",
-      "type": "NOTIFICATION",
-      "title": "通知故障关闭",
-      "props": {
-        "recipientType": "INITIATOR",
-        "notificationTitle": "故障处理完成",
-        "notificationContent": "您提交的故障报告已处理完成并关闭。"
-      }
-    },
-    {
-      "id": "inc_end",
-      "type": "END",
-      "title": "流程结束"
-    },
-    {
-      "id": "inc_b1",
-      "type": "CONDITION",
-      "title": "P1 紧急故障",
-      "condition": "incidentLevel == \\\"P1\\\""
-    },
-    {
-      "id": "inc_n2",
-      "type": "NOTIFICATION",
-      "title": "紧急通知管理层",
-      "props": {
-        "recipientType": "ROLE",
-        "recipientValue": "manager",
-        "notificationTitle": "【紧急】P1级故障告警",
-        "notificationContent": "系统发生P1级紧急故障，请立即关注！故障描述: ${description}"
-      }
-    },
-    {
-      "id": "inc_n3",
-      "type": "MANUAL",
-      "title": "紧急修复处理",
-      "approverType": "ROLE",
-      "approverValue": "admin",
-      "props": {
-        "taskDescription": "P1级紧急故障，需立即响应并修复",
-        "priority": "HIGH"
-      }
-    },
-    {
-      "id": "inc_b2",
-      "type": "CONDITION",
-      "title": "P2 重要故障",
-      "condition": "incidentLevel == \\\"P2\\\""
-    },
-    {
-      "id": "inc_n4",
-      "type": "APPROVAL",
-      "title": "运维主管派单",
-      "approverType": "ROLE",
-      "approverValue": "admin"
-    },
-    {
-      "id": "inc_n5",
-      "type": "MANUAL",
-      "title": "运维工程师处理",
-      "approverType": "ROLE",
-      "approverValue": "admin",
-      "props": {
-        "taskDescription": "P2级故障，请在4小时内完成修复",
-        "priority": "MEDIUM"
-      }
-    },
-    {
-      "id": "inc_b3",
-      "type": "CONDITION",
-      "title": "P3 一般故障",
-      "condition": "incidentLevel == \\\"P3\\\""
-    },
-    {
-      "id": "inc_n6",
-      "type": "MANUAL",
-      "title": "运维工程师处理",
-      "approverType": "ROLE",
-      "approverValue": "admin",
-      "props": {
-        "taskDescription": "P3级一般故障，请在24小时内处理",
-        "priority": "LOW"
-      }
-    }
-  ],
-  "edges": [
-    {
-      "id": "start->inc_n1",
-      "source": "start",
-      "target": "inc_n1"
-    },
-    {
-      "id": "inc_n1->inc_n7",
-      "source": "inc_n1",
-      "target": "inc_n7",
-      "isDefault": true
-    },
-    {
-      "id": "inc_n7->inc_n8",
-      "source": "inc_n7",
-      "target": "inc_n8"
-    },
-    {
-      "id": "inc_n8->inc_end",
-      "source": "inc_n8",
-      "target": "inc_end"
-    },
-    {
-      "id": "inc_n1->inc_b1",
-      "source": "inc_n1",
-      "target": "inc_b1",
-      "condition": "incidentLevel == \\\"P1\\\""
-    },
-    {
-      "id": "inc_b1->inc_n2",
-      "source": "inc_b1",
-      "target": "inc_n2"
-    },
-    {
-      "id": "inc_n2->inc_n3",
-      "source": "inc_n2",
-      "target": "inc_n3"
-    },
-    {
-      "id": "inc_n3->inc_n7",
-      "source": "inc_n3",
-      "target": "inc_n7"
-    },
-    {
-      "id": "inc_n1->inc_b2",
-      "source": "inc_n1",
-      "target": "inc_b2",
-      "condition": "incidentLevel == \\\"P2\\\""
-    },
-    {
-      "id": "inc_b2->inc_n4",
-      "source": "inc_b2",
-      "target": "inc_n4"
-    },
-    {
-      "id": "inc_n4->inc_n5",
-      "source": "inc_n4",
-      "target": "inc_n5"
-    },
-    {
-      "id": "inc_n5->inc_n7",
-      "source": "inc_n5",
-      "target": "inc_n7"
-    },
-    {
-      "id": "inc_n1->inc_b3",
-      "source": "inc_n1",
-      "target": "inc_b3",
-      "condition": "incidentLevel == \\\"P3\\\""
-    },
-    {
-      "id": "inc_b3->inc_n6",
-      "source": "inc_b3",
-      "target": "inc_n6"
-    },
-    {
-      "id": "inc_n6->inc_n7",
-      "source": "inc_n6",
-      "target": "inc_n7"
-    }
-  ]
-}',
-1, 'active', 'system', NULL);
-
-INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-sales_contract-001', '销售合同全流程', '销售审核 → 金额分级 → 法务审核 → 并行盖章 → 通知', 6,
-'["销售合同","销售业务","模板"]',
-'{
-  "nodes": [
-    {
-      "id": "start",
-      "type": "START",
-      "title": "提交合同审批"
-    },
-    {
-      "id": "sc_n1",
-      "type": "APPROVAL",
-      "title": "销售主管审核",
-      "approverType": "DIRECT_LEADER",
-      "branchStrategy": "EXCLUSIVE"
-    },
-    {
-      "id": "sc_n5",
-      "type": "APPROVAL",
-      "title": "法务合规审核",
-      "approverType": "USER",
-      "approverValue": "6"
-    },
-    {
-      "id": "sc_n6",
-      "type": "PARALLEL",
-      "title": "并行办理（财务+行政）",
-      "approverType": "ROLE",
-      "approverValue": "finance,admin",
-      "branchStrategy": "PARALLEL"
-    },
-    {
-      "id": "sc_n9",
-      "type": "NOTIFICATION",
-      "title": "通知合同签署完成",
-      "props": {
-        "recipientType": "INITIATOR",
-        "notificationTitle": "合同审批完成",
-        "notificationContent": "您提交的合同（金额: ${amount}）已完成全部审批流程，请及时跟进签署。"
-      }
-    },
-    {
-      "id": "sc_end",
-      "type": "END",
-      "title": "流程结束"
-    },
-    {
-      "id": "sc_b3",
-      "type": "CONDITION",
-      "title": "财务确认"
-    },
-    {
-      "id": "sc_n7",
-      "type": "APPROVAL",
-      "title": "财务确认收款条款",
-      "approverType": "ROLE",
-      "approverValue": "finance"
-    },
-    {
-      "id": "sc_b4",
-      "type": "CONDITION",
-      "title": "行政盖章"
-    },
-    {
-      "id": "sc_n8",
-      "type": "MANUAL",
-      "title": "行政盖章归档",
-      "approverType": "ROLE",
-      "approverValue": "admin",
-      "props": {
-        "taskDescription": "合同盖章并归档原件",
-        "priority": "HIGH"
-      }
-    },
-    {
-      "id": "sc_b1",
-      "type": "CONDITION",
-      "title": "金额 ≤ 10万",
-      "condition": "amount <= 100000"
-    },
-    {
-      "id": "sc_n2",
-      "type": "APPROVAL",
-      "title": "销售总监审批",
-      "approverType": "ROLE",
-      "approverValue": "manager"
-    },
-    {
-      "id": "sc_b2",
-      "type": "CONDITION",
-      "title": "金额 > 10万",
-      "condition": "amount > 100000"
-    },
-    {
-      "id": "sc_n3",
-      "type": "APPROVAL",
-      "title": "总经理审批",
-      "approverType": "ROLE",
-      "approverValue": "manager"
-    },
-    {
-      "id": "sc_n4",
-      "type": "APPROVAL",
-      "title": "董事会审批",
-      "approverType": "ROLE",
-      "approverValue": "manager"
-    }
-  ],
-  "edges": [
-    {
-      "id": "start->sc_n1",
-      "source": "start",
-      "target": "sc_n1"
-    },
-    {
-      "id": "sc_n1->sc_n5",
-      "source": "sc_n1",
-      "target": "sc_n5",
-      "isDefault": true
-    },
-    {
-      "id": "sc_n5->sc_n6",
-      "source": "sc_n5",
-      "target": "sc_n6"
-    },
-    {
-      "id": "sc_n6->sc_n9",
-      "source": "sc_n6",
-      "target": "sc_n9",
-      "isDefault": true
-    },
-    {
-      "id": "sc_n9->sc_end",
-      "source": "sc_n9",
-      "target": "sc_end"
-    },
-    {
-      "id": "sc_n6->sc_b3",
-      "source": "sc_n6",
-      "target": "sc_b3"
-    },
-    {
-      "id": "sc_b3->sc_n7",
-      "source": "sc_b3",
-      "target": "sc_n7"
-    },
-    {
-      "id": "sc_n6->sc_b4",
-      "source": "sc_n6",
-      "target": "sc_b4"
-    },
-    {
-      "id": "sc_b4->sc_n8",
-      "source": "sc_b4",
-      "target": "sc_n8"
-    },
-    {
-      "id": "sc_n1->sc_b1",
-      "source": "sc_n1",
-      "target": "sc_b1",
-      "condition": "amount <= 100000"
-    },
-    {
-      "id": "sc_b1->sc_n2",
-      "source": "sc_b1",
-      "target": "sc_n2"
-    },
-    {
-      "id": "sc_n2->sc_n5",
-      "source": "sc_n2",
-      "target": "sc_n5"
-    },
-    {
-      "id": "sc_n1->sc_b2",
-      "source": "sc_n1",
-      "target": "sc_b2",
-      "condition": "amount > 100000"
-    },
-    {
-      "id": "sc_b2->sc_n3",
-      "source": "sc_b2",
-      "target": "sc_n3"
-    },
-    {
-      "id": "sc_n3->sc_n4",
-      "source": "sc_n3",
-      "target": "sc_n4"
-    },
-    {
-      "id": "sc_n4->sc_n5",
-      "source": "sc_n4",
-      "target": "sc_n5"
-    }
-  ]
-}',
-1, 'active', 'system', NULL);
-
-INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-bidding-001', '招标采购流程', '需求审核 → 生成标书 → 等待投标 → 并行评标 → 审批', 8,
-'["招标采购","行业专属","模板"]',
-'{
-  "nodes": [
-    {
-      "id": "start",
-      "type": "START",
-      "title": "提交招标需求"
-    },
-    {
-      "id": "bid_n1",
-      "type": "APPROVAL",
-      "title": "采购部审核需求",
-      "approverType": "ROLE",
-      "approverValue": "admin"
-    },
-    {
-      "id": "bid_n2",
-      "type": "SCRIPT",
-      "title": "自动生成招标文件",
-      "props": {
-        "scriptType": "GROOVY",
-        "scriptContent": "def tenderNo = \\\"TENDER-\\\" + System.currentTimeMillis(); return [tenderGenerated: true, tenderNo: tenderNo, tenderProjectName: projectName, tenderBudget: budget]",
-        "continueOnError": false
-      }
-    },
-    {
-      "id": "bid_n3",
-      "type": "TIMER",
-      "title": "等待投标截止（7天）",
-      "props": {
-        "timerType": "DELAY",
-        "delayMinutes": 1
-      }
-    },
-    {
-      "id": "bid_n4",
-      "type": "PARALLEL",
-      "title": "并行评标",
-      "approverType": "ROLE",
-      "approverValue": "admin",
-      "branchStrategy": "PARALLEL"
-    },
-    {
-      "id": "bid_n7",
-      "type": "APPROVAL",
-      "title": "评标委员会定标",
-      "approverType": "ROLE",
-      "approverValue": "manager"
-    },
-    {
-      "id": "bid_n8",
-      "type": "NOTIFICATION",
-      "title": "通知中标结果",
-      "props": {
-        "recipientType": "INITIATOR",
-        "notificationTitle": "招标结果通知",
-        "notificationContent": "招标项目「${projectName}」已完成评标，请查看中标结果。"
-      }
-    },
-    {
-      "id": "bid_end",
-      "type": "END",
-      "title": "流程结束"
-    },
-    {
-      "id": "bid_b1",
-      "type": "CONDITION",
-      "title": "技术评标"
-    },
-    {
-      "id": "bid_n5",
-      "type": "APPROVAL",
-      "title": "技术专家评标",
-      "approverType": "ROLE",
-      "approverValue": "admin"
-    },
-    {
-      "id": "bid_b2",
-      "type": "CONDITION",
-      "title": "商务评标"
-    },
-    {
-      "id": "bid_n6",
-      "type": "APPROVAL",
-      "title": "商务专家评标",
-      "approverType": "ROLE",
-      "approverValue": "finance"
-    }
-  ],
-  "edges": [
-    {
-      "id": "start->bid_n1",
-      "source": "start",
-      "target": "bid_n1"
-    },
-    {
-      "id": "bid_n1->bid_n2",
-      "source": "bid_n1",
-      "target": "bid_n2"
-    },
-    {
-      "id": "bid_n2->bid_n3",
-      "source": "bid_n2",
-      "target": "bid_n3"
-    },
-    {
-      "id": "bid_n3->bid_n4",
-      "source": "bid_n3",
-      "target": "bid_n4"
-    },
-    {
-      "id": "bid_n4->bid_n7",
-      "source": "bid_n4",
-      "target": "bid_n7",
-      "isDefault": true
-    },
-    {
-      "id": "bid_n7->bid_n8",
-      "source": "bid_n7",
-      "target": "bid_n8"
-    },
-    {
-      "id": "bid_n8->bid_end",
-      "source": "bid_n8",
-      "target": "bid_end"
-    },
-    {
-      "id": "bid_n4->bid_b1",
-      "source": "bid_n4",
-      "target": "bid_b1"
-    },
-    {
-      "id": "bid_b1->bid_n5",
-      "source": "bid_b1",
-      "target": "bid_n5"
-    },
-    {
-      "id": "bid_n4->bid_b2",
-      "source": "bid_n4",
-      "target": "bid_b2"
-    },
-    {
-      "id": "bid_b2->bid_n6",
-      "source": "bid_b2",
-      "target": "bid_n6"
-    }
-  ]
-}',
-1, 'active', 'system', NULL);
-
-INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-safety_incident-001', '安全事故处理', '自动记录 → 并行处置+通知 → 事故调查 → 整改审批', 8,
-'["安全事故","行业专属","模板"]',
-'{
-  "nodes": [
-    {
-      "id": "start",
-      "type": "START",
-      "title": "报告安全事故"
-    },
-    {
-      "id": "sf_n1",
-      "type": "SCRIPT",
-      "title": "自动记录事故信息",
-      "props": {
-        "scriptType": "GROOVY",
-        "scriptContent": "def summary = (accidentType ?: \\\"未知事故\\\") + \\\"@\\\" + (location ?: \\\"未知地点\\\"); return [accidentRecorded: true, accidentSummary: summary]",
-        "continueOnError": true
-      }
-    },
-    {
-      "id": "sf_n2",
-      "type": "PARALLEL",
-      "title": "并行处置（现场+通知）",
-      "approverType": "ROLE",
-      "approverValue": "admin",
-      "branchStrategy": "PARALLEL"
-    },
-    {
-      "id": "sf_n5",
-      "type": "APPROVAL",
-      "title": "事故调查报告审核",
-      "approverType": "ROLE",
-      "approverValue": "manager"
-    },
-    {
-      "id": "sf_n6",
-      "type": "APPROVAL",
-      "title": "整改方案审批",
-      "approverType": "ROLE",
-      "approverValue": "manager"
-    },
-    {
-      "id": "sf_n7",
-      "type": "MANUAL",
-      "title": "执行整改措施",
-      "approverType": "ROLE",
-      "approverValue": "admin",
-      "props": {
-        "taskDescription": "按照整改方案执行安全整改措施",
-        "priority": "HIGH"
-      }
-    },
-    {
-      "id": "sf_n8",
-      "type": "APPROVAL",
-      "title": "整改验收确认",
-      "approverType": "ROLE",
-      "approverValue": "manager"
-    },
-    {
-      "id": "sf_end",
-      "type": "END",
-      "title": "流程结束"
-    },
-    {
-      "id": "sf_b1",
-      "type": "CONDITION",
-      "title": "现场处置"
-    },
-    {
-      "id": "sf_n3",
-      "type": "MANUAL",
-      "title": "现场紧急处置",
-      "approverType": "ROLE",
-      "approverValue": "admin",
-      "props": {
-        "taskDescription": "立即前往事故现场进行紧急处置，确保人员安全",
-        "priority": "HIGH"
-      }
-    },
-    {
-      "id": "sf_b2",
-      "type": "CONDITION",
-      "title": "上报通知"
-    },
-    {
-      "id": "sf_n4",
-      "type": "NOTIFICATION",
-      "title": "通知安全管理层",
-      "props": {
-        "recipientType": "ROLE",
-        "recipientValue": "manager",
-        "notificationTitle": "【紧急】安全事故报告",
-        "notificationContent": "发生安全事故，地点: ${location}，请立即关注。"
-      }
-    }
-  ],
-  "edges": [
-    {
-      "id": "start->sf_n1",
-      "source": "start",
-      "target": "sf_n1"
-    },
-    {
-      "id": "sf_n1->sf_n2",
-      "source": "sf_n1",
-      "target": "sf_n2"
-    },
-    {
-      "id": "sf_n2->sf_n5",
-      "source": "sf_n2",
-      "target": "sf_n5",
-      "isDefault": true
-    },
-    {
-      "id": "sf_n5->sf_n6",
-      "source": "sf_n5",
-      "target": "sf_n6"
-    },
-    {
-      "id": "sf_n6->sf_n7",
-      "source": "sf_n6",
-      "target": "sf_n7"
-    },
-    {
-      "id": "sf_n7->sf_n8",
-      "source": "sf_n7",
-      "target": "sf_n8"
-    },
-    {
-      "id": "sf_n8->sf_end",
-      "source": "sf_n8",
-      "target": "sf_end"
-    },
-    {
-      "id": "sf_n2->sf_b1",
-      "source": "sf_n2",
-      "target": "sf_b1"
-    },
-    {
-      "id": "sf_b1->sf_n3",
-      "source": "sf_b1",
-      "target": "sf_n3"
-    },
-    {
-      "id": "sf_n2->sf_b2",
-      "source": "sf_n2",
-      "target": "sf_b2"
-    },
-    {
-      "id": "sf_b2->sf_n4",
-      "source": "sf_b2",
-      "target": "sf_n4"
-    }
-  ]
-}',
-1, 'active', 'system', NULL);
-
-INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-leave_advanced-001', '请假全流程', '天数判断 → 分级审批 → 交接确认 → 定时提醒 → 通知', 2,
-'["请假","人事","模板"]',
-'{
-  "nodes": [
-    {
-      "id": "start",
-      "type": "START",
-      "title": "提交请假申请"
-    },
-    {
-      "id": "la_n1",
-      "type": "APPROVAL",
-      "title": "直属上级审批",
-      "approverType": "DIRECT_LEADER",
-      "branchStrategy": "EXCLUSIVE"
-    },
-    {
-      "id": "la_n5",
-      "type": "MANUAL",
-      "title": "发起人确认工作交接",
-      "approverType": "INITIATOR",
-      "props": {
-        "taskDescription": "请在休假前完成工作交接，并确认交接安排已同步给相关同事。",
-        "priority": "MEDIUM"
-      }
-    },
-    {
-      "id": "la_n6",
-      "type": "TIMER",
-      "title": "假期结束前1天提醒",
-      "props": {
-        "timerType": "DELAY",
-        "delayMinutes": 1
-      }
-    },
-    {
-      "id": "la_n7",
-      "type": "NOTIFICATION",
-      "title": "通知请假结果",
-      "props": {
-        "recipientType": "INITIATOR",
-        "notificationTitle": "请假审批结果",
-        "notificationContent": "您的请假申请（${days}天）已审批通过，请做好工作交接。"
-      }
-    },
-    {
-      "id": "la_end",
-      "type": "END",
-      "title": "流程结束"
-    },
-    {
-      "id": "la_b1",
-      "type": "CONDITION",
-      "title": "请假 ≤ 3天",
-      "condition": "days <= 3"
-    },
-    {
-      "id": "la_b2",
-      "type": "CONDITION",
-      "title": "3天 < 请假 ≤ 7天",
-      "condition": "days > 3 && days <= 7"
-    },
-    {
-      "id": "la_n2",
-      "type": "APPROVAL",
-      "title": "部门经理审批",
-      "approverType": "DEPT_MANAGER"
-    },
-    {
-      "id": "la_b3",
-      "type": "CONDITION",
-      "title": "请假 > 7天",
-      "condition": "days > 7"
-    },
-    {
-      "id": "la_n3",
-      "type": "APPROVAL",
-      "title": "部门经理审批",
-      "approverType": "DEPT_MANAGER"
-    },
-    {
-      "id": "la_n4",
-      "type": "APPROVAL",
-      "title": "总经理审批",
-      "approverType": "ROLE",
-      "approverValue": "manager"
-    }
-  ],
-  "edges": [
-    {
-      "id": "start->la_n1",
-      "source": "start",
-      "target": "la_n1"
-    },
-    {
-      "id": "la_n1->la_n5",
-      "source": "la_n1",
-      "target": "la_n5",
-      "isDefault": true
-    },
-    {
-      "id": "la_n5->la_n6",
-      "source": "la_n5",
-      "target": "la_n6"
-    },
-    {
-      "id": "la_n6->la_n7",
-      "source": "la_n6",
-      "target": "la_n7"
-    },
-    {
-      "id": "la_n7->la_end",
-      "source": "la_n7",
-      "target": "la_end"
-    },
-    {
-      "id": "la_n1->la_b1",
-      "source": "la_n1",
-      "target": "la_b1",
-      "condition": "days <= 3"
-    },
-    {
-      "id": "la_n1->la_b2",
-      "source": "la_n1",
-      "target": "la_b2",
-      "condition": "days > 3 && days <= 7"
-    },
-    {
-      "id": "la_b1->la_n5",
-      "source": "la_b1",
-      "target": "la_n5"
-    },
-    {
-      "id": "la_b2->la_n2",
-      "source": "la_b2",
-      "target": "la_n2"
-    },
-    {
-      "id": "la_n2->la_n5",
-      "source": "la_n2",
-      "target": "la_n5"
-    },
-    {
-      "id": "la_n1->la_b3",
-      "source": "la_n1",
-      "target": "la_b3",
-      "condition": "days > 7"
-    },
-    {
-      "id": "la_b3->la_n3",
-      "source": "la_b3",
-      "target": "la_n3"
-    },
-    {
-      "id": "la_n3->la_n4",
-      "source": "la_n3",
-      "target": "la_n4"
-    },
-    {
-      "id": "la_n4->la_n5",
-      "source": "la_n4",
-      "target": "la_n5"
-    }
-  ]
-}',
-1, 'active', 'system', NULL);
-
-INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-deployment-001', '生产环境发布', '代码审查 → 自动构建 → 等待窗口 → 并行部署+监控 → 验证', 7,
-'["生产环境发布","IT运维","模板"]',
-'{
-  "nodes": [
-    {
-      "id": "start",
-      "type": "START",
-      "title": "提交发布申请"
-    },
-    {
-      "id": "dep_n1",
-      "type": "APPROVAL",
-      "title": "技术负责人代码审查",
-      "approverType": "ROLE",
-      "approverValue": "admin"
-    },
-    {
-      "id": "dep_n2",
-      "type": "SCRIPT",
-      "title": "自动构建与测试",
-      "props": {
-        "scriptType": "GROOVY",
-        "scriptContent": "return [buildStatus: \\\"SUCCESS\\\", buildBranch: branch, buildVersion: version, buildFinishedAt: System.currentTimeMillis()]",
-        "continueOnError": false
-      }
-    },
-    {
-      "id": "dep_n3",
-      "type": "APPROVAL",
-      "title": "发布审批",
-      "approverType": "ROLE",
-      "approverValue": "manager"
-    },
-    {
-      "id": "dep_n4",
-      "type": "TIMER",
-      "title": "等待发布窗口",
-      "props": {
-        "timerType": "DELAY",
-        "delayMinutes": 1
-      }
-    },
-    {
-      "id": "dep_n5",
-      "type": "PARALLEL",
-      "title": "并行执行（部署+监控）",
-      "approverType": "ROLE",
-      "approverValue": "admin",
-      "branchStrategy": "PARALLEL"
-    },
-    {
-      "id": "dep_n8",
-      "type": "MANUAL",
-      "title": "发布后验证确认",
-      "approverType": "ROLE",
-      "approverValue": "admin",
-      "props": {
-        "taskDescription": "验证发布后系统功能正常，检查关键业务指标",
-        "priority": "HIGH"
-      }
-    },
-    {
-      "id": "dep_n9",
-      "type": "NOTIFICATION",
-      "title": "通知发布完成",
-      "props": {
-        "recipientType": "INITIATOR",
-        "notificationTitle": "发布完成通知",
-        "notificationContent": "版本 ${version} 已成功发布到生产环境。"
-      }
-    },
-    {
-      "id": "dep_end",
-      "type": "END",
-      "title": "流程结束"
-    },
-    {
-      "id": "dep_b1",
-      "type": "CONDITION",
-      "title": "执行部署"
-    },
-    {
-      "id": "dep_n6",
-      "type": "SCRIPT",
-      "title": "执行自动部署",
-      "props": {
-        "scriptType": "GROOVY",
-        "scriptContent": "return [deployStatus: \\\"SUCCESS\\\", deployedVersion: version, deployedAt: System.currentTimeMillis()]",
-        "continueOnError": false
-      }
-    },
-    {
-      "id": "dep_b2",
-      "type": "CONDITION",
-      "title": "监控告警"
-    },
-    {
-      "id": "dep_n7",
-      "type": "NOTIFICATION",
-      "title": "通知运维团队监控",
-      "props": {
-        "recipientType": "ROLE",
-        "recipientValue": "admin",
-        "notificationTitle": "发布监控通知",
-        "notificationContent": "版本 ${version} 正在发布，请密切关注系统监控指标。"
-      }
-    }
-  ],
-  "edges": [
-    {
-      "id": "start->dep_n1",
-      "source": "start",
-      "target": "dep_n1"
-    },
-    {
-      "id": "dep_n1->dep_n2",
-      "source": "dep_n1",
-      "target": "dep_n2"
-    },
-    {
-      "id": "dep_n2->dep_n3",
-      "source": "dep_n2",
-      "target": "dep_n3"
-    },
-    {
-      "id": "dep_n3->dep_n4",
-      "source": "dep_n3",
-      "target": "dep_n4"
-    },
-    {
-      "id": "dep_n4->dep_n5",
-      "source": "dep_n4",
-      "target": "dep_n5"
-    },
-    {
-      "id": "dep_n5->dep_n8",
-      "source": "dep_n5",
-      "target": "dep_n8",
-      "isDefault": true
-    },
-    {
-      "id": "dep_n8->dep_n9",
-      "source": "dep_n8",
-      "target": "dep_n9"
-    },
-    {
-      "id": "dep_n9->dep_end",
-      "source": "dep_n9",
-      "target": "dep_end"
-    },
-    {
-      "id": "dep_n5->dep_b1",
-      "source": "dep_n5",
-      "target": "dep_b1"
-    },
-    {
-      "id": "dep_b1->dep_n6",
-      "source": "dep_b1",
-      "target": "dep_n6"
-    },
-    {
-      "id": "dep_n5->dep_b2",
-      "source": "dep_n5",
-      "target": "dep_b2"
-    },
-    {
-      "id": "dep_b2->dep_n7",
-      "source": "dep_b2",
-      "target": "dep_n7"
-    }
-  ]
-}',
-1, 'active', 'system', NULL);
-
--- HR ESS / 培训新增工作流模板（与 WorkflowBusinessTypeContributor 新增三个 businessType 对齐）
-INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-hr-cert-001', '证明开具审批', '员工提交 → 部门经理审批 → HR 出具 → 生成 PDF', 2,
-'["证明","人事","ESS","模板"]',
-'{
-  "nodes": [
-    {
-      "id": "start",
-      "type": "START",
-      "title": "申请证明"
-    },
-    {
-      "id": "n1",
-      "type": "APPROVAL",
-      "title": "部门经理审批",
-      "approverType": "DEPT_MANAGER"
-    },
-    {
-      "id": "n2",
-      "type": "APPROVAL",
-      "title": "HR 出具",
-      "approverType": "ROLE",
-      "approverValue": "hr"
-    },
-    {
-      "id": "end",
-      "type": "END",
-      "title": "流程结束"
-    }
-  ],
-  "edges": [
-    {
-      "id": "start->n1",
-      "source": "start",
-      "target": "n1"
-    },
-    {
-      "id": "n1->n2",
-      "source": "n1",
-      "target": "n2"
-    },
-    {
-      "id": "n2->end",
-      "source": "n2",
-      "target": "end"
-    }
-  ]
-}',
-1, 'active', 'system', NULL);
-
-INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-hr-contract-sign-001', '电子合同签署', 'HR 发起 → 员工签署 → HR 复核归档', 2,
-'["合同","签署","ESS","模板"]',
-'{
-  "nodes": [
-    {
-      "id": "start",
-      "type": "START",
-      "title": "发起签署"
-    },
-    {
-      "id": "n1",
-      "type": "APPROVAL",
-      "title": "员工签署",
-      "approverType": "USER",
-      "approverValue": "${signerId}"
-    },
-    {
-      "id": "n2",
-      "type": "APPROVAL",
-      "title": "HR 复核归档",
-      "approverType": "ROLE",
-      "approverValue": "hr"
-    },
-    {
-      "id": "end",
-      "type": "END",
-      "title": "流程结束"
-    }
-  ],
-  "edges": [
-    {
-      "id": "start->n1",
-      "source": "start",
-      "target": "n1"
-    },
-    {
-      "id": "n1->n2",
-      "source": "n1",
-      "target": "n2"
-    },
-    {
-      "id": "n2->end",
-      "source": "n2",
-      "target": "end"
-    }
-  ]
-}',
-1, 'active', 'system', NULL);
-
-INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-hr-training-enroll-001', '培训报名审批', '员工提交 → 部门经理审批 → HR 审核', 2,
-'["培训","报名","人事","模板"]',
-'{
-  "nodes": [
-    {
-      "id": "start",
-      "type": "START",
-      "title": "提交报名"
-    },
-    {
-      "id": "n1",
-      "type": "APPROVAL",
-      "title": "部门经理审批",
-      "approverType": "DEPT_MANAGER"
-    },
-    {
-      "id": "n2",
-      "type": "APPROVAL",
-      "title": "HR 审核",
-      "approverType": "ROLE",
-      "approverValue": "hr"
-    },
-    {
-      "id": "end",
-      "type": "END",
-      "title": "流程结束"
-    }
-  ],
-  "edges": [
-    {
-      "id": "start->n1",
-      "source": "start",
-      "target": "n1"
-    },
-    {
-      "id": "n1->n2",
-      "source": "n1",
-      "target": "n2"
-    },
-    {
-      "id": "n2->end",
-      "source": "n2",
-      "target": "end"
-    }
-  ]
-}',
-1, 'active', 'system', NULL);
-
--- HR 人才盘点工作流模板（与 WorkflowBusinessTypeContributor 新增两个 businessType 对齐）
-INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-hr-talent-review-001', '人才盘点发布审批', 'HR 发起 → 部门总监审批 → 人事总监审批 → 发布', 2,
-'["人才盘点","人事","模板"]',
-'{
-  "nodes": [
-    {
-      "id": "start",
-      "type": "START",
-      "title": "提交盘点发布"
-    },
-    {
-      "id": "n1",
-      "type": "APPROVAL",
-      "title": "部门总监审批",
-      "approverType": "DEPT_DIRECTOR"
-    },
-    {
-      "id": "n2",
-      "type": "APPROVAL",
-      "title": "人事总监审批",
-      "approverType": "ROLE",
-      "approverValue": "hr_director"
-    },
-    {
-      "id": "end",
-      "type": "END",
-      "title": "流程结束"
-    }
-  ],
-  "edges": [
-    {
-      "id": "start->n1",
-      "source": "start",
-      "target": "n1"
-    },
-    {
-      "id": "n1->n2",
-      "source": "n1",
-      "target": "n2"
-    },
-    {
-      "id": "n2->end",
-      "source": "n2",
-      "target": "end"
-    }
-  ]
-}',
-1, 'active', 'system', NULL);
-
-INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-hr-talent-succession-001', '继任计划发布审批', 'HR 发起 → 直属领导审批 → CEO 审批 → 发布', 2,
-'["继任","人才","人事","模板"]',
-'{
-  "nodes": [
-    {
-      "id": "start",
-      "type": "START",
-      "title": "提交继任发布"
-    },
-    {
-      "id": "n1",
-      "type": "APPROVAL",
-      "title": "直属领导审批",
-      "approverType": "DEPT_MANAGER"
-    },
-    {
-      "id": "n2",
-      "type": "APPROVAL",
-      "title": "CEO 审批",
-      "approverType": "ROLE",
-      "approverValue": "ceo"
-    },
-    {
-      "id": "end",
-      "type": "END",
-      "title": "流程结束"
-    }
-  ],
-  "edges": [
-    {
-      "id": "start->n1",
-      "source": "start",
-      "target": "n1"
-    },
-    {
-      "id": "n1->n2",
-      "source": "n1",
-      "target": "n2"
-    },
-    {
-      "id": "n2->end",
-      "source": "n2",
-      "target": "end"
-    }
-  ]
-}',
-1, 'active', 'system', NULL);
-
--- HR 福利申领工作流模板（HR_BENEFIT_REQUEST）
-INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-hr-benefit-request-001', '福利申领审批', '员工发起 → 直属上级审批 → HR 审批 → 发放', 2,
-'["福利","HR","模板"]',
-'{
-  "nodes": [
-    {
-      "id": "start",
-      "type": "START",
-      "title": "提交福利申领"
-    },
-    {
-      "id": "n1",
-      "type": "APPROVAL",
-      "title": "直属上级审批",
-      "approverType": "DEPT_MANAGER"
-    },
-    {
-      "id": "n2",
-      "type": "APPROVAL",
-      "title": "HR 审批",
-      "approverType": "ROLE",
-      "approverValue": "hr"
-    },
-    {
-      "id": "end",
-      "type": "END",
-      "title": "流程结束"
-    }
-  ],
-  "edges": [
-    {
-      "id": "start->n1",
-      "source": "start",
-      "target": "n1"
-    },
-    {
-      "id": "n1->n2",
-      "source": "n1",
-      "target": "n2"
-    },
-    {
-      "id": "n2->end",
-      "source": "n2",
-      "target": "end"
-    }
-  ]
-}',
-1, 'active', 'system', NULL);
-
--- HR 积分商城高价值订单工作流模板（HR_MALL_ORDER）
-INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-hr-mall-order-001', '积分商城高价值订单审批', '员工下单 → HR 审批 → 发货', 2,
-'["积分","商城","HR","模板"]',
-'{
-  "nodes": [
-    {
-      "id": "start",
-      "type": "START",
-      "title": "提交订单"
-    },
-    {
-      "id": "n1",
-      "type": "APPROVAL",
-      "title": "HR 审批",
-      "approverType": "ROLE",
-      "approverValue": "hr"
-    },
-    {
-      "id": "end",
-      "type": "END",
-      "title": "流程结束"
-    }
-  ],
-  "edges": [
-    {
-      "id": "start->n1",
-      "source": "start",
-      "target": "n1"
-    },
-    {
-      "id": "n1->end",
-      "source": "n1",
-      "target": "end"
-    }
-  ]
-}',
-1, 'active', 'system', NULL);
-
--- HR 工伤认定工作流模板（HR_WORK_INJURY）
-INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-hr-work-injury-001', '工伤认定审批', 'HR 提交 → 部门负责人审批 → 法务/合规审批 → 确定伤残等级', 2,
-'["工伤","HR","模板"]',
-'{
-  "nodes": [
-    {
-      "id": "start",
-      "type": "START",
-      "title": "提交工伤认定"
-    },
-    {
-      "id": "n1",
-      "type": "APPROVAL",
-      "title": "部门负责人审批",
-      "approverType": "DEPT_MANAGER"
-    },
-    {
-      "id": "n2",
-      "type": "APPROVAL",
-      "title": "法务/合规审批",
-      "approverType": "ROLE",
-      "approverValue": "legal"
-    },
-    {
-      "id": "end",
-      "type": "END",
-      "title": "流程结束"
-    }
-  ],
-  "edges": [
-    {
-      "id": "start->n1",
-      "source": "start",
-      "target": "n1"
-    },
-    {
-      "id": "n1->n2",
-      "source": "n1",
-      "target": "n2"
-    },
-    {
-      "id": "n2->end",
-      "source": "n2",
-      "target": "end"
-    }
-  ]
-}',
-1, 'active', 'system', NULL);
-
--- HR 劳动争议处理工作流模板（HR_LABOR_DISPUTE）
-INSERT IGNORE INTO cloud_flow_db.wf_template (id, name, description, category_id, tags, definition, is_system, status, created_by, tenant_id) VALUES
-('tpl-hr-labor-dispute-001', '劳动争议处理审批', 'HR 受理 → 法务介入 → 总经理审批', 2,
-'["劳动争议","仲裁","HR","模板"]',
-'{
-  "nodes": [
-    {
-      "id": "start",
-      "type": "START",
-      "title": "提交劳动争议处理"
-    },
-    {
-      "id": "n1",
-      "type": "APPROVAL",
-      "title": "法务介入",
-      "approverType": "ROLE",
-      "approverValue": "legal"
-    },
-    {
-      "id": "n2",
-      "type": "APPROVAL",
-      "title": "总经理审批",
-      "approverType": "ROLE",
-      "approverValue": "ceo"
-    },
-    {
-      "id": "end",
-      "type": "END",
-      "title": "流程结束"
-    }
-  ],
-  "edges": [
-    {
-      "id": "start->n1",
-      "source": "start",
-      "target": "n1"
-    },
-    {
-      "id": "n1->n2",
-      "source": "n1",
-      "target": "n2"
-    },
-    {
-      "id": "n2->end",
-      "source": "n2",
-      "target": "end"
-    }
-  ]
-}',
-1, 'active', 'system', NULL);
-
 -- =========================================================
 -- 四、OA 与协同种子数据（迁移自 04.cloudflow-oa.sql）
 -- =========================================================
@@ -7993,94 +4224,6 @@ INSERT IGNORE INTO cloud_flow_db.oa_work_task (title, description, assignee_id, 
 INSERT IGNORE INTO cloud_flow_db.oa_duty_schedule (title, schedule_type, duty_date, shift_type, start_time, end_time, user_id, user_name, dept_id, location, duty_content, status, create_by, create_time) VALUES
 ('周一日常值班', 'DAILY', DATE_ADD(CURDATE(), INTERVAL 1 DAY), 'DAY', '09:00:00', '18:00:00', 1, 'admin', NULL, '前台', '负责来访接待和电话转接', 'SCHEDULED', 'admin', NOW()),
 ('周一夜班值班', 'DAILY', DATE_ADD(CURDATE(), INTERVAL 1 DAY), 'NIGHT', '18:00:00', '09:00:00', 1, 'admin', NULL, '监控室', '负责安全巡查和监控', 'SCHEDULED', 'admin', NOW());
-
--- =========================================================
--- 一、清理当前演示数据（仅清理本脚本使用的演示编号，避免污染原始测试数据）
--- =========================================================
-
--- -----------------------------
--- 1.1 工作流关联数据清理
--- -----------------------------
-DELETE FROM cloud_flow_db.wf_task_read WHERE task_id IN (
-  'demo_task_002','demo_task_003','demo_task_004','demo_task_007','demo_task_008','demo_task_011','demo_task_012','demo_task_013',
-  'demo_task_014'
-);
-
-DELETE FROM cloud_flow_db.wf_task_urge WHERE task_id IN (
-  'demo_task_002','demo_task_004','demo_task_007','demo_task_011','demo_task_014'
-);
-
-DELETE FROM cloud_flow_db.wf_task_attachment WHERE task_id IN (
-  'demo_task_002','demo_task_004','demo_task_007','demo_task_011','demo_task_014'
-);
-
-DELETE FROM cloud_flow_db.wf_task_delegation WHERE task_id IN (
-  'demo_task_004','demo_task_011'
-);
-
-DELETE FROM cloud_flow_db.wf_task_candidate WHERE task_id IN (
-  'demo_task_002','demo_task_004','demo_task_011','demo_task_014'
-);
-
-DELETE FROM cloud_flow_db.wf_task_add_sign WHERE add_sign_id IN (
-  'demo_addsign_001','demo_addsign_002'
-);
-
-DELETE FROM cloud_flow_db.wf_countersign_vote WHERE countersign_id IN (
-  'demo_cs_003','demo_cs_011'
-);
-
-DELETE FROM cloud_flow_db.wf_countersign_task WHERE countersign_id IN (
-  'demo_cs_003','demo_cs_011'
-);
-
-DELETE FROM cloud_flow_db.wf_process_snapshot WHERE instance_id IN (
-  'demo_inst_003','demo_inst_005','demo_inst_011'
-);
-
-DELETE FROM cloud_flow_db.wf_node_record WHERE instance_id IN (
-  'demo_inst_003','demo_inst_005','demo_inst_011','demo_inst_012'
-);
-
-DELETE effect FROM cloud_flow_db.wf_urge_effect effect
-JOIN cloud_flow_db.wf_task_urge urge ON urge.id=effect.urge_id AND urge.tenant_id=effect.tenant_id
-WHERE urge.task_id IN (
-  'demo_task_002','demo_task_004','demo_task_007','demo_task_011','demo_task_014'
-);
-
-
-DELETE FROM cloud_flow_db.wf_process_copy WHERE instance_id IN (
-  'demo_inst_003','demo_inst_005','demo_inst_011','demo_inst_012'
-);
-
-DELETE FROM cloud_flow_db.wf_transaction_message WHERE business_id IN (
-  'demo_inst_003','demo_inst_005','demo_inst_011','demo_inst_012'
-);
-
-DELETE FROM cloud_flow_db.wf_deploy_impact WHERE id IN (98001,98002);
-
-DELETE FROM cloud_flow_db.wf_deploy_rollback_history WHERE id IN (98001);
-
-DELETE FROM cloud_flow_db.wf_deploy_record WHERE id IN (98001,98002);
-
-
-DELETE FROM cloud_flow_db.wf_template_archive WHERE id IN ('demo_archive_001');
-
-DELETE FROM cloud_flow_db.wf_template WHERE id IN ('demo_tpl_vehicle_001');
-
-DELETE FROM cloud_flow_db.wf_task_history WHERE history_id IN (
-  'demo_hist_003','demo_hist_004','demo_hist_005','demo_hist_006','demo_hist_009','demo_hist_011','demo_hist_012','demo_hist_015',
-  'demo_hist_016','demo_hist_017','demo_hist_018','demo_hist_021','demo_hist_022'
-);
-
-DELETE FROM cloud_flow_db.wf_task WHERE task_id IN (
-  'demo_task_002','demo_task_003','demo_task_004','demo_task_007','demo_task_008','demo_task_011','demo_task_012','demo_task_013',
-  'demo_task_014'
-);
-
-DELETE FROM cloud_flow_db.wf_process_instance WHERE instance_id IN (
-  'demo_inst_003','demo_inst_004','demo_inst_005','demo_inst_006','demo_inst_011','demo_inst_012'
-);
 
 -- -----------------------------
 -- 1.2 业务表数据清理
@@ -8702,335 +4845,6 @@ INSERT IGNORE INTO cloud_flow_db.biz_business_trip (
  'https://demo.cloudflow.local/files/trip/cc202603110002-summary.pdf',
  'APPROVED', 103, '人力资源部', '0', 'zhao', DATE_SUB(NOW(), INTERVAL 13 DAY), 'zhao', DATE_SUB(NOW(), INTERVAL 10 DAY));
 
--- -----------------------------
--- 3.4 用车审批业务（与工作流直接关联）
--- -----------------------------
--- 说明：oa_vehicle_usage.usage_id = 9001 已在上文插入，并绑定 process_instance_id = demo_inst_012
-
--- =========================================================
--- 四、工作流实例、任务、轨迹、通知、抄送、催办、附件等展示数据
--- =========================================================
-
--- -----------------------------
--- 4.1 流程实例
--- -----------------------------
-DELETE FROM cloud_flow_db.wf_task_read
-WHERE task_id LIKE 'demo_task_%';
-
-DELETE FROM cloud_flow_db.wf_task_urge
-WHERE task_id LIKE 'demo_task_%';
-
-DELETE FROM cloud_flow_db.wf_task_attachment
-WHERE attachment_id LIKE 'demo_att_%';
-
-DELETE FROM cloud_flow_db.wf_task_candidate
-WHERE task_id LIKE 'demo_task_%';
-
-DELETE FROM cloud_flow_db.wf_task_delegation
-WHERE delegation_id LIKE 'demo_delegate_%';
-
-DELETE FROM cloud_flow_db.wf_task_add_sign
-WHERE add_sign_id LIKE 'demo_addsign_%';
-
-DELETE FROM cloud_flow_db.wf_countersign_vote
-WHERE countersign_id LIKE 'demo_cs_%';
-
-DELETE FROM cloud_flow_db.wf_countersign_task
-WHERE countersign_id LIKE 'demo_cs_%';
-
-DELETE FROM cloud_flow_db.wf_process_snapshot
-WHERE snapshot_id LIKE 'demo_snap_%';
-
-DELETE FROM cloud_flow_db.wf_node_record
-WHERE instance_id LIKE 'demo_inst_%';
-
-DELETE FROM cloud_flow_db.wf_transaction_message
-WHERE message_id LIKE 'demo_msg_%';
-
-DELETE effect FROM cloud_flow_db.wf_urge_effect effect
-JOIN cloud_flow_db.wf_task_urge urge ON urge.id=effect.urge_id AND urge.tenant_id=effect.tenant_id
-WHERE urge.task_id LIKE 'demo_task_%';
-
-
-DELETE FROM cloud_flow_db.wf_process_copy
-WHERE instance_id LIKE 'demo_inst_%';
-
-DELETE FROM cloud_flow_db.wf_task_history
-WHERE history_id LIKE 'demo_hist_%';
-
-DELETE FROM cloud_flow_db.wf_task
-WHERE task_id LIKE 'demo_task_%'
-   OR instance_id LIKE 'demo_inst_%';
-
-DELETE FROM cloud_flow_db.wf_process_instance
-WHERE instance_id LIKE 'demo_inst_%';
-
-INSERT IGNORE INTO cloud_flow_db.wf_process_instance (
-  instance_id, tenant_id, process_def_key, definition_id, business_key, title, start_user_id, start_user_name,
-  status, start_time, end_time, variables, priority, process_no, dept_id, create_by, update_by, create_time, update_time,
-  deleted, parent_instance_id, parent_node_key
-) VALUES
-('demo_inst_003', 100000, 'biz_reimburse', 'wf_reimburse', 'EXPENSE_CLAIM:9001', '张三的杭州出差报销', 5, '张三',
- 'RUNNING', DATE_SUB(NOW(), INTERVAL 16 HOUR), NULL,
- JSON_OBJECT('claimNo','BX202603110001','amount',2680.50,'category','TRAVEL','deptName','研发部'),
- 'HIGH', 'PROC-DEMO-20260311-003', 101, 'zhang', 'zhang', DATE_SUB(NOW(), INTERVAL 16 HOUR), DATE_SUB(NOW(), INTERVAL 1 HOUR), '0', NULL, NULL),
-
-('demo_inst_004', 100000, 'biz_reimburse', 'wf_reimburse', 'EXPENSE_CLAIM:9002', '王财务的办公采购报销', 3, '王财务',
- 'PASSED', DATE_SUB(NOW(), INTERVAL 8 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY),
- JSON_OBJECT('claimNo','BX202603110002','amount',860.00,'category','OFFICE','deptName','财务部'),
- 'NORMAL', 'PROC-DEMO-20260311-004', 102, 'wang', 'wang', DATE_SUB(NOW(), INTERVAL 8 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY), '0', NULL, NULL),
-
-('demo_inst_005', 100000, 'biz_payment', 'wf_payment', 'PAYMENT_REQUEST:9001', '年度运维服务付款申请', 3, '王财务',
- 'RUNNING', DATE_SUB(NOW(), INTERVAL 14 HOUR), NULL,
- JSON_OBJECT('paymentNo','FK202603110001','amount',128000.00,'paymentType','SERVICE','deptName','财务部'),
- 'URGENT', 'PROC-DEMO-20260311-005', 102, 'wang', 'wang', DATE_SUB(NOW(), INTERVAL 14 HOUR), DATE_SUB(NOW(), INTERVAL 30 MINUTE), '0', NULL, NULL),
-
-('demo_inst_006', 100000, 'biz_payment', 'wf_payment', 'PAYMENT_REQUEST:9002', '显示设备采购尾款付款申请', 3, '王财务',
- 'PASSED', DATE_SUB(NOW(), INTERVAL 10 DAY), DATE_SUB(NOW(), INTERVAL 4 DAY),
- JSON_OBJECT('paymentNo','FK202603110002','amount',32000.00,'paymentType','PURCHASE','deptName','财务部'),
- 'NORMAL', 'PROC-DEMO-20260311-006', 102, 'wang', 'wang', DATE_SUB(NOW(), INTERVAL 10 DAY), DATE_SUB(NOW(), INTERVAL 4 DAY), '0', NULL, NULL),
-
-('demo_inst_011', 100000, 'business_trip', 'wf_business_trip', 'BUSINESS_TRIP:9001', '张三的杭州客户出差申请', 5, '张三',
- 'RUNNING', DATE_SUB(NOW(), INTERVAL 11 HOUR), NULL,
- JSON_OBJECT('tripNo','CC202603110001','destination','杭州','tripDays',3.0,'projectName','智慧园区二期项目'),
- 'URGENT', 'PROC-DEMO-20260311-011', 101, 'zhang', 'zhang', DATE_SUB(NOW(), INTERVAL 11 HOUR), DATE_SUB(NOW(), INTERVAL 40 MINUTE), '0', NULL, NULL),
-
-('demo_inst_012', 100000, 'vehicle_approval', 'wf_vehicle_approval', 'VEHICLE_USAGE:9001', '李经理的客户拜访用车申请', 2, '李经理',
- 'RUNNING', DATE_SUB(NOW(), INTERVAL 3 HOUR), NULL,
- JSON_OBJECT('usageId',9001,'vehicleId',9001,'destination','浦东新区星河集团总部','passengerCount',4),
- 'HIGH', 'PROC-DEMO-20260311-012', 101, 'li', 'li', DATE_SUB(NOW(), INTERVAL 3 HOUR), DATE_SUB(NOW(), INTERVAL 20 MINUTE), '0', NULL, NULL);
-
--- -----------------------------
--- 4.2 当前待办任务
--- -----------------------------
-INSERT IGNORE INTO cloud_flow_db.wf_task (
-  task_id, tenant_id, instance_id, node_key, node_name, assignee, assignee_name, proxy_user_id, candidate_roles,
-  status, priority, is_timeout, create_time, due_time
-) VALUES
-('demo_task_002', 100000, 'demo_inst_003', 'b2', '财务总监审批', 3, '王财务', NULL, 'finance', 'TODO', 'HIGH', 1, DATE_SUB(NOW(), INTERVAL 5 HOUR), DATE_ADD(NOW(), INTERVAL 6 HOUR)),
-('demo_task_003', 100000, 'demo_inst_005', 'n1', '财务主管审批', 3, '王财务', NULL, 'finance', 'DONE', 'URGENT', 0, DATE_SUB(NOW(), INTERVAL 14 HOUR), DATE_SUB(NOW(), INTERVAL 8 HOUR)),
-('demo_task_004', 100000, 'demo_inst_005', 'b2', '总经理审批', 1, 'Admin', NULL, 'admin', 'TODO', 'URGENT', 0, DATE_SUB(NOW(), INTERVAL 2 HOUR), DATE_ADD(NOW(), INTERVAL 10 HOUR)),
-('demo_task_007', 100000, 'demo_inst_011', 'n1', '部门经理审批', 2, '李经理', NULL, 'manager', 'TODO', 'URGENT', 0, DATE_SUB(NOW(), INTERVAL 11 HOUR), DATE_ADD(NOW(), INTERVAL 20 HOUR)),
-('demo_task_008', 100000, 'demo_inst_012', 'n1', '直属上级审批', 1, 'Admin', NULL, 'admin', 'TODO', 'HIGH', 0, DATE_SUB(NOW(), INTERVAL 3 HOUR), DATE_ADD(NOW(), INTERVAL 12 HOUR)),
-('demo_task_011', 100000, 'demo_inst_004', 'n1', '直属上级审批', 1, 'Admin', NULL, 'admin', 'APPROVED', 'NORMAL', 0, DATE_SUB(NOW(), INTERVAL 8 DAY), DATE_SUB(NOW(), INTERVAL 7 DAY)),
-('demo_task_012', 100000, 'demo_inst_004', 'b1', '财务主管审批', 3, '王财务', NULL, 'finance', 'APPROVED', 'NORMAL', 0, DATE_SUB(NOW(), INTERVAL 7 DAY), DATE_SUB(NOW(), INTERVAL 6 DAY)),
-('demo_task_013', 100000, 'demo_inst_006', 'n1', '财务主管审批', 3, '王财务', NULL, 'finance', 'APPROVED', 'NORMAL', 0, DATE_SUB(NOW(), INTERVAL 10 DAY), DATE_SUB(NOW(), INTERVAL 8 DAY)),
-('demo_task_014', 100000, 'demo_inst_006', 'b1', '财务总监审批', 3, '王财务', NULL, 'finance', 'APPROVED', 'NORMAL', 0, DATE_SUB(NOW(), INTERVAL 8 DAY), DATE_SUB(NOW(), INTERVAL 6 DAY));
-
--- -----------------------------
--- 4.3 任务历史
--- -----------------------------
-INSERT IGNORE INTO cloud_flow_db.wf_task_history (
-  history_id, tenant_id, task_id, instance_id, node_name, node_key, operator_id, operator_name, action, comment,
-  duration_seconds, variables_changed, create_time
-) VALUES
-('demo_hist_003', 100000, 'demo_task_011', 'demo_inst_004', '直属上级审批', 'n1', 1, 'Admin', 'APPROVE', '采购事项合理，进入财务审核。', 2400,
- '{"approveNode":"leader"}', DATE_SUB(NOW(), INTERVAL 7 DAY)),
-('demo_hist_004', 100000, 'demo_task_012', 'demo_inst_004', '财务主管审批', 'b1', 3, '王财务', 'APPROVE', '票据齐全，准予报销。', 3600,
- '{"status":"PAID"}', DATE_SUB(NOW(), INTERVAL 6 DAY)),
-
-('demo_hist_005', 100000, 'demo_task_013', 'demo_inst_006', '财务主管审批', 'n1', 3, '王财务', 'APPROVE', '金额与合同一致，提交财务总监。', 2100,
- '{"amount":32000}', DATE_SUB(NOW(), INTERVAL 8 DAY)),
-('demo_hist_006', 100000, 'demo_task_014', 'demo_inst_006', '财务总监审批', 'b1', 3, '王财务', 'APPROVE', '尾款支付完成，已通知出纳。', 1800,
- '{"status":"PAID"}', DATE_SUB(NOW(), INTERVAL 6 DAY)),
-
-('demo_hist_009', 100000, 'demo_task_003', 'demo_inst_005', '财务主管审批', 'n1', 3, '王财务', 'APPROVE', '预算已锁定，提交总经理终审。', 3200,
- '{"nextNode":"b2"}', DATE_SUB(NOW(), INTERVAL 2 HOUR)),
-('demo_hist_011', 100000, 'demo_task_002', 'demo_inst_003', '提交报销', 'root', 5, '张三', 'SUBMIT', '已提交杭州客户拜访差旅报销。', 180,
- '{"claimNo":"BX202603110001","amount":2680.50}', DATE_SUB(NOW(), INTERVAL 16 HOUR)),
-('demo_hist_012', 100000, 'demo_task_004', 'demo_inst_005', '提交付款申请', 'root', 3, '王财务', 'SUBMIT', '付款申请已发起。', 100,
- '{"paymentNo":"FK202603110001","amount":128000.00}', DATE_SUB(NOW(), INTERVAL 14 HOUR)),
-('demo_hist_015', 100000, 'demo_task_007', 'demo_inst_011', '提交出差申请', 'root', 5, '张三', 'SUBMIT', '杭州客户出差申请已提交。', 120,
- '{"tripNo":"CC202603110001","destination":"杭州"}', DATE_SUB(NOW(), INTERVAL 11 HOUR)),
-('demo_hist_016', 100000, 'demo_task_008', 'demo_inst_012', '提交用车申请', 'root', 2, '李经理', 'SUBMIT', '客户拜访用车申请已提交。', 90,
- '{"usageId":9001,"vehicleId":9001}', DATE_SUB(NOW(), INTERVAL 3 HOUR)),
-('demo_hist_017', 100000, 'demo_task_002', 'demo_inst_003', '直属上级审批', 'n1', 2, '李经理', 'APPROVE', '差旅真实发生，票据已验真。', 2400,
- '{"amount":2680.50,"route":"财务总监审批"}', DATE_SUB(NOW(), INTERVAL 6 HOUR)),
-('demo_hist_018', 100000, 'demo_task_004', 'demo_inst_005', '转办记录', 'b2', 1, 'Admin', 'DELEGATE', '总经理外出，先由本人稍后处理，保留原审批人。', 300,
- '{"delegate":"none"}', DATE_SUB(NOW(), INTERVAL 70 MINUTE)),
-('demo_hist_021', 100000, 'demo_task_007', 'demo_inst_011', '催办记录', 'n1', 5, '张三', 'URGE', '客户要求尽快确认出差安排。', 30,
- '{"urgeCount":1}', DATE_SUB(NOW(), INTERVAL 40 MINUTE)),
-('demo_hist_022', 100000, 'demo_task_008', 'demo_inst_012', '催办记录', 'n1', 2, '李经理', 'URGE', '客户明日上午来访，请尽快审批派车。', 30,
- '{"urgeCount":1}', DATE_SUB(NOW(), INTERVAL 20 MINUTE));
-
--- -----------------------------
--- 4.4 任务已读、催办、附件、候选人、委托、加签
--- -----------------------------
-INSERT IGNORE INTO cloud_flow_db.wf_task_read (tenant_id, task_id, user_id, read_time) VALUES
-(100000, 'demo_task_002', 3, DATE_SUB(NOW(), INTERVAL 50 MINUTE)),
-(100000, 'demo_task_004', 1, DATE_SUB(NOW(), INTERVAL 40 MINUTE)),
-(100000, 'demo_task_007', 2, DATE_SUB(NOW(), INTERVAL 30 MINUTE)),
-(100000, 'demo_task_008', 1, DATE_SUB(NOW(), INTERVAL 15 MINUTE));
-
-INSERT IGNORE INTO cloud_flow_db.wf_task_urge (tenant_id, task_id, sender_id, recipient_id, reason, create_time) VALUES
-(100000, 'demo_task_002', 5, 3, '报销需在本周财务结算前完成。', DATE_SUB(NOW(), INTERVAL 55 MINUTE)),
-(100000, 'demo_task_004', 3, 1, '年度服务费付款窗口临近。', DATE_SUB(NOW(), INTERVAL 35 MINUTE)),
-(100000, 'demo_task_007', 5, 2, '客户已确认出差日程，请尽快审批。', DATE_SUB(NOW(), INTERVAL 40 MINUTE)),
-(100000, 'demo_task_011', 3, 1, '历史报销流程演示时可展示催办记录。', DATE_SUB(NOW(), INTERVAL 7 DAY)),
-(100000, 'demo_task_014', 3, 3, '财务节点自催办测试数据。', DATE_SUB(NOW(), INTERVAL 6 DAY));
-
-INSERT IGNORE INTO cloud_flow_db.wf_task_attachment (
-  attachment_id, tenant_id, task_id, instance_id, file_name, file_path, file_size, file_type, upload_user_id, upload_time
-) VALUES
-('demo_att_001', 100000, 'demo_task_002', 'demo_inst_003', '杭州出差高铁票.jpg', '/demo/workflow/expense/train-ticket.jpg', 245781, 'jpg', 5, DATE_SUB(NOW(), INTERVAL 15 HOUR)),
-('demo_att_002', 100000, 'demo_task_002', 'demo_inst_003', '酒店发票.pdf', '/demo/workflow/expense/hotel-invoice.pdf', 538920, 'pdf', 5, DATE_SUB(NOW(), INTERVAL 15 HOUR)),
-('demo_att_003', 100000, 'demo_task_004', 'demo_inst_005', '年度运维合同.pdf', '/demo/workflow/payment/service-contract.pdf', 1864022, 'pdf', 3, DATE_SUB(NOW(), INTERVAL 13 HOUR)),
-('demo_att_004', 100000, 'demo_task_004', 'demo_inst_005', '付款审批说明.docx', '/demo/workflow/payment/approval-note.docx', 86530, 'docx', 3, DATE_SUB(NOW(), INTERVAL 12 HOUR)),
-('demo_att_006', 100000, 'demo_task_007', 'demo_inst_011', '客户培训议程.pdf', '/demo/workflow/trip/training-agenda.pdf', 280600, 'pdf', 5, DATE_SUB(NOW(), INTERVAL 10 HOUR)),
-('demo_att_007', 100000, 'demo_task_011', 'demo_inst_004', '采购报销清单.pdf', '/demo/workflow/history/office-expense-list.pdf', 221100, 'pdf', 3, DATE_SUB(NOW(), INTERVAL 8 DAY)),
-('demo_att_008', 100000, 'demo_task_014', 'demo_inst_006', '显示设备采购发票.pdf', '/demo/workflow/history/display-invoice.pdf', 401231, 'pdf', 3, DATE_SUB(NOW(), INTERVAL 9 DAY));
-
-INSERT IGNORE INTO cloud_flow_db.wf_task_candidate
-(candidate_id, tenant_id, task_id, instance_id, user_id, user_name, candidate_type, status, create_time, version, claim_time) VALUES
-('cand_demo_task_002_finance', 100000, 'demo_task_002', 'demo_inst_002', 3, 'wang', 'ROLE', 'PENDING', DATE_SUB(NOW(), INTERVAL 5 HOUR), 0, NULL),
-('cand_demo_task_004_admin',   100000, 'demo_task_004', 'demo_inst_005', 1, 'Admin',  'ROLE', 'PENDING', DATE_SUB(NOW(), INTERVAL 2 HOUR), 0, NULL),
-('cand_demo_task_011_admin',   100000, 'demo_task_011', 'demo_inst_004', 1, 'Admin',  'ROLE', 'PENDING', DATE_SUB(NOW(), INTERVAL 8 DAY), 0, NULL),
-('cand_demo_task_014_finance', 100000, 'demo_task_014', 'demo_inst_006', 3, 'wang', 'ROLE', 'PENDING', DATE_SUB(NOW(), INTERVAL 8 DAY), 0, NULL);
-
-INSERT IGNORE INTO cloud_flow_db.wf_task_delegation (
-  delegation_id, tenant_id, task_id, instance_id, from_user_id, from_user_name, to_user_id, to_user_name,
-  delegation_type, reason, status, create_time
-) VALUES
-('demo_delegate_001', 100000, 'demo_task_004', 'demo_inst_005', 2, '李经理', 1, 'Admin', 'DELEGATE', '模拟展示：高额付款进入终审节点后的委托记录。', 'ACTIVE', DATE_SUB(NOW(), INTERVAL 70 MINUTE)),
-('demo_delegate_002', 100000, 'demo_task_011', 'demo_inst_004', 1, 'Admin', 3, '王财务', 'TRANSFER', '历史案例：直属领导将资料核验转财务先补充。', 'COMPLETED', DATE_SUB(NOW(), INTERVAL 7 DAY));
-
-INSERT IGNORE INTO cloud_flow_db.wf_task_add_sign (
-  add_sign_id, tenant_id, task_id, instance_id, sign_type, sign_user_ids, sign_user_names, initiator_id, initiator_name,
-  reason, status, create_time, complete_time
-) VALUES
-('demo_addsign_001', 100000, 'demo_task_004', 'demo_inst_005', 'BEFORE', '6', '刘法务', 1, 'Admin',
- '高额服务付款需补充法务确认合同付款条件。', 'PENDING', DATE_SUB(NOW(), INTERVAL 30 MINUTE), NULL),
-('demo_addsign_002', 100000, 'demo_task_011', 'demo_inst_004', 'AFTER', '1', 'Admin', 3, '王财务',
- '历史案例：报销完成后由管理层抽查确认。', 'COMPLETED', DATE_SUB(NOW(), INTERVAL 7 DAY), DATE_SUB(NOW(), INTERVAL 6 DAY));
-
--- -----------------------------
--- 4.5 会签任务与投票
--- -----------------------------
-INSERT IGNORE INTO cloud_flow_db.wf_countersign_task (
-  countersign_id, tenant_id, instance_id, node_key, node_name, sign_type, pass_percent,
-  total_count, voted_count, approve_count, reject_count, status, assignee_order, current_index, create_time, complete_time
-) VALUES
-('demo_cs_003', 100000, 'demo_inst_003', 'b2', '财务复核会签演示', 'ALL', 100, 2, 1, 1, 0, 'VOTING',
- '[3,6]', 1, DATE_SUB(NOW(), INTERVAL 4 HOUR), NULL),
-('demo_cs_011', 100000, 'demo_inst_011', 'n2', '出差备案会签演示', 'ANY', 50, 2, 2, 2, 0, 'COMPLETED',
- '[4,1]', 2, DATE_SUB(NOW(), INTERVAL 6 HOUR), DATE_SUB(NOW(), INTERVAL 50 MINUTE));
-
-INSERT IGNORE INTO cloud_flow_db.wf_countersign_vote (
-  vote_id, tenant_id, countersign_id, task_id, voter_id, voter_name, vote_result, comment, vote_time
-) VALUES
-('demo_vote_001', 100000, 'demo_cs_003', 'demo_task_002', 3, '王财务', 'APPROVE', '财务角度无异常。', DATE_SUB(NOW(), INTERVAL 50 MINUTE)),
-('demo_vote_002', 100000, 'demo_cs_011', 'demo_task_007', 4, '赵HR', 'APPROVE', '出差计划合理，备案通过。', DATE_SUB(NOW(), INTERVAL 55 MINUTE)),
-('demo_vote_003', 100000, 'demo_cs_011', 'demo_task_007', 1, 'Admin', 'APPROVE', '同意安排客户培训与差旅。', DATE_SUB(NOW(), INTERVAL 50 MINUTE));
-
--- -----------------------------
--- 4.6 快照、节点轨迹、消息、通知、催办效果、抄送
--- -----------------------------
-INSERT IGNORE INTO cloud_flow_db.wf_process_snapshot (
-  snapshot_id, tenant_id, instance_id, node_key, node_name, status, variables, active_tasks, create_time
-) VALUES
-('demo_snap_002', 100000, 'demo_inst_003', 'b2', '财务总监审批', 'RUNNING',
- '{"claimNo":"BX202603110001","amount":2680.5}',
- '[{"taskId":"demo_task_002","assigneeName":"王财务","status":"TODO","timeout":true}]', DATE_SUB(NOW(), INTERVAL 20 MINUTE)),
-('demo_snap_003', 100000, 'demo_inst_005', 'b2', '总经理审批', 'RUNNING',
- '{"paymentNo":"FK202603110001","amount":128000}',
- '[{"taskId":"demo_task_004","assigneeName":"Admin","status":"TODO"}]', DATE_SUB(NOW(), INTERVAL 10 MINUTE)),
-('demo_snap_004', 100000, 'demo_inst_011', 'n1', '部门经理审批', 'RUNNING',
- '{"tripNo":"CC202603110001","destination":"杭州","tripDays":3}',
- '[{"taskId":"demo_task_007","assigneeName":"李经理","status":"TODO"}]', DATE_SUB(NOW(), INTERVAL 5 MINUTE));
-
-INSERT IGNORE INTO cloud_flow_db.wf_node_record (
-  tenant_id, instance_id, process_def_key, node_key, node_name, node_type, status, executor_id, executor_name,
-  start_time, end_time, duration_ms, extra_data, event_type, event_time, create_time
-) VALUES
-(100000, 'demo_inst_003', 'biz_reimburse', 'root', '提交报销', 'START', 'COMPLETED', 5, '张三',
- DATE_SUB(NOW(), INTERVAL 16 HOUR), DATE_SUB(NOW(), INTERVAL 16 HOUR) + INTERVAL 3 MINUTE, 180000, '{"amount":2680.5}', 'NODE_COMPLETED', DATE_SUB(NOW(), INTERVAL 16 HOUR), DATE_SUB(NOW(), INTERVAL 16 HOUR)),
-(100000, 'demo_inst_003', 'biz_reimburse', 'n1', '直属上级审批', 'APPROVAL', 'COMPLETED', 2, '李经理',
- DATE_SUB(NOW(), INTERVAL 7 HOUR), DATE_SUB(NOW(), INTERVAL 6 HOUR), 3600000, '{"decision":"APPROVE"}', 'NODE_COMPLETED', DATE_SUB(NOW(), INTERVAL 6 HOUR), DATE_SUB(NOW(), INTERVAL 7 HOUR)),
-(100000, 'demo_inst_003', 'biz_reimburse', 'b2', '财务总监审批', 'APPROVAL', 'RUNNING', 3, '王财务',
- DATE_SUB(NOW(), INTERVAL 5 HOUR), NULL, NULL, '{"timeout":true}', 'NODE_CREATED', DATE_SUB(NOW(), INTERVAL 5 HOUR), DATE_SUB(NOW(), INTERVAL 5 HOUR)),
-(100000, 'demo_inst_005', 'biz_payment', 'root', '提交付款申请', 'START', 'COMPLETED', 3, '王财务',
- DATE_SUB(NOW(), INTERVAL 14 HOUR), DATE_SUB(NOW(), INTERVAL 14 HOUR) + INTERVAL 2 MINUTE, 120000, '{"amount":128000}', 'NODE_COMPLETED', DATE_SUB(NOW(), INTERVAL 14 HOUR), DATE_SUB(NOW(), INTERVAL 14 HOUR)),
-(100000, 'demo_inst_005', 'biz_payment', 'n1', '财务主管审批', 'APPROVAL', 'COMPLETED', 3, '王财务',
- DATE_SUB(NOW(), INTERVAL 14 HOUR), DATE_SUB(NOW(), INTERVAL 2 HOUR), 43200000, '{"decision":"APPROVE"}', 'NODE_COMPLETED', DATE_SUB(NOW(), INTERVAL 2 HOUR), DATE_SUB(NOW(), INTERVAL 14 HOUR)),
-(100000, 'demo_inst_005', 'biz_payment', 'b2', '总经理审批', 'APPROVAL', 'RUNNING', 1, 'Admin',
- DATE_SUB(NOW(), INTERVAL 2 HOUR), NULL, NULL, '{"addSign":"demo_addsign_001"}', 'NODE_CREATED', DATE_SUB(NOW(), INTERVAL 2 HOUR), DATE_SUB(NOW(), INTERVAL 2 HOUR)),
-(100000, 'demo_inst_011', 'business_trip', 'root', '提交出差申请', 'START', 'COMPLETED', 5, '张三',
- DATE_SUB(NOW(), INTERVAL 11 HOUR), DATE_SUB(NOW(), INTERVAL 11 HOUR) + INTERVAL 2 MINUTE, 120000, '{"destination":"杭州"}', 'NODE_COMPLETED', DATE_SUB(NOW(), INTERVAL 11 HOUR), DATE_SUB(NOW(), INTERVAL 11 HOUR)),
-(100000, 'demo_inst_011', 'business_trip', 'n1', '部门经理审批', 'APPROVAL', 'RUNNING', 2, '李经理',
- DATE_SUB(NOW(), INTERVAL 11 HOUR), NULL, NULL, '{"urgeCount":1}', 'NODE_CREATED', DATE_SUB(NOW(), INTERVAL 11 HOUR), DATE_SUB(NOW(), INTERVAL 11 HOUR)),
-(100000, 'demo_inst_012', 'vehicle_approval', 'root', '提交用车申请', 'START', 'COMPLETED', 2, '李经理',
- DATE_SUB(NOW(), INTERVAL 3 HOUR), DATE_SUB(NOW(), INTERVAL 3 HOUR) + INTERVAL 1 MINUTE, 60000, '{"vehicleId":9001}', 'NODE_COMPLETED', DATE_SUB(NOW(), INTERVAL 3 HOUR), DATE_SUB(NOW(), INTERVAL 3 HOUR)),
-(100000, 'demo_inst_012', 'vehicle_approval', 'n1', '直属上级审批', 'APPROVAL', 'RUNNING', 1, 'Admin',
- DATE_SUB(NOW(), INTERVAL 3 HOUR), NULL, NULL, '{"passengerCount":4}', 'NODE_CREATED', DATE_SUB(NOW(), INTERVAL 3 HOUR), DATE_SUB(NOW(), INTERVAL 3 HOUR));
-
-INSERT IGNORE INTO cloud_flow_db.wf_transaction_message (
-  message_id, tenant_id, business_type, business_id, content, status, retry_count, max_retry_count, next_retry_time, create_time, update_time, error_message
-) VALUES
-('demo_msg_002', 100000, 'WORKFLOW_NOTIFY', 'demo_inst_003', '报销申请进入财务总监审批节点。', 'PENDING', 1, 5, DATE_ADD(NOW(), INTERVAL 10 MINUTE), DATE_SUB(NOW(), INTERVAL 1 HOUR), DATE_SUB(NOW(), INTERVAL 20 MINUTE), '短信通道短暂超时'),
-('demo_msg_003', 100000, 'WORKFLOW_NOTIFY', 'demo_inst_005', '高额付款申请等待总经理审批。', 'SENT', 0, 5, NULL, DATE_SUB(NOW(), INTERVAL 2 HOUR), DATE_SUB(NOW(), INTERVAL 2 HOUR), NULL),
-('demo_msg_004', 100000, 'WORKFLOW_NOTIFY', 'demo_inst_011', '出差申请等待部门经理审批。', 'SENT', 0, 5, NULL, DATE_SUB(NOW(), INTERVAL 11 HOUR), DATE_SUB(NOW(), INTERVAL 11 HOUR), NULL),
-('demo_msg_005', 100000, 'WORKFLOW_NOTIFY', 'demo_inst_012', '用车申请已提交，等待直属上级审批。', 'SENT', 0, 5, NULL, DATE_SUB(NOW(), INTERVAL 3 HOUR), DATE_SUB(NOW(), INTERVAL 3 HOUR), NULL);
-
--- 催办完成关联在本文件末尾按实际历史建立。
-
-
-INSERT IGNORE INTO cloud_flow_db.wf_process_copy (
-  tenant_id, instance_id, process_def_key, title, node_id, node_name, start_user_id, start_user_name, user_id,
-  form_data, is_read, read_time, create_time
-) VALUES
-(100000, 'demo_inst_003', 'biz_reimburse', '张三的杭州出差报销', 'b2', '财务总监审批', 5, '张三', 2,
- '{"claimNo":"BX202603110001","amount":2680.50}', 1, DATE_SUB(NOW(), INTERVAL 2 HOUR), DATE_SUB(NOW(), INTERVAL 5 HOUR)),
-(100000, 'demo_inst_005', 'biz_payment', '年度运维服务付款申请', 'b2', '总经理审批', 3, '王财务', 6,
- '{"paymentNo":"FK202603110001","amount":128000.00}', 0, NULL, DATE_SUB(NOW(), INTERVAL 90 MINUTE)),
-(100000, 'demo_inst_011', 'business_trip', '张三的杭州客户出差申请', 'n1', '部门经理审批', 5, '张三', 4,
- '{"tripNo":"CC202603110001","destination":"杭州","tripDays":3}', 1, DATE_SUB(NOW(), INTERVAL 45 MINUTE), DATE_SUB(NOW(), INTERVAL 10 HOUR)),
-(100000, 'demo_inst_012', 'vehicle_approval', '李经理的客户拜访用车申请', 'n1', '直属上级审批', 2, '李经理', 7,
- '{"usageId":9001,"vehicleId":9001,"destination":"浦东新区星河集团总部"}', 0, NULL, DATE_SUB(NOW(), INTERVAL 2 HOUR));
-
-INSERT IGNORE INTO cloud_flow_db.wf_deploy_record (
-  id, tenant_id, process_def_id, process_key, version, deploy_status, deploy_by, deployer_name, deploy_time,
-  deploy_note, change_log, can_rollback, rollback_from_version, rollback_reason, rollback_by, rollback_time,
-  approval_id, deploy_window_id, impact_analysis, created_time, updated_time
-) VALUES
-(98001, 100000, 'wf_reimburse', 'biz_reimburse', 3, 'SUCCESS', 1, 'Admin', DATE_SUB(NOW(), INTERVAL 20 DAY),
- '发布财务报销流程V3', '新增金额条件分支与加签节点', 1, NULL, NULL, NULL, NULL,
- NULL, NULL, '影响历史实例0条', DATE_SUB(NOW(), INTERVAL 20 DAY), DATE_SUB(NOW(), INTERVAL 20 DAY)),
-(98002, 100000, 'wf_reimburse', 'biz_reimburse', 2, 'SUCCESS', 1, 'Admin', DATE_SUB(NOW(), INTERVAL 15 DAY),
- '回滚至V2', '回滚原因：条件分支误配置', 0, 3, 'V3条件判断错误', 1, DATE_SUB(NOW(), INTERVAL 15 DAY),
- NULL, NULL, '回滚影响待办2条', DATE_SUB(NOW(), INTERVAL 15 DAY), DATE_SUB(NOW(), INTERVAL 15 DAY));
-
-INSERT IGNORE INTO cloud_flow_db.wf_deploy_rollback_history (id, tenant_id, original_deploy_id, rollback_deploy_id, process_def_id, from_version, to_version, rollback_type, rollback_status, rollback_reason, rollback_by, rollback_by_name, rollback_time, error_message) VALUES
-(98001, 100000, 98001, 98002, 'wf_reimburse', 3, 2, 'MANUAL', 'SUCCESS', '条件分支判断误配，回滚修复', 1, 'Admin', DATE_SUB(NOW(), INTERVAL 15 DAY), NULL);
-
-INSERT IGNORE INTO cloud_flow_db.wf_deploy_impact (
-  id, tenant_id, deploy_id, impact_type, impact_level, impact_count, impact_detail, mitigation_plan, create_time
-) VALUES
-(98001, 100000, 98001, 'PENDING_TASK', 'MEDIUM', 12, '影响进行中报销任务 12 条', '通过批量通知提示重新提交审批', DATE_SUB(NOW(), INTERVAL 19 DAY)),
-(98002, 100000, 98002, 'RUNNING_INSTANCE', 'LOW', 2, '回滚后重新触发流程实例 2 条', '运维窗口内执行，已通知业务方', DATE_SUB(NOW(), INTERVAL 15 DAY));
-
-INSERT IGNORE INTO cloud_flow_db.wf_template (
-  id, name, description, category_id, tags, definition, preview_image, created_by, created_at, updated_at, usage_count, is_system, status, tenant_id
-) VALUES
-('demo_tpl_vehicle_001', '用车申请简化模板', '适用于短途接待用车的简化流程', 1,
- '["用车","行政","简化"]',
- '{"nodes":[{"id":"start","type":"START","title":"提交用车"},{"id":"approve","type":"APPROVAL","title":"直属上级审批","approverType":"ROLE","approverValue":"manager"},{"id":"end","type":"END","title":"结束"}],"edges":[{"id":"start->approve","source":"start","target":"approve"},{"id":"approve->end","source":"approve","target":"end"}]}',
- NULL, 'admin', DATE_SUB(NOW(), INTERVAL 12 DAY), DATE_SUB(NOW(), INTERVAL 2 DAY), 18, 0, 'active', 100000);
-
-
-INSERT IGNORE INTO cloud_flow_db.wf_template_archive (
-  id, workflow_id, workflow_name, archived_by, archived_at, archive_reason, can_restore, original_data, tenant_id
-) VALUES
-('demo_archive_001', 'tpl-purchase-001', '采购申请', 'admin', DATE_SUB(NOW(), INTERVAL 90 DAY), '模板迁移至新版本库', 1,
- '{"status":"archived","movedTo":"demo_tpl_vehicle_001","note":"保留历史记录"}', 100000);
-
-INSERT IGNORE INTO cloud_flow_db.wf_audit_log (
-  id, operation_type, target_type, target_id, target_name, operator_id, operator_name, operation_time, operation_reason,
-  operation_details, operation_result, error_message, ip_address, user_agent, tenant_id
-) VALUES
-('demo_audit_001', 'DEPLOY', 'wf_template', 'demo_tpl_vehicle_001', '用车申请简化模板', '1', 'Admin', DATE_SUB(NOW(), INTERVAL 12 DAY),
- '演示环境模板发布', '发布模板并生成初始版本', 'SUCCESS', NULL, '10.10.0.18',
- 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/134.0.0.0 Safari/537.36', 100000);
-
 -- 旧系统通知已统一迁移到下方 sys_message_record 种子。
 
 INSERT IGNORE INTO cloud_flow_db.sys_log (
@@ -9153,142 +4967,6 @@ FROM (
   CROSS JOIN (SELECT 0 AS n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) c
   WHERE (a.n * 100 + b.n * 10 + c.n) < 300
 ) seq;
-
--- =========================================================
--- 五、补充业务联动种子数据（原 06 增补）
--- =========================================================
-
--- =========================================================
--- 一、清理本脚本对应的补充数据，便于重复执行
--- =========================================================
-
-DELETE FROM cloud_flow_db.wf_task_read
-WHERE task_id IN (
-  'seed_task_expense_ops_001',
-  'seed_task_payment_ops_001',
-  'seed_task_hr_att_001',
-  'seed_task_hr_leave_001',
-  'seed_task_hr_prob_001',
-  'seed_task_hr_salary_001'
-);
-
-DELETE FROM cloud_flow_db.wf_task_urge
-WHERE task_id IN (
-  'seed_task_expense_ops_001',
-  'seed_task_payment_ops_001',
-  'seed_task_hr_leave_001',
-  'seed_task_hr_prob_001',
-  'seed_task_hr_salary_001'
-);
-
-DELETE FROM cloud_flow_db.wf_task_attachment
-WHERE task_id IN (
-  'seed_task_expense_ops_001',
-  'seed_task_payment_ops_001',
-  'seed_task_hr_leave_001',
-  'seed_task_hr_prob_001',
-  'seed_task_hr_salary_001'
-);
-
-DELETE effect FROM cloud_flow_db.wf_urge_effect effect
-JOIN cloud_flow_db.wf_task_urge urge ON urge.id=effect.urge_id AND urge.tenant_id=effect.tenant_id
-WHERE urge.task_id IN (
-  'seed_task_expense_ops_001',
-  'seed_task_payment_ops_001',
-  'seed_task_hr_leave_001',
-  'seed_task_hr_prob_001',
-  'seed_task_hr_salary_001'
-);
-
-
-DELETE FROM cloud_flow_db.wf_process_snapshot
-WHERE instance_id IN (
-  'seed_inst_expense_ops_001',
-  'seed_inst_payment_ops_001',
-  'seed_hr_inst_att_001',
-  'seed_hr_inst_leave_001',
-  'seed_hr_inst_prob_001',
-  'seed_hr_inst_salary_001'
-);
-
-DELETE FROM cloud_flow_db.wf_node_record
-WHERE instance_id IN (
-  'seed_inst_trip_ops_001',
-  'seed_inst_vehicle_ops_001',
-  'seed_inst_expense_ops_001',
-  'seed_inst_payment_ops_001',
-  'seed_hr_inst_recruit_001',
-  'seed_hr_inst_offer_001',
-  'seed_hr_inst_onboard_001',
-  'seed_hr_inst_att_001',
-  'seed_hr_inst_leave_001',
-  'seed_hr_inst_ot_001',
-  'seed_hr_inst_prob_001',
-  'seed_hr_inst_salary_001'
-);
-
-DELETE FROM cloud_flow_db.wf_transaction_message
-WHERE message_id IN (
-  'seed_msg_expense_ops_001',
-  'seed_msg_payment_ops_001',
-  'seed_msg_hr_att_001',
-  'seed_msg_hr_leave_001',
-  'seed_msg_hr_prob_001',
-  'seed_msg_hr_salary_001'
-);
-
-DELETE FROM cloud_flow_db.wf_process_copy
-WHERE instance_id IN (
-  'seed_inst_trip_ops_001',
-  'seed_inst_expense_ops_001',
-  'seed_inst_payment_ops_001',
-  'seed_hr_inst_onboard_001',
-  'seed_hr_inst_leave_001',
-  'seed_hr_inst_prob_001',
-  'seed_hr_inst_salary_001'
-);
-
-DELETE FROM cloud_flow_db.wf_task_history
-WHERE instance_id IN (
-  'seed_inst_trip_ops_001',
-  'seed_inst_vehicle_ops_001',
-  'seed_inst_expense_ops_001',
-  'seed_inst_payment_ops_001',
-  'seed_hr_inst_recruit_001',
-  'seed_hr_inst_offer_001',
-  'seed_hr_inst_onboard_001',
-  'seed_hr_inst_att_001',
-  'seed_hr_inst_leave_001',
-  'seed_hr_inst_ot_001',
-  'seed_hr_inst_prob_001',
-  'seed_hr_inst_salary_001'
-);
-
-DELETE FROM cloud_flow_db.wf_task
-WHERE task_id IN (
-  'seed_task_expense_ops_001',
-  'seed_task_payment_ops_001',
-  'seed_task_hr_att_001',
-  'seed_task_hr_leave_001',
-  'seed_task_hr_prob_001',
-  'seed_task_hr_salary_001'
-);
-
-DELETE FROM cloud_flow_db.wf_process_instance
-WHERE instance_id IN (
-  'seed_inst_trip_ops_001',
-  'seed_inst_vehicle_ops_001',
-  'seed_inst_expense_ops_001',
-  'seed_inst_payment_ops_001',
-  'seed_hr_inst_recruit_001',
-  'seed_hr_inst_offer_001',
-  'seed_hr_inst_onboard_001',
-  'seed_hr_inst_att_001',
-  'seed_hr_inst_leave_001',
-  'seed_hr_inst_ot_001',
-  'seed_hr_inst_prob_001',
-  'seed_hr_inst_salary_001'
-);
 
 DELETE FROM cloud_flow_db.oa_announcement_read
 WHERE announcement_id IN (9611);
@@ -9472,309 +5150,6 @@ INSERT IGNORE INTO cloud_flow_db.biz_payment_request (
  DATE_ADD(CURDATE(), INTERVAL 2 DAY),
  'https://demo.cloudflow.local/files/payment/fk202604070011-contract.pdf',
  'PENDING', 102, '财务部', '0', 'wang', DATE_SUB(NOW(), INTERVAL 7 HOUR), 'wang', DATE_SUB(NOW(), INTERVAL 7 HOUR));
-
--- =========================================================
--- 六、工作流实例、待办、历史、快照、通知
--- =========================================================
-
-DELETE FROM cloud_flow_db.wf_task_read
-WHERE task_id LIKE 'seed_task_%';
-
-DELETE FROM cloud_flow_db.wf_task_urge
-WHERE task_id LIKE 'seed_task_%';
-
-DELETE FROM cloud_flow_db.wf_task_attachment
-WHERE attachment_id LIKE 'seed_att_%';
-
-DELETE FROM cloud_flow_db.wf_process_snapshot
-WHERE snapshot_id LIKE 'seed_snap_%';
-
-DELETE FROM cloud_flow_db.wf_node_record
-WHERE instance_id LIKE 'seed_inst_%'
-   OR instance_id LIKE 'seed_hr_inst_%';
-
-DELETE FROM cloud_flow_db.wf_transaction_message
-WHERE message_id LIKE 'seed_msg_%';
-
-DELETE effect FROM cloud_flow_db.wf_urge_effect effect
-JOIN cloud_flow_db.wf_task_urge urge ON urge.id=effect.urge_id AND urge.tenant_id=effect.tenant_id
-WHERE urge.task_id LIKE 'seed_task_%';
-
-
-DELETE FROM cloud_flow_db.wf_process_copy
-WHERE instance_id LIKE 'seed_inst_%'
-   OR instance_id LIKE 'seed_hr_inst_%';
-
-DELETE FROM cloud_flow_db.wf_task_history
-WHERE history_id LIKE 'seed_hist_%';
-
-DELETE FROM cloud_flow_db.wf_task
-WHERE task_id LIKE 'seed_task_%'
-   OR instance_id LIKE 'seed_inst_%'
-   OR instance_id LIKE 'seed_hr_inst_%';
-
-DELETE FROM cloud_flow_db.wf_process_instance
-WHERE instance_id LIKE 'seed_inst_%'
-   OR instance_id LIKE 'seed_hr_inst_%';
-
-INSERT IGNORE INTO cloud_flow_db.wf_process_instance (
-  instance_id, tenant_id, process_def_key, definition_id, business_key, title,
-  start_user_id, start_user_name, status, start_time, end_time, variables, priority,
-  process_no, dept_id, create_by, update_by, create_time, update_time, deleted
-) VALUES
-('seed_inst_trip_ops_001', 100000, 'business_trip', 'wf_business_trip', 'trip_9011', '前端测试的苏州客户上线支持出差申请',
- 8, '前端测试', 'PASSED', DATE_SUB(NOW(), INTERVAL 170 HOUR), DATE_SUB(NOW(), INTERVAL 146 HOUR),
- '{"tripNo":"CC202604070011","destination":"苏州","tripDays":3,"project":"苏州智造流程上线"}', 'HIGH',
- 'WF-CC202604070011', 106, 'test_fe', 'zhao', DATE_SUB(NOW(), INTERVAL 170 HOUR), DATE_SUB(NOW(), INTERVAL 146 HOUR), '0'),
-('seed_inst_vehicle_ops_001', 100000, 'vehicle_approval', 'wf_vehicle_approval', 'vehicle_9011', '赵HR的客户接站派车申请',
- 4, '赵HR', 'PASSED', DATE_SUB(NOW(), INTERVAL 50 HOUR), DATE_SUB(NOW(), INTERVAL 28 HOUR),
- '{"usageId":9011,"vehicleId":9002,"destination":"虹桥高铁站-CloudFlow总部","passengerCount":3}', 'NORMAL',
- 'WF-CAR-9011', 103, 'zhao', 'admin', DATE_SUB(NOW(), INTERVAL 50 HOUR), DATE_SUB(NOW(), INTERVAL 28 HOUR), '0'),
-('seed_inst_expense_ops_001', 100000, 'biz_reimburse', 'wf_reimburse', 'expense_9011', '前端测试的苏州上线差旅报销',
- 8, '前端测试', 'RUNNING', DATE_SUB(NOW(), INTERVAL 30 HOUR), NULL,
- '{"claimNo":"BX202604070011","amount":4860,"category":"TRAVEL","project":"苏州智造流程上线"}', 'HIGH',
- 'WF-BX202604070011', 106, 'test_fe', 'wang', DATE_SUB(NOW(), INTERVAL 30 HOUR), DATE_SUB(NOW(), INTERVAL 24 HOUR), '0'),
-('seed_inst_payment_ops_001', 100000, 'biz_payment', 'wf_payment', 'payment_9011', '苏州智造上线保障周对公付款申请',
- 3, '王财务', 'RUNNING', DATE_SUB(NOW(), INTERVAL 7 HOUR), NULL,
- '{"paymentNo":"FK202604070011","amount":56800,"payee":"苏州云链网络科技有限公司","project":"苏州智造上线保障周"}', 'URGENT',
- 'WF-FK202604070011', 102, 'wang', 'wang', DATE_SUB(NOW(), INTERVAL 7 HOUR), DATE_SUB(NOW(), INTERVAL 4 HOUR), '0'),
-('hotdemo_inst_001', 100000, 'biz_reimburse', 'wf_reimburse_v2_legacy', 'HOTUPD_EXPENSE:001', '热更新演示-兼容节点报销单',
- 8, '前端测试', 'RUNNING', DATE_SUB(NOW(), INTERVAL 26 HOUR), NULL,
- '{"claimNo":"HUBX202605070001","amount":3680,"category":"TRAVEL","scenario":"compatible"}', 'HIGH',
- 'WF-HOTUP-BX-001', 106, 'test_fe', 'wang', DATE_SUB(NOW(), INTERVAL 26 HOUR), DATE_SUB(NOW(), INTERVAL 18 HOUR), '0'),
-('hotdemo_inst_002', 100000, 'biz_reimburse', 'wf_reimburse_v2_legacy', 'HOTUPD_EXPENSE:002', '热更新演示-旧节点复核报销单',
- 5, '张三', 'RUNNING', DATE_SUB(NOW(), INTERVAL 22 HOUR), NULL,
- '{"claimNo":"HUBX202605070002","amount":4260,"category":"TRAVEL","scenario":"incompatible"}', 'NORMAL',
- 'WF-HOTUP-BX-002', 101, 'zhang', 'wang', DATE_SUB(NOW(), INTERVAL 22 HOUR), DATE_SUB(NOW(), INTERVAL 14 HOUR), '0'),
-('seed_hr_inst_recruit_001', 100000, 'biz_recruit', 'wf_recruit', 'recruit_2011', '前端开发工程师（交付方向）招聘申请',
- 4, '赵HR', 'PASSED', DATE_SUB(NOW(), INTERVAL 205 DAY), DATE_SUB(NOW(), INTERVAL 200 DAY),
- '{"requestNo":"HRRQ202509140011","position":"前端开发工程师","headcount":1}', 'NORMAL',
- 'WF-HRRQ202509140011', 106, 'zhao', 'admin', DATE_SUB(NOW(), INTERVAL 205 DAY), DATE_SUB(NOW(), INTERVAL 200 DAY), '0'),
-('seed_hr_inst_offer_001', 100000, 'offer_approval', 'wf_offer_approval', 'offer_101', '林清禾 Offer 审批',
- 4, '赵HR', 'PASSED', DATE_SUB(NOW(), INTERVAL 193 DAY), DATE_SUB(NOW(), INTERVAL 188 DAY),
- '{"offerNo":"OFFER20250926000002","candidate":"林清禾","salary":18500}', 'NORMAL',
- 'WF-OFFER20250926000002', 103, 'zhao', 'admin', DATE_SUB(NOW(), INTERVAL 193 DAY), DATE_SUB(NOW(), INTERVAL 188 DAY), '0'),
-('seed_hr_inst_onboard_001', 100000, 'onboarding_approval', 'wf_onboarding_approval', 'onboard_5011', '林清禾入职审批',
- 4, '赵HR', 'PASSED', DATE_SUB(NOW(), INTERVAL 182 DAY), DATE_SUB(NOW(), INTERVAL 175 DAY),
- '{"applicationNo":"HRON202510100011","employeeName":"林清禾","dept":"前端组"}', 'NORMAL',
- 'WF-HRON202510100011', 106, 'zhao', 'admin', DATE_SUB(NOW(), INTERVAL 182 DAY), DATE_SUB(NOW(), INTERVAL 175 DAY), '0'),
-('seed_hr_inst_att_001', 100000, 'attendance_appeal', 'wf_attendance_appeal', 'attendance_9311', '前端测试的外勤补卡申请',
- 8, '前端测试', 'RUNNING', DATE_SUB(NOW(), INTERVAL 20 HOUR), NULL,
- '{"employeeId":1002,"attendanceDate":"昨日","checkType":"CHECK_IN","location":"苏州智造客户园区 A2 楼"}', 'NORMAL',
- 'WF-ATT-9311', 106, 'test_fe', 'test_fe', DATE_SUB(NOW(), INTERVAL 20 HOUR), DATE_SUB(NOW(), INTERVAL 20 HOUR), '0'),
-('seed_hr_inst_leave_001', 100000, 'leave_request', 'wf_leave_request', 'leave_9003', '前端测试的调休申请',
- 8, '前端测试', 'RUNNING', DATE_SUB(NOW(), INTERVAL 12 HOUR), NULL,
- '{"applicationNo":"QJ202604070003","leaveType":"调休","duration":4,"unit":"HOUR"}', 'NORMAL',
- 'WF-QJ202604070003', 106, 'test_fe', 'zhao', DATE_SUB(NOW(), INTERVAL 12 HOUR), DATE_SUB(NOW(), INTERVAL 9 HOUR), '0'),
-('seed_hr_inst_prob_001', 100000, 'probation_confirmation_approval', 'wf_probation_confirmation_approval', 'probation_6011', '林清禾转正审批',
- 4, '赵HR', 'RUNNING', DATE_SUB(NOW(), INTERVAL 72 HOUR), NULL,
- '{"applicationNo":"HRPB202604070011","employeeName":"林清禾","stage":"试用期转正"}', 'HIGH',
- 'WF-HRPB202604070011', 106, 'zhao', 'zhao', DATE_SUB(NOW(), INTERVAL 72 HOUR), DATE_SUB(NOW(), INTERVAL 48 HOUR), '0'),
-('seed_hr_inst_salary_001', 100000, 'salary_adjustment_approval', 'wf_salary_adjustment_approval', 'salary_101', '后端测试绩效调薪审批',
- 2, '李经理', 'RUNNING', DATE_SUB(NOW(), INTERVAL 6 HOUR), NULL,
- '{"applicationNo":"SA202604070011","employeeName":"后端测试","adjustmentAmount":1000}', 'HIGH',
- 'WF-SA202604070011', 107, 'li', 'li', DATE_SUB(NOW(), INTERVAL 6 HOUR), DATE_SUB(NOW(), INTERVAL 5 HOUR), '0');
-
-INSERT IGNORE INTO cloud_flow_db.wf_task (
-  task_id, tenant_id, instance_id, node_key, node_name, assignee, assignee_name, status, priority, create_time, due_time
-) VALUES
-('seed_task_expense_ops_001', 100000, 'seed_inst_expense_ops_001', 'b2', '财务总监审批', 3, '王财务', 'TODO', 'HIGH',
- DATE_SUB(NOW(), INTERVAL 24 HOUR), DATE_ADD(NOW(), INTERVAL 1 DAY)),
-('seed_task_payment_ops_001', 100000, 'seed_inst_payment_ops_001', 'b2', '总经理审批', 1, 'Admin', 'TODO', 'URGENT',
- DATE_SUB(NOW(), INTERVAL 4 HOUR), DATE_ADD(NOW(), INTERVAL 12 HOUR)),
-('hotdemo_task_001', 100000, 'hotdemo_inst_001', 'b2', '财务总监审批', 3, '王财务', 'TODO', 'HIGH',
- DATE_SUB(NOW(), INTERVAL 18 HOUR), DATE_ADD(NOW(), INTERVAL 18 HOUR)),
-('hotdemo_task_002', 100000, 'hotdemo_inst_002', 'n2', '票据与行程复核', 3, '王财务', 'TODO', 'NORMAL',
- DATE_SUB(NOW(), INTERVAL 14 HOUR), DATE_ADD(NOW(), INTERVAL 10 HOUR)),
-('seed_task_hr_att_001', 100000, 'seed_hr_inst_att_001', 'n1', '直属上级审批', 2, '李经理', 'TODO', 'NORMAL',
- DATE_SUB(NOW(), INTERVAL 20 HOUR), DATE_ADD(NOW(), INTERVAL 8 HOUR)),
-('seed_task_hr_leave_001', 100000, 'seed_hr_inst_leave_001', 'n2', 'HR备案', 4, '赵HR', 'TODO', 'NORMAL',
- DATE_SUB(NOW(), INTERVAL 9 HOUR), DATE_ADD(NOW(), INTERVAL 1 DAY)),
-('seed_task_hr_prob_001', 100000, 'seed_hr_inst_prob_001', 'n1', '总经理审批', 1, 'Admin', 'TODO', 'HIGH',
- DATE_SUB(NOW(), INTERVAL 48 HOUR), DATE_ADD(NOW(), INTERVAL 1 DAY)),
-('seed_task_hr_salary_001', 100000, 'seed_hr_inst_salary_001', 'n1', '总经理审批', 1, 'Admin', 'TODO', 'HIGH',
- DATE_SUB(NOW(), INTERVAL 5 HOUR), DATE_ADD(NOW(), INTERVAL 2 DAY));
-
-INSERT IGNORE INTO cloud_flow_db.wf_task_history (
-  history_id, tenant_id, task_id, instance_id, node_name, node_key,
-  operator_id, operator_name, action, comment, duration_seconds, create_time
-) VALUES
-('seed_hist_trip_ops_001', 100000, 'seed_task_done_trip_ops_001', 'seed_inst_trip_ops_001', '提交出差申请', 'root',
- 8, '前端测试', 'SUBMIT', '提交苏州智造项目上线支持出差申请。', 180, DATE_SUB(NOW(), INTERVAL 170 HOUR)),
-('seed_hist_trip_ops_002', 100000, 'seed_task_done_trip_ops_002', 'seed_inst_trip_ops_001', '部门经理审批', 'n1',
- 2, '李经理', 'APPROVE', '同意现场支持，培训与上线安排合理。', 7200, DATE_SUB(NOW(), INTERVAL 155 HOUR)),
-('seed_hist_trip_ops_003', 100000, 'seed_task_done_trip_ops_003', 'seed_inst_trip_ops_001', 'HR备案', 'n2',
- 4, '赵HR', 'APPROVE', '已完成出差备案并同步上线值班安排。', 1800, DATE_SUB(NOW(), INTERVAL 146 HOUR)),
-('seed_hist_vehicle_ops_001', 100000, 'seed_task_done_vehicle_ops_001', 'seed_inst_vehicle_ops_001', '提交用车申请', 'root',
- 4, '赵HR', 'SUBMIT', '提交客户接站与总部复盘派车申请。', 120, DATE_SUB(NOW(), INTERVAL 50 HOUR)),
-('seed_hist_vehicle_ops_002', 100000, 'seed_task_done_vehicle_ops_002', 'seed_inst_vehicle_ops_001', '直属上级审批', 'n1',
- 1, 'Admin', 'APPROVE', '同意安排接站车辆，访客行程已确认。', 3600, DATE_SUB(NOW(), INTERVAL 42 HOUR)),
-('seed_hist_vehicle_ops_003', 100000, 'seed_task_done_vehicle_ops_003', 'seed_inst_vehicle_ops_001', '行政确认派车', 'n2',
- 1, 'Admin', 'APPROVE', '已确认司机、车辆与返程停放安排。', 2400, DATE_SUB(NOW(), INTERVAL 28 HOUR)),
-('seed_hist_expense_ops_001', 100000, 'seed_task_done_expense_ops_001', 'seed_inst_expense_ops_001', '提交报销', 'root',
- 8, '前端测试', 'SUBMIT', '提交苏州上线保障周差旅报销单。', 180, DATE_SUB(NOW(), INTERVAL 30 HOUR)),
-('seed_hist_expense_ops_002', 100000, 'seed_task_done_expense_ops_002', 'seed_inst_expense_ops_001', '直属上级审批', 'n1',
- 2, '李经理', 'APPROVE', '费用与出差内容一致，同意进入财务审批。', 5400, DATE_SUB(NOW(), INTERVAL 24 HOUR)),
-('seed_hist_payment_ops_001', 100000, 'seed_task_done_payment_ops_001', 'seed_inst_payment_ops_001', '提交付款申请', 'root',
- 3, '王财务', 'SUBMIT', '提交上线保障周尾款付款申请。', 120, DATE_SUB(NOW(), INTERVAL 7 HOUR)),
-('seed_hist_payment_ops_002', 100000, 'seed_task_done_payment_ops_002', 'seed_inst_payment_ops_001', '财务主管审批', 'n1',
- 3, '王财务', 'APPROVE', '付款资料齐全，提交总经理审批。', 1800, DATE_SUB(NOW(), INTERVAL 4 HOUR)),
-('hotdemo_hist_001', 100000, 'hotdemo_task_done_001', 'hotdemo_inst_001', '提交报销', 'root',
- 8, '前端测试', 'SUBMIT', '提交热更新兼容场景报销单。', 120, DATE_SUB(NOW(), INTERVAL 26 HOUR)),
-('hotdemo_hist_002', 100000, 'hotdemo_task_done_002', 'hotdemo_inst_001', '直属上级审批', 'n1',
- 2, '李经理', 'APPROVE', '差旅真实性已确认，提交财务总监审批。', 4200, DATE_SUB(NOW(), INTERVAL 18 HOUR)),
-('hotdemo_hist_003', 100000, 'hotdemo_task_done_003', 'hotdemo_inst_002', '提交报销', 'root',
- 5, '张三', 'SUBMIT', '提交热更新旧节点场景报销单。', 120, DATE_SUB(NOW(), INTERVAL 22 HOUR)),
-('hotdemo_hist_004', 100000, 'hotdemo_task_done_004', 'hotdemo_inst_002', '直属上级审批', 'n1',
- 2, '李经理', 'APPROVE', '主管审批通过，进入票据与行程复核。', 3600, DATE_SUB(NOW(), INTERVAL 14 HOUR)),
-('seed_hist_hr_recruit_001', 100000, 'seed_task_done_hr_recruit_001', 'seed_hr_inst_recruit_001', '提交招聘需求', 'root',
- 4, '赵HR', 'SUBMIT', '提交交付方向前端工程师招聘需求。', 120, DATE_SUB(NOW(), INTERVAL 205 DAY)),
-('seed_hist_hr_recruit_002', 100000, 'seed_task_done_hr_recruit_002', 'seed_hr_inst_recruit_001', '部门总监审批', 'n1',
- 2, '李经理', 'APPROVE', '岗位需求明确，优先补充项目交付能力。', 21600, DATE_SUB(NOW(), INTERVAL 204 DAY)),
-('seed_hist_hr_recruit_003', 100000, 'seed_task_done_hr_recruit_003', 'seed_hr_inst_recruit_001', 'HR审核', 'n2',
- 4, '赵HR', 'APPROVE', '已确认编制与预算，进入总经理审批。', 10800, DATE_SUB(NOW(), INTERVAL 202 DAY)),
-('seed_hist_hr_recruit_004', 100000, 'seed_task_done_hr_recruit_004', 'seed_hr_inst_recruit_001', '总经理审批', 'n3',
- 1, 'Admin', 'APPROVE', '同意招聘，优先支持客户交付业务。', 3600, DATE_SUB(NOW(), INTERVAL 200 DAY)),
-('seed_hist_hr_offer_001', 100000, 'seed_task_done_hr_offer_001', 'seed_hr_inst_offer_001', '提交Offer审批', 'root',
- 4, '赵HR', 'SUBMIT', '提交林清禾 Offer 审批。', 120, DATE_SUB(NOW(), INTERVAL 193 DAY)),
-('seed_hist_hr_offer_002', 100000, 'seed_task_done_hr_offer_002', 'seed_hr_inst_offer_001', '总经理审批', 'n1',
- 1, 'Admin', 'APPROVE', '候选人匹配度高，同意发放 Offer。', 7200, DATE_SUB(NOW(), INTERVAL 188 DAY)),
-('seed_hist_hr_onboard_001', 100000, 'seed_task_done_hr_onboard_001', 'seed_hr_inst_onboard_001', '提交入职申请', 'root',
- 4, '赵HR', 'SUBMIT', '提交林清禾入职申请。', 120, DATE_SUB(NOW(), INTERVAL 182 DAY)),
-('seed_hist_hr_onboard_002', 100000, 'seed_task_done_hr_onboard_002', 'seed_hr_inst_onboard_001', '总经理审批', 'n1',
- 1, 'Admin', 'APPROVE', '同意按计划入职并同步准备账号设备。', 3600, DATE_SUB(NOW(), INTERVAL 175 DAY)),
-('seed_hist_hr_att_001', 100000, 'seed_task_done_hr_att_001', 'seed_hr_inst_att_001', '提交申请', 'root',
- 8, '前端测试', 'SUBMIT', '提交苏州客户现场外勤补卡申请。', 90, DATE_SUB(NOW(), INTERVAL 20 HOUR)),
-('seed_hist_hr_leave_001', 100000, 'seed_task_done_hr_leave_001', 'seed_hr_inst_leave_001', '提交请假', 'root',
- 8, '前端测试', 'SUBMIT', '提交 4 小时调休申请。', 90, DATE_SUB(NOW(), INTERVAL 12 HOUR)),
-('seed_hist_hr_leave_002', 100000, 'seed_task_done_hr_leave_002', 'seed_hr_inst_leave_001', '部门经理审批', 'n1',
- 2, '李经理', 'APPROVE', '项目已完成交接，同意调休并转 HR 备案。', 1800, DATE_SUB(NOW(), INTERVAL 9 HOUR)),
-('seed_hist_hr_prob_001', 100000, 'seed_task_done_hr_prob_001', 'seed_hr_inst_prob_001', '提交转正申请', 'root',
- 4, '赵HR', 'SUBMIT', '提交林清禾试用期转正审批。', 120, DATE_SUB(NOW(), INTERVAL 72 HOUR)),
-('seed_hist_hr_salary_001', 100000, 'seed_task_done_hr_salary_001', 'seed_hr_inst_salary_001', '提交调薪申请', 'root',
- 2, '李经理', 'SUBMIT', '提交后端测试绩效调薪审批。', 120, DATE_SUB(NOW(), INTERVAL 6 HOUR));
-
-INSERT IGNORE INTO cloud_flow_db.wf_task_read (tenant_id, task_id, user_id, read_time) VALUES
-(100000, 'seed_task_expense_ops_001', 3, DATE_SUB(NOW(), INTERVAL 5 HOUR)),
-(100000, 'seed_task_hr_leave_001', 4, DATE_SUB(NOW(), INTERVAL 3 HOUR)),
-(100000, 'seed_task_hr_prob_001', 1, DATE_SUB(NOW(), INTERVAL 2 HOUR)),
-(100000, 'seed_task_hr_salary_001', 1, DATE_SUB(NOW(), INTERVAL 1 HOUR));
-
-INSERT IGNORE INTO cloud_flow_db.wf_task_urge (tenant_id, task_id, sender_id, recipient_id, reason, create_time) VALUES
-(100000, 'seed_task_expense_ops_001', 8, 3, '上线项目已进入结项归档阶段，请尽快完成报销审批。', DATE_SUB(NOW(), INTERVAL 2 HOUR)),
-(100000, 'seed_task_payment_ops_001', 3, 1, '客户现场网络与设备服务尾款约定本周内支付，请尽快审批。', DATE_SUB(NOW(), INTERVAL 90 MINUTE)),
-(100000, 'seed_task_hr_prob_001', 4, 1, '林清禾转正评审材料已齐备，请尽快完成审批。', DATE_SUB(NOW(), INTERVAL 5 HOUR));
-
-INSERT IGNORE INTO cloud_flow_db.wf_task_attachment (
-  attachment_id, tenant_id, task_id, instance_id, file_name, file_path, file_size, file_type, upload_user_id, upload_time
-) VALUES
-('seed_att_expense_ops_001', 100000, 'seed_task_expense_ops_001', 'seed_inst_expense_ops_001', '苏州上线差旅报销汇总.pdf',
- '/seed/workflow/expense/suzhou-go-live-expense-summary.pdf', 268420, 'pdf', 8, DATE_SUB(NOW(), INTERVAL 26 HOUR)),
-('seed_att_payment_ops_001', 100000, 'seed_task_payment_ops_001', 'seed_inst_payment_ops_001', '上线保障周服务合同.pdf',
- '/seed/workflow/payment/suzhou-go-live-service-contract.pdf', 1864022, 'pdf', 3, DATE_SUB(NOW(), INTERVAL 6 HOUR)),
-('seed_att_hr_prob_001', 100000, 'seed_task_hr_prob_001', 'seed_hr_inst_prob_001', '林清禾转正评审表.pdf',
- '/seed/workflow/hr/lin-qinghe-probation-review.pdf', 342180, 'pdf', 4, DATE_SUB(NOW(), INTERVAL 48 HOUR)),
-('seed_att_hr_salary_001', 100000, 'seed_task_hr_salary_001', 'seed_hr_inst_salary_001', '后端测试绩效复盘.xlsx',
- '/seed/workflow/hr/backend-test-performance-review.xlsx', 128530, 'xlsx', 2, DATE_SUB(NOW(), INTERVAL 5 HOUR));
-
-INSERT IGNORE INTO cloud_flow_db.wf_process_snapshot (
-  snapshot_id, tenant_id, instance_id, node_key, node_name, status, variables, active_tasks, create_time
-) VALUES
-('seed_snap_expense_ops_001', 100000, 'seed_inst_expense_ops_001', 'b2', '财务总监审批', 'RUNNING',
- '{"claimNo":"BX202604070011","amount":4860.00,"category":"TRAVEL"}',
- '[{"taskId":"seed_task_expense_ops_001","assigneeName":"王财务","status":"TODO"}]', DATE_SUB(NOW(), INTERVAL 1 HOUR)),
-('seed_snap_payment_ops_001', 100000, 'seed_inst_payment_ops_001', 'b2', '总经理审批', 'RUNNING',
- '{"paymentNo":"FK202604070011","amount":56800.00,"payee":"苏州云链网络科技有限公司"}',
- '[{"taskId":"seed_task_payment_ops_001","assigneeName":"Admin","status":"TODO"}]', DATE_SUB(NOW(), INTERVAL 30 MINUTE)),
-('seed_snap_hr_att_001', 100000, 'seed_hr_inst_att_001', 'n1', '直属上级审批', 'RUNNING',
- '{"attendanceId":9311,"employeeName":"前端测试","checkType":"CHECK_IN"}',
- '[{"taskId":"seed_task_hr_att_001","assigneeName":"李经理","status":"TODO"}]', DATE_SUB(NOW(), INTERVAL 30 MINUTE)),
-('seed_snap_hr_leave_001', 100000, 'seed_hr_inst_leave_001', 'n2', 'HR备案', 'RUNNING',
- '{"leaveNo":"QJ202604070003","leaveType":"调休","duration":4.00}',
- '[{"taskId":"seed_task_hr_leave_001","assigneeName":"赵HR","status":"TODO"}]', DATE_SUB(NOW(), INTERVAL 20 MINUTE)),
-('seed_snap_hr_prob_001', 100000, 'seed_hr_inst_prob_001', 'n1', '总经理审批', 'RUNNING',
- '{"applicationNo":"HRPB202604070011","employeeName":"林清禾"}',
- '[{"taskId":"seed_task_hr_prob_001","assigneeName":"Admin","status":"TODO"}]', DATE_SUB(NOW(), INTERVAL 40 MINUTE)),
-('seed_snap_hr_salary_001', 100000, 'seed_hr_inst_salary_001', 'n1', '总经理审批', 'RUNNING',
- '{"applicationNo":"SA202604070011","employeeName":"后端测试","amount":1000.00}',
- '[{"taskId":"seed_task_hr_salary_001","assigneeName":"Admin","status":"TODO"}]', DATE_SUB(NOW(), INTERVAL 15 MINUTE));
-
-INSERT IGNORE INTO cloud_flow_db.wf_node_record (
-  tenant_id, instance_id, process_def_key, node_key, node_name, node_type, status, executor_id, executor_name,
-  start_time, end_time, duration_ms, extra_data, event_type, event_time, create_time
-) VALUES
-(100000, 'seed_inst_expense_ops_001', 'biz_reimburse', 'root', '提交报销', 'START', 'COMPLETED', 8, '前端测试',
- DATE_SUB(NOW(), INTERVAL 30 HOUR), DATE_SUB(NOW(), INTERVAL 30 HOUR) + INTERVAL 3 MINUTE, 180000, '{"amount":4860.00}', 'NODE_COMPLETED', DATE_SUB(NOW(), INTERVAL 30 HOUR), DATE_SUB(NOW(), INTERVAL 30 HOUR)),
-(100000, 'seed_inst_expense_ops_001', 'biz_reimburse', 'n1', '直属上级审批', 'APPROVAL', 'COMPLETED', 2, '李经理',
- DATE_SUB(NOW(), INTERVAL 27 HOUR), DATE_SUB(NOW(), INTERVAL 24 HOUR), 10800000, '{"decision":"APPROVE"}', 'NODE_COMPLETED', DATE_SUB(NOW(), INTERVAL 24 HOUR), DATE_SUB(NOW(), INTERVAL 27 HOUR)),
-(100000, 'seed_inst_expense_ops_001', 'biz_reimburse', 'b2', '财务总监审批', 'APPROVAL', 'RUNNING', 3, '王财务',
- DATE_SUB(NOW(), INTERVAL 24 HOUR), NULL, NULL, '{"urgeCount":1}', 'NODE_CREATED', DATE_SUB(NOW(), INTERVAL 24 HOUR), DATE_SUB(NOW(), INTERVAL 24 HOUR)),
-(100000, 'seed_inst_payment_ops_001', 'biz_payment', 'root', '提交付款申请', 'START', 'COMPLETED', 3, '王财务',
- DATE_SUB(NOW(), INTERVAL 7 HOUR), DATE_SUB(NOW(), INTERVAL 7 HOUR) + INTERVAL 2 MINUTE, 120000, '{"amount":56800.00}', 'NODE_COMPLETED', DATE_SUB(NOW(), INTERVAL 7 HOUR), DATE_SUB(NOW(), INTERVAL 7 HOUR)),
-(100000, 'seed_inst_payment_ops_001', 'biz_payment', 'n1', '财务主管审批', 'APPROVAL', 'COMPLETED', 3, '王财务',
- DATE_SUB(NOW(), INTERVAL 6 HOUR), DATE_SUB(NOW(), INTERVAL 4 HOUR), 7200000, '{"decision":"APPROVE"}', 'NODE_COMPLETED', DATE_SUB(NOW(), INTERVAL 4 HOUR), DATE_SUB(NOW(), INTERVAL 6 HOUR)),
-(100000, 'seed_inst_payment_ops_001', 'biz_payment', 'b2', '总经理审批', 'APPROVAL', 'RUNNING', 1, 'Admin',
- DATE_SUB(NOW(), INTERVAL 4 HOUR), NULL, NULL, '{"contract":"上线保障周服务合同"}', 'NODE_CREATED', DATE_SUB(NOW(), INTERVAL 4 HOUR), DATE_SUB(NOW(), INTERVAL 4 HOUR)),
-(100000, 'hotdemo_inst_001', 'biz_reimburse', 'root', '提交报销', 'START', 'COMPLETED', 8, '前端测试',
- DATE_SUB(NOW(), INTERVAL 26 HOUR), DATE_SUB(NOW(), INTERVAL 26 HOUR) + INTERVAL 2 MINUTE, 120000, '{"amount":3680.00}', 'NODE_COMPLETED', DATE_SUB(NOW(), INTERVAL 26 HOUR), DATE_SUB(NOW(), INTERVAL 26 HOUR)),
-(100000, 'hotdemo_inst_001', 'biz_reimburse', 'n1', '直属上级审批', 'APPROVAL', 'COMPLETED', 2, '李经理',
- DATE_SUB(NOW(), INTERVAL 22 HOUR), DATE_SUB(NOW(), INTERVAL 18 HOUR), 14400000, '{"decision":"APPROVE"}', 'NODE_COMPLETED', DATE_SUB(NOW(), INTERVAL 18 HOUR), DATE_SUB(NOW(), INTERVAL 22 HOUR)),
-(100000, 'hotdemo_inst_001', 'biz_reimburse', 'b2', '财务总监审批', 'APPROVAL', 'RUNNING', 3, '王财务',
- DATE_SUB(NOW(), INTERVAL 18 HOUR), NULL, NULL, '{"compatibility":"READY"}', 'NODE_CREATED', DATE_SUB(NOW(), INTERVAL 18 HOUR), DATE_SUB(NOW(), INTERVAL 18 HOUR)),
-(100000, 'hotdemo_inst_002', 'biz_reimburse', 'root', '提交报销', 'START', 'COMPLETED', 5, '张三',
- DATE_SUB(NOW(), INTERVAL 22 HOUR), DATE_SUB(NOW(), INTERVAL 22 HOUR) + INTERVAL 2 MINUTE, 120000, '{"amount":4260.00}', 'NODE_COMPLETED', DATE_SUB(NOW(), INTERVAL 22 HOUR), DATE_SUB(NOW(), INTERVAL 22 HOUR)),
-(100000, 'hotdemo_inst_002', 'biz_reimburse', 'n1', '直属上级审批', 'APPROVAL', 'COMPLETED', 2, '李经理',
- DATE_SUB(NOW(), INTERVAL 18 HOUR), DATE_SUB(NOW(), INTERVAL 14 HOUR), 14400000, '{"decision":"APPROVE"}', 'NODE_COMPLETED', DATE_SUB(NOW(), INTERVAL 14 HOUR), DATE_SUB(NOW(), INTERVAL 18 HOUR)),
-(100000, 'hotdemo_inst_002', 'biz_reimburse', 'n2', '票据与行程复核', 'APPROVAL', 'RUNNING', 3, '王财务',
- DATE_SUB(NOW(), INTERVAL 14 HOUR), NULL, NULL, '{"compatibility":"LEGACY_ONLY"}', 'NODE_CREATED', DATE_SUB(NOW(), INTERVAL 14 HOUR), DATE_SUB(NOW(), INTERVAL 14 HOUR)),
-(100000, 'seed_hr_inst_att_001', 'attendance_appeal', 'root', '提交申请', 'START', 'COMPLETED', 8, '前端测试',
- DATE_SUB(NOW(), INTERVAL 20 HOUR), DATE_SUB(NOW(), INTERVAL 20 HOUR) + INTERVAL 1 MINUTE, 60000, '{"type":"SUPPLEMENT"}', 'NODE_COMPLETED', DATE_SUB(NOW(), INTERVAL 20 HOUR), DATE_SUB(NOW(), INTERVAL 20 HOUR)),
-(100000, 'seed_hr_inst_att_001', 'attendance_appeal', 'n1', '直属上级审批', 'APPROVAL', 'RUNNING', 2, '李经理',
- DATE_SUB(NOW(), INTERVAL 20 HOUR), NULL, NULL, '{"location":"苏州智造客户园区 A2 楼"}', 'NODE_CREATED', DATE_SUB(NOW(), INTERVAL 20 HOUR), DATE_SUB(NOW(), INTERVAL 20 HOUR)),
-(100000, 'seed_hr_inst_leave_001', 'leave_request', 'root', '提交请假', 'START', 'COMPLETED', 8, '前端测试',
- DATE_SUB(NOW(), INTERVAL 12 HOUR), DATE_SUB(NOW(), INTERVAL 12 HOUR) + INTERVAL 1 MINUTE, 60000, '{"duration":4.00}', 'NODE_COMPLETED', DATE_SUB(NOW(), INTERVAL 12 HOUR), DATE_SUB(NOW(), INTERVAL 12 HOUR)),
-(100000, 'seed_hr_inst_leave_001', 'leave_request', 'n1', '部门经理审批', 'APPROVAL', 'COMPLETED', 2, '李经理',
- DATE_SUB(NOW(), INTERVAL 10 HOUR), DATE_SUB(NOW(), INTERVAL 9 HOUR), 3600000, '{"decision":"APPROVE"}', 'NODE_COMPLETED', DATE_SUB(NOW(), INTERVAL 9 HOUR), DATE_SUB(NOW(), INTERVAL 10 HOUR)),
-(100000, 'seed_hr_inst_leave_001', 'leave_request', 'n2', 'HR备案', 'APPROVAL', 'RUNNING', 4, '赵HR',
- DATE_SUB(NOW(), INTERVAL 9 HOUR), NULL, NULL, '{"leaveType":"调休"}', 'NODE_CREATED', DATE_SUB(NOW(), INTERVAL 9 HOUR), DATE_SUB(NOW(), INTERVAL 9 HOUR)),
-(100000, 'seed_hr_inst_prob_001', 'probation_confirmation_approval', 'root', '提交转正申请', 'START', 'COMPLETED', 4, '赵HR',
- DATE_SUB(NOW(), INTERVAL 72 HOUR), DATE_SUB(NOW(), INTERVAL 72 HOUR) + INTERVAL 2 MINUTE, 120000, '{"employeeName":"林清禾"}', 'NODE_COMPLETED', DATE_SUB(NOW(), INTERVAL 72 HOUR), DATE_SUB(NOW(), INTERVAL 72 HOUR)),
-(100000, 'seed_hr_inst_prob_001', 'probation_confirmation_approval', 'n1', '总经理审批', 'APPROVAL', 'RUNNING', 1, 'Admin',
- DATE_SUB(NOW(), INTERVAL 48 HOUR), NULL, NULL, '{"review":"试用期评审已完成"}', 'NODE_CREATED', DATE_SUB(NOW(), INTERVAL 48 HOUR), DATE_SUB(NOW(), INTERVAL 48 HOUR)),
-(100000, 'seed_hr_inst_salary_001', 'salary_adjustment_approval', 'root', '提交调薪申请', 'START', 'COMPLETED', 2, '李经理',
- DATE_SUB(NOW(), INTERVAL 6 HOUR), DATE_SUB(NOW(), INTERVAL 6 HOUR) + INTERVAL 1 MINUTE, 60000, '{"employeeName":"后端测试","amount":1000.00}', 'NODE_COMPLETED', DATE_SUB(NOW(), INTERVAL 6 HOUR), DATE_SUB(NOW(), INTERVAL 6 HOUR)),
-(100000, 'seed_hr_inst_salary_001', 'salary_adjustment_approval', 'n1', '总经理审批', 'APPROVAL', 'RUNNING', 1, 'Admin',
- DATE_SUB(NOW(), INTERVAL 5 HOUR), NULL, NULL, '{"reason":"苏州项目上线绩效奖励"}', 'NODE_CREATED', DATE_SUB(NOW(), INTERVAL 5 HOUR), DATE_SUB(NOW(), INTERVAL 5 HOUR));
-
-INSERT IGNORE INTO cloud_flow_db.wf_transaction_message (
-  message_id, tenant_id, business_type, business_id, content, status, retry_count, max_retry_count, next_retry_time, create_time, update_time, error_message
-) VALUES
-('seed_msg_expense_ops_001', 100000, 'WORKFLOW_NOTIFY', 'seed_inst_expense_ops_001', '苏州上线差旅报销已进入财务总监审批节点。', 'SENT', 0, 5, NULL, DATE_SUB(NOW(), INTERVAL 3 HOUR), DATE_SUB(NOW(), INTERVAL 3 HOUR), NULL),
-('seed_msg_payment_ops_001', 100000, 'WORKFLOW_NOTIFY', 'seed_inst_payment_ops_001', '上线保障周付款申请等待总经理审批。', 'SENT', 0, 5, NULL, DATE_SUB(NOW(), INTERVAL 90 MINUTE), DATE_SUB(NOW(), INTERVAL 90 MINUTE), NULL),
-('seed_msg_hr_att_001', 100000, 'WORKFLOW_NOTIFY', 'seed_hr_inst_att_001', '外勤补卡申请已提交，等待直属上级审批。', 'SENT', 0, 5, NULL, DATE_SUB(NOW(), INTERVAL 6 HOUR), DATE_SUB(NOW(), INTERVAL 6 HOUR), NULL),
-('seed_msg_hr_leave_001', 100000, 'WORKFLOW_NOTIFY', 'seed_hr_inst_leave_001', '调休申请已进入 HR 备案节点。', 'SENT', 0, 5, NULL, DATE_SUB(NOW(), INTERVAL 2 HOUR), DATE_SUB(NOW(), INTERVAL 2 HOUR), NULL),
-('seed_msg_hr_prob_001', 100000, 'WORKFLOW_NOTIFY', 'seed_hr_inst_prob_001', '林清禾转正申请等待总经理审批。', 'SENT', 0, 5, NULL, DATE_SUB(NOW(), INTERVAL 5 HOUR), DATE_SUB(NOW(), INTERVAL 5 HOUR), NULL),
-('seed_msg_hr_salary_001', 100000, 'WORKFLOW_NOTIFY', 'seed_hr_inst_salary_001', '后端测试绩效调薪申请已提交总经理审批。', 'SENT', 0, 5, NULL, DATE_SUB(NOW(), INTERVAL 1 HOUR), DATE_SUB(NOW(), INTERVAL 1 HOUR), NULL);
-
--- 旧通知日志已统一迁移到 sys_message_record。
-
--- 催办完成关联在本文件末尾按实际历史建立。
-
-
-INSERT IGNORE INTO cloud_flow_db.wf_process_copy (
-  tenant_id, instance_id, process_def_key, title, node_id, node_name, start_user_id, start_user_name, user_id,
-  form_data, is_read, read_time, create_time
-) VALUES
-(100000, 'seed_inst_trip_ops_001', 'business_trip', '前端测试的苏州客户上线支持出差申请', 'n2', 'HR备案', 8, '前端测试', 2,
- '{"tripNo":"CC202604070011","destination":"苏州","tripDays":3}', 1, DATE_SUB(NOW(), INTERVAL 145 HOUR), DATE_SUB(NOW(), INTERVAL 146 HOUR)),
-(100000, 'seed_inst_expense_ops_001', 'biz_reimburse', '前端测试的苏州上线差旅报销', 'b2', '财务总监审批', 8, '前端测试', 2,
- '{"claimNo":"BX202604070011","amount":4860.00}', 1, DATE_SUB(NOW(), INTERVAL 6 HOUR), DATE_SUB(NOW(), INTERVAL 24 HOUR)),
-(100000, 'seed_inst_payment_ops_001', 'biz_payment', '苏州智造上线保障周对公付款申请', 'b2', '总经理审批', 3, '王财务', 6,
- '{"paymentNo":"FK202604070011","amount":56800.00}', 0, NULL, DATE_SUB(NOW(), INTERVAL 4 HOUR)),
-(100000, 'seed_hr_inst_onboard_001', 'onboarding_approval', '林清禾入职审批', 'n1', '总经理审批', 4, '赵HR', 7,
- '{"applicationNo":"HRON202510100011","employeeName":"林清禾"}', 1, DATE_SUB(NOW(), INTERVAL 174 DAY), DATE_SUB(NOW(), INTERVAL 175 DAY)),
-(100000, 'seed_hr_inst_salary_001', 'salary_adjustment_approval', '后端测试绩效调薪审批', 'n1', '总经理审批', 2, '李经理', 4,
- '{"applicationNo":"SA202604070011","amount":1000.00}', 0, NULL, DATE_SUB(NOW(), INTERVAL 5 HOUR));
 
 -- =========================================================
 -- 七、补充统一站内消息
@@ -10119,23 +5494,6 @@ INSERT IGNORE INTO cloud_flow_db.biz_payment_request (
  'https://demo.cloudflow.local/files/payment/fk202604070012-contract.pdf',
  'APPROVED', 102, '财务部', '0', 'wang', DATE_SUB(NOW(), INTERVAL 9 HOUR), 'wang', DATE_SUB(NOW(), INTERVAL 6 HOUR));
 
--- =========================================================
--- 八、组织扩充后的支撑数据：编制、汇报、合同、文件、通知
--- =========================================================
-
-DELETE FROM cloud_flow_db.wf_transaction_message
-WHERE message_id IN (
-  'seed_msg_org_001',
-  'seed_msg_org_002',
-  'seed_msg_org_003',
-  'seed_msg_org_004',
-  'seed_msg_org_005',
-  'seed_msg_org_006'
-);
-
-DELETE FROM cloud_flow_db.wf_template_archive
-WHERE id IN ('seed_archive_001', 'seed_archive_002');
-
 DELETE FROM cloud_flow_db.sys_file
 WHERE file_id IN (93001,93002,93003,93004,93005,93006,93007,93008,93009,93010);
 
@@ -10174,43 +5532,6 @@ INSERT IGNORE INTO cloud_flow_db.sys_audit_log (
    JSON_OBJECT('remark', '未归档'), JSON_OBJECT('remark', '已归档到交付培训资料库'),
    JSON_ARRAY(JSON_OBJECT('op', 'replace', 'path', '/remark', 'from', '未归档', 'value', '已归档到交付培训资料库')),
    0, 'NORMAL', 'wu_delivery', DATE_SUB(NOW(), INTERVAL 12 HOUR));
-
--- 8.4 流程抄送仍由 wf_transaction_message 记录，旧通知配置已移除。
-
-INSERT IGNORE INTO cloud_flow_db.wf_transaction_message (
-  message_id, tenant_id, business_type, business_id, content, status, retry_count, max_retry_count, next_retry_time, create_time, update_time, error_message
-) VALUES
-('seed_msg_org_001', 100000, 'ANNOUNCEMENT', '9612', '产品与交付协同周公告已推送到核心成员。', 'SENT', 0, 5, NULL, DATE_SUB(NOW(), INTERVAL 15 HOUR), DATE_SUB(NOW(), INTERVAL 15 HOUR), NULL),
-('seed_msg_org_002', 100000, 'ANNOUNCEMENT', '9614', '运维应急演练计划公告已发送到值班相关人员。', 'SENT', 0, 5, NULL, DATE_SUB(NOW(), INTERVAL 9 HOUR), DATE_SUB(NOW(), INTERVAL 9 HOUR), NULL),
-('seed_msg_org_003', 100000, 'TASK_REMINDER', '9426', '华东项目上线风险清单任务提醒已投递。', 'SENT', 0, 5, NULL, DATE_SUB(NOW(), INTERVAL 8 HOUR), DATE_SUB(NOW(), INTERVAL 8 HOUR), NULL),
-('seed_msg_org_004', 100000, 'DUTY_NOTICE', '9813', '运维夜间值守提醒已发送。', 'SENT', 0, 5, NULL, DATE_SUB(NOW(), INTERVAL 7 HOUR), DATE_SUB(NOW(), INTERVAL 7 HOUR), NULL),
-('seed_msg_org_005', 100000, 'SYS_NOTICE', '9918', '交付启动会站内提醒已投递。', 'SENT', 0, 5, NULL, DATE_SUB(NOW(), INTERVAL 6 HOUR), DATE_SUB(NOW(), INTERVAL 6 HOUR), NULL),
-('seed_msg_org_006', 100000, 'SYS_NOTICE', '9923', '解决方案架构师 JD 评审提醒等待邮件通道重试。', 'PENDING', 1, 5, DATE_ADD(NOW(), INTERVAL 15 MINUTE), DATE_SUB(NOW(), INTERVAL 20 MINUTE), DATE_SUB(NOW(), INTERVAL 10 MINUTE), '邮件通道连接抖动');
-
--- 组织扩充通知已统一迁移到 sys_message_record。
-
-INSERT IGNORE INTO cloud_flow_db.wf_process_copy (
-  tenant_id, instance_id, process_def_key, title, node_id, node_name, start_user_id, start_user_name, user_id,
-  form_data, is_read, read_time, create_time
-) VALUES
-(100000, 'seed_inst_expense_ops_001', 'biz_reimburse', '前端测试的苏州上线差旅报销', 'b2', '财务总监审批', 8, '前端测试', 11,
- '{"claimNo":"BX202604070011","amount":4860.00,"project":"苏州智造上线项目"}', 1, DATE_SUB(NOW(), INTERVAL 2 HOUR), DATE_SUB(NOW(), INTERVAL 6 HOUR)),
-(100000, 'seed_inst_payment_ops_001', 'biz_payment', '苏州智造上线保障周对公付款申请', 'b2', '总经理审批', 3, '王财务', 11,
- '{"paymentNo":"FK202604070011","amount":56800.00,"project":"苏州智造上线保障周"}', 1, DATE_SUB(NOW(), INTERVAL 70 MINUTE), DATE_SUB(NOW(), INTERVAL 4 HOUR)),
-(100000, 'seed_inst_payment_ops_001', 'biz_payment', '苏州智造上线保障周对公付款申请', 'b2', '总经理审批', 3, '王财务', 13,
- '{"paymentNo":"FK202604070011","amount":56800.00,"project":"苏州智造上线保障周"}', 0, NULL, DATE_SUB(NOW(), INTERVAL 4 HOUR));
-
--- 8.5 站内消息与流程模板归档（统一消息记录见本文件第七节）
-
-INSERT IGNORE INTO cloud_flow_db.wf_template_archive (
-  id, workflow_id, workflow_name, archived_by, archived_at, archive_reason, can_restore, original_data, tenant_id
-) VALUES
-('seed_archive_001', 'tpl-customer-visit-legacy', '客户拜访登记旧版', 'sun_pm', DATE_SUB(NOW(), INTERVAL 18 DAY),
- '客户拜访登记已并入访客预约与日程联动方案，旧版模板仅保留历史映射。', 1,
- '{"status":"archived","mergedInto":"customer-visit-collaboration-v2","linkedModules":["visitor","schedule","sales"],"note":"保留字段映射与历史恢复能力"}', 100000),
-('seed_archive_002', 'tpl-ops-night-duty-legacy', '夜间值守申请旧版', 'tang_ops', DATE_SUB(NOW(), INTERVAL 12 DAY),
- '夜间值守改由统一值班排班看板维护，旧版申请模板不再独立使用。', 1,
- '{"status":"archived","mergedInto":"duty-schedule-board","linkedModules":["duty","ops","alert"],"note":"保留历史排班与审批记录"}', 100000);
 
 -- 旧版模板已退役；移除两条无对应模板的过期审计种子。
 -- 审计表保留永久防改/防删触发器，不在后续演示整理阶段改写审计记录。
@@ -10581,10 +5902,6 @@ INSERT IGNORE INTO cloud_flow_db.crm_assignment_rule (
 DELETE FROM cloud_flow_db.oa_frontend_error_log
 WHERE id IN (99511,99512,99513,99514,99515,99516);
 
-DELETE effect FROM cloud_flow_db.wf_urge_effect effect
-JOIN cloud_flow_db.wf_task_urge urge ON urge.id=effect.urge_id AND urge.tenant_id=effect.tenant_id
-WHERE urge.task_id IN ('seed_task_hr_att_001', 'seed_task_hr_leave_001', 'seed_task_hr_salary_001');
-
 
 INSERT IGNORE INTO cloud_flow_db.sys_log (
   log_id, tenant_id, log_type, title, service_id, remote_addr, user_agent, request_uri, method, params, time, exception, create_by, create_time
@@ -10679,39 +5996,8 @@ INSERT IGNORE INTO cloud_flow_db.oa_frontend_error_log (
  JSON_OBJECT('employeeId',1016,'contractId',108),
  '10.10.3.36', 4, '赵HR', DATE_SUB(NOW(), INTERVAL 50 MINUTE), DATE_SUB(NOW(), INTERVAL 50 MINUTE));
 
--- 催办完成关联在本文件末尾按实际历史建立。
-
-
--- =========================================================
--- 十、组织扩充后的流程治理数据：模板、版本、发布、回滚、影响评估
--- =========================================================
-
-DELETE FROM cloud_flow_db.wf_transaction_message
-WHERE message_id IN (
-  'seed_msg_deploy_001',
-  'seed_msg_deploy_002',
-  'seed_msg_deploy_003',
-  'seed_msg_deploy_004'
-);
-
 DELETE FROM cloud_flow_db.sys_file
 WHERE file_id IN (93021,93022,93023,93024);
-
-DELETE FROM cloud_flow_db.wf_deploy_impact
-WHERE id IN (98003,98004,98005,98006,98007);
-
-DELETE FROM cloud_flow_db.wf_deploy_rollback_history
-WHERE id IN (98002);
-
-DELETE FROM cloud_flow_db.wf_deploy_record
-WHERE id IN (98003,98004,98005,98006);
-
-
-DELETE FROM cloud_flow_db.wf_template_archive
-WHERE id IN ('seed_archive_003');
-
-DELETE FROM cloud_flow_db.wf_template
-WHERE id IN ('seed_tpl_delivery_change_001', 'seed_tpl_customer_renewal_001');
 
 INSERT IGNORE INTO cloud_flow_db.sys_file (
   file_id, tenant_id, file_name, file_path, url, storage_type, file_size, file_type, create_by, create_time, deleted, remark
@@ -10724,461 +6010,6 @@ INSERT IGNORE INTO cloud_flow_db.sys_file (
  'https://demo.cloudflow.local/files/workflow/deploy/customer-renewal-template-spec.docx', 'LOCAL', 156480, 'docx', 'zheng_cs', DATE_SUB(NOW(), INTERVAL 6 DAY), '0', '对应流程模板 seed_tpl_customer_renewal_001 的设计说明'),
 (93024, 100000, '流程发布影响分析.xlsx', '/demo/workflow/deploy/process-impact-analysis.xlsx',
  'https://demo.cloudflow.local/files/workflow/deploy/process-impact-analysis.xlsx', 'LOCAL', 214880, 'xlsx', 'sun_pm', DATE_SUB(NOW(), INTERVAL 5 DAY), '0', '交付上线变更与续约评审模板的联合影响评估');
-
-INSERT IGNORE INTO cloud_flow_db.wf_template (
-  id, name, description, category_id, tags, definition, preview_image, created_by, created_at, updated_at, usage_count, is_system, status, tenant_id
-) VALUES
-('seed_tpl_delivery_change_001', '交付上线变更审批', '交付申请 → 技术评审 → 测试备注 → 发布窗口审批 → 完成', 7,
- '["交付","上线","变更","运维"]',
- '{"nodes":[{"id":"start","type":"START","title":"提交变更申请"},{"id":"n1","type":"APPROVAL","title":"技术评审","approverType":"ROLE","approverValue":"admin"},{"id":"n2","type":"MANUAL","title":"记录测试验证备注","approverType":"INITIATOR"},{"id":"n3","type":"APPROVAL","title":"发布窗口审批","approverType":"ROLE","approverValue":"manager"},{"id":"end","type":"END","title":"流程结束"}],"edges":[{"id":"start->n1","source":"start","target":"n1"},{"id":"n1->n2","source":"n1","target":"n2"},{"id":"n2->n3","source":"n2","target":"n3"},{"id":"n3->end","source":"n3","target":"end"}]}',
- NULL, 'tang_ops', DATE_SUB(NOW(), INTERVAL 14 DAY), DATE_SUB(NOW(), INTERVAL 7 DAY), 11, 0, 'active', 100000),
-('seed_tpl_customer_renewal_001', '重点客户续约评审', '客户成功发起 → 销售复核 → 财务确认 → 总经理审批', 6,
- '["续约","客户成功","销售","评审"]',
- '{"nodes":[{"id":"start","type":"START","title":"提交续约评审"},{"id":"n1","type":"APPROVAL","title":"销售复核","approverType":"USER","approverValue":"13"},{"id":"n2","type":"APPROVAL","title":"财务确认","approverType":"ROLE","approverValue":"finance"},{"id":"n3","type":"APPROVAL","title":"总经理审批","approverType":"ROLE","approverValue":"manager"},{"id":"end","type":"END","title":"流程结束"}],"edges":[{"id":"start->n1","source":"start","target":"n1"},{"id":"n1->n2","source":"n1","target":"n2"},{"id":"n2->n3","source":"n2","target":"n3"},{"id":"n3->end","source":"n3","target":"end"}]}',
- NULL, 'zheng_cs', DATE_SUB(NOW(), INTERVAL 6 DAY), DATE_SUB(NOW(), INTERVAL 6 DAY), 7, 0, 'active', 100000);
-
-
-INSERT IGNORE INTO cloud_flow_db.wf_deploy_record (
-  id, tenant_id, process_def_id, process_key, version, deploy_status, deploy_by, deployer_name, deploy_time,
-  deploy_note, change_log, can_rollback, rollback_from_version, rollback_reason, rollback_by, rollback_time,
-  approval_id, deploy_window_id, impact_analysis, created_time, updated_time
-) VALUES
-(98003, 100000, 'seed_tpl_delivery_change_001', 'delivery_change_approval', 1, 'SUCCESS', 14, '唐志远', DATE_SUB(NOW(), INTERVAL 14 DAY),
- '发布交付上线变更审批V1', '覆盖交付上线前审批、发布窗口确认与基础附件归档。', 1, NULL, NULL, NULL, NULL,
- NULL, NULL, '影响交付上线审批和发布窗口确认场景。', DATE_SUB(NOW(), INTERVAL 14 DAY), DATE_SUB(NOW(), INTERVAL 14 DAY)),
-(98004, 100000, 'seed_tpl_delivery_change_001', 'delivery_change_approval', 2, 'SUCCESS', 14, '唐志远', DATE_SUB(NOW(), INTERVAL 10 DAY),
- '发布交付上线变更审批V2', '新增测试验证审批节点，并提高高风险变更拦截阈值。', 1, NULL, NULL, NULL, NULL,
- NULL, NULL, '影响交付上线申请 9 条，需补录测试验证结果。', DATE_SUB(NOW(), INTERVAL 10 DAY), DATE_SUB(NOW(), INTERVAL 10 DAY)),
-(98005, 100000, 'seed_tpl_delivery_change_001', 'delivery_change_approval', 3, 'SUCCESS', 14, '唐志远', DATE_SUB(NOW(), INTERVAL 7 DAY),
- '回滚并发布交付上线变更审批V3', '回滚到稳定审批链路，保留测试验证备注字段。', 0, 2, '测试验证节点对演练大屏字段兼容性要求过高，导致审批链路阻塞。', 14, DATE_SUB(NOW(), INTERVAL 7 DAY),
- NULL, NULL, '回滚后恢复稳定审批链路，存量申请继续沿用备注补录方式。', DATE_SUB(NOW(), INTERVAL 7 DAY), DATE_SUB(NOW(), INTERVAL 7 DAY)),
-(98006, 100000, 'seed_tpl_customer_renewal_001', 'customer_renewal_review', 1, 'SUCCESS', 12, '郑雅宁', DATE_SUB(NOW(), INTERVAL 6 DAY),
- '发布重点客户续约评审模板V1', '统一客户成功、销售、财务和总经理审批节点。', 1, NULL, NULL, NULL, NULL,
- NULL, NULL, '影响续约评审和报价复核通知链路。', DATE_SUB(NOW(), INTERVAL 6 DAY), DATE_SUB(NOW(), INTERVAL 6 DAY));
-
-INSERT IGNORE INTO cloud_flow_db.wf_deploy_rollback_history (id, tenant_id, original_deploy_id, rollback_deploy_id, process_def_id, from_version, to_version, rollback_type, rollback_status, rollback_reason, rollback_by, rollback_by_name, rollback_time, error_message) VALUES
-(98002, 100000, 98004, 98005, 'seed_tpl_delivery_change_001', 2, 3, 'MANUAL', 'SUCCESS', '演练大屏时间线字段兼容性不足，导致高风险变更审批阻塞。', 14, '唐志远', DATE_SUB(NOW(), INTERVAL 7 DAY), NULL);
-
-INSERT IGNORE INTO cloud_flow_db.wf_deploy_impact (
-  id, tenant_id, deploy_id, impact_type, impact_level, impact_count, impact_detail, mitigation_plan, create_time
-) VALUES
-(98003, 100000, 98003, 'RUNNING_INSTANCE', 'LOW', 4, '交付上线审批场景新增标准化流程入口 4 处。', '同步交付组培训并提供发布窗口使用说明。', DATE_SUB(NOW(), INTERVAL 14 DAY)),
-(98004, 100000, 98004, 'PENDING_TASK', 'HIGH', 9, '新增测试验证审批节点后，9 条存量交付变更需补录验证结果。', '通过站内消息提醒交付组和测试组补填验证结果。', DATE_SUB(NOW(), INTERVAL 10 DAY)),
-(98005, 100000, 98005, 'RUNNING_INSTANCE', 'MEDIUM', 9, '回滚恢复稳定审批链路，9 条进行中变更重新映射到备注补录方式。', '保留原验证内容到备注字段，并由运维人工核对。', DATE_SUB(NOW(), INTERVAL 7 DAY)),
-(98006, 100000, 98006, 'NODE_CHANGE', 'LOW', 6, '重点客户续约评审模板发布后，影响客户成功和销售通知配置 6 条。', '同步站内消息模板和财务确认节点接收人。', DATE_SUB(NOW(), INTERVAL 6 DAY)),
-(98007, 100000, 98006, 'PENDING_TASK', 'MEDIUM', 3, '三条历史续约评审记录迁移到新模板进行统一追踪。', '由客户成功组在发布后一日内复核迁移结果。', DATE_SUB(NOW(), INTERVAL 6 DAY));
-
--- 流程发布通知配置统一由 sys_message_template 管理。
-
-INSERT IGNORE INTO cloud_flow_db.wf_transaction_message (
-  message_id, tenant_id, business_type, business_id, content, status, retry_count, max_retry_count, next_retry_time, create_time, update_time, error_message
-) VALUES
-('seed_msg_deploy_001', 100000, 'WORKFLOW_DEPLOY', '98004', '交付上线变更审批V2已发布，等待影响提示发送。', 'SENT', 0, 5, NULL, DATE_SUB(NOW(), INTERVAL 10 DAY), DATE_SUB(NOW(), INTERVAL 10 DAY), NULL),
-('seed_msg_deploy_002', 100000, 'WORKFLOW_ROLLBACK', '98005', '交付上线变更审批已回滚到稳定版本。', 'SENT', 0, 5, NULL, DATE_SUB(NOW(), INTERVAL 7 DAY), DATE_SUB(NOW(), INTERVAL 7 DAY), NULL),
-('seed_msg_deploy_003', 100000, 'WORKFLOW_DEPLOY', '98006', '重点客户续约评审模板已发布，等待审批角色确认。', 'SENT', 0, 5, NULL, DATE_SUB(NOW(), INTERVAL 6 DAY), DATE_SUB(NOW(), INTERVAL 6 DAY), NULL),
-('seed_msg_deploy_004', 100000, 'WORKFLOW_NOTIFY', '98005', '回滚影响说明短信待通道重试。', 'PENDING', 1, 5, DATE_ADD(NOW(), INTERVAL 10 MINUTE), DATE_SUB(NOW(), INTERVAL 7 DAY), DATE_SUB(NOW(), INTERVAL 7 DAY), '短信通道响应超时');
-
--- 流程发布通知记录统一迁移到 sys_message_record。
-
--- 旧系统通知已迁移到统一消息记录。
-
-INSERT IGNORE INTO cloud_flow_db.wf_template_archive (
-  id, workflow_id, workflow_name, archived_by, archived_at, archive_reason, can_restore, original_data, tenant_id
-) VALUES
-('seed_archive_003', 'tpl-delivery-change-legacy', '交付上线变更登记旧版', 'tang_ops', DATE_SUB(NOW(), INTERVAL 14 DAY),
- '旧版交付上线变更登记模板已迁移到标准审批链路，保留历史映射和恢复入口。', 1,
- '{"status":"archived","movedTo":"seed_tpl_delivery_change_001","linkedModules":["delivery","ops","qa"],"note":"保留历史登记字段与恢复能力"}', 100000);
-
-INSERT IGNORE INTO cloud_flow_db.wf_audit_log (
-  id, operation_type, target_type, target_id, target_name, operator_id, operator_name, operation_time, operation_reason,
-  operation_details, operation_result, error_message, ip_address, user_agent, tenant_id
-) VALUES
-('seed_audit_004', 'DEPLOY', 'wf_template', 'seed_tpl_delivery_change_001', '交付上线变更审批', '14', '唐志远', DATE_SUB(NOW(), INTERVAL 10 DAY),
- '交付上线变更审批链路补充测试验证节点。', '发布V2版本，并生成部署记录 98004 与影响评估。', 'SUCCESS', NULL, '10.10.0.51',
- 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/135.0.0.0 Safari/537.36', 100000),
-('seed_audit_005', 'ROLLBACK', 'wf_template', 'seed_tpl_delivery_change_001', '交付上线变更审批', '14', '唐志远', DATE_SUB(NOW(), INTERVAL 7 DAY),
- '测试验证节点对演练大屏字段兼容性要求过高，需要回滚稳定版本。', '回滚并发布V3稳定版本，保留测试验证备注字段。', 'SUCCESS', NULL, '10.10.0.52',
- 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/135.0.0.0 Safari/537.36', 100000),
-('seed_audit_006', 'DEPLOY', 'wf_template', 'seed_tpl_customer_renewal_001', '重点客户续约评审', '12', '郑雅宁', DATE_SUB(NOW(), INTERVAL 6 DAY),
- '重点客户续约流程标准化，需要统一客户成功、销售、财务和总经理审批节点。', '发布V1版本，并同步续约评审说明、影响分析和审批通知。', 'SUCCESS', NULL, '10.10.0.53',
- 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/135.0.0.0 Safari/537.36', 100000);
-
-INSERT IGNORE INTO cloud_flow_db.wf_hot_update_record (
-  process_key, from_version, to_version, migration_mode, total_instances, migrated_count,
-  skipped_count, failed_count, executed_by, executed_at, details_json, tenant_id
-) VALUES
-('biz_reimburse', 2, 3, 'COMPATIBLE', 2, 1, 1, 0, 'seed.hotupdate', DATE_SUB(NOW(), INTERVAL 9 DAY),
- '[{"instanceId":"hotdemo_hist_inst_001","processNo":"WF-HOTUP-BX-101","currentNodeKey":"b2","currentNodeTitle":"财务总监审批","status":"MIGRATED"},{"instanceId":"hotdemo_hist_inst_002","processNo":"WF-HOTUP-BX-102","currentNodeKey":"n2","currentNodeTitle":"票据与行程复核","status":"SKIPPED","reason":"当前节点 [n2] 在新版本中不存在"}]', 100000),
-('biz_reimburse', 2, 3, 'FORCE', 2, 1, 0, 1, 'seed.hotupdate', DATE_SUB(NOW(), INTERVAL 7 DAY),
- '[{"instanceId":"hotdemo_hist_inst_011","processNo":"WF-HOTUP-BX-111","currentNodeKey":"b2","currentNodeTitle":"财务总监审批","status":"MIGRATED"},{"instanceId":"hotdemo_hist_inst_012","processNo":"WF-HOTUP-BX-112","currentNodeKey":"n2","currentNodeTitle":"票据与行程复核","status":"FAILED","reason":"强制模式：节点 [n2] 不兼容，实例已终止"}]', 100000),
-('biz_reimburse', 2, 3, 'RESTART', 2, 2, 0, 0, 'seed.hotupdate', DATE_SUB(NOW(), INTERVAL 4 DAY),
- '[{"instanceId":"hotdemo_hist_inst_021","processNo":"WF-HOTUP-BX-121","currentNodeKey":"b2","currentNodeTitle":"财务总监审批","status":"RESTARTED","reason":"重启模式：旧实例已终止，需手动用新版本重新发起"},{"instanceId":"hotdemo_hist_inst_022","processNo":"WF-HOTUP-BX-122","currentNodeKey":"n2","currentNodeTitle":"票据与行程复核","status":"RESTARTED","reason":"重启模式：旧实例已终止，需手动用新版本重新发起"}]', 100000);
-
--- =========================================================
--- 工作流监控数据回填：从模拟流程实例、任务和节点轨迹派生监控表
--- =========================================================
-
-DELETE FROM cloud_flow_db.wf_timeout_alert
-WHERE target_id LIKE 'test_inst_%'
-   OR target_id LIKE 'demo_inst_%'
-   OR target_id LIKE 'seed_inst_%'
-   OR target_id LIKE 'seed_hr_inst_%'
-   OR target_id LIKE 'test_task_%'
-   OR target_id LIKE 'demo_task_%'
-   OR target_id LIKE 'seed_task_%';
-
-DELETE FROM cloud_flow_db.wf_anomaly_alert
-WHERE instance_id LIKE 'test_inst_%'
-   OR instance_id LIKE 'demo_inst_%'
-   OR instance_id LIKE 'seed_inst_%'
-   OR instance_id LIKE 'seed_hr_inst_%';
-
-DELETE FROM cloud_flow_db.wf_node_monitor
-WHERE instance_id LIKE 'test_inst_%'
-   OR instance_id LIKE 'demo_inst_%'
-   OR instance_id LIKE 'seed_inst_%'
-   OR instance_id LIKE 'seed_hr_inst_%';
-
-DELETE FROM cloud_flow_db.wf_task_monitor
-WHERE task_id LIKE 'test_task_%'
-   OR task_id LIKE 'demo_task_%'
-   OR task_id LIKE 'seed_task_%'
-   OR instance_id LIKE 'test_inst_%'
-   OR instance_id LIKE 'demo_inst_%'
-   OR instance_id LIKE 'seed_inst_%'
-   OR instance_id LIKE 'seed_hr_inst_%';
-
-DELETE FROM cloud_flow_db.wf_process_monitor
-WHERE instance_id LIKE 'test_inst_%'
-   OR instance_id LIKE 'demo_inst_%'
-   OR instance_id LIKE 'seed_inst_%'
-   OR instance_id LIKE 'seed_hr_inst_%';
-
-INSERT INTO cloud_flow_db.wf_process_monitor (
-  tenant_id, instance_id, process_def_id, process_def_key, process_def_name, business_key,
-  status, start_time, end_time, duration, node_count, task_count, start_user_id, start_user_name,
-  error_message, create_time, update_time
-)
-SELECT
-  i.tenant_id,
-  i.instance_id,
-  i.definition_id,
-  i.process_def_key,
-  COALESCE(d.process_name, i.title, i.process_def_key),
-  i.business_key,
-  i.status,
-  i.start_time,
-  i.end_time,
-  CASE WHEN i.end_time IS NOT NULL THEN TIMESTAMPDIFF(MICROSECOND, i.start_time, i.end_time) DIV 1000 ELSE NULL END,
-  (SELECT COUNT(*) FROM cloud_flow_db.wf_node_record nr WHERE nr.instance_id = i.instance_id),
-  (
-    (SELECT COUNT(*) FROM cloud_flow_db.wf_task t WHERE t.instance_id = i.instance_id)
-    + (SELECT COUNT(DISTINCT h.task_id) FROM cloud_flow_db.wf_task_history h WHERE h.instance_id = i.instance_id)
-  ),
-  i.start_user_id,
-  i.start_user_name,
-  NULL,
-  COALESCE(i.create_time, i.start_time, NOW()),
-  COALESCE(i.update_time, NOW())
-FROM cloud_flow_db.wf_process_instance i
-LEFT JOIN cloud_flow_db.wf_process_definition d
-  ON d.definition_id = i.definition_id
-WHERE i.instance_id LIKE 'test_inst_%'
-   OR i.instance_id LIKE 'demo_inst_%'
-   OR i.instance_id LIKE 'seed_inst_%'
-   OR i.instance_id LIKE 'seed_hr_inst_%'
-ON DUPLICATE KEY UPDATE
-  tenant_id = VALUES(tenant_id),
-  process_def_id = VALUES(process_def_id),
-  process_def_key = VALUES(process_def_key),
-  process_def_name = VALUES(process_def_name),
-  business_key = VALUES(business_key),
-  status = VALUES(status),
-  start_time = VALUES(start_time),
-  end_time = VALUES(end_time),
-  duration = VALUES(duration),
-  node_count = VALUES(node_count),
-  task_count = VALUES(task_count),
-  start_user_id = VALUES(start_user_id),
-  start_user_name = VALUES(start_user_name),
-  error_message = VALUES(error_message),
-  create_time = VALUES(create_time),
-  update_time = VALUES(update_time);
-
-INSERT INTO cloud_flow_db.wf_task_monitor (
-  tenant_id, task_id, instance_id, node_key, task_name, assignee_id, assignee_name,
-  create_time_task, claim_time, complete_time, wait_duration, handle_duration, total_duration,
-  status, action, create_time, update_time
-)
-SELECT
-  t.tenant_id,
-  t.task_id,
-  t.instance_id,
-  t.node_key,
-  t.node_name,
-  t.assignee,
-  t.assignee_name,
-  t.create_time,
-  t.create_time,
-  h.last_history_time,
-  0,
-  CASE
-    WHEN h.last_history_time IS NOT NULL THEN TIMESTAMPDIFF(MICROSECOND, t.create_time, h.last_history_time) DIV 1000
-    ELSE TIMESTAMPDIFF(MICROSECOND, t.create_time, NOW()) DIV 1000
-  END,
-  CASE
-    WHEN h.last_history_time IS NOT NULL THEN TIMESTAMPDIFF(MICROSECOND, t.create_time, h.last_history_time) DIV 1000
-    ELSE TIMESTAMPDIFF(MICROSECOND, t.create_time, NOW()) DIV 1000
-  END,
-  CASE
-    WHEN t.status IN ('DONE', 'APPROVED', 'COMPLETED') OR h.last_action IN ('APPROVE', 'REJECT', 'AUTO_PASS_FALLBACK') THEN 'COMPLETED'
-    ELSE 'PENDING'
-  END,
-  h.last_action,
-  COALESCE(t.create_time, NOW()),
-  NOW()
-FROM cloud_flow_db.wf_task t
-LEFT JOIN (
-  SELECT
-    h1.task_id,
-    MAX(h1.create_time) AS last_history_time,
-    SUBSTRING_INDEX(GROUP_CONCAT(h1.action ORDER BY h1.create_time DESC SEPARATOR ','), ',', 1) AS last_action
-  FROM cloud_flow_db.wf_task_history h1
-  GROUP BY h1.task_id
-) h ON h.task_id = t.task_id
-WHERE t.task_id LIKE 'test_task_%'
-   OR t.task_id LIKE 'demo_task_%'
-   OR t.task_id LIKE 'seed_task_%'
-   OR t.instance_id LIKE 'test_inst_%'
-   OR t.instance_id LIKE 'demo_inst_%'
-   OR t.instance_id LIKE 'seed_inst_%'
-   OR t.instance_id LIKE 'seed_hr_inst_%'
-ON DUPLICATE KEY UPDATE
-  tenant_id = VALUES(tenant_id),
-  instance_id = VALUES(instance_id),
-  node_key = VALUES(node_key),
-  task_name = VALUES(task_name),
-  assignee_id = VALUES(assignee_id),
-  assignee_name = VALUES(assignee_name),
-  create_time_task = VALUES(create_time_task),
-  claim_time = VALUES(claim_time),
-  complete_time = VALUES(complete_time),
-  wait_duration = VALUES(wait_duration),
-  handle_duration = VALUES(handle_duration),
-  total_duration = VALUES(total_duration),
-  status = VALUES(status),
-  action = VALUES(action),
-  create_time = VALUES(create_time),
-  update_time = VALUES(update_time);
-
-INSERT IGNORE INTO cloud_flow_db.wf_node_monitor (
-  tenant_id, instance_id, node_id, node_key, node_name, node_type, start_time, end_time,
-  duration, status, error_message, retry_count, create_time, update_time
-)
-SELECT
-  nr.tenant_id,
-  nr.instance_id,
-  nr.node_key,
-  nr.node_key,
-  nr.node_name,
-  nr.node_type,
-  nr.start_time,
-  nr.end_time,
-  nr.duration_ms,
-  nr.status,
-  NULL,
-  0,
-  nr.create_time,
-  COALESCE(nr.event_time, nr.create_time, NOW())
-FROM cloud_flow_db.wf_node_record nr
-WHERE nr.instance_id LIKE 'test_inst_%'
-   OR nr.instance_id LIKE 'demo_inst_%'
-   OR nr.instance_id LIKE 'seed_inst_%'
-   OR nr.instance_id LIKE 'seed_hr_inst_%';
-
-INSERT IGNORE INTO cloud_flow_db.wf_timeout_alert (
-  tenant_id, alert_type, target_id, target_name, timeout_level, timeout_duration, threshold,
-  assignee_id, assignee_name, alert_time, notification_sent, escalated, resolved, create_time, update_time
-)
-SELECT
-  tm.tenant_id,
-  'TASK',
-  tm.task_id,
-  tm.task_name,
-  CASE
-    WHEN tm.total_duration >= 14400000 THEN 'CRITICAL'
-    WHEN tm.total_duration >= 7200000 THEN 'WARNING'
-    ELSE 'REMIND'
-  END,
-  tm.total_duration,
-  CASE
-    WHEN tm.total_duration >= 14400000 THEN 14400000
-    WHEN tm.total_duration >= 7200000 THEN 7200000
-    ELSE 3600000
-  END,
-  tm.assignee_id,
-  tm.assignee_name,
-  NOW(),
-  'Y',
-  'N',
-  'N',
-  NOW(),
-  NOW()
-FROM cloud_flow_db.wf_task_monitor tm
-WHERE tm.status = 'PENDING'
-  AND tm.total_duration >= 3600000
-  AND (
-    tm.task_id LIKE 'test_task_%'
-    OR tm.task_id LIKE 'demo_task_%'
-    OR tm.task_id LIKE 'seed_task_%'
-  );
-
-INSERT IGNORE INTO cloud_flow_db.wf_timeout_alert (
-  tenant_id, alert_type, target_id, target_name, timeout_level, timeout_duration, threshold,
-  assignee_id, assignee_name, alert_time, notification_sent, escalated, resolved, create_time, update_time
-)
-SELECT
-  pm.tenant_id,
-  'PROCESS',
-  pm.instance_id,
-  pm.process_def_name,
-  CASE
-    WHEN TIMESTAMPDIFF(MICROSECOND, pm.start_time, NOW()) DIV 1000 >= 14400000 THEN 'CRITICAL'
-    WHEN TIMESTAMPDIFF(MICROSECOND, pm.start_time, NOW()) DIV 1000 >= 7200000 THEN 'WARNING'
-    ELSE 'REMIND'
-  END,
-  TIMESTAMPDIFF(MICROSECOND, pm.start_time, NOW()) DIV 1000,
-  CASE
-    WHEN TIMESTAMPDIFF(MICROSECOND, pm.start_time, NOW()) DIV 1000 >= 14400000 THEN 14400000
-    WHEN TIMESTAMPDIFF(MICROSECOND, pm.start_time, NOW()) DIV 1000 >= 7200000 THEN 7200000
-    ELSE 3600000
-  END,
-  NULL,
-  NULL,
-  NOW(),
-  'Y',
-  'N',
-  'N',
-  NOW(),
-  NOW()
-FROM cloud_flow_db.wf_process_monitor pm
-WHERE pm.status = 'RUNNING'
-  AND TIMESTAMPDIFF(MICROSECOND, pm.start_time, NOW()) DIV 1000 >= 3600000
-  AND (
-    pm.instance_id LIKE 'test_inst_%'
-    OR pm.instance_id LIKE 'demo_inst_%'
-    OR pm.instance_id LIKE 'seed_inst_%'
-    OR pm.instance_id LIKE 'seed_hr_inst_%'
-  );
-
-DELETE ps
-FROM cloud_flow_db.wf_performance_stats ps
-JOIN (
-  SELECT DISTINCT tenant_id, DATE(start_time) AS stat_date, process_def_key
-  FROM cloud_flow_db.wf_process_monitor
-  WHERE tenant_id = 100000
-) scope
-  ON scope.tenant_id = ps.tenant_id
- AND scope.stat_date = ps.stat_date
- AND scope.process_def_key = ps.process_def_key;
-
-INSERT INTO cloud_flow_db.wf_performance_stats (
-  tenant_id, stat_date, process_def_key, process_def_name, total_count, completed_count, failed_count,
-  timeout_count, timeout_instance_count, anomaly_count, anomaly_instance_count,
-  avg_duration, min_duration, max_duration, create_time, update_time
-)
-SELECT
-  g.tenant_id,
-  g.stat_date,
-  g.process_def_key,
-  g.process_def_name,
-  g.total_count,
-  g.completed_count,
-  g.failed_count,
-  COALESCE(t.timeout_count, 0),
-  COALESCE(t.timeout_instance_count, 0),
-  COALESCE(a.anomaly_count, 0),
-  COALESCE(a.anomaly_instance_count, 0),
-  g.avg_duration,
-  g.min_duration,
-  g.max_duration,
-  NOW(),
-  NOW()
-FROM (
-  SELECT
-    pm.tenant_id,
-    DATE(pm.start_time) AS stat_date,
-    pm.process_def_key,
-    MAX(pm.process_def_name) AS process_def_name,
-    COUNT(*) AS total_count,
-    SUM(CASE WHEN pm.status = 'COMPLETED' THEN 1 ELSE 0 END) AS completed_count,
-    SUM(CASE WHEN pm.status IN ('FAILED', 'TERMINATED', 'REJECTED', 'INVALIDATED') THEN 1 ELSE 0 END) AS failed_count,
-    COALESCE(ROUND(AVG(CASE WHEN pm.status IN ('COMPLETED', 'FAILED', 'TERMINATED', 'REJECTED', 'INVALIDATED') THEN pm.duration END)), 0) AS avg_duration,
-    COALESCE(MIN(CASE WHEN pm.status IN ('COMPLETED', 'FAILED', 'TERMINATED', 'REJECTED', 'INVALIDATED') THEN pm.duration END), 0) AS min_duration,
-    COALESCE(MAX(CASE WHEN pm.status IN ('COMPLETED', 'FAILED', 'TERMINATED', 'REJECTED', 'INVALIDATED') THEN pm.duration END), 0) AS max_duration
-  FROM cloud_flow_db.wf_process_monitor pm
-  WHERE pm.tenant_id = 100000
-  GROUP BY pm.tenant_id, DATE(pm.start_time), pm.process_def_key
-) g
-LEFT JOIN (
-  SELECT
-    x.tenant_id,
-    x.stat_date,
-    x.process_def_key,
-    COUNT(*) AS timeout_count,
-    COUNT(DISTINCT x.instance_id) AS timeout_instance_count
-  FROM (
-    SELECT ta.tenant_id, DATE(pm.start_time) AS stat_date, pm.process_def_key, pm.instance_id
-    FROM cloud_flow_db.wf_timeout_alert ta
-    JOIN cloud_flow_db.wf_process_monitor pm
-      ON ta.alert_type = 'PROCESS'
-     AND pm.tenant_id = ta.tenant_id
-      AND pm.instance_id = ta.target_id
-    UNION ALL
-    SELECT ta.tenant_id, DATE(pm.start_time) AS stat_date, pm.process_def_key, pm.instance_id
-    FROM cloud_flow_db.wf_timeout_alert ta
-    JOIN cloud_flow_db.wf_task_monitor tm
-      ON ta.alert_type = 'TASK'
-     AND tm.tenant_id = ta.tenant_id
-      AND tm.task_id = ta.target_id
-    JOIN cloud_flow_db.wf_process_monitor pm
-      ON pm.tenant_id = tm.tenant_id
-      AND pm.instance_id = tm.instance_id
-  ) x
-  GROUP BY x.tenant_id, x.stat_date, x.process_def_key
-) t
-  ON t.tenant_id = g.tenant_id
- AND t.stat_date = g.stat_date
- AND t.process_def_key = g.process_def_key
-LEFT JOIN (
-  SELECT
-    pm.tenant_id,
-    DATE(pm.start_time) AS stat_date,
-    pm.process_def_key,
-    COUNT(*) AS anomaly_count,
-    COUNT(DISTINCT pm.instance_id) AS anomaly_instance_count
-  FROM cloud_flow_db.wf_anomaly_alert aa
-  JOIN cloud_flow_db.wf_process_monitor pm
-    ON pm.tenant_id = aa.tenant_id
-   AND pm.instance_id = aa.instance_id
-  GROUP BY pm.tenant_id, DATE(pm.start_time), pm.process_def_key
-) a
-  ON a.tenant_id = g.tenant_id
- AND a.stat_date = g.stat_date
- AND a.process_def_key = g.process_def_key
-ON DUPLICATE KEY UPDATE
-  process_def_name = VALUES(process_def_name),
-  total_count = VALUES(total_count),
-  completed_count = VALUES(completed_count),
-  failed_count = VALUES(failed_count),
-  timeout_count = VALUES(timeout_count),
-  timeout_instance_count = VALUES(timeout_instance_count),
-  anomaly_count = VALUES(anomaly_count),
-  anomaly_instance_count = VALUES(anomaly_instance_count),
-  avg_duration = VALUES(avg_duration),
-  min_duration = VALUES(min_duration),
-  max_duration = VALUES(max_duration),
-  update_time = VALUES(update_time);
 
 SET FOREIGN_KEY_CHECKS = 1;
 
@@ -11320,14 +6151,6 @@ WHERE tenant_id = 100000
 DELETE FROM cloud_flow_db.hr_position_family
 WHERE tenant_id = 100000
    OR id BETWEEN 100 AND 199;
-
--- =========================================================
--- 20000-29999 区间：HR 扩展模块 + 工作流回调监控（反向依赖序）
--- =========================================================
-DELETE FROM cloud_flow_db.wf_callback_dead_letter        WHERE id BETWEEN 20000 AND 29999;
-DELETE FROM cloud_flow_db.wf_reconcile_alert             WHERE id BETWEEN 20000 AND 29999;
-DELETE FROM cloud_flow_db.wf_escalation_log              WHERE id BETWEEN 20000 AND 29999;
-DELETE FROM cloud_flow_db.wf_escalation_chain            WHERE tenant_id = 100000;
 DELETE FROM cloud_flow_db.hr_audit_log                   WHERE id BETWEEN 20000 AND 29999;
 DELETE FROM cloud_flow_db.hr_contract_signature          WHERE id BETWEEN 20000 AND 29999;
 DELETE FROM cloud_flow_db.hr_benefit_payment             WHERE id BETWEEN 20000 AND 29999;
@@ -11381,10 +6204,6 @@ DELETE FROM cloud_flow_db.oa_seal_renewal                WHERE id BETWEEN 26000 
 DELETE FROM cloud_flow_db.oa_risk_alert                  WHERE id BETWEEN 26000 AND 29999;
 DELETE FROM cloud_flow_db.oa_budget_ledger               WHERE ledger_id BETWEEN 26000 AND 29999;
 DELETE FROM cloud_flow_db.oa_knowledge_read              WHERE id BETWEEN 26000 AND 29999;
-DELETE FROM cloud_flow_db.wf_deploy_notification         WHERE id BETWEEN 26000 AND 29999;
-DELETE FROM cloud_flow_db.wf_deploy_approval_step        WHERE id BETWEEN 26000 AND 29999;
-DELETE FROM cloud_flow_db.wf_deploy_approval             WHERE id BETWEEN 26000 AND 29999;
-DELETE FROM cloud_flow_db.wf_anomaly_alert               WHERE id BETWEEN 26000 AND 29999;
 
 INSERT IGNORE INTO cloud_flow_db.hr_position_family (id, tenant_id, family_code, family_name, description, sort_order, status) VALUES
 (100, 100000, 'TECH', '技术族', '研发、测试、架构与技术交付岗位', 1, 1),
@@ -12998,221 +7817,6 @@ INSERT IGNORE INTO cloud_flow_db.hr_audit_log
  JSON_OBJECT('exportType','EXCEL','rowCount',1200,'period','2025-Q4','scope','全量审计日志','reason','年度审计'),
  '2026-01-15 14:00:00');
 
--- ---------- 15.2 工作流回调死信队列 ----------
-INSERT IGNORE INTO cloud_flow_db.wf_callback_dead_letter
-  (id, tenant_id, stream_key, process_instance_id, business_type, business_id, payload_json, retry_count, last_error, status, create_time, update_time) VALUES
-  (25100, 100000, 'workflow:callback:stream', 'PI-HR-CONTRACT-2025-0050', 'HR_CONTRACT_RENEW', 1104,
-   JSON_OBJECT('eventType','APPROVAL_PASSED','processInstanceId','PI-HR-CONTRACT-2025-0050','businessType','HR_CONTRACT_RENEW','businessId',1104,'result','PASS','approver','人事经理','timestamp','2026-01-20 15:30:00'),
-   5, 'OptimisticLockException: hr_employee_contract version mismatch (expected=3 actual=4)',
-   'PENDING',     '2026-01-20 15:30:15', '2026-01-20 15:32:08'),
-  (25101, 100000, 'workflow:callback:stream', 'PI-HR-RESIGN-2025-0017',   'HR_RESIGNATION',    1041,
-   JSON_OBJECT('eventType','APPROVAL_PASSED','processInstanceId','PI-HR-RESIGN-2025-0017','businessType','HR_RESIGNATION','businessId',1041,'result','PASS','approver','总经理','timestamp','2025-12-15 17:00:00'),
-   3, 'DataIntegrityViolationException: hr_resignation row not found for id=1041',
-   'REPLAYED',    '2025-12-15 17:00:30', '2025-12-15 18:45:11'),
-  (25102, 100000, 'workflow:callback:stream', 'PI-CRM-CONTRACT-2026-0023','CRM_SALES_CONTRACT', 9203,
-   JSON_OBJECT('eventType','APPROVAL_REJECTED','processInstanceId','PI-CRM-CONTRACT-2026-0023','businessType','CRM_SALES_CONTRACT','businessId',9203,'result','REJECT','approver','销售总监','rejectReason','金额超限','timestamp','2026-05-10 11:20:00'),
-   8, 'SocketTimeoutException: connect to crm-service:9203 timed out after 5000ms',
-   'DISCARDED',   '2026-05-10 11:20:08', '2026-05-10 11:35:42');
-
--- ---------- 15.3 工作流业务对账告警 ----------
-INSERT IGNORE INTO cloud_flow_db.wf_reconcile_alert
-(id, tenant_id, biz_module, biz_id, wf_instance_id, biz_status, wf_status, detected_at, resolved_at, resolved_by, create_time, update_time) VALUES
-(25200, 100000, 'hr',  1104, 'PI-HR-CONTRACT-2025-0050', 'RENEWING', 'PASSED', '2026-05-21 02:00:08', NULL, NULL, '2026-05-21 02:00:08', '2026-05-21 02:00:08'),
-(25201, 100000, 'hr',  1041, 'PI-HR-RESIGN-2025-0017',   'PENDING',  'PASSED', '2026-05-21 02:00:12', NULL, NULL, '2026-05-21 02:00:12', '2026-05-21 02:00:12'),
-(25202, 100000, 'crm', 9203, 'PI-CRM-CONTRACT-2026-0023','PENDING',  'CANCELLED', '2026-05-21 02:00:18', NULL, NULL, '2026-05-21 02:00:18', '2026-05-21 02:00:18');
-
--- ---------- 15.4 工作流超时升级链 ----------
-INSERT IGNORE INTO cloud_flow_db.wf_escalation_chain
-(id, tenant_id, biz_module, level_no, timeout_minutes, action_type, action_target, status, create_time, update_time) VALUES
-(25300, 100000, 'system',   1, 240,  'NOTIFY',   'CURRENT_ASSIGNEE', 1, NOW(), NOW()),
-(25301, 100000, 'system',   2, 480,  'ESCALATE', 'DIRECT_LEADER',    1, NOW(), NOW()),
-(25302, 100000, 'system',   3, 1440, 'REASSIGN', 'DIRECT_LEADER',    1, NOW(), NOW()),
-(25310, 100000, 'oa',       1, 240,  'NOTIFY',   'CURRENT_ASSIGNEE', 1, NOW(), NOW()),
-(25311, 100000, 'oa',       2, 480,  'ESCALATE', 'DIRECT_LEADER',    1, NOW(), NOW()),
-(25312, 100000, 'oa',       3, 1440, 'REASSIGN', 'DIRECT_LEADER',    1, NOW(), NOW()),
-(25320, 100000, 'crm',      1, 240,  'NOTIFY',   'CURRENT_ASSIGNEE', 1, NOW(), NOW()),
-(25321, 100000, 'crm',      2, 480,  'ESCALATE', 'DIRECT_LEADER',    1, NOW(), NOW()),
-(25322, 100000, 'crm',      3, 1440, 'REASSIGN', 'DIRECT_LEADER',    1, NOW(), NOW()),
-(25330, 100000, 'hr',       1, 240,  'NOTIFY',   'CURRENT_ASSIGNEE', 1, NOW(), NOW()),
-(25331, 100000, 'hr',       2, 480,  'ESCALATE', 'DIRECT_LEADER',    1, NOW(), NOW()),
-(25332, 100000, 'hr',       3, 1440, 'REASSIGN', 'DIRECT_LEADER',    1, NOW(), NOW()),
-(25340, 100000, 'workflow', 1, 240,  'NOTIFY',   'CURRENT_ASSIGNEE', 1, NOW(), NOW()),
-(25341, 100000, 'workflow', 2, 480,  'ESCALATE', 'DIRECT_LEADER',    1, NOW(), NOW()),
-(25342, 100000, 'workflow', 3, 1440, 'REASSIGN', 'DIRECT_LEADER',    1, NOW(), NOW());
-
-
--- =====================================================================
--- 十六、TODO 占位 — 以下业务表 schema 尚未落地（01-05 DDL 文件均未定义），
---                 待对应模块 DDL 合入后回补种子数据：
---   - crm_contract              （合同管理：销售合同生命周期）
---   - crm_business_card         （销售名片/拓客）
---   - biz_form_definition       （通用动态表单定义）
---   - biz_form_data             （通用动态表单数据）
---   - biz_attachment            （通用附件存储）
---   补充原则：
---     1) DELETE-then-INSERT 幂等模式（参见本文件顶部 9800-9900 行 DELETE 区块）
---     2) ID 段使用 26000-29999（与本批 20000-25999 区段不冲突）
---     3) 租户统一 tenant_id=100000，时间窗口 2024-01 ~ 2026-05
---     4) 加密字段（@EncryptField）写明文占位 — Java 侧 MyBatis 拦截器加密
---     5) FK 顺序：父表先 INSERT、子表后 INSERT；DELETE 反向依赖序
--- =====================================================================
-
-
--- =====================================================================
--- 十七、业务板块缺口补齐 (26000-26999) — wf 监控 5 + OA 7 + CRM 3
--- 父 ID 引用：oa_seal 9001-9003 / oa_knowledge_document 9001-9002
---             oa_budget_plan 9101-9104 / oa_budget_line 9101-9106 / oa_budget_subject 9101-9103
---             crm_customer 8801-8803 / crm_opportunity 8801-8802 / crm_quote 8801-8803
---             crm_product 8901-8904 / oa_contract 9201-9203 / wf_deploy_record 98001-98002
--- =====================================================================
-
--- ---------- 17.1.1 工作流异常告警 wf_anomaly_alert (26000-26014, 15 行) ----------
-INSERT IGNORE INTO cloud_flow_db.wf_anomaly_alert
-(id, tenant_id, instance_id, task_id, process_def_key, process_def_name, node_key, node_name,
- anomaly_type, severity, error_message, stack_trace, resolved, resolve_note, alert_time, resolve_time, notification_sent, create_time, update_time) VALUES
-(26000, 100000, 'PI-HR-CONTRACT-2025-0050', 'TASK-2025-0050-3', 'hr_contract_renew', 'HR合同续签', 'NODE_HR_REVIEW', '人事复核',
- 'CALLBACK_FAILED',     'HIGH',     'OptimisticLockException: hr_employee_contract version mismatch (expected=3 actual=4)',
- 'java.lang.RuntimeException: OptimisticLockException\n\tat com.cloudflow.hr.service.HrEmployeeContractService.renew(HrEmployeeContractService.java:189)\n\tat ...', 'N', NULL,
- '2026-01-20 15:30:30', NULL, 'Y', '2026-01-20 15:30:30', '2026-01-20 15:30:30'),
-(26001, 100000, 'PI-HR-RESIGN-2025-0017', 'TASK-2025-0017-2', 'hr_resignation', 'HR员工离职审批', 'NODE_FINANCE_CLEAR', '财务结算',
- 'NODE_TIMEOUT',         'MEDIUM',   '节点处理超时：财务结算超过 SLA 48h 仍未处理',
- NULL, 'Y', '已通过加急路由派至张总并签收，案已闭环。',
- '2025-12-15 17:00:30', '2025-12-16 09:20:00', 'Y', '2025-12-15 17:00:30', '2025-12-16 09:20:00'),
-(26002, 100000, 'PI-CRM-CONTRACT-2026-0023', 'TASK-2026-0023-4', 'crm_sales_contract', 'CRM销售合同审批', 'NODE_SALES_DIRECTOR', '销售总监审批',
- 'CALLBACK_FAILED',      'CRITICAL', 'SocketTimeoutException: connect to crm-service:9203 timed out after 5000ms',
- 'java.net.SocketTimeoutException\n\tat io.netty.handler.timeout.ReadTimeoutHandler.readTimedOut(...)', 'N', NULL,
- '2026-05-10 11:20:08', NULL, 'Y', '2026-05-10 11:20:08', '2026-05-10 11:35:42'),
-(26003, 100000, 'PI-OA-REIMBURSE-2026-0102', 'TASK-2026-0102-1', 'biz_reimburse', '财务报销流程', 'NODE_BUDGET_CHECK', '预算占用校验',
- 'BUSINESS_EXCEPTION',   'HIGH',     '预算占用失败：oa_budget_plan id=9104 可用余额 20000.00 不足以占用 35000.00',
- NULL, 'Y', '已调整报销金额至 18000 后重新提交。',
- '2026-05-12 10:15:22', '2026-05-12 11:00:00', 'Y', '2026-05-12 10:15:22', '2026-05-12 11:00:00'),
-(26004, 100000, 'PI-HR-LEAVE-2026-0381', NULL, 'hr_leave_request', 'HR请假申请', 'NODE_DIRECT_LEADER', '直接上级审批',
- 'APPROVER_UNAVAILABLE', 'LOW',      '审批人当前请休假中，已自动转交其代理人',
- NULL, 'Y', '已切换审批人，案自动闭环。',
- '2026-05-15 09:30:00', '2026-05-15 09:30:05', 'N', '2026-05-15 09:30:00', '2026-05-15 09:30:05'),
-(26005, 100000, 'PI-OA-PAYMENT-2026-0058', 'TASK-2026-0058-2', 'biz_payment', '付款申请流程', 'NODE_FINANCE_PAY', '财务付款',
- 'CALLBACK_FAILED',      'HIGH',     'biz_payment_request id=8801 not found',
- NULL, 'N', NULL,
- '2026-05-18 14:22:08', NULL, 'Y', '2026-05-18 14:22:08', '2026-05-18 14:22:08'),
-(26006, 100000, 'PI-CRM-CLAIM-2026-0011', 'TASK-2026-0011-1', 'crm_customer_claim', 'CRM客户领取审批', 'NODE_SALES_MANAGER', '销售经理审批',
- 'NODE_TIMEOUT',         'MEDIUM',   '客户领取审批超过 24h SLA',
- NULL, 'N', NULL,
- '2026-05-20 08:00:00', NULL, 'Y', '2026-05-20 08:00:00', '2026-05-20 08:00:00'),
-(26007, 100000, 'PI-HR-OFFBOARD-2026-0007', 'TASK-2026-0007-3', 'hr_offboarding', 'HR离职交接', 'NODE_CRM_HANDOVER', 'CRM客户交接',
- 'BUSINESS_EXCEPTION',   'HIGH',     '名下客户数 12 > 自动分配阈值 10，触发人工介入',
- NULL, 'Y', '销售总监介入手动分配，已派至刘晓东、王芳两位接手人。',
- '2026-05-19 16:00:00', '2026-05-20 10:30:00', 'Y', '2026-05-19 16:00:00', '2026-05-20 10:30:00'),
-(26008, 100000, 'PI-OA-SEAL-2026-0033', 'TASK-2026-0033-2', 'oa_seal_use', '用印申请', 'NODE_SEAL_KEEPER', '印章保管员审批',
- 'NODE_TIMEOUT',         'LOW',      '印章保管员审批超时 4h，已 P0 加急',
- NULL, 'Y', '加急提醒后保管员立即处理，案闭环。',
- '2026-05-21 10:00:00', '2026-05-21 11:30:00', 'N', '2026-05-21 10:00:00', '2026-05-21 11:30:00'),
-(26009, 100000, 'PI-HR-PROMOTION-2026-0019', 'TASK-2026-0019-4', 'hr_promotion', 'HR晋升审批', 'NODE_HRBP', 'HRBP复核',
- 'CALLBACK_FAILED',      'CRITICAL', 'DataIntegrityViolationException: hr_employee id=1043 lock wait timeout exceeded',
- NULL, 'N', NULL,
- '2026-05-21 14:10:08', NULL, 'Y', '2026-05-21 14:10:08', '2026-05-21 14:10:08'),
-(26010, 100000, 'PI-HR-CONTRACT-2025-0050', NULL, 'hr_contract_renew', 'HR合同续签', 'NODE_HR_REVIEW', '人事复核',
- 'CALLBACK_FAILED',      'HIGH',     'OptimisticLockException: hr_employee_contract version mismatch (重试3次)',
- NULL, 'N', NULL,
- '2026-01-20 15:32:08', NULL, 'Y', '2026-01-20 15:32:08', '2026-01-20 15:32:08'),
-(26011, 100000, NULL, NULL, NULL, NULL, NULL, NULL,
- 'SCHEDULER_EXCEPTION',  'MEDIUM',   'ProcessBusinessReconcileJob 巡检任务执行失败: ConnectionPoolFullException',
- NULL, 'Y', '调大连接池配置至 50 后恢复正常。',
- '2026-05-20 02:00:08', '2026-05-20 02:30:00', 'N', '2026-05-20 02:00:08', '2026-05-20 02:30:00'),
-(26012, 100000, 'PI-CRM-REFUND-2026-0004', 'TASK-2026-0004-3', 'crm_refund', 'CRM退款审批', 'NODE_FINANCE_APPROVE', '财务审批',
- 'BUSINESS_EXCEPTION',   'CRITICAL', '退款金额 50000.00 超出原合同金额 42000.00，触发风控拦截',
- NULL, 'Y', '已修正退款单为部分退款 30000.00 重新提交。',
- '2026-05-17 11:00:00', '2026-05-17 15:00:00', 'Y', '2026-05-17 11:00:00', '2026-05-17 15:00:00'),
-(26013, 100000, 'PI-HR-TRAVEL-2026-0044', 'TASK-2026-0044-2', 'biz_travel_apply', '出差申请', 'NODE_BUDGET_CHECK', '差旅预算占用',
- 'BUSINESS_EXCEPTION',   'MEDIUM',   '客户成功部 2026 差旅预算占用比 95%，触发 ALERT 阈值',
- NULL, 'N', NULL,
- '2026-05-19 09:45:00', NULL, 'Y', '2026-05-19 09:45:00', '2026-05-19 09:45:00'),
-(26014, 100000, 'PI-OA-CONTRACT-2026-0029', 'TASK-2026-0029-5', 'oa_contract_approve', 'OA合同审批', 'NODE_LEGAL_REVIEW', '法务复核',
- 'NODE_TIMEOUT',         'HIGH',     '法务复核超时 72h，已升级至总法务顾问',
- NULL, 'N', NULL,
- '2026-05-21 16:00:00', NULL, 'Y', '2026-05-21 16:00:00', '2026-05-21 16:00:00');
-
-
--- ---------- 17.1.3 发布审批 wf_deploy_approval (26100-26106, 7 行) ----------
-INSERT IGNORE INTO cloud_flow_db.wf_deploy_approval
-(id, tenant_id, deploy_id, process_def_id, approval_status, current_step, total_steps, approval_config,
- submitter_id, submit_time, complete_time, created_time, updated_time) VALUES
-(26100, 100000, 98001, 'wf_reimburse', 'APPROVED', 3, 3,
- '{"steps":[{"step":1,"name":"流程负责人审批","approverType":"USER","approverIds":"1"},{"step":2,"name":"架构师审批","approverType":"ROLE","approverIds":"100"},{"step":3,"name":"运维总监审批","approverType":"USER","approverIds":"2"}]}',
- 1, '2026-05-02 09:00:00', '2026-05-02 16:30:00', '2026-05-02 09:00:00', '2026-05-02 16:30:00'),
-(26101, 100000, 98002, 'wf_reimburse', 'APPROVED', 1, 1,
- '{"steps":[{"step":1,"name":"运维总监紧急回滚审批","approverType":"USER","approverIds":"2"}]}',
- 1, '2026-05-07 14:00:00', '2026-05-07 14:15:00', '2026-05-07 14:00:00', '2026-05-07 14:15:00'),
-(26102, 100000, 98001, 'wf_hr_contract_renew', 'PENDING', 2, 3,
- '{"steps":[{"step":1,"name":"HR负责人审批","approverType":"USER","approverIds":"1"},{"step":2,"name":"架构师审批","approverType":"ROLE","approverIds":"100"},{"step":3,"name":"运维总监审批","approverType":"USER","approverIds":"2"}]}',
- 1, '2026-05-19 10:00:00', NULL, '2026-05-19 10:00:00', '2026-05-19 10:00:00'),
-(26103, 100000, 98002, 'wf_crm_sales_contract', 'REJECTED', 2, 3,
- '{"steps":[{"step":1,"name":"销售负责人审批","approverType":"USER","approverIds":"3"},{"step":2,"name":"架构师审批","approverType":"ROLE","approverIds":"100"},{"step":3,"name":"运维总监审批","approverType":"USER","approverIds":"2"}]}',
- 3, '2026-05-15 11:00:00', '2026-05-15 15:00:00', '2026-05-15 11:00:00', '2026-05-15 15:00:00'),
-(26104, 100000, 98001, 'wf_oa_seal_use', 'APPROVED', 2, 2,
- '{"steps":[{"step":1,"name":"OA负责人审批","approverType":"USER","approverIds":"1"},{"step":2,"name":"运维总监审批","approverType":"USER","approverIds":"2"}]}',
- 1, '2026-04-25 14:00:00', '2026-04-26 10:00:00', '2026-04-25 14:00:00', '2026-04-26 10:00:00'),
-(26105, 100000, 98002, 'wf_hr_offboarding', 'CANCELLED', 1, 3,
- '{"steps":[{"step":1,"name":"HR负责人审批","approverType":"USER","approverIds":"1"},{"step":2,"name":"架构师审批","approverType":"ROLE","approverIds":"100"},{"step":3,"name":"运维总监审批","approverType":"USER","approverIds":"2"}]}',
- 1, '2026-05-10 10:00:00', '2026-05-10 11:00:00', '2026-05-10 10:00:00', '2026-05-10 11:00:00'),
-(26106, 100000, 98001, 'biz_payment', 'PENDING', 1, 2,
- '{"steps":[{"step":1,"name":"财务负责人审批","approverType":"USER","approverIds":"3"},{"step":2,"name":"运维总监审批","approverType":"USER","approverIds":"2"}]}',
- 3, '2026-05-21 09:00:00', NULL, '2026-05-21 09:00:00', '2026-05-21 09:00:00');
-
--- ---------- 17.1.4 发布审批步骤 wf_deploy_approval_step (26110-26129, 20 行) ----------
-INSERT IGNORE INTO cloud_flow_db.wf_deploy_approval_step
-(id, tenant_id, approval_id, step_no, step_name, approver_type, approver_ids, approval_mode, step_status,
- actual_approver_id, approval_comment, approval_time, created_time) VALUES
-(26110, 100000, 26100, 1, '流程负责人审批',  'USER', '1',   'ANY', 'APPROVED', 1, '流程变更说明清晰，同意。',           '2026-05-02 10:00:00', '2026-05-02 09:00:00'),
-(26111, 100000, 26100, 2, '架构师审批',      'ROLE', '100', 'ANY', 'APPROVED', 5, '架构影响评估通过。',                 '2026-05-02 13:00:00', '2026-05-02 09:00:00'),
-(26112, 100000, 26100, 3, '运维总监审批',    'USER', '2',   'ANY', 'APPROVED', 2, '已选定低峰发布窗口，同意上线。',       '2026-05-02 16:30:00', '2026-05-02 09:00:00'),
-(26113, 100000, 26101, 1, '紧急回滚审批',    'USER', '2',   'ANY', 'APPROVED', 2, 'V3 条件分支生产异常，同意紧急回滚 V2。', '2026-05-07 14:15:00', '2026-05-07 14:00:00'),
-(26114, 100000, 26102, 1, 'HR负责人审批',    'USER', '1',   'ANY', 'APPROVED', 1, '续签流程优化合理，同意。',           '2026-05-19 11:30:00', '2026-05-19 10:00:00'),
-(26115, 100000, 26102, 2, '架构师审批',      'ROLE', '100', 'ANY', 'PENDING',  NULL, NULL,                            NULL,                  '2026-05-19 10:00:00'),
-(26116, 100000, 26102, 3, '运维总监审批',    'USER', '2',   'ANY', 'PENDING',  NULL, NULL,                            NULL,                  '2026-05-19 10:00:00'),
-(26117, 100000, 26103, 1, '销售负责人审批',  'USER', '3',   'ANY', 'APPROVED', 3, '同意。',                             '2026-05-15 12:00:00', '2026-05-15 11:00:00'),
-(26118, 100000, 26103, 2, '架构师审批',      'ROLE', '100', 'ANY', 'REJECTED', 5, '金额超限风控分支与公司风控规则冲突，请先对齐。', '2026-05-15 15:00:00', '2026-05-15 11:00:00'),
-(26119, 100000, 26103, 3, '运维总监审批',    'USER', '2',   'ANY', 'PENDING',  NULL, NULL,                            NULL,                  '2026-05-15 11:00:00'),
-(26120, 100000, 26104, 1, 'OA负责人审批',    'USER', '1',   'ANY', 'APPROVED', 1, '同意。',                             '2026-04-25 17:00:00', '2026-04-25 14:00:00'),
-(26121, 100000, 26104, 2, '运维总监审批',    'USER', '2',   'ANY', 'APPROVED', 2, '同意上线。',                         '2026-04-26 10:00:00', '2026-04-25 14:00:00'),
-(26122, 100000, 26105, 1, 'HR负责人审批',    'USER', '1',   'ANY', 'CANCELLED', NULL, '提交方主动撤回，离职流程暂未变更。', '2026-05-10 11:00:00', '2026-05-10 10:00:00'),
-(26123, 100000, 26105, 2, '架构师审批',      'ROLE', '100', 'ANY', 'CANCELLED', NULL, NULL,                          NULL,                  '2026-05-10 10:00:00'),
-(26124, 100000, 26105, 3, '运维总监审批',    'USER', '2',   'ANY', 'CANCELLED', NULL, NULL,                          NULL,                  '2026-05-10 10:00:00'),
-(26125, 100000, 26106, 1, '财务负责人审批',  'USER', '3',   'ANY', 'PENDING',  NULL, NULL,                            NULL,                  '2026-05-21 09:00:00'),
-(26126, 100000, 26106, 2, '运维总监审批',    'USER', '2',   'ANY', 'PENDING',  NULL, NULL,                            NULL,                  '2026-05-21 09:00:00'),
-(26127, 100000, 26100, 1, '提交人确认',      'USER', '1',   'ANY', 'APPROVED', 1, '提交人补充上线 checklist。',          '2026-05-02 09:30:00', '2026-05-02 09:00:00'),
-(26128, 100000, 26101, 1, '回滚 checklist 复核', 'USER', '1', 'ANY', 'APPROVED', 1, '回滚 checklist 已通过。',          '2026-05-07 14:10:00', '2026-05-07 14:00:00'),
-(26129, 100000, 26104, 1, '架构师备案',      'ROLE', '100', 'ANY', 'APPROVED', 5, '低风险变更已备案。',                  '2026-04-25 15:30:00', '2026-04-25 14:00:00');
-
--- ---------- 17.1.5 发布通知 wf_deploy_notification (26150-26174, 25 行) ----------
-INSERT IGNORE INTO cloud_flow_db.wf_deploy_notification
-(id, tenant_id, deploy_id, notification_type, recipient_type, recipient_ids, notification_title, notification_content,
- send_status, send_time, error_message, created_time) VALUES
-(26150, 100000, 98001, 'EMAIL',   'USER', '1,2,3,4,5',     '【流程发布】财务报销流程 V3 已上线',           '财务报销流程 V3 已于 2026-05-02 16:30 上线，V3 主要变更：1) 新增金额条件分支 2) 新增加签节点。', 'SUCCESS',  '2026-05-02 16:31:00', NULL, '2026-05-02 16:30:00'),
-(26151, 100000, 98001, 'WEBSOCKET', 'ROLE', '4,5',           '【流程发布】财务报销流程 V3 已上线',           '请熟悉新版本变更内容，详见站内公告。',                                                          'SUCCESS',  '2026-05-02 16:31:30', NULL, '2026-05-02 16:30:00'),
-(26152, 100000, 98001, 'WECHAT' ,'USER', '1,2',           '【流程发布】财务报销流程 V3 上线公告',         '财务报销流程 V3 已上线，请知悉。',                                                              'SUCCESS',  '2026-05-02 16:32:00', NULL, '2026-05-02 16:30:00'),
-(26153, 100000, 98002, 'EMAIL',   'USER', '1,2,3,4,5',     '【流程回滚】财务报销流程已回滚至 V2',          '由于 V3 条件分支生产异常，已于 2026-05-07 14:15 紧急回滚至 V2。受影响待办：2 条已同步处理。',  'SUCCESS',  '2026-05-07 14:16:00', NULL, '2026-05-07 14:15:00'),
-(26154, 100000, 98002, 'WEBSOCKET', 'USER', '11,12,13,14,15','【流程回滚】影响待办通知',                     '您的当前进行中报销单受 V3 → V2 回滚影响，已自动适配 V2 表单。',                                'SUCCESS',  '2026-05-07 14:16:30', NULL, '2026-05-07 14:15:00'),
-(26155, 100000, 98002, 'SMS',     'USER', '2',             '【紧急】流程紧急回滚通知',                     '财务报销流程已回滚 V2，详情请查看运维群。',                                                    'SUCCESS',  '2026-05-07 14:16:30', NULL, '2026-05-07 14:15:00'),
-(26156, 100000, 98001, 'EMAIL',   'DEPT', '102',           '【流程发布】上线通知',                          '财务报销流程 V3 已上线，部门成员请知悉。',                                                      'SUCCESS',  '2026-05-02 16:33:00', NULL, '2026-05-02 16:30:00'),
-(26157, 100000, 98001, 'EMAIL',   'USER', '1',             '【流程发布】提交人确认通知',                    '您提交的 V3 发布已完成。',                                                                      'SUCCESS',  '2026-05-02 16:33:30', NULL, '2026-05-02 16:30:00'),
-(26158, 100000, 98002, 'EMAIL',   'USER', '11,12,13,14',   '【流程回滚】受影响人通知',                      '您当前进行中的报销流程已自动迁移至 V2。',                                                       'PENDING',  NULL,                  NULL, '2026-05-07 14:15:00'),
-(26159, 100000, 98001, 'WEBSOCKET', 'ROLE', '100',           '【流程发布】架构师审批通过通知',                '财务报销流程 V3 架构师审批已通过。',                                                            'SUCCESS',  '2026-05-02 13:01:00', NULL, '2026-05-02 09:00:00'),
-(26160, 100000, 98001, 'EMAIL',   'USER', '2',             '【流程发布】运维总监审批通过通知',              '财务报销流程 V3 运维总监审批已通过。',                                                          'SUCCESS',  '2026-05-02 16:30:30', NULL, '2026-05-02 09:00:00'),
-(26161, 100000, 98002, 'WEBSOCKET', 'USER', '1',             '【流程回滚】回滚 checklist 完成通知',           '回滚 checklist 已完成，可进入回滚审批。',                                                       'SUCCESS',  '2026-05-07 14:11:00', NULL, '2026-05-07 14:00:00'),
-(26162, 100000, 98001, 'EMAIL',   'USER', '5',             '【流程发布】架构师评审通知',                    '请评审 wf_reimburse V3 架构变更。',                                                             'SUCCESS',  '2026-05-02 09:10:00', NULL, '2026-05-02 09:00:00'),
-(26163, 100000, 98002, 'EMAIL',   'USER', '1',             '【流程回滚】回滚发起人通知',                    '回滚已完成，原 V3 状态可继续审计。',                                                            'SUCCESS',  '2026-05-07 14:17:00', NULL, '2026-05-07 14:15:00'),
-(26164, 100000, 98001, 'EMAIL',   'USER', '4,6,7,8',       '【流程发布】HR 部门关注通知',                   '财务报销流程 V3 已上线，影响 HR 部门员工报销操作。',                                            'SUCCESS',  '2026-05-02 16:34:00', NULL, '2026-05-02 16:30:00'),
-(26165, 100000, 98001, 'EMAIL',   'USER', '9,10',          '【流程发布】销售部门关注通知',                  '财务报销流程 V3 已上线，销售部门员工报销请关注。',                                              'SUCCESS',  '2026-05-02 16:34:30', NULL, '2026-05-02 16:30:00'),
-(26166, 100000, 98002, 'EMAIL',   'USER', '15,16',         '【流程回滚】CRM 部门通知',                      '由于 V3 回滚，CRM 报销流程已恢复 V2 行为。',                                                    'FAILED',   '2026-05-07 14:18:00', 'SMTP timeout: connection refused on mail.cloudflow.local:25', '2026-05-07 14:15:00'),
-(26167, 100000, 98001, 'WECHAT',  'ROLE', '4,5',           '【流程发布】企业微信提醒',                     '财务报销流程 V3 已上线，请在企业微信群中确认。',                                                    'SUCCESS',  '2026-05-02 16:35:00', NULL, '2026-05-02 16:30:00'),
-(26168, 100000, 98002, 'SMS',     'USER', '1,2,3',         '【紧急】回滚 SMS 通知',                         '财务报销流程已回滚 V2，详情请查看运维群。',                                                    'SUCCESS',  '2026-05-07 14:18:30', NULL, '2026-05-07 14:15:00'),
-(26169, 100000, 98001, 'EMAIL',   'USER', '12,13,14',      '【流程发布】客户成功部通知',                    '财务报销流程 V3 已上线，请客户成功部成员关注。',                                                'SUCCESS',  '2026-05-02 16:35:30', NULL, '2026-05-02 16:30:00'),
-(26170, 100000, 98002, 'WEBSOCKET', 'USER', '12,13,14',      '【流程回滚】客户成功部回滚通知',                '财务报销流程已回滚 V2，请客户成功部成员关注。',                                                'SUCCESS',  '2026-05-07 14:19:00', NULL, '2026-05-07 14:15:00'),
-(26171, 100000, 98001, 'EMAIL',   'USER', '17,18,19,20',   '【流程发布】研发部通知',                        '财务报销流程 V3 已上线，研发部成员请关注。',                                                    'PENDING',  NULL,                  NULL, '2026-05-02 16:30:00'),
-(26172, 100000, 98002, 'EMAIL',   'USER', '17,18,19,20',   '【流程回滚】研发部回滚通知',                    '财务报销流程已回滚 V2，研发部成员请关注。',                                                    'SUCCESS',  '2026-05-07 14:19:30', NULL, '2026-05-07 14:15:00'),
-(26173, 100000, 98001, 'EMAIL',   'DEPT', '100',           '【流程发布】公司全员公告',                      '财务报销流程 V3 已上线。',                                                                      'SUCCESS',  '2026-05-02 16:36:00', NULL, '2026-05-02 16:30:00'),
-(26174, 100000, 98002, 'EMAIL',   'DEPT', '100',           '【流程回滚】公司全员回滚公告',                  '财务报销流程已回滚 V2。',                                                                       'SUCCESS',  '2026-05-07 14:20:00', NULL, '2026-05-07 14:15:00');
-
 -- ---------- 17.2.1 知识阅读记录 oa_knowledge_read (26200-26219, 20 行) ----------
 INSERT IGNORE INTO cloud_flow_db.oa_knowledge_read
 (id, tenant_id, document_id, user_id, user_name, read_time) VALUES
@@ -13817,12 +8421,6 @@ VALUES
  (100000,'HR工资补正默认流程','sys.hr.payroll.correctionProcessKey','wf_hr_payroll_correction','Y','1','seed',NOW(),'已发放工资单只允许差额补正'),
  (100000,'申诉受理提醒工作日','sys.hr.grievance.acceptWorkdays','3','Y','1','seed',NOW(),'按员工适用日历计算，取值1至365');
 
-INSERT IGNORE INTO cloud_flow_db.wf_process_definition
- (definition_id,tenant_id,process_name,process_key,version,status,is_latest,model_json,create_by,create_time)
-VALUES
- ('wf_hr_leave',100000,'HR请假审批','wf_hr_leave',1,'PUBLISHED',1,'{"nodes":[{"id":"start","type":"START","title":"提交请假"},{"id":"manager","type":"APPROVAL","title":"直属主管审批","approverType":"DEPT_MANAGER","props":{"buttons":["APPROVE","REJECT"]}},{"id":"hr","type":"APPROVAL","title":"人事审批","approverType":"ROLE","approverValue":"hr","props":{"buttons":["APPROVE","REJECT"]}},{"id":"end","type":"END","title":"完成"}],"edges":[{"id":"start-manager","source":"start","target":"manager"},{"id":"manager-hr","source":"manager","target":"hr"},{"id":"hr-end","source":"hr","target":"end"}]}','seed',NOW()),
- ('wf_hr_payroll_correction',100000,'HR工资补正审批','wf_hr_payroll_correction',1,'PUBLISHED',1,'{"nodes":[{"id":"start","type":"START","title":"提交工资补正"},{"id":"finance","type":"APPROVAL","title":"财务核验差额","approverType":"ROLE","approverValue":"finance","props":{"buttons":["APPROVE","REJECT"]}},{"id":"end","type":"END","title":"完成"}],"edges":[{"id":"start-finance","source":"start","target":"finance"},{"id":"finance-end","source":"finance","target":"end"}]}','seed',NOW());
-
 INSERT IGNORE INTO cloud_flow_db.sys_message_template
  (template_id,tenant_id,template_code,template_name,channel_type,biz_module,message_category,title_template,content_template,params_declare,force_send_flag,dedupe_window_sec,link_url_template,status,deleted,version,create_by,create_time)
 VALUES
@@ -14230,13 +8828,6 @@ INSERT IGNORE INTO cloud_flow_db.crm_lead_score_rule (rule_id,tenant_id,rule_nam
 (1551,100000,'千人以上企业','employee_scale','=','1000+',15,1,2,0,0,'seed',NOW());
 UPDATE cloud_flow_db.crm_service_ticket SET severity=CASE severity WHEN 'CRITICAL' THEN 'P1' WHEN 'HIGH' THEN 'P2' WHEN 'MEDIUM' THEN 'P3' WHEN 'LOW' THEN 'P4' ELSE severity END
 WHERE severity IN ('CRITICAL','HIGH','MEDIUM','LOW');
-INSERT IGNORE INTO cloud_flow_db.wf_process_definition (definition_id,tenant_id,process_name,process_key,version,status,is_latest,model_json,create_by,create_time) VALUES
-('customer_credit_review',100000,'客户信用额度调整','customer_credit_review',1,'PUBLISHED',1,'{"nodes":[{"id":"start","type":"START","title":"提交申请"},{"id":"manager","type":"APPROVAL","title":"部门负责人审批","approverType":"DEPT_MANAGER","props":{"buttons":["APPROVE","REJECT"]}},{"id":"finance","type":"APPROVAL","title":"财务审批","approverType":"ROLE","approverValue":"finance","props":{"buttons":["APPROVE","REJECT"]}},{"id":"end","type":"END","title":"完成"}],"edges":[{"id":"start-manager","source":"start","target":"manager"},{"id":"manager-finance","source":"manager","target":"finance"},{"id":"finance-end","source":"finance","target":"end"}]}','seed',NOW()),
-('opportunity_downgrade_review',100000,'商机降级与输单审批','opportunity_downgrade_review',1,'PUBLISHED',1,'{"nodes":[{"id":"start","type":"START","title":"提交申请"},{"id":"manager","type":"APPROVAL","title":"部门负责人审批","approverType":"DEPT_MANAGER","props":{"buttons":["APPROVE","REJECT"]}},{"id":"end","type":"END","title":"完成"}],"edges":[{"id":"start-manager","source":"start","target":"manager"},{"id":"manager-end","source":"manager","target":"end"}]}','seed',NOW());
-
-INSERT IGNORE INTO cloud_flow_db.wf_process_definition
-(definition_id, tenant_id, process_name, process_key, version, status, is_latest, start_permission_type, start_permission_value, model_json, create_by, create_time) VALUES
-('crm_refund_review', 100000, '原收款退款双级审批', 'crm_refund_review', 1, 'PUBLISHED', 1, 'ALL', NULL, '{"nodes":[{"id":"start","type":"START","title":"财务提交退款"},{"id":"customer_owner","type":"APPROVAL","title":"客户业务负责人审批","approverType":"VARIABLE_USER","approverValue":"customerOwnerApproverIds","allowDelegate":false,"allowAddSign":false,"props":{"buttons":["APPROVE","REJECT"],"allowEdit":false,"allowRollback":false,"allowSelection":false}},{"id":"finance_review","type":"APPROVAL","title":"另一名财务复核","approverType":"VARIABLE_USER","approverValue":"financeReviewerIds","signType":"ANY","allowDelegate":false,"allowAddSign":false,"props":{"buttons":["APPROVE","REJECT"],"allowEdit":false,"allowRollback":false,"allowSelection":false}},{"id":"end","type":"END","title":"退款审批完成"}],"edges":[{"id":"start-owner","source":"start","target":"customer_owner"},{"id":"owner-finance","source":"customer_owner","target":"finance_review"},{"id":"finance-end","source":"finance_review","target":"end"}]}', 'seed', NOW());
 
 -- batch-f-operations:start
 INSERT IGNORE INTO cloud_flow_db.sys_menu (
@@ -14509,14 +9100,6 @@ INSERT IGNORE INTO cloud_flow_db.sys_job (
 (1655, 100000, '项目工时填报提醒', 'OA', 'oa', 'oaTimesheetFilingReminder', 'CRON', '0 0 9 ? * MON', NULL, 'ENABLED', 0, 'IGNORE', 0, 1800, 1800, 1, 'seed', NOW()),
 (1656, 100000, '合同履约到期及违约扫描', 'OA', 'oa', 'oaContractFulfilmentScan', 'CRON', '0 10 9 * * ?', NULL, 'ENABLED', 0, 'IGNORE', 0, 1800, 1800, 1, 'seed', NOW()),
 (1657, 100000, '询价截止及线下联系提醒', 'OA', 'oa', 'oaRfqDeadlineScan', 'CRON', '0 0 * * * ?', NULL, 'ENABLED', 0, 'IGNORE', 0, 1800, 1800, 1, 'seed', NOW());
-INSERT IGNORE INTO cloud_flow_db.wf_process_definition (definition_id,tenant_id,process_name,process_key,version,status,is_latest,model_json,start_permission_type,create_by,create_time)
-SELECT CONCAT('batch-f-',options.process_key,'-',tenant.tenant_id),tenant.tenant_id,options.process_name,options.process_key,1,'PUBLISHED',1,'{"nodes":[{"id":"start","type":"START","title":"提交申请"},{"id":"approval","type":"APPROVAL","title":"责任人审批","approverType":"VARIABLE_USER","approverValue":"approverIds","signType":"ALL","approveSelf":"ALLOW","props":{"buttons":["APPROVE","REJECT"]}},{"id":"end","type":"END","title":"完成"}],"edges":[{"id":"start-approval","source":"start","target":"approval"},{"id":"approval-end","source":"approval","target":"end"}]}','ALL','seed',NOW() FROM cloud_flow_db.sys_tenant tenant CROSS JOIN (
-SELECT 'oa_supplier_governance' AS process_key,'供应商准入审批' AS process_name
-UNION ALL SELECT 'oa_asset_movement' AS process_key,'资产调拨审批' AS process_name
-UNION ALL SELECT 'oa_asset_repair' AS process_key,'资产维修审批' AS process_name
-UNION ALL SELECT 'oa_timesheet_approval' AS process_key,'项目工时审批' AS process_name
-UNION ALL SELECT 'oa_rfq_award' AS process_key,'询价定标审批' AS process_name
-) options WHERE tenant.status='0' AND tenant.deleted=0;
 INSERT IGNORE INTO cloud_flow_db.oa_activity_type (
   type_id, tenant_id, type_code, type_name, billable_default_flag, status, create_by, create_time
 ) VALUES
@@ -15076,25 +9659,6 @@ WHERE rules.rule_code IN ('oa.consumable.request.limit', 'hr.overtime.hours.limi
  AND NOT EXISTS (SELECT 1 FROM cloud_flow_db.sys_business_rule_version existing
                  WHERE existing.rule_id = rules.id AND existing.version_no = 1);
 
-INSERT INTO cloud_flow_db.wf_process_definition
- (definition_id, tenant_id, process_name, process_key, version, status, is_latest, category,
-  model_json, form_id, start_permission_type, create_by, create_time, update_by, update_time)
-SELECT CASE seeds.process_key
- WHEN 'overtime_request' THEN IF(tenant.tenant_id = 100000, 'wf_overtime_request', CONCAT('batch-h-hr09-overtime-',tenant.tenant_id))
- WHEN 'hr_shift_request' THEN CONCAT('batch-h-hr09-shift-',tenant.tenant_id)
- ELSE CONCAT('batch-h-oa08-',tenant.tenant_id) END,
- tenant.tenant_id, seeds.process_name, seeds.process_key, 1, seeds.status, 1, seeds.category,
- seeds.model_json, NULL, 'ALL', 'seed', NOW(), 'seed', NOW()
-FROM cloud_flow_db.sys_tenant tenant CROSS JOIN (
- SELECT 'overtime_request' AS process_key, '加班审批流程（审批人待核定）' AS process_name, 'DRAFT' AS status,
-  'HR' AS category, '{"nodes":[{"id":"root","type":"START","title":"提交业务申请"},{"id":"responsible","type":"APPROVAL","title":"负责人审批","approverType":"VARIABLE_USER","approverValue":"responsibleApproverIds","approveSelf":"TO_DEPT_MANAGER","allowDelegate":false,"allowAddSign":false,"allowReduceSign":false},{"id":"hr","type":"APPROVAL","title":"人事审批","approverType":"VARIABLE_USER","approverValue":"hrApproverIds","approveSelf":"TO_DEPT_MANAGER","allowDelegate":false,"allowAddSign":false,"allowReduceSign":false},{"id":"end","type":"END","title":"流程结束"}],"edges":[{"id":"root-responsible","source":"root","target":"responsible"},{"id":"responsible-hr","source":"responsible","target":"hr"},{"id":"hr-end","source":"hr","target":"end"}]}' AS model_json
- UNION ALL SELECT 'hr_shift_request', '调班审批流程（审批人待核定）', 'DRAFT', 'HR', '{"nodes":[{"id":"root","type":"START","title":"提交业务申请"},{"id":"responsible","type":"APPROVAL","title":"负责人审批","approverType":"VARIABLE_USER","approverValue":"responsibleApproverIds","approveSelf":"TO_DEPT_MANAGER","allowDelegate":false,"allowAddSign":false,"allowReduceSign":false},{"id":"hr","type":"APPROVAL","title":"人事审批","approverType":"VARIABLE_USER","approverValue":"hrApproverIds","approveSelf":"TO_DEPT_MANAGER","allowDelegate":false,"allowAddSign":false,"allowReduceSign":false},{"id":"end","type":"END","title":"流程结束"}],"edges":[{"id":"root-responsible","source":"root","target":"responsible"},{"id":"responsible-hr","source":"responsible","target":"hr"},{"id":"hr-end","source":"hr","target":"end"}]}'
- UNION ALL SELECT 'oa_consumable_request', '耗材领用审批', 'PUBLISHED', 'OA', '{"nodes":[{"id":"root","type":"START","title":"提交耗材领用"},{"id":"approval","type":"APPROVAL","title":"耗材领用审批","approverType":"VARIABLE_USER","approverValue":"approverIds","approveSelf":"TO_DEPT_MANAGER","allowDelegate":false,"allowAddSign":false,"allowReduceSign":false},{"id":"end","type":"END","title":"流程结束"}],"edges":[{"id":"root-approval","source":"root","target":"approval"},{"id":"approval-end","source":"approval","target":"end"}]}'
-) seeds
-WHERE tenant.tenant_id > 0 AND tenant.deleted = 0 AND tenant.status = '0'
- AND NOT EXISTS (SELECT 1 FROM cloud_flow_db.wf_process_definition existing
-                 WHERE existing.tenant_id = tenant.tenant_id AND existing.process_key = seeds.process_key AND existing.deleted = 0);
-
 INSERT INTO cloud_flow_db.sys_message_template
  (tenant_id, template_code, template_name, channel_type, biz_module, message_category, title_template,
   content_template, params_declare, link_url_template, force_send_flag, dedupe_window_sec,
@@ -15340,17 +9904,6 @@ INSERT INTO cloud_flow_db.sys_job
   log_success_flag, alarm_on_fail_flag, create_by, create_time, remark)
 VALUES (1851, 100000, '已归档实例网关清理', 'WORKFLOW', 'workflow', 'workflowGatewayArchiveCleanup', 'FIXED_DELAY', 86400000,
  'ENABLED', 0, 'IGNORE', 1, 240, 300, 1, 1, 'seed', NOW(), '仅清理已标记归档且已结束、无未完成任务及等待的实例；运行中及未归档实例永久保留网关轮次');
-
-INSERT INTO cloud_flow_db.wf_process_definition
- (definition_id, tenant_id, process_name, process_key, version, status, is_latest, category,
-  model_json, form_id, start_permission_type, create_by, create_time, update_by, update_time)
-SELECT CONCAT('batch-h4-meeting-', tenant.tenant_id), tenant.tenant_id, '会议室预约审批', 'oa_meeting_booking', 1, 'PUBLISHED', 1, 'OA',
- '{"nodes":[{"id":"root","type":"START","title":"提交会议预约"},{"id":"approval","type":"APPROVAL","title":"会议室负责人审批","approverType":"VARIABLE_USER","approverValue":"approverIds","approveSelf":"TO_DEPT_MANAGER","allowDelegate":false,"allowAddSign":false,"allowReduceSign":false},{"id":"end","type":"END","title":"流程结束"}],"edges":[{"id":"root-approval","source":"root","target":"approval"},{"id":"approval-end","source":"approval","target":"end"}]}',
- NULL, 'ALL', 'seed', NOW(), 'seed', NOW()
-FROM cloud_flow_db.sys_tenant tenant
-WHERE tenant.tenant_id > 0 AND tenant.deleted = 0 AND tenant.status = '0'
- AND NOT EXISTS (SELECT 1 FROM cloud_flow_db.wf_process_definition existing
-                 WHERE existing.tenant_id = tenant.tenant_id AND existing.process_key = 'oa_meeting_booking' AND existing.deleted = 0);
 
 INSERT INTO cloud_flow_db.sys_job_handler
  (handler_id, service_name, handler_name, handler_desc, status, last_report_time, create_by, create_time)
@@ -16249,18 +10802,6 @@ INSERT INTO cloud_flow_db.sys_job
 SELECT 100000, '员工内推入职生效扫描', 'HR', 'hr', 'hrReferralEmployment', '', 'CRON', '0 */5 * * * ?',
        'ENABLED', 0, 'IGNORE', 240, 240, 1, 1, 'seed', NOW()
 WHERE NOT EXISTS (SELECT 1 FROM cloud_flow_db.sys_job WHERE service_name='hr' AND handler_name='hrReferralEmployment');
--- h2-referral-employment-job:end
-
-
--- 催办耗时仅关联已有完成历史及完成前最后催办；未完成任务不造统计。
-INSERT IGNORE INTO cloud_flow_db.wf_urge_effect (history_id, tenant_id, urge_id)
-SELECT history.history_id, history.tenant_id, urge.id
-FROM cloud_flow_db.wf_task_history history
-JOIN cloud_flow_db.wf_task_urge urge ON urge.tenant_id=history.tenant_id AND urge.task_id=history.task_id
-WHERE history.action IN ('APPROVE','REJECT') AND urge.create_time<=history.create_time
-  AND NOT EXISTS (SELECT 1 FROM cloud_flow_db.wf_task_urge later
-    WHERE later.tenant_id=urge.tenant_id AND later.task_id=urge.task_id AND later.create_time<=history.create_time
-      AND (later.create_time>urge.create_time OR (later.create_time=urge.create_time AND later.id>urge.id)));
 
 -- ============================================================================
 -- HR 重构菜单收敛：将 56+ HR 菜单收敛为 8 个管理工作台 + 1 个员工自助中心（visible='0'）
@@ -16451,4 +10992,794 @@ VALUES
    '{"purchaseNo":"采购单号","userName":"申请人","deptName":"申请部门","expectedDate":"期望交付日","supplierName":"供应商名称","supplierContact":"供应商联系人","supplierPhone":"供应商电话","supplierBank":"开户银行","supplierAccount":"银行账号","budgetSubjectName":"预算科目","projectName":"关联项目","status":"单据状态","paymentStatus":"付款状态","reason":"采购事由","createTime":"创建时间","totalAmount":"采购总金额","items":[{"consumableName":"物资名称","model":"规格型号","unit":"单位","quantity":"数量","unitPrice":"单价","amount":"金额"}]}',
    1, 0, 'ENABLED', '系统预置默认采购申请单打印模板', 0, 'seed', NOW(), 'seed', NOW());
 
+-- =========================================================
+-- [WF-V2.1-SEED-START] 工作流与低代码表单 v2.1 干净业务基线种子
+-- =========================================================
+USE cloud_flow_db;
+SET NAMES utf8mb4;
+SET FOREIGN_KEY_CHECKS = 0;
 
+-- 1. 二级多级流程分类树 (6 大类 + 16 小类)
+DELETE FROM wf_category WHERE tenant_id = 100000;
+INSERT INTO wf_category (category_id, tenant_id, parent_id, ancestors, category_code, category_name, icon, sort_order, status, create_by) VALUES (10, 100000, 0, '0', 'FINANCE', '财务费控', 'currency-yen', 1, 'ACTIVE', 'admin');
+INSERT INTO wf_category (category_id, tenant_id, parent_id, ancestors, category_code, category_name, icon, sort_order, status, create_by) VALUES (11, 100000, 10, '0,10', 'FIN_EXPENSE', '费用报销', 'receipt', 1, 'ACTIVE', 'admin');
+INSERT INTO wf_category (category_id, tenant_id, parent_id, ancestors, category_code, category_name, icon, sort_order, status, create_by) VALUES (12, 100000, 10, '0,10', 'FIN_PAYMENT', '对公付款', 'credit-card', 2, 'ACTIVE', 'admin');
+INSERT INTO wf_category (category_id, tenant_id, parent_id, ancestors, category_code, category_name, icon, sort_order, status, create_by) VALUES (13, 100000, 10, '0,10', 'FIN_BUDGET', '预算管理', 'chart-pie', 3, 'ACTIVE', 'admin');
+INSERT INTO wf_category (category_id, tenant_id, parent_id, ancestors, category_code, category_name, icon, sort_order, status, create_by) VALUES (14, 100000, 10, '0,10', 'FIN_PURCHASE', '采购询价', 'shopping-cart', 4, 'ACTIVE', 'admin');
+INSERT INTO wf_category (category_id, tenant_id, parent_id, ancestors, category_code, category_name, icon, sort_order, status, create_by) VALUES (20, 100000, 0, '0', 'OA_ADMIN', '协同办公 OA', 'briefcase', 2, 'ACTIVE', 'admin');
+INSERT INTO wf_category (category_id, tenant_id, parent_id, ancestors, category_code, category_name, icon, sort_order, status, create_by) VALUES (21, 100000, 20, '0,20', 'OA_CONTRACT', '合同与法务', 'file-text', 1, 'ACTIVE', 'admin');
+INSERT INTO wf_category (category_id, tenant_id, parent_id, ancestors, category_code, category_name, icon, sort_order, status, create_by) VALUES (22, 100000, 20, '0,20', 'OA_SEAL', '用印与证照', 'rubber-stamp', 2, 'ACTIVE', 'admin');
+INSERT INTO wf_category (category_id, tenant_id, parent_id, ancestors, category_code, category_name, icon, sort_order, status, create_by) VALUES (23, 100000, 20, '0,20', 'OA_VEHICLE_MEET', '用车会议访客', 'car', 3, 'ACTIVE', 'admin');
+INSERT INTO wf_category (category_id, tenant_id, parent_id, ancestors, category_code, category_name, icon, sort_order, status, create_by) VALUES (24, 100000, 20, '0,20', 'OA_ASSET', '资产与耗材', 'box', 4, 'ACTIVE', 'admin');
+INSERT INTO wf_category (category_id, tenant_id, parent_id, ancestors, category_code, category_name, icon, sort_order, status, create_by) VALUES (25, 100000, 20, '0,20', 'OA_PROJECT', '项目与知识', 'folder', 5, 'ACTIVE', 'admin');
+INSERT INTO wf_category (category_id, tenant_id, parent_id, ancestors, category_code, category_name, icon, sort_order, status, create_by) VALUES (30, 100000, 0, '0', 'HR_PEOPLE', '人力资源 HR', 'users', 3, 'ACTIVE', 'admin');
+INSERT INTO wf_category (category_id, tenant_id, parent_id, ancestors, category_code, category_name, icon, sort_order, status, create_by) VALUES (31, 100000, 30, '0,30', 'HR_ATTENDANCE', '假勤管理', 'calendar-time', 1, 'ACTIVE', 'admin');
+INSERT INTO wf_category (category_id, tenant_id, parent_id, ancestors, category_code, category_name, icon, sort_order, status, create_by) VALUES (32, 100000, 30, '0,30', 'HR_LIFECYCLE', '入转调离', 'user-plus', 2, 'ACTIVE', 'admin');
+INSERT INTO wf_category (category_id, tenant_id, parent_id, ancestors, category_code, category_name, icon, sort_order, status, create_by) VALUES (33, 100000, 30, '0,30', 'HR_COMPENSATION', '薪酬与福利', 'wallet', 3, 'ACTIVE', 'admin');
+INSERT INTO wf_category (category_id, tenant_id, parent_id, ancestors, category_code, category_name, icon, sort_order, status, create_by) VALUES (34, 100000, 30, '0,30', 'HR_TALENT', '招聘绩效人才', 'award', 4, 'ACTIVE', 'admin');
+INSERT INTO wf_category (category_id, tenant_id, parent_id, ancestors, category_code, category_name, icon, sort_order, status, create_by) VALUES (35, 100000, 30, '0,30', 'HR_RELATIONS', '员工关系合规', 'shield-check', 5, 'ACTIVE', 'admin');
+INSERT INTO wf_category (category_id, tenant_id, parent_id, ancestors, category_code, category_name, icon, sort_order, status, create_by) VALUES (40, 100000, 0, '0', 'CRM_SALES', '客户经营 CRM', 'building', 4, 'ACTIVE', 'admin');
+INSERT INTO wf_category (category_id, tenant_id, parent_id, ancestors, category_code, category_name, icon, sort_order, status, create_by) VALUES (41, 100000, 40, '0,40', 'CRM_CUSTOMER', '客户与授信', 'building-bank', 1, 'ACTIVE', 'admin');
+INSERT INTO wf_category (category_id, tenant_id, parent_id, ancestors, category_code, category_name, icon, sort_order, status, create_by) VALUES (42, 100000, 40, '0,40', 'CRM_DEAL', '商机报价续约', 'trending-up', 2, 'ACTIVE', 'admin');
+INSERT INTO wf_category (category_id, tenant_id, parent_id, ancestors, category_code, category_name, icon, sort_order, status, create_by) VALUES (50, 100000, 0, '0', 'SYS_GOVERNANCE', '系统治理', 'settings', 5, 'ACTIVE', 'admin');
+INSERT INTO wf_category (category_id, tenant_id, parent_id, ancestors, category_code, category_name, icon, sort_order, status, create_by) VALUES (60, 100000, 0, '0', 'GENERAL_COLLAB', '通用协作', 'sparkles', 6, 'ACTIVE', 'admin');
+
+-- 2. 清理并重建 61 套覆盖全站 50 类标准业务的流程定义与配套低代码表单
+DELETE FROM wf_node_field_permission WHERE tenant_id = 100000;
+DELETE FROM wf_definition_version WHERE tenant_id = 100000;
+DELETE FROM wf_definition WHERE tenant_id = 100000;
+DELETE FROM wf_form_version WHERE tenant_id = 100000;
+DELETE FROM wf_form WHERE tenant_id = 100000;
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_expense_claim', 100000, 'form_expense_claim', '费用报销审批表单', 11, '系统预置标准低代码表单：费用报销审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_expense_claim_v1', 100000, 'form_expense_claim', 'form_expense_claim', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "applyNo", "type": "serial-no", "label": "报销单号", "span": 12, "serialRule": {"prefix": "BX-", "datePattern": "YYYYMMDD", "digits": 4, "resetCycle": "DAILY"}}, {"id": "linkedTrip", "type": "linked-process", "label": "关联出差申请单", "span": 12, "targetProcessKeys": ["business_trip"], "allowedStatuses": ["PASSED", "AUTO_PASSED"], "exclusiveLock": true, "dataLinkage": [{"sourceProp": "form.budgetAmount", "targetFieldId": "tripBudget"}]}, {"id": "costDeptId", "type": "dept", "label": "费用承担部门", "span": 12, "required": true}, {"id": "tripBudget", "type": "money", "label": "关联预算上限(元)", "span": 12, "precision": 2, "disabled": true}, {"id": "expenseItems", "type": "sub-table", "label": "报销费用明细", "span": 24, "allowAdd": true, "allowDelete": true, "allowCopyRow": true, "allowSort": true, "allowExcelImport": true, "allowClipboardPaste": true, "maxRows": 100, "columns": [{"id": "itemName", "type": "text", "label": "费用项目", "required": true, "width": 220}, {"id": "category", "type": "select", "label": "类别", "required": true, "width": 140, "options": [{"label": "差旅交通", "value": "TRAVEL"}, {"label": "住宿费", "value": "HOTEL"}, {"label": "餐饮招待", "value": "MEAL"}, {"label": "办公采购", "value": "OFFICE"}]}, {"id": "amount", "type": "money", "label": "金额(元)", "precision": 2, "required": true, "width": 160}], "summaryColumns": [{"columnId": "amount", "aggregation": "SUM", "label": "明细合计"}]}, {"id": "totalAmount", "type": "formula", "label": "报销总额(元)", "span": 12, "precision": 2, "showChineseUpper": true, "formulaExpr": "SUM(expenseItems.amount)"}, {"id": "attachments", "type": "upload-file", "label": "发票与凭证附件", "span": 12}, {"id": "paymentVoucher", "type": "upload-file", "label": "财务打款回单(经办填写)", "span": 12}, {"id": "reason", "type": "textarea", "label": "报销事由说明", "span": 24, "required": true}], "crossFieldValidations": [{"id": "val_budget", "expr": "form.tripBudget == null || form.tripBudget <= 0 || form.totalAmount <= form.tripBudget", "message": "报销总额不得超过关联出差申请单核定预算", "targetFieldIds": ["totalAmount", "linkedTrip"]}]}', '1f9a7e18902200df23a07f6399654b9013364abcb4427cf2e65e38e5e574eacb', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_expense_claim', 100000, 'expense_claim', '费用报销审批', 11, 'OA_EXPENSE_CLAIM', 'git-branch', '标准企业级审批流程：费用报销审批', 'ver_expense_claim_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_expense_claim_v1', 100000, 'def_expense_claim', 'expense_claim', 1, '1.0.0', 'PUBLISHED', 'form_expense_claim', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_dept_mgr", "type": "APPROVAL", "title": "部门主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_gw_amt", "type": "EXCLUSIVE_GATEWAY", "title": "金额分流", "position": {"x": 360, "y": 300}, "config": {}}, {"id": "node_fin_dir", "type": "APPROVAL", "title": "财务总监终审", "position": {"x": 180, "y": 440}, "config": {"approverSource": "ROLE", "roleCodes": ["finance_director", "admin"], "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ALLOW", "verification": {"requireSignature": true, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_fin_handle", "type": "HANDLING", "title": "财务出纳打款登记", "position": {"x": 360, "y": 580}, "config": {"handlerSource": "ROLE", "roleCodes": ["finance", "admin"], "requiredFields": ["paymentVoucher"], "allowReturnForSupplement": true, "requireSignature": false, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "NOTIFY"}}}, {"id": "node_cc", "type": "CC", "title": "抄送申请人与财务归档", "position": {"x": 360, "y": 710}, "config": {"approverSource": "INITIATOR", "allowInitiatorAddCc": true}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 830}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_dept_mgr", "priority": 1, "isDefault": true}, {"id": "e2", "source": "node_dept_mgr", "target": "node_gw_amt", "priority": 1, "isDefault": true}, {"id": "e3", "source": "node_gw_amt", "target": "node_fin_dir", "label": "金额 >= 5000", "priority": 1, "isDefault": false, "conditionGroup": {"logic": "AND", "rules": [{"field": "form.totalAmount", "operator": "GTE", "value": 5000}]}}, {"id": "e4", "source": "node_gw_amt", "target": "node_fin_handle", "label": "常规金额", "priority": 2, "isDefault": true}, {"id": "e5", "source": "node_fin_dir", "target": "node_fin_handle", "priority": 1, "isDefault": true}, {"id": "e6", "source": "node_fin_handle", "target": "node_cc", "priority": 1, "isDefault": true}, {"id": "e7", "source": "node_cc", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-费用报销审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-费用报销审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', 'a3fe64cc0679fec9777f5c9d04105f0f223edc0aaabf7be7df253db6d921e9b1', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_expense_claim_v1', '__START__', 'applyNo', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_expense_claim_v1', '__START__', 'linkedTrip', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_expense_claim_v1', '__START__', 'costDeptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_expense_claim_v1', '__START__', 'tripBudget', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_expense_claim_v1', '__START__', 'expenseItems', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_expense_claim_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_expense_claim_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_expense_claim_v1', '__START__', 'paymentVoucher', 0, 0, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_expense_claim_v1', 'node_fin_handle', 'paymentVoucher', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_expense_claim_v1', '__START__', 'reason', 1, 1, 1, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_biz_reimburse', 100000, 'form_biz_reimburse', '财务通用报销流程表单', 11, '系统预置标准低代码表单：财务通用报销流程', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_biz_reimburse_v1', 100000, 'form_biz_reimburse', 'form_biz_reimburse', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "applyNo", "type": "serial-no", "label": "报销单号", "span": 12, "serialRule": {"prefix": "BX-", "datePattern": "YYYYMMDD", "digits": 4, "resetCycle": "DAILY"}}, {"id": "linkedTrip", "type": "linked-process", "label": "关联出差申请单", "span": 12, "targetProcessKeys": ["business_trip"], "allowedStatuses": ["PASSED", "AUTO_PASSED"], "exclusiveLock": true, "dataLinkage": [{"sourceProp": "form.budgetAmount", "targetFieldId": "tripBudget"}]}, {"id": "costDeptId", "type": "dept", "label": "费用承担部门", "span": 12, "required": true}, {"id": "tripBudget", "type": "money", "label": "关联预算上限(元)", "span": 12, "precision": 2, "disabled": true}, {"id": "expenseItems", "type": "sub-table", "label": "报销费用明细", "span": 24, "allowAdd": true, "allowDelete": true, "allowCopyRow": true, "allowSort": true, "allowExcelImport": true, "allowClipboardPaste": true, "maxRows": 100, "columns": [{"id": "itemName", "type": "text", "label": "费用项目", "required": true, "width": 220}, {"id": "category", "type": "select", "label": "类别", "required": true, "width": 140, "options": [{"label": "差旅交通", "value": "TRAVEL"}, {"label": "住宿费", "value": "HOTEL"}, {"label": "餐饮招待", "value": "MEAL"}, {"label": "办公采购", "value": "OFFICE"}]}, {"id": "amount", "type": "money", "label": "金额(元)", "precision": 2, "required": true, "width": 160}], "summaryColumns": [{"columnId": "amount", "aggregation": "SUM", "label": "明细合计"}]}, {"id": "totalAmount", "type": "formula", "label": "报销总额(元)", "span": 12, "precision": 2, "showChineseUpper": true, "formulaExpr": "SUM(expenseItems.amount)"}, {"id": "attachments", "type": "upload-file", "label": "发票与凭证附件", "span": 12}, {"id": "paymentVoucher", "type": "upload-file", "label": "财务打款回单(经办填写)", "span": 12}, {"id": "reason", "type": "textarea", "label": "报销事由说明", "span": 24, "required": true}], "crossFieldValidations": [{"id": "val_budget", "expr": "form.tripBudget == null || form.tripBudget <= 0 || form.totalAmount <= form.tripBudget", "message": "报销总额不得超过关联出差申请单核定预算", "targetFieldIds": ["totalAmount", "linkedTrip"]}]}', '1f9a7e18902200df23a07f6399654b9013364abcb4427cf2e65e38e5e574eacb', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_biz_reimburse', 100000, 'biz_reimburse', '财务通用报销流程', 11, 'OA_EXPENSE_CLAIM', 'git-branch', '标准企业级审批流程：财务通用报销流程', 'ver_biz_reimburse_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_biz_reimburse_v1', 100000, 'def_biz_reimburse', 'biz_reimburse', 1, '1.0.0', 'PUBLISHED', 'form_biz_reimburse', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_dept_mgr", "type": "APPROVAL", "title": "部门主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_gw_amt", "type": "EXCLUSIVE_GATEWAY", "title": "金额分流", "position": {"x": 360, "y": 300}, "config": {}}, {"id": "node_fin_dir", "type": "APPROVAL", "title": "财务总监终审", "position": {"x": 180, "y": 440}, "config": {"approverSource": "ROLE", "roleCodes": ["finance_director", "admin"], "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ALLOW", "verification": {"requireSignature": true, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_fin_handle", "type": "HANDLING", "title": "财务出纳打款登记", "position": {"x": 360, "y": 580}, "config": {"handlerSource": "ROLE", "roleCodes": ["finance", "admin"], "requiredFields": ["paymentVoucher"], "allowReturnForSupplement": true, "requireSignature": false, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "NOTIFY"}}}, {"id": "node_cc", "type": "CC", "title": "抄送申请人与财务归档", "position": {"x": 360, "y": 710}, "config": {"approverSource": "INITIATOR", "allowInitiatorAddCc": true}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 830}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_dept_mgr", "priority": 1, "isDefault": true}, {"id": "e2", "source": "node_dept_mgr", "target": "node_gw_amt", "priority": 1, "isDefault": true}, {"id": "e3", "source": "node_gw_amt", "target": "node_fin_dir", "label": "金额 >= 5000", "priority": 1, "isDefault": false, "conditionGroup": {"logic": "AND", "rules": [{"field": "form.totalAmount", "operator": "GTE", "value": 5000}]}}, {"id": "e4", "source": "node_gw_amt", "target": "node_fin_handle", "label": "常规金额", "priority": 2, "isDefault": true}, {"id": "e5", "source": "node_fin_dir", "target": "node_fin_handle", "priority": 1, "isDefault": true}, {"id": "e6", "source": "node_fin_handle", "target": "node_cc", "priority": 1, "isDefault": true}, {"id": "e7", "source": "node_cc", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-财务通用报销流程-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-财务通用报销流程-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', '4821fa397d6b2d4f2a3157f4a67b965e5f015df51289241ad808813482c7cb7b', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_biz_reimburse_v1', '__START__', 'applyNo', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_biz_reimburse_v1', '__START__', 'linkedTrip', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_biz_reimburse_v1', '__START__', 'costDeptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_biz_reimburse_v1', '__START__', 'tripBudget', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_biz_reimburse_v1', '__START__', 'expenseItems', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_biz_reimburse_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_biz_reimburse_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_biz_reimburse_v1', '__START__', 'paymentVoucher', 0, 0, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_biz_reimburse_v1', 'node_fin_handle', 'paymentVoucher', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_biz_reimburse_v1', '__START__', 'reason', 1, 1, 1, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_payment_request', 100000, 'form_payment_request', '对公付款审批表单', 12, '系统预置标准低代码表单：对公付款审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_payment_request_v1', 100000, 'form_payment_request', 'form_payment_request', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "applyNo", "type": "serial-no", "label": "报销单号", "span": 12, "serialRule": {"prefix": "BX-", "datePattern": "YYYYMMDD", "digits": 4, "resetCycle": "DAILY"}}, {"id": "linkedTrip", "type": "linked-process", "label": "关联出差申请单", "span": 12, "targetProcessKeys": ["business_trip"], "allowedStatuses": ["PASSED", "AUTO_PASSED"], "exclusiveLock": true, "dataLinkage": [{"sourceProp": "form.budgetAmount", "targetFieldId": "tripBudget"}]}, {"id": "costDeptId", "type": "dept", "label": "费用承担部门", "span": 12, "required": true}, {"id": "tripBudget", "type": "money", "label": "关联预算上限(元)", "span": 12, "precision": 2, "disabled": true}, {"id": "expenseItems", "type": "sub-table", "label": "报销费用明细", "span": 24, "allowAdd": true, "allowDelete": true, "allowCopyRow": true, "allowSort": true, "allowExcelImport": true, "allowClipboardPaste": true, "maxRows": 100, "columns": [{"id": "itemName", "type": "text", "label": "费用项目", "required": true, "width": 220}, {"id": "category", "type": "select", "label": "类别", "required": true, "width": 140, "options": [{"label": "差旅交通", "value": "TRAVEL"}, {"label": "住宿费", "value": "HOTEL"}, {"label": "餐饮招待", "value": "MEAL"}, {"label": "办公采购", "value": "OFFICE"}]}, {"id": "amount", "type": "money", "label": "金额(元)", "precision": 2, "required": true, "width": 160}], "summaryColumns": [{"columnId": "amount", "aggregation": "SUM", "label": "明细合计"}]}, {"id": "totalAmount", "type": "formula", "label": "报销总额(元)", "span": 12, "precision": 2, "showChineseUpper": true, "formulaExpr": "SUM(expenseItems.amount)"}, {"id": "attachments", "type": "upload-file", "label": "发票与凭证附件", "span": 12}, {"id": "paymentVoucher", "type": "upload-file", "label": "财务打款回单(经办填写)", "span": 12}, {"id": "reason", "type": "textarea", "label": "报销事由说明", "span": 24, "required": true}], "crossFieldValidations": [{"id": "val_budget", "expr": "form.tripBudget == null || form.tripBudget <= 0 || form.totalAmount <= form.tripBudget", "message": "报销总额不得超过关联出差申请单核定预算", "targetFieldIds": ["totalAmount", "linkedTrip"]}]}', '1f9a7e18902200df23a07f6399654b9013364abcb4427cf2e65e38e5e574eacb', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_payment_request', 100000, 'payment_request', '对公付款审批', 12, 'OA_PAYMENT_REQUEST', 'git-branch', '标准企业级审批流程：对公付款审批', 'ver_payment_request_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_payment_request_v1', 100000, 'def_payment_request', 'payment_request', 1, '1.0.0', 'PUBLISHED', 'form_payment_request', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_dept_mgr", "type": "APPROVAL", "title": "部门主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_gw_amt", "type": "EXCLUSIVE_GATEWAY", "title": "金额分流", "position": {"x": 360, "y": 300}, "config": {}}, {"id": "node_fin_dir", "type": "APPROVAL", "title": "财务总监终审", "position": {"x": 180, "y": 440}, "config": {"approverSource": "ROLE", "roleCodes": ["finance_director", "admin"], "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ALLOW", "verification": {"requireSignature": true, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_fin_handle", "type": "HANDLING", "title": "财务出纳打款登记", "position": {"x": 360, "y": 580}, "config": {"handlerSource": "ROLE", "roleCodes": ["finance", "admin"], "requiredFields": ["paymentVoucher"], "allowReturnForSupplement": true, "requireSignature": false, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "NOTIFY"}}}, {"id": "node_cc", "type": "CC", "title": "抄送申请人与财务归档", "position": {"x": 360, "y": 710}, "config": {"approverSource": "INITIATOR", "allowInitiatorAddCc": true}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 830}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_dept_mgr", "priority": 1, "isDefault": true}, {"id": "e2", "source": "node_dept_mgr", "target": "node_gw_amt", "priority": 1, "isDefault": true}, {"id": "e3", "source": "node_gw_amt", "target": "node_fin_dir", "label": "金额 >= 5000", "priority": 1, "isDefault": false, "conditionGroup": {"logic": "AND", "rules": [{"field": "form.totalAmount", "operator": "GTE", "value": 5000}]}}, {"id": "e4", "source": "node_gw_amt", "target": "node_fin_handle", "label": "常规金额", "priority": 2, "isDefault": true}, {"id": "e5", "source": "node_fin_dir", "target": "node_fin_handle", "priority": 1, "isDefault": true}, {"id": "e6", "source": "node_fin_handle", "target": "node_cc", "priority": 1, "isDefault": true}, {"id": "e7", "source": "node_cc", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-对公付款审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-对公付款审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', 'bec11de0fd7b1f2c1d927fdb100ad64fdd47a4f1407e313d2b372a003c34c2d4', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_payment_request_v1', '__START__', 'applyNo', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_payment_request_v1', '__START__', 'linkedTrip', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_payment_request_v1', '__START__', 'costDeptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_payment_request_v1', '__START__', 'tripBudget', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_payment_request_v1', '__START__', 'expenseItems', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_payment_request_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_payment_request_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_payment_request_v1', '__START__', 'paymentVoucher', 0, 0, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_payment_request_v1', 'node_fin_handle', 'paymentVoucher', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_payment_request_v1', '__START__', 'reason', 1, 1, 1, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_biz_payment', 100000, 'form_biz_payment', '通用付款申请流程表单', 12, '系统预置标准低代码表单：通用付款申请流程', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_biz_payment_v1', 100000, 'form_biz_payment', 'form_biz_payment', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "applyNo", "type": "serial-no", "label": "报销单号", "span": 12, "serialRule": {"prefix": "BX-", "datePattern": "YYYYMMDD", "digits": 4, "resetCycle": "DAILY"}}, {"id": "linkedTrip", "type": "linked-process", "label": "关联出差申请单", "span": 12, "targetProcessKeys": ["business_trip"], "allowedStatuses": ["PASSED", "AUTO_PASSED"], "exclusiveLock": true, "dataLinkage": [{"sourceProp": "form.budgetAmount", "targetFieldId": "tripBudget"}]}, {"id": "costDeptId", "type": "dept", "label": "费用承担部门", "span": 12, "required": true}, {"id": "tripBudget", "type": "money", "label": "关联预算上限(元)", "span": 12, "precision": 2, "disabled": true}, {"id": "expenseItems", "type": "sub-table", "label": "报销费用明细", "span": 24, "allowAdd": true, "allowDelete": true, "allowCopyRow": true, "allowSort": true, "allowExcelImport": true, "allowClipboardPaste": true, "maxRows": 100, "columns": [{"id": "itemName", "type": "text", "label": "费用项目", "required": true, "width": 220}, {"id": "category", "type": "select", "label": "类别", "required": true, "width": 140, "options": [{"label": "差旅交通", "value": "TRAVEL"}, {"label": "住宿费", "value": "HOTEL"}, {"label": "餐饮招待", "value": "MEAL"}, {"label": "办公采购", "value": "OFFICE"}]}, {"id": "amount", "type": "money", "label": "金额(元)", "precision": 2, "required": true, "width": 160}], "summaryColumns": [{"columnId": "amount", "aggregation": "SUM", "label": "明细合计"}]}, {"id": "totalAmount", "type": "formula", "label": "报销总额(元)", "span": 12, "precision": 2, "showChineseUpper": true, "formulaExpr": "SUM(expenseItems.amount)"}, {"id": "attachments", "type": "upload-file", "label": "发票与凭证附件", "span": 12}, {"id": "paymentVoucher", "type": "upload-file", "label": "财务打款回单(经办填写)", "span": 12}, {"id": "reason", "type": "textarea", "label": "报销事由说明", "span": 24, "required": true}], "crossFieldValidations": [{"id": "val_budget", "expr": "form.tripBudget == null || form.tripBudget <= 0 || form.totalAmount <= form.tripBudget", "message": "报销总额不得超过关联出差申请单核定预算", "targetFieldIds": ["totalAmount", "linkedTrip"]}]}', '1f9a7e18902200df23a07f6399654b9013364abcb4427cf2e65e38e5e574eacb', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_biz_payment', 100000, 'biz_payment', '通用付款申请流程', 12, 'OA_PAYMENT_REQUEST', 'git-branch', '标准企业级审批流程：通用付款申请流程', 'ver_biz_payment_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_biz_payment_v1', 100000, 'def_biz_payment', 'biz_payment', 1, '1.0.0', 'PUBLISHED', 'form_biz_payment', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_dept_mgr", "type": "APPROVAL", "title": "部门主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_gw_amt", "type": "EXCLUSIVE_GATEWAY", "title": "金额分流", "position": {"x": 360, "y": 300}, "config": {}}, {"id": "node_fin_dir", "type": "APPROVAL", "title": "财务总监终审", "position": {"x": 180, "y": 440}, "config": {"approverSource": "ROLE", "roleCodes": ["finance_director", "admin"], "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ALLOW", "verification": {"requireSignature": true, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_fin_handle", "type": "HANDLING", "title": "财务出纳打款登记", "position": {"x": 360, "y": 580}, "config": {"handlerSource": "ROLE", "roleCodes": ["finance", "admin"], "requiredFields": ["paymentVoucher"], "allowReturnForSupplement": true, "requireSignature": false, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "NOTIFY"}}}, {"id": "node_cc", "type": "CC", "title": "抄送申请人与财务归档", "position": {"x": 360, "y": 710}, "config": {"approverSource": "INITIATOR", "allowInitiatorAddCc": true}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 830}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_dept_mgr", "priority": 1, "isDefault": true}, {"id": "e2", "source": "node_dept_mgr", "target": "node_gw_amt", "priority": 1, "isDefault": true}, {"id": "e3", "source": "node_gw_amt", "target": "node_fin_dir", "label": "金额 >= 5000", "priority": 1, "isDefault": false, "conditionGroup": {"logic": "AND", "rules": [{"field": "form.totalAmount", "operator": "GTE", "value": 5000}]}}, {"id": "e4", "source": "node_gw_amt", "target": "node_fin_handle", "label": "常规金额", "priority": 2, "isDefault": true}, {"id": "e5", "source": "node_fin_dir", "target": "node_fin_handle", "priority": 1, "isDefault": true}, {"id": "e6", "source": "node_fin_handle", "target": "node_cc", "priority": 1, "isDefault": true}, {"id": "e7", "source": "node_cc", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-通用付款申请流程-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-通用付款申请流程-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', '70205d3d658a9206bb3ef7910bf88b61e448d4b23817feb5a20cfcfa2b05840d', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_biz_payment_v1', '__START__', 'applyNo', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_biz_payment_v1', '__START__', 'linkedTrip', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_biz_payment_v1', '__START__', 'costDeptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_biz_payment_v1', '__START__', 'tripBudget', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_biz_payment_v1', '__START__', 'expenseItems', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_biz_payment_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_biz_payment_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_biz_payment_v1', '__START__', 'paymentVoucher', 0, 0, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_biz_payment_v1', 'node_fin_handle', 'paymentVoucher', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_biz_payment_v1', '__START__', 'reason', 1, 1, 1, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_purchase_request', 100000, 'form_purchase_request', '采购申请审批表单', 14, '系统预置标准低代码表单：采购申请审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_purchase_request_v1', 100000, 'form_purchase_request', 'form_purchase_request', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "applyNo", "type": "serial-no", "label": "报销单号", "span": 12, "serialRule": {"prefix": "BX-", "datePattern": "YYYYMMDD", "digits": 4, "resetCycle": "DAILY"}}, {"id": "linkedTrip", "type": "linked-process", "label": "关联出差申请单", "span": 12, "targetProcessKeys": ["business_trip"], "allowedStatuses": ["PASSED", "AUTO_PASSED"], "exclusiveLock": true, "dataLinkage": [{"sourceProp": "form.budgetAmount", "targetFieldId": "tripBudget"}]}, {"id": "costDeptId", "type": "dept", "label": "费用承担部门", "span": 12, "required": true}, {"id": "tripBudget", "type": "money", "label": "关联预算上限(元)", "span": 12, "precision": 2, "disabled": true}, {"id": "expenseItems", "type": "sub-table", "label": "报销费用明细", "span": 24, "allowAdd": true, "allowDelete": true, "allowCopyRow": true, "allowSort": true, "allowExcelImport": true, "allowClipboardPaste": true, "maxRows": 100, "columns": [{"id": "itemName", "type": "text", "label": "费用项目", "required": true, "width": 220}, {"id": "category", "type": "select", "label": "类别", "required": true, "width": 140, "options": [{"label": "差旅交通", "value": "TRAVEL"}, {"label": "住宿费", "value": "HOTEL"}, {"label": "餐饮招待", "value": "MEAL"}, {"label": "办公采购", "value": "OFFICE"}]}, {"id": "amount", "type": "money", "label": "金额(元)", "precision": 2, "required": true, "width": 160}], "summaryColumns": [{"columnId": "amount", "aggregation": "SUM", "label": "明细合计"}]}, {"id": "totalAmount", "type": "formula", "label": "报销总额(元)", "span": 12, "precision": 2, "showChineseUpper": true, "formulaExpr": "SUM(expenseItems.amount)"}, {"id": "attachments", "type": "upload-file", "label": "发票与凭证附件", "span": 12}, {"id": "paymentVoucher", "type": "upload-file", "label": "财务打款回单(经办填写)", "span": 12}, {"id": "reason", "type": "textarea", "label": "报销事由说明", "span": 24, "required": true}], "crossFieldValidations": [{"id": "val_budget", "expr": "form.tripBudget == null || form.tripBudget <= 0 || form.totalAmount <= form.tripBudget", "message": "报销总额不得超过关联出差申请单核定预算", "targetFieldIds": ["totalAmount", "linkedTrip"]}]}', '1f9a7e18902200df23a07f6399654b9013364abcb4427cf2e65e38e5e574eacb', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_purchase_request', 100000, 'purchase_request', '采购申请审批', 14, 'OA_PURCHASE_REQUEST', 'git-branch', '标准企业级审批流程：采购申请审批', 'ver_purchase_request_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_purchase_request_v1', 100000, 'def_purchase_request', 'purchase_request', 1, '1.0.0', 'PUBLISHED', 'form_purchase_request', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_dept_mgr", "type": "APPROVAL", "title": "部门主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_gw_amt", "type": "EXCLUSIVE_GATEWAY", "title": "金额分流", "position": {"x": 360, "y": 300}, "config": {}}, {"id": "node_fin_dir", "type": "APPROVAL", "title": "财务总监终审", "position": {"x": 180, "y": 440}, "config": {"approverSource": "ROLE", "roleCodes": ["finance_director", "admin"], "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ALLOW", "verification": {"requireSignature": true, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_fin_handle", "type": "HANDLING", "title": "财务出纳打款登记", "position": {"x": 360, "y": 580}, "config": {"handlerSource": "ROLE", "roleCodes": ["finance", "admin"], "requiredFields": ["paymentVoucher"], "allowReturnForSupplement": true, "requireSignature": false, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "NOTIFY"}}}, {"id": "node_cc", "type": "CC", "title": "抄送申请人与财务归档", "position": {"x": 360, "y": 710}, "config": {"approverSource": "INITIATOR", "allowInitiatorAddCc": true}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 830}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_dept_mgr", "priority": 1, "isDefault": true}, {"id": "e2", "source": "node_dept_mgr", "target": "node_gw_amt", "priority": 1, "isDefault": true}, {"id": "e3", "source": "node_gw_amt", "target": "node_fin_dir", "label": "金额 >= 5000", "priority": 1, "isDefault": false, "conditionGroup": {"logic": "AND", "rules": [{"field": "form.totalAmount", "operator": "GTE", "value": 5000}]}}, {"id": "e4", "source": "node_gw_amt", "target": "node_fin_handle", "label": "常规金额", "priority": 2, "isDefault": true}, {"id": "e5", "source": "node_fin_dir", "target": "node_fin_handle", "priority": 1, "isDefault": true}, {"id": "e6", "source": "node_fin_handle", "target": "node_cc", "priority": 1, "isDefault": true}, {"id": "e7", "source": "node_cc", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-采购申请审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-采购申请审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', 'd0d62c9c75b30e08b7de79999d4d11cc30609ae2d6288080bcfd6507b7e9b847', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_purchase_request_v1', '__START__', 'applyNo', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_purchase_request_v1', '__START__', 'linkedTrip', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_purchase_request_v1', '__START__', 'costDeptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_purchase_request_v1', '__START__', 'tripBudget', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_purchase_request_v1', '__START__', 'expenseItems', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_purchase_request_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_purchase_request_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_purchase_request_v1', '__START__', 'paymentVoucher', 0, 0, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_purchase_request_v1', 'node_fin_handle', 'paymentVoucher', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_purchase_request_v1', '__START__', 'reason', 1, 1, 1, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_oa_rfq_award', 100000, 'form_oa_rfq_award', '询价定标审批表单', 14, '系统预置标准低代码表单：询价定标审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_oa_rfq_award_v1', 100000, 'form_oa_rfq_award', 'form_oa_rfq_award', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', '93eb21c3a6a44e9100869864984ee0add2d8b55fd89d70a6d85e5798f0ab098f', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_oa_rfq_award', 100000, 'oa_rfq_award', '询价定标审批', 14, 'OA_RFQ_AWARD', 'git-branch', '标准企业级审批流程：询价定标审批', 'ver_oa_rfq_award_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_oa_rfq_award_v1', 100000, 'def_oa_rfq_award', 'oa_rfq_award', 1, '1.0.0', 'PUBLISHED', 'form_oa_rfq_award', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_dept_mgr", "type": "APPROVAL", "title": "部门主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_gw_amt", "type": "EXCLUSIVE_GATEWAY", "title": "金额分流", "position": {"x": 360, "y": 300}, "config": {}}, {"id": "node_fin_dir", "type": "APPROVAL", "title": "财务总监终审", "position": {"x": 180, "y": 440}, "config": {"approverSource": "ROLE", "roleCodes": ["finance_director", "admin"], "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ALLOW", "verification": {"requireSignature": true, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_fin_handle", "type": "HANDLING", "title": "财务出纳打款登记", "position": {"x": 360, "y": 580}, "config": {"handlerSource": "ROLE", "roleCodes": ["finance", "admin"], "requiredFields": ["paymentVoucher"], "allowReturnForSupplement": true, "requireSignature": false, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "NOTIFY"}}}, {"id": "node_cc", "type": "CC", "title": "抄送申请人与财务归档", "position": {"x": 360, "y": 710}, "config": {"approverSource": "INITIATOR", "allowInitiatorAddCc": true}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 830}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_dept_mgr", "priority": 1, "isDefault": true}, {"id": "e2", "source": "node_dept_mgr", "target": "node_gw_amt", "priority": 1, "isDefault": true}, {"id": "e3", "source": "node_gw_amt", "target": "node_fin_dir", "label": "金额 >= 5000", "priority": 1, "isDefault": false, "conditionGroup": {"logic": "AND", "rules": [{"field": "form.totalAmount", "operator": "GTE", "value": 5000}]}}, {"id": "e4", "source": "node_gw_amt", "target": "node_fin_handle", "label": "常规金额", "priority": 2, "isDefault": true}, {"id": "e5", "source": "node_fin_dir", "target": "node_fin_handle", "priority": 1, "isDefault": true}, {"id": "e6", "source": "node_fin_handle", "target": "node_cc", "priority": 1, "isDefault": true}, {"id": "e7", "source": "node_cc", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-询价定标审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-询价定标审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', '3f35309be5e4340bce350f1ea61eea9c9ca5e667a5b1e6cc85d8fce6ef97454f', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_oa_rfq_award_v1', '__START__', 'subject', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_oa_rfq_award_v1', '__START__', 'deptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_oa_rfq_award_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_oa_rfq_award_v1', '__START__', 'effectiveDate', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_oa_rfq_award_v1', '__START__', 'detail', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_oa_rfq_award_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_oa_supplier_governance', 100000, 'form_oa_supplier_governance', '供应商准入与评级审批表单', 14, '系统预置标准低代码表单：供应商准入与评级审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_oa_supplier_governance_v1', 100000, 'form_oa_supplier_governance', 'form_oa_supplier_governance', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', '93eb21c3a6a44e9100869864984ee0add2d8b55fd89d70a6d85e5798f0ab098f', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_oa_supplier_governance', 100000, 'oa_supplier_governance', '供应商准入与评级审批', 14, 'OA_SUPPLIER_GOVERNANCE', 'git-branch', '标准企业级审批流程：供应商准入与评级审批', 'ver_oa_supplier_governance_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_oa_supplier_governance_v1', 100000, 'def_oa_supplier_governance', 'oa_supplier_governance', 1, '1.0.0', 'PUBLISHED', 'form_oa_supplier_governance', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 310}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_mgr", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-供应商准入与评级审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-供应商准入与评级审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', 'd9288f81dc346ffc9cec7e1f63c90852f8616ff85d2acd733a8eedc6c6c5a8b8', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_oa_supplier_governance_v1', '__START__', 'subject', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_oa_supplier_governance_v1', '__START__', 'deptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_oa_supplier_governance_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_oa_supplier_governance_v1', '__START__', 'effectiveDate', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_oa_supplier_governance_v1', '__START__', 'detail', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_oa_supplier_governance_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_budget_plan_approval', 100000, 'form_budget_plan_approval', '年度预算计划审批表单', 13, '系统预置标准低代码表单：年度预算计划审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_budget_plan_approval_v1', 100000, 'form_budget_plan_approval', 'form_budget_plan_approval', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', '93eb21c3a6a44e9100869864984ee0add2d8b55fd89d70a6d85e5798f0ab098f', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_budget_plan_approval', 100000, 'budget_plan_approval', '年度预算计划审批', 13, 'OA_BUDGET_PLAN', 'git-branch', '标准企业级审批流程：年度预算计划审批', 'ver_budget_plan_approval_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_budget_plan_approval_v1', 100000, 'def_budget_plan_approval', 'budget_plan_approval', 1, '1.0.0', 'PUBLISHED', 'form_budget_plan_approval', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_dept_mgr", "type": "APPROVAL", "title": "部门主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_gw_amt", "type": "EXCLUSIVE_GATEWAY", "title": "金额分流", "position": {"x": 360, "y": 300}, "config": {}}, {"id": "node_fin_dir", "type": "APPROVAL", "title": "财务总监终审", "position": {"x": 180, "y": 440}, "config": {"approverSource": "ROLE", "roleCodes": ["finance_director", "admin"], "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ALLOW", "verification": {"requireSignature": true, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_fin_handle", "type": "HANDLING", "title": "财务出纳打款登记", "position": {"x": 360, "y": 580}, "config": {"handlerSource": "ROLE", "roleCodes": ["finance", "admin"], "requiredFields": ["paymentVoucher"], "allowReturnForSupplement": true, "requireSignature": false, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "NOTIFY"}}}, {"id": "node_cc", "type": "CC", "title": "抄送申请人与财务归档", "position": {"x": 360, "y": 710}, "config": {"approverSource": "INITIATOR", "allowInitiatorAddCc": true}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 830}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_dept_mgr", "priority": 1, "isDefault": true}, {"id": "e2", "source": "node_dept_mgr", "target": "node_gw_amt", "priority": 1, "isDefault": true}, {"id": "e3", "source": "node_gw_amt", "target": "node_fin_dir", "label": "金额 >= 5000", "priority": 1, "isDefault": false, "conditionGroup": {"logic": "AND", "rules": [{"field": "form.totalAmount", "operator": "GTE", "value": 5000}]}}, {"id": "e4", "source": "node_gw_amt", "target": "node_fin_handle", "label": "常规金额", "priority": 2, "isDefault": true}, {"id": "e5", "source": "node_fin_dir", "target": "node_fin_handle", "priority": 1, "isDefault": true}, {"id": "e6", "source": "node_fin_handle", "target": "node_cc", "priority": 1, "isDefault": true}, {"id": "e7", "source": "node_cc", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-年度预算计划审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-年度预算计划审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', 'b0d8291e6967b2d1226a66980cb935ed3c6ae30db2bea17fd52c527e61e616c3', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_budget_plan_approval_v1', '__START__', 'subject', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_budget_plan_approval_v1', '__START__', 'deptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_budget_plan_approval_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_budget_plan_approval_v1', '__START__', 'effectiveDate', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_budget_plan_approval_v1', '__START__', 'detail', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_budget_plan_approval_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_budget_adjustment_approval', 100000, 'form_budget_adjustment_approval', '预算追加与调整审批表单', 13, '系统预置标准低代码表单：预算追加与调整审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_budget_adjustment_approval_v1', 100000, 'form_budget_adjustment_approval', 'form_budget_adjustment_approval', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', '93eb21c3a6a44e9100869864984ee0add2d8b55fd89d70a6d85e5798f0ab098f', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_budget_adjustment_approval', 100000, 'budget_adjustment_approval', '预算追加与调整审批', 13, 'OA_BUDGET_ADJUSTMENT', 'git-branch', '标准企业级审批流程：预算追加与调整审批', 'ver_budget_adjustment_approval_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_budget_adjustment_approval_v1', 100000, 'def_budget_adjustment_approval', 'budget_adjustment_approval', 1, '1.0.0', 'PUBLISHED', 'form_budget_adjustment_approval', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_dept_mgr", "type": "APPROVAL", "title": "部门主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_gw_amt", "type": "EXCLUSIVE_GATEWAY", "title": "金额分流", "position": {"x": 360, "y": 300}, "config": {}}, {"id": "node_fin_dir", "type": "APPROVAL", "title": "财务总监终审", "position": {"x": 180, "y": 440}, "config": {"approverSource": "ROLE", "roleCodes": ["finance_director", "admin"], "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ALLOW", "verification": {"requireSignature": true, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_fin_handle", "type": "HANDLING", "title": "财务出纳打款登记", "position": {"x": 360, "y": 580}, "config": {"handlerSource": "ROLE", "roleCodes": ["finance", "admin"], "requiredFields": ["paymentVoucher"], "allowReturnForSupplement": true, "requireSignature": false, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "NOTIFY"}}}, {"id": "node_cc", "type": "CC", "title": "抄送申请人与财务归档", "position": {"x": 360, "y": 710}, "config": {"approverSource": "INITIATOR", "allowInitiatorAddCc": true}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 830}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_dept_mgr", "priority": 1, "isDefault": true}, {"id": "e2", "source": "node_dept_mgr", "target": "node_gw_amt", "priority": 1, "isDefault": true}, {"id": "e3", "source": "node_gw_amt", "target": "node_fin_dir", "label": "金额 >= 5000", "priority": 1, "isDefault": false, "conditionGroup": {"logic": "AND", "rules": [{"field": "form.totalAmount", "operator": "GTE", "value": 5000}]}}, {"id": "e4", "source": "node_gw_amt", "target": "node_fin_handle", "label": "常规金额", "priority": 2, "isDefault": true}, {"id": "e5", "source": "node_fin_dir", "target": "node_fin_handle", "priority": 1, "isDefault": true}, {"id": "e6", "source": "node_fin_handle", "target": "node_cc", "priority": 1, "isDefault": true}, {"id": "e7", "source": "node_cc", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-预算追加与调整审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-预算追加与调整审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', 'db9fb27a2f252665825537b6019da5686e6f9fe517613606e7df5b8110aeeb8b', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_budget_adjustment_approval_v1', '__START__', 'subject', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_budget_adjustment_approval_v1', '__START__', 'deptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_budget_adjustment_approval_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_budget_adjustment_approval_v1', '__START__', 'effectiveDate', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_budget_adjustment_approval_v1', '__START__', 'detail', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_budget_adjustment_approval_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_business_trip', 100000, 'form_business_trip', '出差申请审批表单', 23, '系统预置标准低代码表单：出差申请审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_business_trip_v1', 100000, 'form_business_trip', 'form_business_trip', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "leaveType", "type": "select", "label": "假期类型", "span": 12, "required": true, "options": [{"label": "年假", "value": "ANNUAL"}, {"label": "事假", "value": "PERSONAL"}, {"label": "病假", "value": "SICK"}, {"label": "调休", "value": "COMP"}]}, {"id": "leaveDuration", "type": "date-range-duration", "label": "请假起止时段与工作日天数", "span": 12, "required": true, "granularity": "HALF_DAY", "useHolidayCalendar": true}, {"id": "handoverUserId", "type": "user", "label": "工作交接人", "span": 12}, {"id": "reason", "type": "textarea", "label": "请假事由", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "证明附件(病假条等)", "span": 24}], "crossFieldValidations": []}', 'e8be4c0c02c993b8f3172c0560b905f02752b0e62051d1e13e2c3b98e84de224', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_business_trip', 100000, 'business_trip', '出差申请审批', 23, 'OA_BUSINESS_TRIP', 'git-branch', '标准企业级审批流程：出差申请审批', 'ver_business_trip_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_business_trip_v1', 100000, 'def_business_trip', 'business_trip', 1, '1.0.0', 'PUBLISHED', 'form_business_trip', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 310}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_mgr", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-出差申请审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-出差申请审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', 'c12a30c7925d5475f1578b73229009163984d593bc321f8ad1ac5dd0e808fecf', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_business_trip_v1', '__START__', 'leaveType', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_business_trip_v1', '__START__', 'leaveDuration', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_business_trip_v1', '__START__', 'handoverUserId', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_business_trip_v1', '__START__', 'reason', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_business_trip_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_biz_contract', 100000, 'form_biz_contract', '合同法务会签审批表单', 21, '系统预置标准低代码表单：合同法务会签审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_biz_contract_v1', 100000, 'form_biz_contract', 'form_biz_contract', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "contractNo", "type": "serial-no", "label": "合同编号", "span": 12, "serialRule": {"prefix": "HT-", "datePattern": "YYYYMM", "digits": 4, "resetCycle": "MONTHLY"}}, {"id": "customerId", "type": "business-entity", "label": "签约客户", "span": 12, "required": true, "dataSource": {"mode": "BIZ_ENTITY", "entityType": "customer"}}, {"id": "contractTitle", "type": "text", "label": "合同名称", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "合同总金额(元)", "span": 12, "precision": 2, "required": true, "showChineseUpper": true}, {"id": "signRegion", "type": "region-cascader", "label": "签约归属地区", "span": 12}, {"id": "attachments", "type": "upload-file", "label": "合同文本正本", "span": 12, "required": true}, {"id": "applicantSign", "type": "signature", "label": "经办人电子签名", "span": 12, "allowReuseLast": true}, {"id": "summary", "type": "textarea", "label": "核心条款与风险说明", "span": 24}], "crossFieldValidations": []}', '48ba6be5180fdcf265c77b8b25bbdae7bec0b591ef8897403255f16cdf63cf29', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_biz_contract', 100000, 'biz_contract', '合同法务会签审批', 21, 'OA_CONTRACT', 'git-branch', '标准企业级审批流程：合同法务会签审批', 'ver_biz_contract_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_biz_contract_v1', 100000, 'def_biz_contract', 'biz_contract', 1, '1.0.0', 'PUBLISHED', 'form_biz_contract', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_cs", "type": "APPROVAL", "title": "法务财务联合会签", "position": {"x": 360, "y": 170}, "config": {"approverSource": "ROLE", "roleCodes": ["legal", "finance", "admin"], "signMode": "ALL", "passPercent": 100, "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ALLOW", "verification": {"requireSignature": true, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 2880, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_handle", "type": "HANDLING", "title": "盖章与归档登记", "position": {"x": 360, "y": 320}, "config": {"handlerSource": "ROLE", "roleCodes": ["admin"], "requiredFields": [], "allowReturnForSupplement": true, "requireSignature": false}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 460}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_cs", "priority": 1, "isDefault": true}, {"id": "e2", "source": "node_cs", "target": "node_handle", "priority": 1, "isDefault": true}, {"id": "e3", "source": "node_handle", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-合同法务会签审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-合同法务会签审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', '3cd73ffe4f9b920d77635719f6292942dbafbc5a7d37d19d4777d09bd6c2915b', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_biz_contract_v1', '__START__', 'contractNo', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_biz_contract_v1', '__START__', 'customerId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_biz_contract_v1', '__START__', 'contractTitle', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_biz_contract_v1', '__START__', 'totalAmount', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_biz_contract_v1', '__START__', 'signRegion', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_biz_contract_v1', '__START__', 'attachments', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_biz_contract_v1', '__START__', 'applicantSign', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_biz_contract_v1', '__START__', 'summary', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_oa_consumable_request', 100000, 'form_oa_consumable_request', '办公耗材领用审批表单', 24, '系统预置标准低代码表单：办公耗材领用审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_oa_consumable_request_v1', 100000, 'form_oa_consumable_request', 'form_oa_consumable_request', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', '93eb21c3a6a44e9100869864984ee0add2d8b55fd89d70a6d85e5798f0ab098f', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_oa_consumable_request', 100000, 'oa_consumable_request', '办公耗材领用审批', 24, 'OA_CONSUMABLE_REQUEST', 'git-branch', '标准企业级审批流程：办公耗材领用审批', 'ver_oa_consumable_request_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_oa_consumable_request_v1', 100000, 'def_oa_consumable_request', 'oa_consumable_request', 1, '1.0.0', 'PUBLISHED', 'form_oa_consumable_request', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_handle", "type": "HANDLING", "title": "经办人执行登记", "position": {"x": 360, "y": 310}, "config": {"handlerSource": "ROLE", "roleCodes": ["admin"], "requiredFields": [], "allowReturnForSupplement": true, "requireSignature": false}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 450}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e2", "source": "node_mgr", "target": "node_handle", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_handle", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-办公耗材领用审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-办公耗材领用审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', '52eb6dd8b310db5a5fed2b2d293c0cc162ce7d470dcff85e90ae8360e8d729f1', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_oa_consumable_request_v1', '__START__', 'subject', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_oa_consumable_request_v1', '__START__', 'deptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_oa_consumable_request_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_oa_consumable_request_v1', '__START__', 'effectiveDate', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_oa_consumable_request_v1', '__START__', 'detail', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_oa_consumable_request_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_oa_meeting_booking', 100000, 'form_oa_meeting_booking', '重要会议室预约审批表单', 23, '系统预置标准低代码表单：重要会议室预约审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_oa_meeting_booking_v1', 100000, 'form_oa_meeting_booking', 'form_oa_meeting_booking', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', '93eb21c3a6a44e9100869864984ee0add2d8b55fd89d70a6d85e5798f0ab098f', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_oa_meeting_booking', 100000, 'oa_meeting_booking', '重要会议室预约审批', 23, 'OA_MEETING_BOOKING', 'git-branch', '标准企业级审批流程：重要会议室预约审批', 'ver_oa_meeting_booking_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_oa_meeting_booking_v1', 100000, 'def_oa_meeting_booking', 'oa_meeting_booking', 1, '1.0.0', 'PUBLISHED', 'form_oa_meeting_booking', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 310}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_mgr", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-重要会议室预约审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-重要会议室预约审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', '6f9ee41ebb4cdb43b6d8ecc908c04a85560d23112784f7d4aeade2f6e7d4dbcc', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_oa_meeting_booking_v1', '__START__', 'subject', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_oa_meeting_booking_v1', '__START__', 'deptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_oa_meeting_booking_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_oa_meeting_booking_v1', '__START__', 'effectiveDate', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_oa_meeting_booking_v1', '__START__', 'detail', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_oa_meeting_booking_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_oa_asset_movement', 100000, 'form_oa_asset_movement', '固定资产领用调拨审批表单', 24, '系统预置标准低代码表单：固定资产领用调拨审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_oa_asset_movement_v1', 100000, 'form_oa_asset_movement', 'form_oa_asset_movement', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', '93eb21c3a6a44e9100869864984ee0add2d8b55fd89d70a6d85e5798f0ab098f', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_oa_asset_movement', 100000, 'oa_asset_movement', '固定资产领用调拨审批', 24, 'OA_ASSET_MOVEMENT', 'git-branch', '标准企业级审批流程：固定资产领用调拨审批', 'ver_oa_asset_movement_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_oa_asset_movement_v1', 100000, 'def_oa_asset_movement', 'oa_asset_movement', 1, '1.0.0', 'PUBLISHED', 'form_oa_asset_movement', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_handle", "type": "HANDLING", "title": "经办人执行登记", "position": {"x": 360, "y": 310}, "config": {"handlerSource": "ROLE", "roleCodes": ["admin"], "requiredFields": [], "allowReturnForSupplement": true, "requireSignature": false}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 450}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e2", "source": "node_mgr", "target": "node_handle", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_handle", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-固定资产领用调拨审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-固定资产领用调拨审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', 'e6a2a616eb78777a7be49954d8712a03fe885f5c558dd75b7f9a15efda8cc576', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_oa_asset_movement_v1', '__START__', 'subject', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_oa_asset_movement_v1', '__START__', 'deptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_oa_asset_movement_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_oa_asset_movement_v1', '__START__', 'effectiveDate', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_oa_asset_movement_v1', '__START__', 'detail', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_oa_asset_movement_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_oa_asset_repair', 100000, 'form_oa_asset_repair', '固定资产维保报修审批表单', 24, '系统预置标准低代码表单：固定资产维保报修审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_oa_asset_repair_v1', 100000, 'form_oa_asset_repair', 'form_oa_asset_repair', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', '93eb21c3a6a44e9100869864984ee0add2d8b55fd89d70a6d85e5798f0ab098f', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_oa_asset_repair', 100000, 'oa_asset_repair', '固定资产维保报修审批', 24, 'OA_ASSET_REPAIR', 'git-branch', '标准企业级审批流程：固定资产维保报修审批', 'ver_oa_asset_repair_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_oa_asset_repair_v1', 100000, 'def_oa_asset_repair', 'oa_asset_repair', 1, '1.0.0', 'PUBLISHED', 'form_oa_asset_repair', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_handle", "type": "HANDLING", "title": "经办人执行登记", "position": {"x": 360, "y": 310}, "config": {"handlerSource": "ROLE", "roleCodes": ["admin"], "requiredFields": [], "allowReturnForSupplement": true, "requireSignature": false}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 450}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e2", "source": "node_mgr", "target": "node_handle", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_handle", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-固定资产维保报修审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-固定资产维保报修审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', 'f3d537eb36d972e4ac6f2074d9997faa5050f130df2d95912d56724a9e1b38de', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_oa_asset_repair_v1', '__START__', 'subject', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_oa_asset_repair_v1', '__START__', 'deptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_oa_asset_repair_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_oa_asset_repair_v1', '__START__', 'effectiveDate', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_oa_asset_repair_v1', '__START__', 'detail', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_oa_asset_repair_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_project_approval', 100000, 'form_project_approval', '项目立项审批表单', 25, '系统预置标准低代码表单：项目立项审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_project_approval_v1', 100000, 'form_project_approval', 'form_project_approval', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', '93eb21c3a6a44e9100869864984ee0add2d8b55fd89d70a6d85e5798f0ab098f', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_project_approval', 100000, 'project_approval', '项目立项审批', 25, 'OA_PROJECT', 'git-branch', '标准企业级审批流程：项目立项审批', 'ver_project_approval_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_project_approval_v1', 100000, 'def_project_approval', 'project_approval', 1, '1.0.0', 'PUBLISHED', 'form_project_approval', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_dept_mgr", "type": "APPROVAL", "title": "部门主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_gw_amt", "type": "EXCLUSIVE_GATEWAY", "title": "金额分流", "position": {"x": 360, "y": 300}, "config": {}}, {"id": "node_fin_dir", "type": "APPROVAL", "title": "财务总监终审", "position": {"x": 180, "y": 440}, "config": {"approverSource": "ROLE", "roleCodes": ["finance_director", "admin"], "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ALLOW", "verification": {"requireSignature": true, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_fin_handle", "type": "HANDLING", "title": "财务出纳打款登记", "position": {"x": 360, "y": 580}, "config": {"handlerSource": "ROLE", "roleCodes": ["finance", "admin"], "requiredFields": ["paymentVoucher"], "allowReturnForSupplement": true, "requireSignature": false, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "NOTIFY"}}}, {"id": "node_cc", "type": "CC", "title": "抄送申请人与财务归档", "position": {"x": 360, "y": 710}, "config": {"approverSource": "INITIATOR", "allowInitiatorAddCc": true}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 830}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_dept_mgr", "priority": 1, "isDefault": true}, {"id": "e2", "source": "node_dept_mgr", "target": "node_gw_amt", "priority": 1, "isDefault": true}, {"id": "e3", "source": "node_gw_amt", "target": "node_fin_dir", "label": "金额 >= 5000", "priority": 1, "isDefault": false, "conditionGroup": {"logic": "AND", "rules": [{"field": "form.totalAmount", "operator": "GTE", "value": 5000}]}}, {"id": "e4", "source": "node_gw_amt", "target": "node_fin_handle", "label": "常规金额", "priority": 2, "isDefault": true}, {"id": "e5", "source": "node_fin_dir", "target": "node_fin_handle", "priority": 1, "isDefault": true}, {"id": "e6", "source": "node_fin_handle", "target": "node_cc", "priority": 1, "isDefault": true}, {"id": "e7", "source": "node_cc", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-项目立项审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-项目立项审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', '99daf4e02388b6cbdd12e154798a5c95326df53aaa3717919575f86b8bdd0179', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_project_approval_v1', '__START__', 'subject', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_project_approval_v1', '__START__', 'deptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_project_approval_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_project_approval_v1', '__START__', 'effectiveDate', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_project_approval_v1', '__START__', 'detail', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_project_approval_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_oa_timesheet_approval', 100000, 'form_oa_timesheet_approval', '项目工时周报审批表单', 25, '系统预置标准低代码表单：项目工时周报审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_oa_timesheet_approval_v1', 100000, 'form_oa_timesheet_approval', 'form_oa_timesheet_approval', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', '93eb21c3a6a44e9100869864984ee0add2d8b55fd89d70a6d85e5798f0ab098f', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_oa_timesheet_approval', 100000, 'oa_timesheet_approval', '项目工时周报审批', 25, 'OA_TIMESHEET', 'git-branch', '标准企业级审批流程：项目工时周报审批', 'ver_oa_timesheet_approval_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_oa_timesheet_approval_v1', 100000, 'def_oa_timesheet_approval', 'oa_timesheet_approval', 1, '1.0.0', 'PUBLISHED', 'form_oa_timesheet_approval', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 310}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_mgr", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-项目工时周报审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-项目工时周报审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', '0047c514e488eb88b2d354d377a6054d86e9838508cb18d74669c4f9301c8372', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_oa_timesheet_approval_v1', '__START__', 'subject', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_oa_timesheet_approval_v1', '__START__', 'deptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_oa_timesheet_approval_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_oa_timesheet_approval_v1', '__START__', 'effectiveDate', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_oa_timesheet_approval_v1', '__START__', 'detail', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_oa_timesheet_approval_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_knowledge_publish', 100000, 'form_knowledge_publish', '知识库文档发布审批表单', 25, '系统预置标准低代码表单：知识库文档发布审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_knowledge_publish_v1', 100000, 'form_knowledge_publish', 'form_knowledge_publish', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', '93eb21c3a6a44e9100869864984ee0add2d8b55fd89d70a6d85e5798f0ab098f', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_knowledge_publish', 100000, 'knowledge_publish', '知识库文档发布审批', 25, 'OA_KNOWLEDGE_DOCUMENT', 'git-branch', '标准企业级审批流程：知识库文档发布审批', 'ver_knowledge_publish_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_knowledge_publish_v1', 100000, 'def_knowledge_publish', 'knowledge_publish', 1, '1.0.0', 'PUBLISHED', 'form_knowledge_publish', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 310}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_mgr", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-知识库文档发布审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-知识库文档发布审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', '37b29066ea06b22b04c3b6ec907916b9c31424b9b2c349e227fd99b430f33f18', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_knowledge_publish_v1', '__START__', 'subject', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_knowledge_publish_v1', '__START__', 'deptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_knowledge_publish_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_knowledge_publish_v1', '__START__', 'effectiveDate', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_knowledge_publish_v1', '__START__', 'detail', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_knowledge_publish_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_seal_application', 100000, 'form_seal_application', '企业用印审批表单', 22, '系统预置标准低代码表单：企业用印审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_seal_application_v1', 100000, 'form_seal_application', 'form_seal_application', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "contractNo", "type": "serial-no", "label": "合同编号", "span": 12, "serialRule": {"prefix": "HT-", "datePattern": "YYYYMM", "digits": 4, "resetCycle": "MONTHLY"}}, {"id": "customerId", "type": "business-entity", "label": "签约客户", "span": 12, "required": true, "dataSource": {"mode": "BIZ_ENTITY", "entityType": "customer"}}, {"id": "contractTitle", "type": "text", "label": "合同名称", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "合同总金额(元)", "span": 12, "precision": 2, "required": true, "showChineseUpper": true}, {"id": "signRegion", "type": "region-cascader", "label": "签约归属地区", "span": 12}, {"id": "attachments", "type": "upload-file", "label": "合同文本正本", "span": 12, "required": true}, {"id": "applicantSign", "type": "signature", "label": "经办人电子签名", "span": 12, "allowReuseLast": true}, {"id": "summary", "type": "textarea", "label": "核心条款与风险说明", "span": 24}], "crossFieldValidations": []}', '48ba6be5180fdcf265c77b8b25bbdae7bec0b591ef8897403255f16cdf63cf29', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_seal_application', 100000, 'seal_application', '企业用印审批', 22, 'OA_SEAL_APPLICATION', 'git-branch', '标准企业级审批流程：企业用印审批', 'ver_seal_application_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_seal_application_v1', 100000, 'def_seal_application', 'seal_application', 1, '1.0.0', 'PUBLISHED', 'form_seal_application', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_handle", "type": "HANDLING", "title": "经办人执行登记", "position": {"x": 360, "y": 310}, "config": {"handlerSource": "ROLE", "roleCodes": ["admin"], "requiredFields": [], "allowReturnForSupplement": true, "requireSignature": false}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 450}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e2", "source": "node_mgr", "target": "node_handle", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_handle", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-企业用印审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-企业用印审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', '68dbd7ef091cbd45b852e415525cd25f09b04889e4dede37707bdfda5266bf69', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_seal_application_v1', '__START__', 'contractNo', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_seal_application_v1', '__START__', 'customerId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_seal_application_v1', '__START__', 'contractTitle', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_seal_application_v1', '__START__', 'totalAmount', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_seal_application_v1', '__START__', 'signRegion', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_seal_application_v1', '__START__', 'attachments', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_seal_application_v1', '__START__', 'applicantSign', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_seal_application_v1', '__START__', 'summary', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_seal_renewal', 100000, 'form_seal_renewal', '印章续期与变更审批表单', 22, '系统预置标准低代码表单：印章续期与变更审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_seal_renewal_v1', 100000, 'form_seal_renewal', 'form_seal_renewal', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', '93eb21c3a6a44e9100869864984ee0add2d8b55fd89d70a6d85e5798f0ab098f', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_seal_renewal', 100000, 'seal_renewal', '印章续期与变更审批', 22, 'OA_SEAL_RENEWAL', 'git-branch', '标准企业级审批流程：印章续期与变更审批', 'ver_seal_renewal_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_seal_renewal_v1', 100000, 'def_seal_renewal', 'seal_renewal', 1, '1.0.0', 'PUBLISHED', 'form_seal_renewal', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 310}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_mgr", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-印章续期与变更审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-印章续期与变更审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', '9849cbd403c005f5ad5c56232a0f16934696f4d091d6c17601912e024dd10eed', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_seal_renewal_v1', '__START__', 'subject', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_seal_renewal_v1', '__START__', 'deptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_seal_renewal_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_seal_renewal_v1', '__START__', 'effectiveDate', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_seal_renewal_v1', '__START__', 'detail', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_seal_renewal_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_license_borrow', 100000, 'form_license_borrow', '企业证照借用审批表单', 22, '系统预置标准低代码表单：企业证照借用审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_license_borrow_v1', 100000, 'form_license_borrow', 'form_license_borrow', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', '93eb21c3a6a44e9100869864984ee0add2d8b55fd89d70a6d85e5798f0ab098f', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_license_borrow', 100000, 'license_borrow', '企业证照借用审批', 22, 'OA_LICENSE_BORROW', 'git-branch', '标准企业级审批流程：企业证照借用审批', 'ver_license_borrow_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_license_borrow_v1', 100000, 'def_license_borrow', 'license_borrow', 1, '1.0.0', 'PUBLISHED', 'form_license_borrow', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_handle", "type": "HANDLING", "title": "经办人执行登记", "position": {"x": 360, "y": 310}, "config": {"handlerSource": "ROLE", "roleCodes": ["admin"], "requiredFields": [], "allowReturnForSupplement": true, "requireSignature": false}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 450}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e2", "source": "node_mgr", "target": "node_handle", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_handle", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-企业证照借用审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-企业证照借用审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', '255c1fb315d5bc1073e11305b00f2f38bc7c84b5fa7d254c24d9ab7a978b6447', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_license_borrow_v1', '__START__', 'subject', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_license_borrow_v1', '__START__', 'deptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_license_borrow_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_license_borrow_v1', '__START__', 'effectiveDate', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_license_borrow_v1', '__START__', 'detail', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_license_borrow_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_license_renewal', 100000, 'form_license_renewal', '企业证照年检续期审批表单', 22, '系统预置标准低代码表单：企业证照年检续期审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_license_renewal_v1', 100000, 'form_license_renewal', 'form_license_renewal', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', '93eb21c3a6a44e9100869864984ee0add2d8b55fd89d70a6d85e5798f0ab098f', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_license_renewal', 100000, 'license_renewal', '企业证照年检续期审批', 22, 'OA_LICENSE_RENEWAL', 'git-branch', '标准企业级审批流程：企业证照年检续期审批', 'ver_license_renewal_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_license_renewal_v1', 100000, 'def_license_renewal', 'license_renewal', 1, '1.0.0', 'PUBLISHED', 'form_license_renewal', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 310}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_mgr", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-企业证照年检续期审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-企业证照年检续期审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', '657e7d44d435150af08edebdbc8a562716c2860f38463ac21d36ac1c31337d9f', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_license_renewal_v1', '__START__', 'subject', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_license_renewal_v1', '__START__', 'deptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_license_renewal_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_license_renewal_v1', '__START__', 'effectiveDate', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_license_renewal_v1', '__START__', 'detail', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_license_renewal_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_vehicle_approval', 100000, 'form_vehicle_approval', '公务用车申请审批表单', 23, '系统预置标准低代码表单：公务用车申请审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_vehicle_approval_v1', 100000, 'form_vehicle_approval', 'form_vehicle_approval', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', '93eb21c3a6a44e9100869864984ee0add2d8b55fd89d70a6d85e5798f0ab098f', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_vehicle_approval', 100000, 'vehicle_approval', '公务用车申请审批', 23, 'OA_VEHICLE_USAGE', 'git-branch', '标准企业级审批流程：公务用车申请审批', 'ver_vehicle_approval_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_vehicle_approval_v1', 100000, 'def_vehicle_approval', 'vehicle_approval', 1, '1.0.0', 'PUBLISHED', 'form_vehicle_approval', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_handle", "type": "HANDLING", "title": "经办人执行登记", "position": {"x": 360, "y": 310}, "config": {"handlerSource": "ROLE", "roleCodes": ["admin"], "requiredFields": [], "allowReturnForSupplement": true, "requireSignature": false}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 450}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e2", "source": "node_mgr", "target": "node_handle", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_handle", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-公务用车申请审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-公务用车申请审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', '946d0bb0bf5951428d3d45262b0bf6526710b791b4707062e9174ae327d59071', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_vehicle_approval_v1', '__START__', 'subject', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_vehicle_approval_v1', '__START__', 'deptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_vehicle_approval_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_vehicle_approval_v1', '__START__', 'effectiveDate', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_vehicle_approval_v1', '__START__', 'detail', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_vehicle_approval_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_visitor_approval', 100000, 'form_visitor_approval', '来访人员预约审批表单', 23, '系统预置标准低代码表单：来访人员预约审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_visitor_approval_v1', 100000, 'form_visitor_approval', 'form_visitor_approval', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', '93eb21c3a6a44e9100869864984ee0add2d8b55fd89d70a6d85e5798f0ab098f', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_visitor_approval', 100000, 'visitor_approval', '来访人员预约审批', 23, 'OA_VISITOR_APPROVAL', 'git-branch', '标准企业级审批流程：来访人员预约审批', 'ver_visitor_approval_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_visitor_approval_v1', 100000, 'def_visitor_approval', 'visitor_approval', 1, '1.0.0', 'PUBLISHED', 'form_visitor_approval', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 310}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_mgr", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-来访人员预约审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-来访人员预约审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', '9a1c0efcc805d90185b89ce29b43edac6e5b3255b16530bff1ef579e2e311268', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_visitor_approval_v1', '__START__', 'subject', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_visitor_approval_v1', '__START__', 'deptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_visitor_approval_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_visitor_approval_v1', '__START__', 'effectiveDate', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_visitor_approval_v1', '__START__', 'detail', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_visitor_approval_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_leave_request', 100000, 'form_leave_request', '员工请假审批表单', 31, '系统预置标准低代码表单：员工请假审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_leave_request_v1', 100000, 'form_leave_request', 'form_leave_request', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "leaveType", "type": "select", "label": "假期类型", "span": 12, "required": true, "options": [{"label": "年假", "value": "ANNUAL"}, {"label": "事假", "value": "PERSONAL"}, {"label": "病假", "value": "SICK"}, {"label": "调休", "value": "COMP"}]}, {"id": "leaveDuration", "type": "date-range-duration", "label": "请假起止时段与工作日天数", "span": 12, "required": true, "granularity": "HALF_DAY", "useHolidayCalendar": true}, {"id": "handoverUserId", "type": "user", "label": "工作交接人", "span": 12}, {"id": "reason", "type": "textarea", "label": "请假事由", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "证明附件(病假条等)", "span": 24}], "crossFieldValidations": []}', 'e8be4c0c02c993b8f3172c0560b905f02752b0e62051d1e13e2c3b98e84de224', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_leave_request', 100000, 'leave_request', '员工请假审批', 31, 'HR_TIME_REQUEST', 'git-branch', '标准企业级审批流程：员工请假审批', 'ver_leave_request_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_leave_request_v1', 100000, 'def_leave_request', 'leave_request', 1, '1.0.0', 'PUBLISHED', 'form_leave_request', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 310}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_mgr", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-员工请假审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-员工请假审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', 'afe4d9dbb01d184f3f22cf470311988642e312227a6f575fac860ac1cb42efcf', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_leave_request_v1', '__START__', 'leaveType', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_leave_request_v1', '__START__', 'leaveDuration', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_leave_request_v1', '__START__', 'handoverUserId', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_leave_request_v1', '__START__', 'reason', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_leave_request_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_wf_hr_leave', 100000, 'form_wf_hr_leave', 'HR假勤请假审批表单', 31, '系统预置标准低代码表单：HR假勤请假审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_wf_hr_leave_v1', 100000, 'form_wf_hr_leave', 'form_wf_hr_leave', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "leaveType", "type": "select", "label": "假期类型", "span": 12, "required": true, "options": [{"label": "年假", "value": "ANNUAL"}, {"label": "事假", "value": "PERSONAL"}, {"label": "病假", "value": "SICK"}, {"label": "调休", "value": "COMP"}]}, {"id": "leaveDuration", "type": "date-range-duration", "label": "请假起止时段与工作日天数", "span": 12, "required": true, "granularity": "HALF_DAY", "useHolidayCalendar": true}, {"id": "handoverUserId", "type": "user", "label": "工作交接人", "span": 12}, {"id": "reason", "type": "textarea", "label": "请假事由", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "证明附件(病假条等)", "span": 24}], "crossFieldValidations": []}', 'e8be4c0c02c993b8f3172c0560b905f02752b0e62051d1e13e2c3b98e84de224', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_wf_hr_leave', 100000, 'wf_hr_leave', 'HR假勤请假审批', 31, 'HR_TIME_REQUEST', 'git-branch', '标准企业级审批流程：HR假勤请假审批', 'ver_wf_hr_leave_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_wf_hr_leave_v1', 100000, 'def_wf_hr_leave', 'wf_hr_leave', 1, '1.0.0', 'PUBLISHED', 'form_wf_hr_leave', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 310}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_mgr", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-HR假勤请假审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-HR假勤请假审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', '4540c9cb87e85ea3ce5bb8af434a0df150a9b62531869adf0f81297a92cc6b28', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_leave_v1', '__START__', 'leaveType', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_leave_v1', '__START__', 'leaveDuration', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_leave_v1', '__START__', 'handoverUserId', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_leave_v1', '__START__', 'reason', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_leave_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_biz_leave', 100000, 'form_biz_leave', '通用请假申请表单', 31, '系统预置标准低代码表单：通用请假申请', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_biz_leave_v1', 100000, 'form_biz_leave', 'form_biz_leave', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "leaveType", "type": "select", "label": "假期类型", "span": 12, "required": true, "options": [{"label": "年假", "value": "ANNUAL"}, {"label": "事假", "value": "PERSONAL"}, {"label": "病假", "value": "SICK"}, {"label": "调休", "value": "COMP"}]}, {"id": "leaveDuration", "type": "date-range-duration", "label": "请假起止时段与工作日天数", "span": 12, "required": true, "granularity": "HALF_DAY", "useHolidayCalendar": true}, {"id": "handoverUserId", "type": "user", "label": "工作交接人", "span": 12}, {"id": "reason", "type": "textarea", "label": "请假事由", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "证明附件(病假条等)", "span": 24}], "crossFieldValidations": []}', 'e8be4c0c02c993b8f3172c0560b905f02752b0e62051d1e13e2c3b98e84de224', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_biz_leave', 100000, 'biz_leave', '通用请假申请', 31, 'HR_TIME_REQUEST', 'git-branch', '标准企业级审批流程：通用请假申请', 'ver_biz_leave_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_biz_leave_v1', 100000, 'def_biz_leave', 'biz_leave', 1, '1.0.0', 'PUBLISHED', 'form_biz_leave', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 310}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_mgr", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-通用请假申请-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-通用请假申请-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', 'bba7db8bcaa706f7911ab0dd8c0e0e4b2585669160bd1fa07a09a3fd19be6755', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_biz_leave_v1', '__START__', 'leaveType', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_biz_leave_v1', '__START__', 'leaveDuration', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_biz_leave_v1', '__START__', 'handoverUserId', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_biz_leave_v1', '__START__', 'reason', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_biz_leave_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_overtime_request', 100000, 'form_overtime_request', '员工加班申请审批表单', 31, '系统预置标准低代码表单：员工加班申请审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_overtime_request_v1', 100000, 'form_overtime_request', 'form_overtime_request', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "leaveType", "type": "select", "label": "假期类型", "span": 12, "required": true, "options": [{"label": "年假", "value": "ANNUAL"}, {"label": "事假", "value": "PERSONAL"}, {"label": "病假", "value": "SICK"}, {"label": "调休", "value": "COMP"}]}, {"id": "leaveDuration", "type": "date-range-duration", "label": "请假起止时段与工作日天数", "span": 12, "required": true, "granularity": "HALF_DAY", "useHolidayCalendar": true}, {"id": "handoverUserId", "type": "user", "label": "工作交接人", "span": 12}, {"id": "reason", "type": "textarea", "label": "请假事由", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "证明附件(病假条等)", "span": 24}], "crossFieldValidations": []}', 'e8be4c0c02c993b8f3172c0560b905f02752b0e62051d1e13e2c3b98e84de224', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_overtime_request', 100000, 'overtime_request', '员工加班申请审批', 31, 'HR_OVERTIME', 'git-branch', '标准企业级审批流程：员工加班申请审批', 'ver_overtime_request_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_overtime_request_v1', 100000, 'def_overtime_request', 'overtime_request', 1, '1.0.0', 'PUBLISHED', 'form_overtime_request', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 310}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_mgr", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-员工加班申请审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-员工加班申请审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', 'e4a3e2a87bf56e64f8d29d067354dd0d2b67701690b586f990a64bd1fabd143b', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_overtime_request_v1', '__START__', 'leaveType', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_overtime_request_v1', '__START__', 'leaveDuration', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_overtime_request_v1', '__START__', 'handoverUserId', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_overtime_request_v1', '__START__', 'reason', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_overtime_request_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_hr_shift_request', 100000, 'form_hr_shift_request', '员工调班换班审批表单', 31, '系统预置标准低代码表单：员工调班换班审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_hr_shift_request_v1', 100000, 'form_hr_shift_request', 'form_hr_shift_request', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', '93eb21c3a6a44e9100869864984ee0add2d8b55fd89d70a6d85e5798f0ab098f', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_hr_shift_request', 100000, 'hr_shift_request', '员工调班换班审批', 31, 'HR_SHIFT_REQUEST', 'git-branch', '标准企业级审批流程：员工调班换班审批', 'ver_hr_shift_request_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_hr_shift_request_v1', 100000, 'def_hr_shift_request', 'hr_shift_request', 1, '1.0.0', 'PUBLISHED', 'form_hr_shift_request', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 310}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_mgr", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-员工调班换班审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-员工调班换班审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', '6193ddec6a7486e230273db33cb3bd942336842861a0477cffb959d1fe0f6106', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_hr_shift_request_v1', '__START__', 'subject', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_hr_shift_request_v1', '__START__', 'deptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_hr_shift_request_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_hr_shift_request_v1', '__START__', 'effectiveDate', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_hr_shift_request_v1', '__START__', 'detail', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_hr_shift_request_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_attendance_appeal', 100000, 'form_attendance_appeal', '补卡与外勤异常申诉表单', 31, '系统预置标准低代码表单：补卡与外勤异常申诉', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_attendance_appeal_v1', 100000, 'form_attendance_appeal', 'form_attendance_appeal', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', '93eb21c3a6a44e9100869864984ee0add2d8b55fd89d70a6d85e5798f0ab098f', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_attendance_appeal', 100000, 'attendance_appeal', '补卡与外勤异常申诉', 31, 'HR_ATTENDANCE_APPEAL', 'git-branch', '标准企业级审批流程：补卡与外勤异常申诉', 'ver_attendance_appeal_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_attendance_appeal_v1', 100000, 'def_attendance_appeal', 'attendance_appeal', 1, '1.0.0', 'PUBLISHED', 'form_attendance_appeal', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 310}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_mgr", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-补卡与外勤异常申诉-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-补卡与外勤异常申诉-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', '6b0a6f90fd3ec225a4857d483a5cb120871666d101039bd191290a9260e2a003', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_attendance_appeal_v1', '__START__', 'subject', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_attendance_appeal_v1', '__START__', 'deptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_attendance_appeal_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_attendance_appeal_v1', '__START__', 'effectiveDate', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_attendance_appeal_v1', '__START__', 'detail', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_attendance_appeal_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_wf_hr_payroll_correction', 100000, 'form_wf_hr_payroll_correction', '工资补正复核审批表单', 33, '系统预置标准低代码表单：工资补正复核审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_wf_hr_payroll_correction_v1', 100000, 'form_wf_hr_payroll_correction', 'form_wf_hr_payroll_correction', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', '93eb21c3a6a44e9100869864984ee0add2d8b55fd89d70a6d85e5798f0ab098f', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_wf_hr_payroll_correction', 100000, 'wf_hr_payroll_correction', '工资补正复核审批', 33, 'HR_PAYROLL_CORRECTION', 'git-branch', '标准企业级审批流程：工资补正复核审批', 'ver_wf_hr_payroll_correction_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_wf_hr_payroll_correction_v1', 100000, 'def_wf_hr_payroll_correction', 'wf_hr_payroll_correction', 1, '1.0.0', 'PUBLISHED', 'form_wf_hr_payroll_correction', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_dept_mgr", "type": "APPROVAL", "title": "部门主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_gw_amt", "type": "EXCLUSIVE_GATEWAY", "title": "金额分流", "position": {"x": 360, "y": 300}, "config": {}}, {"id": "node_fin_dir", "type": "APPROVAL", "title": "财务总监终审", "position": {"x": 180, "y": 440}, "config": {"approverSource": "ROLE", "roleCodes": ["finance_director", "admin"], "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ALLOW", "verification": {"requireSignature": true, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_fin_handle", "type": "HANDLING", "title": "财务出纳打款登记", "position": {"x": 360, "y": 580}, "config": {"handlerSource": "ROLE", "roleCodes": ["finance", "admin"], "requiredFields": ["paymentVoucher"], "allowReturnForSupplement": true, "requireSignature": false, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "NOTIFY"}}}, {"id": "node_cc", "type": "CC", "title": "抄送申请人与财务归档", "position": {"x": 360, "y": 710}, "config": {"approverSource": "INITIATOR", "allowInitiatorAddCc": true}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 830}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_dept_mgr", "priority": 1, "isDefault": true}, {"id": "e2", "source": "node_dept_mgr", "target": "node_gw_amt", "priority": 1, "isDefault": true}, {"id": "e3", "source": "node_gw_amt", "target": "node_fin_dir", "label": "金额 >= 5000", "priority": 1, "isDefault": false, "conditionGroup": {"logic": "AND", "rules": [{"field": "form.totalAmount", "operator": "GTE", "value": 5000}]}}, {"id": "e4", "source": "node_gw_amt", "target": "node_fin_handle", "label": "常规金额", "priority": 2, "isDefault": true}, {"id": "e5", "source": "node_fin_dir", "target": "node_fin_handle", "priority": 1, "isDefault": true}, {"id": "e6", "source": "node_fin_handle", "target": "node_cc", "priority": 1, "isDefault": true}, {"id": "e7", "source": "node_cc", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-工资补正复核审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-工资补正复核审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', '463d09663ff2ce432956b96c5a1ef7f4d51af9ad1076352a80ce9791cec5e11a', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_payroll_correction_v1', '__START__', 'subject', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_payroll_correction_v1', '__START__', 'deptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_payroll_correction_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_payroll_correction_v1', '__START__', 'effectiveDate', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_payroll_correction_v1', '__START__', 'detail', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_payroll_correction_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_onboarding_approval', 100000, 'form_onboarding_approval', '新员工入职审批表单', 32, '系统预置标准低代码表单：新员工入职审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_onboarding_approval_v1', 100000, 'form_onboarding_approval', 'form_onboarding_approval', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', '93eb21c3a6a44e9100869864984ee0add2d8b55fd89d70a6d85e5798f0ab098f', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_onboarding_approval', 100000, 'onboarding_approval', '新员工入职审批', 32, 'HR_LIFECYCLE', 'git-branch', '标准企业级审批流程：新员工入职审批', 'ver_onboarding_approval_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_onboarding_approval_v1', 100000, 'def_onboarding_approval', 'onboarding_approval', 1, '1.0.0', 'PUBLISHED', 'form_onboarding_approval', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_handle", "type": "HANDLING", "title": "经办人执行登记", "position": {"x": 360, "y": 310}, "config": {"handlerSource": "ROLE", "roleCodes": ["admin"], "requiredFields": [], "allowReturnForSupplement": true, "requireSignature": false}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 450}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e2", "source": "node_mgr", "target": "node_handle", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_handle", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-新员工入职审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-新员工入职审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', '7913083b295b7e0b4bf424c609952e347492de879bd9039ba2f436fea757d7f6', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_onboarding_approval_v1', '__START__', 'subject', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_onboarding_approval_v1', '__START__', 'deptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_onboarding_approval_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_onboarding_approval_v1', '__START__', 'effectiveDate', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_onboarding_approval_v1', '__START__', 'detail', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_onboarding_approval_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_probation_confirmation_approval', 100000, 'form_probation_confirmation_approval', '员工转正审批表单', 32, '系统预置标准低代码表单：员工转正审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_probation_confirmation_approval_v1', 100000, 'form_probation_confirmation_approval', 'form_probation_confirmation_approval', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', '93eb21c3a6a44e9100869864984ee0add2d8b55fd89d70a6d85e5798f0ab098f', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_probation_confirmation_approval', 100000, 'probation_confirmation_approval', '员工转正审批', 32, 'HR_LIFECYCLE', 'git-branch', '标准企业级审批流程：员工转正审批', 'ver_probation_confirmation_approval_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_probation_confirmation_approval_v1', 100000, 'def_probation_confirmation_approval', 'probation_confirmation_approval', 1, '1.0.0', 'PUBLISHED', 'form_probation_confirmation_approval', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 310}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_mgr", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-员工转正审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-员工转正审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', 'bb06d86d2b9e5b14f572064371f2aee4a32a1b222a2b80be2f3362d8968c08d0', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_probation_confirmation_approval_v1', '__START__', 'subject', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_probation_confirmation_approval_v1', '__START__', 'deptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_probation_confirmation_approval_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_probation_confirmation_approval_v1', '__START__', 'effectiveDate', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_probation_confirmation_approval_v1', '__START__', 'detail', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_probation_confirmation_approval_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_transfer_approval', 100000, 'form_transfer_approval', '员工调岗异动审批表单', 32, '系统预置标准低代码表单：员工调岗异动审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_transfer_approval_v1', 100000, 'form_transfer_approval', 'form_transfer_approval', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', '93eb21c3a6a44e9100869864984ee0add2d8b55fd89d70a6d85e5798f0ab098f', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_transfer_approval', 100000, 'transfer_approval', '员工调岗异动审批', 32, 'HR_LIFECYCLE', 'git-branch', '标准企业级审批流程：员工调岗异动审批', 'ver_transfer_approval_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_transfer_approval_v1', 100000, 'def_transfer_approval', 'transfer_approval', 1, '1.0.0', 'PUBLISHED', 'form_transfer_approval', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_cs", "type": "APPROVAL", "title": "法务财务联合会签", "position": {"x": 360, "y": 170}, "config": {"approverSource": "ROLE", "roleCodes": ["legal", "finance", "admin"], "signMode": "ALL", "passPercent": 100, "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ALLOW", "verification": {"requireSignature": true, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 2880, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_handle", "type": "HANDLING", "title": "盖章与归档登记", "position": {"x": 360, "y": 320}, "config": {"handlerSource": "ROLE", "roleCodes": ["admin"], "requiredFields": [], "allowReturnForSupplement": true, "requireSignature": false}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 460}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_cs", "priority": 1, "isDefault": true}, {"id": "e2", "source": "node_cs", "target": "node_handle", "priority": 1, "isDefault": true}, {"id": "e3", "source": "node_handle", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-员工调岗异动审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-员工调岗异动审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', '8ecbca40b2513f5a75449a1303be1129a832d17ce7a6620e3a72884fc1ce9ceb', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_transfer_approval_v1', '__START__', 'subject', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_transfer_approval_v1', '__START__', 'deptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_transfer_approval_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_transfer_approval_v1', '__START__', 'effectiveDate', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_transfer_approval_v1', '__START__', 'detail', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_transfer_approval_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_resignation_approval', 100000, 'form_resignation_approval', '员工离职交接审批表单', 32, '系统预置标准低代码表单：员工离职交接审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_resignation_approval_v1', 100000, 'form_resignation_approval', 'form_resignation_approval', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', '93eb21c3a6a44e9100869864984ee0add2d8b55fd89d70a6d85e5798f0ab098f', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_resignation_approval', 100000, 'resignation_approval', '员工离职交接审批', 32, 'HR_LIFECYCLE', 'git-branch', '标准企业级审批流程：员工离职交接审批', 'ver_resignation_approval_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_resignation_approval_v1', 100000, 'def_resignation_approval', 'resignation_approval', 1, '1.0.0', 'PUBLISHED', 'form_resignation_approval', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_handle", "type": "HANDLING", "title": "经办人执行登记", "position": {"x": 360, "y": 310}, "config": {"handlerSource": "ROLE", "roleCodes": ["admin"], "requiredFields": [], "allowReturnForSupplement": true, "requireSignature": false}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 450}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e2", "source": "node_mgr", "target": "node_handle", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_handle", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-员工离职交接审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-员工离职交接审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', '6de9b4a6bb1d30aae419d9dc9fb93d0942792bf0b22929b6fce632e144b88c2a', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_resignation_approval_v1', '__START__', 'subject', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_resignation_approval_v1', '__START__', 'deptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_resignation_approval_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_resignation_approval_v1', '__START__', 'effectiveDate', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_resignation_approval_v1', '__START__', 'detail', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_resignation_approval_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_hr_settlement_approval', 100000, 'form_hr_settlement_approval', '离职结算财务复核表单', 32, '系统预置标准低代码表单：离职结算财务复核', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_hr_settlement_approval_v1', 100000, 'form_hr_settlement_approval', 'form_hr_settlement_approval', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "applyNo", "type": "serial-no", "label": "报销单号", "span": 12, "serialRule": {"prefix": "BX-", "datePattern": "YYYYMMDD", "digits": 4, "resetCycle": "DAILY"}}, {"id": "linkedTrip", "type": "linked-process", "label": "关联出差申请单", "span": 12, "targetProcessKeys": ["business_trip"], "allowedStatuses": ["PASSED", "AUTO_PASSED"], "exclusiveLock": true, "dataLinkage": [{"sourceProp": "form.budgetAmount", "targetFieldId": "tripBudget"}]}, {"id": "costDeptId", "type": "dept", "label": "费用承担部门", "span": 12, "required": true}, {"id": "tripBudget", "type": "money", "label": "关联预算上限(元)", "span": 12, "precision": 2, "disabled": true}, {"id": "expenseItems", "type": "sub-table", "label": "报销费用明细", "span": 24, "allowAdd": true, "allowDelete": true, "allowCopyRow": true, "allowSort": true, "allowExcelImport": true, "allowClipboardPaste": true, "maxRows": 100, "columns": [{"id": "itemName", "type": "text", "label": "费用项目", "required": true, "width": 220}, {"id": "category", "type": "select", "label": "类别", "required": true, "width": 140, "options": [{"label": "差旅交通", "value": "TRAVEL"}, {"label": "住宿费", "value": "HOTEL"}, {"label": "餐饮招待", "value": "MEAL"}, {"label": "办公采购", "value": "OFFICE"}]}, {"id": "amount", "type": "money", "label": "金额(元)", "precision": 2, "required": true, "width": 160}], "summaryColumns": [{"columnId": "amount", "aggregation": "SUM", "label": "明细合计"}]}, {"id": "totalAmount", "type": "formula", "label": "报销总额(元)", "span": 12, "precision": 2, "showChineseUpper": true, "formulaExpr": "SUM(expenseItems.amount)"}, {"id": "attachments", "type": "upload-file", "label": "发票与凭证附件", "span": 12}, {"id": "paymentVoucher", "type": "upload-file", "label": "财务打款回单(经办填写)", "span": 12}, {"id": "reason", "type": "textarea", "label": "报销事由说明", "span": 24, "required": true}], "crossFieldValidations": [{"id": "val_budget", "expr": "form.tripBudget == null || form.tripBudget <= 0 || form.totalAmount <= form.tripBudget", "message": "报销总额不得超过关联出差申请单核定预算", "targetFieldIds": ["totalAmount", "linkedTrip"]}]}', '1f9a7e18902200df23a07f6399654b9013364abcb4427cf2e65e38e5e574eacb', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_hr_settlement_approval', 100000, 'hr_settlement_approval', '离职结算财务复核', 32, 'HR_SETTLEMENT', 'git-branch', '标准企业级审批流程：离职结算财务复核', 'ver_hr_settlement_approval_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_hr_settlement_approval_v1', 100000, 'def_hr_settlement_approval', 'hr_settlement_approval', 1, '1.0.0', 'PUBLISHED', 'form_hr_settlement_approval', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_dept_mgr", "type": "APPROVAL", "title": "部门主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_gw_amt", "type": "EXCLUSIVE_GATEWAY", "title": "金额分流", "position": {"x": 360, "y": 300}, "config": {}}, {"id": "node_fin_dir", "type": "APPROVAL", "title": "财务总监终审", "position": {"x": 180, "y": 440}, "config": {"approverSource": "ROLE", "roleCodes": ["finance_director", "admin"], "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ALLOW", "verification": {"requireSignature": true, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_fin_handle", "type": "HANDLING", "title": "财务出纳打款登记", "position": {"x": 360, "y": 580}, "config": {"handlerSource": "ROLE", "roleCodes": ["finance", "admin"], "requiredFields": ["paymentVoucher"], "allowReturnForSupplement": true, "requireSignature": false, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "NOTIFY"}}}, {"id": "node_cc", "type": "CC", "title": "抄送申请人与财务归档", "position": {"x": 360, "y": 710}, "config": {"approverSource": "INITIATOR", "allowInitiatorAddCc": true}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 830}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_dept_mgr", "priority": 1, "isDefault": true}, {"id": "e2", "source": "node_dept_mgr", "target": "node_gw_amt", "priority": 1, "isDefault": true}, {"id": "e3", "source": "node_gw_amt", "target": "node_fin_dir", "label": "金额 >= 5000", "priority": 1, "isDefault": false, "conditionGroup": {"logic": "AND", "rules": [{"field": "form.totalAmount", "operator": "GTE", "value": 5000}]}}, {"id": "e4", "source": "node_gw_amt", "target": "node_fin_handle", "label": "常规金额", "priority": 2, "isDefault": true}, {"id": "e5", "source": "node_fin_dir", "target": "node_fin_handle", "priority": 1, "isDefault": true}, {"id": "e6", "source": "node_fin_handle", "target": "node_cc", "priority": 1, "isDefault": true}, {"id": "e7", "source": "node_cc", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-离职结算财务复核-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-离职结算财务复核-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', '99fce5fc8fb97f5fc0bc65e6b288866567340c210b145a1116da51fa7837bb9a', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_hr_settlement_approval_v1', '__START__', 'applyNo', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_hr_settlement_approval_v1', '__START__', 'linkedTrip', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_hr_settlement_approval_v1', '__START__', 'costDeptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_hr_settlement_approval_v1', '__START__', 'tripBudget', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_hr_settlement_approval_v1', '__START__', 'expenseItems', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_hr_settlement_approval_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_hr_settlement_approval_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_hr_settlement_approval_v1', '__START__', 'paymentVoucher', 0, 0, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_hr_settlement_approval_v1', 'node_fin_handle', 'paymentVoucher', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_hr_settlement_approval_v1', '__START__', 'reason', 1, 1, 1, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_hr_advance_approval', 100000, 'form_hr_advance_approval', '员工借款审批表单', 33, '系统预置标准低代码表单：员工借款审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_hr_advance_approval_v1', 100000, 'form_hr_advance_approval', 'form_hr_advance_approval', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "applyNo", "type": "serial-no", "label": "报销单号", "span": 12, "serialRule": {"prefix": "BX-", "datePattern": "YYYYMMDD", "digits": 4, "resetCycle": "DAILY"}}, {"id": "linkedTrip", "type": "linked-process", "label": "关联出差申请单", "span": 12, "targetProcessKeys": ["business_trip"], "allowedStatuses": ["PASSED", "AUTO_PASSED"], "exclusiveLock": true, "dataLinkage": [{"sourceProp": "form.budgetAmount", "targetFieldId": "tripBudget"}]}, {"id": "costDeptId", "type": "dept", "label": "费用承担部门", "span": 12, "required": true}, {"id": "tripBudget", "type": "money", "label": "关联预算上限(元)", "span": 12, "precision": 2, "disabled": true}, {"id": "expenseItems", "type": "sub-table", "label": "报销费用明细", "span": 24, "allowAdd": true, "allowDelete": true, "allowCopyRow": true, "allowSort": true, "allowExcelImport": true, "allowClipboardPaste": true, "maxRows": 100, "columns": [{"id": "itemName", "type": "text", "label": "费用项目", "required": true, "width": 220}, {"id": "category", "type": "select", "label": "类别", "required": true, "width": 140, "options": [{"label": "差旅交通", "value": "TRAVEL"}, {"label": "住宿费", "value": "HOTEL"}, {"label": "餐饮招待", "value": "MEAL"}, {"label": "办公采购", "value": "OFFICE"}]}, {"id": "amount", "type": "money", "label": "金额(元)", "precision": 2, "required": true, "width": 160}], "summaryColumns": [{"columnId": "amount", "aggregation": "SUM", "label": "明细合计"}]}, {"id": "totalAmount", "type": "formula", "label": "报销总额(元)", "span": 12, "precision": 2, "showChineseUpper": true, "formulaExpr": "SUM(expenseItems.amount)"}, {"id": "attachments", "type": "upload-file", "label": "发票与凭证附件", "span": 12}, {"id": "paymentVoucher", "type": "upload-file", "label": "财务打款回单(经办填写)", "span": 12}, {"id": "reason", "type": "textarea", "label": "报销事由说明", "span": 24, "required": true}], "crossFieldValidations": [{"id": "val_budget", "expr": "form.tripBudget == null || form.tripBudget <= 0 || form.totalAmount <= form.tripBudget", "message": "报销总额不得超过关联出差申请单核定预算", "targetFieldIds": ["totalAmount", "linkedTrip"]}]}', '1f9a7e18902200df23a07f6399654b9013364abcb4427cf2e65e38e5e574eacb', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_hr_advance_approval', 100000, 'hr_advance_approval', '员工借款审批', 33, 'HR_ADVANCE', 'git-branch', '标准企业级审批流程：员工借款审批', 'ver_hr_advance_approval_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_hr_advance_approval_v1', 100000, 'def_hr_advance_approval', 'hr_advance_approval', 1, '1.0.0', 'PUBLISHED', 'form_hr_advance_approval', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_dept_mgr", "type": "APPROVAL", "title": "部门主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_gw_amt", "type": "EXCLUSIVE_GATEWAY", "title": "金额分流", "position": {"x": 360, "y": 300}, "config": {}}, {"id": "node_fin_dir", "type": "APPROVAL", "title": "财务总监终审", "position": {"x": 180, "y": 440}, "config": {"approverSource": "ROLE", "roleCodes": ["finance_director", "admin"], "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ALLOW", "verification": {"requireSignature": true, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_fin_handle", "type": "HANDLING", "title": "财务出纳打款登记", "position": {"x": 360, "y": 580}, "config": {"handlerSource": "ROLE", "roleCodes": ["finance", "admin"], "requiredFields": ["paymentVoucher"], "allowReturnForSupplement": true, "requireSignature": false, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "NOTIFY"}}}, {"id": "node_cc", "type": "CC", "title": "抄送申请人与财务归档", "position": {"x": 360, "y": 710}, "config": {"approverSource": "INITIATOR", "allowInitiatorAddCc": true}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 830}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_dept_mgr", "priority": 1, "isDefault": true}, {"id": "e2", "source": "node_dept_mgr", "target": "node_gw_amt", "priority": 1, "isDefault": true}, {"id": "e3", "source": "node_gw_amt", "target": "node_fin_dir", "label": "金额 >= 5000", "priority": 1, "isDefault": false, "conditionGroup": {"logic": "AND", "rules": [{"field": "form.totalAmount", "operator": "GTE", "value": 5000}]}}, {"id": "e4", "source": "node_gw_amt", "target": "node_fin_handle", "label": "常规金额", "priority": 2, "isDefault": true}, {"id": "e5", "source": "node_fin_dir", "target": "node_fin_handle", "priority": 1, "isDefault": true}, {"id": "e6", "source": "node_fin_handle", "target": "node_cc", "priority": 1, "isDefault": true}, {"id": "e7", "source": "node_cc", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-员工借款审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-员工借款审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', 'bdc899cee7cfee001345c1172ef76562d57d89d91a850dcf36326537fc938700', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_hr_advance_approval_v1', '__START__', 'applyNo', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_hr_advance_approval_v1', '__START__', 'linkedTrip', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_hr_advance_approval_v1', '__START__', 'costDeptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_hr_advance_approval_v1', '__START__', 'tripBudget', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_hr_advance_approval_v1', '__START__', 'expenseItems', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_hr_advance_approval_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_hr_advance_approval_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_hr_advance_approval_v1', '__START__', 'paymentVoucher', 0, 0, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_hr_advance_approval_v1', 'node_fin_handle', 'paymentVoucher', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_hr_advance_approval_v1', '__START__', 'reason', 1, 1, 1, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_hr_referral_bonus_approval', 100000, 'form_hr_referral_bonus_approval', '内推伯乐奖金审批表单', 34, '系统预置标准低代码表单：内推伯乐奖金审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_hr_referral_bonus_approval_v1', 100000, 'form_hr_referral_bonus_approval', 'form_hr_referral_bonus_approval', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', '93eb21c3a6a44e9100869864984ee0add2d8b55fd89d70a6d85e5798f0ab098f', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_hr_referral_bonus_approval', 100000, 'hr_referral_bonus_approval', '内推伯乐奖金审批', 34, 'HR_REFERRAL', 'git-branch', '标准企业级审批流程：内推伯乐奖金审批', 'ver_hr_referral_bonus_approval_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_hr_referral_bonus_approval_v1', 100000, 'def_hr_referral_bonus_approval', 'hr_referral_bonus_approval', 1, '1.0.0', 'PUBLISHED', 'form_hr_referral_bonus_approval', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 310}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_mgr", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-内推伯乐奖金审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-内推伯乐奖金审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', '55bdbbe80164d0c5d859653b38a465a006f0f7b71dce979edd50150c4757949f', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_hr_referral_bonus_approval_v1', '__START__', 'subject', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_hr_referral_bonus_approval_v1', '__START__', 'deptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_hr_referral_bonus_approval_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_hr_referral_bonus_approval_v1', '__START__', 'effectiveDate', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_hr_referral_bonus_approval_v1', '__START__', 'detail', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_hr_referral_bonus_approval_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_biz_recruit', 100000, 'form_biz_recruit', '招聘需求立项审批表单', 34, '系统预置标准低代码表单：招聘需求立项审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_biz_recruit_v1', 100000, 'form_biz_recruit', 'form_biz_recruit', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', '93eb21c3a6a44e9100869864984ee0add2d8b55fd89d70a6d85e5798f0ab098f', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_biz_recruit', 100000, 'biz_recruit', '招聘需求立项审批', 34, 'HR_RECRUITMENT', 'git-branch', '标准企业级审批流程：招聘需求立项审批', 'ver_biz_recruit_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_biz_recruit_v1', 100000, 'def_biz_recruit', 'biz_recruit', 1, '1.0.0', 'PUBLISHED', 'form_biz_recruit', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 310}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_mgr", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-招聘需求立项审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-招聘需求立项审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', 'c0a1e811d5b3685006744cf253242246b46b386f9fc076f33330f9c286eaf2cb', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_biz_recruit_v1', '__START__', 'subject', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_biz_recruit_v1', '__START__', 'deptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_biz_recruit_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_biz_recruit_v1', '__START__', 'effectiveDate', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_biz_recruit_v1', '__START__', 'detail', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_biz_recruit_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_offer_approval', 100000, 'form_offer_approval', '候选人录用 Offer 审批表单', 34, '系统预置标准低代码表单：候选人录用 Offer 审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_offer_approval_v1', 100000, 'form_offer_approval', 'form_offer_approval', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', '93eb21c3a6a44e9100869864984ee0add2d8b55fd89d70a6d85e5798f0ab098f', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_offer_approval', 100000, 'offer_approval', '候选人录用 Offer 审批', 34, 'HR_OFFER', 'git-branch', '标准企业级审批流程：候选人录用 Offer 审批', 'ver_offer_approval_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_offer_approval_v1', 100000, 'def_offer_approval', 'offer_approval', 1, '1.0.0', 'PUBLISHED', 'form_offer_approval', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_dept_mgr", "type": "APPROVAL", "title": "部门主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_gw_amt", "type": "EXCLUSIVE_GATEWAY", "title": "金额分流", "position": {"x": 360, "y": 300}, "config": {}}, {"id": "node_fin_dir", "type": "APPROVAL", "title": "财务总监终审", "position": {"x": 180, "y": 440}, "config": {"approverSource": "ROLE", "roleCodes": ["finance_director", "admin"], "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ALLOW", "verification": {"requireSignature": true, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_fin_handle", "type": "HANDLING", "title": "财务出纳打款登记", "position": {"x": 360, "y": 580}, "config": {"handlerSource": "ROLE", "roleCodes": ["finance", "admin"], "requiredFields": ["paymentVoucher"], "allowReturnForSupplement": true, "requireSignature": false, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "NOTIFY"}}}, {"id": "node_cc", "type": "CC", "title": "抄送申请人与财务归档", "position": {"x": 360, "y": 710}, "config": {"approverSource": "INITIATOR", "allowInitiatorAddCc": true}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 830}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_dept_mgr", "priority": 1, "isDefault": true}, {"id": "e2", "source": "node_dept_mgr", "target": "node_gw_amt", "priority": 1, "isDefault": true}, {"id": "e3", "source": "node_gw_amt", "target": "node_fin_dir", "label": "金额 >= 5000", "priority": 1, "isDefault": false, "conditionGroup": {"logic": "AND", "rules": [{"field": "form.totalAmount", "operator": "GTE", "value": 5000}]}}, {"id": "e4", "source": "node_gw_amt", "target": "node_fin_handle", "label": "常规金额", "priority": 2, "isDefault": true}, {"id": "e5", "source": "node_fin_dir", "target": "node_fin_handle", "priority": 1, "isDefault": true}, {"id": "e6", "source": "node_fin_handle", "target": "node_cc", "priority": 1, "isDefault": true}, {"id": "e7", "source": "node_cc", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-候选人录用 Offer 审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-候选人录用 Offer 审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', '6b87c71d654fa2f6ece48007a58f4b7eabf1d23b185c5f0900022ae58da3db39', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_offer_approval_v1', '__START__', 'subject', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_offer_approval_v1', '__START__', 'deptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_offer_approval_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_offer_approval_v1', '__START__', 'effectiveDate', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_offer_approval_v1', '__START__', 'detail', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_offer_approval_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_salary_adjustment_approval', 100000, 'form_salary_adjustment_approval', '员工调薪审批表单', 33, '系统预置标准低代码表单：员工调薪审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_salary_adjustment_approval_v1', 100000, 'form_salary_adjustment_approval', 'form_salary_adjustment_approval', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', '93eb21c3a6a44e9100869864984ee0add2d8b55fd89d70a6d85e5798f0ab098f', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_salary_adjustment_approval', 100000, 'salary_adjustment_approval', '员工调薪审批', 33, 'HR_COMP_CHANGE', 'git-branch', '标准企业级审批流程：员工调薪审批', 'ver_salary_adjustment_approval_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_salary_adjustment_approval_v1', 100000, 'def_salary_adjustment_approval', 'salary_adjustment_approval', 1, '1.0.0', 'PUBLISHED', 'form_salary_adjustment_approval', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_dept_mgr", "type": "APPROVAL", "title": "部门主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_gw_amt", "type": "EXCLUSIVE_GATEWAY", "title": "金额分流", "position": {"x": 360, "y": 300}, "config": {}}, {"id": "node_fin_dir", "type": "APPROVAL", "title": "财务总监终审", "position": {"x": 180, "y": 440}, "config": {"approverSource": "ROLE", "roleCodes": ["finance_director", "admin"], "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ALLOW", "verification": {"requireSignature": true, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_fin_handle", "type": "HANDLING", "title": "财务出纳打款登记", "position": {"x": 360, "y": 580}, "config": {"handlerSource": "ROLE", "roleCodes": ["finance", "admin"], "requiredFields": ["paymentVoucher"], "allowReturnForSupplement": true, "requireSignature": false, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "NOTIFY"}}}, {"id": "node_cc", "type": "CC", "title": "抄送申请人与财务归档", "position": {"x": 360, "y": 710}, "config": {"approverSource": "INITIATOR", "allowInitiatorAddCc": true}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 830}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_dept_mgr", "priority": 1, "isDefault": true}, {"id": "e2", "source": "node_dept_mgr", "target": "node_gw_amt", "priority": 1, "isDefault": true}, {"id": "e3", "source": "node_gw_amt", "target": "node_fin_dir", "label": "金额 >= 5000", "priority": 1, "isDefault": false, "conditionGroup": {"logic": "AND", "rules": [{"field": "form.totalAmount", "operator": "GTE", "value": 5000}]}}, {"id": "e4", "source": "node_gw_amt", "target": "node_fin_handle", "label": "常规金额", "priority": 2, "isDefault": true}, {"id": "e5", "source": "node_fin_dir", "target": "node_fin_handle", "priority": 1, "isDefault": true}, {"id": "e6", "source": "node_fin_handle", "target": "node_cc", "priority": 1, "isDefault": true}, {"id": "e7", "source": "node_cc", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-员工调薪审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-员工调薪审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', '4cf168335e8a41b1d7840c1a245c7c06ee874ab8a7c4cdfcf0559d70c944c391', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_salary_adjustment_approval_v1', '__START__', 'subject', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_salary_adjustment_approval_v1', '__START__', 'deptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_salary_adjustment_approval_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_salary_adjustment_approval_v1', '__START__', 'effectiveDate', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_salary_adjustment_approval_v1', '__START__', 'detail', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_salary_adjustment_approval_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_performance_plan_approval', 100000, 'form_performance_plan_approval', '绩效考核目标计划审批表单', 34, '系统预置标准低代码表单：绩效考核目标计划审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_performance_plan_approval_v1', 100000, 'form_performance_plan_approval', 'form_performance_plan_approval', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', '93eb21c3a6a44e9100869864984ee0add2d8b55fd89d70a6d85e5798f0ab098f', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_performance_plan_approval', 100000, 'performance_plan_approval', '绩效考核目标计划审批', 34, 'HR_PERFORMANCE_PLAN', 'git-branch', '标准企业级审批流程：绩效考核目标计划审批', 'ver_performance_plan_approval_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_performance_plan_approval_v1', 100000, 'def_performance_plan_approval', 'performance_plan_approval', 1, '1.0.0', 'PUBLISHED', 'form_performance_plan_approval', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 310}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_mgr", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-绩效考核目标计划审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-绩效考核目标计划审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', '529133ec30d501d4d9d32b4a1002690123eafdeae343b1fc18dfa0a7792e06f7', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_performance_plan_approval_v1', '__START__', 'subject', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_performance_plan_approval_v1', '__START__', 'deptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_performance_plan_approval_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_performance_plan_approval_v1', '__START__', 'effectiveDate', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_performance_plan_approval_v1', '__START__', 'detail', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_performance_plan_approval_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_performance_result_approval', 100000, 'form_performance_result_approval', '绩效考核结果校准审批表单', 34, '系统预置标准低代码表单：绩效考核结果校准审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_performance_result_approval_v1', 100000, 'form_performance_result_approval', 'form_performance_result_approval', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', '93eb21c3a6a44e9100869864984ee0add2d8b55fd89d70a6d85e5798f0ab098f', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_performance_result_approval', 100000, 'performance_result_approval', '绩效考核结果校准审批', 34, 'HR_PERFORMANCE_RESULT', 'git-branch', '标准企业级审批流程：绩效考核结果校准审批', 'ver_performance_result_approval_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_performance_result_approval_v1', 100000, 'def_performance_result_approval', 'performance_result_approval', 1, '1.0.0', 'PUBLISHED', 'form_performance_result_approval', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 310}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_mgr", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-绩效考核结果校准审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-绩效考核结果校准审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', 'a68e69d9e4b8de458a036fd486a3436b3d346b0b6cea7bf1e54a1ddbb9812981', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_performance_result_approval_v1', '__START__', 'subject', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_performance_result_approval_v1', '__START__', 'deptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_performance_result_approval_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_performance_result_approval_v1', '__START__', 'effectiveDate', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_performance_result_approval_v1', '__START__', 'detail', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_performance_result_approval_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_wf_hr_certificate_request', 100000, 'form_wf_hr_certificate_request', '在职与收入证明开具审批表单', 35, '系统预置标准低代码表单：在职与收入证明开具审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_wf_hr_certificate_request_v1', 100000, 'form_wf_hr_certificate_request', 'form_wf_hr_certificate_request', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', '93eb21c3a6a44e9100869864984ee0add2d8b55fd89d70a6d85e5798f0ab098f', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_wf_hr_certificate_request', 100000, 'wf_hr_certificate_request', '在职与收入证明开具审批', 35, 'HR_CERTIFICATE_REQUEST', 'git-branch', '标准企业级审批流程：在职与收入证明开具审批', 'ver_wf_hr_certificate_request_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_wf_hr_certificate_request_v1', 100000, 'def_wf_hr_certificate_request', 'wf_hr_certificate_request', 1, '1.0.0', 'PUBLISHED', 'form_wf_hr_certificate_request', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_handle", "type": "HANDLING", "title": "经办人执行登记", "position": {"x": 360, "y": 310}, "config": {"handlerSource": "ROLE", "roleCodes": ["admin"], "requiredFields": [], "allowReturnForSupplement": true, "requireSignature": false}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 450}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e2", "source": "node_mgr", "target": "node_handle", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_handle", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-在职与收入证明开具审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-在职与收入证明开具审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', 'd6d6941b0a9419d2ab81c72dbb0f4f9f412b1559e50850a2422402459eb3a40b', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_certificate_request_v1', '__START__', 'subject', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_certificate_request_v1', '__START__', 'deptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_certificate_request_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_certificate_request_v1', '__START__', 'effectiveDate', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_certificate_request_v1', '__START__', 'detail', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_certificate_request_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_wf_hr_contract_sign', 100000, 'form_wf_hr_contract_sign', '电子劳动合同签署审批表单', 35, '系统预置标准低代码表单：电子劳动合同签署审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_wf_hr_contract_sign_v1', 100000, 'form_wf_hr_contract_sign', 'form_wf_hr_contract_sign', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "contractNo", "type": "serial-no", "label": "合同编号", "span": 12, "serialRule": {"prefix": "HT-", "datePattern": "YYYYMM", "digits": 4, "resetCycle": "MONTHLY"}}, {"id": "customerId", "type": "business-entity", "label": "签约客户", "span": 12, "required": true, "dataSource": {"mode": "BIZ_ENTITY", "entityType": "customer"}}, {"id": "contractTitle", "type": "text", "label": "合同名称", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "合同总金额(元)", "span": 12, "precision": 2, "required": true, "showChineseUpper": true}, {"id": "signRegion", "type": "region-cascader", "label": "签约归属地区", "span": 12}, {"id": "attachments", "type": "upload-file", "label": "合同文本正本", "span": 12, "required": true}, {"id": "applicantSign", "type": "signature", "label": "经办人电子签名", "span": 12, "allowReuseLast": true}, {"id": "summary", "type": "textarea", "label": "核心条款与风险说明", "span": 24}], "crossFieldValidations": []}', '48ba6be5180fdcf265c77b8b25bbdae7bec0b591ef8897403255f16cdf63cf29', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_wf_hr_contract_sign', 100000, 'wf_hr_contract_sign', '电子劳动合同签署审批', 35, 'HR_CONTRACT_SIGN', 'git-branch', '标准企业级审批流程：电子劳动合同签署审批', 'ver_wf_hr_contract_sign_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_wf_hr_contract_sign_v1', 100000, 'def_wf_hr_contract_sign', 'wf_hr_contract_sign', 1, '1.0.0', 'PUBLISHED', 'form_wf_hr_contract_sign', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_handle", "type": "HANDLING", "title": "经办人执行登记", "position": {"x": 360, "y": 310}, "config": {"handlerSource": "ROLE", "roleCodes": ["admin"], "requiredFields": [], "allowReturnForSupplement": true, "requireSignature": false}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 450}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e2", "source": "node_mgr", "target": "node_handle", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_handle", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-电子劳动合同签署审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-电子劳动合同签署审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', 'e22f38f2273b43dab8aadc8b76d7172e8e4aa4fefc5f28fcd863d91cfde36d1e', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_contract_sign_v1', '__START__', 'contractNo', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_contract_sign_v1', '__START__', 'customerId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_contract_sign_v1', '__START__', 'contractTitle', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_contract_sign_v1', '__START__', 'totalAmount', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_contract_sign_v1', '__START__', 'signRegion', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_contract_sign_v1', '__START__', 'attachments', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_contract_sign_v1', '__START__', 'applicantSign', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_contract_sign_v1', '__START__', 'summary', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_wf_hr_training_enrollment', 100000, 'form_wf_hr_training_enrollment', '外部培训报名审批表单', 34, '系统预置标准低代码表单：外部培训报名审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_wf_hr_training_enrollment_v1', 100000, 'form_wf_hr_training_enrollment', 'form_wf_hr_training_enrollment', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', '93eb21c3a6a44e9100869864984ee0add2d8b55fd89d70a6d85e5798f0ab098f', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_wf_hr_training_enrollment', 100000, 'wf_hr_training_enrollment', '外部培训报名审批', 34, 'HR_TRAINING_ENROLLMENT', 'git-branch', '标准企业级审批流程：外部培训报名审批', 'ver_wf_hr_training_enrollment_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_wf_hr_training_enrollment_v1', 100000, 'def_wf_hr_training_enrollment', 'wf_hr_training_enrollment', 1, '1.0.0', 'PUBLISHED', 'form_wf_hr_training_enrollment', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 310}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_mgr", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-外部培训报名审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-外部培训报名审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', '9158066ba8a6f009b511e7fc924a9e0d8632b51212de829549afb5f29b1544d2', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_training_enrollment_v1', '__START__', 'subject', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_training_enrollment_v1', '__START__', 'deptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_training_enrollment_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_training_enrollment_v1', '__START__', 'effectiveDate', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_training_enrollment_v1', '__START__', 'detail', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_training_enrollment_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_wf_hr_talent_review', 100000, 'form_wf_hr_talent_review', '人才盘点结果发布审批表单', 34, '系统预置标准低代码表单：人才盘点结果发布审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_wf_hr_talent_review_v1', 100000, 'form_wf_hr_talent_review', 'form_wf_hr_talent_review', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', '93eb21c3a6a44e9100869864984ee0add2d8b55fd89d70a6d85e5798f0ab098f', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_wf_hr_talent_review', 100000, 'wf_hr_talent_review', '人才盘点结果发布审批', 34, 'HR_TALENT_REVIEW', 'git-branch', '标准企业级审批流程：人才盘点结果发布审批', 'ver_wf_hr_talent_review_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_wf_hr_talent_review_v1', 100000, 'def_wf_hr_talent_review', 'wf_hr_talent_review', 1, '1.0.0', 'PUBLISHED', 'form_wf_hr_talent_review', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 310}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_mgr", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-人才盘点结果发布审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-人才盘点结果发布审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', '5f1eba7ffc7fc319b3e945216cc7de60ddbe5dd2cbde49f9b1882371b04744e2', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_talent_review_v1', '__START__', 'subject', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_talent_review_v1', '__START__', 'deptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_talent_review_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_talent_review_v1', '__START__', 'effectiveDate', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_talent_review_v1', '__START__', 'detail', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_talent_review_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_wf_hr_talent_succession', 100000, 'form_wf_hr_talent_succession', '关键岗位继任计划审批表单', 34, '系统预置标准低代码表单：关键岗位继任计划审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_wf_hr_talent_succession_v1', 100000, 'form_wf_hr_talent_succession', 'form_wf_hr_talent_succession', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', '93eb21c3a6a44e9100869864984ee0add2d8b55fd89d70a6d85e5798f0ab098f', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_wf_hr_talent_succession', 100000, 'wf_hr_talent_succession', '关键岗位继任计划审批', 34, 'HR_TALENT_SUCCESSION', 'git-branch', '标准企业级审批流程：关键岗位继任计划审批', 'ver_wf_hr_talent_succession_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_wf_hr_talent_succession_v1', 100000, 'def_wf_hr_talent_succession', 'wf_hr_talent_succession', 1, '1.0.0', 'PUBLISHED', 'form_wf_hr_talent_succession', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 310}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_mgr", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-关键岗位继任计划审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-关键岗位继任计划审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', '5c0d2b44a52d2bcf2399dc9df4ac35586a57cc291d89f787111bce0eb8dc15a2', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_talent_succession_v1', '__START__', 'subject', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_talent_succession_v1', '__START__', 'deptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_talent_succession_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_talent_succession_v1', '__START__', 'effectiveDate', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_talent_succession_v1', '__START__', 'detail', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_talent_succession_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_wf_hr_benefit_request', 100000, 'form_wf_hr_benefit_request', '员工专项福利申领审批表单', 33, '系统预置标准低代码表单：员工专项福利申领审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_wf_hr_benefit_request_v1', 100000, 'form_wf_hr_benefit_request', 'form_wf_hr_benefit_request', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', '93eb21c3a6a44e9100869864984ee0add2d8b55fd89d70a6d85e5798f0ab098f', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_wf_hr_benefit_request', 100000, 'wf_hr_benefit_request', '员工专项福利申领审批', 33, 'HR_BENEFIT_REQUEST', 'git-branch', '标准企业级审批流程：员工专项福利申领审批', 'ver_wf_hr_benefit_request_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_wf_hr_benefit_request_v1', 100000, 'def_wf_hr_benefit_request', 'wf_hr_benefit_request', 1, '1.0.0', 'PUBLISHED', 'form_wf_hr_benefit_request', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 310}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_mgr", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-员工专项福利申领审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-员工专项福利申领审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', '550cad42af0f4a92bd7f96a9bb7d46a21ded1ee8597420c23a52658fb6ff8ca7', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_benefit_request_v1', '__START__', 'subject', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_benefit_request_v1', '__START__', 'deptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_benefit_request_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_benefit_request_v1', '__START__', 'effectiveDate', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_benefit_request_v1', '__START__', 'detail', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_benefit_request_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_wf_hr_mall_order', 100000, 'form_wf_hr_mall_order', '积分商城礼品兑换审批表单', 33, '系统预置标准低代码表单：积分商城礼品兑换审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_wf_hr_mall_order_v1', 100000, 'form_wf_hr_mall_order', 'form_wf_hr_mall_order', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', '93eb21c3a6a44e9100869864984ee0add2d8b55fd89d70a6d85e5798f0ab098f', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_wf_hr_mall_order', 100000, 'wf_hr_mall_order', '积分商城礼品兑换审批', 33, 'HR_MALL_ORDER', 'git-branch', '标准企业级审批流程：积分商城礼品兑换审批', 'ver_wf_hr_mall_order_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_wf_hr_mall_order_v1', 100000, 'def_wf_hr_mall_order', 'wf_hr_mall_order', 1, '1.0.0', 'PUBLISHED', 'form_wf_hr_mall_order', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_handle", "type": "HANDLING", "title": "经办人执行登记", "position": {"x": 360, "y": 310}, "config": {"handlerSource": "ROLE", "roleCodes": ["admin"], "requiredFields": [], "allowReturnForSupplement": true, "requireSignature": false}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 450}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e2", "source": "node_mgr", "target": "node_handle", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_handle", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-积分商城礼品兑换审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-积分商城礼品兑换审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', '0c6c811238fcdee704b0854fa448480fe3c19290f2dc3d4c068f0499bf15dce0', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_mall_order_v1', '__START__', 'subject', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_mall_order_v1', '__START__', 'deptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_mall_order_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_mall_order_v1', '__START__', 'effectiveDate', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_mall_order_v1', '__START__', 'detail', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_mall_order_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_wf_hr_work_injury', 100000, 'form_wf_hr_work_injury', '员工工伤认定处理审批表单', 35, '系统预置标准低代码表单：员工工伤认定处理审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_wf_hr_work_injury_v1', 100000, 'form_wf_hr_work_injury', 'form_wf_hr_work_injury', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', '93eb21c3a6a44e9100869864984ee0add2d8b55fd89d70a6d85e5798f0ab098f', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_wf_hr_work_injury', 100000, 'wf_hr_work_injury', '员工工伤认定处理审批', 35, 'HR_WORK_INJURY', 'git-branch', '标准企业级审批流程：员工工伤认定处理审批', 'ver_wf_hr_work_injury_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_wf_hr_work_injury_v1', 100000, 'def_wf_hr_work_injury', 'wf_hr_work_injury', 1, '1.0.0', 'PUBLISHED', 'form_wf_hr_work_injury', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_cs", "type": "APPROVAL", "title": "法务财务联合会签", "position": {"x": 360, "y": 170}, "config": {"approverSource": "ROLE", "roleCodes": ["legal", "finance", "admin"], "signMode": "ALL", "passPercent": 100, "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ALLOW", "verification": {"requireSignature": true, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 2880, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_handle", "type": "HANDLING", "title": "盖章与归档登记", "position": {"x": 360, "y": 320}, "config": {"handlerSource": "ROLE", "roleCodes": ["admin"], "requiredFields": [], "allowReturnForSupplement": true, "requireSignature": false}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 460}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_cs", "priority": 1, "isDefault": true}, {"id": "e2", "source": "node_cs", "target": "node_handle", "priority": 1, "isDefault": true}, {"id": "e3", "source": "node_handle", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-员工工伤认定处理审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-员工工伤认定处理审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', '8181a10cc365e5e932f06138c04c71930d7f04e5669a6726adfb9121cc5c7fe1', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_work_injury_v1', '__START__', 'subject', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_work_injury_v1', '__START__', 'deptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_work_injury_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_work_injury_v1', '__START__', 'effectiveDate', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_work_injury_v1', '__START__', 'detail', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_work_injury_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_wf_hr_labor_dispute', 100000, 'form_wf_hr_labor_dispute', '劳动争议处理结案审批表单', 35, '系统预置标准低代码表单：劳动争议处理结案审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_wf_hr_labor_dispute_v1', 100000, 'form_wf_hr_labor_dispute', 'form_wf_hr_labor_dispute', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', '93eb21c3a6a44e9100869864984ee0add2d8b55fd89d70a6d85e5798f0ab098f', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_wf_hr_labor_dispute', 100000, 'wf_hr_labor_dispute', '劳动争议处理结案审批', 35, 'HR_LABOR_DISPUTE', 'git-branch', '标准企业级审批流程：劳动争议处理结案审批', 'ver_wf_hr_labor_dispute_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_wf_hr_labor_dispute_v1', 100000, 'def_wf_hr_labor_dispute', 'wf_hr_labor_dispute', 1, '1.0.0', 'PUBLISHED', 'form_wf_hr_labor_dispute', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_cs", "type": "APPROVAL", "title": "法务财务联合会签", "position": {"x": 360, "y": 170}, "config": {"approverSource": "ROLE", "roleCodes": ["legal", "finance", "admin"], "signMode": "ALL", "passPercent": 100, "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ALLOW", "verification": {"requireSignature": true, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 2880, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_handle", "type": "HANDLING", "title": "盖章与归档登记", "position": {"x": 360, "y": 320}, "config": {"handlerSource": "ROLE", "roleCodes": ["admin"], "requiredFields": [], "allowReturnForSupplement": true, "requireSignature": false}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 460}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_cs", "priority": 1, "isDefault": true}, {"id": "e2", "source": "node_cs", "target": "node_handle", "priority": 1, "isDefault": true}, {"id": "e3", "source": "node_handle", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-劳动争议处理结案审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-劳动争议处理结案审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', 'a2e16198aee5a0748a4c2eb884986ec3cb44dbf9a57f8250bf44434ae224b5dd', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_labor_dispute_v1', '__START__', 'subject', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_labor_dispute_v1', '__START__', 'deptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_labor_dispute_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_labor_dispute_v1', '__START__', 'effectiveDate', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_labor_dispute_v1', '__START__', 'detail', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_wf_hr_labor_dispute_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_quote_approval', 100000, 'form_quote_approval', 'CRM 报价折扣审批表单', 42, '系统预置标准低代码表单：CRM 报价折扣审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_quote_approval_v1', 100000, 'form_quote_approval', 'form_quote_approval', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "contractNo", "type": "serial-no", "label": "合同编号", "span": 12, "serialRule": {"prefix": "HT-", "datePattern": "YYYYMM", "digits": 4, "resetCycle": "MONTHLY"}}, {"id": "customerId", "type": "business-entity", "label": "签约客户", "span": 12, "required": true, "dataSource": {"mode": "BIZ_ENTITY", "entityType": "customer"}}, {"id": "contractTitle", "type": "text", "label": "合同名称", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "合同总金额(元)", "span": 12, "precision": 2, "required": true, "showChineseUpper": true}, {"id": "signRegion", "type": "region-cascader", "label": "签约归属地区", "span": 12}, {"id": "attachments", "type": "upload-file", "label": "合同文本正本", "span": 12, "required": true}, {"id": "applicantSign", "type": "signature", "label": "经办人电子签名", "span": 12, "allowReuseLast": true}, {"id": "summary", "type": "textarea", "label": "核心条款与风险说明", "span": 24}], "crossFieldValidations": []}', '48ba6be5180fdcf265c77b8b25bbdae7bec0b591ef8897403255f16cdf63cf29', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_quote_approval', 100000, 'quote_approval', 'CRM 报价折扣审批', 42, 'CRM_QUOTE', 'git-branch', '标准企业级审批流程：CRM 报价折扣审批', 'ver_quote_approval_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_quote_approval_v1', 100000, 'def_quote_approval', 'quote_approval', 1, '1.0.0', 'PUBLISHED', 'form_quote_approval', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_dept_mgr", "type": "APPROVAL", "title": "部门主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_gw_amt", "type": "EXCLUSIVE_GATEWAY", "title": "金额分流", "position": {"x": 360, "y": 300}, "config": {}}, {"id": "node_fin_dir", "type": "APPROVAL", "title": "财务总监终审", "position": {"x": 180, "y": 440}, "config": {"approverSource": "ROLE", "roleCodes": ["finance_director", "admin"], "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ALLOW", "verification": {"requireSignature": true, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_fin_handle", "type": "HANDLING", "title": "财务出纳打款登记", "position": {"x": 360, "y": 580}, "config": {"handlerSource": "ROLE", "roleCodes": ["finance", "admin"], "requiredFields": ["paymentVoucher"], "allowReturnForSupplement": true, "requireSignature": false, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "NOTIFY"}}}, {"id": "node_cc", "type": "CC", "title": "抄送申请人与财务归档", "position": {"x": 360, "y": 710}, "config": {"approverSource": "INITIATOR", "allowInitiatorAddCc": true}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 830}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_dept_mgr", "priority": 1, "isDefault": true}, {"id": "e2", "source": "node_dept_mgr", "target": "node_gw_amt", "priority": 1, "isDefault": true}, {"id": "e3", "source": "node_gw_amt", "target": "node_fin_dir", "label": "金额 >= 5000", "priority": 1, "isDefault": false, "conditionGroup": {"logic": "AND", "rules": [{"field": "form.totalAmount", "operator": "GTE", "value": 5000}]}}, {"id": "e4", "source": "node_gw_amt", "target": "node_fin_handle", "label": "常规金额", "priority": 2, "isDefault": true}, {"id": "e5", "source": "node_fin_dir", "target": "node_fin_handle", "priority": 1, "isDefault": true}, {"id": "e6", "source": "node_fin_handle", "target": "node_cc", "priority": 1, "isDefault": true}, {"id": "e7", "source": "node_cc", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-CRM 报价折扣审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-CRM 报价折扣审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', 'f68054bfbead672e5fa629c3cff49a0eaf49567add48011f5f495aba03ed261e', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_quote_approval_v1', '__START__', 'contractNo', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_quote_approval_v1', '__START__', 'customerId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_quote_approval_v1', '__START__', 'contractTitle', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_quote_approval_v1', '__START__', 'totalAmount', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_quote_approval_v1', '__START__', 'signRegion', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_quote_approval_v1', '__START__', 'attachments', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_quote_approval_v1', '__START__', 'applicantSign', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_quote_approval_v1', '__START__', 'summary', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_customer_renewal_review', 100000, 'form_customer_renewal_review', '客户续约合同审批表单', 42, '系统预置标准低代码表单：客户续约合同审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_customer_renewal_review_v1', 100000, 'form_customer_renewal_review', 'form_customer_renewal_review', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "contractNo", "type": "serial-no", "label": "合同编号", "span": 12, "serialRule": {"prefix": "HT-", "datePattern": "YYYYMM", "digits": 4, "resetCycle": "MONTHLY"}}, {"id": "customerId", "type": "business-entity", "label": "签约客户", "span": 12, "required": true, "dataSource": {"mode": "BIZ_ENTITY", "entityType": "customer"}}, {"id": "contractTitle", "type": "text", "label": "合同名称", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "合同总金额(元)", "span": 12, "precision": 2, "required": true, "showChineseUpper": true}, {"id": "signRegion", "type": "region-cascader", "label": "签约归属地区", "span": 12}, {"id": "attachments", "type": "upload-file", "label": "合同文本正本", "span": 12, "required": true}, {"id": "applicantSign", "type": "signature", "label": "经办人电子签名", "span": 12, "allowReuseLast": true}, {"id": "summary", "type": "textarea", "label": "核心条款与风险说明", "span": 24}], "crossFieldValidations": []}', '48ba6be5180fdcf265c77b8b25bbdae7bec0b591ef8897403255f16cdf63cf29', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_customer_renewal_review', 100000, 'customer_renewal_review', '客户续约合同审批', 42, 'CRM_RENEWAL', 'git-branch', '标准企业级审批流程：客户续约合同审批', 'ver_customer_renewal_review_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_customer_renewal_review_v1', 100000, 'def_customer_renewal_review', 'customer_renewal_review', 1, '1.0.0', 'PUBLISHED', 'form_customer_renewal_review', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_dept_mgr", "type": "APPROVAL", "title": "部门主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_gw_amt", "type": "EXCLUSIVE_GATEWAY", "title": "金额分流", "position": {"x": 360, "y": 300}, "config": {}}, {"id": "node_fin_dir", "type": "APPROVAL", "title": "财务总监终审", "position": {"x": 180, "y": 440}, "config": {"approverSource": "ROLE", "roleCodes": ["finance_director", "admin"], "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ALLOW", "verification": {"requireSignature": true, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_fin_handle", "type": "HANDLING", "title": "财务出纳打款登记", "position": {"x": 360, "y": 580}, "config": {"handlerSource": "ROLE", "roleCodes": ["finance", "admin"], "requiredFields": ["paymentVoucher"], "allowReturnForSupplement": true, "requireSignature": false, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "NOTIFY"}}}, {"id": "node_cc", "type": "CC", "title": "抄送申请人与财务归档", "position": {"x": 360, "y": 710}, "config": {"approverSource": "INITIATOR", "allowInitiatorAddCc": true}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 830}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_dept_mgr", "priority": 1, "isDefault": true}, {"id": "e2", "source": "node_dept_mgr", "target": "node_gw_amt", "priority": 1, "isDefault": true}, {"id": "e3", "source": "node_gw_amt", "target": "node_fin_dir", "label": "金额 >= 5000", "priority": 1, "isDefault": false, "conditionGroup": {"logic": "AND", "rules": [{"field": "form.totalAmount", "operator": "GTE", "value": 5000}]}}, {"id": "e4", "source": "node_gw_amt", "target": "node_fin_handle", "label": "常规金额", "priority": 2, "isDefault": true}, {"id": "e5", "source": "node_fin_dir", "target": "node_fin_handle", "priority": 1, "isDefault": true}, {"id": "e6", "source": "node_fin_handle", "target": "node_cc", "priority": 1, "isDefault": true}, {"id": "e7", "source": "node_cc", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-客户续约合同审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-客户续约合同审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', 'e74f735348abd110115c77cdf88cdb7cb24f2fdd856916ee10d6c679a9d84b1d', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_customer_renewal_review_v1', '__START__', 'contractNo', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_customer_renewal_review_v1', '__START__', 'customerId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_customer_renewal_review_v1', '__START__', 'contractTitle', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_customer_renewal_review_v1', '__START__', 'totalAmount', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_customer_renewal_review_v1', '__START__', 'signRegion', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_customer_renewal_review_v1', '__START__', 'attachments', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_customer_renewal_review_v1', '__START__', 'applicantSign', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_customer_renewal_review_v1', '__START__', 'summary', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_customer_credit_review', 100000, 'form_customer_credit_review', '客户信用额度调整审批表单', 41, '系统预置标准低代码表单：客户信用额度调整审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_customer_credit_review_v1', 100000, 'form_customer_credit_review', 'form_customer_credit_review', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', '93eb21c3a6a44e9100869864984ee0add2d8b55fd89d70a6d85e5798f0ab098f', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_customer_credit_review', 100000, 'customer_credit_review', '客户信用额度调整审批', 41, 'CRM_CUSTOMER_CREDIT', 'git-branch', '标准企业级审批流程：客户信用额度调整审批', 'ver_customer_credit_review_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_customer_credit_review_v1', 100000, 'def_customer_credit_review', 'customer_credit_review', 1, '1.0.0', 'PUBLISHED', 'form_customer_credit_review', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_dept_mgr", "type": "APPROVAL", "title": "部门主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_gw_amt", "type": "EXCLUSIVE_GATEWAY", "title": "金额分流", "position": {"x": 360, "y": 300}, "config": {}}, {"id": "node_fin_dir", "type": "APPROVAL", "title": "财务总监终审", "position": {"x": 180, "y": 440}, "config": {"approverSource": "ROLE", "roleCodes": ["finance_director", "admin"], "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ALLOW", "verification": {"requireSignature": true, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_fin_handle", "type": "HANDLING", "title": "财务出纳打款登记", "position": {"x": 360, "y": 580}, "config": {"handlerSource": "ROLE", "roleCodes": ["finance", "admin"], "requiredFields": ["paymentVoucher"], "allowReturnForSupplement": true, "requireSignature": false, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "NOTIFY"}}}, {"id": "node_cc", "type": "CC", "title": "抄送申请人与财务归档", "position": {"x": 360, "y": 710}, "config": {"approverSource": "INITIATOR", "allowInitiatorAddCc": true}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 830}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_dept_mgr", "priority": 1, "isDefault": true}, {"id": "e2", "source": "node_dept_mgr", "target": "node_gw_amt", "priority": 1, "isDefault": true}, {"id": "e3", "source": "node_gw_amt", "target": "node_fin_dir", "label": "金额 >= 5000", "priority": 1, "isDefault": false, "conditionGroup": {"logic": "AND", "rules": [{"field": "form.totalAmount", "operator": "GTE", "value": 5000}]}}, {"id": "e4", "source": "node_gw_amt", "target": "node_fin_handle", "label": "常规金额", "priority": 2, "isDefault": true}, {"id": "e5", "source": "node_fin_dir", "target": "node_fin_handle", "priority": 1, "isDefault": true}, {"id": "e6", "source": "node_fin_handle", "target": "node_cc", "priority": 1, "isDefault": true}, {"id": "e7", "source": "node_cc", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-客户信用额度调整审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-客户信用额度调整审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', '4b11147f48ea4f93223b4b984364cac64c6c77141671979fc49ca45ea1160991', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_customer_credit_review_v1', '__START__', 'subject', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_customer_credit_review_v1', '__START__', 'deptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_customer_credit_review_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_customer_credit_review_v1', '__START__', 'effectiveDate', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_customer_credit_review_v1', '__START__', 'detail', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_customer_credit_review_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_customer_claim_review', 100000, 'form_customer_claim_review', '公海客户领取审批表单', 41, '系统预置标准低代码表单：公海客户领取审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_customer_claim_review_v1', 100000, 'form_customer_claim_review', 'form_customer_claim_review', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', '93eb21c3a6a44e9100869864984ee0add2d8b55fd89d70a6d85e5798f0ab098f', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_customer_claim_review', 100000, 'customer_claim_review', '公海客户领取审批', 41, 'CRM_CUSTOMER_CLAIM', 'git-branch', '标准企业级审批流程：公海客户领取审批', 'ver_customer_claim_review_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_customer_claim_review_v1', 100000, 'def_customer_claim_review', 'customer_claim_review', 1, '1.0.0', 'PUBLISHED', 'form_customer_claim_review', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 310}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_mgr", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-公海客户领取审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-公海客户领取审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', '30a41059d28f6d9f236401b50614e493220cd872a5579c1ebd73ff0126cfbbd4', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_customer_claim_review_v1', '__START__', 'subject', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_customer_claim_review_v1', '__START__', 'deptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_customer_claim_review_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_customer_claim_review_v1', '__START__', 'effectiveDate', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_customer_claim_review_v1', '__START__', 'detail', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_customer_claim_review_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_customer_level_review', 100000, 'form_customer_level_review', '客户分层定级审批表单', 41, '系统预置标准低代码表单：客户分层定级审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_customer_level_review_v1', 100000, 'form_customer_level_review', 'form_customer_level_review', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', '93eb21c3a6a44e9100869864984ee0add2d8b55fd89d70a6d85e5798f0ab098f', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_customer_level_review', 100000, 'customer_level_review', '客户分层定级审批', 41, 'CRM_CUSTOMER_LEVEL', 'git-branch', '标准企业级审批流程：客户分层定级审批', 'ver_customer_level_review_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_customer_level_review_v1', 100000, 'def_customer_level_review', 'customer_level_review', 1, '1.0.0', 'PUBLISHED', 'form_customer_level_review', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 310}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_mgr", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-客户分层定级审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-客户分层定级审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', '08ff5131d03ac8ce1933c38037afd72d75dbc2eb557db30fefe4f84b5c956ca6', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_customer_level_review_v1', '__START__', 'subject', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_customer_level_review_v1', '__START__', 'deptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_customer_level_review_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_customer_level_review_v1', '__START__', 'effectiveDate', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_customer_level_review_v1', '__START__', 'detail', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_customer_level_review_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_opportunity_downgrade_review', 100000, 'form_opportunity_downgrade_review', '商机降级与输单审批表单', 42, '系统预置标准低代码表单：商机降级与输单审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_opportunity_downgrade_review_v1', 100000, 'form_opportunity_downgrade_review', 'form_opportunity_downgrade_review', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', '93eb21c3a6a44e9100869864984ee0add2d8b55fd89d70a6d85e5798f0ab098f', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_opportunity_downgrade_review', 100000, 'opportunity_downgrade_review', '商机降级与输单审批', 42, 'CRM_OPPORTUNITY_DOWNGRADE', 'git-branch', '标准企业级审批流程：商机降级与输单审批', 'ver_opportunity_downgrade_review_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_opportunity_downgrade_review_v1', 100000, 'def_opportunity_downgrade_review', 'opportunity_downgrade_review', 1, '1.0.0', 'PUBLISHED', 'form_opportunity_downgrade_review', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 310}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_mgr", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-商机降级与输单审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-商机降级与输单审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', 'dd46f3b845b95c3db919d0c57e6c123b747ddc3cc139a9c56a16a491d240d4ca', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_opportunity_downgrade_review_v1', '__START__', 'subject', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_opportunity_downgrade_review_v1', '__START__', 'deptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_opportunity_downgrade_review_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_opportunity_downgrade_review_v1', '__START__', 'effectiveDate', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_opportunity_downgrade_review_v1', '__START__', 'detail', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_opportunity_downgrade_review_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_crm_refund_review', 100000, 'form_crm_refund_review', '原收款退款双级审批表单', 42, '系统预置标准低代码表单：原收款退款双级审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_crm_refund_review_v1', 100000, 'form_crm_refund_review', 'form_crm_refund_review', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "applyNo", "type": "serial-no", "label": "报销单号", "span": 12, "serialRule": {"prefix": "BX-", "datePattern": "YYYYMMDD", "digits": 4, "resetCycle": "DAILY"}}, {"id": "linkedTrip", "type": "linked-process", "label": "关联出差申请单", "span": 12, "targetProcessKeys": ["business_trip"], "allowedStatuses": ["PASSED", "AUTO_PASSED"], "exclusiveLock": true, "dataLinkage": [{"sourceProp": "form.budgetAmount", "targetFieldId": "tripBudget"}]}, {"id": "costDeptId", "type": "dept", "label": "费用承担部门", "span": 12, "required": true}, {"id": "tripBudget", "type": "money", "label": "关联预算上限(元)", "span": 12, "precision": 2, "disabled": true}, {"id": "expenseItems", "type": "sub-table", "label": "报销费用明细", "span": 24, "allowAdd": true, "allowDelete": true, "allowCopyRow": true, "allowSort": true, "allowExcelImport": true, "allowClipboardPaste": true, "maxRows": 100, "columns": [{"id": "itemName", "type": "text", "label": "费用项目", "required": true, "width": 220}, {"id": "category", "type": "select", "label": "类别", "required": true, "width": 140, "options": [{"label": "差旅交通", "value": "TRAVEL"}, {"label": "住宿费", "value": "HOTEL"}, {"label": "餐饮招待", "value": "MEAL"}, {"label": "办公采购", "value": "OFFICE"}]}, {"id": "amount", "type": "money", "label": "金额(元)", "precision": 2, "required": true, "width": 160}], "summaryColumns": [{"columnId": "amount", "aggregation": "SUM", "label": "明细合计"}]}, {"id": "totalAmount", "type": "formula", "label": "报销总额(元)", "span": 12, "precision": 2, "showChineseUpper": true, "formulaExpr": "SUM(expenseItems.amount)"}, {"id": "attachments", "type": "upload-file", "label": "发票与凭证附件", "span": 12}, {"id": "paymentVoucher", "type": "upload-file", "label": "财务打款回单(经办填写)", "span": 12}, {"id": "reason", "type": "textarea", "label": "报销事由说明", "span": 24, "required": true}], "crossFieldValidations": [{"id": "val_budget", "expr": "form.tripBudget == null || form.tripBudget <= 0 || form.totalAmount <= form.tripBudget", "message": "报销总额不得超过关联出差申请单核定预算", "targetFieldIds": ["totalAmount", "linkedTrip"]}]}', '1f9a7e18902200df23a07f6399654b9013364abcb4427cf2e65e38e5e574eacb', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_crm_refund_review', 100000, 'crm_refund_review', '原收款退款双级审批', 42, 'CRM_REFUND', 'git-branch', '标准企业级审批流程：原收款退款双级审批', 'ver_crm_refund_review_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_crm_refund_review_v1', 100000, 'def_crm_refund_review', 'crm_refund_review', 1, '1.0.0', 'PUBLISHED', 'form_crm_refund_review', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_dept_mgr", "type": "APPROVAL", "title": "部门主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_gw_amt", "type": "EXCLUSIVE_GATEWAY", "title": "金额分流", "position": {"x": 360, "y": 300}, "config": {}}, {"id": "node_fin_dir", "type": "APPROVAL", "title": "财务总监终审", "position": {"x": 180, "y": 440}, "config": {"approverSource": "ROLE", "roleCodes": ["finance_director", "admin"], "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ALLOW", "verification": {"requireSignature": true, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_fin_handle", "type": "HANDLING", "title": "财务出纳打款登记", "position": {"x": 360, "y": 580}, "config": {"handlerSource": "ROLE", "roleCodes": ["finance", "admin"], "requiredFields": ["paymentVoucher"], "allowReturnForSupplement": true, "requireSignature": false, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "NOTIFY"}}}, {"id": "node_cc", "type": "CC", "title": "抄送申请人与财务归档", "position": {"x": 360, "y": 710}, "config": {"approverSource": "INITIATOR", "allowInitiatorAddCc": true}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 830}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_dept_mgr", "priority": 1, "isDefault": true}, {"id": "e2", "source": "node_dept_mgr", "target": "node_gw_amt", "priority": 1, "isDefault": true}, {"id": "e3", "source": "node_gw_amt", "target": "node_fin_dir", "label": "金额 >= 5000", "priority": 1, "isDefault": false, "conditionGroup": {"logic": "AND", "rules": [{"field": "form.totalAmount", "operator": "GTE", "value": 5000}]}}, {"id": "e4", "source": "node_gw_amt", "target": "node_fin_handle", "label": "常规金额", "priority": 2, "isDefault": true}, {"id": "e5", "source": "node_fin_dir", "target": "node_fin_handle", "priority": 1, "isDefault": true}, {"id": "e6", "source": "node_fin_handle", "target": "node_cc", "priority": 1, "isDefault": true}, {"id": "e7", "source": "node_cc", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-原收款退款双级审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-原收款退款双级审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', 'e7cf2fd224a176564afbbbc38b6cb0d9e0bbe9f4afd73cb60a82590028219bb6', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_crm_refund_review_v1', '__START__', 'applyNo', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_crm_refund_review_v1', '__START__', 'linkedTrip', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_crm_refund_review_v1', '__START__', 'costDeptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_crm_refund_review_v1', '__START__', 'tripBudget', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_crm_refund_review_v1', '__START__', 'expenseItems', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_crm_refund_review_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_crm_refund_review_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_crm_refund_review_v1', '__START__', 'paymentVoucher', 0, 0, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_crm_refund_review_v1', 'node_fin_handle', 'paymentVoucher', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_crm_refund_review_v1', '__START__', 'reason', 1, 1, 1, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_dict_change_approval', 100000, 'form_dict_change_approval', '高风险数据字典变更审批表单', 50, '系统预置标准低代码表单：高风险数据字典变更审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_dict_change_approval_v1', 100000, 'form_dict_change_approval', 'form_dict_change_approval', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', '93eb21c3a6a44e9100869864984ee0add2d8b55fd89d70a6d85e5798f0ab098f', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_dict_change_approval', 100000, 'dict_change_approval', '高风险数据字典变更审批', 50, 'AUTH_DICT_CHANGE', 'git-branch', '标准企业级审批流程：高风险数据字典变更审批', 'ver_dict_change_approval_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_dict_change_approval_v1', 100000, 'def_dict_change_approval', 'dict_change_approval', 1, '1.0.0', 'PUBLISHED', 'form_dict_change_approval', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 310}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_mgr", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-高风险数据字典变更审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-高风险数据字典变更审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', '3df0080877be92925092263a73832a58881970ea0c195b7aae6f9918333ef521', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_dict_change_approval_v1', '__START__', 'subject', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_dict_change_approval_v1', '__START__', 'deptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_dict_change_approval_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_dict_change_approval_v1', '__START__', 'effectiveDate', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_dict_change_approval_v1', '__START__', 'detail', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_dict_change_approval_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+INSERT INTO wf_form (form_id, tenant_id, form_key, form_name, category_id, description, latest_version_no, published_version_no, status, create_by) VALUES ('form_general_request', 100000, 'form_general_request', '通用事项请示审批表单', 60, '系统预置标准低代码表单：通用事项请示审批', 1, 1, 'PUBLISHED', 'admin');
+INSERT INTO wf_form_version (form_version_id, tenant_id, form_id, form_key, version_no, schema_json, schema_digest, change_log, create_by) VALUES ('fver_general_request_v1', 100000, 'form_general_request', 'form_general_request', 1, '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', '93eb21c3a6a44e9100869864984ee0add2d8b55fd89d70a6d85e5798f0ab098f', '初始化发布 v1', 'admin');
+INSERT INTO wf_definition (definition_id, tenant_id, process_key, process_name, category_id, business_type, icon, description, active_version_id, active_version_no, start_perm_type, status, create_by) VALUES ('def_general_request', 100000, 'general_request', '通用事项请示审批', 60, NULL, 'git-branch', '标准企业级审批流程：通用事项请示审批', 'ver_general_request_v1', 1, 'ALL', 'ACTIVE', 'admin');
+INSERT INTO wf_definition_version (version_id, tenant_id, definition_id, process_key, version_no, semantic_version, status, form_id, form_version_no, graph_json, settings_json, model_digest, change_type, change_log, published_by, published_by_name, published_at, create_by) VALUES ('ver_general_request_v1', 100000, 'def_general_request', 'general_request', 1, '1.0.0', 'PUBLISHED', 'form_general_request', 1, '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 310}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_mgr", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-通用事项请示审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"titleTemplate": "{starterName}-通用事项请示审批-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}', 'f759dcfdbe3da8771ce45837cbf4665741d050628a52dc98d250cf27206ebda7', 'major', '初始化标准发布', 1, '系统管理员', NOW(), 'admin');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_general_request_v1', '__START__', 'subject', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_general_request_v1', '__START__', 'deptId', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_general_request_v1', '__START__', 'totalAmount', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_general_request_v1', '__START__', 'effectiveDate', 1, 1, 0, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_general_request_v1', '__START__', 'detail', 1, 1, 1, 'NONE');
+INSERT INTO wf_node_field_permission (tenant_id, definition_version_id, node_key, field_id, visible_flag, editable_flag, required_flag, mask_rule) VALUES (100000, 'ver_general_request_v1', '__START__', 'attachments', 1, 1, 0, 'NONE');
+
+-- 3. 12 套精选模板市场模板 (含完整流程图 + 配套表单)
+DELETE FROM wf_template WHERE tenant_id = 100000;
+INSERT INTO wf_template (template_id, tenant_id, category_id, name, description, icon, tags_json, graph_json, form_schema_json, is_system, usage_count, status, create_by) VALUES ('tpl_general', 100000, 60, '通用请示汇报模板', '适用于日常跨部门工作请示、方案确认与临时经费申请', 'sparkles', '["通用", "高频", "极简"]', '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 310}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_mgr", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-通用请示汇报模板-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', 1, 186, 'ACTIVE', 'admin');
+INSERT INTO wf_template (template_id, tenant_id, category_id, name, description, icon, tags_json, graph_json, form_schema_json, is_system, usage_count, status, create_by) VALUES ('tpl_expense', 100000, 11, '差旅与费用报销标准模板', '内置关联出差单防重报销、明细子表 Excel 批量粘贴汇总、5000元金额分流与财务打款经办节点', 'sparkles', '["财务", "报销", "金额分流"]', '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_dept_mgr", "type": "APPROVAL", "title": "部门主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_gw_amt", "type": "EXCLUSIVE_GATEWAY", "title": "金额分流", "position": {"x": 360, "y": 300}, "config": {}}, {"id": "node_fin_dir", "type": "APPROVAL", "title": "财务总监终审", "position": {"x": 180, "y": 440}, "config": {"approverSource": "ROLE", "roleCodes": ["finance_director", "admin"], "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ALLOW", "verification": {"requireSignature": true, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_fin_handle", "type": "HANDLING", "title": "财务出纳打款登记", "position": {"x": 360, "y": 580}, "config": {"handlerSource": "ROLE", "roleCodes": ["finance", "admin"], "requiredFields": ["paymentVoucher"], "allowReturnForSupplement": true, "requireSignature": false, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "NOTIFY"}}}, {"id": "node_cc", "type": "CC", "title": "抄送申请人与财务归档", "position": {"x": 360, "y": 710}, "config": {"approverSource": "INITIATOR", "allowInitiatorAddCc": true}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 830}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_dept_mgr", "priority": 1, "isDefault": true}, {"id": "e2", "source": "node_dept_mgr", "target": "node_gw_amt", "priority": 1, "isDefault": true}, {"id": "e3", "source": "node_gw_amt", "target": "node_fin_dir", "label": "金额 >= 5000", "priority": 1, "isDefault": false, "conditionGroup": {"logic": "AND", "rules": [{"field": "form.totalAmount", "operator": "GTE", "value": 5000}]}}, {"id": "e4", "source": "node_gw_amt", "target": "node_fin_handle", "label": "常规金额", "priority": 2, "isDefault": true}, {"id": "e5", "source": "node_fin_dir", "target": "node_fin_handle", "priority": 1, "isDefault": true}, {"id": "e6", "source": "node_fin_handle", "target": "node_cc", "priority": 1, "isDefault": true}, {"id": "e7", "source": "node_cc", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-差旅与费用报销标准模板-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "applyNo", "type": "serial-no", "label": "报销单号", "span": 12, "serialRule": {"prefix": "BX-", "datePattern": "YYYYMMDD", "digits": 4, "resetCycle": "DAILY"}}, {"id": "linkedTrip", "type": "linked-process", "label": "关联出差申请单", "span": 12, "targetProcessKeys": ["business_trip"], "allowedStatuses": ["PASSED", "AUTO_PASSED"], "exclusiveLock": true, "dataLinkage": [{"sourceProp": "form.budgetAmount", "targetFieldId": "tripBudget"}]}, {"id": "costDeptId", "type": "dept", "label": "费用承担部门", "span": 12, "required": true}, {"id": "tripBudget", "type": "money", "label": "关联预算上限(元)", "span": 12, "precision": 2, "disabled": true}, {"id": "expenseItems", "type": "sub-table", "label": "报销费用明细", "span": 24, "allowAdd": true, "allowDelete": true, "allowCopyRow": true, "allowSort": true, "allowExcelImport": true, "allowClipboardPaste": true, "maxRows": 100, "columns": [{"id": "itemName", "type": "text", "label": "费用项目", "required": true, "width": 220}, {"id": "category", "type": "select", "label": "类别", "required": true, "width": 140, "options": [{"label": "差旅交通", "value": "TRAVEL"}, {"label": "住宿费", "value": "HOTEL"}, {"label": "餐饮招待", "value": "MEAL"}, {"label": "办公采购", "value": "OFFICE"}]}, {"id": "amount", "type": "money", "label": "金额(元)", "precision": 2, "required": true, "width": 160}], "summaryColumns": [{"columnId": "amount", "aggregation": "SUM", "label": "明细合计"}]}, {"id": "totalAmount", "type": "formula", "label": "报销总额(元)", "span": 12, "precision": 2, "showChineseUpper": true, "formulaExpr": "SUM(expenseItems.amount)"}, {"id": "attachments", "type": "upload-file", "label": "发票与凭证附件", "span": 12}, {"id": "paymentVoucher", "type": "upload-file", "label": "财务打款回单(经办填写)", "span": 12}, {"id": "reason", "type": "textarea", "label": "报销事由说明", "span": 24, "required": true}], "crossFieldValidations": [{"id": "val_budget", "expr": "form.tripBudget == null || form.tripBudget <= 0 || form.totalAmount <= form.tripBudget", "message": "报销总额不得超过关联出差申请单核定预算", "targetFieldIds": ["totalAmount", "linkedTrip"]}]}', 1, 342, 'ACTIVE', 'admin');
+INSERT INTO wf_template (template_id, tenant_id, category_id, name, description, icon, tags_json, graph_json, form_schema_json, is_system, usage_count, status, create_by) VALUES ('tpl_payment', 100000, 12, '对公付款双级审批模板', '内置电子签名与财务总监复核，终审通过流转出纳登记打款回单', 'sparkles', '["财务", "付款", "电子签名"]', '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_dept_mgr", "type": "APPROVAL", "title": "部门主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_gw_amt", "type": "EXCLUSIVE_GATEWAY", "title": "金额分流", "position": {"x": 360, "y": 300}, "config": {}}, {"id": "node_fin_dir", "type": "APPROVAL", "title": "财务总监终审", "position": {"x": 180, "y": 440}, "config": {"approverSource": "ROLE", "roleCodes": ["finance_director", "admin"], "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ALLOW", "verification": {"requireSignature": true, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_fin_handle", "type": "HANDLING", "title": "财务出纳打款登记", "position": {"x": 360, "y": 580}, "config": {"handlerSource": "ROLE", "roleCodes": ["finance", "admin"], "requiredFields": ["paymentVoucher"], "allowReturnForSupplement": true, "requireSignature": false, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "NOTIFY"}}}, {"id": "node_cc", "type": "CC", "title": "抄送申请人与财务归档", "position": {"x": 360, "y": 710}, "config": {"approverSource": "INITIATOR", "allowInitiatorAddCc": true}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 830}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_dept_mgr", "priority": 1, "isDefault": true}, {"id": "e2", "source": "node_dept_mgr", "target": "node_gw_amt", "priority": 1, "isDefault": true}, {"id": "e3", "source": "node_gw_amt", "target": "node_fin_dir", "label": "金额 >= 5000", "priority": 1, "isDefault": false, "conditionGroup": {"logic": "AND", "rules": [{"field": "form.totalAmount", "operator": "GTE", "value": 5000}]}}, {"id": "e4", "source": "node_gw_amt", "target": "node_fin_handle", "label": "常规金额", "priority": 2, "isDefault": true}, {"id": "e5", "source": "node_fin_dir", "target": "node_fin_handle", "priority": 1, "isDefault": true}, {"id": "e6", "source": "node_fin_handle", "target": "node_cc", "priority": 1, "isDefault": true}, {"id": "e7", "source": "node_cc", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-对公付款双级审批模板-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "applyNo", "type": "serial-no", "label": "报销单号", "span": 12, "serialRule": {"prefix": "BX-", "datePattern": "YYYYMMDD", "digits": 4, "resetCycle": "DAILY"}}, {"id": "linkedTrip", "type": "linked-process", "label": "关联出差申请单", "span": 12, "targetProcessKeys": ["business_trip"], "allowedStatuses": ["PASSED", "AUTO_PASSED"], "exclusiveLock": true, "dataLinkage": [{"sourceProp": "form.budgetAmount", "targetFieldId": "tripBudget"}]}, {"id": "costDeptId", "type": "dept", "label": "费用承担部门", "span": 12, "required": true}, {"id": "tripBudget", "type": "money", "label": "关联预算上限(元)", "span": 12, "precision": 2, "disabled": true}, {"id": "expenseItems", "type": "sub-table", "label": "报销费用明细", "span": 24, "allowAdd": true, "allowDelete": true, "allowCopyRow": true, "allowSort": true, "allowExcelImport": true, "allowClipboardPaste": true, "maxRows": 100, "columns": [{"id": "itemName", "type": "text", "label": "费用项目", "required": true, "width": 220}, {"id": "category", "type": "select", "label": "类别", "required": true, "width": 140, "options": [{"label": "差旅交通", "value": "TRAVEL"}, {"label": "住宿费", "value": "HOTEL"}, {"label": "餐饮招待", "value": "MEAL"}, {"label": "办公采购", "value": "OFFICE"}]}, {"id": "amount", "type": "money", "label": "金额(元)", "precision": 2, "required": true, "width": 160}], "summaryColumns": [{"columnId": "amount", "aggregation": "SUM", "label": "明细合计"}]}, {"id": "totalAmount", "type": "formula", "label": "报销总额(元)", "span": 12, "precision": 2, "showChineseUpper": true, "formulaExpr": "SUM(expenseItems.amount)"}, {"id": "attachments", "type": "upload-file", "label": "发票与凭证附件", "span": 12}, {"id": "paymentVoucher", "type": "upload-file", "label": "财务打款回单(经办填写)", "span": 12}, {"id": "reason", "type": "textarea", "label": "报销事由说明", "span": 24, "required": true}], "crossFieldValidations": [{"id": "val_budget", "expr": "form.tripBudget == null || form.tripBudget <= 0 || form.totalAmount <= form.tripBudget", "message": "报销总额不得超过关联出差申请单核定预算", "targetFieldIds": ["totalAmount", "linkedTrip"]}]}', 1, 215, 'ACTIVE', 'admin');
+INSERT INTO wf_template (template_id, tenant_id, category_id, name, description, icon, tags_json, graph_json, form_schema_json, is_system, usage_count, status, create_by) VALUES ('tpl_contract', 100000, 21, '商务合同法务财务联合会签', '法务与财务全员会签 + 强制电子手写签名 + 行政盖章经办登记', 'sparkles', '["法务", "会签", "合同"]', '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_cs", "type": "APPROVAL", "title": "法务财务联合会签", "position": {"x": 360, "y": 170}, "config": {"approverSource": "ROLE", "roleCodes": ["legal", "finance", "admin"], "signMode": "ALL", "passPercent": 100, "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ALLOW", "verification": {"requireSignature": true, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 2880, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_handle", "type": "HANDLING", "title": "盖章与归档登记", "position": {"x": 360, "y": 320}, "config": {"handlerSource": "ROLE", "roleCodes": ["admin"], "requiredFields": [], "allowReturnForSupplement": true, "requireSignature": false}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 460}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_cs", "priority": 1, "isDefault": true}, {"id": "e2", "source": "node_cs", "target": "node_handle", "priority": 1, "isDefault": true}, {"id": "e3", "source": "node_handle", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-商务合同法务财务联合会签-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "contractNo", "type": "serial-no", "label": "合同编号", "span": 12, "serialRule": {"prefix": "HT-", "datePattern": "YYYYMM", "digits": 4, "resetCycle": "MONTHLY"}}, {"id": "customerId", "type": "business-entity", "label": "签约客户", "span": 12, "required": true, "dataSource": {"mode": "BIZ_ENTITY", "entityType": "customer"}}, {"id": "contractTitle", "type": "text", "label": "合同名称", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "合同总金额(元)", "span": 12, "precision": 2, "required": true, "showChineseUpper": true}, {"id": "signRegion", "type": "region-cascader", "label": "签约归属地区", "span": 12}, {"id": "attachments", "type": "upload-file", "label": "合同文本正本", "span": 12, "required": true}, {"id": "applicantSign", "type": "signature", "label": "经办人电子签名", "span": 12, "allowReuseLast": true}, {"id": "summary", "type": "textarea", "label": "核心条款与风险说明", "span": 24}], "crossFieldValidations": []}', 1, 279, 'ACTIVE', 'admin');
+INSERT INTO wf_template (template_id, tenant_id, category_id, name, description, icon, tags_json, graph_json, form_schema_json, is_system, usage_count, status, create_by) VALUES ('tpl_purchase', 100000, 14, '采购立项与预算核销模板', '含明细子表自动求和、预算上限跨字段校验与多级金额审批', 'sparkles', '["采购", "费控"]', '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_dept_mgr", "type": "APPROVAL", "title": "部门主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_gw_amt", "type": "EXCLUSIVE_GATEWAY", "title": "金额分流", "position": {"x": 360, "y": 300}, "config": {}}, {"id": "node_fin_dir", "type": "APPROVAL", "title": "财务总监终审", "position": {"x": 180, "y": 440}, "config": {"approverSource": "ROLE", "roleCodes": ["finance_director", "admin"], "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ALLOW", "verification": {"requireSignature": true, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_fin_handle", "type": "HANDLING", "title": "财务出纳打款登记", "position": {"x": 360, "y": 580}, "config": {"handlerSource": "ROLE", "roleCodes": ["finance", "admin"], "requiredFields": ["paymentVoucher"], "allowReturnForSupplement": true, "requireSignature": false, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "NOTIFY"}}}, {"id": "node_cc", "type": "CC", "title": "抄送申请人与财务归档", "position": {"x": 360, "y": 710}, "config": {"approverSource": "INITIATOR", "allowInitiatorAddCc": true}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 830}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_dept_mgr", "priority": 1, "isDefault": true}, {"id": "e2", "source": "node_dept_mgr", "target": "node_gw_amt", "priority": 1, "isDefault": true}, {"id": "e3", "source": "node_gw_amt", "target": "node_fin_dir", "label": "金额 >= 5000", "priority": 1, "isDefault": false, "conditionGroup": {"logic": "AND", "rules": [{"field": "form.totalAmount", "operator": "GTE", "value": 5000}]}}, {"id": "e4", "source": "node_gw_amt", "target": "node_fin_handle", "label": "常规金额", "priority": 2, "isDefault": true}, {"id": "e5", "source": "node_fin_dir", "target": "node_fin_handle", "priority": 1, "isDefault": true}, {"id": "e6", "source": "node_fin_handle", "target": "node_cc", "priority": 1, "isDefault": true}, {"id": "e7", "source": "node_cc", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-采购立项与预算核销模板-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "applyNo", "type": "serial-no", "label": "报销单号", "span": 12, "serialRule": {"prefix": "BX-", "datePattern": "YYYYMMDD", "digits": 4, "resetCycle": "DAILY"}}, {"id": "linkedTrip", "type": "linked-process", "label": "关联出差申请单", "span": 12, "targetProcessKeys": ["business_trip"], "allowedStatuses": ["PASSED", "AUTO_PASSED"], "exclusiveLock": true, "dataLinkage": [{"sourceProp": "form.budgetAmount", "targetFieldId": "tripBudget"}]}, {"id": "costDeptId", "type": "dept", "label": "费用承担部门", "span": 12, "required": true}, {"id": "tripBudget", "type": "money", "label": "关联预算上限(元)", "span": 12, "precision": 2, "disabled": true}, {"id": "expenseItems", "type": "sub-table", "label": "报销费用明细", "span": 24, "allowAdd": true, "allowDelete": true, "allowCopyRow": true, "allowSort": true, "allowExcelImport": true, "allowClipboardPaste": true, "maxRows": 100, "columns": [{"id": "itemName", "type": "text", "label": "费用项目", "required": true, "width": 220}, {"id": "category", "type": "select", "label": "类别", "required": true, "width": 140, "options": [{"label": "差旅交通", "value": "TRAVEL"}, {"label": "住宿费", "value": "HOTEL"}, {"label": "餐饮招待", "value": "MEAL"}, {"label": "办公采购", "value": "OFFICE"}]}, {"id": "amount", "type": "money", "label": "金额(元)", "precision": 2, "required": true, "width": 160}], "summaryColumns": [{"columnId": "amount", "aggregation": "SUM", "label": "明细合计"}]}, {"id": "totalAmount", "type": "formula", "label": "报销总额(元)", "span": 12, "precision": 2, "showChineseUpper": true, "formulaExpr": "SUM(expenseItems.amount)"}, {"id": "attachments", "type": "upload-file", "label": "发票与凭证附件", "span": 12}, {"id": "paymentVoucher", "type": "upload-file", "label": "财务打款回单(经办填写)", "span": 12}, {"id": "reason", "type": "textarea", "label": "报销事由说明", "span": 24, "required": true}], "crossFieldValidations": [{"id": "val_budget", "expr": "form.tripBudget == null || form.tripBudget <= 0 || form.totalAmount <= form.tripBudget", "message": "报销总额不得超过关联出差申请单核定预算", "targetFieldIds": ["totalAmount", "linkedTrip"]}]}', 1, 164, 'ACTIVE', 'admin');
+INSERT INTO wf_template (template_id, tenant_id, category_id, name, description, icon, tags_json, graph_json, form_schema_json, is_system, usage_count, status, create_by) VALUES ('tpl_leave', 100000, 31, '智能工作日历请假模板', '自动对接系统法定节假日扣除周末计算半天/全天工时，防重叠日期重复请假', 'sparkles', '["人事", "假勤", "节假日"]', '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 310}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_mgr", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-智能工作日历请假模板-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "leaveType", "type": "select", "label": "假期类型", "span": 12, "required": true, "options": [{"label": "年假", "value": "ANNUAL"}, {"label": "事假", "value": "PERSONAL"}, {"label": "病假", "value": "SICK"}, {"label": "调休", "value": "COMP"}]}, {"id": "leaveDuration", "type": "date-range-duration", "label": "请假起止时段与工作日天数", "span": 12, "required": true, "granularity": "HALF_DAY", "useHolidayCalendar": true}, {"id": "handoverUserId", "type": "user", "label": "工作交接人", "span": 12}, {"id": "reason", "type": "textarea", "label": "请假事由", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "证明附件(病假条等)", "span": 24}], "crossFieldValidations": []}', 1, 418, 'ACTIVE', 'admin');
+INSERT INTO wf_template (template_id, tenant_id, category_id, name, description, icon, tags_json, graph_json, form_schema_json, is_system, usage_count, status, create_by) VALUES ('tpl_overtime', 100000, 31, '加班与调休核算模板', '支持工作日历时长自动核算与主管审核', 'sparkles', '["人事", "加班"]', '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 310}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_mgr", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-加班与调休核算模板-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "leaveType", "type": "select", "label": "假期类型", "span": 12, "required": true, "options": [{"label": "年假", "value": "ANNUAL"}, {"label": "事假", "value": "PERSONAL"}, {"label": "病假", "value": "SICK"}, {"label": "调休", "value": "COMP"}]}, {"id": "leaveDuration", "type": "date-range-duration", "label": "请假起止时段与工作日天数", "span": 12, "required": true, "granularity": "HALF_DAY", "useHolidayCalendar": true}, {"id": "handoverUserId", "type": "user", "label": "工作交接人", "span": 12}, {"id": "reason", "type": "textarea", "label": "请假事由", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "证明附件(病假条等)", "span": 24}], "crossFieldValidations": []}', 1, 193, 'ACTIVE', 'admin');
+INSERT INTO wf_template (template_id, tenant_id, category_id, name, description, icon, tags_json, graph_json, form_schema_json, is_system, usage_count, status, create_by) VALUES ('tpl_lifecycle', 100000, 32, '员工入转调离全周期模板', '涵盖跨部门交接会签与行政/IT 经办开通或回收账号', 'sparkles', '["人事", "组织"]', '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_cs", "type": "APPROVAL", "title": "法务财务联合会签", "position": {"x": 360, "y": 170}, "config": {"approverSource": "ROLE", "roleCodes": ["legal", "finance", "admin"], "signMode": "ALL", "passPercent": 100, "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ALLOW", "verification": {"requireSignature": true, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 2880, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_handle", "type": "HANDLING", "title": "盖章与归档登记", "position": {"x": 360, "y": 320}, "config": {"handlerSource": "ROLE", "roleCodes": ["admin"], "requiredFields": [], "allowReturnForSupplement": true, "requireSignature": false}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 460}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_cs", "priority": 1, "isDefault": true}, {"id": "e2", "source": "node_cs", "target": "node_handle", "priority": 1, "isDefault": true}, {"id": "e3", "source": "node_handle", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-员工入转调离全周期模板-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', 1, 128, 'ACTIVE', 'admin');
+INSERT INTO wf_template (template_id, tenant_id, category_id, name, description, icon, tags_json, graph_json, form_schema_json, is_system, usage_count, status, create_by) VALUES ('tpl_seal', 100000, 22, '企业印章使用与外借模板', '内置高敏电子签收与印章保管人经办登记闭环', 'sparkles', '["行政", "用印"]', '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_handle", "type": "HANDLING", "title": "经办人执行登记", "position": {"x": 360, "y": 310}, "config": {"handlerSource": "ROLE", "roleCodes": ["admin"], "requiredFields": [], "allowReturnForSupplement": true, "requireSignature": false}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 450}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e2", "source": "node_mgr", "target": "node_handle", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_handle", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-企业印章使用与外借模板-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "contractNo", "type": "serial-no", "label": "合同编号", "span": 12, "serialRule": {"prefix": "HT-", "datePattern": "YYYYMM", "digits": 4, "resetCycle": "MONTHLY"}}, {"id": "customerId", "type": "business-entity", "label": "签约客户", "span": 12, "required": true, "dataSource": {"mode": "BIZ_ENTITY", "entityType": "customer"}}, {"id": "contractTitle", "type": "text", "label": "合同名称", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "合同总金额(元)", "span": 12, "precision": 2, "required": true, "showChineseUpper": true}, {"id": "signRegion", "type": "region-cascader", "label": "签约归属地区", "span": 12}, {"id": "attachments", "type": "upload-file", "label": "合同文本正本", "span": 12, "required": true}, {"id": "applicantSign", "type": "signature", "label": "经办人电子签名", "span": 12, "allowReuseLast": true}, {"id": "summary", "type": "textarea", "label": "核心条款与风险说明", "span": 24}], "crossFieldValidations": []}', 1, 247, 'ACTIVE', 'admin');
+INSERT INTO wf_template (template_id, tenant_id, category_id, name, description, icon, tags_json, graph_json, form_schema_json, is_system, usage_count, status, create_by) VALUES ('tpl_asset', 100000, 24, '固定资产领用与归还模板', '支持资产编号录入、部门审批及行政经办出库确认', 'sparkles', '["行政", "资产"]', '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_mgr", "type": "APPROVAL", "title": "直属主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_handle", "type": "HANDLING", "title": "经办人执行登记", "position": {"x": 360, "y": 310}, "config": {"handlerSource": "ROLE", "roleCodes": ["admin"], "requiredFields": [], "allowReturnForSupplement": true, "requireSignature": false}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 450}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_mgr", "priority": 1, "isDefault": true}, {"id": "e2", "source": "node_mgr", "target": "node_handle", "priority": 1, "isDefault": true}, {"id": "e_end", "source": "node_handle", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-固定资产领用与归还模板-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', 1, 139, 'ACTIVE', 'admin');
+INSERT INTO wf_template (template_id, tenant_id, category_id, name, description, icon, tags_json, graph_json, form_schema_json, is_system, usage_count, status, create_by) VALUES ('tpl_crm_credit', 100000, 41, '客户授信额度审批模板', '关联 CRM 客户档案与多级财务风控复核', 'sparkles', '["销售", "风控", "CRM"]', '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_dept_mgr", "type": "APPROVAL", "title": "部门主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_gw_amt", "type": "EXCLUSIVE_GATEWAY", "title": "金额分流", "position": {"x": 360, "y": 300}, "config": {}}, {"id": "node_fin_dir", "type": "APPROVAL", "title": "财务总监终审", "position": {"x": 180, "y": 440}, "config": {"approverSource": "ROLE", "roleCodes": ["finance_director", "admin"], "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ALLOW", "verification": {"requireSignature": true, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_fin_handle", "type": "HANDLING", "title": "财务出纳打款登记", "position": {"x": 360, "y": 580}, "config": {"handlerSource": "ROLE", "roleCodes": ["finance", "admin"], "requiredFields": ["paymentVoucher"], "allowReturnForSupplement": true, "requireSignature": false, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "NOTIFY"}}}, {"id": "node_cc", "type": "CC", "title": "抄送申请人与财务归档", "position": {"x": 360, "y": 710}, "config": {"approverSource": "INITIATOR", "allowInitiatorAddCc": true}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 830}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_dept_mgr", "priority": 1, "isDefault": true}, {"id": "e2", "source": "node_dept_mgr", "target": "node_gw_amt", "priority": 1, "isDefault": true}, {"id": "e3", "source": "node_gw_amt", "target": "node_fin_dir", "label": "金额 >= 5000", "priority": 1, "isDefault": false, "conditionGroup": {"logic": "AND", "rules": [{"field": "form.totalAmount", "operator": "GTE", "value": 5000}]}}, {"id": "e4", "source": "node_gw_amt", "target": "node_fin_handle", "label": "常规金额", "priority": 2, "isDefault": true}, {"id": "e5", "source": "node_fin_dir", "target": "node_fin_handle", "priority": 1, "isDefault": true}, {"id": "e6", "source": "node_fin_handle", "target": "node_cc", "priority": 1, "isDefault": true}, {"id": "e7", "source": "node_cc", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-客户授信额度审批模板-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "subject", "type": "text", "label": "申请主题", "span": 12, "required": true, "placeholder": "请输入申请主题"}, {"id": "deptId", "type": "dept", "label": "申请/归属部门", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "涉及金额(元)", "span": 12, "precision": 2}, {"id": "effectiveDate", "type": "date", "label": "期望生效/完成日期", "span": 12}, {"id": "detail", "type": "textarea", "label": "详细申请内容", "span": 24, "required": true}, {"id": "attachments", "type": "upload-file", "label": "相关佐证附件", "span": 24}], "crossFieldValidations": []}', 1, 112, 'ACTIVE', 'admin');
+INSERT INTO wf_template (template_id, tenant_id, category_id, name, description, icon, tags_json, graph_json, form_schema_json, is_system, usage_count, status, create_by) VALUES ('tpl_crm_quote', 100000, 42, '商机特价折扣审批模板', '按报价金额与折扣红线自动路由销售总监与财务复核', 'sparkles', '["销售", "报价", "CRM"]', '{"schemaVersion": 2, "preferredMode": "SIMPLE", "layoutDirection": "TB", "nodes": [{"id": "node_start", "type": "START", "title": "发起申请", "position": {"x": 360, "y": 40}, "config": {}}, {"id": "node_dept_mgr", "type": "APPROVAL", "title": "部门主管审批", "position": {"x": 360, "y": 170}, "config": {"approverSource": "DEPT_MANAGER", "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ESCALATE_LEADER", "verification": {"requireSignature": false, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_gw_amt", "type": "EXCLUSIVE_GATEWAY", "title": "金额分流", "position": {"x": 360, "y": 300}, "config": {}}, {"id": "node_fin_dir", "type": "APPROVAL", "title": "财务总监终审", "position": {"x": 180, "y": 440}, "config": {"approverSource": "ROLE", "roleCodes": ["finance_director", "admin"], "signMode": "SINGLE", "emptyAssigneePolicy": "ESCALATE_ADMIN", "selfApprovalPolicy": "ALLOW", "verification": {"requireSignature": true, "allowReuseSignature": true, "secondaryAuth": "NONE"}, "actions": {"allowReject": true, "rejectStrategies": ["TO_INITIATOR", "TO_PREVIOUS_NODE", "TO_SPECIFIED_NODE", "RETURN_TO_CURRENT", "TERMINATE"], "recalculateOnRoutingFieldChange": true, "allowTransfer": true, "allowConsult": true, "allowAddSign": true, "allowRemoveSign": true, "commentRequiredOnApprove": false, "commentRequiredOnReject": true}, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "ESCALATE"}}}, {"id": "node_fin_handle", "type": "HANDLING", "title": "财务出纳打款登记", "position": {"x": 360, "y": 580}, "config": {"handlerSource": "ROLE", "roleCodes": ["finance", "admin"], "requiredFields": ["paymentVoucher"], "allowReturnForSupplement": true, "requireSignature": false, "sla": {"enabled": true, "durationMinutes": 1440, "calendarMode": "WORKDAY", "timeoutAction": "NOTIFY"}}}, {"id": "node_cc", "type": "CC", "title": "抄送申请人与财务归档", "position": {"x": 360, "y": 710}, "config": {"approverSource": "INITIATOR", "allowInitiatorAddCc": true}}, {"id": "node_end", "type": "END", "title": "流程结束", "position": {"x": 360, "y": 830}, "config": {}}], "edges": [{"id": "e1", "source": "node_start", "target": "node_dept_mgr", "priority": 1, "isDefault": true}, {"id": "e2", "source": "node_dept_mgr", "target": "node_gw_amt", "priority": 1, "isDefault": true}, {"id": "e3", "source": "node_gw_amt", "target": "node_fin_dir", "label": "金额 >= 5000", "priority": 1, "isDefault": false, "conditionGroup": {"logic": "AND", "rules": [{"field": "form.totalAmount", "operator": "GTE", "value": 5000}]}}, {"id": "e4", "source": "node_gw_amt", "target": "node_fin_handle", "label": "常规金额", "priority": 2, "isDefault": true}, {"id": "e5", "source": "node_fin_dir", "target": "node_fin_handle", "priority": 1, "isDefault": true}, {"id": "e6", "source": "node_fin_handle", "target": "node_cc", "priority": 1, "isDefault": true}, {"id": "e7", "source": "node_cc", "target": "node_end", "priority": 1, "isDefault": true}], "settings": {"titleTemplate": "{starterName}-商机特价折扣审批模板-{date}", "dedupMode": "KEEP_FIRST", "duplicateGuard": {"enabled": false, "mode": "UNIQUE_FIELDS", "uniqueFields": [], "dateRangeField": null, "scopeStatuses": ["RUNNING", "PASSED", "AUTO_PASSED"]}, "allowInitiatorWithdraw": true, "allowApproverRecall": false, "allowUrgentUrge": true, "urgeCooldownMinutes": 60}}', '{"schemaVersion": 2, "layout": {"columns": 24, "labelPosition": "TOP", "gutter": 16}, "items": [{"id": "contractNo", "type": "serial-no", "label": "合同编号", "span": 12, "serialRule": {"prefix": "HT-", "datePattern": "YYYYMM", "digits": 4, "resetCycle": "MONTHLY"}}, {"id": "customerId", "type": "business-entity", "label": "签约客户", "span": 12, "required": true, "dataSource": {"mode": "BIZ_ENTITY", "entityType": "customer"}}, {"id": "contractTitle", "type": "text", "label": "合同名称", "span": 12, "required": true}, {"id": "totalAmount", "type": "money", "label": "合同总金额(元)", "span": 12, "precision": 2, "required": true, "showChineseUpper": true}, {"id": "signRegion", "type": "region-cascader", "label": "签约归属地区", "span": 12}, {"id": "attachments", "type": "upload-file", "label": "合同文本正本", "span": 12, "required": true}, {"id": "applicantSign", "type": "signature", "label": "经办人电子签名", "span": 12, "allowReuseLast": true}, {"id": "summary", "type": "textarea", "label": "核心条款与风险说明", "span": 24}], "crossFieldValidations": []}', 1, 156, 'ACTIVE', 'admin');
+
+-- 4. 默认 SLA 多级超时升级链 (OA/HR/CRM/AUTH/WORKFLOW)
+DELETE FROM wf_sla_escalation_rule WHERE tenant_id = 100000;
+INSERT INTO wf_sla_escalation_rule (tenant_id, business_module, level_no, timeout_minutes, action_type, action_target, enabled) VALUES (100000, 'OA', 1, 1440, 'NOTIFY', 'CURRENT_ASSIGNEE', 1);
+INSERT INTO wf_sla_escalation_rule (tenant_id, business_module, level_no, timeout_minutes, action_type, action_target, enabled) VALUES (100000, 'OA', 2, 2880, 'ESCALATE', 'DIRECT_LEADER', 1);
+INSERT INTO wf_sla_escalation_rule (tenant_id, business_module, level_no, timeout_minutes, action_type, action_target, enabled) VALUES (100000, 'OA', 3, 4320, 'NOTIFY', 'ROLE:admin', 1);
+INSERT INTO wf_sla_escalation_rule (tenant_id, business_module, level_no, timeout_minutes, action_type, action_target, enabled) VALUES (100000, 'HR', 1, 1440, 'NOTIFY', 'CURRENT_ASSIGNEE', 1);
+INSERT INTO wf_sla_escalation_rule (tenant_id, business_module, level_no, timeout_minutes, action_type, action_target, enabled) VALUES (100000, 'HR', 2, 2880, 'ESCALATE', 'DIRECT_LEADER', 1);
+INSERT INTO wf_sla_escalation_rule (tenant_id, business_module, level_no, timeout_minutes, action_type, action_target, enabled) VALUES (100000, 'HR', 3, 4320, 'NOTIFY', 'ROLE:admin', 1);
+INSERT INTO wf_sla_escalation_rule (tenant_id, business_module, level_no, timeout_minutes, action_type, action_target, enabled) VALUES (100000, 'CRM', 1, 1440, 'NOTIFY', 'CURRENT_ASSIGNEE', 1);
+INSERT INTO wf_sla_escalation_rule (tenant_id, business_module, level_no, timeout_minutes, action_type, action_target, enabled) VALUES (100000, 'CRM', 2, 2880, 'ESCALATE', 'DIRECT_LEADER', 1);
+INSERT INTO wf_sla_escalation_rule (tenant_id, business_module, level_no, timeout_minutes, action_type, action_target, enabled) VALUES (100000, 'CRM', 3, 4320, 'NOTIFY', 'ROLE:admin', 1);
+INSERT INTO wf_sla_escalation_rule (tenant_id, business_module, level_no, timeout_minutes, action_type, action_target, enabled) VALUES (100000, 'AUTH', 1, 1440, 'NOTIFY', 'CURRENT_ASSIGNEE', 1);
+INSERT INTO wf_sla_escalation_rule (tenant_id, business_module, level_no, timeout_minutes, action_type, action_target, enabled) VALUES (100000, 'AUTH', 2, 2880, 'ESCALATE', 'DIRECT_LEADER', 1);
+INSERT INTO wf_sla_escalation_rule (tenant_id, business_module, level_no, timeout_minutes, action_type, action_target, enabled) VALUES (100000, 'AUTH', 3, 4320, 'NOTIFY', 'ROLE:admin', 1);
+INSERT INTO wf_sla_escalation_rule (tenant_id, business_module, level_no, timeout_minutes, action_type, action_target, enabled) VALUES (100000, 'WORKFLOW', 1, 1440, 'NOTIFY', 'CURRENT_ASSIGNEE', 1);
+INSERT INTO wf_sla_escalation_rule (tenant_id, business_module, level_no, timeout_minutes, action_type, action_target, enabled) VALUES (100000, 'WORKFLOW', 2, 2880, 'ESCALATE', 'DIRECT_LEADER', 1);
+INSERT INTO wf_sla_escalation_rule (tenant_id, business_module, level_no, timeout_minutes, action_type, action_target, enabled) VALUES (100000, 'WORKFLOW', 3, 4320, 'NOTIFY', 'ROLE:admin', 1);
+
+-- 5. 清理废弃旧菜单路径并补齐 30 个工作流细粒度权限码
+UPDATE sys_menu SET visible = '1', status = '1', component = 'pages/workflow/ApprovalCenterPage' WHERE menu_id IN (1800, 1850);
+UPDATE sys_menu SET menu_name = '审批中心', path = '/workflow/tasks', component = 'pages/workflow/ApprovalCenterPage', perms = 'workflow:task:list', visible = '0', status = '0', order_num = 1 WHERE menu_id = 302;
+UPDATE sys_menu SET menu_name = '发起申请', path = '/workflow/launch', component = 'pages/workflow/LaunchCatalogPage', perms = 'workflow:process:start', visible = '0', status = '0', order_num = 2 WHERE menu_id = 300;
+UPDATE sys_menu SET menu_name = '模板市场', path = '/workflow/templates', component = 'pages/workflow/TemplateMarketPage', perms = 'workflow:template:list', visible = '0', status = '0', order_num = 3 WHERE menu_id = 613;
+UPDATE sys_menu SET menu_name = '流程治理', path = '/workflow/definitions', component = 'pages/workflow/ProcessManagePage', perms = 'workflow:definition:list', visible = '0', status = '0', order_num = 4 WHERE menu_id = 404;
+UPDATE sys_menu SET menu_name = '流程设计器', path = '/workflow/designer', component = 'pages/workflow/ProcessDesignerPage', perms = 'workflow:designer:access', visible = '0', status = '0', order_num = 5 WHERE menu_id = 400;
+UPDATE sys_menu SET menu_name = '低代码表单', path = '/workflow/forms', component = 'pages/workflow/FormManagePage', perms = 'workflow:form:list', visible = '0', status = '0', order_num = 6 WHERE menu_id = 403;
+UPDATE sys_menu SET menu_name = '流程监控', path = '/workflow/monitor', component = 'pages/workflow/WorkflowMonitorPage', perms = 'workflow:monitor:list', visible = '0', status = '0', order_num = 7 WHERE menu_id = 401;
+INSERT INTO sys_menu (menu_id, menu_name, parent_id, order_num, path, component, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, remark) VALUES (2301, '经办任务提交', 302, 20, '', NULL, 0, 0, 'F', '1', '0', 'workflow:task:handle', '#', 'admin', NOW(), 'v2.1 工作流权限') ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), perms = VALUES(perms), status = '0';
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES (1, 2301);
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id) SELECT role_id, 2301 FROM sys_role WHERE role_key IN ('common', 'employee', 'user', 'manager', 'dept_manager', 'finance', 'hr', 'legal', 'oa_clerk', 'sales_manager', 'sales_rep', 'crm_ops', 'customer_success');
+INSERT INTO sys_menu (menu_id, menu_name, parent_id, order_num, path, component, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, remark) VALUES (2302, '任务转办', 302, 21, '', NULL, 0, 0, 'F', '1', '0', 'workflow:task:transfer', '#', 'admin', NOW(), 'v2.1 工作流权限') ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), perms = VALUES(perms), status = '0';
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES (1, 2302);
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id) SELECT role_id, 2302 FROM sys_role WHERE role_key IN ('common', 'employee', 'user', 'manager', 'dept_manager', 'finance', 'hr', 'legal', 'oa_clerk', 'sales_manager', 'sales_rep', 'crm_ops', 'customer_success');
+INSERT INTO sys_menu (menu_id, menu_name, parent_id, order_num, path, component, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, remark) VALUES (2303, '任务委派征询', 302, 22, '', NULL, 0, 0, 'F', '1', '0', 'workflow:task:consult', '#', 'admin', NOW(), 'v2.1 工作流权限') ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), perms = VALUES(perms), status = '0';
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES (1, 2303);
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id) SELECT role_id, 2303 FROM sys_role WHERE role_key IN ('common', 'employee', 'user', 'manager', 'dept_manager', 'finance', 'hr', 'legal', 'oa_clerk', 'sales_manager', 'sales_rep', 'crm_ops', 'customer_success');
+INSERT INTO sys_menu (menu_id, menu_name, parent_id, order_num, path, component, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, remark) VALUES (2304, '审批代理设置', 302, 23, '', NULL, 0, 0, 'F', '1', '0', 'workflow:agent:manage', '#', 'admin', NOW(), 'v2.1 工作流权限') ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), perms = VALUES(perms), status = '0';
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES (1, 2304);
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id) SELECT role_id, 2304 FROM sys_role WHERE role_key IN ('common', 'employee', 'user', 'manager', 'dept_manager', 'finance', 'hr', 'legal', 'oa_clerk', 'sales_manager', 'sales_rep', 'crm_ops', 'customer_success');
+INSERT INTO sys_menu (menu_id, menu_name, parent_id, order_num, path, component, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, remark) VALUES (2305, '流程撤回', 302, 24, '', NULL, 0, 0, 'F', '1', '0', 'workflow:process:withdraw', '#', 'admin', NOW(), 'v2.1 工作流权限') ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), perms = VALUES(perms), status = '0';
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES (1, 2305);
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id) SELECT role_id, 2305 FROM sys_role WHERE role_key IN ('common', 'employee', 'user', 'manager', 'dept_manager', 'finance', 'hr', 'legal', 'oa_clerk', 'sales_manager', 'sales_rep', 'crm_ops', 'customer_success');
+INSERT INTO sys_menu (menu_id, menu_name, parent_id, order_num, path, component, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, remark) VALUES (2306, '草稿箱管理', 300, 20, '', NULL, 0, 0, 'F', '1', '0', 'workflow:draft:manage', '#', 'admin', NOW(), 'v2.1 工作流权限') ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), perms = VALUES(perms), status = '0';
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES (1, 2306);
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id) SELECT role_id, 2306 FROM sys_role WHERE role_key IN ('common', 'employee', 'user', 'manager', 'dept_manager', 'finance', 'hr', 'legal', 'oa_clerk', 'sales_manager', 'sales_rep', 'crm_ops', 'customer_success');
+INSERT INTO sys_menu (menu_id, menu_name, parent_id, order_num, path, component, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, remark) VALUES (2307, '安装模板', 613, 20, '', NULL, 0, 0, 'F', '1', '0', 'workflow:template:install', '#', 'admin', NOW(), 'v2.1 工作流权限') ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), perms = VALUES(perms), status = '0';
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES (1, 2307);
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id) SELECT role_id, 2307 FROM sys_role WHERE role_key IN ('manager', 'dept_manager');
+INSERT INTO sys_menu (menu_id, menu_name, parent_id, order_num, path, component, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, remark) VALUES (2308, '模板市场维护', 613, 21, '', NULL, 0, 0, 'F', '1', '0', 'workflow:template:manage', '#', 'admin', NOW(), 'v2.1 工作流权限') ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), perms = VALUES(perms), status = '0';
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES (1, 2308);
+INSERT INTO sys_menu (menu_id, menu_name, parent_id, order_num, path, component, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, remark) VALUES (2309, '流程发布', 404, 20, '', NULL, 0, 0, 'F', '1', '0', 'workflow:definition:publish', '#', 'admin', NOW(), 'v2.1 工作流权限') ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), perms = VALUES(perms), status = '0';
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES (1, 2309);
+INSERT INTO sys_menu (menu_id, menu_name, parent_id, order_num, path, component, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, remark) VALUES (2310, '流程归档与恢复', 404, 21, '', NULL, 0, 0, 'F', '1', '0', 'workflow:definition:archive', '#', 'admin', NOW(), 'v2.1 工作流权限') ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), perms = VALUES(perms), status = '0';
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES (1, 2310);
+INSERT INTO sys_menu (menu_id, menu_name, parent_id, order_num, path, component, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, remark) VALUES (2311, '在途实例热迁移', 404, 22, '', NULL, 0, 0, 'F', '1', '0', 'workflow:definition:migrate', '#', 'admin', NOW(), 'v2.1 工作流权限') ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), perms = VALUES(perms), status = '0';
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES (1, 2311);
+INSERT INTO sys_menu (menu_id, menu_name, parent_id, order_num, path, component, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, remark) VALUES (2312, '流程导入导出', 404, 23, '', NULL, 0, 0, 'F', '1', '0', 'workflow:definition:io', '#', 'admin', NOW(), 'v2.1 工作流权限') ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), perms = VALUES(perms), status = '0';
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES (1, 2312);
+INSERT INTO sys_menu (menu_id, menu_name, parent_id, order_num, path, component, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, remark) VALUES (2313, '流程设计器访问', 400, 20, '', NULL, 0, 0, 'F', '1', '0', 'workflow:designer:access', '#', 'admin', NOW(), 'v2.1 工作流权限') ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), perms = VALUES(perms), status = '0';
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES (1, 2313);
+INSERT INTO sys_menu (menu_id, menu_name, parent_id, order_num, path, component, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, remark) VALUES (2314, '流程内存仿真', 400, 21, '', NULL, 0, 0, 'F', '1', '0', 'workflow:designer:simulate', '#', 'admin', NOW(), 'v2.1 工作流权限') ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), perms = VALUES(perms), status = '0';
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES (1, 2314);
+INSERT INTO sys_menu (menu_id, menu_name, parent_id, order_num, path, component, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, remark) VALUES (2315, '表单编辑设计', 403, 20, '', NULL, 0, 0, 'F', '1', '0', 'workflow:form:edit', '#', 'admin', NOW(), 'v2.1 工作流权限') ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), perms = VALUES(perms), status = '0';
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES (1, 2315);
+INSERT INTO sys_menu (menu_id, menu_name, parent_id, order_num, path, component, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, remark) VALUES (2316, '表单发布', 403, 21, '', NULL, 0, 0, 'F', '1', '0', 'workflow:form:publish', '#', 'admin', NOW(), 'v2.1 工作流权限') ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), perms = VALUES(perms), status = '0';
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES (1, 2316);
+INSERT INTO sys_menu (menu_id, menu_name, parent_id, order_num, path, component, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, remark) VALUES (2317, '表单删除', 403, 22, '', NULL, 0, 0, 'F', '1', '0', 'workflow:form:remove', '#', 'admin', NOW(), 'v2.1 工作流权限') ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), perms = VALUES(perms), status = '0';
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES (1, 2317);
+INSERT INTO sys_menu (menu_id, menu_name, parent_id, order_num, path, component, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, remark) VALUES (2318, '表单数据台账查看', 403, 23, '', NULL, 0, 0, 'F', '1', '0', 'workflow:form:data:view', '#', 'admin', NOW(), 'v2.1 工作流权限') ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), perms = VALUES(perms), status = '0';
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES (1, 2318);
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id) SELECT role_id, 2318 FROM sys_role WHERE role_key IN ('common', 'employee', 'user', 'dept_manager');
+INSERT INTO sys_menu (menu_id, menu_name, parent_id, order_num, path, component, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, remark) VALUES (2319, '表单数据台账导出', 403, 24, '', NULL, 0, 0, 'F', '1', '0', 'workflow:form:data:export', '#', 'admin', NOW(), 'v2.1 工作流权限') ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), perms = VALUES(perms), status = '0';
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES (1, 2319);
+INSERT INTO sys_menu (menu_id, menu_name, parent_id, order_num, path, component, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, remark) VALUES (2320, '流程实例管理员干预', 401, 20, '', NULL, 0, 0, 'F', '1', '0', 'workflow:process:intervene', '#', 'admin', NOW(), 'v2.1 工作流权限') ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), perms = VALUES(perms), status = '0';
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES (1, 2320);
+INSERT INTO sys_menu (menu_id, menu_name, parent_id, order_num, path, component, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, remark) VALUES (2321, '告警处置', 401, 21, '', NULL, 0, 0, 'F', '1', '0', 'workflow:alert:handle', '#', 'admin', NOW(), 'v2.1 工作流权限') ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), perms = VALUES(perms), status = '0';
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES (1, 2321);
+INSERT INTO sys_menu (menu_id, menu_name, parent_id, order_num, path, component, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, remark) VALUES (2322, '回调死信重放', 401, 22, '', NULL, 0, 0, 'F', '1', '0', 'workflow:dlq:replay', '#', 'admin', NOW(), 'v2.1 工作流权限') ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), perms = VALUES(perms), status = '0';
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES (1, 2322);
+INSERT INTO sys_menu (menu_id, menu_name, parent_id, order_num, path, component, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, remark) VALUES (2323, 'SLA升级链配置', 401, 23, '', NULL, 0, 0, 'F', '1', '0', 'workflow:sla:manage', '#', 'admin', NOW(), 'v2.1 工作流权限') ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), perms = VALUES(perms), status = '0';
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES (1, 2323);
+INSERT INTO sys_menu (menu_id, menu_name, parent_id, order_num, path, component, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, remark) VALUES (2324, '任务减签', 302, 25, '', NULL, 0, 0, 'F', '1', '0', 'workflow:task:remove-sign', '#', 'admin', NOW(), 'v2.1 工作流权限') ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), perms = VALUES(perms), status = '0';
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES (1, 2324);
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id) SELECT role_id, 2324 FROM sys_role WHERE role_key IN ('common', 'employee', 'user', 'manager', 'dept_manager', 'finance', 'hr', 'legal', 'oa_clerk', 'sales_manager', 'sales_rep', 'crm_ops', 'customer_success');
+-- 回收普通员工角色对流程管理入口（流程监控/设计器/表单/治理）的越权菜单授权
+DELETE FROM sys_role_menu
+WHERE menu_id IN (4, 400, 401, 403, 404, 2307, 2308, 2309, 2310, 2311, 2312, 2313, 2314, 2315, 2316, 2317, 2319, 2320, 2321, 2322, 2323)
+  AND role_id IN (SELECT role_id FROM sys_role WHERE role_key IN ('common', 'employee', 'user'));
+SET FOREIGN_KEY_CHECKS = 1;
+-- [WF-V2.1-SEED-END]
