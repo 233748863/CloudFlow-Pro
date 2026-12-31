@@ -1780,6 +1780,8 @@ export default function MeetingCenterPage({ defaultTab = 'board' }: { defaultTab
         onOpenChange={(open) => {
           if (!open) setSelectedBooking(null);
         }}
+        approvalInstanceId={(selectedBooking as { instanceId?: string } | undefined)?.instanceId}
+        onApprovalActionCompleted={() => void queryClient.invalidateQueries({ queryKey: ['oa', 'meeting'] })}
         title={selectedBooking?.title || '会议详情'}
         description={
           selectedBooking

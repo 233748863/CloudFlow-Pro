@@ -6,6 +6,8 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { EmbeddedApprovalTimeline } from '@/components/patterns/workflow/EmbeddedApprovalTimeline';
 import { cn } from '@/lib/utils';
 
 export interface DetailDrawerProps {
@@ -16,6 +18,8 @@ export interface DetailDrawerProps {
   headerExtra?: React.ReactNode;
   footer?: React.ReactNode;
   size?: 'sm' | 'md' | 'lg' | 'xl';
+  approvalInstanceId?: string | null;
+  onApprovalActionCompleted?: () => void;
   className?: string;
   bodyClassName?: string;
   children: React.ReactNode;
@@ -29,6 +33,8 @@ export function DetailDrawer({
   headerExtra,
   footer,
   size = 'lg',
+  approvalInstanceId,
+  onApprovalActionCompleted,
   className,
   bodyClassName,
   children,
@@ -53,7 +59,23 @@ export function DetailDrawer({
         </SheetHeader>
 
         <div className={cn('min-h-0 flex-1 overflow-y-auto px-5 py-4', bodyClassName)}>
-          {children}
+          {approvalInstanceId ? (
+            <Tabs defaultValue="detail" className="space-y-3">
+              <TabsList>
+                <TabsTrigger value="detail" className="text-xs">业务单据详情</TabsTrigger>
+                <TabsTrigger value="approval" className="text-xs">审批进度与轨迹</TabsTrigger>
+              </TabsList>
+              <TabsContent value="detail">{children}</TabsContent>
+              <TabsContent value="approval">
+                <EmbeddedApprovalTimeline
+                  instanceId={approvalInstanceId}
+                  onActionCompleted={onApprovalActionCompleted}
+                />
+              </TabsContent>
+            </Tabs>
+          ) : (
+            children
+          )}
         </div>
 
         {footer ? (

@@ -1605,6 +1605,8 @@ export default function ExpensePaymentCenterPage({ defaultTab = 'trips' }: { def
           if (!open) setDrawerEntity(null);
         }}
         size="lg"
+        approvalInstanceId={drawerEntity?.data.instanceId}
+        onApprovalActionCompleted={() => void queryClient.invalidateQueries({ queryKey: ['oa', 'finance'] })}
         title={
           drawerEntity?.kind === 'trip'
             ? `出差申请 · ${drawerEntity.data.destination}`

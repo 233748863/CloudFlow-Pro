@@ -15,6 +15,7 @@ import {
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
 import { UnifiedOrgPicker } from '@/components/patterns/org-picker/UnifiedOrgPicker';
+import { ApprovalStatusBadge } from '@/components/patterns/workflow';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -780,7 +781,21 @@ export default function HrAttendanceLeavePage({ defaultTab = 'records' }: { defa
                 { key: 'emp', title: '员工', render: (r) => r.employeeName || `#${r.employeeId}` },
                 { key: 'type', title: '类型', width: 80, render: (r) => r.requestType },
                 { key: 'period', title: '时段', render: (r) => `${formatDateText(r.startTime)} ~ ${formatDateText(r.endTime)}` },
-                { key: 'status', title: '状态', width: 90, render: (r) => <Badge tone={statusMeta(r.status).tone}>{statusMeta(r.status).label}</Badge> },
+                {
+                  key: 'status',
+                  title: '状态',
+                  width: 100,
+                  render: (r) =>
+                    r.processInstanceId ? (
+                      <ApprovalStatusBadge
+                        instanceId={r.processInstanceId}
+                        status={r.status}
+                        onActionCompleted={() => void timeRequestsQuery.refetch()}
+                      />
+                    ) : (
+                      <Badge tone={statusMeta(r.status).tone}>{statusMeta(r.status).label}</Badge>
+                    ),
+                },
                 {
                   key: 'ops',
                   title: '操作',
@@ -831,7 +846,21 @@ export default function HrAttendanceLeavePage({ defaultTab = 'records' }: { defa
               { key: 'date', title: '加班日期', width: 110, render: (r) => formatDateText(r.overtimeDate) },
               { key: 'hrs', title: '申请/核定(h)', width: 110, align: 'right', render: (r) => `${r.appliedHours ?? 0} / ${r.approvedHours ?? '—'}` },
               { key: 'mode', title: '结算方式', width: 100, render: (r) => r.settlementMode || '—' },
-              { key: 'status', title: '状态', width: 100, render: (r) => <Badge tone={statusMeta(r.status).tone}>{statusMeta(r.status).label}</Badge> },
+              {
+                key: 'status',
+                title: '状态',
+                width: 104,
+                render: (r) =>
+                  r.processInstanceId ? (
+                    <ApprovalStatusBadge
+                      instanceId={r.processInstanceId}
+                      status={r.status}
+                      onActionCompleted={() => void overtimeQuery.refetch()}
+                    />
+                  ) : (
+                    <Badge tone={statusMeta(r.status).tone}>{statusMeta(r.status).label}</Badge>
+                  ),
+              },
               {
                 key: 'ops',
                 title: '操作',
@@ -867,7 +896,21 @@ export default function HrAttendanceLeavePage({ defaultTab = 'records' }: { defa
               { key: 'emp', title: '申请人', render: (r) => r.employeeName || `#${r.employeeId ?? '-'}` },
               { key: 'type', title: '调班类型', render: (r) => r.requestType || '—' },
               { key: 'dates', title: '日期', render: (r) => `${formatDateText(r.fromDate)} → ${formatDateText(r.toDate)}` },
-              { key: 'status', title: '状态', width: 100, render: (r) => <Badge tone={statusMeta(r.status).tone}>{statusMeta(r.status).label}</Badge> },
+              {
+                key: 'status',
+                title: '状态',
+                width: 104,
+                render: (r) =>
+                  r.processInstanceId ? (
+                    <ApprovalStatusBadge
+                      instanceId={r.processInstanceId}
+                      status={r.status}
+                      onActionCompleted={() => void shiftRequestsQuery.refetch()}
+                    />
+                  ) : (
+                    <Badge tone={statusMeta(r.status).tone}>{statusMeta(r.status).label}</Badge>
+                  ),
+              },
               {
                 key: 'ops',
                 title: '操作',
@@ -904,7 +947,21 @@ export default function HrAttendanceLeavePage({ defaultTab = 'records' }: { defa
               { key: 'date', title: '考勤日期', width: 110, render: (r) => formatDateText(r.attendanceDate) },
               { key: 'type', title: '异常类型', width: 110, render: (r) => r.exceptionType },
               { key: 'reason', title: '申诉理由', render: (r) => r.reason },
-              { key: 'status', title: '状态', width: 100, render: (r) => <Badge tone={statusMeta(r.status).tone}>{statusMeta(r.status).label}</Badge> },
+              {
+                key: 'status',
+                title: '状态',
+                width: 104,
+                render: (r) =>
+                  (r as { processInstanceId?: string }).processInstanceId ? (
+                    <ApprovalStatusBadge
+                      instanceId={(r as { processInstanceId?: string }).processInstanceId}
+                      status={r.status}
+                      onActionCompleted={() => void appealsQuery.refetch()}
+                    />
+                  ) : (
+                    <Badge tone={statusMeta(r.status).tone}>{statusMeta(r.status).label}</Badge>
+                  ),
+              },
               {
                 key: 'ops',
                 title: '操作',

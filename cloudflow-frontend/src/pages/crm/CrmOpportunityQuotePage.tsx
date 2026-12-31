@@ -42,6 +42,7 @@ import {
   labelOf,
 } from '@/lib/enum-labels';
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
+import { ApprovalStatusBadge } from '@/components/patterns/workflow';
 import { BusinessEntityPicker } from '@/components/patterns/entity-picker/BusinessEntityPicker';
 import { CrmOpportunityDetailSheet } from './_components/CrmOpportunityDetailSheet';
 import { CrmTable, type CrmTableColumn } from '@/components/ui/crm-table';
@@ -306,6 +307,17 @@ export function CrmOpportunityQuotePage({
       title: '审批与状态',
       width: 130,
       render: (r) => {
+        const instId = (r as { processInstanceId?: string; instanceId?: string }).processInstanceId
+          ?? (r as { instanceId?: string }).instanceId;
+        if (instId) {
+          return (
+            <ApprovalStatusBadge
+              instanceId={instId}
+              status={r.approvalStatus || r.status}
+              onActionCompleted={() => void queryClient.invalidateQueries({ queryKey: ['crm'] })}
+            />
+          );
+        }
         const meta = quoteStatusMeta[r.status] || {
           label: labelOf(r.status, COMMON_STATUS_LABELS),
           tone: 'neutral' as BadgeTone,

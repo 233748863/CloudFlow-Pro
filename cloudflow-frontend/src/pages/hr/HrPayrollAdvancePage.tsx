@@ -543,6 +543,8 @@ export default function HrPayrollAdvancePage({ defaultTab = 'batches' }: { defau
         open={selectedBatchId != null}
         onOpenChange={(open) => { if (!open) setSelectedBatchId(null); }}
         size="xl"
+        approvalInstanceId={(detail as { processInstanceId?: string } | undefined)?.processInstanceId}
+        onApprovalActionCompleted={() => void queryClient.invalidateQueries({ queryKey: ['hr'] })}
         title={detail?.batchNo || '算薪批次明细'}
         description={detail ? `${detail.periodMonth} · SHA-256 封存校验 ${detail.sealHash ? detail.sealHash.slice(0, 12) + '…' : '待封存'}` : ''}
         footer={

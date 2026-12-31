@@ -1,73 +1,87 @@
-import request from '@/services/http';
-import type { PageResultData, ProcessDefinitionItem } from './definitions';
+import { http } from '@/services/http';
+import type {
+  DefinitionItemVO,
+  FormSchemaDsl,
+  PageResult,
+  TemplateItemVO,
+  TemplatePreviewVO,
+  WorkflowGraphDsl,
+} from './types';
 
-export interface WorkflowTemplateItem {
-  id: string;
-  name: string;
-  description?: string;
-  categoryId?: string;
-  categoryName?: string;
-  tags?: string[];
-  definition?: unknown;
-  previewImage?: string;
-  createdBy?: string;
-  createdByName?: string;
-  createdAt?: string;
-  updatedAt?: string;
-  usageCount?: number;
-  isSystem?: boolean;
-  status?: string;
-}
+const BASE = '/workflow/v2/templates';
 
-export interface WorkflowTemplateSavePayload {
-  name: string;
-  description?: string;
-  categoryId?: string;
-  tags?: string[];
-  definition?: unknown;
-  status?: string;
-}
-
-export function listWorkflowTemplates(params?: {
-  categoryId?: string;
+export interface TemplateListParams {
+  categoryId?: number;
   keyword?: string;
-  tags?: string;
-  page?: number;
-  size?: number;
-}): Promise<PageResultData<WorkflowTemplateItem>> {
-  return request.get<PageResultData<WorkflowTemplateItem>>('/workflow/templates', {
-    params,
-    silent: true,
-  });
+  source?: string;
+  sortBy?: 'POPULAR' | 'LATEST' | string;
+  pageNum?: number;
+  pageSize?: number;
 }
 
-export function listTemplateTags(limit = 16): Promise<string[]> {
-  return request.get<string[]>('/workflow/templates/tags', { params: { limit }, silent: true });
+export function listTemplates(params: TemplateListParams = {}): Promise<PageResult<TemplateItemVO>> {
+  return http.get<PageResult<TemplateItemVO>>(BASE, { params, silent: true });
 }
 
-export function createWorkflowTemplate(
-  payload: WorkflowTemplateSavePayload,
-): Promise<WorkflowTemplateItem> {
-  return request.post<WorkflowTemplateItem>('/workflow/templates', payload);
+export function previewTemplate(templateId: string): Promise<TemplatePreviewVO> {
+  return http.get<TemplatePreviewVO>(`${BASE}/${encodeURIComponent(templateId)}/preview`, { silent: true });
 }
 
-export function updateWorkflowTemplate(
-  id: string,
-  payload: WorkflowTemplateSavePayload,
-): Promise<WorkflowTemplateItem> {
-  return request.put<WorkflowTemplateItem>(`/workflow/templates/${encodeURIComponent(id)}`, payload);
+export function installTemplate(
+  templateId: string,
+  payload: {
+    processName?: string;
+    processKey?: string;
+    categoryId?: number;
+    businessType?: string;
+    cloneForm?: boolean;
+  } = {},
+): Promise<DefinitionItemVO> {
+  return http.post<DefinitionItemVO>(`${BASE}/${encodeURIComponent(templateId)}/install`, payload);
 }
 
-export function deleteWorkflowTemplate(id: string): Promise<void> {
-  return request.delete<void>(`/workflow/templates/${encodeURIComponent(id)}`);
+export function saveDefinitionAsTemplate(
+  definitionId: string,
+  payload: {
+    name?: string;
+    description?: string;
+    categoryId?: number;
+    icon?: string;
+    tags?: string[];
+  } = {},
+): Promise<TemplateItemVO> {
+  return http.post<TemplateItemVO>(`${BASE}/from-definition/${encodeURIComponent(definitionId)}`, payload);
 }
 
-export function createWorkflowFromTemplate(
-  id: string,
-  payload: { processName: string; processKey?: string; description?: string; categoryId?: number },
-): Promise<ProcessDefinitionItem> {
-  return request.post<ProcessDefinitionItem>(
-    `/workflow/templates/${encodeURIComponent(id)}/create-workflow`,
-    payload,
-  );
+export function createTemplate(payload: {
+  categoryId?: number;
+  name: string;
+  description?: string;
+  icon?: string;
+  tags?: string[];
+  graph?: WorkflowGraphDsl;
+  formSchema?: FormSchemaDsl;
+  status?: string;
+}): Promise<TemplateItemVO> {
+  return http.post<TemplateItemVO>(BASE, payload);
+}
+
+export function updateTemplate(
+  templateId: string,
+  payload: {
+    categoryId?: number;
+    name: string;
+    description?: string;
+    icon?: string;
+    tags?: string[];
+    graph?: WorkflowGraphDsl;
+    formSchema?: FormSchemaDsl;
+    status?: string;
+  },
+): Promise<TemplateItemVO> {
+  return http.put<TemplateItemVO>(`${BASE}/${encodeURIComponent(templateId)}`, payload);
+}
+
+export function deleteTemplate(templateId: string): Promise<void> {
+  return http.delete<void>(`${BASE}/${encodeURIComponent(templateId)}`);
 }

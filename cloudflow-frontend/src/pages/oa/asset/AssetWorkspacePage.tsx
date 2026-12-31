@@ -1401,6 +1401,8 @@ export default function AssetWorkspacePage({ defaultTab = 'assets' }: { defaultT
         onOpenChange={(open) => {
           if (!open) setDrawerAssetId(null);
         }}
+        approvalInstanceId={(drawerAsset as { instanceId?: string } | undefined)?.instanceId}
+        onApprovalActionCompleted={() => void queryClient.invalidateQueries({ queryKey: ['oa', 'asset'] })}
         title={drawerAsset?.name || '资产详情'}
         description={
           drawerAsset

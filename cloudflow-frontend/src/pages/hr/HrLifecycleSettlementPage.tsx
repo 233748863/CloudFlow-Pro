@@ -476,6 +476,8 @@ export default function HrLifecycleSettlementPage({ defaultTab = 'applications' 
         open={taskApp != null}
         onOpenChange={(open) => { if (!open) setTaskApp(null); }}
         size="lg"
+        approvalInstanceId={taskApp?.processInstanceId}
+        onApprovalActionCompleted={() => void queryClient.invalidateQueries({ queryKey: ['hr'] })}
         title={`交接/入职任务 · ${taskApp?.applicationNo || ''}`}
         description={taskApp ? `${LIFECYCLE_TYPE_LABELS[taskApp.type] || taskApp.type} · ${taskApp.name || ''}` : ''}
       >
@@ -510,6 +512,8 @@ export default function HrLifecycleSettlementPage({ defaultTab = 'applications' 
         open={workspaceSettlementId != null}
         onOpenChange={(open) => { if (!open) setWorkspaceSettlementId(null); }}
         size="xl"
+        approvalInstanceId={(ws?.settlement as { processInstanceId?: string } | undefined)?.processInstanceId}
+        onApprovalActionCompleted={() => void queryClient.invalidateQueries({ queryKey: ['hr'] })}
         title={ws?.settlement?.settlementNo || '离职结算全链路工作台'}
         description={ws?.settlement ? `${ws.settlement.employeeName || ''} · 离职日 ${formatDateText(ws.settlement.resignDate)}` : ''}
         headerExtra={

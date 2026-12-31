@@ -2686,3 +2686,363 @@ html[data-accent] .ui-mc__heading > svg {
 html[data-accent] .ui-mc__icard[data-open="true"] {
   box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--aui-primary) 42%, transparent), 0 6px 16px -10px rgba(0, 0, 0, 0.14);
 }
+
+/* === 9. Workflow & Flow Builder 动态画布动效（移植自 ui-vault affectui workflow-builder + flow-builder，100% 令牌驱动） === */
+@keyframes wf-pro-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes wf-pro-trace1 {
+  0% {
+    stroke-dashoffset: 0.12;
+    opacity: 0;
+  }
+  18%, 80% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -0.88;
+    opacity: 0;
+  }
+}
+@keyframes wf-pro-trace2 {
+  0% {
+    stroke-dashoffset: 0.08;
+    opacity: 0;
+  }
+  18%, 80% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -0.92;
+    opacity: 0;
+  }
+}
+@keyframes wf-pro-trace3 {
+  0% {
+    stroke-dashoffset: 0.04;
+    opacity: 0;
+  }
+  18%, 80% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -0.96;
+    opacity: 0;
+  }
+}
+@keyframes wf-pro-port-glow {
+  0%, 30% {
+    background-color: var(--primary);
+    box-shadow:
+      0 0 0 2px var(--primary),
+      0 0 12px color-mix(in srgb, var(--primary) 75%, transparent);
+    scale: 1.45;
+  }
+  100% {
+    scale: 1;
+  }
+}
+@keyframes wf-pro-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+@keyframes wf-pro-draft-dash {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+@keyframes wf-pro-running-ring {
+  0%, 100% {
+    box-shadow:
+      0 0 0 1.5px var(--primary),
+      0 0 0 4px color-mix(in srgb, var(--primary) 16%, transparent),
+      0 8px 22px -10px color-mix(in srgb, var(--primary) 35%, transparent);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1.5px var(--primary),
+      0 0 0 7px color-mix(in srgb, var(--primary) 8%, transparent),
+      0 10px 26px -10px color-mix(in srgb, var(--primary) 45%, transparent);
+  }
+}
+
+/* 极简流（flow-builder 动效） */
+@keyframes wf-flb-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.975);
+    filter: blur(1.5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+@keyframes wf-flb-draw {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@keyframes wf-flb-run {
+  0% {
+    transform: translateY(-16px);
+    opacity: 0;
+  }
+  20%, 80% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(44px);
+    opacity: 0;
+  }
+}
+@keyframes wf-flb-sweep {
+  from {
+    background-position: -100% 0;
+  }
+  to {
+    background-position: 200% 0;
+  }
+}
+@keyframes wf-flb-done-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes wf-flb-tag {
+  from {
+    opacity: 0;
+    scale: 0.88;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+/* 专业画布节点与连线动效类 */
+.wf-pro-node-enter {
+  animation: wf-pro-pop 280ms var(--aui-ease, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+.wf-pro-card {
+  transition:
+    border-color 160ms ease,
+    box-shadow 180ms ease,
+    opacity 200ms ease,
+    transform 160ms var(--aui-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.wf-pro-card:hover {
+  box-shadow: 0 6px 18px -10px color-mix(in srgb, var(--foreground) 18%, transparent);
+}
+.wf-pro-card[data-dragging="true"] {
+  box-shadow:
+    0 0 0 1.5px var(--primary),
+    0 18px 36px -14px color-mix(in srgb, var(--foreground) 28%, transparent);
+  transform: scale(1.018);
+}
+.wf-pro-card[data-sim-state="running"] {
+  border-color: var(--primary);
+  animation: wf-pro-running-ring 1.6s ease-in-out infinite;
+}
+.wf-pro-card[data-sim-state="done"] {
+  border-color: var(--success);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--success) 45%, transparent),
+    0 4px 14px -8px color-mix(in srgb, var(--success) 35%, transparent);
+}
+.wf-pro-card[data-sim-state="skipped"] {
+  opacity: 0.48;
+  border-style: dashed;
+}
+
+.wf-pro-handle {
+  transition:
+    scale 160ms var(--aui-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    background-color 140ms ease,
+    box-shadow 140ms ease;
+}
+.wf-pro-handle:hover {
+  scale: 1.35;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 26%, transparent);
+}
+.wf-pro-handle[data-arrived="true"] {
+  animation: wf-pro-port-glow 720ms var(--aui-ease, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+.wf-pro-edge-lit {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: wf-pro-draw 460ms var(--aui-ease, cubic-bezier(0.22, 1, 0.36, 1)) forwards;
+}
+.wf-pro-trace-1 {
+  stroke-dasharray: 0.11 0.89;
+  stroke-linecap: round;
+  animation: wf-pro-trace1 1.45s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+.wf-pro-trace-2 {
+  stroke-dasharray: 0.07 0.93;
+  stroke-linecap: round;
+  animation: wf-pro-trace2 1.45s cubic-bezier(0.4, 0, 0.2, 1) 120ms infinite;
+}
+.wf-pro-trace-3 {
+  stroke-dasharray: 0.03 0.97;
+  stroke-linecap: round;
+  animation: wf-pro-trace3 1.45s cubic-bezier(0.4, 0, 0.2, 1) 240ms infinite;
+}
+.wf-pro-edge-draft {
+  stroke: var(--primary);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+  animation: wf-pro-draft-dash 750ms linear infinite;
+}
+
+.wf-pro-done-badge {
+  animation: wf-flb-done-pop 280ms var(--aui-ease, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+.wf-pro-dropzone {
+  position: relative;
+  transition: box-shadow 180ms ease;
+}
+.wf-pro-dropzone[data-drag-over="true"] {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--primary) 60%, transparent);
+}
+
+/* 极简流节点与纵向流光连接线 */
+.wf-flb-step {
+  animation: wf-flb-in 380ms var(--aui-ease, cubic-bezier(0.22, 1, 0.36, 1)) calc(var(--wf-i, 0) * 38ms) both;
+  transition: opacity 220ms ease;
+}
+.wf-flb-card {
+  transition:
+    border-color 160ms ease,
+    box-shadow 180ms ease,
+    opacity 200ms ease,
+    transform 160ms var(--aui-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.wf-flb-card:hover {
+  box-shadow: 0 6px 18px -10px color-mix(in srgb, var(--foreground) 16%, transparent);
+}
+.wf-flb-card:active {
+  transform: scale(0.988);
+}
+.wf-flb-card[data-sim-state="running"] {
+  border-color: var(--primary);
+  animation: wf-pro-running-ring 1.6s ease-in-out infinite;
+}
+.wf-flb-card[data-sim-state="done"] {
+  border-color: var(--success);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--success) 42%, transparent),
+    0 4px 14px -8px color-mix(in srgb, var(--success) 32%, transparent);
+}
+.wf-flb-card[data-sim-state="skipped"] {
+  opacity: 0.48;
+  border-style: dashed;
+}
+
+.wf-flb-link {
+  position: relative;
+  width: 1.5px;
+  overflow: hidden;
+  background-color: var(--border);
+  transform-origin: top center;
+  animation: wf-flb-draw 260ms var(--aui-ease, cubic-bezier(0.22, 1, 0.36, 1)) both;
+  transition: background-color 220ms ease;
+}
+.wf-flb-link[data-flow="done"] {
+  background-color: color-mix(in srgb, var(--success) 68%, var(--border));
+}
+.wf-flb-link[data-flow="running"] {
+  background-color: color-mix(in srgb, var(--primary) 42%, var(--border));
+}
+.wf-flb-link[data-flow="running"]::after,
+.wf-flb-link[data-flow="done"]::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 2.5px;
+  height: 16px;
+  margin-left: -1.25px;
+  border-radius: 9999px;
+  animation: wf-flb-run 1.05s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+.wf-flb-link[data-flow="running"]::after {
+  background: linear-gradient(transparent, var(--primary));
+  filter: drop-shadow(0 0 4px var(--primary));
+}
+.wf-flb-link[data-flow="done"]::after {
+  background: linear-gradient(transparent, var(--success));
+  filter: drop-shadow(0 0 3px var(--success));
+  animation-duration: 1.8s;
+}
+
+.wf-flb-meter {
+  height: 2.5px;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 9999px;
+  background-color: color-mix(in srgb, var(--border) 75%, transparent);
+}
+.wf-flb-meter > i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  border-radius: inherit;
+}
+.wf-flb-meter[data-tone="running"] > i {
+  background: linear-gradient(90deg, transparent, var(--primary) 50%, transparent) 0 0 / 55% 100% no-repeat;
+  animation: wf-flb-sweep 1.05s ease-in-out infinite;
+}
+.wf-flb-meter[data-tone="done"] > i {
+  background-color: var(--success);
+}
+
+.wf-flb-tag {
+  animation: wf-flb-tag 220ms var(--aui-ease, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wf-pro-node-enter,
+  .wf-pro-card[data-sim-state="running"],
+  .wf-pro-handle[data-arrived="true"],
+  .wf-pro-edge-lit,
+  .wf-pro-trace-1,
+  .wf-pro-trace-2,
+  .wf-pro-trace-3,
+  .wf-pro-edge-draft,
+  .wf-pro-done-badge,
+  .wf-flb-step,
+  .wf-flb-card[data-sim-state="running"],
+  .wf-flb-link,
+  .wf-flb-link[data-flow="running"]::after,
+  .wf-flb-link[data-flow="done"]::after,
+  .wf-flb-meter[data-tone="running"] > i,
+  .wf-flb-tag {
+    animation: none !important;
+  }
+  .wf-pro-edge-lit {
+    stroke-dashoffset: 0;
+  }
+}

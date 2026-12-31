@@ -24,6 +24,7 @@ import {
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
 import { DetailDrawer } from '@/components/patterns/detail-drawer/DetailDrawer';
+import { ApprovalStatusBadge } from '@/components/patterns/workflow';
 import { PrintPreviewModal } from '@/components/patterns/print-preview/PrintPreviewModal';
 import { KpiBoard, type KpiStatItem } from '@/components/ui/kpi-board';
 import { Badge } from '@/components/ui/badge';
@@ -641,7 +642,19 @@ export default function HrEssCenterPage() {
             { key: 'no', title: '单号', render: (r) => r.requestNo || `#${r.id}` },
             { key: 'type', title: '类型', render: (r) => formatCertificateTypeLabel(r.certificateType) },
             { key: 'purpose', title: '用途', render: (r) => r.purpose || '—' },
-            { key: 'status', title: '状态', render: (r) => <Badge tone={statusMeta(r.status).tone}>{statusMeta(r.status).label}</Badge> },
+            {
+              key: 'status',
+              title: '状态',
+              render: (r) =>
+                (r as { processInstanceId?: string }).processInstanceId ? (
+                  <ApprovalStatusBadge
+                    instanceId={(r as { processInstanceId?: string }).processInstanceId}
+                    status={r.status}
+                  />
+                ) : (
+                  <Badge tone={statusMeta(r.status).tone}>{statusMeta(r.status).label}</Badge>
+                ),
+            },
             {
               key: 'ops',
               title: '操作',

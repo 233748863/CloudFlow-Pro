@@ -955,6 +955,8 @@ export default function ProjectWorkspacePage({ defaultTab = 'projects' }: { defa
         onOpenChange={(open) => {
           if (!open) setDrawerProjectId(null);
         }}
+        approvalInstanceId={(wsProject as { instanceId?: string } | undefined)?.instanceId}
+        onApprovalActionCompleted={() => void workspaceQuery.refetch()}
         title={wsProject?.projectName || '项目空间'}
         description={
           wsProject

@@ -20,6 +20,7 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import { getWorkplaceOverview } from '@/services/oa/workplace';
 import { approveApprovalTask } from '@/services/workflow/approvals';
+import { ApprovalDrawer } from '@/components/patterns/workflow';
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { KpiBoard, type KpiStatItem } from '@/components/ui/kpi-board';
 import { AgentCrew, type CrewHandoff, type CrewNode, type CrewProjectOption, type CrewSteerAction } from '@/components/ui/agent-crew';
@@ -131,6 +132,7 @@ export function WorkplacePage() {
   const queryClient = useQueryClient();
   const [noticeTab, setNoticeTab] = React.useState<'announcements' | 'messages'>('announcements');
   const [busyTaskId, setBusyTaskId] = React.useState<string | null>(null);
+  const [inlineApproval, setInlineApproval] = React.useState<{ instanceId: string; taskId?: string } | null>(null);
   const [missionFilter, setMissionFilter] = React.useState<MissionFilter>('all');
   const [crewView, setCrewView] = React.useState<'global' | 'approvals' | 'risks'>('global');
   const [crewHandoffs, setCrewHandoffs] = React.useState<CrewHandoff[]>([]);
@@ -710,7 +712,7 @@ export function WorkplacePage() {
         return;
       }
       if (payload?.kind === 'approval' && payload.instanceId && payload.taskId) {
-        navigate(`/workflow/tasks?instanceId=${encodeURIComponent(payload.instanceId)}&taskId=${encodeURIComponent(payload.taskId)}`);
+        setInlineApproval({ instanceId: payload.instanceId, taskId: payload.taskId });
         return;
       }
       if (payload?.kind === 'route' && payload.path) {
@@ -746,7 +748,7 @@ export function WorkplacePage() {
               />
               <span>刷新</span>
             </Button>
-            <Button size="default" onClick={() => navigate('/workplace')}>
+            <Button size="default" onClick={() => navigate('/workflow/launch')}>
               <IconPlus className="size-3.5" stroke={2} />
               <span>发起流程</span>
             </Button>
@@ -791,9 +793,7 @@ export function WorkplacePage() {
             onSecondaryAction={(item) => {
               const p = item.payload as { kind?: string; taskId?: string; instanceId?: string } | undefined;
               if (p?.kind === 'approval' && p.instanceId && p.taskId) {
-                navigate(
-                  `/workflow/tasks?instanceId=${encodeURIComponent(p.instanceId)}&taskId=${encodeURIComponent(p.taskId)}`,
-                );
+                setInlineApproval({ instanceId: p.instanceId, taskId: p.taskId });
               } else {
                 navigate('/workflow/tasks');
               }
@@ -895,9 +895,7 @@ export function WorkplacePage() {
                 onSecondaryAction={(item) => {
                   const found = data?.pendingApprovals.find((t) => t.taskId === item.id);
                   if (found) {
-                    navigate(
-                      `/workflow/tasks?instanceId=${encodeURIComponent(found.instanceId)}&taskId=${encodeURIComponent(found.taskId)}`,
-                    );
+                    setInlineApproval({ instanceId: found.instanceId, taskId: found.taskId });
                   } else {
                     navigate('/workflow/tasks');
                   }
@@ -1142,6 +1140,17 @@ export function WorkplacePage() {
           </div>
         </div>
       </div>
+
+      <ApprovalDrawer
+        open={Boolean(inlineApproval)}
+        onOpenChange={(o) => !o && setInlineApproval(null)}
+        instanceId={inlineApproval?.instanceId ?? null}
+        taskId={inlineApproval?.taskId ?? null}
+        onActionCompleted={() => {
+          void queryClient.invalidateQueries({ queryKey: ['stage0', 'workplace-overview'] });
+          void queryClient.invalidateQueries({ queryKey: ['workflow'] });
+        }}
+      />
     </div>
   );
 }

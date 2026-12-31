@@ -34,6 +34,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { getErrorMessage } from '@/utils/errorMessage';
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
+import { ApprovalStatusBadge } from '@/components/patterns/workflow';
 import { BusinessEntityPicker } from '@/components/patterns/entity-picker/BusinessEntityPicker';
 import {
   COMMON_STATUS_LABELS,
@@ -311,7 +312,24 @@ export function CrmReceivablePerformancePage({
     { key: 'name', title: '续约单 / 客户', width: 240, render: (r) => <div><div className="font-medium">{r.renewalName}</div><div className="text-xs text-muted-foreground">{r.customerName}</div></div> },
     { key: 'expire', title: '当前到期日', width: 120, render: (r) => r.currentExpireDate || '—' },
     { key: 'amount', title: '预计续约额', width: 120, align: 'right', render: (r) => fmtMoney(r.expectedAmount) },
-    { key: 'status', title: '状态', width: 110, render: (r) => <Badge tone={r.status === 'WON' ? 'success' : 'warning'}>{labelOf(r.status, COMMON_STATUS_LABELS)}</Badge> },
+    {
+      key: 'status',
+      title: '状态',
+      width: 110,
+      render: (r) => {
+        const instId = (r as { processInstanceId?: string; instanceId?: string }).processInstanceId
+          ?? (r as { instanceId?: string }).instanceId;
+        return instId ? (
+          <ApprovalStatusBadge
+            instanceId={instId}
+            status={r.status}
+            onActionCompleted={() => void queryClient.invalidateQueries({ queryKey: ['crm'] })}
+          />
+        ) : (
+          <Badge tone={r.status === 'WON' ? 'success' : 'warning'}>{labelOf(r.status, COMMON_STATUS_LABELS)}</Badge>
+        );
+      },
+    },
     {
       key: 'links',
       title: '闭环联动',

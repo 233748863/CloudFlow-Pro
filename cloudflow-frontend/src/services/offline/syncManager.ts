@@ -242,15 +242,16 @@ class SyncManager {
   private async syncSingleAction(action: PendingAction): Promise<void> {
     await updatePendingAction(action.id, { status: 'syncing' });
 
+    const taskId = typeof action.payload?.taskId === 'string' ? encodeURIComponent(action.payload.taskId) : '';
     const endpointMap: Record<string, { method: string; url: string }> = {
-      task_complete: { method: 'POST', url: `/workflow/wf/complete` },
-      task_approve: { method: 'POST', url: `/workflow/wf/complete` },
-      task_reject: { method: 'POST', url: `/workflow/wf/complete` },
+      task_complete: { method: 'POST', url: `/workflow/v2/approvals/tasks/${taskId}/approve` },
+      task_approve: { method: 'POST', url: `/workflow/v2/approvals/tasks/${taskId}/approve` },
+      task_reject: { method: 'POST', url: `/workflow/v2/approvals/tasks/${taskId}/reject` },
       notice_read: { method: 'PUT', url: '/auth/system/message/mine/read' },
       schedule_create: { method: 'POST', url: `/oa/schedule` },
-      hr_leave_request: { method: 'POST', url: `/workflow/wf/start` },
-      reimbursement_request: { method: 'POST', url: `/workflow/wf/start` },
-      vehicle_booking: { method: 'POST', url: `/workflow/wf/start` },
+      hr_leave_request: { method: 'POST', url: `/workflow/v2/launch/submit` },
+      reimbursement_request: { method: 'POST', url: `/workflow/v2/launch/submit` },
+      vehicle_booking: { method: 'POST', url: `/workflow/v2/launch/submit` },
       meeting_booking: { method: 'POST', url: `/oa/meeting-room` },
     };
 

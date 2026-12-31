@@ -4,6 +4,7 @@ import { IconEdit, IconHistory, IconPlus, IconRefresh, IconTrash } from '@tabler
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
 import { DetailDrawer } from '@/components/patterns/detail-drawer/DetailDrawer';
+import { ApprovalStatusBadge } from '@/components/patterns/workflow';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -352,7 +353,19 @@ export default function DictManagePage() {
           {(versionsQuery.data ?? []).map((v) => (
             <div key={v.versionId} className="flex items-center justify-between rounded-[6px] border border-border px-3 py-2.5 text-xs">
               <div>
-                <div className="font-semibold">v{v.versionNo}</div>
+                <div className="flex items-center gap-1.5 font-semibold">
+                  <span>v{v.versionNo}</span>
+                  {(v as { instanceId?: string; processInstanceId?: string }).instanceId ||
+                  (v as { processInstanceId?: string }).processInstanceId ? (
+                    <ApprovalStatusBadge
+                      instanceId={
+                        (v as { instanceId?: string; processInstanceId?: string }).instanceId
+                        ?? (v as { processInstanceId?: string }).processInstanceId
+                      }
+                      status={(v as { approvalStatus?: string }).approvalStatus ?? 'PASSED'}
+                    />
+                  ) : null}
+                </div>
                 <div className="text-muted-foreground">{v.changeReason || '字典变更快照'} · {v.createTime || '-'}</div>
               </div>
               <Button size="xs" variant="outline" disabled={rollbackMutation.isPending} onClick={() => rollbackMutation.mutate(v.versionId)}>

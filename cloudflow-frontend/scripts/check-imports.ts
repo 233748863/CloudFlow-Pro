@@ -135,7 +135,7 @@ function checkUiVaultBoundary(): CheckResult {
       'src/pages/hr/**/*.tsx',
       'src/pages/crm/**/*.tsx',
       'src/pages/portal/**/*.tsx',
-      'src/pages/workflow/ApprovalCenterPage.tsx',
+      'src/pages/workflow/**/*.tsx',
     ],
     {
       cwd: rootDir,

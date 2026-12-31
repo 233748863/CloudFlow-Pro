@@ -1,84 +1,65 @@
-import request from '@/services/http';
-import type { FieldPermissionItem } from './approvals';
-import type { ProcessCategoryItem, ProcessDefinitionItem, ProcessDefinitionSavePayload } from './definitions';
-import type { FormDefinitionItem } from './forms';
+import { http } from '@/services/http';
+import type {
+  DesignerLoadVO,
+  NodeFieldPermissionItem,
+  PublishResultVO,
+  SimulationResultVO,
+  ValidationResultVO,
+  WorkflowGraphDsl,
+} from './types';
 
-export interface WorkflowDesignerViewData {
-  definition: ProcessDefinitionItem | null;
-  boundForm: FormDefinitionItem | null;
-  fieldPermissions: FieldPermissionItem[];
-  categories: ProcessCategoryItem[];
-  availableForms: FormDefinitionItem[];
+const BASE = '/workflow/v2/designer';
+
+export interface DesignerSavePayload {
+  definitionId?: string;
+  processKey?: string;
+  processName: string;
+  categoryId?: number;
+  businessType?: string;
+  icon?: string;
+  description?: string;
+  tags?: string[];
+  startPermType?: string;
+  startPermTargets?: number[];
+  formId?: string;
+  graph: WorkflowGraphDsl;
+  fieldPermissions: NodeFieldPermissionItem[];
 }
 
-export interface WorkflowDesignerSavePayload {
-  definition: ProcessDefinitionSavePayload;
-  fieldPermissions: FieldPermissionItem[];
-  deployImmediately: boolean;
+export function loadDesigner(definitionId: string, versionNo?: number): Promise<DesignerLoadVO> {
+  return http.get<DesignerLoadVO>(`${BASE}/${encodeURIComponent(definitionId)}`, {
+    params: versionNo ? { versionNo } : undefined,
+    silent: true,
+  });
 }
 
-export interface WorkflowDesignerSaveResult {
+export function saveDesignerDraft(payload: DesignerSavePayload): Promise<DesignerLoadVO> {
+  return http.post<DesignerLoadVO>(`${BASE}/save`, payload);
+}
+
+export function publishDesigner(payload: {
   definitionId: string;
-  processKey: string;
-  version?: number;
-  deployed: boolean;
-  savedPermissionCount: number;
+  semanticVersion?: string;
+  changeType?: 'major' | 'minor' | 'patch';
+  changeLog?: string;
+  draftPayload?: DesignerSavePayload;
+}): Promise<PublishResultVO> {
+  return http.post<PublishResultVO>(`${BASE}/publish`, payload);
 }
 
-export interface SimulationPreviewPayload {
-  modelJson: string;
-  variables?: Record<string, unknown>;
-  simulateAllBranches?: boolean;
-  maxDepth?: number;
+export function validateDesignerGraph(payload: {
+  graph: WorkflowGraphDsl;
+  formId?: string;
+}): Promise<ValidationResultVO> {
+  return http.post<ValidationResultVO>(`${BASE}/validate`, payload, { silent: true });
 }
 
-export interface SimulationPathData {
-  nodeIds: string[];
-  nodeTitles: string[];
-  terminationType?: string;
-}
-
-export interface SimulationNodeDetail {
-  nodeId: string;
-  nodeTitle?: string;
-  nodeType?: string;
-  status?: string;
-  message?: string;
-  resolvedAssignees?: string[];
-}
-
-export interface SimulationResultData {
-  success: boolean;
-  paths: SimulationPathData[];
-  warnings: string[];
-  errors: string[];
-  nodeDetails?: SimulationNodeDetail[];
-  totalNodes: number;
-  reachableNodes: number;
-  unreachableNodes: string[];
-}
-
-export function getDesignerView(
-  definitionId: string,
-  formId?: string | null,
-): Promise<WorkflowDesignerViewData> {
-  return request.get<WorkflowDesignerViewData>(
-    `/workflow/designer-views/${encodeURIComponent(definitionId || 'new')}`,
-    {
-      params: formId ? { formId } : undefined,
-      silent: true,
-    },
-  );
-}
-
-export function saveDesigner(
-  payload: WorkflowDesignerSavePayload,
-): Promise<WorkflowDesignerSaveResult> {
-  return request.post<WorkflowDesignerSaveResult>('/workflow/designer-views/save', payload);
-}
-
-export function previewSimulation(
-  payload: SimulationPreviewPayload,
-): Promise<SimulationResultData> {
-  return request.post<SimulationResultData>('/workflow/simulation/preview', payload);
+export function simulateDesignerGraph(payload: {
+  definitionId?: string;
+  graph: WorkflowGraphDsl;
+  startUserId?: number;
+  formData?: Record<string, unknown>;
+  nodeAssignees?: Record<string, number[]>;
+}): Promise<SimulationResultVO> {
+  return http.post<SimulationResultVO>(`${BASE}/simulate`, payload, { silent: true });
 }

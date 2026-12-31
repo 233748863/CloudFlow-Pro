@@ -841,6 +841,8 @@ export default function KnowledgeBasePage() {
           if (!open) setActiveDocId(null);
         }}
         size="xl"
+        approvalInstanceId={(activeDoc as { instanceId?: string } | undefined)?.instanceId}
+        onApprovalActionCompleted={() => void queryClient.invalidateQueries({ queryKey: ['oa', 'knowledge'] })}
         title={activeDoc?.title || '知识文档详情'}
         description={
           activeDoc

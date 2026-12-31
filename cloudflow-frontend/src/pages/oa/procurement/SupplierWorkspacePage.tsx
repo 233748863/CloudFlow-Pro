@@ -661,6 +661,8 @@ export default function SupplierWorkspacePage() {
         onOpenChange={(open) => {
           if (!open) setDrawerSupplierId(null);
         }}
+        approvalInstanceId={(drawerSupplier as { instanceId?: string } | undefined)?.instanceId}
+        onApprovalActionCompleted={() => void queryClient.invalidateQueries({ queryKey: ['oa', 'supplier'] })}
         title={drawerSupplier?.supplierName || '供应商详情'}
         description={
           drawerSupplier

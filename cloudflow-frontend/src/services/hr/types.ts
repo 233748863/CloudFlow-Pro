@@ -282,6 +282,7 @@ export interface HrSettlementVO {
   deductionAmount?: number;
   netPayableAmount?: number;
   status: string;
+  processInstanceId?: string;
   version?: number;
   createTime?: string;
   items?: Array<{
@@ -525,6 +526,7 @@ export interface HrOvertimeVO {
   approvedHours?: number;
   settlementMode?: string;
   status: string;
+  processInstanceId?: string;
   version?: number;
 }
 
@@ -537,6 +539,7 @@ export interface HrShiftRequestVO {
   fromDate?: string;
   toDate?: string;
   status: string;
+  processInstanceId?: string;
   version?: number;
 }
 
@@ -549,6 +552,7 @@ export interface HrAttendanceAppealVO {
   exceptionType: string;
   reason: string;
   status: string;
+  processInstanceId?: string;
   createTime?: string;
 }
 

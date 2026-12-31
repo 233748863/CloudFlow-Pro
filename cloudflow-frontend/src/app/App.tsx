@@ -69,12 +69,21 @@ function AppInner() {
   }, [user, canReadLookups]);
 
   useEffect(() => {
-    subscribeWsTopic('workflow.task.completed', (payload: { businessType?: string; businessId?: string | number }) => {
-      queryClient.invalidateQueries({ queryKey: ['business', payload?.businessType, payload?.businessId] });
-      queryClient.invalidateQueries({ queryKey: ['workflow', 'todo'] });
+    const invalidateWorkflow = (payload: { businessType?: string; businessId?: string | number }) => {
+      if (payload?.businessType) {
+        queryClient.invalidateQueries({ queryKey: ['business', payload.businessType, payload.businessId] });
+      }
+      queryClient.invalidateQueries({ queryKey: ['workflow'] });
+      queryClient.invalidateQueries({ queryKey: ['stage0', 'workplace-overview'] });
+      queryClient.invalidateQueries({ queryKey: ['stage0', 'approval-tasks'] });
       window.dispatchEvent(new CustomEvent('workflow-task-completed', { detail: payload }));
-    });
-    return () => unsubscribeWsTopic('workflow.task.completed');
+    };
+    subscribeWsTopic('workflow.task.completed', invalidateWorkflow);
+    subscribeWsTopic('WORKFLOW_TASK_CHANGED', invalidateWorkflow);
+    return () => {
+      unsubscribeWsTopic('workflow.task.completed');
+      unsubscribeWsTopic('WORKFLOW_TASK_CHANGED');
+    };
   }, []);
 
   return (

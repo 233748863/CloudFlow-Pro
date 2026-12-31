@@ -11,6 +11,7 @@ import {
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
 import { DetailDrawer } from '@/components/patterns/detail-drawer/DetailDrawer';
+import { ApprovalDrawer } from '@/components/patterns/workflow';
 import { CalmInbox, type CalmInboxItem } from '@/components/ui/calm-inbox';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Button } from '@/components/ui/button';
@@ -61,6 +62,26 @@ export default function MessageInboxPage({
   const [viewMode, setViewMode] = React.useState<'inbox' | 'table'>('inbox');
   const [keyword, setKeyword] = React.useState('');
   const [selected, setSelected] = React.useState<MyMessageVO | null>(null);
+  const [inlineApproval, setInlineApproval] = React.useState<{ instanceId?: string; taskId?: string } | null>(null);
+
+  const tryOpenApprovalLink = React.useCallback((linkUrl?: string): boolean => {
+    if (!linkUrl) return false;
+    const taskMatch = /^\/workflow\/task\/([^/?#]+)/.exec(linkUrl);
+    if (taskMatch) {
+      setInlineApproval({ taskId: decodeURIComponent(taskMatch[1]) });
+      return true;
+    }
+    if (linkUrl.startsWith('/workflow/tasks?')) {
+      const sp = new URLSearchParams(linkUrl.split('?')[1] ?? '');
+      const instanceId = sp.get('instanceId') ?? undefined;
+      const taskId = sp.get('taskId') ?? undefined;
+      if (instanceId || taskId) {
+        setInlineApproval({ instanceId, taskId });
+        return true;
+      }
+    }
+    return false;
+  }, []);
   const [prefOpen, setPrefOpen] = React.useState(defaultOpenSubscribe);
   const [prefsDraft, setPrefsDraft] = React.useState<MessageSubscribeVO[]>([]);
 
@@ -268,6 +289,7 @@ export default function MessageInboxPage({
               if (row && row.readFlag !== 1) markReadMutation.mutate({ recordIds: [row.recordId] });
             }}
             onOpenLink={(item) => {
+              if (tryOpenApprovalLink(item.linkUrl)) return;
               if (item.linkUrl?.startsWith('/')) navigate(item.linkUrl);
             }}
           />
@@ -304,7 +326,9 @@ export default function MessageInboxPage({
               onClick={() => {
                 const target = selected.linkUrl!;
                 setSelected(null);
-                navigate(target);
+                if (!tryOpenApprovalLink(target)) {
+                  navigate(target);
+                }
               }}
             >
               <IconExternalLink className="size-3.5" stroke={1.75} />
@@ -381,6 +405,14 @@ export default function MessageInboxPage({
           )}
         </div>
       </DetailDrawer>
+
+      <ApprovalDrawer
+        open={Boolean(inlineApproval)}
+        onOpenChange={(o) => !o && setInlineApproval(null)}
+        instanceId={inlineApproval?.instanceId ?? null}
+        taskId={inlineApproval?.taskId ?? null}
+        onActionCompleted={() => void inboxQuery.refetch()}
+      />
     </div>
   );
 }

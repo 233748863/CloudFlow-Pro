@@ -378,6 +378,8 @@ export default function HrEmployeeRelationPage({ defaultTab = 'grievances' }: { 
         open={disputeDrawerId != null}
         onOpenChange={(open) => { if (!open) setDisputeDrawerId(null); }}
         size="xl"
+        approvalInstanceId={(disputeDetail?.dispute as { processInstanceId?: string } | undefined)?.processInstanceId}
+        onApprovalActionCompleted={() => void queryClient.invalidateQueries({ queryKey: ['hr'] })}
         title={disputeDetail?.dispute?.disputeNo || '劳动争议全案抽屉'}
         description={disputeDetail?.dispute?.claimDescription || ''}
         footer={
@@ -461,6 +463,8 @@ export default function HrEmployeeRelationPage({ defaultTab = 'grievances' }: { 
         open={injuryDrawerId != null}
         onOpenChange={(open) => { if (!open) setInjuryDrawerId(null); }}
         size="xl"
+        approvalInstanceId={(injuryDetail?.injury as { processInstanceId?: string } | undefined)?.processInstanceId}
+        onApprovalActionCompleted={() => void queryClient.invalidateQueries({ queryKey: ['hr'] })}
         title={injuryDetail?.injury?.injuryNo || '工伤全生命周期抽屉'}
         description={injuryDetail?.injury ? `${injuryDetail.injury.employeeName || ''} · 事故日 ${formatDateText(injuryDetail.injury.injuryDate)}` : ''}
         footer={

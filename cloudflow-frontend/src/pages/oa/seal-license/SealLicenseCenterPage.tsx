@@ -1536,6 +1536,12 @@ export default function SealLicenseCenterPage({ defaultTab = 'overview' }: { def
         onOpenChange={(open) => {
           if (!open) setDrawerTarget(null);
         }}
+        approvalInstanceId={
+          drawerTarget?.kind === 'sealApp' || drawerTarget?.kind === 'licenseBorrow'
+            ? drawerTarget.item.instanceId
+            : undefined
+        }
+        onApprovalActionCompleted={() => void queryClient.invalidateQueries({ queryKey: ['oa', 'seal'] })}
         title={
           drawerTarget?.kind === 'sealApp'
             ? drawerTarget.item.documentName || '用印申请详情'

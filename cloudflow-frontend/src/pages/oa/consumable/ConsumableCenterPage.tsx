@@ -1184,6 +1184,8 @@ export default function ConsumableCenterPage({
         onOpenChange={(open) => {
           if (!open) setActiveRequestId(null);
         }}
+        approvalInstanceId={(activeRequestDetail as { instanceId?: string } | undefined)?.instanceId}
+        onApprovalActionCompleted={() => void queryClient.invalidateQueries({ queryKey: ['oa', 'consumable'] })}
         title={activeRequestDetail?.purpose || '领用单详情'}
         description={activeRequestDetail?.requestNo || (activeRequestId ? `领用单 #${activeRequestId}` : undefined)}
         headerExtra={

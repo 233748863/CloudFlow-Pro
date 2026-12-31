@@ -1,310 +1,199 @@
-import request from '@/services/http';
+import { http } from '@/services/http';
+import type {
+  CategoryTreeVO,
+  DefinitionItemVO,
+  DefinitionVersionVO,
+  HotMigrateAnalyzeVO,
+  HotMigrationLogVO,
+  PageResult,
+  VersionDiffVO,
+} from './types';
 
-export interface PageResultData<T> {
-  items: T[];
-  total: number;
-  pageNum: number;
-  pageSize: number;
+const BASE = '/workflow/v2';
+
+export function getCategoryTree(): Promise<CategoryTreeVO[]> {
+  return http.get<CategoryTreeVO[]>(`${BASE}/categories/tree`, { silent: true });
 }
 
-export interface ProcessCategoryItem {
-  categoryId: number;
+export function createCategory(payload: {
   parentId?: number;
-  parentName?: string;
-  categoryName: string;
   categoryCode: string;
-  icon?: string;
-  sortOrder?: number;
-  status?: string;
-  version?: number;
-  remark?: string;
-  createTime?: string;
-  children?: ProcessCategoryItem[];
-}
-
-export interface ProcessCategorySavePayload {
-  categoryId?: number;
-  parentId?: number;
   categoryName: string;
-  categoryCode: string;
   icon?: string;
   sortOrder?: number;
   status?: string;
   remark?: string;
+}): Promise<CategoryTreeVO> {
+  return http.post<CategoryTreeVO>(`${BASE}/categories`, payload);
 }
 
-export interface ProcessDefinitionItem {
-  definitionId: string;
-  processName: string;
-  processKey: string;
-  version?: number;
-  formId?: string;
-  modelJson?: string;
-  status?: string;
-  createTime?: string;
-  updateTime?: string;
-  startPermissionType?: string;
-  startPermissionValue?: string;
-  categoryId?: number;
-  category?: string;
-  tags?: string;
-  versionLock?: number;
-  isLatest?: number;
-  templateId?: string;
-  currentVersion?: string;
-  changeLog?: string;
-  changeType?: string;
-  isRollback?: number;
-  rollbackFromVersion?: string;
-  isArchived?: number;
-  description?: string;
-  createBy?: string;
-}
-
-export interface ProcessDefinitionSavePayload {
-  definitionId?: string;
-  processName: string;
-  processKey: string;
-  version?: number;
-  formId?: string;
-  modelJson: string;
-  status?: string;
-  startPermissionType?: string;
-  startPermissionValue?: string;
-  categoryId?: number;
-  category?: string;
-  tags?: string;
-  versionLock?: number;
-  templateId?: string;
-  changeLog?: string;
-  changeType?: string;
-  description?: string;
-}
-
-export interface WorkflowVersionItem {
-  id: string;
-  workflowId: string;
-  versionNumber: string;
-  changeLog?: string;
-  changeType?: string;
-  createdBy?: string;
-  createdByName?: string;
-  createdAt?: string;
-  isRollback?: boolean;
-  rollbackFromVersion?: string;
-}
-
-export interface WorkflowVersionComparison {
-  fromVersion: string;
-  toVersion: string;
-  addedNodes?: Array<{ nodeId: string; nodeName?: string; nodeType?: string }>;
-  removedNodes?: Array<{ nodeId: string; nodeName?: string; nodeType?: string }>;
-  modifiedNodes?: Array<{
-    nodeId: string;
-    nodeName?: string;
-    nodeType?: string;
-    changes?: Array<{ path: string; oldValue?: unknown; newValue?: unknown }>;
-  }>;
-  addedEdges?: Array<{ edgeId?: string; sourceId: string; targetId: string }>;
-  removedEdges?: Array<{ edgeId?: string; sourceId: string; targetId: string }>;
-  configChanges?: Array<{ path: string; oldValue?: unknown; newValue?: unknown }>;
-}
-
-export interface HotUpdateRequestPayload {
-  processKey: string;
-  fromVersion: number;
-  toVersion: number;
-  migrationMode: 'COMPATIBLE_ONLY' | 'FORCE_MIGRATE' | 'SKIP_INCOMPATIBLE';
-  confirmToken?: string;
-}
-
-export interface HotUpdateResultData {
-  success: boolean;
-  totalInstances: number;
-  migratedCount: number;
-  skippedCount: number;
-  failedCount: number;
-  fromVersion: number;
-  toVersion: number;
-  confirmToken?: string;
-  confirmExpireSeconds?: number;
-  message?: string;
-  details?: Array<{
-    instanceId?: string;
-    currentNodeKey?: string;
+export function updateCategory(
+  categoryId: number,
+  payload: {
+    parentId?: number;
+    categoryCode?: string;
+    categoryName: string;
+    icon?: string;
+    sortOrder?: number;
     status?: string;
-    reason?: string;
-  }>;
+    remark?: string;
+  },
+): Promise<CategoryTreeVO> {
+  return http.put<CategoryTreeVO>(`${BASE}/categories/${categoryId}`, payload);
 }
 
-export interface HotUpdateHistoryItem {
-  id: number;
-  processKey: string;
-  fromVersion: number;
-  toVersion: number;
-  migrationMode: string;
-  totalInstances: number;
-  migratedCount: number;
-  skippedCount: number;
-  failedCount: number;
-  executedBy?: string;
-  executedAt?: string;
+export function deleteCategory(categoryId: number): Promise<void> {
+  return http.delete<void>(`${BASE}/categories/${categoryId}`);
 }
 
-export interface ArchivedWorkflowItem {
-  id?: string;
-  definitionId?: string;
-  workflowId?: string;
-  processName?: string;
-  processKey?: string;
-  version?: number;
-  archivedBy?: string;
-  archivedAt?: string;
-  reason?: string;
-}
-
-export function listProcessDefinitions(params?: {
-  pageNum?: number;
-  pageSize?: number;
-  keyword?: string;
+export interface DefinitionQueryParams {
+  categoryId?: number;
   status?: string;
-  category?: string;
-}): Promise<PageResultData<ProcessDefinitionItem>> {
-  return request.get<PageResultData<ProcessDefinitionItem>>('/workflow/wf/definitions', {
-    params,
-    silent: true,
-  });
-}
-
-export function getProcessDefinitionDetail(definitionId: string): Promise<ProcessDefinitionItem> {
-  return request.get<ProcessDefinitionItem>(
-    `/workflow/wf/definition/${encodeURIComponent(definitionId)}`,
-    { silent: true },
-  );
-}
-
-export function deployProcessDefinitionById(definitionId: string): Promise<void> {
-  return request.post<void>(`/workflow/wf/definition/deploy/${encodeURIComponent(definitionId)}`);
-}
-
-export function deleteProcessDefinitionById(definitionId: string): Promise<string> {
-  return request.delete<string>(`/workflow/wf/definition/${encodeURIComponent(definitionId)}`);
-}
-
-export function listProcessCategoryTree(): Promise<ProcessCategoryItem[]> {
-  return request.get<ProcessCategoryItem[]>('/workflow/category/tree', { silent: true });
-}
-
-export function listProcessCategories(): Promise<ProcessCategoryItem[]> {
-  return request.get<ProcessCategoryItem[]>('/workflow/category/list', { silent: true });
-}
-
-export function createProcessCategory(payload: ProcessCategorySavePayload): Promise<void> {
-  return request.post<void>('/workflow/category', payload);
-}
-
-export function updateProcessCategory(payload: ProcessCategorySavePayload): Promise<void> {
-  return request.put<void>('/workflow/category', payload);
-}
-
-export function deleteProcessCategory(categoryId: number): Promise<void> {
-  return request.delete<void>(`/workflow/category/${categoryId}`);
-}
-
-export function listWorkflowVersions(workflowId: string): Promise<WorkflowVersionItem[]> {
-  return request.get<WorkflowVersionItem[]>(
-    `/workflow/versions/workflow/${encodeURIComponent(workflowId)}`,
-    { silent: true },
-  );
-}
-
-export function compareWorkflowVersions(
-  fromVersionId: string,
-  toVersionId: string,
-): Promise<WorkflowVersionComparison> {
-  return request.get<WorkflowVersionComparison>('/workflow/versions/compare', {
-    params: { fromVersionId, toVersionId },
-    silent: true,
-  });
-}
-
-export function checkWorkflowRunningInstances(workflowId: string): Promise<{
-  workflowId: string;
-  runningCount: number;
-  hasRunningInstances: boolean;
-}> {
-  return request.get(`/workflow/versions/check-running/${encodeURIComponent(workflowId)}`, {
-    silent: true,
-  });
-}
-
-export function rollbackWorkflowVersion(payload: {
-  workflowId: string;
-  targetVersionId: string;
-  reason?: string;
-}): Promise<{ newVersionId?: string; versionNumber?: string }> {
-  return request.post('/workflow/versions/rollback', payload);
-}
-
-export function analyzeWorkflowHotUpdate(
-  payload: HotUpdateRequestPayload,
-): Promise<HotUpdateResultData> {
-  return request.post<HotUpdateResultData>('/workflow/hot-update/analyze', payload);
-}
-
-export function prepareWorkflowHotUpdate(
-  payload: HotUpdateRequestPayload,
-): Promise<HotUpdateResultData> {
-  return request.post<HotUpdateResultData>('/workflow/hot-update/prepare', payload);
-}
-
-export function executeWorkflowHotUpdate(
-  payload: HotUpdateRequestPayload,
-): Promise<HotUpdateResultData> {
-  return request.post<HotUpdateResultData>('/workflow/hot-update/execute', payload);
-}
-
-export function listWorkflowHotUpdateHistory(processKey: string): Promise<HotUpdateHistoryItem[]> {
-  return request.get<HotUpdateHistoryItem[]>('/workflow/hot-update/history', {
-    params: { processKey },
-    silent: true,
-  });
-}
-
-export function exportWorkflowDefinitionFile(workflowId: string): Promise<Blob> {
-  return request.get(`/workflow/import-export/export/${encodeURIComponent(workflowId)}`, {
-    responseType: 'blob',
-  }) as unknown as Promise<Blob>;
-}
-
-export function importWorkflowDefinitionFile(
-  file: File,
-  conflictStrategy: 'SKIP' | 'OVERWRITE' | 'RENAME' = 'RENAME',
-): Promise<{ success: boolean; workflowId?: string; message?: string }> {
-  const formData = new FormData();
-  formData.append('file', file);
-  formData.append('conflictStrategy', conflictStrategy);
-  return request.post('/workflow/import-export/import', formData, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-  });
-}
-
-export function listArchivedDefinitions(params?: {
+  businessType?: string;
+  keyword?: string;
+  archivedOnly?: boolean;
   pageNum?: number;
   pageSize?: number;
-}): Promise<{ records?: ArchivedWorkflowItem[]; items?: ArchivedWorkflowItem[]; total: number }> {
-  return request.get('/workflow/batch/archived', { params, silent: true });
 }
 
-export function archiveWorkflowDefinitions(
-  workflowIds: string[],
-  reason?: string,
-): Promise<{ successCount: number; failedCount: number }> {
-  return request.post('/workflow/batch/archive', { workflowIds, reason });
+export function listDefinitions(params: DefinitionQueryParams = {}): Promise<PageResult<DefinitionItemVO>> {
+  return http.get<PageResult<DefinitionItemVO>>(`${BASE}/definitions`, { params, silent: true });
 }
 
-export function restoreArchivedDefinitions(
-  workflowIds: string[],
-): Promise<{ successCount: number; failedCount: number }> {
-  return request.post('/workflow/batch/restore', { workflowIds });
+export function createDefinition(payload: {
+  processKey: string;
+  processName: string;
+  categoryId?: number;
+  businessType?: string;
+  icon?: string;
+  description?: string;
+  tags?: string[];
+  startPermType?: string;
+  startPermTargets?: number[];
+  formId?: string;
+}): Promise<DefinitionItemVO> {
+  return http.post<DefinitionItemVO>(`${BASE}/definitions`, payload);
+}
+
+export function updateDefinitionStatus(definitionId: string, status: 'ACTIVE' | 'DISABLED'): Promise<void> {
+  return http.put<void>(`${BASE}/definitions/${encodeURIComponent(definitionId)}/status`, { status });
+}
+
+export function archiveDefinition(definitionId: string): Promise<void> {
+  return http.post<void>(`${BASE}/definitions/${encodeURIComponent(definitionId)}/archive`);
+}
+
+export function restoreDefinition(definitionId: string): Promise<void> {
+  return http.post<void>(`${BASE}/definitions/${encodeURIComponent(definitionId)}/restore`);
+}
+
+export function deleteDefinition(definitionId: string): Promise<void> {
+  return http.delete<void>(`${BASE}/definitions/${encodeURIComponent(definitionId)}`);
+}
+
+export function listDefinitionVersions(definitionId: string): Promise<DefinitionVersionVO[]> {
+  return http.get<DefinitionVersionVO[]>(`${BASE}/definitions/${encodeURIComponent(definitionId)}/versions`, {
+    silent: true,
+  });
+}
+
+export function compareDefinitionVersions(
+  definitionId: string,
+  fromVersionNo: number,
+  toVersionNo: number,
+): Promise<VersionDiffVO> {
+  return http.get<VersionDiffVO>(`${BASE}/definitions/${encodeURIComponent(definitionId)}/versions/compare`, {
+    params: { fromVersionNo, toVersionNo },
+    silent: true,
+  });
+}
+
+export function rollbackDefinitionVersion(
+  definitionId: string,
+  targetVersionNo: number,
+  changeLog?: string,
+): Promise<DefinitionVersionVO> {
+  return http.post<DefinitionVersionVO>(
+    `${BASE}/definitions/${encodeURIComponent(definitionId)}/versions/rollback`,
+    { targetVersionNo, changeLog },
+  );
+}
+
+export function analyzeHotMigration(
+  definitionId: string,
+  fromVersionNo: number,
+  toVersionNo: number,
+): Promise<HotMigrateAnalyzeVO> {
+  return http.post<HotMigrateAnalyzeVO>(
+    `${BASE}/definitions/${encodeURIComponent(definitionId)}/hot-migrate/analyze`,
+    { fromVersionNo, toVersionNo },
+    { silent: true },
+  );
+}
+
+export function executeHotMigration(
+  definitionId: string,
+  payload: {
+    fromVersionNo: number;
+    toVersionNo: number;
+    migrationMode: 'COMPATIBLE' | 'FORCE_REMAP' | 'RESTART';
+    nodeMapping?: Record<string, string>;
+    instanceIds?: string[];
+  },
+): Promise<HotMigrationLogVO> {
+  return http.post<HotMigrationLogVO>(
+    `${BASE}/definitions/${encodeURIComponent(definitionId)}/hot-migrate/execute`,
+    payload,
+  );
+}
+
+export function listHotMigrationHistory(definitionId: string): Promise<HotMigrationLogVO[]> {
+  return http.get<HotMigrationLogVO[]>(
+    `${BASE}/definitions/${encodeURIComponent(definitionId)}/hot-migrate/history`,
+    { silent: true },
+  );
+}
+
+export function exportDefinitionPackage(definitionIds: string[]): Promise<{
+  formatVersion: string;
+  exportedAt: string;
+  packageJson: string;
+  definitionCount: number;
+  formCount: number;
+}> {
+  return http.get(`${BASE}/definitions/export`, {
+    params: { definitionIds: definitionIds.join(',') },
+  });
+}
+
+export function validateDefinitionImport(payload: {
+  packageJson: string;
+  conflictStrategy?: 'SKIP' | 'OVERWRITE' | 'RENAME';
+  targetCategoryId?: number;
+}): Promise<{
+  valid: boolean;
+  definitionCount: number;
+  formCount: number;
+  importedCount: number;
+  skippedCount: number;
+  conflicts: string[];
+  errors: string[];
+}> {
+  return http.post(`${BASE}/definitions/import/validate`, payload, { silent: true });
+}
+
+export function applyDefinitionImport(payload: {
+  packageJson: string;
+  conflictStrategy?: 'SKIP' | 'OVERWRITE' | 'RENAME';
+  targetCategoryId?: number;
+}): Promise<{
+  valid: boolean;
+  definitionCount: number;
+  formCount: number;
+  importedCount: number;
+  skippedCount: number;
+  conflicts: string[];
+  errors: string[];
+}> {
+  return http.post(`${BASE}/definitions/import/apply`, payload);
 }

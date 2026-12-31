@@ -1166,6 +1166,8 @@ export default function BudgetCenterPage() {
           if (!open) setActivePlan(null);
         }}
         size="lg"
+        approvalInstanceId={activePlan?.instanceId}
+        onApprovalActionCompleted={() => void queryClient.invalidateQueries({ queryKey: ['oa', 'budget'] })}
         title={activePlan?.planName ?? '预算执行概览'}
         description={
           activePlan

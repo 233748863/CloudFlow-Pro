@@ -603,6 +603,8 @@ export default function VisitorManagePage() {
         onOpenChange={(open) => {
           if (!open) setSelectedVisitor(null);
         }}
+        approvalInstanceId={activeVisitor?.instanceId}
+        onApprovalActionCompleted={() => void queryClient.invalidateQueries({ queryKey: ['oa', 'visitor'] })}
         title={activeVisitor?.visitorName || '访客详情'}
         description={activeVisitor?.visitorCompany || '访客通行档案'}
         size="md"

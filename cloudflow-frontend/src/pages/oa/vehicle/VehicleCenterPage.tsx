@@ -1152,6 +1152,8 @@ export default function VehicleCenterPage({ defaultTab = 'usage' }: { defaultTab
         onOpenChange={(open) => {
           if (!open) setSelectedUsage(null);
         }}
+        approvalInstanceId={selectedUsage?.instanceId}
+        onApprovalActionCompleted={() => void queryClient.invalidateQueries({ queryKey: ['oa', 'vehicle'] })}
         title={selectedUsage?.purpose || '用车申请详情'}
         description={selectedUsage ? `申请单 #${selectedUsage.usageId}` : undefined}
         headerExtra={

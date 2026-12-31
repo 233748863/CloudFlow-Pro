@@ -1,200 +1,241 @@
 import * as React from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import PinyinMatch from 'pinyin-match';
 import {
-  IconFileText,
-  IconInbox,
-  IconPlayerPlay,
-  IconRefresh,
-  IconSearch,
+  IconApps,
+  IconClock,
+  IconFilePencil,
+  IconGitBranch,
+  IconHistory,
+  IconStarFilled,
+  IconTrash,
 } from '@tabler/icons-react';
-import { getLaunchCatalog, type LaunchCatalogItem } from '@/services/workflow/launch';
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
-import { FilterChips, type FilterChipOption } from '@/components/ui/filter-chips';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import {
+  AppDirectory,
+  type AppDirectoryCategory,
+  type AppDirectoryItem,
+} from '@/components/ui/app-directory';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { ConfirmAlertDialog } from '@/components/ui/confirm-alert';
 import { Skeleton } from '@/components/ui/skeleton';
-import { TiltCard } from '@/components/ui/tilt-card';
-import { Empty, EmptyDescription, EmptyIcon, EmptyTitle } from '@/components/ui/empty';
-import { WorkflowLaunchDrawer } from './_components/WorkflowLaunchDrawer';
+import { toast } from '@/components/ui/toast';
+import { deleteLaunchDraft, getLaunchCatalog, toggleLaunchFavorite } from '@/services/workflow';
+import type { CatalogCategoryVO, DraftBriefVO } from '@/services/workflow/types';
+import {
+  BUSINESS_MODULE_LABELS,
+  WorkflowLaunchDrawer,
+  formatDurationMs,
+} from '@/components/patterns/workflow';
 
-export function LaunchCatalogPage() {
+function mapCategories(list: CatalogCategoryVO[]): AppDirectoryCategory[] {
+  return list.map((c) => ({
+    id: String(c.categoryId),
+    name: c.categoryName,
+    count: c.processCount,
+    children: c.children?.length ? mapCategories(c.children) : undefined,
+  }));
+}
+
+export default function LaunchCatalogPage() {
   const navigate = useNavigate();
-  const [categoryId, setCategoryId] = React.useState<string>('ALL');
-  const [keywordInput, setKeywordInput] = React.useState('');
-  const [keyword, setKeyword] = React.useState('');
-  const [activeDefId, setActiveDefId] = React.useState<string | null>(null);
+  const queryClient = useQueryClient();
 
-  React.useEffect(() => {
-    const timer = window.setTimeout(() => setKeyword(keywordInput.trim()), 220);
-    return () => window.clearTimeout(timer);
-  }, [keywordInput]);
+  const [activeCategoryId, setActiveCategoryId] = React.useState('ALL');
+  const [keyword, setKeyword] = React.useState('');
+  const [launchTarget, setLaunchTarget] = React.useState<{ definitionId: string; draftId?: string } | null>(null);
+  const [deleteDraftTarget, setDeleteDraftTarget] = React.useState<DraftBriefVO | null>(null);
 
   const catalogQuery = useQuery({
-    queryKey: ['workflow', 'launch-catalog', categoryId, keyword],
-    queryFn: () =>
-      getLaunchCatalog({
-        categoryId: categoryId === 'ALL' ? undefined : Number(categoryId),
-        keyword: keyword || undefined,
-      }),
+    queryKey: ['workflow', 'launch-catalog'],
+    queryFn: getLaunchCatalog,
   });
 
-  const categories = catalogQuery.data?.categories ?? [];
-  const definitions = catalogQuery.data?.definitions ?? [];
-  const totalDraftCount = catalogQuery.data?.totalDraftCount ?? 0;
+  const favMutation = useMutation({
+    mutationFn: (definitionId: string) => toggleLaunchFavorite(definitionId),
+    onSuccess: (favorited) => {
+      toast.success(favorited ? '已添加到常用收藏' : '已取消收藏');
+      void queryClient.invalidateQueries({ queryKey: ['workflow', 'launch-catalog'] });
+    },
+  });
 
-  const categoryChips = React.useMemo<FilterChipOption<string>[]>(() => {
-    const base: FilterChipOption<string>[] = [{ value: 'ALL', label: '全部分类' }];
-    for (const c of categories) {
-      base.push({ value: String(c.categoryId), label: c.categoryName });
-    }
-    return base;
-  }, [categories]);
+  const delDraftMutation = useMutation({
+    mutationFn: (draftId: string) => deleteLaunchDraft(draftId),
+    onSuccess: () => {
+      toast.success('草稿已删除');
+      setDeleteDraftTarget(null);
+      void queryClient.invalidateQueries({ queryKey: ['workflow', 'launch-catalog'] });
+    },
+  });
 
-  const grouped = React.useMemo(() => {
-    const map = new Map<string, LaunchCatalogItem[]>();
-    for (const def of definitions) {
-      const key = def.categoryName || def.category || '默认分类';
-      const list = map.get(key) ?? [];
-      list.push(def);
-      map.set(key, list);
-    }
-    return Array.from(map.entries());
-  }, [definitions]);
+  const catalog = catalogQuery.data;
+
+  const categories = React.useMemo<AppDirectoryCategory[]>(() => {
+    const allItems = catalog?.items ?? [];
+    const favCount = allItems.filter((i) => i.favorite).length;
+    const recentCount = (catalog?.recentDefinitionIds ?? []).length;
+    return [
+      { id: 'ALL', name: '全部流程', count: allItems.length, icon: <IconApps className="size-4" /> },
+      { id: 'FAV', name: '常用收藏', count: favCount, icon: <IconStarFilled className="size-4 text-amber-500" /> },
+      { id: 'RECENT', name: '最近发起', count: recentCount, icon: <IconHistory className="size-4" /> },
+      ...mapCategories(catalog?.categories ?? []),
+    ];
+  }, [catalog]);
+
+  const filteredItems = React.useMemo<AppDirectoryItem[]>(() => {
+    const all = catalog?.items ?? [];
+    const recentSet = new Set(catalog?.recentDefinitionIds ?? []);
+    const q = keyword.trim();
+
+    return all
+      .filter((item) => {
+        if (activeCategoryId === 'FAV' && !item.favorite) return false;
+        if (activeCategoryId === 'RECENT' && !recentSet.has(item.definitionId)) return false;
+        if (activeCategoryId !== 'ALL' && activeCategoryId !== 'FAV' && activeCategoryId !== 'RECENT') {
+          if (String(item.categoryId ?? '') !== activeCategoryId) return false;
+        }
+        if (!q) return true;
+        const lower = q.toLowerCase();
+        if (
+          item.processName.toLowerCase().includes(lower) ||
+          item.processKey.toLowerCase().includes(lower) ||
+          (item.description?.toLowerCase().includes(lower) ?? false) ||
+          (item.tags ?? []).some((t) => t.toLowerCase().includes(lower))
+        ) {
+          return true;
+        }
+        return Boolean(PinyinMatch.match(item.processName, q));
+      })
+      .map((item) => ({
+        id: item.definitionId,
+        name: item.processName,
+        description: item.description || `发起 ${item.processName} 审批流程`,
+        categoryId: item.categoryId ? String(item.categoryId) : undefined,
+        categoryName: item.categoryName,
+        badge: item.businessModule ? BUSINESS_MODULE_LABELS[item.businessModule] ?? item.businessModule : undefined,
+        tags: item.tags,
+        metaText: item.avgDurationMs ? `均耗 ${formatDurationMs(item.avgDurationMs)}` : '即时流转',
+        favorite: item.favorite,
+        icon: <IconGitBranch className="size-4" stroke={1.75} />,
+      }));
+  }, [activeCategoryId, catalog, keyword]);
+
+  const recentDrafts = (catalog?.recentDrafts ?? []).slice(0, 3);
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
       <PageHeader
-        title="发起申请大厅"
+        title="发起申请"
+        subtitle="按业务分类快速检索流程、续填未提交草稿，发起前实时预演完整审批链路"
         actions={
-          <>
-            {totalDraftCount > 0 ? (
-              <Button
-                variant="outline"
-                size="default"
-                onClick={() => navigate('/workflow/tasks?tab=DRAFTS')}
-              >
-                <IconFileText className="size-3.5" stroke={1.75} />
-                <span>我的草稿（{totalDraftCount}）</span>
-              </Button>
-            ) : null}
-            <Button
-              variant="outline"
-              size="default"
-              disabled={catalogQuery.isFetching}
-              onClick={() => void catalogQuery.refetch()}
-            >
-              <IconRefresh
-                className={catalogQuery.isFetching ? 'size-3.5 animate-spin' : 'size-3.5'}
-                stroke={1.75}
-              />
-              <span>刷新</span>
-            </Button>
-          </>
-        }
-        filterBar={
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative w-64 shrink-0">
-              <IconSearch
-                className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-slate-400"
-                stroke={1.75}
-              />
-              <Input
-                value={keywordInput}
-                onChange={(e) => setKeywordInput(e.target.value)}
-                placeholder="搜索可发起的流程名称或描述…"
-                className="pl-8"
-              />
-            </div>
-            <FilterChips
-              options={categoryChips}
-              value={categoryId}
-              onChange={setCategoryId}
-            />
-          </div>
+          <Button type="button" variant="outline" size="sm" onClick={() => navigate('/workflow/tasks')}>
+            前往审批中心
+          </Button>
         }
       />
 
-      <div className="min-h-0 flex-1 overflow-y-auto p-4">
-        {catalogQuery.isLoading ? (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {Array.from({ length: 8 }).map((_, idx) => (
-              <Skeleton key={idx} className="h-32 rounded-[8px]" />
+      {catalogQuery.isLoading ? (
+        <div className="grid gap-4 lg:grid-cols-[224px_1fr]">
+          <Skeleton className="h-[460px] w-full rounded-[12px]" />
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {Array.from({ length: 6 }, (_, i) => (
+              <Skeleton key={i} className="h-36 w-full rounded-[12px]" />
             ))}
           </div>
-        ) : grouped.length === 0 ? (
-          <Empty className="py-20">
-            <EmptyIcon>
-              <IconInbox className="size-5" stroke={1.75} />
-            </EmptyIcon>
-            <EmptyTitle>暂无可发起的流程</EmptyTitle>
-            <EmptyDescription>请联系流程管理员发布流程定义，或调整上方分类与搜索条件。</EmptyDescription>
-          </Empty>
-        ) : (
-          <div className="space-y-6">
-            {grouped.map(([groupName, items]) => (
-              <div key={groupName} className="space-y-2.5">
-                <div className="flex items-center gap-2">
-                  <span className="text-[13px] font-semibold text-foreground">{groupName}</span>
-                  <Badge tone="neutral">{items.length}</Badge>
+        </div>
+      ) : (
+        <AppDirectory
+          categories={categories}
+          activeCategoryId={activeCategoryId}
+          onSelectCategory={setActiveCategoryId}
+          items={filteredItems}
+          keyword={keyword}
+          onKeywordChange={setKeyword}
+          searchPlaceholder="搜索流程名、编码或拼音首字母（如 bx、qj）…"
+          topSlot={
+            recentDrafts.length > 0 ? (
+              <div className="rounded-[12px] border border-border bg-card p-3">
+                <div className="mb-2 flex items-center justify-between text-xs">
+                  <span className="flex items-center gap-1.5 font-semibold text-foreground">
+                    <IconFilePencil className="size-4 text-primary" />
+                    最近未提交草稿
+                  </span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-6 px-2 text-[11px]"
+                    onClick={() => navigate('/workflow/drafts')}
+                  >
+                    查看全部草稿
+                  </Button>
                 </div>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                  {items.map((item) => (
-                    <TiltCard key={item.definitionId} maxTilt={4.5} scale={1.012}>
-                      <div
-                        onClick={() => item.modelValid && setActiveDefId(item.definitionId)}
-                        className="group flex h-full cursor-pointer flex-col justify-between rounded-[8px] border border-border bg-card p-4 transition-colors hover:border-primary/50"
+                <div className="grid gap-2 sm:grid-cols-3">
+                  {recentDrafts.map((draft) => (
+                    <div
+                      key={draft.draftId}
+                      className="flex items-center justify-between gap-2 rounded-[9px] border border-border/80 bg-muted/20 px-3 py-2"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setLaunchTarget({ definitionId: draft.definitionId, draftId: draft.draftId })}
+                        className="min-w-0 flex-1 text-left"
                       >
-                        <div>
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="truncate text-[14px] font-semibold text-foreground group-hover:text-primary">
-                              {item.processName}
-                            </div>
-                            {item.version ? <Badge tone="neutral">v{item.version}</Badge> : null}
-                          </div>
-                          <p className="mt-1.5 line-clamp-2 text-xs text-muted-foreground">
-                            {item.description || `流程编码：${item.processKey}`}
-                          </p>
+                        <div className="truncate text-xs font-medium text-foreground">
+                          {draft.title || draft.processName || '未命名草稿'}
                         </div>
-
-                        <div className="mt-4 flex items-center justify-between gap-2 border-t border-border/60 pt-2.5">
-                          <div className="flex items-center gap-1.5">
-                            {item.draftCount > 0 ? (
-                              <Badge tone="warning">草稿 {item.draftCount}</Badge>
-                            ) : null}
-                            {!item.modelValid ? <Badge tone="danger">未就绪</Badge> : null}
-                          </div>
-                          <Button
-                            size="xs"
-                            disabled={!item.modelValid}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setActiveDefId(item.definitionId);
-                            }}
-                          >
-                            <IconPlayerPlay className="size-3" stroke={2} />
-                            <span>发起</span>
-                          </Button>
+                        <div className="mt-0.5 flex items-center gap-1 text-[10px] text-muted-foreground">
+                          <IconClock className="size-3" />
+                          <span>{draft.lastSavedAt?.slice(5, 16) ?? '-'}</span>
                         </div>
-                      </div>
-                    </TiltCard>
+                      </button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="size-7 shrink-0 text-muted-foreground hover:text-destructive"
+                        onClick={() => setDeleteDraftTarget(draft)}
+                      >
+                        <IconTrash className="size-3.5" />
+                      </Button>
+                    </div>
                   ))}
                 </div>
               </div>
-            ))}
-          </div>
-        )}
-      </div>
+            ) : null
+          }
+          headerRight={
+            <Badge tone="neutral" className="h-7 px-2.5 text-xs">
+              共 {filteredItems.length} 个可发起流程
+            </Badge>
+          }
+          onItemClick={(item) => setLaunchTarget({ definitionId: item.id })}
+          onToggleFavorite={(item) => favMutation.mutate(item.id)}
+        />
+      )}
 
       <WorkflowLaunchDrawer
-        open={activeDefId !== null}
-        definitionId={activeDefId}
-        onClose={() => setActiveDefId(null)}
-        onSubmitted={() => navigate('/workflow/tasks?tab=INITIATED')}
+        open={Boolean(launchTarget)}
+        onOpenChange={(o) => !o && setLaunchTarget(null)}
+        definitionId={launchTarget?.definitionId ?? null}
+        draftId={launchTarget?.draftId ?? null}
+        onSubmitted={() => navigate('/my-apps')}
+      />
+
+      <ConfirmAlertDialog
+        open={Boolean(deleteDraftTarget)}
+        onOpenChange={(o) => !o && setDeleteDraftTarget(null)}
+        title="删除未提交草稿"
+        description={`确定删除草稿「${deleteDraftTarget?.title || deleteDraftTarget?.processName || ''}」吗？`}
+        destructive
+        confirmLabel="确认删除"
+        loading={delDraftMutation.isPending}
+        onConfirm={() => {
+          if (deleteDraftTarget) delDraftMutation.mutate(deleteDraftTarget.draftId);
+        }}
       />
     </div>
   );
 }
-
-export default LaunchCatalogPage;

@@ -903,6 +903,8 @@ export default function ProcurementRfqPage({ defaultTab = 'purchase' }: { defaul
         onOpenChange={(open) => {
           if (!open) setDrawerPurchaseId(null);
         }}
+        approvalInstanceId={purchaseDetail?.instanceId}
+        onApprovalActionCompleted={() => void queryClient.invalidateQueries({ queryKey: ['oa', 'procurement'] })}
         title={purchaseDetail?.title || '采购申请详情'}
         description={purchaseDetail ? `${purchaseDetail.purchaseNo || `PR-${purchaseDetail.id}`}` : '加载中...'}
         size="lg"

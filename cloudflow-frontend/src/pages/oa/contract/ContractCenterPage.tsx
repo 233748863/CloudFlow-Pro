@@ -54,6 +54,8 @@ import {
   type ContractThresholdVO,
   type ContractVO,
 } from '@/services/oa/contract';
+import { listDefinitions } from '@/services/workflow';
+import { ApprovalStatusBadge } from '@/components/patterns/workflow';
 
 const CONTRACT_STATUS_FALLBACK: Record<string, StatusMeta> = {
   SIGNED: { label: '已签署', tone: 'success' },
@@ -343,6 +345,13 @@ export default function ContractCenterPage({ defaultTab = 'contracts' }: { defau
         status: thresholdStatusFilter === 'ALL' ? undefined : thresholdStatusFilter,
       }),
     enabled: tab === 'thresholds',
+  });
+
+  const activeWorkflowDefsQuery = useQuery({
+    queryKey: ['workflow', 'definitions', 'active-for-contract'],
+    queryFn: () => listDefinitions({ status: 'ACTIVE', pageNum: 1, pageSize: 100 }),
+    enabled: thresholdDialogOpen,
+    staleTime: 60_000,
   });
 
   const invalidateContracts = () => {
@@ -1342,6 +1351,8 @@ export default function ContractCenterPage({ defaultTab = 'contracts' }: { defau
           if (!open) setSelectedContractId(null);
         }}
         size="xl"
+        approvalInstanceId={drawerContract?.instanceId}
+        onApprovalActionCompleted={() => void drawerQuery.refetch()}
         title={drawerContract?.contractName ?? '合同详情'}
         description={
           drawerContract
@@ -1350,12 +1361,20 @@ export default function ContractCenterPage({ defaultTab = 'contracts' }: { defau
         }
         headerExtra={
           drawerContract ? (
-            <Badge
-              tone={toBadgeTone(getStatusMeta(drawerContract.status, CONTRACT_STATUS_FALLBACK).tone)}
-              dot
-            >
-              {getStatusMeta(drawerContract.status, CONTRACT_STATUS_FALLBACK).label}
-            </Badge>
+            drawerContract.instanceId ? (
+              <ApprovalStatusBadge
+                instanceId={drawerContract.instanceId}
+                status={drawerContract.status}
+                onActionCompleted={() => void drawerQuery.refetch()}
+              />
+            ) : (
+              <Badge
+                tone={toBadgeTone(getStatusMeta(drawerContract.status, CONTRACT_STATUS_FALLBACK).tone)}
+                dot
+              >
+                {getStatusMeta(drawerContract.status, CONTRACT_STATUS_FALLBACK).label}
+              </Badge>
+            )
           ) : null
         }
         footer={
@@ -2080,12 +2099,26 @@ export default function ContractCenterPage({ defaultTab = 'contracts' }: { defau
               />
             </div>
             <div className="space-y-1">
-              <label className="text-xs font-medium text-foreground">流程标识 (processKey)</label>
-              <Input
-                value={thresholdForm.processKey}
-                onChange={(e) => setThresholdForm((p) => ({ ...p, processKey: e.target.value }))}
-                placeholder="oa_contract_approval"
-              />
+              <label className="text-xs font-medium text-foreground">绑定审批流程定义 (processKey)</label>
+              <Select
+                value={thresholdForm.processKey || ''}
+                onValueChange={(v) => setThresholdForm((p) => ({ ...p, processKey: String(v ?? '') }))}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="选择已发布审批流程…" />
+                </SelectTrigger>
+                <SelectContent>
+                  {(activeWorkflowDefsQuery.data?.items ?? []).map((def) => (
+                    <SelectItem key={def.definitionId} value={def.processKey}>
+                      {def.processName} ({def.processKey})
+                    </SelectItem>
+                  ))}
+                  {thresholdForm.processKey &&
+                  !(activeWorkflowDefsQuery.data?.items ?? []).some((d) => d.processKey === thresholdForm.processKey) ? (
+                    <SelectItem value={thresholdForm.processKey}>{thresholdForm.processKey}</SelectItem>
+                  ) : null}
+                </SelectContent>
+              </Select>
             </div>
             <div className="space-y-1">
               <label className="text-xs font-medium text-foreground">状态</label>
