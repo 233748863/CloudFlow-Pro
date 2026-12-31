@@ -3,9 +3,9 @@ package com.cloudflow.workflow.config;
 import com.cloudflow.common.core.security.LoginSessionPrincipal;
 import com.cloudflow.common.security.cookie.AuthCookieSupport;
 import com.cloudflow.common.security.core.TokenService;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
+import java.util.Map;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.server.ServerHttpRequest;
 import org.springframework.http.server.ServerHttpResponse;
@@ -15,42 +15,36 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.socket.WebSocketHandler;
 import org.springframework.web.socket.server.HandshakeInterceptor;
 
-import java.util.Map;
-
 /**
- * WebSocket 握手拦截器。
- *
- * 优先从 HttpOnly Cookie 完成握手鉴权；没有 Cookie 时兼容首帧 AUTH 消息。
+ * WebSocket 握手鉴权拦截器（优先校验 HttpOnly Cookie，兼容首帧 AUTH）。
  */
+@Slf4j
 @Component
+@RequiredArgsConstructor
 public class AuthHandshakeInterceptor implements HandshakeInterceptor {
 
-    private static final Logger log = LoggerFactory.getLogger(AuthHandshakeInterceptor.class);
-
-    @Autowired
-    private TokenService tokenService;
+    private final TokenService tokenService;
 
     @Override
-    public boolean beforeHandshake(ServerHttpRequest request, ServerHttpResponse response, WebSocketHandler wsHandler, Map<String, Object> attributes) {
+    public boolean beforeHandshake(ServerHttpRequest request, ServerHttpResponse response,
+                                   WebSocketHandler wsHandler, Map<String, Object> attributes) {
         if (!(request instanceof ServletServerHttpRequest servletRequest)) {
             attributes.put("needFirstFrameAuth", Boolean.TRUE);
             attributes.put("handshakeTime", System.currentTimeMillis());
             return true;
         }
-
         String forgedUserId = servletRequest.getServletRequest().getParameter("userId");
         if (StringUtils.hasText(forgedUserId)) {
-            log.warn("WebSocket 握手失败: 禁止携带 userId 参数");
+            log.warn("[WS] 握手拒绝：禁止携带 userId 查询参数");
             response.setStatusCode(HttpStatus.UNAUTHORIZED);
             return false;
         }
-
         String token = AuthCookieSupport.resolveRawToken(servletRequest.getServletRequest());
         if (StringUtils.hasText(token)) {
             LoginSessionPrincipal principal = tokenService.verifyToken(token);
             Long userId = principal != null ? principal.getUserId() : null;
             if (userId == null) {
-                log.warn("WebSocket 握手 Cookie 鉴权失败: token 无效或缺少 userId");
+                log.warn("[WS] 握手 Cookie Token 校验失败");
                 response.setStatusCode(HttpStatus.UNAUTHORIZED);
                 return false;
             }
@@ -59,16 +53,16 @@ public class AuthHandshakeInterceptor implements HandshakeInterceptor {
             attributes.put("handshakeTime", System.currentTimeMillis());
             return true;
         }
-
         attributes.put("needFirstFrameAuth", Boolean.TRUE);
         attributes.put("handshakeTime", System.currentTimeMillis());
         return true;
     }
 
     @Override
-    public void afterHandshake(ServerHttpRequest request, ServerHttpResponse response, WebSocketHandler wsHandler, Exception exception) {
+    public void afterHandshake(ServerHttpRequest request, ServerHttpResponse response,
+                               WebSocketHandler wsHandler, Exception exception) {
         if (exception != null) {
-            log.error("WebSocket 握手后异常: {}", exception.getMessage());
+            log.error("[WS] 握手后异常: {}", exception.getMessage());
         }
     }
 }

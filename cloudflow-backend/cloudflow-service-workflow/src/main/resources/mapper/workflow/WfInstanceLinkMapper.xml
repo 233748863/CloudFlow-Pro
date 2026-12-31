@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.workflow.mapper.WfInstanceLinkMapper">
+
+    <sql id="BaseColumns">
+        id, tenant_id, source_instance_id, source_process_key, source_field_id,
+        target_instance_id, target_process_key, exclusive_lock_flag, exclusive_lock_key,
+        status, create_time, update_time
+    </sql>
+
+    <select id="selectBySourceInstance" resultType="com.cloudflow.workflow.domain.entity.WfInstanceLink">
+        SELECT <include refid="BaseColumns"/>
+        FROM wf_instance_link
+        WHERE tenant_id = #{tenantId} AND source_instance_id = #{sourceInstanceId} AND status = 'ACTIVE'
+    </select>
+
+    <select id="selectByTargetInstance" resultType="com.cloudflow.workflow.domain.entity.WfInstanceLink">
+        SELECT <include refid="BaseColumns"/>
+        FROM wf_instance_link
+        WHERE tenant_id = #{tenantId} AND target_instance_id = #{targetInstanceId} AND status = 'ACTIVE'
+    </select>
+
+    <select id="selectLockedTargetIds" resultType="java.lang.String">
+        SELECT DISTINCT target_instance_id
+        FROM wf_instance_link
+        WHERE tenant_id = #{tenantId}
+          AND source_process_key = #{sourceProcessKey}
+          AND exclusive_lock_flag = 1
+          AND status = 'ACTIVE'
+          AND exclusive_lock_key IS NOT NULL
+    </select>
+
+    <update id="releaseBySourceInstance">
+        UPDATE wf_instance_link
+        SET status = 'RELEASED', exclusive_lock_key = NULL
+        WHERE tenant_id = #{tenantId} AND source_instance_id = #{sourceInstanceId} AND status = 'ACTIVE'
+    </update>
+</mapper>

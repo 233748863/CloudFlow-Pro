@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.workflow.mapper.WfCopyRecordMapper">
+
+    <insert id="insertIgnore">
+        INSERT IGNORE INTO wf_copy_record (
+            tenant_id, instance_id, process_key, title, node_key, node_name,
+            start_user_id, start_user_name, user_id, is_read, create_time
+        ) VALUES (
+            #{record.tenantId}, #{record.instanceId}, #{record.processKey}, #{record.title},
+            #{record.nodeKey}, #{record.nodeName}, #{record.startUserId}, #{record.startUserName},
+            #{record.userId}, 0, #{record.createTime}
+        )
+    </insert>
+
+    <update id="markReadByIds">
+        UPDATE wf_copy_record
+        SET is_read = 1, read_time = #{readTime}
+        WHERE tenant_id = #{tenantId} AND user_id = #{userId} AND is_read = 0
+          AND copy_id IN
+          <foreach collection="copyIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </update>
+
+    <update id="markAllRead">
+        UPDATE wf_copy_record
+        SET is_read = 1, read_time = #{readTime}
+        WHERE tenant_id = #{tenantId} AND user_id = #{userId} AND is_read = 0
+    </update>
+
+    <select id="countByInstanceAndUser" resultType="long">
+        SELECT COUNT(1)
+        FROM wf_copy_record
+        WHERE tenant_id = #{tenantId} AND instance_id = #{instanceId} AND user_id = #{userId}
+    </select>
+</mapper>

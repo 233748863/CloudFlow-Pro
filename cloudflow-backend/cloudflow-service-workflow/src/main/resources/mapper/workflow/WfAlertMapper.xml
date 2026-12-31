@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.workflow.mapper.WfAlertMapper">
+
+    <sql id="BaseColumns">
+        alert_id, tenant_id, alert_category, alert_code, severity, instance_id, task_id,
+        process_key, process_name, node_key, node_name, business_module, business_type,
+        business_id, assignee_id, assignee_name, level_no, summary, diagnostic_json,
+        dedup_key, resolved_flag, resolved_by, resolved_by_name, resolve_action,
+        resolve_note, alert_time, resolved_at, lock_version
+    </sql>
+
+    <select id="selectByDedupKey" resultType="com.cloudflow.workflow.domain.entity.WfAlert">
+        SELECT <include refid="BaseColumns"/>
+        FROM wf_alert
+        WHERE tenant_id = #{tenantId} AND dedup_key = #{dedupKey}
+        LIMIT 1
+    </select>
+
+    <select id="selectAlertPage" resultType="com.cloudflow.workflow.domain.entity.WfAlert">
+        SELECT <include refid="BaseColumns"/>
+        FROM wf_alert
+        WHERE 1 = 1
+        <if test="tenantId != null">
+            AND tenant_id = #{tenantId}
+        </if>
+        <if test="q.alertCategory != null and q.alertCategory != ''">
+            AND alert_category = #{q.alertCategory}
+        </if>
+        <if test="q.severity != null and q.severity != ''">
+            AND severity = #{q.severity}
+        </if>
+        <if test="q.resolvedFlag != null">
+            AND resolved_flag = #{q.resolvedFlag}
+        </if>
+        <if test="q.keyword != null and q.keyword != ''">
+            AND (summary LIKE CONCAT('%', #{q.keyword}, '%')
+                 OR process_name LIKE CONCAT('%', #{q.keyword}, '%')
+                 OR instance_id LIKE CONCAT('%', #{q.keyword}, '%')
+                 OR alert_code LIKE CONCAT('%', #{q.keyword}, '%'))
+        </if>
+        ORDER BY resolved_flag ASC, alert_time DESC, alert_id DESC
+    </select>
+
+    <select id="countUnresolved" resultType="long">
+        SELECT COUNT(1) FROM wf_alert WHERE tenant_id = #{tenantId} AND resolved_flag = 0
+    </select>
+
+    <select id="countSince" resultType="long">
+        SELECT COUNT(1) FROM wf_alert WHERE tenant_id = #{tenantId} AND alert_time &gt;= #{since}
+    </select>
+
+    <update id="resolveByInstance">
+        UPDATE wf_alert
+        SET resolved_flag = 1, resolve_action = #{resolveAction},
+            resolve_note = #{resolveNote}, resolved_at = #{resolvedAt},
+            lock_version = lock_version + 1
+        WHERE tenant_id = #{tenantId} AND instance_id = #{instanceId} AND resolved_flag = 0
+    </update>
+</mapper>

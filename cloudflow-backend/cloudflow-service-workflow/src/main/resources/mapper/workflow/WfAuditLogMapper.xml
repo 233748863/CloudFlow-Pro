@@ -2,34 +2,26 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.workflow.mapper.WfAuditLogMapper">
 
-    <sql id="Base_Column_List">
-        id, operation_type, target_type, target_id, target_name, operator_id, operator_name, operation_time, operation_reason, operation_details, operation_result, error_message, ip_address, user_agent, tenant_id
-    </sql>
-
-    <select id="selectAuditLogPage" resultType="com.cloudflow.workflow.domain.WfAuditLog">
-        SELECT <include refid="Base_Column_List"/>
+    <select id="selectAuditPage" resultType="com.cloudflow.workflow.domain.entity.WfAuditLog">
+        SELECT audit_id, tenant_id, operation_type, target_type, target_id, target_name,
+               operator_id, operator_name, operation_reason, operation_details_json,
+               operation_result, error_message, ip_address, create_time
         FROM wf_audit_log
-        <where>
-            <if test="tenantId != null">
-                AND tenant_id = #{tenantId}
-            </if>
-            <if test="operationType != null and operationType != ''">
-                AND operation_type = #{operationType}
-            </if>
-            <if test="targetType != null and targetType != ''">
-                AND target_type = #{targetType}
-            </if>
-            <if test="operatorId != null and operatorId != ''">
-                AND operator_id = #{operatorId}
-            </if>
-            <if test="startTime != null">
-                AND operation_time <![CDATA[>=]]> #{startTime}
-            </if>
-            <if test="endTime != null">
-                AND operation_time <![CDATA[<=]]> #{endTime}
-            </if>
-        </where>
-        ORDER BY operation_time DESC
+        WHERE tenant_id = #{tenantId}
+        <if test="q.targetType != null and q.targetType != ''">
+            AND target_type = #{q.targetType}
+        </if>
+        <if test="q.targetId != null and q.targetId != ''">
+            AND target_id = #{q.targetId}
+        </if>
+        <if test="q.operationType != null and q.operationType != ''">
+            AND operation_type = #{q.operationType}
+        </if>
+        <if test="q.keyword != null and q.keyword != ''">
+            AND (target_name LIKE CONCAT('%', #{q.keyword}, '%')
+                 OR operator_name LIKE CONCAT('%', #{q.keyword}, '%')
+                 OR operation_reason LIKE CONCAT('%', #{q.keyword}, '%'))
+        </if>
+        ORDER BY create_time DESC, audit_id DESC
     </select>
-
 </mapper>

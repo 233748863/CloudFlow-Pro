@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.workflow.mapper.WfSlaEscalationRuleMapper">
+
+    <sql id="BaseColumns">
+        id, tenant_id, business_module, level_no, timeout_minutes,
+        action_type, action_target, enabled, create_time, update_time
+    </sql>
+
+    <select id="selectByTenant" resultType="com.cloudflow.workflow.domain.entity.WfSlaEscalationRule">
+        SELECT <include refid="BaseColumns"/>
+        FROM wf_sla_escalation_rule
+        WHERE tenant_id = #{tenantId}
+        ORDER BY business_module ASC, level_no ASC
+    </select>
+
+    <select id="selectEnabledByModule" resultType="com.cloudflow.workflow.domain.entity.WfSlaEscalationRule">
+        SELECT <include refid="BaseColumns"/>
+        FROM wf_sla_escalation_rule
+        WHERE tenant_id = #{tenantId} AND business_module = #{businessModule} AND enabled = 1
+        ORDER BY level_no ASC
+    </select>
+
+    <select id="selectByModuleAndLevel" resultType="com.cloudflow.workflow.domain.entity.WfSlaEscalationRule">
+        SELECT <include refid="BaseColumns"/>
+        FROM wf_sla_escalation_rule
+        WHERE tenant_id = #{tenantId} AND business_module = #{businessModule} AND level_no = #{levelNo}
+        LIMIT 1
+    </select>
+</mapper>

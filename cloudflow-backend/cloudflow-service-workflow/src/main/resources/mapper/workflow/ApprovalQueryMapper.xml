@@ -1,0 +1,265 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.workflow.mapper.ApprovalQueryMapper">
+
+    <select id="selectTabCounts" resultType="com.cloudflow.workflow.domain.vo.approval.ApprovalVos$TabCountsVO">
+        SELECT
+            (SELECT COUNT(1) FROM wf_task t
+             INNER JOIN wf_instance i ON i.instance_id = t.instance_id AND i.tenant_id = t.tenant_id AND i.deleted = 0
+             WHERE t.tenant_id = #{tenantId} AND t.status = 'TODO' AND i.status = 'RUNNING'
+               AND (t.assignee_id = #{userId} OR t.proxy_user_id = #{userId})) AS todoCount,
+            (SELECT COUNT(DISTINCT a.instance_id) FROM wf_task_action_log a
+             INNER JOIN wf_instance i ON i.instance_id = a.instance_id AND i.tenant_id = a.tenant_id AND i.deleted = 0
+             WHERE a.tenant_id = #{tenantId} AND a.operator_id = #{userId}
+               AND a.action_type IN ('APPROVE', 'COMPLETE_HANDLING', 'REJECT', 'REJECT_JUMP', 'TRANSFER', 'CONSULT_RETURN')) AS doneCount,
+            (SELECT COUNT(1) FROM wf_instance i
+             WHERE i.tenant_id = #{tenantId} AND i.start_user_id = #{userId} AND i.deleted = 0) AS initiatedCount,
+            (SELECT COUNT(1) FROM wf_copy_record c
+             WHERE c.tenant_id = #{tenantId} AND c.user_id = #{userId} AND c.is_read = 0) AS ccUnreadCount,
+            (SELECT COUNT(1) FROM wf_copy_record c
+             WHERE c.tenant_id = #{tenantId} AND c.user_id = #{userId}) AS ccTotalCount,
+            (SELECT COUNT(1) FROM wf_launch_draft d
+             WHERE d.tenant_id = #{tenantId} AND d.user_id = #{userId}) AS draftCount,
+            (SELECT COUNT(1) FROM wf_task t
+             INNER JOIN wf_instance i ON i.instance_id = t.instance_id AND i.tenant_id = t.tenant_id AND i.deleted = 0
+             WHERE t.tenant_id = #{tenantId} AND t.status = 'TODO' AND i.status = 'RUNNING'
+               AND (t.assignee_id = #{userId} OR t.proxy_user_id = #{userId})
+               AND t.priority IN ('HIGH', 'URGENT')) AS urgentCount,
+            (SELECT COUNT(1) FROM wf_task t
+             INNER JOIN wf_instance i ON i.instance_id = t.instance_id AND i.tenant_id = t.tenant_id AND i.deleted = 0
+             WHERE t.tenant_id = #{tenantId} AND t.status = 'TODO' AND i.status = 'RUNNING'
+               AND (t.assignee_id = #{userId} OR t.proxy_user_id = #{userId})
+               AND t.is_timeout = 1) AS timeoutCount
+    </select>
+
+    <select id="selectTodoPage" resultType="com.cloudflow.workflow.domain.vo.approval.ApprovalVos$ApprovalTaskItemVO">
+        SELECT t.task_id AS taskId,
+               i.instance_id AS instanceId,
+               i.definition_id AS definitionId,
+               i.process_key AS processKey,
+               i.process_no AS processNo,
+               i.process_name AS processName,
+               i.title AS title,
+               c.category_name AS categoryName,
+               i.business_type AS businessType,
+               i.business_id AS businessId,
+               i.business_no AS businessNo,
+               t.node_key AS nodeKey,
+               t.node_name AS nodeName,
+               t.task_kind AS taskKind,
+               t.sign_mode AS signMode,
+               t.status AS status,
+               i.status AS instanceStatus,
+               t.priority AS priority,
+               i.start_user_id AS startUserId,
+               i.start_user_name AS startUserName,
+               t.assignee_id AS assigneeId,
+               t.assignee_name AS assigneeName,
+               t.proxy_user_id AS proxyUserId,
+               t.proxy_user_name AS proxyUserName,
+               CASE WHEN t.proxy_user_id = #{userId} AND t.assignee_id != #{userId} THEN 1 ELSE 0 END AS isProxyTask,
+               t.is_timeout AS isTimeout,
+               t.sla_level AS slaLevel,
+               TIMESTAMPDIFF(MINUTE, t.create_time, NOW()) AS stayMinutes,
+               t.create_time AS createTime,
+               t.due_time AS dueTime
+        FROM wf_task t
+        INNER JOIN wf_instance i ON i.instance_id = t.instance_id AND i.tenant_id = t.tenant_id AND i.deleted = 0
+        LEFT JOIN wf_definition d ON d.definition_id = i.definition_id AND d.tenant_id = i.tenant_id
+        LEFT JOIN wf_category c ON c.category_id = d.category_id AND c.tenant_id = d.tenant_id
+        WHERE t.tenant_id = #{tenantId}
+          AND t.status = 'TODO'
+          AND i.status = 'RUNNING'
+          AND (t.assignee_id = #{userId} OR t.proxy_user_id = #{userId})
+        <if test="q.keyword != null and q.keyword != ''">
+            AND (i.title LIKE CONCAT('%', #{q.keyword}, '%')
+                 OR i.process_no LIKE CONCAT('%', #{q.keyword}, '%')
+                 OR i.process_name LIKE CONCAT('%', #{q.keyword}, '%')
+                 OR i.start_user_name LIKE CONCAT('%', #{q.keyword}, '%'))
+        </if>
+        <if test="q.categoryId != null">
+            AND d.category_id = #{q.categoryId}
+        </if>
+        <if test="q.businessType != null and q.businessType != ''">
+            AND i.business_type = #{q.businessType}
+        </if>
+        <if test="q.priority != null and q.priority != ''">
+            AND t.priority = #{q.priority}
+        </if>
+        <if test="q.timeoutOnly != null and q.timeoutOnly">
+            AND t.is_timeout = 1
+        </if>
+        <if test="q.nearTimeoutOnly != null and q.nearTimeoutOnly">
+            AND t.is_timeout = 0 AND t.due_time IS NOT NULL AND t.due_time &lt;= DATE_ADD(NOW(), INTERVAL 4 HOUR)
+        </if>
+        <if test="q.proxyOnly != null and q.proxyOnly">
+            AND t.proxy_user_id = #{userId} AND t.assignee_id != #{userId}
+        </if>
+        <if test="q.startUserId != null">
+            AND i.start_user_id = #{q.startUserId}
+        </if>
+        <if test="q.startDateFrom != null and q.startDateFrom != ''">
+            AND t.create_time &gt;= #{q.startDateFrom}
+        </if>
+        <if test="q.startDateTo != null and q.startDateTo != ''">
+            AND t.create_time &lt;= CONCAT(#{q.startDateTo}, ' 23:59:59')
+        </if>
+        ORDER BY t.is_timeout DESC,
+                 FIELD(t.priority, 'URGENT', 'HIGH', 'NORMAL', 'LOW'),
+                 t.due_time ASC,
+                 t.create_time DESC
+    </select>
+
+    <select id="selectDonePage" resultType="com.cloudflow.workflow.domain.vo.approval.ApprovalVos$ApprovalTaskItemVO">
+        SELECT a.task_id AS taskId,
+               i.instance_id AS instanceId,
+               i.definition_id AS definitionId,
+               i.process_key AS processKey,
+               i.process_no AS processNo,
+               i.process_name AS processName,
+               i.title AS title,
+               c.category_name AS categoryName,
+               i.business_type AS businessType,
+               i.business_id AS businessId,
+               i.business_no AS businessNo,
+               a.node_key AS nodeKey,
+               a.node_name AS nodeName,
+               a.action_type AS status,
+               i.status AS instanceStatus,
+               i.priority AS priority,
+               i.start_user_id AS startUserId,
+               i.start_user_name AS startUserName,
+               a.operator_id AS assigneeId,
+               a.operator_name AS assigneeName,
+               a.create_time AS completeTime,
+               i.start_time AS createTime
+        FROM wf_task_action_log a
+        INNER JOIN wf_instance i ON i.instance_id = a.instance_id AND i.tenant_id = a.tenant_id AND i.deleted = 0
+        LEFT JOIN wf_definition d ON d.definition_id = i.definition_id AND d.tenant_id = i.tenant_id
+        LEFT JOIN wf_category c ON c.category_id = d.category_id AND c.tenant_id = d.tenant_id
+        WHERE a.tenant_id = #{tenantId}
+          AND a.operator_id = #{userId}
+          AND a.action_type IN ('APPROVE', 'COMPLETE_HANDLING', 'REJECT', 'REJECT_JUMP', 'TRANSFER', 'CONSULT_RETURN')
+        <if test="q.keyword != null and q.keyword != ''">
+            AND (i.title LIKE CONCAT('%', #{q.keyword}, '%') OR i.process_no LIKE CONCAT('%', #{q.keyword}, '%'))
+        </if>
+        <if test="q.status != null and q.status != ''">
+            AND i.status = #{q.status}
+        </if>
+        <if test="q.categoryId != null">
+            AND d.category_id = #{q.categoryId}
+        </if>
+        ORDER BY a.create_time DESC
+    </select>
+
+    <select id="selectInitiatedPage" resultType="com.cloudflow.workflow.domain.vo.approval.ApprovalVos$ApprovalTaskItemVO">
+        SELECT i.instance_id AS instanceId,
+               i.definition_id AS definitionId,
+               i.process_key AS processKey,
+               i.process_no AS processNo,
+               i.process_name AS processName,
+               i.title AS title,
+               c.category_name AS categoryName,
+               i.business_type AS businessType,
+               i.business_id AS businessId,
+               i.business_no AS businessNo,
+               i.current_node_keys AS nodeKey,
+               i.current_node_names AS nodeName,
+               i.status AS status,
+               i.status AS instanceStatus,
+               i.priority AS priority,
+               i.start_user_id AS startUserId,
+               i.start_user_name AS startUserName,
+               i.start_time AS createTime,
+               i.end_time AS completeTime
+        FROM wf_instance i
+        LEFT JOIN wf_definition d ON d.definition_id = i.definition_id AND d.tenant_id = i.tenant_id
+        LEFT JOIN wf_category c ON c.category_id = d.category_id AND c.tenant_id = d.tenant_id
+        WHERE i.tenant_id = #{tenantId} AND i.start_user_id = #{userId} AND i.deleted = 0
+        <if test="q.keyword != null and q.keyword != ''">
+            AND (i.title LIKE CONCAT('%', #{q.keyword}, '%') OR i.process_no LIKE CONCAT('%', #{q.keyword}, '%'))
+        </if>
+        <if test="q.status != null and q.status != ''">
+            AND i.status = #{q.status}
+        </if>
+        <if test="q.categoryId != null">
+            AND d.category_id = #{q.categoryId}
+        </if>
+        ORDER BY i.start_time DESC
+    </select>
+
+    <select id="selectCcPage" resultType="com.cloudflow.workflow.domain.vo.approval.ApprovalVos$ApprovalTaskItemVO">
+        SELECT r.copy_id AS copyId,
+               i.instance_id AS instanceId,
+               i.definition_id AS definitionId,
+               i.process_key AS processKey,
+               i.process_no AS processNo,
+               i.process_name AS processName,
+               i.title AS title,
+               c.category_name AS categoryName,
+               i.business_type AS businessType,
+               i.business_id AS businessId,
+               r.node_key AS nodeKey,
+               r.node_name AS nodeName,
+               i.status AS status,
+               i.status AS instanceStatus,
+               i.priority AS priority,
+               i.start_user_id AS startUserId,
+               i.start_user_name AS startUserName,
+               r.is_read AS isRead,
+               r.create_time AS createTime
+        FROM wf_copy_record r
+        INNER JOIN wf_instance i ON i.instance_id = r.instance_id AND i.tenant_id = r.tenant_id AND i.deleted = 0
+        LEFT JOIN wf_definition d ON d.definition_id = i.definition_id AND d.tenant_id = i.tenant_id
+        LEFT JOIN wf_category c ON c.category_id = d.category_id AND c.tenant_id = d.tenant_id
+        WHERE r.tenant_id = #{tenantId} AND r.user_id = #{userId}
+        <if test="q.keyword != null and q.keyword != ''">
+            AND (i.title LIKE CONCAT('%', #{q.keyword}, '%') OR i.process_no LIKE CONCAT('%', #{q.keyword}, '%'))
+        </if>
+        ORDER BY r.is_read ASC, r.create_time DESC
+    </select>
+
+    <select id="selectDraftPage" resultType="com.cloudflow.workflow.domain.vo.approval.ApprovalVos$ApprovalTaskItemVO">
+        SELECT ld.draft_id AS draftId,
+               ld.definition_id AS definitionId,
+               d.process_key AS processKey,
+               d.process_name AS processName,
+               COALESCE(ld.title, d.process_name) AS title,
+               c.category_name AS categoryName,
+               d.business_type AS businessType,
+               'DRAFT' AS status,
+               'DRAFT' AS instanceStatus,
+               ld.last_saved_at AS createTime,
+               ld.expire_at AS dueTime
+        FROM wf_launch_draft ld
+        INNER JOIN wf_definition d ON d.definition_id = ld.definition_id AND d.tenant_id = ld.tenant_id AND d.deleted = 0
+        LEFT JOIN wf_category c ON c.category_id = d.category_id AND c.tenant_id = d.tenant_id
+        WHERE ld.tenant_id = #{tenantId} AND ld.user_id = #{userId}
+        <if test="q.keyword != null and q.keyword != ''">
+            AND (ld.title LIKE CONCAT('%', #{q.keyword}, '%') OR d.process_name LIKE CONCAT('%', #{q.keyword}, '%'))
+        </if>
+        ORDER BY ld.last_saved_at DESC
+    </select>
+
+    <select id="selectWorkplacePendingItems" resultType="com.cloudflow.workflow.domain.vo.inner.InnerContractModels$PendingTaskBrief">
+        SELECT t.task_id AS taskId,
+               i.instance_id AS instanceId,
+               i.process_no AS processNo,
+               i.title AS title,
+               i.process_name AS processName,
+               t.node_name AS nodeName,
+               i.start_user_name AS startUserName,
+               t.priority AS priority,
+               t.is_timeout AS isTimeout,
+               t.create_time AS createTime,
+               t.due_time AS dueTime
+        FROM wf_task t
+        INNER JOIN wf_instance i ON i.instance_id = t.instance_id AND i.tenant_id = t.tenant_id AND i.deleted = 0
+        WHERE t.tenant_id = #{tenantId}
+          AND t.status = 'TODO'
+          AND i.status = 'RUNNING'
+          AND (t.assignee_id = #{userId} OR t.proxy_user_id = #{userId})
+        ORDER BY t.is_timeout DESC, FIELD(t.priority, 'URGENT', 'HIGH', 'NORMAL', 'LOW'), t.create_time DESC
+        LIMIT #{limit}
+    </select>
+</mapper>

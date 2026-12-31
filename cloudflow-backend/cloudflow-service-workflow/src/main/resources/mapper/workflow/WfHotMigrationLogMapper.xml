@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.workflow.mapper.WfHotMigrationLogMapper">
+    <select id="selectByDefinitionId" resultType="com.cloudflow.workflow.domain.entity.WfHotMigrationLog">
+        SELECT id, tenant_id, definition_id, process_key, from_version_no, to_version_no,
+               migration_mode, total_count, migrated_count, skipped_count, failed_count,
+               detail_json, executed_by, executed_by_name, executed_at
+        FROM wf_hot_migration_log
+        WHERE tenant_id = #{tenantId} AND definition_id = #{definitionId}
+        ORDER BY executed_at DESC, id DESC
+    </select>
+</mapper>

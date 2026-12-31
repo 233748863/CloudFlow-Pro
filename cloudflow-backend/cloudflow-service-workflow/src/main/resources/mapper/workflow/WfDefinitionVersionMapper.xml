@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.workflow.mapper.WfDefinitionVersionMapper">
+
+    <sql id="BaseColumns">
+        version_id, tenant_id, definition_id, process_key, version_no, semantic_version,
+        status, form_id, form_version_no, graph_json, settings_json, model_digest,
+        change_type, change_log, is_rollback, rollback_from_ver, published_by,
+        published_by_name, published_at, create_by, create_time, update_time
+    </sql>
+
+    <select id="selectByTenantAndId" resultType="com.cloudflow.workflow.domain.entity.WfDefinitionVersion">
+        SELECT <include refid="BaseColumns"/>
+        FROM wf_definition_version
+        WHERE tenant_id = #{tenantId} AND version_id = #{versionId}
+        LIMIT 1
+    </select>
+
+    <select id="selectByDefAndVersionNo" resultType="com.cloudflow.workflow.domain.entity.WfDefinitionVersion">
+        SELECT <include refid="BaseColumns"/>
+        FROM wf_definition_version
+        WHERE tenant_id = #{tenantId} AND definition_id = #{definitionId} AND version_no = #{versionNo}
+        LIMIT 1
+    </select>
+
+    <select id="selectByDefinitionId" resultType="com.cloudflow.workflow.domain.entity.WfDefinitionVersion">
+        SELECT <include refid="BaseColumns"/>
+        FROM wf_definition_version
+        WHERE tenant_id = #{tenantId} AND definition_id = #{definitionId}
+        ORDER BY version_no DESC
+    </select>
+
+    <select id="selectMaxVersionNo" resultType="java.lang.Integer">
+        SELECT COALESCE(MAX(version_no), 0)
+        FROM wf_definition_version
+        WHERE tenant_id = #{tenantId} AND definition_id = #{definitionId}
+    </select>
+
+    <update id="deprecatePublishedVersions">
+        UPDATE wf_definition_version
+        SET status = 'DEPRECATED'
+        WHERE tenant_id = #{tenantId}
+          AND definition_id = #{definitionId}
+          AND status = 'PUBLISHED'
+          AND version_id != #{excludeVersionId}
+    </update>
+
+    <select id="countActiveByFormId" resultType="long">
+        SELECT COUNT(1)
+        FROM wf_definition d
+        INNER JOIN wf_definition_version v ON v.version_id = d.active_version_id AND v.tenant_id = d.tenant_id
+        WHERE d.tenant_id = #{tenantId} AND d.deleted = 0 AND d.status = 'ACTIVE' AND v.form_id = #{formId}
+    </select>
+</mapper>

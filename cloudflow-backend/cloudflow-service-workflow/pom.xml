@@ -67,6 +67,10 @@
             <groupId>com.cloudflow</groupId>
             <artifactId>cloudflow-common-holiday</artifactId>
         </dependency>
+        <dependency>
+            <groupId>com.cloudflow</groupId>
+            <artifactId>cloudflow-common-excel</artifactId>
+        </dependency>
 
         <!-- 工作流模块直接使用的第三方库 -->
         <dependency>

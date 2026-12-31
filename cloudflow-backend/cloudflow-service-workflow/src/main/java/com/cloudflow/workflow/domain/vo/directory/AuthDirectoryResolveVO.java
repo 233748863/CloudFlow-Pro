@@ -4,9 +4,6 @@ import java.io.Serializable;
 import java.util.List;
 import lombok.Data;
 
-/**
- * 远程调用 cloudflow-auth /inner/auth/users/resolve 的响应对象。
- */
 @Data
 public class AuthDirectoryResolveVO implements Serializable {
     private static final long serialVersionUID = 1L;
@@ -20,7 +17,6 @@ public class AuthDirectoryResolveVO implements Serializable {
     @Data
     public static class DirectoryUserVO implements Serializable {
         private static final long serialVersionUID = 1L;
-
         private Long userId;
         private Long tenantId;
         private Long deptId;
@@ -51,7 +47,6 @@ public class AuthDirectoryResolveVO implements Serializable {
     @Data
     public static class DirectoryDeptVO implements Serializable {
         private static final long serialVersionUID = 1L;
-
         private Long deptId;
         private Long tenantId;
         private Long parentId;
@@ -64,7 +59,6 @@ public class AuthDirectoryResolveVO implements Serializable {
     @Data
     public static class DirectoryRoleVO implements Serializable {
         private static final long serialVersionUID = 1L;
-
         private Long roleId;
         private Long tenantId;
         private String roleName;

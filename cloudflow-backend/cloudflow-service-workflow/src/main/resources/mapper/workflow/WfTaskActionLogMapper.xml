@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.workflow.mapper.WfTaskActionLogMapper">
+
+    <sql id="BaseColumns">
+        action_id, tenant_id, instance_id, task_id, node_key, node_name, action_type,
+        operator_id, operator_name, on_behalf_of_user_id, on_behalf_of_user_name,
+        target_user_ids_json, comment, signature_file_id, verified_mode, form_delta_json,
+        duration_ms, last_urge_action_id, source_channel, source_dedup_key, create_time
+    </sql>
+
+    <select id="selectByInstanceId" resultType="com.cloudflow.workflow.domain.entity.WfTaskActionLog">
+        SELECT <include refid="BaseColumns"/>
+        FROM wf_task_action_log
+        WHERE tenant_id = #{tenantId} AND instance_id = #{instanceId}
+        ORDER BY create_time ASC, action_id ASC
+    </select>
+
+    <select id="selectLatestByTaskAndType" resultType="com.cloudflow.workflow.domain.entity.WfTaskActionLog">
+        SELECT <include refid="BaseColumns"/>
+        FROM wf_task_action_log
+        WHERE tenant_id = #{tenantId} AND task_id = #{taskId} AND action_type = #{actionType}
+        ORDER BY create_time DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectLatestActionByTask" resultType="java.lang.String">
+        SELECT action_type
+        FROM wf_task_action_log
+        WHERE tenant_id = #{tenantId} AND task_id = #{taskId}
+        ORDER BY create_time DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectLatestSignatureByOperator" resultType="com.cloudflow.workflow.domain.entity.WfTaskActionLog">
+        SELECT <include refid="BaseColumns"/>
+        FROM wf_task_action_log
+        WHERE tenant_id = #{tenantId} AND operator_id = #{operatorId}
+          AND signature_file_id IS NOT NULL AND signature_file_id != ''
+        ORDER BY create_time DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectByDedupKey" resultType="com.cloudflow.workflow.domain.entity.WfTaskActionLog">
+        SELECT <include refid="BaseColumns"/>
+        FROM wf_task_action_log
+        WHERE tenant_id = #{tenantId} AND source_dedup_key = #{sourceDedupKey}
+        LIMIT 1
+    </select>
+
+    <select id="selectApprovedOperatorsByInstance" resultType="java.lang.Long">
+        SELECT operator_id
+        FROM wf_task_action_log
+        WHERE tenant_id = #{tenantId} AND instance_id = #{instanceId}
+          AND action_type IN ('APPROVE', 'AUTO_PASS')
+          AND operator_id IS NOT NULL
+        ORDER BY create_time ASC
+    </select>
+</mapper>

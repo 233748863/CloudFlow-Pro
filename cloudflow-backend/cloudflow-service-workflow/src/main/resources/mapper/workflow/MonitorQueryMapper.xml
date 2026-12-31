@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.workflow.mapper.MonitorQueryMapper">
+
+    <select id="countRunningInstances" resultType="long">
+        SELECT COUNT(1) FROM wf_instance
+        WHERE tenant_id = #{tenantId} AND deleted = 0 AND status IN ('RUNNING', 'PAUSED')
+    </select>
+
+    <select id="countCompletedBetween" resultType="long">
+        SELECT COUNT(1) FROM wf_instance
+        WHERE tenant_id = #{tenantId} AND deleted = 0
+          AND status IN ('PASSED', 'AUTO_PASSED')
+          AND end_time &gt;= #{fromTime} AND end_time &lt; #{toTime}
+    </select>
+
+    <select id="countTimeoutTodoTasks" resultType="long">
+        SELECT COUNT(1) FROM wf_task
+        WHERE tenant_id = #{tenantId} AND status = 'TODO' AND is_timeout = 1
+    </select>
+
+    <select id="selectMonitorInstancePage" resultType="com.cloudflow.workflow.domain.vo.monitor.MonitorVos$MonitorInstanceVO">
+        SELECT i.instance_id AS instanceId,
+               i.process_no AS processNo,
+               i.process_key AS processKey,
+               i.process_name AS processName,
+               i.title AS title,
+               i.business_type AS businessType,
+               i.status AS status,
+               i.current_node_keys AS currentNodeKeys,
+               i.current_node_names AS currentNodeNames,
+               i.start_user_name AS startUserName,
+               i.duration_ms AS durationMs,
+               i.start_time AS startTime,
+               i.end_time AS endTime,
+               CASE WHEN EXISTS (SELECT 1 FROM wf_task t
+                                 WHERE t.tenant_id = i.tenant_id AND t.instance_id = i.instance_id
+                                   AND t.status = 'TODO' AND t.is_timeout = 1) THEN 1 ELSE 0 END AS hasTimeoutTask
+        FROM wf_instance i
+        WHERE i.tenant_id = #{tenantId} AND i.deleted = 0
+        <if test="q.processKey != null and q.processKey != ''">
+            AND i.process_key = #{q.processKey}
+        </if>
+        <if test="q.status != null and q.status != ''">
+            AND i.status = #{q.status}
+        </if>
+        <if test="q.startUserId != null">
+            AND i.start_user_id = #{q.startUserId}
+        </if>
+        <if test="q.timeoutOnly != null and q.timeoutOnly">
+            AND EXISTS (SELECT 1 FROM wf_task t WHERE t.tenant_id = i.tenant_id AND t.instance_id = i.instance_id
+                        AND t.status = 'TODO' AND t.is_timeout = 1)
+        </if>
+        <if test="q.keyword != null and q.keyword != ''">
+            AND (i.title LIKE CONCAT('%', #{q.keyword}, '%')
+                 OR i.process_no LIKE CONCAT('%', #{q.keyword}, '%')
+                 OR i.instance_id LIKE CONCAT('%', #{q.keyword}, '%'))
+        </if>
+        <if test="q.startDateFrom != null and q.startDateFrom != ''">
+            AND i.start_time &gt;= #{q.startDateFrom}
+        </if>
+        <if test="q.startDateTo != null and q.startDateTo != ''">
+            AND i.start_time &lt;= CONCAT(#{q.startDateTo}, ' 23:59:59')
+        </if>
+        ORDER BY i.start_time DESC
+    </select>
+
+    <select id="selectNodeBottlenecks" resultType="com.cloudflow.workflow.domain.vo.monitor.MonitorVos$BottleneckItemVO">
+        SELECT e.process_key AS processKey,
+               COALESCE(MAX(d.process_name), e.process_key) AS processName,
+               e.node_key AS nodeKey,
+               COALESCE(MAX(e.node_name), e.node_key) AS nodeName,
+               86400000 AS plannedSlaMs,
+               ROUND(AVG(COALESCE(e.duration_ms, 0))) AS actualAvgMs,
+               MAX(COALESCE(e.duration_ms, 0)) AS p95Ms,
+               COUNT(1) AS sampleCount
+        FROM wf_node_execution e
+        LEFT JOIN wf_definition d ON d.process_key = e.process_key AND d.tenant_id = e.tenant_id AND d.deleted = 0
+        WHERE e.tenant_id = #{tenantId}
+          AND e.node_type IN ('APPROVAL', 'HANDLING')
+          AND e.status = 'COMPLETED'
+          AND e.start_time &gt;= #{fromTime}
+          AND e.duration_ms IS NOT NULL
+        GROUP BY e.process_key, e.node_key
+        ORDER BY actualAvgMs DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectProcessFunnel" resultType="com.cloudflow.workflow.domain.vo.monitor.MonitorVos$FunnelStageVO">
+        SELECT e.node_key AS stageKey,
+               COALESCE(MAX(e.node_name), e.node_key) AS stageName,
+               COUNT(1) AS enteredCount,
+               SUM(CASE WHEN e.status = 'COMPLETED' THEN 1 ELSE 0 END) AS passedCount,
+               SUM(CASE WHEN e.status = 'FAILED' THEN 1 ELSE 0 END) AS rejectedCount,
+               SUM(CASE WHEN e.status = 'CANCELLED' THEN 1 ELSE 0 END) AS withdrawnCount
+        FROM wf_node_execution e
+        WHERE e.tenant_id = #{tenantId}
+          AND e.start_time &gt;= #{fromTime}
+        <if test="processKey != null and processKey != ''">
+            AND e.process_key = #{processKey}
+        </if>
+          AND e.node_type IN ('START', 'APPROVAL', 'HANDLING', 'END')
+        GROUP BY e.node_key
+        ORDER BY MIN(e.execution_id) ASC
+    </select>
+
+    <select id="selectProcessEfficiencyRanks" resultType="com.cloudflow.workflow.domain.vo.monitor.MonitorVos$EfficiencyRankVO">
+        SELECT i.process_key AS targetId,
+               MAX(i.process_name) AS targetName,
+               COUNT(1) AS completedCount,
+               ROUND(AVG(COALESCE(i.duration_ms, 0))) AS avgMs,
+               MAX(COALESCE(i.duration_ms, 0)) AS p95Ms,
+               0.0 AS overdueRate
+        FROM wf_instance i
+        WHERE i.tenant_id = #{tenantId} AND i.deleted = 0
+          AND i.status IN ('PASSED', 'AUTO_PASSED')
+          AND i.end_time &gt;= #{fromTime}
+        GROUP BY i.process_key
+        ORDER BY completedCount DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectApproverEfficiencyRanks" resultType="com.cloudflow.workflow.domain.vo.monitor.MonitorVos$EfficiencyRankVO">
+        SELECT CAST(t.assignee_id AS CHAR) AS targetId,
+               COALESCE(MAX(t.assignee_name), CONCAT('用户', t.assignee_id)) AS targetName,
+               COUNT(1) AS completedCount,
+               ROUND(AVG(COALESCE(t.handle_ms, t.wait_ms, 0))) AS avgMs,
+               MAX(COALESCE(t.handle_ms, t.wait_ms, 0)) AS p95Ms,
+               ROUND(SUM(CASE WHEN t.is_timeout = 1 THEN 1 ELSE 0 END) / COUNT(1), 4) AS overdueRate
+        FROM wf_task t
+        WHERE t.tenant_id = #{tenantId}
+          AND t.status IN ('COMPLETED', 'REJECTED')
+          AND t.assignee_id IS NOT NULL
+          AND t.complete_time &gt;= #{fromTime}
+        GROUP BY t.assignee_id
+        ORDER BY completedCount DESC
+        LIMIT #{limit}
+    </select>
+</mapper>

@@ -6,56 +6,44 @@ import com.cloudflow.common.security.core.TokenService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PreDestroy;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
+import java.io.IOException;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
-import java.io.IOException;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
-
 /**
- * WebSocket 通知通道。
+ * 全站实时通知与审批待办刷新 WebSocket 处理器。
  */
+@Slf4j
 @Component
+@RequiredArgsConstructor
 public class NotificationWebSocketHandler extends TextWebSocketHandler {
-
-    private static final Logger log = LoggerFactory.getLogger(NotificationWebSocketHandler.class);
 
     private static final long DEFAULT_AUTH_TIMEOUT_MS = 5000L;
     private static final String MSG_AUTH_OK = "{\"type\":\"AUTH_OK\"}";
     private static final String MSG_AUTH_FAIL = "{\"type\":\"AUTH_FAIL\"}";
 
+    private final ObjectMapper objectMapper;
+    private final TokenService tokenService;
+    private final SysConfigHelper sysConfigHelper;
+
     private final Map<Long, Map<String, WebSocketSession>> userSessions = new ConcurrentHashMap<>();
     private final Map<String, Boolean> authenticated = new ConcurrentHashMap<>();
-
-    @Autowired
-    private ObjectMapper objectMapper;
-
-    private final ScheduledExecutorService authTimer = Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread t = new Thread(r, "ws-auth-timeout");
-        t.setDaemon(true);
-        return t;
+    private final ScheduledExecutorService authTimer = Executors.newSingleThreadScheduledExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "wf-ws-auth-timeout");
+        thread.setDaemon(true);
+        return thread;
     });
-
-    @Autowired
-    private TokenService tokenService;
-
-    @Autowired
-    private SysConfigHelper sysConfigHelper;
-
-    private long authTimeoutMs() {
-        return sysConfigHelper.getConfigLong("sys.workflow.notification.authTimeoutMs", DEFAULT_AUTH_TIMEOUT_MS);
-    }
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
@@ -65,13 +53,13 @@ public class NotificationWebSocketHandler extends TextWebSocketHandler {
             registerAuthenticatedSession(session, handshakeUserId);
             return;
         }
-
         authenticated.put(sid, Boolean.FALSE);
+        long timeoutMs = sysConfigHelper.getConfigLong("sys.workflow.notification.authTimeoutMs", DEFAULT_AUTH_TIMEOUT_MS);
         authTimer.schedule(() -> {
             if (Boolean.FALSE.equals(authenticated.get(sid))) {
                 closeQuietly(session, CloseStatus.POLICY_VIOLATION.withReason("AUTH_TIMEOUT"));
             }
-        }, authTimeoutMs(), TimeUnit.MILLISECONDS);
+        }, timeoutMs, TimeUnit.MILLISECONDS);
     }
 
     @Override
@@ -80,13 +68,11 @@ public class NotificationWebSocketHandler extends TextWebSocketHandler {
         JsonNode root;
         try {
             root = objectMapper.readTree(message.getPayload());
-        } catch (IOException e) {
-            log.debug("[WS] 消息解析失败 sid={} err={}", sid, e.getMessage());
+        } catch (IOException ex) {
             closeQuietly(session, CloseStatus.BAD_DATA.withReason("INVALID_JSON"));
             return;
         }
-        String type = root.path("type").asText();
-
+        String type = root.path("type").asText("");
         if (!Boolean.TRUE.equals(authenticated.get(sid))) {
             if (!"AUTH".equals(type)) {
                 closeQuietly(session, CloseStatus.POLICY_VIOLATION.withReason("NOT_AUTHENTICATED"));
@@ -101,8 +87,8 @@ public class NotificationWebSocketHandler extends TextWebSocketHandler {
             LoginSessionPrincipal principal;
             try {
                 principal = tokenService.verifyToken(token);
-            } catch (Exception e) {
-                log.warn("[WS] token 校验异常 sid={} err={}", sid, e.getMessage());
+            } catch (Exception ex) {
+                log.warn("[WS] token 校验失败 sid={} err={}", sid, ex.getMessage());
                 principal = null;
             }
             Long userId = principal != null ? principal.getUserId() : null;
@@ -114,8 +100,9 @@ public class NotificationWebSocketHandler extends TextWebSocketHandler {
             registerAuthenticatedSession(session, userId);
             return;
         }
-
-        log.debug("[WS] 收到业务消息 sid={} type={}", sid, type);
+        if ("PING".equals(type)) {
+            sendQuietly(session, "{\"type\":\"PONG\"}");
+        }
     }
 
     @Override
@@ -141,21 +128,12 @@ public class NotificationWebSocketHandler extends TextWebSocketHandler {
         String json;
         try {
             json = objectMapper.writeValueAsString(message);
-        } catch (IOException e) {
-            log.warn("[WS] 消息序列化失败: userId={}, error={}", userId, e.getMessage());
+        } catch (IOException ex) {
+            log.warn("[WS] 序列化推送消息失败 userId={} err={}", userId, ex.getMessage());
             return;
         }
         for (WebSocketSession session : sessions.values()) {
-            try {
-                synchronized (session) {
-                    if (session.isOpen()) {
-                        session.sendMessage(new TextMessage(json));
-                    }
-                }
-            } catch (IOException | IllegalStateException e) {
-                log.warn("[WS] 发送消息失败: userId={}, sid={}, error={}",
-                        userId, session.getId(), e.getMessage());
-            }
+            sendQuietly(session, json);
         }
     }
 
@@ -163,8 +141,10 @@ public class NotificationWebSocketHandler extends TextWebSocketHandler {
         if (userId == null) {
             return;
         }
-        Map<String, Object> envelope = new HashMap<>();
+        Map<String, Object> envelope = new LinkedHashMap<>();
+        envelope.put("type", topic);
         envelope.put("topic", topic);
+        envelope.put("data", payload);
         envelope.put("payload", payload);
         sendMessage(userId, envelope);
     }
@@ -183,8 +163,8 @@ public class NotificationWebSocketHandler extends TextWebSocketHandler {
     }
 
     private Long toLong(Object value) {
-        if (value instanceof Long longValue) {
-            return longValue;
+        if (value instanceof Long longVal) {
+            return longVal;
         }
         if (value instanceof Number number) {
             return number.longValue();
@@ -206,7 +186,7 @@ public class NotificationWebSocketHandler extends TextWebSocketHandler {
                     session.sendMessage(new TextMessage(payload));
                 }
             }
-        } catch (IOException ignored) {
+        } catch (IOException | IllegalStateException ignored) {
         }
     }
 

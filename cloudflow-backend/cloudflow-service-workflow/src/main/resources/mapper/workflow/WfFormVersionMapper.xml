@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.workflow.mapper.WfFormVersionMapper">
+
+    <sql id="BaseColumns">
+        form_version_id, tenant_id, form_id, form_key, version_no, schema_json,
+        schema_digest, change_log, is_rollback, rollback_from_ver, create_by, create_time
+    </sql>
+
+    <select id="selectByFormAndVersion" resultType="com.cloudflow.workflow.domain.entity.WfFormVersion">
+        SELECT <include refid="BaseColumns"/>
+        FROM wf_form_version
+        WHERE tenant_id = #{tenantId} AND form_id = #{formId} AND version_no = #{versionNo}
+        LIMIT 1
+    </select>
+
+    <select id="selectLatestByFormId" resultType="com.cloudflow.workflow.domain.entity.WfFormVersion">
+        SELECT <include refid="BaseColumns"/>
+        FROM wf_form_version
+        WHERE tenant_id = #{tenantId} AND form_id = #{formId}
+        ORDER BY version_no DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectVersionsByFormId" resultType="com.cloudflow.workflow.domain.entity.WfFormVersion">
+        SELECT <include refid="BaseColumns"/>
+        FROM wf_form_version
+        WHERE tenant_id = #{tenantId} AND form_id = #{formId}
+        ORDER BY version_no DESC
+    </select>
+</mapper>

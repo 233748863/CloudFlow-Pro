@@ -86,19 +86,18 @@ cloudflow:
         cloudflow-service-workflow: ${CLOUDFLOW_JOB_WORKFLOW_KEY:}
   encrypt:
     enabled: false
+  ws:
+    allowed-origins: ${CLOUDFLOW_WS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173,http://127.0.0.1:3000,http://127.0.0.1:5173,http://192.168.1.173:18080,http://tauri.localhost}
   tenant:
     enabled: true
     column: tenant_id
-    # workflow 服务的跨租户系统表（DLQ / 对账告警 / 平台级系统表）
-    # 与 config/cloudflow-common.yaml 保持一致；Nacos 不可用时本地兜底
+    # workflow 服务的跨租户系统表（死信队列 / 统一告警 / 平台级系统表）
     ignore-tables:
       - sys_tenant
       - sys_menu
       - sys_config
-      - workflow_template
-      - template_category
-      - wf_callback_dead_letter
-      - wf_reconcile_alert
+      - wf_dead_letter
+      - wf_alert
     default-tenant-id: 100000
   # AI 能力（代码产物生成）。密钥只从环境变量注入，禁止写入代码或前端产物。
   # 未设置 GEMINI_API_KEY 时 enabled 为 false，接口直接返回未启用。

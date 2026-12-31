@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.workflow.mapper.LaunchQueryMapper">
+
+    <!-- 单 SQL 聚合发起大厅，零 LONGTEXT graph_json 扫表，彻底根除 N+1 -->
+    <select id="selectActiveLaunchCatalog" resultType="com.cloudflow.workflow.domain.vo.launch.LaunchVos$CatalogProcessItemVO">
+        SELECT d.definition_id AS definitionId,
+               d.active_version_id AS activeVersionId,
+               d.process_key AS processKey,
+               d.process_name AS processName,
+               d.category_id AS categoryId,
+               c.category_name AS categoryName,
+               d.business_type AS businessType,
+               d.icon AS icon,
+               d.description AS description,
+               v.form_id AS formId
+        FROM wf_definition d
+        INNER JOIN wf_definition_version v ON v.version_id = d.active_version_id AND v.tenant_id = d.tenant_id
+        LEFT JOIN wf_category c ON c.category_id = d.category_id AND c.tenant_id = d.tenant_id
+        WHERE d.tenant_id = #{tenantId}
+          AND d.deleted = 0
+          AND d.status = 'ACTIVE'
+          AND d.active_version_id IS NOT NULL
+        ORDER BY c.sort_order ASC, d.process_name ASC
+    </select>
+
+    <select id="selectRecentInitiatedDefinitionIds" resultType="java.lang.String">
+        SELECT definition_id
+        FROM wf_instance
+        WHERE tenant_id = #{tenantId} AND start_user_id = #{userId} AND deleted = 0
+        GROUP BY definition_id
+        ORDER BY MAX(start_time) DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectRecentDraftBriefs" resultType="com.cloudflow.workflow.domain.vo.launch.LaunchVos$DraftBriefVO">
+        SELECT ld.draft_id AS draftId,
+               ld.definition_id AS definitionId,
+               d.process_key AS processKey,
+               d.process_name AS processName,
+               COALESCE(ld.title, d.process_name) AS title,
+               ld.last_saved_at AS lastSavedAt,
+               ld.expire_at AS expireAt
+        FROM wf_launch_draft ld
+        INNER JOIN wf_definition d ON d.definition_id = ld.definition_id AND d.tenant_id = ld.tenant_id AND d.deleted = 0
+        WHERE ld.tenant_id = #{tenantId} AND ld.user_id = #{userId}
+        ORDER BY ld.last_saved_at DESC
+        LIMIT #{limit}
+    </select>
+</mapper>

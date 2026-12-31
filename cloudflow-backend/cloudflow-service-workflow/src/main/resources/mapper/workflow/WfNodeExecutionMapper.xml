@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.workflow.mapper.WfNodeExecutionMapper">
+
+    <sql id="BaseColumns">
+        execution_id, tenant_id, instance_id, process_key, node_key, node_name, node_type,
+        attempt_no, status, executor_id, executor_name, start_time, end_time, duration_ms,
+        retry_count, error_message, meta_json, lock_version
+    </sql>
+
+    <select id="selectByInstanceId" resultType="com.cloudflow.workflow.domain.entity.WfNodeExecution">
+        SELECT <include refid="BaseColumns"/>
+        FROM wf_node_execution
+        WHERE tenant_id = #{tenantId} AND instance_id = #{instanceId}
+        ORDER BY start_time ASC, execution_id ASC
+    </select>
+
+    <select id="selectLatestByInstanceAndNode" resultType="com.cloudflow.workflow.domain.entity.WfNodeExecution">
+        SELECT <include refid="BaseColumns"/>
+        FROM wf_node_execution
+        WHERE tenant_id = #{tenantId} AND instance_id = #{instanceId} AND node_key = #{nodeKey}
+        ORDER BY execution_id DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectMaxAttemptNo" resultType="int">
+        SELECT COALESCE(MAX(attempt_no), 0)
+        FROM wf_node_execution
+        WHERE tenant_id = #{tenantId} AND instance_id = #{instanceId} AND node_key = #{nodeKey}
+    </select>
+
+    <update id="cancelRunningByInstance">
+        UPDATE wf_node_execution
+        SET status = 'CANCELLED', end_time = #{endTime}
+        WHERE tenant_id = #{tenantId} AND instance_id = #{instanceId} AND status = 'RUNNING'
+    </update>
+
+    <select id="selectRunningTimers" resultType="com.cloudflow.workflow.domain.entity.WfNodeExecution">
+        SELECT <include refid="BaseColumns"/>
+        FROM wf_node_execution
+        WHERE node_type = 'TIMER' AND status = 'RUNNING'
+        ORDER BY start_time ASC
+        LIMIT #{limit}
+    </select>
+</mapper>

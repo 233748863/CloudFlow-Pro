@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.workflow.mapper.WfLaunchDraftMapper">
+
+    <sql id="BaseColumns">
+        draft_id, tenant_id, definition_id, definition_version_id, user_id, title,
+        form_data_json, node_assignees_json, snapshot_digest, lock_version,
+        last_saved_at, expire_at, create_time, update_time
+    </sql>
+
+    <select id="selectByUserAndDef" resultType="com.cloudflow.workflow.domain.entity.WfLaunchDraft">
+        SELECT <include refid="BaseColumns"/>
+        FROM wf_launch_draft
+        WHERE tenant_id = #{tenantId} AND user_id = #{userId} AND definition_id = #{definitionId}
+        LIMIT 1
+    </select>
+
+    <select id="selectByTenantAndId" resultType="com.cloudflow.workflow.domain.entity.WfLaunchDraft">
+        SELECT <include refid="BaseColumns"/>
+        FROM wf_launch_draft
+        WHERE tenant_id = #{tenantId} AND draft_id = #{draftId}
+        LIMIT 1
+    </select>
+
+    <select id="selectRecentByUser" resultType="com.cloudflow.workflow.domain.entity.WfLaunchDraft">
+        SELECT <include refid="BaseColumns"/>
+        FROM wf_launch_draft
+        WHERE tenant_id = #{tenantId} AND user_id = #{userId}
+        ORDER BY last_saved_at DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="countByUser" resultType="long">
+        SELECT COUNT(1) FROM wf_launch_draft WHERE tenant_id = #{tenantId} AND user_id = #{userId}
+    </select>
+
+    <delete id="deleteExpired">
+        DELETE FROM wf_launch_draft WHERE expire_at &lt; #{now}
+    </delete>
+</mapper>

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.workflow.mapper.WfCategoryMapper">
+
+    <sql id="BaseColumns">
+        category_id, tenant_id, parent_id, ancestors, category_code, category_name,
+        icon, sort_order, status, remark, lock_version, create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectAllActiveByTenant" resultType="com.cloudflow.workflow.domain.entity.WfCategory">
+        SELECT <include refid="BaseColumns"/>
+        FROM wf_category
+        WHERE tenant_id = #{tenantId} AND status = 'ACTIVE'
+        ORDER BY parent_id ASC, sort_order ASC, category_id ASC
+    </select>
+
+    <select id="selectAllByTenant" resultType="com.cloudflow.workflow.domain.entity.WfCategory">
+        SELECT <include refid="BaseColumns"/>
+        FROM wf_category
+        WHERE tenant_id = #{tenantId}
+        ORDER BY parent_id ASC, sort_order ASC, category_id ASC
+    </select>
+
+    <select id="selectByTenantAndCode" resultType="com.cloudflow.workflow.domain.entity.WfCategory">
+        SELECT <include refid="BaseColumns"/>
+        FROM wf_category
+        WHERE tenant_id = #{tenantId} AND category_code = #{categoryCode}
+        LIMIT 1
+    </select>
+
+    <select id="countChildren" resultType="int">
+        SELECT COUNT(1) FROM wf_category WHERE tenant_id = #{tenantId} AND parent_id = #{parentId}
+    </select>
+
+    <select id="countBoundDefinitions" resultType="int">
+        SELECT COUNT(1) FROM wf_definition WHERE tenant_id = #{tenantId} AND category_id = #{categoryId} AND deleted = 0
+    </select>
+</mapper>

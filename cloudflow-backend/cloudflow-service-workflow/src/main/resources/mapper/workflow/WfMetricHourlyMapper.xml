@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.workflow.mapper.WfMetricHourlyMapper">
+
+    <insert id="upsertHourly">
+        INSERT INTO wf_metric_hourly (
+            tenant_id, bucket_hour, process_key, business_module,
+            started_count, completed_count, rejected_count, withdrawn_count,
+            timeout_count, anomaly_count, avg_duration_ms, p50_duration_ms,
+            p95_duration_ms, max_duration_ms, node_metrics_json
+        ) VALUES (
+            #{m.tenantId}, #{m.bucketHour}, #{m.processKey}, #{m.businessModule},
+            #{m.startedCount}, #{m.completedCount}, #{m.rejectedCount}, #{m.withdrawnCount},
+            #{m.timeoutCount}, #{m.anomalyCount}, #{m.avgDurationMs}, #{m.p50DurationMs},
+            #{m.p95DurationMs}, #{m.maxDurationMs}, #{m.nodeMetricsJson}
+        )
+        ON DUPLICATE KEY UPDATE
+            business_module = VALUES(business_module),
+            started_count = VALUES(started_count),
+            completed_count = VALUES(completed_count),
+            rejected_count = VALUES(rejected_count),
+            withdrawn_count = VALUES(withdrawn_count),
+            timeout_count = VALUES(timeout_count),
+            anomaly_count = VALUES(anomaly_count),
+            avg_duration_ms = VALUES(avg_duration_ms),
+            p50_duration_ms = VALUES(p50_duration_ms),
+            p95_duration_ms = VALUES(p95_duration_ms),
+            max_duration_ms = VALUES(max_duration_ms),
+            node_metrics_json = VALUES(node_metrics_json)
+    </insert>
+
+    <select id="selectRange" resultType="com.cloudflow.workflow.domain.entity.WfMetricHourly">
+        SELECT id, tenant_id, bucket_hour, process_key, business_module,
+               started_count, completed_count, rejected_count, withdrawn_count,
+               timeout_count, anomaly_count, avg_duration_ms, p50_duration_ms,
+               p95_duration_ms, max_duration_ms, node_metrics_json, update_time
+        FROM wf_metric_hourly
+        WHERE tenant_id = #{tenantId}
+          AND process_key = #{processKey}
+          AND bucket_hour &gt;= #{fromTime}
+          AND bucket_hour &lt;= #{toTime}
+        ORDER BY bucket_hour ASC
+    </select>
+
+    <select id="selectProcessAvgDuration" resultType="com.cloudflow.workflow.domain.entity.WfMetricHourly">
+        SELECT process_key,
+               ROUND(AVG(avg_duration_ms)) AS avg_duration_ms
+        FROM wf_metric_hourly
+        WHERE tenant_id = #{tenantId}
+          AND process_key != '__ALL__'
+          AND bucket_hour &gt;= #{fromTime}
+          AND avg_duration_ms &gt; 0
+        GROUP BY process_key
+    </select>
+</mapper>

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.workflow.mapper.WfNodeFieldPermissionMapper">
+
+    <sql id="BaseColumns">
+        id, tenant_id, definition_version_id, node_key, field_id,
+        visible_flag, editable_flag, required_flag, mask_rule, create_time, update_time
+    </sql>
+
+    <select id="selectByVersionId" resultType="com.cloudflow.workflow.domain.entity.WfNodeFieldPermission">
+        SELECT <include refid="BaseColumns"/>
+        FROM wf_node_field_permission
+        WHERE tenant_id = #{tenantId} AND definition_version_id = #{definitionVersionId}
+        ORDER BY node_key ASC, field_id ASC
+    </select>
+
+    <select id="selectByVersionAndNode" resultType="com.cloudflow.workflow.domain.entity.WfNodeFieldPermission">
+        SELECT <include refid="BaseColumns"/>
+        FROM wf_node_field_permission
+        WHERE tenant_id = #{tenantId}
+          AND definition_version_id = #{definitionVersionId}
+          AND node_key = #{nodeKey}
+        ORDER BY field_id ASC
+    </select>
+
+    <delete id="deleteByVersionId">
+        DELETE FROM wf_node_field_permission
+        WHERE tenant_id = #{tenantId} AND definition_version_id = #{definitionVersionId}
+    </delete>
+
+    <insert id="batchInsert">
+        INSERT INTO wf_node_field_permission (
+            tenant_id, definition_version_id, node_key, field_id,
+            visible_flag, editable_flag, required_flag, mask_rule
+        ) VALUES
+        <foreach collection="items" item="p" separator=",">
+            (#{p.tenantId}, #{p.definitionVersionId}, #{p.nodeKey}, #{p.fieldId},
+             #{p.visibleFlag}, #{p.editableFlag}, #{p.requiredFlag}, #{p.maskRule})
+        </foreach>
+    </insert>
+</mapper>

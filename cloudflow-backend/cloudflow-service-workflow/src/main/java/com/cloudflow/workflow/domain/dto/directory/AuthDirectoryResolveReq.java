@@ -4,9 +4,6 @@ import java.io.Serializable;
 import java.util.List;
 import lombok.Data;
 
-/**
- * 远程调用 cloudflow-auth /inner/auth/users/resolve 的请求参数。
- */
 @Data
 public class AuthDirectoryResolveReq implements Serializable {
     private static final long serialVersionUID = 1L;

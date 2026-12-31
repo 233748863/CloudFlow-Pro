@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.workflow.mapper.WfDefinitionMapper">
+
+    <sql id="BaseColumns">
+        definition_id, tenant_id, process_key, process_name, category_id, business_type,
+        icon, description, tags_json, active_version_id, active_version_no, draft_version_id,
+        start_perm_type, start_perm_json, status, archived_at, archived_by, template_id,
+        dept_id, lock_version, deleted, create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectByTenantAndKey" resultType="com.cloudflow.workflow.domain.entity.WfDefinition">
+        SELECT <include refid="BaseColumns"/>
+        FROM wf_definition
+        WHERE tenant_id = #{tenantId} AND process_key = #{processKey} AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectByTenantAndId" resultType="com.cloudflow.workflow.domain.entity.WfDefinition">
+        SELECT <include refid="BaseColumns"/>
+        FROM wf_definition
+        WHERE tenant_id = #{tenantId} AND definition_id = #{definitionId} AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectDefinitionPage" resultType="com.cloudflow.workflow.domain.vo.definition.DefinitionVos$DefinitionItemVO">
+        SELECT d.definition_id AS definitionId,
+               d.process_key AS processKey,
+               d.process_name AS processName,
+               d.category_id AS categoryId,
+               c.category_name AS categoryName,
+               d.business_type AS businessType,
+               d.icon AS icon,
+               d.description AS description,
+               d.active_version_id AS activeVersionId,
+               d.active_version_no AS activeVersionNo,
+               v.semantic_version AS semanticVersion,
+               d.draft_version_id AS draftVersionId,
+               CASE WHEN d.draft_version_id IS NOT NULL AND d.draft_version_id != COALESCE(d.active_version_id, '') THEN 1 ELSE 0 END AS hasUnpublishedDraft,
+               COALESCE(v.form_id, dv.form_id) AS formId,
+               f.form_name AS formName,
+               d.start_perm_type AS startPermType,
+               d.status AS status,
+               v.published_by_name AS publishedByName,
+               v.published_at AS publishedAt,
+               d.update_time AS updateTime,
+               (SELECT COUNT(1) FROM wf_instance i
+                WHERE i.tenant_id = d.tenant_id AND i.definition_id = d.definition_id
+                  AND i.deleted = 0 AND i.status IN ('RUNNING', 'PAUSED')) AS runningInstanceCount
+        FROM wf_definition d
+        LEFT JOIN wf_category c ON c.category_id = d.category_id AND c.tenant_id = d.tenant_id
+        LEFT JOIN wf_definition_version v ON v.version_id = d.active_version_id AND v.tenant_id = d.tenant_id
+        LEFT JOIN wf_definition_version dv ON dv.version_id = d.draft_version_id AND dv.tenant_id = d.tenant_id
+        LEFT JOIN wf_form f ON f.form_id = COALESCE(v.form_id, dv.form_id) AND f.tenant_id = d.tenant_id AND f.deleted = 0
+        WHERE d.tenant_id = #{tenantId} AND d.deleted = 0
+        <choose>
+            <when test="q.archivedOnly != null and q.archivedOnly">
+                AND d.status = 'ARCHIVED'
+            </when>
+            <otherwise>
+                AND d.status != 'ARCHIVED'
+                <if test="q.status != null and q.status != ''">
+                    AND d.status = #{q.status}
+                </if>
+            </otherwise>
+        </choose>
+        <if test="q.categoryId != null">
+            AND (d.category_id = #{q.categoryId}
+                 OR d.category_id IN (SELECT sub.category_id FROM wf_category sub
+                                      WHERE sub.tenant_id = #{tenantId} AND FIND_IN_SET(#{q.categoryId}, sub.ancestors)))
+        </if>
+        <if test="q.businessType != null and q.businessType != ''">
+            AND d.business_type = #{q.businessType}
+        </if>
+        <if test="q.keyword != null and q.keyword != ''">
+            AND (d.process_name LIKE CONCAT('%', #{q.keyword}, '%')
+                 OR d.process_key LIKE CONCAT('%', #{q.keyword}, '%')
+                 OR d.description LIKE CONCAT('%', #{q.keyword}, '%'))
+        </if>
+        ORDER BY d.update_time DESC, d.definition_id ASC
+    </select>
+
+    <select id="selectByIds" resultType="com.cloudflow.workflow.domain.entity.WfDefinition">
+        SELECT <include refid="BaseColumns"/>
+        FROM wf_definition
+        WHERE tenant_id = #{tenantId} AND deleted = 0
+        AND definition_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <select id="countByCategory" resultType="int">
+        SELECT COUNT(1) FROM wf_definition WHERE tenant_id = #{tenantId} AND category_id = #{categoryId} AND deleted = 0
+    </select>
+</mapper>

@@ -2,56 +2,60 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudflow.workflow.mapper.InnerCrmWorkflowMapper">
 
-    <sql id="DefinitionColumns">
-        definition_id AS definitionId,
-        process_key AS processKey,
-        process_name AS processName,
-        version AS version,
-        status AS status,
-        model_json AS modelJson,
-        form_id AS formId,
-        is_latest AS latest,
-        is_archived AS archived
-    </sql>
-
     <select id="selectLatestPublishedDefinitionByKey"
-            resultType="com.cloudflow.workflow.domain.vo.crm.InnerCrmWfDefinitionVO">
-        SELECT <include refid="DefinitionColumns"/>
-        FROM wf_process_definition
-        WHERE tenant_id = #{tenantId}
-          AND process_key = #{defKey}
-          AND status = 'PUBLISHED'
-          AND deleted = 0
-          AND COALESCE(is_archived, 0) = 0
-        ORDER BY version DESC, definition_id ASC
+            resultType="com.cloudflow.workflow.domain.vo.inner.InnerContractModels$CrmDefinitionVO">
+        SELECT d.definition_id AS definitionId,
+               d.process_key AS processKey,
+               d.process_name AS processName,
+               v.version_no AS version,
+               'PUBLISHED' AS status,
+               v.graph_json AS modelJson,
+               v.form_id AS formId,
+               1 AS latest,
+               0 AS archived
+        FROM wf_definition d
+        INNER JOIN wf_definition_version v ON v.version_id = d.active_version_id AND v.tenant_id = d.tenant_id
+        WHERE d.tenant_id = #{tenantId}
+          AND d.process_key = #{defKey}
+          AND d.status = 'ACTIVE'
+          AND d.deleted = 0
         LIMIT 1
     </select>
 
     <select id="selectDefinitionById"
-            resultType="com.cloudflow.workflow.domain.vo.crm.InnerCrmWfDefinitionVO">
-        SELECT <include refid="DefinitionColumns"/>
-        FROM wf_process_definition
-        WHERE tenant_id = #{tenantId}
-          AND definition_id = #{definitionId}
-          AND deleted = 0
+            resultType="com.cloudflow.workflow.domain.vo.inner.InnerContractModels$CrmDefinitionVO">
+        SELECT d.definition_id AS definitionId,
+               d.process_key AS processKey,
+               d.process_name AS processName,
+               COALESCE(v.version_no, 1) AS version,
+               CASE WHEN d.status = 'ACTIVE' THEN 'PUBLISHED' ELSE d.status END AS status,
+               v.graph_json AS modelJson,
+               v.form_id AS formId,
+               1 AS latest,
+               CASE WHEN d.status = 'ARCHIVED' THEN 1 ELSE 0 END AS archived
+        FROM wf_definition d
+        LEFT JOIN wf_definition_version v ON v.version_id = COALESCE(d.active_version_id, d.draft_version_id) AND v.tenant_id = d.tenant_id
+        WHERE d.tenant_id = #{tenantId}
+          AND d.definition_id = #{definitionId}
+          AND d.deleted = 0
         LIMIT 1
     </select>
 
     <select id="selectInstanceById"
-            resultType="com.cloudflow.workflow.domain.vo.crm.InnerCrmWfInstanceVO">
+            resultType="com.cloudflow.workflow.domain.vo.inner.InnerContractModels$CrmInstanceVO">
         SELECT instance_id AS instanceId,
                definition_id AS definitionId,
-               process_def_key AS processDefKey,
+               process_key AS processDefKey,
                business_key AS businessKey,
                title AS title,
                process_no AS processNo,
                start_user_id AS startUserId,
                start_user_name AS startUserName,
                status AS status,
-               variables AS variables,
+               COALESCE(business_vars_json, form_data_json) AS variables,
                start_time AS startTime,
                end_time AS endTime
-        FROM wf_process_instance
+        FROM wf_instance
         WHERE tenant_id = #{tenantId}
           AND instance_id = #{instanceId}
           AND deleted = 0
@@ -59,8 +63,8 @@
     </select>
 
     <select id="selectInstanceHistories"
-            resultType="com.cloudflow.workflow.domain.vo.crm.InnerCrmWfHistoryVO">
-        SELECT history_id AS historyId,
+            resultType="com.cloudflow.workflow.domain.vo.inner.InnerContractModels$CrmHistoryVO">
+        SELECT action_id AS historyId,
                task_id AS taskId,
                instance_id AS instanceId,
                node_key AS nodeKey,
@@ -69,15 +73,14 @@
                operator_name AS operatorName,
                on_behalf_of_user_id AS onBehalfOfUserId,
                on_behalf_of_user_name AS onBehalfOfUserName,
-               action AS action,
-               task_type AS taskType,
+               action_type AS action,
+               source_channel AS taskType,
                comment AS comment,
-               duration_seconds AS durationSeconds,
+               CAST(COALESCE(duration_ms, 0) / 1000 AS SIGNED) AS durationSeconds,
                create_time AS createTime
-        FROM wf_task_history
+        FROM wf_task_action_log
         WHERE tenant_id = #{tenantId}
           AND instance_id = #{instanceId}
-        ORDER BY create_time ASC, history_id ASC
+        ORDER BY create_time ASC, action_id ASC
     </select>
-
 </mapper>

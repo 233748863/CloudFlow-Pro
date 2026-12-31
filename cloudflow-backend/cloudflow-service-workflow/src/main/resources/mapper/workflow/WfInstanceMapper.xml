@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.workflow.mapper.WfInstanceMapper">
+
+    <sql id="BaseColumns">
+        instance_id, tenant_id, definition_id, definition_version_id, process_key, process_name,
+        form_id, form_version_no, process_no, title, business_type, business_id, business_no,
+        business_key, callback_stream_key, priority, status, current_node_keys, current_node_names,
+        start_user_id, start_user_name, start_dept_id, starter_left, form_data_json,
+        business_vars_json, engine_state_json, governance_json, parent_instance_id, parent_node_key,
+        start_time, end_time, duration_ms, node_count, task_count, lock_version, deleted, create_time, update_time
+    </sql>
+
+    <select id="selectByTenantAndId" resultType="com.cloudflow.workflow.domain.entity.WfInstance">
+        SELECT <include refid="BaseColumns"/>
+        FROM wf_instance
+        WHERE tenant_id = #{tenantId} AND instance_id = #{instanceId} AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectByTenantAndBizKey" resultType="com.cloudflow.workflow.domain.entity.WfInstance">
+        SELECT <include refid="BaseColumns"/>
+        FROM wf_instance
+        WHERE tenant_id = #{tenantId} AND business_key = #{businessKey} AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectLatestByBiz" resultType="com.cloudflow.workflow.domain.entity.WfInstance">
+        SELECT <include refid="BaseColumns"/>
+        FROM wf_instance
+        WHERE tenant_id = #{tenantId}
+          AND business_type = #{businessType}
+          AND business_id = #{businessId}
+          AND deleted = 0
+        ORDER BY start_time DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectRunningByDefVersion" resultType="com.cloudflow.workflow.domain.entity.WfInstance">
+        SELECT <include refid="BaseColumns"/>
+        FROM wf_instance
+        WHERE tenant_id = #{tenantId}
+          AND definition_id = #{definitionId}
+          AND definition_version_id = #{definitionVersionId}
+          AND status = 'RUNNING'
+          AND deleted = 0
+        ORDER BY start_time ASC
+    </select>
+
+    <select id="selectByStarterAndProcessKeyAndStatuses" resultType="com.cloudflow.workflow.domain.entity.WfInstance">
+        SELECT <include refid="BaseColumns"/>
+        FROM wf_instance
+        WHERE tenant_id = #{tenantId}
+          AND start_user_id = #{startUserId}
+          AND process_key = #{processKey}
+          AND deleted = 0
+          AND status IN
+          <foreach collection="statuses" item="s" open="(" separator="," close=")">#{s}</foreach>
+        ORDER BY start_time DESC
+        LIMIT 100
+    </select>
+
+    <select id="selectSubInstances" resultType="com.cloudflow.workflow.domain.entity.WfInstance">
+        SELECT <include refid="BaseColumns"/>
+        FROM wf_instance
+        WHERE tenant_id = #{tenantId} AND parent_instance_id = #{parentInstanceId} AND deleted = 0
+    </select>
+
+    <select id="countRunningByDefinition" resultType="long">
+        SELECT COUNT(1)
+        FROM wf_instance
+        WHERE tenant_id = #{tenantId} AND definition_id = #{definitionId}
+          AND status IN ('RUNNING', 'PAUSED') AND deleted = 0
+    </select>
+
+    <select id="countRunningByVersion" resultType="long">
+        SELECT COUNT(1)
+        FROM wf_instance
+        WHERE tenant_id = #{tenantId} AND definition_version_id = #{definitionVersionId}
+          AND status IN ('RUNNING', 'PAUSED') AND deleted = 0
+    </select>
+
+    <select id="countByStartUserAndStatuses" resultType="long">
+        SELECT COUNT(1)
+        FROM wf_instance
+        WHERE tenant_id = #{tenantId} AND start_user_id = #{startUserId} AND deleted = 0
+          AND status IN
+          <foreach collection="statuses" item="s" open="(" separator="," close=")">#{s}</foreach>
+    </select>
+
+    <update id="markStarterLeft">
+        UPDATE wf_instance
+        SET starter_left = 1
+        WHERE tenant_id = #{tenantId} AND start_user_id = #{startUserId}
+          AND status IN ('RUNNING', 'PAUSED') AND deleted = 0
+    </update>
+
+    <select id="selectFormLedgerPage" resultType="com.cloudflow.workflow.domain.entity.WfInstance">
+        SELECT <include refid="BaseColumns"/>
+        FROM wf_instance
+        WHERE tenant_id = #{tenantId} AND form_id = #{formId} AND deleted = 0
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND (title LIKE CONCAT('%', #{keyword}, '%')
+                 OR process_no LIKE CONCAT('%', #{keyword}, '%')
+                 OR start_user_name LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="startDateFrom != null and startDateFrom != ''">
+            AND start_time &gt;= #{startDateFrom}
+        </if>
+        <if test="startDateTo != null and startDateTo != ''">
+            AND start_time &lt;= CONCAT(#{startDateTo}, ' 23:59:59')
+        </if>
+        ORDER BY start_time DESC
+    </select>
+
+    <select id="selectLinkableInstances" resultType="com.cloudflow.workflow.domain.entity.WfInstance">
+        SELECT <include refid="BaseColumns"/>
+        FROM wf_instance
+        WHERE tenant_id = #{tenantId} AND deleted = 0
+        <if test="userId != null">
+            AND start_user_id = #{userId}
+        </if>
+        <if test="processKeys != null and !processKeys.isEmpty()">
+            AND process_key IN
+            <foreach collection="processKeys" item="pk" open="(" separator="," close=")">#{pk}</foreach>
+        </if>
+        <if test="statuses != null and !statuses.isEmpty()">
+            AND status IN
+            <foreach collection="statuses" item="st" open="(" separator="," close=")">#{st}</foreach>
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND (title LIKE CONCAT('%', #{keyword}, '%') OR process_no LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        ORDER BY start_time DESC
+        LIMIT 50
+    </select>
+
+    <select id="selectFinishedInRange" resultType="com.cloudflow.workflow.domain.entity.WfInstance">
+        SELECT <include refid="BaseColumns"/>
+        FROM wf_instance
+        WHERE tenant_id = #{tenantId} AND deleted = 0
+          AND ((start_time &gt;= #{fromTime} AND start_time &lt; #{toTime})
+               OR (end_time &gt;= #{fromTime} AND end_time &lt; #{toTime}))
+    </select>
+
+    <select id="selectRunningStale" resultType="com.cloudflow.workflow.domain.entity.WfInstance">
+        SELECT <include refid="BaseColumns"/>
+        FROM wf_instance
+        WHERE status = 'RUNNING' AND deleted = 0 AND update_time &lt; #{beforeTime}
+        ORDER BY update_time ASC
+        LIMIT #{limit}
+    </select>
+</mapper>
