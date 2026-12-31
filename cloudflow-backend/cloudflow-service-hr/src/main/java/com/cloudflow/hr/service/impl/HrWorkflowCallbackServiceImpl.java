@@ -124,40 +124,42 @@ public class HrWorkflowCallbackServiceImpl implements WorkflowCallbackService {
             Long previousTenantId = UserContext.getTenantId();
             UserContext.setTenantId(tid);
             try {
+                ApprovalResultDTO normalizedDto = normalizeForSubService(dto);
                 if ("HR_OVERTIME".equals(dto.getBusinessType())) {
-                    HrHSupport.runAsTenant(tid, () -> overtimeService.onApproval(dto));
+                    HrHSupport.runAsTenant(tid, () -> overtimeService.onApproval(normalizedDto));
                     return;
                 }
                 if ("HR_SHIFT_REQUEST".equals(dto.getBusinessType())) {
-                    HrHSupport.runAsTenant(tid, () -> shiftRequestService.onApproval(dto));
+                    HrHSupport.runAsTenant(tid, () -> shiftRequestService.onApproval(normalizedDto));
                     return;
                 }
                 if ("HR_REFERRAL".equals(dto.getBusinessType())) {
-                    HrHSupport.runAsTenant(tid, () -> referralBonus.onApproval(dto));
+                    HrHSupport.runAsTenant(tid, () -> referralBonus.onApproval(normalizedDto));
                     return;
                 }
                 if ("HR_ADVANCE".equals(dto.getBusinessType())) {
-                    HrHSupport.runAsTenant(tid, () -> advanceApplications.onApproval(dto));
+                    HrHSupport.runAsTenant(tid, () -> advanceApplications.onApproval(normalizedDto));
                     return;
                 }
                 if ("HR_SETTLEMENT".equals(dto.getBusinessType())) {
-                    HrHSupport.runAsTenant(tid, () -> settlementWorkflow.onApproval(dto));
+                    HrHSupport.runAsTenant(tid, () -> settlementWorkflow.onApproval(normalizedDto));
                     return;
                 }
                 if ("HR_PAYROLL_CORRECTION".equals(dto.getBusinessType())) {
                     AtomicBoolean handled = new AtomicBoolean();
                     HrHSupport.runAsTenant(tid, () -> handled.set(
-                            payrollCorrectionService.handleOvertimeApproval(dto)
-                                    || payrollCorrectionService.handleAdvanceApproval(dto)));
+                            payrollCorrectionService.handleOvertimeApproval(normalizedDto)
+                                    || payrollCorrectionService.handleAdvanceApproval(normalizedDto)));
                     if (handled.get()) {
                         return;
                     }
                 }
-                CallbackTarget target = resolveTarget(dto.getBusinessType());
-                if ("OFFER".equals(dto.getBusinessType())) {
-                    recruitmentApproval.verifyResult(dto);
+                String canonicalType = "HR_OFFER".equals(dto.getBusinessType()) ? "OFFER" : dto.getBusinessType();
+                CallbackTarget target = resolveTarget(canonicalType);
+                if ("OFFER".equals(canonicalType) && !WorkflowCallbackConstants.isClosedWithoutApproval(dto.getApprovalResult())) {
+                    recruitmentApproval.verifyResult(normalizedDto);
                 }
-                String status = resolveStatus(dto.getBusinessType(), dto.getApprovalResult());
+                String status = resolveStatus(canonicalType, dto.getApprovalResult());
                 Runnable action = () -> applyCallbackResult(dto, target, status);
                 if (target.entityClass() == HrTimeRequest.class) {
                     leaveBusinessService.withRequestLock(dto.getBusinessId(), action);
@@ -250,6 +252,9 @@ public class HrWorkflowCallbackServiceImpl implements WorkflowCallbackService {
     }
 
     private String resolveStatus(String businessType, String approvalResult) {
+        if (WorkflowCallbackConstants.isClosedWithoutApproval(approvalResult)) {
+            return "CANCELLED";
+        }
         if (WorkflowCallbackConstants.RESULT_REJECTED.equals(approvalResult)) {
             return "REJECTED";
         }
@@ -293,9 +298,10 @@ public class HrWorkflowCallbackServiceImpl implements WorkflowCallbackService {
             return;
         }
         if (target.entityClass() == HrTimeRequest.class
-                && ("APPROVED".equals(status) || "REJECTED".equals(status))) {
+                && ("APPROVED".equals(status) || "REJECTED".equals(status) || "CANCELLED".equals(status))) {
+            String quotaAction = "CANCELLED".equals(status) ? "REJECTED" : status;
             runSideEffectOnce(dto, "LEAVE_QUOTA_" + status,
-                    () -> leaveBusinessService.onApproval(dto.getBusinessId(), status));
+                    () -> leaveBusinessService.onApproval(dto.getBusinessId(), quotaAction));
             return;
         }
         if (target.entityClass() == HrLifecycleApplication.class && "APPROVED".equals(status)) {
@@ -381,9 +387,10 @@ public class HrWorkflowCallbackServiceImpl implements WorkflowCallbackService {
             });
             return;
         }
-        if (target.entityClass() == HrMallOrder.class && "REJECTED".equals(status)) {
+        if (target.entityClass() == HrMallOrder.class && ("REJECTED".equals(status) || "CANCELLED".equals(status))) {
+            String cancelMsg = "CANCELLED".equals(status) ? "工作流撤回或终止" : "工作流驳回";
             runSideEffectOnce(dto, "MALL_ORDER_CANCEL",
-                    () -> mallOrderService.cancel(dto.getBusinessId(), "工作流驳回"));
+                    () -> mallOrderService.cancel(dto.getBusinessId(), cancelMsg));
             return;
         }
         if (target.entityClass() == HrWorkInjury.class && "DETERMINED".equals(status)) {
@@ -442,11 +449,35 @@ public class HrWorkflowCallbackServiceImpl implements WorkflowCallbackService {
         if (dto.getApprovalResult() == null || dto.getApprovalResult().isEmpty()) {
             throw new HrBusinessException("INVALID_PARAMETER", "审批结果不能为空");
         }
-        if (!WorkflowCallbackConstants.RESULT_APPROVED.equals(dto.getApprovalResult())
-                && !WorkflowCallbackConstants.RESULT_REJECTED.equals(dto.getApprovalResult())) {
+        if (!WorkflowCallbackConstants.isSupportedResult(dto.getApprovalResult())) {
             throw new HrBusinessException("INVALID_PARAMETER",
-                    "审批结果只能是 APPROVED 或 REJECTED，当前值：" + dto.getApprovalResult());
+                    "不支持的审批终态结果，当前值：" + dto.getApprovalResult());
         }
+    }
+
+    private ApprovalResultDTO normalizeForSubService(ApprovalResultDTO source) {
+        String raw = source.getApprovalResult();
+        if (WorkflowCallbackConstants.RESULT_APPROVED.equals(raw) || WorkflowCallbackConstants.RESULT_REJECTED.equals(raw)) {
+            return source;
+        }
+        ApprovalResultDTO copy = new ApprovalResultDTO();
+        copy.setEventId(source.getEventId());
+        copy.setTenantId(source.getTenantId());
+        copy.setProcessInstanceId(source.getProcessInstanceId());
+        copy.setBusinessType(source.getBusinessType());
+        copy.setBusinessId(source.getBusinessId());
+        copy.setBusinessNo(source.getBusinessNo());
+        copy.setApprovalResult(WorkflowCallbackConstants.isPositive(raw)
+                ? WorkflowCallbackConstants.RESULT_APPROVED
+                : WorkflowCallbackConstants.RESULT_REJECTED);
+        copy.setApprovalComment(source.getApprovalComment() != null ? source.getApprovalComment() : source.getTerminalReason());
+        copy.setTerminalReason(source.getTerminalReason());
+        copy.setApproverId(source.getApproverId());
+        copy.setApproverName(source.getApproverName());
+        copy.setApprovalTime(source.getApprovalTime());
+        copy.setVariables(source.getVariables());
+        copy.setCallbackContext(source.getCallbackContext());
+        return copy;
     }
 
     private record CallbackTarget(Class<?> entityClass, String statusField, String instanceField) {

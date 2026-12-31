@@ -5,10 +5,10 @@ import com.cloudflow.common.workflow.callback.domain.ApprovalResultDTO;
 import com.cloudflow.common.workflow.callback.util.WorkflowCallbackInstanceGuard;
 import com.cloudflow.oa.constant.OaBusinessTypes;
 import com.cloudflow.oa.domain.BizExpenseClaim;
+import com.cloudflow.oa.domain.BizExpenseItem;
 import com.cloudflow.oa.domain.dto.OaApprovalRequest;
-import com.cloudflow.oa.domain.vo.ExpenseClaimVO;
 import com.cloudflow.oa.mapper.BizExpenseClaimMapper;
-import com.cloudflow.oa.service.IExpenseClaimService;
+import com.cloudflow.oa.mapper.BizExpenseItemMapper;
 import com.cloudflow.oa.service.IOaBudgetService;
 import com.cloudflow.oa.service.OaApprovalParticipant;
 import com.cloudflow.oa.service.OaWorkflowBridgeService;
@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 报销申请统一工作流参与者与审批结果处理器。
@@ -28,7 +29,7 @@ import java.time.LocalDateTime;
 public class ExpenseClaimApprovalHandler implements OaApprovalParticipant {
 
     private final BizExpenseClaimMapper expenseClaimMapper;
-    private final IExpenseClaimService expenseClaimService;
+    private final BizExpenseItemMapper expenseItemMapper;
     private final IOaBudgetService oaBudgetService;
     private final OaWorkflowBridgeService oaWorkflowBridgeService;
 
@@ -96,11 +97,12 @@ public class ExpenseClaimApprovalHandler implements OaApprovalParticipant {
     }
 
     private void releaseBudget(Long claimId) {
-        ExpenseClaimVO claim = expenseClaimService.getClaimWithItems(claimId);
+        BizExpenseClaim claim = expenseClaimMapper.selectById(claimId);
         if (claim == null) {
             return;
         }
-        if (claim.getItems() == null || claim.getItems().isEmpty()) {
+        List<BizExpenseItem> items = expenseItemMapper.selectByClaimId(claimId);
+        if (items == null || items.isEmpty()) {
             oaBudgetService.releaseBudget(
                     OaBusinessTypes.EXPENSE_CLAIM,
                     claim.getId(),
@@ -116,7 +118,7 @@ public class ExpenseClaimApprovalHandler implements OaApprovalParticipant {
             );
             return;
         }
-        claim.getItems().forEach(item -> oaBudgetService.releaseBudget(
+        items.forEach(item -> oaBudgetService.releaseBudget(
                 OaBusinessTypes.EXPENSE_CLAIM,
                 claim.getId(),
                 claim.getClaimNo(),

@@ -11,22 +11,18 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
- * 基于 {@link ApprovalResultHandler} 的默认回调分发实现。
- *
- * <p>业务侧只需提供若干 {@code ApprovalResultHandler} Bean，
- * 由本类按 {@code businessType} 路由并执行通过/驳回分支。
- *
- * <p>HR 服务自定义了 {@code WorkflowCallbackService} 直接实现，
- * 因此本 Bean 在该服务上下文中不会被装配（参见 {@code WorkflowCallbackAutoConfiguration}）。
+ * 基于 {@link ApprovalResultHandler} 的默认回调分发实现（v2.1 全终态 + 业务类型大小写/前缀归一化路由）。
  */
 @Slf4j
 public class DefaultWorkflowCallbackDispatcher implements WorkflowCallbackService {
 
     private final List<ApprovalResultHandler> handlers;
     private final Map<String, ApprovalResultHandler> handlerMap = new HashMap<>();
+    private final Map<String, ApprovalResultHandler> normalizedHandlerMap = new HashMap<>();
 
     public DefaultWorkflowCallbackDispatcher(List<ApprovalResultHandler> handlers) {
         this.handlers = handlers;
@@ -35,9 +31,31 @@ public class DefaultWorkflowCallbackDispatcher implements WorkflowCallbackServic
     @PostConstruct
     public void init() {
         for (ApprovalResultHandler handler : handlers) {
-            handlerMap.put(handler.getSupportedBusinessType(), handler);
-            log.info("注册审批结果处理器: {} -> {}",
-                    handler.getSupportedBusinessType(), handler.getClass().getSimpleName());
+            String key = handler.getSupportedBusinessType();
+            if (key == null || key.isBlank()) {
+                continue;
+            }
+            handlerMap.put(key, handler);
+            String upper = key.trim().toUpperCase(Locale.ROOT);
+            normalizedHandlerMap.put(upper, handler);
+            if (upper.startsWith("OA_")) {
+                normalizedHandlerMap.putIfAbsent(upper.substring(3), handler);
+            } else {
+                normalizedHandlerMap.putIfAbsent("OA_" + upper, handler);
+            }
+            if ("BIZ_CONTRACT".equals(upper)) {
+                normalizedHandlerMap.putIfAbsent("OA_CONTRACT", handler);
+            } else if ("PROJECT_APPROVAL".equals(upper)) {
+                normalizedHandlerMap.putIfAbsent("OA_PROJECT", handler);
+            } else if ("VEHICLE_APPROVAL".equals(upper)) {
+                normalizedHandlerMap.putIfAbsent("OA_VEHICLE_USAGE", handler);
+            } else if ("VISITOR_APPROVAL".equals(upper)) {
+                normalizedHandlerMap.putIfAbsent("OA_VISITOR_APPROVAL", handler);
+            } else if ("KNOWLEDGE_DOCUMENT".equals(upper)) {
+                normalizedHandlerMap.putIfAbsent("OA_KNOWLEDGE_DOCUMENT", handler);
+                normalizedHandlerMap.putIfAbsent("OA_KNOWLEDGE", handler);
+            }
+            log.info("注册审批结果处理器: {} -> {}", key, handler.getClass().getSimpleName());
         }
     }
 
@@ -45,28 +63,50 @@ public class DefaultWorkflowCallbackDispatcher implements WorkflowCallbackServic
     @Transactional(rollbackFor = Exception.class)
     public void handleApprovalResult(ApprovalResultDTO dto) {
         validate(dto);
-        // MP TenantLineInnerInterceptor 仅读 TenantContext，业务侧另有依赖 UserContext，
-        // 此处双写并由 TenantBroker 保证 finally 恢复，避免 Stream/异步线程跨租户裸跑。
         TenantBroker.runAs(dto.getTenantId(), tid -> {
             UserContext.setTenantId(tid);
             try {
-                ApprovalResultHandler handler = handlerMap.get(dto.getBusinessType());
+                ApprovalResultHandler handler = resolveHandler(dto.getBusinessType());
                 if (handler == null) {
                     throw new IllegalStateException("未找到业务类型对应的处理器: " + dto.getBusinessType());
                 }
-                if (WorkflowCallbackConstants.RESULT_APPROVED.equals(dto.getApprovalResult())) {
+                String result = dto.getApprovalResult();
+                if (WorkflowCallbackConstants.isPositive(result)) {
                     handler.handleApproved(dto);
                     return;
                 }
-                if (WorkflowCallbackConstants.RESULT_REJECTED.equals(dto.getApprovalResult())) {
+                if (WorkflowCallbackConstants.isRejected(result)) {
                     handler.handleRejected(dto);
                     return;
                 }
-                throw new IllegalArgumentException("不支持的审批结果: " + dto.getApprovalResult());
+                if (WorkflowCallbackConstants.isClosedWithoutApproval(result)) {
+                    handler.handleClosedWithoutApproval(dto);
+                    return;
+                }
+                throw new IllegalArgumentException("不支持的审批结果: " + result);
             } finally {
                 UserContext.setTenantId(null);
             }
         });
+    }
+
+    private ApprovalResultHandler resolveHandler(String businessType) {
+        if (businessType == null) {
+            return null;
+        }
+        ApprovalResultHandler exact = handlerMap.get(businessType);
+        if (exact != null) {
+            return exact;
+        }
+        String upper = businessType.trim().toUpperCase(Locale.ROOT);
+        ApprovalResultHandler normalized = normalizedHandlerMap.get(upper);
+        if (normalized != null) {
+            return normalized;
+        }
+        if (upper.startsWith("OA_")) {
+            return normalizedHandlerMap.get(upper.substring(3));
+        }
+        return null;
     }
 
     private void validate(ApprovalResultDTO dto) {
@@ -85,9 +125,8 @@ public class DefaultWorkflowCallbackDispatcher implements WorkflowCallbackServic
         if (dto.getBusinessId() == null) {
             throw new IllegalArgumentException("业务 ID 不能为空");
         }
-        if (!WorkflowCallbackConstants.RESULT_APPROVED.equals(dto.getApprovalResult())
-                && !WorkflowCallbackConstants.RESULT_REJECTED.equals(dto.getApprovalResult())) {
-            throw new IllegalArgumentException("审批结果只能是 APPROVED 或 REJECTED，当前值: " + dto.getApprovalResult());
+        if (!WorkflowCallbackConstants.isSupportedResult(dto.getApprovalResult())) {
+            throw new IllegalArgumentException("不支持的审批终态结果，当前值: " + dto.getApprovalResult());
         }
     }
 }

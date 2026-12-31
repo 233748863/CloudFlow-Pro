@@ -73,8 +73,8 @@ public class ConsumableRequestAccess {
         result.setStatus(request.getStatus());
         result.setVersion(request.getVersion());
         result.setReplayed(replayed);
-        result.setApprovalPending("APPROVING".equals(request.getStatus()) && request.getInstanceId() != null && request.getInstanceId().startsWith("F:"));
-        result.setInstanceId(request.getInstanceId() == null || request.getInstanceId().startsWith("F:") ? null : request.getInstanceId());
+        result.setApprovalPending("APPROVING".equals(request.getStatus()) && OaWorkflowBridgeServiceImpl.isReservationToken(request.getInstanceId()));
+        result.setInstanceId(request.getInstanceId() == null || OaWorkflowBridgeServiceImpl.isReservationToken(request.getInstanceId()) ? null : request.getInstanceId());
         return result;
     }
 }

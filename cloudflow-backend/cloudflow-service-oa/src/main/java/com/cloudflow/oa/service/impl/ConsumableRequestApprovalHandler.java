@@ -22,4 +22,6 @@ public class ConsumableRequestApprovalHandler implements OaApprovalParticipant {
     public void handleApproved(ApprovalResultDTO result) { approvals.decision(result, true); }
     @Override
     public void handleRejected(ApprovalResultDTO result) { approvals.decision(result, false); }
+    @Override
+    public void handleClosedWithoutApproval(ApprovalResultDTO result) { approvals.closeWithoutApproval(result); }
 }

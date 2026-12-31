@@ -7,6 +7,7 @@ import com.cloudflow.common.core.domain.R;
 
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.redis.core.SysConfigHelper;
+import com.cloudflow.common.workflow.callback.config.WorkflowCallbackConstants;
 import com.cloudflow.common.workflow.callback.domain.ApprovalResultDTO;
 import com.cloudflow.oa.domain.OaConsumableLedger;
 import com.cloudflow.oa.domain.OaConsumableRequest;
@@ -160,7 +161,13 @@ public class ConsumableApprovalService {
                 throw new IllegalStateException("审批提交令牌不一致");
             }
             if (!"APPROVING".equals(request.getStatus())) return null;
-            if (!Objects.equals(result.getApprovalResult(), approved ? "APPROVED" : "REJECTED")) throw new IllegalStateException("审批结果类型不一致");
+            if (approved) {
+                if (!WorkflowCallbackConstants.isPositive(result.getApprovalResult())) {
+                    throw new IllegalStateException("审批结果类型不一致");
+                }
+            } else if (!Objects.equals(result.getApprovalResult(), "REJECTED")) {
+                throw new IllegalStateException("审批结果类型不一致");
+            }
             for (OaConsumableRequestItem line : items.lockItems(OaRecordSupport.tenantId(), request.getRequestId())) {
                 line.setApprovedQuantity(approved ? line.getApplyQuantity() : 0);
                 access.saveItem(line);
@@ -169,6 +176,34 @@ public class ConsumableApprovalService {
             access.save(request);
             operations.trace(ConsumableOperationSupport.BUSINESS_TYPE, request.getRequestId(), "CONSUMABLE_DECISION",
                     request.getStatus(), Map.of("instanceId", result.getProcessInstanceId(), "approverId", approverId.toString()));
+            return null;
+        });
+    }
+
+    @Audit(name = "同步耗材领用审批撤回及作废", highRisk = true)
+    public void closeWithoutApproval(ApprovalResultDTO result) {
+        transactions.execute(() -> {
+            OaRecordSupport.same(OaRecordSupport.tenantId(), result.getTenantId(), "审批回调租户不一致");
+            OaRecordSupport.same(ConsumableOperationSupport.BUSINESS_TYPE, result.getBusinessType(), "审批业务类型不一致");
+            if (!WorkflowCallbackConstants.isClosedWithoutApproval(result.getApprovalResult())) {
+                throw new IllegalStateException("审批关闭状态无效");
+            }
+            OaConsumableRequest request = access.lock(result.getBusinessId());
+            if (!outbox.matches(request.getInstanceId(), result)) return null;
+            OaApprovalRequest submission = outbox.snapshot(result);
+            verifyFrozen(request, submission);
+            if (result.getVariables() == null || !Objects.equals(submission.getReservation(), result.getVariables().get("oaRequestToken"))) {
+                throw new IllegalStateException("审批提交令牌不一致");
+            }
+            if (!"APPROVING".equals(request.getStatus())) return null;
+            for (OaConsumableRequestItem line : items.lockItems(OaRecordSupport.tenantId(), request.getRequestId())) {
+                line.setApprovedQuantity(0);
+                access.saveItem(line);
+            }
+            request.setStatus("REJECTED");
+            access.save(request);
+            operations.trace(ConsumableOperationSupport.BUSINESS_TYPE, request.getRequestId(), "CONSUMABLE_CLOSED",
+                    result.getApprovalResult(), Map.of("instanceId", result.getProcessInstanceId()));
             return null;
         });
     }

@@ -2,11 +2,14 @@ package com.cloudflow.common.workflow.callback.listener;
 
 import com.cloudflow.common.redis.core.RedisStreamUtil;
 import com.cloudflow.common.tenant.TenantBroker;
+import com.cloudflow.common.workflow.callback.config.WorkflowCallbackConstants;
 import com.cloudflow.common.workflow.callback.config.WorkflowCallbackProperties;
 import com.cloudflow.common.workflow.callback.domain.ApprovalResultDTO;
 import com.cloudflow.common.workflow.callback.service.CallbackIdempotentStore;
 import com.cloudflow.common.workflow.callback.service.WorkflowCallbackService;
 import com.cloudflow.common.workflow.callback.util.WorkflowCallbackMetadata;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.connection.stream.MapRecord;
 import org.springframework.data.redis.stream.StreamListener;
@@ -14,7 +17,6 @@ import org.springframework.data.redis.stream.StreamListener;
 import java.time.Duration;
 import java.util.Map;
 import java.util.HashMap;
-import java.util.Set;
 import java.util.concurrent.ScheduledFuture;
 
 @Slf4j
@@ -127,6 +129,7 @@ public class WorkflowApprovalCallbackStreamConsumer
 
     private ApprovalResultDTO buildDto(Map<String, String> body) {
         ApprovalResultDTO dto = new ApprovalResultDTO();
+        dto.setEventId(normalize(body.get("eventId")));
         dto.setTenantId(parseLong(body.get("tenantId")));
         dto.setProcessInstanceId(normalize(body.get("processInstanceId")));
         dto.setBusinessType(normalize(body.get("businessType")));
@@ -134,19 +137,34 @@ public class WorkflowApprovalCallbackStreamConsumer
         dto.setBusinessNo(normalize(body.get("businessNo")));
         dto.setApprovalResult(normalize(body.get("approvalResult")));
         dto.setApprovalComment(normalize(body.get("approvalComment")));
+        dto.setTerminalReason(normalize(body.get("terminalReason")));
         dto.setApproverId(parseLong(body.get("approverId")));
         dto.setApproverName(normalize(body.get("approverName")));
         dto.setApprovalTime(parseLong(body.get("approvalTime")));
         if (dto.getTenantId() == null || dto.getTenantId() <= 0 || dto.getBusinessId() == null || dto.getBusinessId() <= 0
                 || dto.getProcessInstanceId() == null || dto.getProcessInstanceId().isBlank()
                 || dto.getBusinessType() == null || dto.getBusinessType().isBlank()
-                || dto.getApprovalResult() == null || !Set.of("APPROVED", "REJECTED").contains(dto.getApprovalResult())) {
+                || !WorkflowCallbackConstants.isSupportedResult(dto.getApprovalResult())) {
             throw new IllegalArgumentException("审批回调身份或结果无效");
         }
         Map<String, Object> metadata = new HashMap<>();
         if (body.containsKey(WorkflowCallbackMetadata.OA_REQUEST_TOKEN)) {
             metadata.put(WorkflowCallbackMetadata.OA_REQUEST_TOKEN,
                     WorkflowCallbackMetadata.decodeStreamValue(body.get(WorkflowCallbackMetadata.OA_REQUEST_TOKEN)));
+        }
+        String rawContext = normalize(body.get("callbackContext"));
+        if (rawContext != null && rawContext.startsWith("{")) {
+            try {
+                Map<String, Object> ctx = new ObjectMapper().readValue(
+                        rawContext, new TypeReference<Map<String, Object>>() {});
+                dto.setCallbackContext(ctx);
+                if (ctx != null && ctx.containsKey(WorkflowCallbackMetadata.OA_REQUEST_TOKEN)
+                        && !metadata.containsKey(WorkflowCallbackMetadata.OA_REQUEST_TOKEN)) {
+                    metadata.put(WorkflowCallbackMetadata.OA_REQUEST_TOKEN, ctx.get(WorkflowCallbackMetadata.OA_REQUEST_TOKEN));
+                }
+            } catch (Exception ignored) {
+                log.warn("回调 callbackContext 解析失败，忽略扩展上下文: instanceId={}", dto.getProcessInstanceId());
+            }
         }
         dto.setVariables(WorkflowCallbackMetadata.variables(dto.getBusinessType(), metadata));
         return dto;

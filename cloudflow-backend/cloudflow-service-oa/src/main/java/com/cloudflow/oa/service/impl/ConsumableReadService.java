@@ -107,7 +107,7 @@ public class ConsumableReadService {
     }
 
     public void maskRequest(OaConsumableRequest request) {
-        if (request.getInstanceId() != null && request.getInstanceId().startsWith("F:")) request.setInstanceId(null);
+        if (OaWorkflowBridgeServiceImpl.isReservationToken(request.getInstanceId())) request.setInstanceId(null);
         if (!costAllowed()) {
             request.setTotalAmount(null);
             request.setIssuedAmount(null);

@@ -6,6 +6,7 @@ import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.event.core.BusinessEventEnvelope;
 import com.cloudflow.common.event.outbox.OutboxPublisher;
+import com.cloudflow.common.workflow.callback.config.WorkflowCallbackConstants;
 import com.cloudflow.common.workflow.callback.domain.ApprovalResultDTO;
 import com.cloudflow.oa.domain.SysScheduleEvent;
 import com.cloudflow.oa.domain.dto.BusinessProcessInvalidateDTO;
@@ -66,7 +67,13 @@ public class OaMeetingWorkflowService {
     public void decision(ApprovalResultDTO result, boolean approved) {
         OaRecordSupport.same(OaRecordSupport.tenantId(), result.getTenantId(), "审批回调租户不一致");
         OaRecordSupport.same(OaMeetingBookingService.BUSINESS_TYPE, result.getBusinessType(), "审批业务类型不一致");
-        OaRecordSupport.same(approved ? "APPROVED" : "REJECTED", result.getApprovalResult(), "审批结果类型不一致");
+        if (approved) {
+            if (!WorkflowCallbackConstants.isPositive(result.getApprovalResult())) {
+                throw new IllegalArgumentException("审批结果类型不一致");
+            }
+        } else {
+            OaRecordSupport.same("REJECTED", result.getApprovalResult(), "审批结果类型不一致");
+        }
         locked(result.getBusinessId(), event -> {
             if (!pending(event) || !approvals.matches(event.getInstanceId(), result)) return;
             OaApprovalRequest submission = approvals.snapshot(result);
@@ -97,7 +104,7 @@ public class OaMeetingWorkflowService {
     public void closed(OaMeetingWorkflowClosed result) {
         OaRecordSupport.same(OaRecordSupport.tenantId(), result.tenantId(), "审批关闭租户不一致");
         OaRecordSupport.same(OaMeetingBookingService.BUSINESS_TYPE, result.businessType(), "审批关闭业务不一致");
-        OaMeetingRules.require(Set.of("CANCELLED", "INVALIDATED", "TERMINATED").contains(result.status()),
+        OaMeetingRules.require(Set.of("CANCELLED", "INVALIDATED", "TERMINATED", "WITHDRAWN").contains(result.status()),
                 "MEETING_APPROVAL_EVENT_INVALID", "无效的审批关闭状态");
         locked(result.businessId(), event -> {
             if (!pending(event)) return;
@@ -178,7 +185,9 @@ public class OaMeetingWorkflowService {
     }
 
     private void verifyToken(OaApprovalRequest submission, Object token) {
-        if (submission.getReservation() == null || !submission.getReservation().startsWith("F:") || !Objects.equals(submission.getReservation(), token)) {
+        if (submission.getReservation() == null
+                || !OaWorkflowBridgeServiceImpl.isReservationToken(submission.getReservation())
+                || !Objects.equals(submission.getReservation(), token)) {
             throw new IllegalStateException("MEETING_APPROVAL_TOKEN_INVALID: 审批提交令牌不一致");
         }
     }

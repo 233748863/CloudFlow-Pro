@@ -6,7 +6,7 @@ import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestBody;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -29,9 +29,18 @@ public interface RemoteWorkflowCrmClient {
     @GetMapping("/inner/workflow/crm/instances/{instanceId}/histories")
     R<List<HistoryInfo>> listHistories(@PathVariable("instanceId") String instanceId);
 
-    @PostMapping("/inner/workflow/process/invalidate-business")
-    R<Void> invalidateBusiness(@RequestParam("businessKey") String businessKey,
-                               @RequestParam(value = "reason", required = false) String reason);
+    @PostMapping("/inner/workflow/process/invalidate-by-business")
+    R<Void> invalidateBusiness(@RequestBody BusinessInvalidateRequest request);
+
+    @Data
+    class BusinessInvalidateRequest {
+        private Long tenantId;
+        private String processInstanceId;
+        private String businessType;
+        private Long businessId;
+        private String businessKey;
+        private String reason;
+    }
 
     @Data
     class DefinitionInfo {

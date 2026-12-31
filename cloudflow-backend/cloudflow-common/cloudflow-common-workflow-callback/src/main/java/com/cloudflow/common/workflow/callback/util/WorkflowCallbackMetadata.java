@@ -12,9 +12,9 @@ public final class WorkflowCallbackMetadata {
     public static final String OA_REQUEST_TOKEN = "oaRequestToken";
     public static final String CONSUMABLE_REQUEST = "OA_CONSUMABLE_REQUEST";
     public static final String MEETING_BOOKING = "OA_MEETING_BOOKING";
-    public static final Set<String> MESSAGE_FIELDS = Set.of("tenantId", "processInstanceId", "businessType", "businessId", "businessNo",
-            "approvalResult", "approvalComment", "approverId", "approverName", "approvalTime", OA_REQUEST_TOKEN);
-    private static final Pattern TOKEN = Pattern.compile("F:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
+    public static final Set<String> MESSAGE_FIELDS = Set.of("eventId", "tenantId", "processInstanceId", "businessType", "businessId", "businessNo",
+            "approvalResult", "approvalComment", "terminalReason", "approverId", "approverName", "approvalTime", OA_REQUEST_TOKEN, "callbackContext");
+    private static final Pattern TOKEN = Pattern.compile("(?:WF|F):[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
     private static final ObjectMapper JSON = new ObjectMapper().enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
 
     private WorkflowCallbackMetadata() {

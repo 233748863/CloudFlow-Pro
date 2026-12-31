@@ -1,5 +1,6 @@
 package com.cloudflow.crm.service.remote;
 
+import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.R;
 import com.cloudflow.crm.exception.CrmBusinessException;
 import lombok.RequiredArgsConstructor;
@@ -58,7 +59,19 @@ public class CrmWorkflowSupportHelper {
     }
 
     public void invalidateBusiness(String businessKey, String reason) {
-        R<Void> res = workflowClient.invalidateBusiness(businessKey, reason);
+        RemoteWorkflowCrmClient.BusinessInvalidateRequest req = new RemoteWorkflowCrmClient.BusinessInvalidateRequest();
+        req.setTenantId(UserContext.getTenantId());
+        req.setBusinessKey(businessKey);
+        req.setReason(reason);
+        if (businessKey != null && businessKey.contains(":")) {
+            int idx = businessKey.indexOf(':');
+            req.setBusinessType(businessKey.substring(0, idx));
+            String rawId = businessKey.substring(idx + 1);
+            if (rawId.matches("\\d+")) {
+                req.setBusinessId(Long.valueOf(rawId));
+            }
+        }
+        R<Void> res = workflowClient.invalidateBusiness(req);
         if (res == null || !res.isSuccess()) {
             throw new CrmBusinessException("工作流作废接口暂时不可用: " + (res != null ? res.getMsg() : "null"));
         }

@@ -103,6 +103,18 @@ public class CrmRefundApprovalHandler extends AbstractCrmApprovalHandler impleme
         if ("PENDING".equals(approval.getStatus()) && updateApprovalStatus(approval, dto, false)) refunds.verifyApproval(approval, dto, false);
     }
 
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void handleClosedWithoutApproval(ApprovalResultDTO dto) {
+        if (!WorkflowCallbackConstants.isClosedWithoutApproval(dto.getApprovalResult())) {
+            throw new IllegalArgumentException("退款审批关闭结果无效");
+        }
+        CrmApproval approval = locked(dto);
+        if ("PENDING".equals(approval.getStatus())) {
+            updateApprovalStatus(approval, dto, false);
+        }
+    }
+
     private CrmApproval locked(ApprovalResultDTO dto) {
         CrmRecordSupport.require(dto, "退款审批回调不能为空");
         CrmApproval approval = CrmRecordSupport.require(approvalMapper.lockById(dto.getBusinessId()), "退款审批不存在");
