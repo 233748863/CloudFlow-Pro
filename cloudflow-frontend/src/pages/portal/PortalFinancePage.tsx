@@ -199,7 +199,7 @@ export default function PortalFinancePage() {
           <CardContent className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <Tabs value={kind} onValueChange={switchKind}>
-                <TabsList>
+                <TabsList variant="tray">
                   <TabsTrigger value="RECEIVABLE">回款记录</TabsTrigger>
                   <TabsTrigger value="INVOICE">开票记录</TabsTrigger>
                 </TabsList>

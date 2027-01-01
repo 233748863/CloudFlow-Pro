@@ -194,7 +194,7 @@ export function VersionGovernanceDrawer({
 
           <div className="flex-1 overflow-y-auto p-6">
             <Tabs defaultValue="versions" className="space-y-4">
-              <TabsList>
+              <TabsList variant="tray">
                 <TabsTrigger value="versions" className="text-xs">版本演进 ({versions.length})</TabsTrigger>
                 <TabsTrigger value="diff" className="text-xs">结构差异对比</TabsTrigger>
                 <TabsTrigger value="migrate" className="text-xs">在途热迁移向导</TabsTrigger>

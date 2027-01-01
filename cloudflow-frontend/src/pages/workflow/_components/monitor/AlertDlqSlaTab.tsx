@@ -316,7 +316,7 @@ export function AlertDlqSlaTab({ onOpenInstance }: AlertDlqSlaTabProps) {
   return (
     <>
       <Tabs defaultValue="alerts" className="space-y-4">
-        <TabsList>
+        <TabsList variant="tray">
           <TabsTrigger value="alerts" className="text-xs">
             超时与异常告警 ({alertsQuery.data?.total ?? 0})
           </TabsTrigger>

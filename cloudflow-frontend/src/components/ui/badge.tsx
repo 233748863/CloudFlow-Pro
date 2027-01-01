@@ -89,7 +89,11 @@ export function Badge({
           {icon}
         </span>
       ) : null}
-      {isCount ? formatCount(count, max) : <span>{children}</span>}
+      {isCount ? (
+        formatCount(count, max)
+      ) : (
+        <span className="inline-flex items-center gap-1">{children}</span>
+      )}
     </span>
   );
 }

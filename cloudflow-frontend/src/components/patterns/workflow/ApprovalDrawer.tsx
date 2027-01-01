@@ -438,7 +438,7 @@ export function ApprovalDrawer({
 
               {/* 五视角流转轨迹 */}
               <Tabs defaultValue="trail" className="space-y-3">
-                <TabsList>
+                <TabsList variant="tray">
                   <TabsTrigger value="trail" className="text-xs">审批轨迹</TabsTrigger>
                   <TabsTrigger value="swimlanes" className="text-xs">协作泳道</TabsTrigger>
                   <TabsTrigger value="waterfall" className="text-xs">耗时瀑布</TabsTrigger>

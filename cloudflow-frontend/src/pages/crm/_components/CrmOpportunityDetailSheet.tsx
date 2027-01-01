@@ -156,7 +156,7 @@ export function CrmOpportunityDetailSheet({
         </SheetHeader>
 
         <Tabs value={tab} onValueChange={setTab} className="mt-3">
-          <TabsList>
+          <TabsList variant="tray">
             <TabsTrigger value="items">产品明细行 ({items.length})</TabsTrigger>
             <TabsTrigger value="team">协作分摊团队 ({team.length})</TabsTrigger>
           </TabsList>

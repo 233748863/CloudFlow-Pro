@@ -228,6 +228,7 @@ export type FormFieldType =
   | 'textarea'
   | 'richtext'
   | 'number'
+  | 'money'
   | 'currency'
   | 'phone'
   | 'email'
@@ -248,13 +249,17 @@ export type FormFieldType =
   | 'cascader'
   | 'rating'
   | 'slider'
+  | 'user'
   | 'user-picker'
   | 'user-multi-picker'
+  | 'dept'
   | 'dept-picker'
   | 'dept-multi-picker'
   | 'post-picker'
   | 'entity-picker'
   | 'linked-process'
+  | 'upload-file'
+  | 'upload-image'
   | 'file-upload'
   | 'image-upload'
   | 'signature'
@@ -294,7 +299,7 @@ export interface FormSerialRule {
 
 export interface SubTableColumnDef {
   id: string;
-  type: 'text' | 'number' | 'currency' | 'select' | 'date' | 'formula';
+  type: 'text' | 'number' | 'money' | 'currency' | 'select' | 'date' | 'formula';
   label: string;
   required?: boolean;
   width?: number;

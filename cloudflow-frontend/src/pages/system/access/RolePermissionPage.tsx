@@ -229,7 +229,7 @@ export default function RolePermissionPage() {
           <CardContent className="min-h-0 flex-1 overflow-y-auto">
             {workspaceQuery.data ? (
               <Tabs defaultValue="menus">
-                <TabsList>
+                <TabsList variant="tray">
                   <TabsTrigger value="menus">功能与菜单权限 ({checkedMenuIds.length})</TabsTrigger>
                   <TabsTrigger value="scope">基础信息与数据范围</TabsTrigger>
                   <TabsTrigger value="mutex">角色互斥规则 ({workspaceQuery.data.mutexRules?.length ?? 0})</TabsTrigger>

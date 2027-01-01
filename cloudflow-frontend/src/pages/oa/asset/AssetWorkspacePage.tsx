@@ -1486,7 +1486,7 @@ export default function AssetWorkspacePage({ defaultTab = 'assets' }: { defaultT
             </div>
 
             <Tabs value={assetDrawerTab} onValueChange={(v) => setAssetDrawerTab(String(v))}>
-              <TabsList className="px-0">
+              <TabsList variant="tray">
                 <TabsTrigger value="info">基本信息</TabsTrigger>
                 <TabsTrigger value="movements">异动 ({drawerData?.movements?.length ?? 0})</TabsTrigger>
                 <TabsTrigger value="repairs">维保 ({drawerData?.repairs?.length ?? 0})</TabsTrigger>

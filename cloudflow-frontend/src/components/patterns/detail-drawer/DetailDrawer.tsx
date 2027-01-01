@@ -61,7 +61,7 @@ export function DetailDrawer({
         <div className={cn('min-h-0 flex-1 overflow-y-auto px-5 py-4', bodyClassName)}>
           {approvalInstanceId ? (
             <Tabs defaultValue="detail" className="space-y-3">
-              <TabsList>
+              <TabsList variant="tray">
                 <TabsTrigger value="detail" className="text-xs">业务单据详情</TabsTrigger>
                 <TabsTrigger value="approval" className="text-xs">审批进度与轨迹</TabsTrigger>
               </TabsList>

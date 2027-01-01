@@ -119,6 +119,15 @@ export function UnifiedOrgPicker({
   const [keywordInput, setKeywordInput] = React.useState('');
   const [keyword, setKeyword] = React.useState('');
   const [cacheMap, setCacheMap] = React.useState<Map<number, OrgOptionItem>>(() => new Map());
+  const searchInputRef = React.useRef<HTMLInputElement>(null);
+
+  React.useEffect(() => {
+    if (!open) return;
+    const raf = window.requestAnimationFrame(() => {
+      searchInputRef.current?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [open]);
 
   React.useEffect(() => {
     if (!initialSelectedItems || initialSelectedItems.length === 0) return;
@@ -337,11 +346,11 @@ export function UnifiedOrgPicker({
         <div className="relative mb-2">
           <IconSearch className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
+            ref={searchInputRef}
             value={keywordInput}
             onChange={(e) => setKeywordInput(e.target.value)}
             placeholder={mode === 'dept' ? '输入部门名称搜索…' : '输入姓名 / 账号 / 部门搜索…'}
             className="h-8 pl-8 text-xs"
-            autoFocus
           />
         </div>
 

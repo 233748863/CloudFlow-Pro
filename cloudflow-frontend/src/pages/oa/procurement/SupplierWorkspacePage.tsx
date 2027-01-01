@@ -788,7 +788,7 @@ export default function SupplierWorkspacePage() {
             </Card>
 
             <Tabs value={drawerTab} onValueChange={(v) => setDrawerTab(String(v))}>
-              <TabsList className="px-0">
+              <TabsList variant="tray">
                 <TabsTrigger value="qualifications">
                   <IconCertificate className="size-3.5" stroke={1.75} />
                   资质证照 ({drawerData?.qualifications?.length ?? 0})

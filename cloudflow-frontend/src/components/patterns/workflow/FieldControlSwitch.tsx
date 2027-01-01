@@ -192,6 +192,7 @@ export function FieldControlSwitch({
         />
       );
 
+    case 'money':
     case 'currency': {
       const upper = field.showChineseUpper !== false ? numberToChineseCurrency(value as number | string) : '';
       return (
@@ -389,6 +390,7 @@ export function FieldControlSwitch({
         />
       );
 
+    case 'user':
     case 'user-picker':
       return (
         <UnifiedOrgPicker
@@ -413,6 +415,7 @@ export function FieldControlSwitch({
         />
       );
 
+    case 'dept':
     case 'dept-picker':
       return (
         <UnifiedOrgPicker
@@ -510,15 +513,17 @@ export function FieldControlSwitch({
       );
     }
 
+    case 'upload-file':
+    case 'upload-image':
     case 'file-upload':
     case 'image-upload': {
+      const isImageUpload = field.type === 'image-upload' || field.type === 'upload-image';
       const files = normalizeAttachments(value);
-      const accept =
-        field.type === 'image-upload'
-          ? 'image/*'
-          : field.acceptExts?.length
-            ? field.acceptExts.map((e) => (e.startsWith('.') ? e : `.${e}`)).join(',')
-            : undefined;
+      const accept = isImageUpload
+        ? 'image/*'
+        : field.acceptExts?.length
+          ? field.acceptExts.map((e) => (e.startsWith('.') ? e : `.${e}`)).join(',')
+          : undefined;
       return (
         <div className="space-y-2.5">
           {!isLocked ? (
@@ -526,7 +531,7 @@ export function FieldControlSwitch({
               accept={accept}
               maxSizeMb={field.maxSizeMb ?? 20}
               loading={uploading}
-              title={field.type === 'image-upload' ? '拖拽或点击上传图片' : '拖拽或点击上传附件'}
+              title={isImageUpload ? '拖拽或点击上传图片' : '拖拽或点击上传附件'}
               onFilesSelected={async (selectedFiles) => {
                 const maxCount = field.maxCount ?? 10;
                 if (files.length + selectedFiles.length > maxCount) {
@@ -665,17 +670,29 @@ export function FieldControlSwitch({
         />
       );
 
-    case 'formula':
+    case 'formula': {
+      const numericFormulaVal =
+        value !== undefined && value !== null && value !== '' ? Number(value) : 0;
+      const upper =
+        field.showChineseUpper && Number.isFinite(numericFormulaVal) && numericFormulaVal > 0
+          ? numberToChineseCurrency(numericFormulaVal)
+          : '';
       return (
-        <div className="flex h-8 items-center justify-between rounded-[8px] border border-border bg-muted/35 px-3 font-mono text-[13px] font-semibold text-foreground">
-          <span>
-            {value !== undefined && value !== null && value !== ''
-              ? Number(value).toLocaleString('zh-CN', { maximumFractionDigits: field.precision ?? 2 })
-              : '0'}
-          </span>
-          <span className="text-[10px] font-normal text-muted-foreground">公式自动计算</span>
+        <div className="space-y-1">
+          <div className="flex h-8 items-center justify-between rounded-[8px] border border-border bg-muted/35 px-3 font-mono text-[13px] font-semibold text-foreground">
+            <span>
+              {Number.isFinite(numericFormulaVal)
+                ? numericFormulaVal.toLocaleString('zh-CN', { maximumFractionDigits: field.precision ?? 2 })
+                : '0'}
+            </span>
+            <span className="text-[10px] font-normal text-muted-foreground">公式自动计算</span>
+          </div>
+          {upper ? (
+            <div className="text-[11px] text-muted-foreground">大写：{upper}</div>
+          ) : null}
         </div>
       );
+    }
 
     default:
       return (

@@ -66,6 +66,35 @@
   }
 }
 
+/* 屏蔽 Base UI FloatingPortal 打开非模态弹层时在触发器同级动态注入的 focus-guard / aria-owns 隐藏 span，
+   防止命中 Tailwind v4 space-y / space-x / divide 的 :not(:last-child) 规则导致下方或右侧组件突然位移 */
+[class*="space-y-"] > [data-base-ui-focus-guard],
+[class*="space-y-"] > span[aria-owns] {
+  margin-block-start: 0 !important;
+  margin-block-end: 0 !important;
+}
+[class*="space-y-"] > :has(+ [data-base-ui-focus-guard]):not(:has(~ :not([data-base-ui-focus-guard]):not(span[aria-owns]))) {
+  margin-block-end: 0 !important;
+}
+[class*="space-x-"] > [data-base-ui-focus-guard],
+[class*="space-x-"] > span[aria-owns] {
+  margin-inline-start: 0 !important;
+  margin-inline-end: 0 !important;
+}
+[class*="space-x-"] > :has(+ [data-base-ui-focus-guard]):not(:has(~ :not([data-base-ui-focus-guard]):not(span[aria-owns]))) {
+  margin-inline-end: 0 !important;
+}
+[class*="divide-y"] > [data-base-ui-focus-guard],
+[class*="divide-y"] > span[aria-owns],
+[class*="divide-y"] > :has(+ [data-base-ui-focus-guard]):not(:has(~ :not([data-base-ui-focus-guard]):not(span[aria-owns]))) {
+  border-block-end-width: 0 !important;
+}
+[class*="divide-x"] > [data-base-ui-focus-guard],
+[class*="divide-x"] > span[aria-owns],
+[class*="divide-x"] > :has(+ [data-base-ui-focus-guard]):not(:has(~ :not([data-base-ui-focus-guard]):not(span[aria-owns]))) {
+  border-inline-end-width: 0 !important;
+}
+
 /* ===== affectui 原版炭黑渐变主按钮 / 极细描边次按钮质感规则 ===== */
 .t-raise {
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
@@ -1091,6 +1120,10 @@
   .cf-seg *,
   .cf-seg *::before,
   .cf-seg *::after,
+  .tabs-bar,
+  .tabs-copy,
+  .tabs-icon-slot,
+  .tabs-icon,
   .cf-gf *,
   .cf-pag-highlight {
     transition: none !important;
@@ -1561,6 +1594,125 @@
 .cf-seg__opt:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+/* ===== 1:1 复用 ui-vault kobra/tabs（胶囊浮起滑块 + 逐像素切色层 + 全宽页头底带衔接） ===== */
+:root {
+  --tabs-duration: 0.25s;
+  --tabs-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+.cf-tabs-band {
+  background: #F6F7F9;
+  border-bottom: 1px solid #E5E7EB;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+.dark .cf-tabs-band {
+  background: #16161A;
+  border-bottom-color: #27272B;
+  box-shadow: none;
+}
+.kobra-tabs-list[data-indicator="pill"] {
+  background: #E9EBEF;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+.kobra-tabs-list[data-variant="tray"][data-indicator="pill"] {
+  background: #EFEFF2;
+  border: 1px solid rgba(0, 0, 0, 0.045);
+  box-shadow: none;
+}
+.dark .kobra-tabs-list[data-indicator="pill"] {
+  background: #202026;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+}
+.sliding-tab-face {
+  background-color: var(--card, #FFFFFF);
+  box-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.07),
+    0 1px 2px rgba(0, 0, 0, 0.09),
+    0 2px 6px -2px rgba(0, 0, 0, 0.06);
+}
+.dark .sliding-tab-face {
+  background-color: color-mix(in oklch, var(--muted, #26262A), var(--foreground, #F4F4F5) 14%);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.09),
+    0 1px 3px rgba(0, 0, 0, 0.45);
+}
+.tabs-indicator {
+  --tab-left: var(--tab-target-left, var(--active-tab-left, 0px));
+  --tab-width: var(--tab-target-width, var(--active-tab-width, 0px));
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+}
+.tabs-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(var(--tab-width) - 2px);
+  height: calc(var(--active-tab-height, 0px) - 2px);
+  transform: translate(calc(var(--tab-left) + 1px), calc(var(--active-tab-top, 0px) + 1px));
+  border-radius: 9999px;
+  transition:
+    transform var(--tabs-duration) var(--tabs-ease),
+    width var(--tabs-duration) var(--tabs-ease),
+    height var(--tabs-duration) var(--tabs-ease);
+  will-change: transform, width;
+}
+.tabs-bar[data-indicator="underline"] {
+  transform: translate(var(--tab-left), calc(var(--active-tab-top, 0px) + var(--active-tab-height, 0px) - 2px));
+  width: var(--tab-width);
+  height: 2px;
+}
+.tabs-indicator[data-orientation="vertical"] > .tabs-bar[data-indicator="underline"] {
+  transform: translate(calc(var(--tab-left) + var(--tab-width) - 2px), var(--active-tab-top, 0px));
+  width: 2px;
+  height: var(--active-tab-height, 0px);
+}
+.tabs-copy {
+  clip-path: inset(
+    var(--active-tab-top, 0px)
+    calc(100% - var(--tab-left) - var(--tab-width) + 1px)
+    calc(100% - var(--active-tab-top, 0px) - var(--active-tab-height, 0px))
+    calc(var(--tab-left) + 1px)
+  );
+  transition: clip-path var(--tabs-duration) var(--tabs-ease);
+  will-change: clip-path;
+}
+.tabs-copy[data-indicator="underline"] {
+  clip-path: inset(
+    var(--active-tab-top, 0px)
+    calc(100% - var(--tab-left) - var(--tab-width))
+    calc(100% - var(--active-tab-top, 0px) - var(--active-tab-height, 0px))
+    var(--tab-left)
+  );
+}
+.tabs-indicator[data-activation-direction="none"] .tabs-bar,
+.tabs-indicator[data-activation-direction="none"] .tabs-copy {
+  transition: none;
+}
+.tabs-icon-slot {
+  display: grid;
+  grid-template-columns: minmax(0, 0fr);
+  justify-items: end;
+  transition: grid-template-columns var(--tabs-duration) var(--tabs-ease);
+}
+.tabs-icon-slot[data-shown] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.tabs-icon {
+  opacity: 0;
+  scale: 0.25;
+  filter: blur(4px);
+  transition:
+    opacity calc(var(--tabs-duration) * 0.6) var(--tabs-ease),
+    scale calc(var(--tabs-duration) * 0.6) var(--tabs-ease),
+    filter calc(var(--tabs-duration) * 0.6) var(--tabs-ease);
+}
+.tabs-icon-slot[data-shown] .tabs-icon {
+  opacity: 1;
+  scale: 1;
+  filter: blur(0px);
+  transition-duration: var(--tabs-duration);
 }
 
 /* ===== 源自 ui-vault kobra/pagination 强调色滑动高亮块 ===== */

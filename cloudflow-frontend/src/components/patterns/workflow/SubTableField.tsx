@@ -40,10 +40,12 @@ export function SubTableField({
   const uploadInputRef = React.useRef<HTMLInputElement>(null);
   const [importing, setImporting] = React.useState(false);
 
+  const isMoneyType = (type: string) => type === 'currency' || type === 'money';
+
   const createEmptyRow = (): Record<string, unknown> => {
     const row: Record<string, unknown> = {};
     for (const col of columns) {
-      row[col.id] = col.type === 'number' || col.type === 'currency' || col.type === 'formula' ? 0 : '';
+      row[col.id] = col.type === 'number' || isMoneyType(col.type) || col.type === 'formula' ? 0 : '';
     }
     return row;
   };
@@ -122,7 +124,7 @@ export function SubTableField({
         const row = createEmptyRow();
         editableCols.forEach((col, cIdx) => {
           const raw = cells[cIdx]?.trim() ?? '';
-          if (col.type === 'number' || col.type === 'currency') {
+          if (col.type === 'number' || isMoneyType(col.type)) {
             const n = Number(raw.replace(/[,¥￥]/g, ''));
             row[col.id] = Number.isFinite(n) ? n : 0;
           } else {
@@ -156,7 +158,7 @@ export function SubTableField({
     const cellVal = row[col.id];
     if (!editable || col.type === 'formula') {
       const display =
-        col.type === 'currency' && Number.isFinite(Number(cellVal))
+        isMoneyType(col.type) && Number.isFinite(Number(cellVal))
           ? `¥${Number(cellVal).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
           : String(cellVal ?? '-');
       return <span className="font-mono text-xs text-foreground">{display}</span>;
@@ -190,11 +192,11 @@ export function SubTableField({
       );
     }
 
-    if (col.type === 'number' || col.type === 'currency') {
+    if (col.type === 'number' || isMoneyType(col.type)) {
       return (
         <Input
           type="number"
-          step={col.type === 'currency' ? '0.01' : 'any'}
+          step={isMoneyType(col.type) ? '0.01' : 'any'}
           value={cellVal === undefined || cellVal === null ? '' : String(cellVal)}
           onChange={(e) => {
             const raw = e.target.value;
@@ -284,14 +286,20 @@ export function SubTableField({
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/40 hover:bg-muted/40">
-              <TableHead className="w-10 text-center text-xs">#</TableHead>
+              <TableHead className="w-9 px-2 text-center text-xs whitespace-nowrap">#</TableHead>
               {columns.map((col) => (
-                <TableHead key={col.id} style={{ minWidth: col.width ?? 130 }} className="text-xs">
+                <TableHead
+                  key={col.id}
+                  style={{ minWidth: col.width ? Math.min(col.width, 148) : 112 }}
+                  className="px-2 text-xs whitespace-nowrap"
+                >
                   {col.label}
                   {col.required ? <span className="ml-0.5 text-destructive">*</span> : null}
                 </TableHead>
               ))}
-              {editable ? <TableHead className="w-20 text-right text-xs">操作</TableHead> : null}
+              {editable ? (
+                <TableHead className="w-[68px] px-2 text-right text-xs whitespace-nowrap">操作</TableHead>
+              ) : null}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -304,14 +312,14 @@ export function SubTableField({
             ) : (
               rows.map((row, rIdx) => (
                 <TableRow key={rIdx}>
-                  <TableCell className="text-center font-mono text-xs text-muted-foreground">{rIdx + 1}</TableCell>
+                  <TableCell className="px-2 text-center font-mono text-xs text-muted-foreground">{rIdx + 1}</TableCell>
                   {columns.map((col) => (
                     <TableCell key={col.id} className="p-1.5">
                       {renderCell(row, rIdx, col)}
                     </TableCell>
                   ))}
                   {editable ? (
-                    <TableCell className="p-1.5 text-right">
+                    <TableCell className="px-1.5 py-1.5 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-0.5">
                         {field.allowCopyRow !== false ? (
                           <Button
@@ -347,16 +355,19 @@ export function SubTableField({
           {summaryMap.size > 0 && rows.length > 0 ? (
             <TableFooter>
               <TableRow className="bg-muted/30">
-                <TableCell className="text-center text-xs font-semibold">汇总</TableCell>
+                <TableCell className="px-2 py-2 text-center text-xs font-semibold whitespace-nowrap">汇总</TableCell>
                 {columns.map((col) => {
                   const sum = summaryMap.get(col.id);
                   return (
-                    <TableCell key={col.id} className="font-mono text-xs font-semibold text-foreground">
-                      {sum ? `${sum.label}: ${sum.value.toLocaleString('zh-CN')}` : ''}
+                    <TableCell
+                      key={col.id}
+                      className="px-2 py-2 font-mono text-xs font-semibold whitespace-nowrap text-foreground"
+                    >
+                      {sum ? `${sum.label}：${sum.value.toLocaleString('zh-CN')}` : ''}
                     </TableCell>
                   );
                 })}
-                {editable ? <TableCell /> : null}
+                {editable ? <TableCell className="px-2 py-2" /> : null}
               </TableRow>
             </TableFooter>
           ) : null}

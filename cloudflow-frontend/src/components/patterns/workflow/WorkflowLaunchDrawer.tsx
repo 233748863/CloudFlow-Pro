@@ -31,6 +31,7 @@ import {
 } from '@/services/workflow';
 import type { PreviewNodeVO } from '@/services/workflow/types';
 import { FormSchemaRenderer, validateFormValues } from './FormSchemaRenderer';
+import { applySchemaFormulas } from './FormulaEngine';
 
 export interface WorkflowLaunchDrawerProps {
   open: boolean;
@@ -69,7 +70,7 @@ export function WorkflowLaunchDrawer({
     if (!wsQuery.data) return;
     const ws = wsQuery.data;
     setTitle(ws.draft?.title || ws.defaultTitle || ws.processName);
-    setFormData(ws.draft?.formData ?? {});
+    setFormData(applySchemaFormulas(ws.formSchema, ws.draft?.formData ?? {}));
     setNodeAssignees(ws.draft?.nodeAssignees ?? {});
     setDraftId(ws.draft?.draftId ?? initialDraftId ?? undefined);
     setLastSavedText(ws.draft?.lastSavedAt ? `草稿保存于 ${ws.draft.lastSavedAt.slice(11, 16)}` : '');
@@ -226,16 +227,15 @@ export function WorkflowLaunchDrawer({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="flex w-full max-w-[960px] flex-col gap-0 p-0 sm:max-w-[960px]">
+      <SheetContent side="right" className="flex w-full max-w-[1060px] flex-col gap-0 p-0 sm:max-w-[1060px]">
         <SheetHeader className="border-b border-border px-6 py-4">
           <div className="flex items-center justify-between gap-3 pr-8">
             <div className="min-w-0">
               <SheetTitle className="truncate text-base">{ws?.processName ?? '发起流程申请'}</SheetTitle>
-              <SheetDescription className="mt-0.5 flex items-center gap-2 text-xs">
+              <SheetDescription className="mt-1 flex flex-wrap items-center gap-2 text-xs">
                 <span>填写表单并实时预览审批路由</span>
                 {lastSavedText ? (
-                  <Badge tone="neutral" className="h-5 gap-1 px-1.5 text-[10px]">
-                    <IconCheck className="size-3 text-emerald-600" />
+                  <Badge tone="success" icon={<IconCheck className="size-3" />}>
                     {lastSavedText}
                   </Badge>
                 ) : null}
@@ -250,7 +250,7 @@ export function WorkflowLaunchDrawer({
             <Skeleton className="h-48 w-full" />
           </div>
         ) : ws ? (
-          <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-[1fr_320px]">
+          <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-[1fr_296px]">
             <div className="space-y-4 border-b border-border p-6 lg:border-b-0 lg:border-r">
               <div className="grid gap-3 sm:grid-cols-[1fr_140px]">
                 <div className="space-y-1.5">

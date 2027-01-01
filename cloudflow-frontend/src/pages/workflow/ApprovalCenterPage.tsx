@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   IconCheck,
@@ -19,7 +19,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
-import { SegmentedControl } from '@/components/ui/segmented-control';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { FilterChips } from '@/components/ui/filter-chips';
 import { FilterMenuClean, type FilterFacet } from '@/components/ui/filter-menu-clean';
 import { CrmTable, type CrmTableColumn } from '@/components/ui/crm-table';
@@ -157,9 +157,14 @@ export default function ApprovalCenterPage({
         pageNum,
         pageSize,
       }),
+    placeholderData: keepPreviousData,
   });
 
-  const counts = listQuery.data?.counts;
+  const lastCountsRef = React.useRef<NonNullable<typeof listQuery.data>['counts'] | undefined>(undefined);
+  if (listQuery.data?.counts) {
+    lastCountsRef.current = listQuery.data.counts;
+  }
+  const counts = listQuery.data?.counts ?? lastCountsRef.current;
   const items = listQuery.data?.page.items ?? [];
   const total = listQuery.data?.page.total ?? 0;
 
@@ -431,7 +436,7 @@ export default function ApprovalCenterPage({
   );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
+    <div className="flex min-h-0 flex-1 flex-col bg-background">
       <PageHeader
         title="审批中心"
         subtitle="统一处理全站待办、经办、抄送与发起草稿，支持快速批阅与个人代理配置"
@@ -449,53 +454,70 @@ export default function ApprovalCenterPage({
         }
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <SegmentedControl
-          value={tab}
-          onChange={(v) => {
-            setTab(v as ApprovalTabKey);
-            setPageNum(1);
-            setSelectedTaskIds([]);
-            if (v !== 'TODO' && viewMode === 'review') setViewMode('table');
-          }}
-          options={[
-            { value: 'TODO', label: `待我审批 (${counts?.todoCount ?? 0})` },
-            { value: 'DONE', label: `我已处理 (${counts?.doneCount ?? 0})` },
-            { value: 'INITIATED', label: `我发起的 (${counts?.initiatedCount ?? 0})` },
-            {
-              value: 'CC',
-              label: `抄送我的 (${counts?.ccUnreadCount ?? 0}/${counts?.ccTotalCount ?? 0})`,
-            },
-            { value: 'DRAFTS', label: `我的草稿 (${counts?.draftCount ?? 0})` },
-          ]}
-        />
+      <Tabs
+        value={tab}
+        onValueChange={(v) => {
+          const nextTab = String(v) as ApprovalTabKey;
+          setTab(nextTab);
+          setPageNum(1);
+          setSelectedTaskIds([]);
+          if (nextTab !== 'TODO' && viewMode === 'review') setViewMode('table');
+        }}
+        className="min-h-0 flex-1"
+      >
+        <TabsList
+          extra={
+            <>
+              {tab === 'TODO' && selectedTaskIds.length > 0 ? (
+                <Button type="button" size="sm" onClick={() => setBatchConfirmOpen(true)}>
+                  <IconChecks className="mr-1.5 size-3.5" />
+                  批量同意 ({selectedTaskIds.length})
+                </Button>
+              ) : null}
+              {tab === 'CC' && (counts?.ccUnreadCount ?? 0) > 0 ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="bg-card"
+                  disabled={markAllReadMutation.isPending}
+                  onClick={() => markAllReadMutation.mutate()}
+                >
+                  <IconCheck className="mr-1.5 size-3.5" />
+                  全部标为已读
+                </Button>
+              ) : null}
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="size-8 bg-card"
+                onClick={() => void listQuery.refetch()}
+              >
+                <IconRefresh className="size-4" />
+              </Button>
+            </>
+          }
+        >
+          <TabsTrigger value="TODO" className="tabular-nums">
+            待我审批 ({counts?.todoCount ?? 0})
+          </TabsTrigger>
+          <TabsTrigger value="DONE" className="tabular-nums">
+            我已处理 ({counts?.doneCount ?? 0})
+          </TabsTrigger>
+          <TabsTrigger value="INITIATED" className="tabular-nums">
+            我发起的 ({counts?.initiatedCount ?? 0})
+          </TabsTrigger>
+          <TabsTrigger value="CC" className="tabular-nums">
+            抄送我的 ({counts?.ccUnreadCount ?? 0}/{counts?.ccTotalCount ?? 0})
+          </TabsTrigger>
+          <TabsTrigger value="DRAFTS" className="tabular-nums">
+            我的草稿 ({counts?.draftCount ?? 0})
+          </TabsTrigger>
+        </TabsList>
 
-        <div className="flex items-center gap-1.5">
-          {tab === 'TODO' && selectedTaskIds.length > 0 ? (
-            <Button type="button" size="sm" onClick={() => setBatchConfirmOpen(true)}>
-              <IconChecks className="mr-1.5 size-3.5" />
-              批量同意 ({selectedTaskIds.length})
-            </Button>
-          ) : null}
-          {tab === 'CC' && (counts?.ccUnreadCount ?? 0) > 0 ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={markAllReadMutation.isPending}
-              onClick={() => markAllReadMutation.mutate()}
-            >
-              <IconCheck className="mr-1.5 size-3.5" />
-              全部标为已读
-            </Button>
-          ) : null}
-          <Button type="button" variant="outline" size="icon" className="size-8" onClick={() => void listQuery.refetch()}>
-            <IconRefresh className="size-4" />
-          </Button>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative w-64">
             <IconSearch className="pointer-events-none absolute left-2.5 top-2 size-4 text-muted-foreground" />
@@ -630,6 +652,8 @@ export default function ApprovalCenterPage({
           />
         </div>
       ) : null}
+        </div>
+      </Tabs>
 
       <ApprovalDrawer
         open={drawerOpen}

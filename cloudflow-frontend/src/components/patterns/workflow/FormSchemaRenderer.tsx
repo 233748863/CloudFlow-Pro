@@ -52,7 +52,10 @@ export function validateFormValues(
     }
 
     if (val !== undefined && val !== null && val !== '') {
-      if ((field.type === 'number' || field.type === 'currency') && Number.isFinite(Number(val))) {
+      if (
+        (field.type === 'number' || field.type === 'currency' || field.type === 'money') &&
+        Number.isFinite(Number(val))
+      ) {
         const n = Number(val);
         if (field.min !== undefined && n < field.min) {
           fieldErrors[field.id] = `${field.label}不能小于 ${field.min}`;
@@ -129,6 +132,7 @@ export function FormSchemaRenderer({
   className,
 }: FormSchemaRendererProps) {
   const [collapsedSections, setCollapsedSections] = React.useState<Record<string, boolean>>({});
+  const effectiveValues = React.useMemo(() => applySchemaFormulas(schema, values), [schema, values]);
 
   const handleFieldChange = React.useCallback(
     async (field: FormItemDef, nextVal: unknown) => {
@@ -183,7 +187,7 @@ export function FormSchemaRenderer({
   }
 
   const renderItem = (item: FormItemDef): React.ReactNode => {
-    if (!evaluateConditionExpr(item.visibleExpr, values)) return null;
+    if (!evaluateConditionExpr(item.visibleExpr, effectiveValues)) return null;
 
     if (item.type === 'divider') {
       return (
@@ -244,7 +248,7 @@ export function FormSchemaRenderer({
       return (
         <div key={item.id} className="col-span-12 rounded-[12px] border border-border bg-card p-3.5">
           <Tabs defaultValue={panes[0].id}>
-            <TabsList className="mb-3">
+            <TabsList variant="tray" className="mb-3">
               {panes.map((pane) => (
                 <TabsTrigger key={pane.id} value={pane.id} className="text-xs">
                   {pane.title}
@@ -269,7 +273,7 @@ export function FormSchemaRenderer({
 
     const editable = !readOnly && (perm ? perm.editable : !item.readonly);
     const required = perm ? perm.required : Boolean(item.required);
-    const isDisabled = !editable || Boolean(item.disabled) || (item.disabledExpr ? evaluateConditionExpr(item.disabledExpr, values) : false);
+    const isDisabled = !editable || Boolean(item.disabled) || (item.disabledExpr ? evaluateConditionExpr(item.disabledExpr, effectiveValues) : false);
     const errMsg = fieldErrors[item.id];
 
     return (
@@ -283,8 +287,8 @@ export function FormSchemaRenderer({
           formId={formId}
           definitionId={definitionId}
           instanceId={instanceId}
-          value={values[item.id] ?? item.defaultValue}
-          allValues={values}
+          value={effectiveValues[item.id] ?? item.defaultValue}
+          allValues={effectiveValues}
           disabled={isDisabled}
           readOnly={!editable}
           onOpenLinkedInstance={onOpenLinkedInstance}

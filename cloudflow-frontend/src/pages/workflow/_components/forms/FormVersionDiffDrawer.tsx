@@ -98,7 +98,7 @@ export function FormVersionDiffDrawer({
 
           <div className="flex-1 overflow-y-auto p-6">
             <Tabs defaultValue="history" className="space-y-4">
-              <TabsList>
+              <TabsList variant="tray">
                 <TabsTrigger value="history" className="text-xs">版本演进 ({versions.length})</TabsTrigger>
                 <TabsTrigger value="diff" className="text-xs">字段级差异对比</TabsTrigger>
               </TabsList>

@@ -204,13 +204,13 @@ export function CrmTable<T>({
                     const isPinnedLeft = col.pinned === 'left';
                     const isPinnedRight = col.pinned === 'right';
                     const cellId = `${key}:${col.key}`;
-                    const cellFocused = focusedCell === cellId && col.key !== 'actions';
+                    const cellFocused = !onRowClick && focusedCell === cellId && col.key !== 'actions';
                     return (
                       <td
                         key={col.key}
                         style={getPinStyle(col, colIdx)}
                         onClick={() => {
-                          if (col.key !== 'actions') setFocusedCell(cellId);
+                          if (!onRowClick && col.key !== 'actions') setFocusedCell(cellId);
                         }}
                         className={cn(
                           'relative',

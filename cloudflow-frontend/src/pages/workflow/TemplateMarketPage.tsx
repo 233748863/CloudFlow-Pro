@@ -291,7 +291,7 @@ export default function TemplateMarketPage() {
           ) : previewQuery.data ? (
             <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-6">
               <Tabs defaultValue="flow" className="space-y-4">
-                <TabsList>
+                <TabsList variant="tray">
                   <TabsTrigger value="flow" className="text-xs">
                     流程结构预览 ({previewQuery.data.graph?.nodes?.length ?? 0} 节点)
                   </TabsTrigger>

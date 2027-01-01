@@ -343,7 +343,7 @@ export default function WorkflowMonitorPage() {
   ];
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
+    <div className="flex min-h-0 flex-1 flex-col bg-background">
       <PageHeader
         title="流程监控"
         subtitle="真实 P50–P95 耗时分布、慢节点瓶颈定位、告警根因诊断、死信重放与全量运行态安全干预"
@@ -371,17 +371,17 @@ export default function WorkflowMonitorPage() {
         }
       />
 
-      <Tabs defaultValue={routeInstanceId ? 'instances' : 'overview'} className="space-y-4">
+      <Tabs defaultValue={routeInstanceId ? 'instances' : 'overview'} className="min-h-0 flex-1">
         <TabsList>
-          <TabsTrigger value="overview" className="text-xs">运行总览大盘</TabsTrigger>
-          <TabsTrigger value="instances" className="text-xs">全量实例与干预</TabsTrigger>
-          <TabsTrigger value="ops" className="text-xs">
+          <TabsTrigger value="overview">运行总览大盘</TabsTrigger>
+          <TabsTrigger value="instances">全量实例与干预</TabsTrigger>
+          <TabsTrigger value="ops">
             告警 · 死信 · SLA ({(ov?.unresolvedAlertCount ?? 0) + (ov?.pendingDlqCount ?? 0)})
           </TabsTrigger>
-          <TabsTrigger value="efficiency" className="text-xs">效能转化与不可变审计</TabsTrigger>
+          <TabsTrigger value="efficiency">效能转化与不可变审计</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="overview" className="space-y-4">
+        <TabsContent value="overview" className="space-y-4 p-5">
           <KpiBoard
             items={[
               { id: 'running', label: '在途运行实例', value: ov?.runningCount ?? 0, tone: 'info' },
@@ -449,7 +449,7 @@ export default function WorkflowMonitorPage() {
           />
         </TabsContent>
 
-        <TabsContent value="instances" className="space-y-3">
+        <TabsContent value="instances" className="space-y-3 p-5">
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="relative w-64">
               <IconSearch className="pointer-events-none absolute left-2.5 top-2 size-4 text-muted-foreground" />
@@ -498,11 +498,11 @@ export default function WorkflowMonitorPage() {
           ) : null}
         </TabsContent>
 
-        <TabsContent value="ops">
+        <TabsContent value="ops" className="p-5">
           <AlertDlqSlaTab onOpenInstance={(id) => setDrawerInstanceId(id)} />
         </TabsContent>
 
-        <TabsContent value="efficiency" className="space-y-4">
+        <TabsContent value="efficiency" className="space-y-4 p-5">
           <GuardrailFunnel
             stages={(efficiencyQuery.data?.funnel ?? []).map((f) => ({
               key: f.stageKey,

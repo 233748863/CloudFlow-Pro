@@ -976,7 +976,7 @@ export default function ProjectWorkspacePage({ defaultTab = 'projects' }: { defa
           <div className="py-12 text-center text-xs text-muted-foreground">正在加载项目空间...</div>
         ) : wsProject ? (
           <Tabs value={drawerTab} onValueChange={(v) => setDrawerTab(String(v))}>
-            <TabsList className="px-0">
+            <TabsList variant="tray">
               <TabsTrigger value="overview">
                 <IconChartBar className="size-3.5" stroke={1.75} />
                 概览与成本毛利

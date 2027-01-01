@@ -302,7 +302,7 @@ export default function ProfilePage({ defaultTab = 'profile' }: { defaultTab?: s
         </div>
 
         <Tabs value={activeTab} onValueChange={(v) => setActiveTab(String(v))}>
-          <TabsList>
+          <TabsList variant="tray">
             <TabsTrigger value="profile">个人资料</TabsTrigger>
             <TabsTrigger value="security">密码与安全</TabsTrigger>
             <TabsTrigger value="im">IM 绑定状态</TabsTrigger>
