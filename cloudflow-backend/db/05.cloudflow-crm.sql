@@ -1382,4 +1382,89 @@ CREATE TABLE crm_email_record (
   KEY idx_crm_email_business (tenant_id, biz_type, biz_id)
 ) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COMMENT='客户邮件单向发送与手工来信归档';
 
+-- =========================================================
+-- V2 Wave 1 增量：CRM 对象自定义字段元数据与可保存共享多视图 (V2-CRM-01)
+-- =========================================================
+
+-- 47. CRM 租户自定义字段元数据定义表
+CREATE TABLE IF NOT EXISTS crm_custom_field_def (
+  field_id BIGINT NOT NULL AUTO_INCREMENT COMMENT '自定义字段ID',
+  tenant_id BIGINT NOT NULL COMMENT '租户ID',
+  object_type VARCHAR(24) NOT NULL COMMENT '所属对象(LEAD/CUSTOMER/CONTACT/OPPORTUNITY/TICKET)',
+  field_key VARCHAR(64) NOT NULL COMMENT '字段编码(^[a-z][a-z0-9_]{1,31}$)',
+  field_label VARCHAR(128) NOT NULL COMMENT '字段显示名',
+  field_type VARCHAR(24) NOT NULL COMMENT '数据类型(TEXT/TEXTAREA/NUMBER/CURRENCY/DATE/SELECT/MULTI_SELECT/BOOLEAN/USER_REF)',
+  group_name VARCHAR(64) DEFAULT '扩展信息' COMMENT '字段分组名',
+  options_json TEXT COMMENT '枚举选项配置JSON',
+  default_value VARCHAR(500) DEFAULT NULL COMMENT '默认值',
+  placeholder VARCHAR(255) DEFAULT '' COMMENT '输入占位提示',
+  required_flag TINYINT(1) NOT NULL DEFAULT 0 COMMENT '是否必填',
+  filterable_flag TINYINT(1) NOT NULL DEFAULT 1 COMMENT '是否支持视图筛选',
+  default_visible_flag TINYINT(1) NOT NULL DEFAULT 0 COMMENT '是否列表默认显示',
+  sort_no INT NOT NULL DEFAULT 0 COMMENT '排序号',
+  status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE' COMMENT '状态(ACTIVE/DISABLED)',
+  deleted TINYINT(1) NOT NULL DEFAULT 0 COMMENT '逻辑删除',
+  version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  create_by VARCHAR(64) DEFAULT '' COMMENT '创建者',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_by VARCHAR(64) DEFAULT '' COMMENT '更新者',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (field_id),
+  UNIQUE KEY uk_crm_cf_def_key (tenant_id, object_type, field_key, deleted),
+  KEY idx_crm_cf_def_obj (tenant_id, object_type, status, sort_no)
+) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='CRM对象自定义字段元数据定义';
+
+-- 48. CRM 自定义字段强类型索引值投影表
+CREATE TABLE IF NOT EXISTS crm_custom_field_value (
+  val_id BIGINT NOT NULL AUTO_INCREMENT COMMENT '值记录ID',
+  tenant_id BIGINT NOT NULL COMMENT '租户ID',
+  object_type VARCHAR(24) NOT NULL COMMENT '所属对象类型',
+  record_id BIGINT NOT NULL COMMENT '业务记录主键ID',
+  field_id BIGINT NOT NULL COMMENT '自定义字段ID',
+  field_key VARCHAR(64) NOT NULL COMMENT '字段编码冗余',
+  value_str VARCHAR(500) DEFAULT NULL COMMENT '字符串/枚举值索引列',
+  value_num DECIMAL(18,4) DEFAULT NULL COMMENT '数值/金额索引列',
+  value_date DATETIME DEFAULT NULL COMMENT '日期时间索引列',
+  value_bool TINYINT(1) DEFAULT NULL COMMENT '布尔值索引列',
+  value_json TEXT COMMENT '长文本或多选值JSON',
+  deleted TINYINT(1) NOT NULL DEFAULT 0 COMMENT '逻辑删除',
+  version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  create_by VARCHAR(64) DEFAULT '' COMMENT '创建者',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_by VARCHAR(64) DEFAULT '' COMMENT '更新者',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (val_id),
+  UNIQUE KEY uk_crm_cf_val (tenant_id, object_type, record_id, field_id),
+  KEY idx_crm_cf_val_str (tenant_id, object_type, field_id, value_str(128)),
+  KEY idx_crm_cf_val_num (tenant_id, object_type, field_id, value_num),
+  KEY idx_crm_cf_val_date (tenant_id, object_type, field_id, value_date)
+) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='CRM自定义字段索引值存储表';
+
+-- 49. CRM 可保存共享多视图配置表 (Saved Views)
+CREATE TABLE IF NOT EXISTS crm_saved_view (
+  view_id BIGINT NOT NULL AUTO_INCREMENT COMMENT '视图ID',
+  tenant_id BIGINT NOT NULL COMMENT '租户ID',
+  object_type VARCHAR(24) NOT NULL COMMENT '所属对象(LEAD/CUSTOMER/CONTACT/OPPORTUNITY/TICKET)',
+  view_name VARCHAR(128) NOT NULL COMMENT '视图名称',
+  view_type VARCHAR(20) NOT NULL DEFAULT 'TABLE' COMMENT '展示形态(TABLE/KANBAN/GROUPED)',
+  group_by_field VARCHAR(64) DEFAULT NULL COMMENT '看板或分组依据字段',
+  visible_columns_json TEXT COMMENT '可见列与列宽配置JSON',
+  filter_dsl_json TEXT COMMENT '白名单结构化筛选条件DSL(JSON)',
+  sort_config_json VARCHAR(500) DEFAULT NULL COMMENT '排序配置JSON',
+  share_scope VARCHAR(20) NOT NULL DEFAULT 'PRIVATE' COMMENT '共享范围(PRIVATE/DEPT/TENANT)',
+  owner_id BIGINT NOT NULL COMMENT '创建人用户ID',
+  owner_name VARCHAR(64) DEFAULT '' COMMENT '创建人姓名',
+  dept_id BIGINT DEFAULT NULL COMMENT '归属部门ID',
+  is_default_flag TINYINT(1) NOT NULL DEFAULT 0 COMMENT '是否默认视图',
+  sort_no INT NOT NULL DEFAULT 0 COMMENT '排序号',
+  deleted TINYINT(1) NOT NULL DEFAULT 0 COMMENT '逻辑删除',
+  version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  create_by VARCHAR(64) DEFAULT '' COMMENT '创建者',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_by VARCHAR(64) DEFAULT '' COMMENT '更新者',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (view_id),
+  KEY idx_crm_saved_view_obj (tenant_id, object_type, share_scope, owner_id, deleted)
+) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='CRM对象可保存共享多视图配置';
+
 SET FOREIGN_KEY_CHECKS = 1;

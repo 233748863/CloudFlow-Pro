@@ -11781,5 +11781,93 @@ INSERT IGNORE INTO sys_role_menu (role_id, menu_id) SELECT role_id, 2324 FROM sy
 DELETE FROM sys_role_menu
 WHERE menu_id IN (4, 400, 401, 403, 404, 2307, 2308, 2309, 2310, 2311, 2312, 2313, 2314, 2315, 2316, 2317, 2319, 2320, 2321, 2322, 2323)
   AND role_id IN (SELECT role_id FROM sys_role WHERE role_key IN ('common', 'employee', 'user'));
+
+-- =========================================================
+-- [V2-WAVE1-SEED-START] Wave 1 菜单、权限码与平台领域事件目录种子 (2401..2420)
+-- =========================================================
+INSERT INTO sys_menu (menu_id, menu_name, parent_id, order_num, path, component, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, remark) VALUES
+  (2401, '事件自动化', 6, 31, 'automation', 'system/automation/AutomationCenterPage', 0, 0, 'C', '0', '0', 'system:automation:list', 'bolt', 'admin', NOW(), 'V2-SYS-01 无代码跨模块事件自动化'),
+  (2402, 'Webhook开放平台', 6, 32, 'webhooks', 'system/integration/WebhookCenterPage', 0, 0, 'C', '0', '0', 'system:webhook:list', 'webhook', 'admin', NOW(), 'V2-SYS-02 企业级出站Webhook平台'),
+  (2403, '自动化规则维护', 2401, 1, '', NULL, 0, 0, 'F', '1', '0', 'system:automation:manage', '#', 'admin', NOW(), 'V2-SYS-01'),
+  (2404, '自动化运行追踪', 2401, 2, '', NULL, 0, 0, 'F', '1', '0', 'system:automation:run-view', '#', 'admin', NOW(), 'V2-SYS-01'),
+  (2405, '自动化断点重跑', 2401, 3, '', NULL, 0, 0, 'F', '1', '0', 'system:automation:replay', '#', 'admin', NOW(), 'V2-SYS-01'),
+  (2406, 'Webhook端点维护', 2402, 1, '', NULL, 0, 0, 'F', '1', '0', 'system:webhook:manage', '#', 'admin', NOW(), 'V2-SYS-02'),
+  (2407, 'Webhook密钥轮换', 2402, 2, '', NULL, 0, 0, 'F', '1', '0', 'system:webhook:secret', '#', 'admin', NOW(), 'V2-SYS-02'),
+  (2408, 'Webhook消息重放', 2402, 3, '', NULL, 0, 0, 'F', '1', '0', 'system:webhook:replay', '#', 'admin', NOW(), 'V2-SYS-02'),
+  (2409, 'BI语义指标治理', 6, 33, '', NULL, 0, 0, 'F', '1', '0', 'system:report:semantic', '#', 'admin', NOW(), 'V2-BI-01'),
+  (2410, '知识空间管理', 202, 51, '', NULL, 0, 0, 'F', '1', '0', 'oa:kb-space:manage', '#', 'admin', NOW(), 'V2-OA-01'),
+  (2411, '知识页面阅读', 202, 52, '', NULL, 0, 0, 'F', '1', '0', 'oa:kb-page:read', '#', 'admin', NOW(), 'V2-OA-01'),
+  (2412, '知识页面编辑', 202, 53, '', NULL, 0, 0, 'F', '1', '0', 'oa:kb-page:write', '#', 'admin', NOW(), 'V2-OA-01'),
+  (2413, '知识页面批注', 202, 54, '', NULL, 0, 0, 'F', '1', '0', 'oa:kb-page:comment', '#', 'admin', NOW(), 'V2-OA-01'),
+  (2414, '知识必读签收管理', 202, 55, '', NULL, 0, 0, 'F', '1', '0', 'oa:kb-page:mandatory', '#', 'admin', NOW(), 'V2-OA-01'),
+  (2415, 'CRM自定义字段管理', 8, 51, '', NULL, 0, 0, 'F', '1', '0', 'crm:custom-field:manage', '#', 'admin', NOW(), 'V2-CRM-01'),
+  (2416, 'CRM自定义视图管理', 8, 52, '', NULL, 0, 0, 'F', '1', '0', 'crm:view:manage', '#', 'admin', NOW(), 'V2-CRM-01'),
+  (2417, 'CRM团队共享视图', 8, 53, '', NULL, 0, 0, 'F', '1', '0', 'crm:view:share', '#', 'admin', NOW(), 'V2-CRM-01'),
+  (2418, '算薪差异审计查看', 6, 54, '', NULL, 0, 0, 'F', '1', '0', 'hr:payroll-audit:view', '#', 'admin', NOW(), 'V2-HR-05'),
+  (2419, '算薪差异核验确认', 6, 55, '', NULL, 0, 0, 'F', '1', '0', 'hr:payroll-audit:confirm', '#', 'admin', NOW(), 'V2-HR-05')
+ON DUPLICATE KEY UPDATE
+  menu_name = VALUES(menu_name),
+  path = VALUES(path),
+  component = VALUES(component),
+  perms = VALUES(perms),
+  status = '0';
+
+-- 超级管理员授予全部 Wave 1 权限
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES
+  (1, 2401), (1, 2402), (1, 2403), (1, 2404), (1, 2405), (1, 2406), (1, 2407), (1, 2408), (1, 2409),
+  (1, 2410), (1, 2411), (1, 2412), (1, 2413), (1, 2414), (1, 2415), (1, 2416), (1, 2417), (1, 2418), (1, 2419);
+
+-- 常规业务角色授予对应知识空间阅读/编辑/批注与 CRM 视图权限
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
+SELECT role_id, m.menu_id
+FROM sys_role r
+JOIN (SELECT 2411 AS menu_id UNION ALL SELECT 2412 UNION ALL SELECT 2413) m
+WHERE r.role_key IN ('common', 'employee', 'user', 'manager', 'dept_manager', 'finance', 'hr', 'legal', 'oa_clerk', 'sales_manager', 'sales_rep', 'crm_ops', 'customer_success');
+
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
+SELECT role_id, m.menu_id
+FROM sys_role r
+JOIN (SELECT 2416 AS menu_id UNION ALL SELECT 2417) m
+WHERE r.role_key IN ('sales_manager', 'sales_rep', 'crm_ops', 'customer_success', 'manager');
+
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
+SELECT role_id, m.menu_id
+FROM sys_role r
+JOIN (SELECT 2418 AS menu_id UNION ALL SELECT 2419) m
+WHERE r.role_key IN ('hr', 'finance', 'manager');
+
+-- 平台标准领域事件目录初始种子 (24 类核心跨模块事件)
+INSERT INTO sys_domain_event_catalog (event_type, module, event_name, description, payload_schema_json, allow_automation_flag, allow_webhook_flag, status) VALUES
+  ('crm.lead.created', 'CRM', '线索创建', '新线索录入或导入入库时触发', '{"fields":["leadId","leadNo","companyName","source","ownerId","leadScore"]}', 1, 1, 'ACTIVE'),
+  ('crm.lead.converted', 'CRM', '线索转化', '线索成功转化为客户及商机时触发', '{"fields":["leadId","customerId","opportunityId","ownerId"]}', 1, 1, 'ACTIVE'),
+  ('crm.customer.created', 'CRM', '客户建档', '新客户建档完成时触发', '{"fields":["customerId","customerName","levelCode","ownerId","territoryId"]}', 1, 1, 'ACTIVE'),
+  ('crm.opportunity.stage_changed', 'CRM', '商机阶段推进', '商机销售阶段发生变更时触发', '{"fields":["opportunityId","customerName","fromStage","toStage","expectedAmount","ownerId"]}', 1, 1, 'ACTIVE'),
+  ('crm.opportunity.won', 'CRM', '商机赢单', '商机确认赢单时触发', '{"fields":["opportunityId","customerId","customerName","amount","ownerId","deptId"]}', 1, 1, 'ACTIVE'),
+  ('crm.opportunity.lost', 'CRM', '商机输单', '商机标记输单时触发', '{"fields":["opportunityId","customerName","lostReason","competitorId","ownerId"]}', 1, 1, 'ACTIVE'),
+  ('crm.quote.accepted', 'CRM', '报价单接受', '客户确认接受报价单时触发', '{"fields":["quoteId","quoteNo","customerId","totalAmount","ownerId"]}', 1, 1, 'ACTIVE'),
+  ('crm.receivable.overdue', 'CRM', '回款计划逾期', '应收回款超过到期日仍未全额回款时触发', '{"fields":["receivableId","customerName","outstandingAmount","dueDate","ownerId"]}', 1, 1, 'ACTIVE'),
+  ('crm.ticket.created', 'CRM', '售后工单创建', '新客户工单创建时触发', '{"fields":["ticketId","ticketNo","customerId","severity","issueType","ownerId"]}', 1, 1, 'ACTIVE'),
+  ('crm.ticket.csat_low', 'CRM', '工单差评预警', '客户提交低分满意度评价时触发', '{"fields":["ticketId","customerId","agentId","score","comment"]}', 1, 1, 'ACTIVE'),
+  ('oa.contract.signed', 'OA', '合同签署生效', '合同用印或电子签完成后生效触发', '{"fields":["contractId","contractNo","contractName","amount","customerId","ownerId"]}', 1, 1, 'ACTIVE'),
+  ('oa.contract.expiring', 'OA', '合同临期提醒', '合同临近到期阈值时触发', '{"fields":["contractId","contractNo","endDate","ownerId"]}', 1, 1, 'ACTIVE'),
+  ('oa.po.three_way_hold', 'OA', '采购三单容差挂起', '发票与PO/GRN三单匹配超容差挂起时触发', '{"fields":["poId","invoiceId","supplierName","varianceAmount"]}', 1, 1, 'ACTIVE'),
+  ('oa.project.milestone_delayed', 'OA', '项目里程碑延期', '项目里程碑任务超期未完成时触发', '{"fields":["projectId","projectName","taskId","subject","ownerId"]}', 1, 1, 'ACTIVE'),
+  ('oa.budget.threshold_exceeded', 'OA', '预算执行超阈值', '部门或项目预算触发预警或阻断阈值时触发', '{"fields":["budgetId","subjectCode","usageRatio","deptId"]}', 1, 1, 'ACTIVE'),
+  ('oa.kb.mandatory_published', 'OA', '必读制度发布', '知识空间发布强制必读文档时触发', '{"fields":["pageId","spaceId","title","readDeadline","authorId"]}', 1, 1, 'ACTIVE'),
+  ('hr.employee.onboarded', 'HR', '员工正式入职', '新员工完成入职建档与账号开通时触发', '{"fields":["employeeId","empNo","employeeName","deptId","positionId"]}', 1, 1, 'ACTIVE'),
+  ('hr.employee.regularized', 'HR', '员工试用转正', '员工转正审批生效时触发', '{"fields":["employeeId","employeeName","deptId","effectiveDate"]}', 1, 1, 'ACTIVE'),
+  ('hr.employee.offboarded', 'HR', '员工离职生效', '员工离职流程终审生效时触发', '{"fields":["employeeId","userId","employeeName","deptId","lastWorkDate"]}', 1, 1, 'ACTIVE'),
+  ('hr.offer.accepted', 'HR', '候选人接受Offer', '候选人确认签署录用通知时触发', '{"fields":["offerId","candidateId","candidateName","positionId","expectedOnboardDate"]}', 1, 1, 'ACTIVE'),
+  ('hr.okr.at_risk', 'HR', 'OKR关键结果风险', 'KR连续周期标记有风险或偏离时触发', '{"fields":["objectiveId","krId","ownerEmployeeId","confidence","progressPct"]}', 1, 1, 'ACTIVE'),
+  ('hr.payroll.sealed', 'HR', '薪资批次封存', '算薪批次通过差异审计并封存提交时触发', '{"fields":["batchId","batchNo","employeeCount","totalNet"]}', 1, 1, 'ACTIVE'),
+  ('workflow.instance.completed', 'WORKFLOW', '流程实例完结', '任意流程审批终审通过完结时触发', '{"fields":["instanceId","processKey","businessType","businessId","starterId","result"]}', 1, 1, 'ACTIVE'),
+  ('workflow.instance.rejected', 'WORKFLOW', '流程实例驳回', '任意流程被驳回终结时触发', '{"fields":["instanceId","processKey","businessType","businessId","starterId","reason"]}', 1, 1, 'ACTIVE')
+ON DUPLICATE KEY UPDATE
+  event_name = VALUES(event_name),
+  description = VALUES(description),
+  payload_schema_json = VALUES(payload_schema_json),
+  status = 'ACTIVE';
+-- [V2-WAVE1-SEED-END]
+
 SET FOREIGN_KEY_CHECKS = 1;
 -- [WF-V2.1-SEED-END]

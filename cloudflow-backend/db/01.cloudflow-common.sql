@@ -1889,6 +1889,260 @@ CREATE TABLE sys_im_callback_event (
   KEY idx_im_callback_pending (status, claim_until, tenant_id)
 ) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COMMENT='数据库持久回调去重及真实审批结果';
 
+-- =========================================================
+-- V2 Wave 1 增量：无代码事件自动化引擎 / 出站 Webhook 平台 / BI 受控语义指标层
+-- =========================================================
+
+-- 74. 平台标准领域事件目录 (V2-SYS-01 / V2-SYS-02)
+CREATE TABLE IF NOT EXISTS sys_domain_event_catalog (
+  event_type VARCHAR(96) NOT NULL COMMENT '标准事件编码({module}.{entity}.{action})',
+  module VARCHAR(32) NOT NULL COMMENT '所属模块(SYSTEM/WORKFLOW/OA/HR/CRM)',
+  event_name VARCHAR(128) NOT NULL COMMENT '事件中文名',
+  description VARCHAR(500) DEFAULT '' COMMENT '业务触发说明',
+  payload_schema_json TEXT COMMENT '载荷字段声明JSON',
+  allow_automation_flag TINYINT(1) NOT NULL DEFAULT 1 COMMENT '是否允许无代码自动化订阅',
+  allow_webhook_flag TINYINT(1) NOT NULL DEFAULT 1 COMMENT '是否允许出站Webhook订阅',
+  status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE' COMMENT '状态(ACTIVE/DISABLED)',
+  deleted TINYINT(1) NOT NULL DEFAULT 0 COMMENT '逻辑删除',
+  version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  create_by VARCHAR(64) DEFAULT '' COMMENT '创建者',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_by VARCHAR(64) DEFAULT '' COMMENT '更新者',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (event_type),
+  KEY idx_domain_event_module (module, status, deleted)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='平台标准领域事件目录';
+
+-- 75. 跨模块无代码事件自动化规则 (V2-SYS-01)
+CREATE TABLE IF NOT EXISTS sys_auto_rule (
+  rule_id BIGINT NOT NULL AUTO_INCREMENT COMMENT '规则ID',
+  tenant_id BIGINT NOT NULL COMMENT '租户ID',
+  rule_code VARCHAR(64) NOT NULL COMMENT '规则编码',
+  rule_name VARCHAR(128) NOT NULL COMMENT '规则名称',
+  description VARCHAR(500) DEFAULT '' COMMENT '规则说明',
+  trigger_type VARCHAR(32) NOT NULL COMMENT '触发类型(DOMAIN_EVENT/SCHEDULE_CRON/INBOUND_WEBHOOK)',
+  trigger_event_type VARCHAR(96) DEFAULT NULL COMMENT '订阅的领域事件类型',
+  trigger_config_json TEXT COMMENT '触发器配置JSON(字段变更条件/Cron表达式等)',
+  inbound_secret_cipher VARCHAR(512) DEFAULT NULL COMMENT '入站Webhook验签密钥密文',
+  flow_dsl_json LONGTEXT NOT NULL COMMENT '自动化编排步骤DSL(JSON)',
+  max_runs_per_minute INT NOT NULL DEFAULT 60 COMMENT '单规则每分钟触发上限',
+  status VARCHAR(20) NOT NULL DEFAULT 'DRAFT' COMMENT '状态(DRAFT/ACTIVE/PAUSED)',
+  run_count BIGINT NOT NULL DEFAULT 0 COMMENT '累计运行次数',
+  fail_count BIGINT NOT NULL DEFAULT 0 COMMENT '累计失败次数',
+  last_run_time DATETIME DEFAULT NULL COMMENT '最近运行时间',
+  deleted TINYINT(1) NOT NULL DEFAULT 0 COMMENT '逻辑删除',
+  version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  create_by VARCHAR(64) DEFAULT '' COMMENT '创建者',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_by VARCHAR(64) DEFAULT '' COMMENT '更新者',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (rule_id),
+  UNIQUE KEY uk_auto_rule_code (tenant_id, rule_code, deleted),
+  KEY idx_auto_rule_trigger (tenant_id, trigger_type, trigger_event_type, status, deleted)
+) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='跨模块无代码事件自动化规则';
+
+-- 76. 无代码自动化运行轨迹主表 (V2-SYS-01)
+CREATE TABLE IF NOT EXISTS sys_auto_run (
+  run_id BIGINT NOT NULL AUTO_INCREMENT COMMENT '运行ID',
+  tenant_id BIGINT NOT NULL COMMENT '租户ID',
+  rule_id BIGINT NOT NULL COMMENT '规则ID',
+  rule_code VARCHAR(64) NOT NULL COMMENT '规则编码快照',
+  rule_name VARCHAR(128) NOT NULL COMMENT '规则名称快照',
+  trace_id VARCHAR(64) NOT NULL COMMENT '全链路防循环追踪ID',
+  cascade_depth INT NOT NULL DEFAULT 0 COMMENT '当前级联深度(硬上限5)',
+  trigger_event_id VARCHAR(64) DEFAULT NULL COMMENT '触发事件ID',
+  trigger_event_type VARCHAR(96) DEFAULT NULL COMMENT '触发事件类型',
+  trigger_payload_json LONGTEXT COMMENT '触发载荷脱敏快照',
+  status VARCHAR(32) NOT NULL COMMENT '状态(RUNNING/WAITING/SUCCESS/PARTIAL_FAILED/FAILED/LOOP_BLOCKED)',
+  resume_time DATETIME DEFAULT NULL COMMENT '延时节点计划恢复时间',
+  error_message VARCHAR(1000) DEFAULT NULL COMMENT '错误信息',
+  duration_ms BIGINT NOT NULL DEFAULT 0 COMMENT '总执行耗时毫秒',
+  started_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '开始时间',
+  finished_time DATETIME DEFAULT NULL COMMENT '结束时间',
+  deleted TINYINT(1) NOT NULL DEFAULT 0 COMMENT '逻辑删除',
+  version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  create_by VARCHAR(64) DEFAULT '' COMMENT '创建者',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_by VARCHAR(64) DEFAULT '' COMMENT '更新者',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (run_id),
+  KEY idx_auto_run_rule (tenant_id, rule_id, started_time),
+  KEY idx_auto_run_trace (tenant_id, trace_id),
+  KEY idx_auto_run_resume (status, resume_time)
+) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='无代码自动化运行实例轨迹';
+
+-- 77. 无代码自动化步骤执行明细 (V2-SYS-01)
+CREATE TABLE IF NOT EXISTS sys_auto_run_step (
+  step_run_id BIGINT NOT NULL AUTO_INCREMENT COMMENT '步骤运行ID',
+  tenant_id BIGINT NOT NULL COMMENT '租户ID',
+  run_id BIGINT NOT NULL COMMENT '所属运行ID',
+  node_id VARCHAR(64) NOT NULL COMMENT 'DSL节点ID',
+  node_name VARCHAR(128) DEFAULT '' COMMENT '节点名称',
+  node_type VARCHAR(48) NOT NULL COMMENT '节点类型',
+  step_order INT NOT NULL DEFAULT 0 COMMENT '执行顺序',
+  input_snapshot_json TEXT COMMENT '脱敏入参快照',
+  output_snapshot_json TEXT COMMENT '脱敏出参快照',
+  status VARCHAR(24) NOT NULL COMMENT '状态(SUCCESS/SKIPPED/FAILED/WAITING)',
+  error_message VARCHAR(1000) DEFAULT NULL COMMENT '步骤错误原因',
+  duration_ms BIGINT NOT NULL DEFAULT 0 COMMENT '步骤耗时毫秒',
+  deleted TINYINT(1) NOT NULL DEFAULT 0 COMMENT '逻辑删除',
+  version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  create_by VARCHAR(64) DEFAULT '' COMMENT '创建者',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_by VARCHAR(64) DEFAULT '' COMMENT '更新者',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (step_run_id),
+  KEY idx_auto_run_step_run (tenant_id, run_id, step_order)
+) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='无代码自动化步骤执行明细';
+
+-- 78. 企业级出站 Webhook 订阅端点 (V2-SYS-02)
+CREATE TABLE IF NOT EXISTS sys_webhook_endpoint (
+  endpoint_id BIGINT NOT NULL AUTO_INCREMENT COMMENT '端点ID',
+  tenant_id BIGINT NOT NULL COMMENT '租户ID',
+  endpoint_name VARCHAR(128) NOT NULL COMMENT '端点名称',
+  description VARCHAR(500) DEFAULT '' COMMENT '端点说明',
+  target_url VARCHAR(512) NOT NULL COMMENT '目标HTTPS接收URL',
+  subscribed_events_json TEXT NOT NULL COMMENT '订阅的事件类型数组JSON',
+  custom_headers_json TEXT COMMENT '自定义静态请求头JSON',
+  secret_cipher VARCHAR(512) NOT NULL COMMENT '当前主HMAC签名密钥密文',
+  previous_secret_cipher VARCHAR(512) DEFAULT NULL COMMENT '轮换宽限期旧签名密钥密文',
+  previous_secret_expire_time DATETIME DEFAULT NULL COMMENT '旧密钥失效时间',
+  timeout_ms INT NOT NULL DEFAULT 10000 COMMENT '单次投递超时毫秒(上限15000)',
+  max_concurrency INT NOT NULL DEFAULT 5 COMMENT '单端点最大并发投递数',
+  consecutive_fail_count INT NOT NULL DEFAULT 0 COMMENT '连续失败次数',
+  first_fail_time DATETIME DEFAULT NULL COMMENT '连续失败起始时间',
+  status VARCHAR(24) NOT NULL DEFAULT 'ACTIVE' COMMENT '状态(ACTIVE/DISABLED/CIRCUIT_OPEN)',
+  deleted TINYINT(1) NOT NULL DEFAULT 0 COMMENT '逻辑删除',
+  version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  create_by VARCHAR(64) DEFAULT '' COMMENT '创建者',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_by VARCHAR(64) DEFAULT '' COMMENT '更新者',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (endpoint_id),
+  KEY idx_webhook_endpoint_tenant (tenant_id, status, deleted)
+) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='企业级出站Webhook订阅端点';
+
+-- 79. 出站 Webhook 投递消息队列 (V2-SYS-02)
+CREATE TABLE IF NOT EXISTS sys_webhook_message (
+  msg_id BIGINT NOT NULL AUTO_INCREMENT COMMENT '消息ID',
+  tenant_id BIGINT NOT NULL COMMENT '租户ID',
+  webhook_uid VARCHAR(64) NOT NULL COMMENT 'Standard Webhooks全局幂等ID(msg_xxx)',
+  endpoint_id BIGINT NOT NULL COMMENT '目标端点ID',
+  event_type VARCHAR(96) NOT NULL COMMENT '事件类型',
+  event_id VARCHAR(64) NOT NULL COMMENT '业务事件ID',
+  payload_json LONGTEXT NOT NULL COMMENT '投递载荷JSON',
+  attempt_count INT NOT NULL DEFAULT 0 COMMENT '已尝试投递次数',
+  next_retry_time DATETIME DEFAULT NULL COMMENT '下次计划重试时间',
+  status VARCHAR(24) NOT NULL DEFAULT 'PENDING' COMMENT '状态(PENDING/DELIVERED/RETRYING/EXHAUSTED/CIRCUIT_SKIPPED)',
+  last_http_status INT DEFAULT NULL COMMENT '最近一次HTTP状态码',
+  delivered_time DATETIME DEFAULT NULL COMMENT '成功投递时间',
+  deleted TINYINT(1) NOT NULL DEFAULT 0 COMMENT '逻辑删除',
+  version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  create_by VARCHAR(64) DEFAULT '' COMMENT '创建者',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_by VARCHAR(64) DEFAULT '' COMMENT '更新者',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (msg_id),
+  UNIQUE KEY uk_webhook_uid (webhook_uid),
+  KEY idx_webhook_msg_retry (status, next_retry_time),
+  KEY idx_webhook_msg_endpoint (tenant_id, endpoint_id, create_time)
+) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='出站Webhook投递消息主表';
+
+-- 80. 出站 Webhook 投递尝试日志 (V2-SYS-02)
+CREATE TABLE IF NOT EXISTS sys_webhook_attempt (
+  attempt_id BIGINT NOT NULL AUTO_INCREMENT COMMENT '尝试记录ID',
+  tenant_id BIGINT NOT NULL COMMENT '租户ID',
+  msg_id BIGINT NOT NULL COMMENT '所属消息ID',
+  endpoint_id BIGINT NOT NULL COMMENT '目标端点ID',
+  attempt_no INT NOT NULL DEFAULT 1 COMMENT '第几次尝试',
+  request_headers_json TEXT COMMENT '请求头快照(敏感值脱敏)',
+  response_status INT DEFAULT NULL COMMENT 'HTTP响应码',
+  response_body_snippet VARCHAR(4096) DEFAULT NULL COMMENT '响应内容片段(截断4KB)',
+  error_reason VARCHAR(500) DEFAULT NULL COMMENT '失败原因',
+  duration_ms BIGINT NOT NULL DEFAULT 0 COMMENT '请求耗时毫秒',
+  is_replay_flag TINYINT(1) NOT NULL DEFAULT 0 COMMENT '是否人工重放(0=自动 1=重放)',
+  attempt_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '尝试时间',
+  deleted TINYINT(1) NOT NULL DEFAULT 0 COMMENT '逻辑删除',
+  version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  create_by VARCHAR(64) DEFAULT '' COMMENT '创建者',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_by VARCHAR(64) DEFAULT '' COMMENT '更新者',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (attempt_id),
+  KEY idx_webhook_attempt_msg (tenant_id, msg_id, attempt_no)
+) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='出站Webhook单次投递尝试日志';
+
+-- 81. BI 语义层字段元数据增强 (V2-BI-01)
+CREATE TABLE IF NOT EXISTS sys_report_semantic_field (
+  field_id BIGINT NOT NULL AUTO_INCREMENT COMMENT '语义字段ID',
+  tenant_id BIGINT NOT NULL COMMENT '租户ID',
+  dataset_id BIGINT NOT NULL COMMENT '所属数据集ID',
+  dataset_code VARCHAR(64) NOT NULL COMMENT '所属数据集编码',
+  column_code VARCHAR(64) NOT NULL COMMENT '白名单物理字段编码',
+  display_name VARCHAR(128) NOT NULL COMMENT '业务中文名称',
+  semantic_type VARCHAR(32) NOT NULL COMMENT '语义类型(DIMENSION/TIME/MEASURE_RAW/ORG_DEPT/ORG_USER/DICT)',
+  dict_type VARCHAR(64) DEFAULT NULL COMMENT '绑定系统字典编码',
+  format_pattern VARCHAR(32) DEFAULT 'NONE' COMMENT '格式化(NONE/CURRENCY_CNY/PERCENT_2/INTEGER/HOURS)',
+  time_grains_json VARCHAR(255) DEFAULT NULL COMMENT '允许时间粒度数组JSON',
+  business_definition VARCHAR(500) DEFAULT '' COMMENT '业务口径说明',
+  filterable_flag TINYINT(1) NOT NULL DEFAULT 1 COMMENT '是否可作筛选器',
+  drillable_flag TINYINT(1) NOT NULL DEFAULT 0 COMMENT '是否可作下钻维度',
+  sort_no INT NOT NULL DEFAULT 0 COMMENT '排序号',
+  deleted TINYINT(1) NOT NULL DEFAULT 0 COMMENT '逻辑删除',
+  version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  create_by VARCHAR(64) DEFAULT '' COMMENT '创建者',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_by VARCHAR(64) DEFAULT '' COMMENT '更新者',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (field_id),
+  UNIQUE KEY uk_report_sem_field (tenant_id, dataset_code, column_code, deleted),
+  KEY idx_report_sem_dataset (tenant_id, dataset_id, sort_no)
+) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='BI语义层字段元数据定义';
+
+-- 82. BI 受控计算指标定义 (V2-BI-01)
+CREATE TABLE IF NOT EXISTS sys_report_metric (
+  metric_id BIGINT NOT NULL AUTO_INCREMENT COMMENT '指标ID',
+  tenant_id BIGINT NOT NULL COMMENT '租户ID',
+  dataset_id BIGINT NOT NULL COMMENT '所属数据集ID',
+  dataset_code VARCHAR(64) NOT NULL COMMENT '所属数据集编码',
+  metric_code VARCHAR(64) NOT NULL COMMENT '指标编码',
+  metric_name VARCHAR(128) NOT NULL COMMENT '指标中文名称',
+  expr_ast_json TEXT NOT NULL COMMENT '受控安全AST表达式JSON(零自由SQL)',
+  expr_display VARCHAR(500) NOT NULL COMMENT '可读公式文本',
+  format_pattern VARCHAR(32) NOT NULL DEFAULT 'NUMBER_2' COMMENT '显示格式(CURRENCY_CNY/PERCENT_2/INTEGER/NUMBER_2)',
+  support_yoy_mom_flag TINYINT(1) NOT NULL DEFAULT 0 COMMENT '是否支持同环比派生',
+  business_definition VARCHAR(500) DEFAULT '' COMMENT '标准业务口径字典说明',
+  status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE' COMMENT '状态(ACTIVE/DISABLED)',
+  deleted TINYINT(1) NOT NULL DEFAULT 0 COMMENT '逻辑删除',
+  version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  create_by VARCHAR(64) DEFAULT '' COMMENT '创建者',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_by VARCHAR(64) DEFAULT '' COMMENT '更新者',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (metric_id),
+  UNIQUE KEY uk_report_metric_code (tenant_id, dataset_code, metric_code, deleted),
+  KEY idx_report_metric_ds (tenant_id, dataset_id, status)
+) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='BI语义层受控计算指标定义';
+
+-- 83. BI 维度下钻层级路径 (V2-BI-01)
+CREATE TABLE IF NOT EXISTS sys_report_drill_hierarchy (
+  hierarchy_id BIGINT NOT NULL AUTO_INCREMENT COMMENT '下钻路径ID',
+  tenant_id BIGINT NOT NULL COMMENT '租户ID',
+  dataset_id BIGINT NOT NULL COMMENT '所属数据集ID',
+  dataset_code VARCHAR(64) NOT NULL COMMENT '所属数据集编码',
+  hierarchy_name VARCHAR(128) NOT NULL COMMENT '路径名称(如区域省市钻取)',
+  level_columns_json VARCHAR(500) NOT NULL COMMENT '有序白名单钻取列数组JSON',
+  status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE' COMMENT '状态(ACTIVE/DISABLED)',
+  deleted TINYINT(1) NOT NULL DEFAULT 0 COMMENT '逻辑删除',
+  version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  create_by VARCHAR(64) DEFAULT '' COMMENT '创建者',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_by VARCHAR(64) DEFAULT '' COMMENT '更新者',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (hierarchy_id),
+  KEY idx_report_drill_ds (tenant_id, dataset_code, status, deleted)
+) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='BI维度下钻层级路径定义';
+
 SET FOREIGN_KEY_CHECKS = 1;
 
 -- =========================================================

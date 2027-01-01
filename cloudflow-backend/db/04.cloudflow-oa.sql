@@ -2963,6 +2963,179 @@ CREATE TABLE oa_asset_stocktake_item (
   KEY idx_asset_stocktake_item_asset (tenant_id, asset_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='OA固定资产盘点明细';
 
+-- =========================================================
+-- V2 Wave 1 增量：现代协作知识空间 (V2-OA-01)
+-- =========================================================
+
+-- 94. 知识空间主表
+CREATE TABLE IF NOT EXISTS oa_kb_space (
+  space_id BIGINT NOT NULL AUTO_INCREMENT COMMENT '知识空间ID',
+  tenant_id BIGINT NOT NULL COMMENT '租户ID',
+  space_key VARCHAR(64) NOT NULL COMMENT '空间唯一标识键',
+  space_name VARCHAR(128) NOT NULL COMMENT '空间名称',
+  icon VARCHAR(64) DEFAULT 'book' COMMENT '空间图标标识',
+  description VARCHAR(500) DEFAULT '' COMMENT '空间描述',
+  visibility_mode VARCHAR(24) NOT NULL DEFAULT 'TENANT_READ' COMMENT '可见模式(PRIVATE/TENANT_READ/TENANT_EDIT)',
+  owner_id BIGINT NOT NULL COMMENT '空间负责人ID',
+  owner_name VARCHAR(64) DEFAULT '' COMMENT '空间负责人姓名',
+  sort_no INT NOT NULL DEFAULT 0 COMMENT '排序号',
+  status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE' COMMENT '状态(ACTIVE/ARCHIVED)',
+  deleted TINYINT(1) NOT NULL DEFAULT 0 COMMENT '逻辑删除',
+  version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  create_by VARCHAR(64) DEFAULT '' COMMENT '创建者',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_by VARCHAR(64) DEFAULT '' COMMENT '更新者',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (space_id),
+  UNIQUE KEY uk_kb_space_key (tenant_id, space_key, deleted),
+  KEY idx_kb_space_tenant (tenant_id, status, sort_no)
+) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='OA现代协作知识空间';
+
+-- 95. 知识空间成员权限表
+CREATE TABLE IF NOT EXISTS oa_kb_space_member (
+  id BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+  tenant_id BIGINT NOT NULL COMMENT '租户ID',
+  space_id BIGINT NOT NULL COMMENT '知识空间ID',
+  subject_type VARCHAR(16) NOT NULL COMMENT '授权主体(USER/DEPT/ROLE)',
+  subject_id BIGINT NOT NULL COMMENT '主体ID',
+  subject_name VARCHAR(128) DEFAULT '' COMMENT '主体名称快照',
+  role_level VARCHAR(20) NOT NULL COMMENT '权限等级(NO_ACCESS/VIEWER/COMMENTER/EDITOR/ADMIN)',
+  deleted TINYINT(1) NOT NULL DEFAULT 0 COMMENT '逻辑删除',
+  version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  create_by VARCHAR(64) DEFAULT '' COMMENT '创建者',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_by VARCHAR(64) DEFAULT '' COMMENT '更新者',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_kb_space_member (tenant_id, space_id, subject_type, subject_id, deleted),
+  KEY idx_kb_space_member_sub (tenant_id, subject_type, subject_id)
+) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='OA知识空间成员权限';
+
+-- 96. 知识空间层级文档页表
+CREATE TABLE IF NOT EXISTS oa_kb_page (
+  page_id BIGINT NOT NULL AUTO_INCREMENT COMMENT '页面ID',
+  tenant_id BIGINT NOT NULL COMMENT '租户ID',
+  space_id BIGINT NOT NULL COMMENT '所属知识空间ID',
+  parent_page_id BIGINT NOT NULL DEFAULT 0 COMMENT '父页面ID(0表示空间根节点)',
+  tree_path VARCHAR(512) NOT NULL DEFAULT '/' COMMENT '树路径(/1/2/)',
+  legacy_doc_id BIGINT DEFAULT NULL COMMENT '兼容映射的旧oa_knowledge_document主键',
+  title VARCHAR(255) NOT NULL COMMENT '文档标题',
+  summary VARCHAR(500) DEFAULT '' COMMENT '摘要',
+  content_json LONGTEXT COMMENT 'Tiptap块级结构化内容JSON',
+  content_html LONGTEXT COMMENT '安全净化后的渲染HTML',
+  content_plain LONGTEXT COMMENT '纯文本检索索引内容',
+  permission_mode VARCHAR(16) NOT NULL DEFAULT 'INHERIT' COMMENT '权限模式(INHERIT继承/CUSTOM自定义覆写)',
+  mandatory_read_flag TINYINT(1) NOT NULL DEFAULT 0 COMMENT '是否强制必读制度(0=否 1=是)',
+  mandatory_scope_type VARCHAR(16) DEFAULT NULL COMMENT '必读范围(ALL/DEPT/USER)',
+  mandatory_scope_ids VARCHAR(1000) DEFAULT NULL COMMENT '必读范围ID列表JSON',
+  read_deadline DATETIME DEFAULT NULL COMMENT '必读签收截止时间',
+  crm_snippet_flag TINYINT(1) NOT NULL DEFAULT 0 COMMENT '是否开放CRM客服话术库检索',
+  external_visible_flag TINYINT(1) NOT NULL DEFAULT 0 COMMENT '是否允许外部门户可见',
+  status VARCHAR(20) NOT NULL DEFAULT 'DRAFT' COMMENT '状态(DRAFT/PUBLISHED/ARCHIVED)',
+  sort_no INT NOT NULL DEFAULT 0 COMMENT '同级排序号',
+  current_version_no INT NOT NULL DEFAULT 1 COMMENT '当前版本号',
+  author_id BIGINT NOT NULL COMMENT '作者用户ID',
+  author_name VARCHAR(64) DEFAULT '' COMMENT '作者姓名',
+  publish_time DATETIME DEFAULT NULL COMMENT '发布时间',
+  deleted TINYINT(1) NOT NULL DEFAULT 0 COMMENT '逻辑删除',
+  version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  create_by VARCHAR(64) DEFAULT '' COMMENT '创建者',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_by VARCHAR(64) DEFAULT '' COMMENT '更新者',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (page_id),
+  KEY idx_kb_page_tree (tenant_id, space_id, parent_page_id, sort_no, deleted),
+  KEY idx_kb_page_snippet (tenant_id, crm_snippet_flag, status, deleted),
+  KEY idx_kb_page_legacy (tenant_id, legacy_doc_id)
+) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='OA知识空间层级文档页';
+
+-- 97. 文档页面级自定义覆写权限表
+CREATE TABLE IF NOT EXISTS oa_kb_page_permission (
+  id BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+  tenant_id BIGINT NOT NULL COMMENT '租户ID',
+  page_id BIGINT NOT NULL COMMENT '文档页ID',
+  subject_type VARCHAR(16) NOT NULL COMMENT '主体类型(USER/DEPT/ROLE)',
+  subject_id BIGINT NOT NULL COMMENT '主体ID',
+  subject_name VARCHAR(128) DEFAULT '' COMMENT '主体名称快照',
+  role_level VARCHAR(20) NOT NULL COMMENT '覆写权限(NO_ACCESS/VIEWER/COMMENTER/EDITOR/ADMIN)',
+  deleted TINYINT(1) NOT NULL DEFAULT 0 COMMENT '逻辑删除',
+  version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  create_by VARCHAR(64) DEFAULT '' COMMENT '创建者',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_by VARCHAR(64) DEFAULT '' COMMENT '更新者',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_kb_page_perm (tenant_id, page_id, subject_type, subject_id, deleted)
+) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='OA文档页面级权限覆写';
+
+-- 98. 文档双向引用链接索引表 (Backlinks)
+CREATE TABLE IF NOT EXISTS oa_kb_page_link (
+  id BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+  tenant_id BIGINT NOT NULL COMMENT '租户ID',
+  source_page_id BIGINT NOT NULL COMMENT '引用源页面ID',
+  target_page_id BIGINT NOT NULL COMMENT '被引用目标页面ID',
+  link_label VARCHAR(255) DEFAULT '' COMMENT '引用标题快照',
+  deleted TINYINT(1) NOT NULL DEFAULT 0 COMMENT '逻辑删除',
+  version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  create_by VARCHAR(64) DEFAULT '' COMMENT '创建者',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_by VARCHAR(64) DEFAULT '' COMMENT '更新者',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_kb_page_link (tenant_id, source_page_id, target_page_id),
+  KEY idx_kb_page_backlink (tenant_id, target_page_id, deleted)
+) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='OA知识文档双向引用链接';
+
+-- 99. 文档划词批注与讨论串表
+CREATE TABLE IF NOT EXISTS oa_kb_page_comment (
+  comment_id BIGINT NOT NULL AUTO_INCREMENT COMMENT '批注ID',
+  tenant_id BIGINT NOT NULL COMMENT '租户ID',
+  page_id BIGINT NOT NULL COMMENT '文档页ID',
+  parent_comment_id BIGINT NOT NULL DEFAULT 0 COMMENT '父批注ID(0为主批注)',
+  block_id VARCHAR(64) DEFAULT '' COMMENT '锚定块标识',
+  quote_text VARCHAR(500) DEFAULT '' COMMENT '划词引用原文片段',
+  content TEXT NOT NULL COMMENT '批注内容',
+  mention_user_ids VARCHAR(500) DEFAULT NULL COMMENT '@提及用户ID列表JSON',
+  resolved_flag TINYINT(1) NOT NULL DEFAULT 0 COMMENT '是否已解决(0=未解决 1=已解决)',
+  resolved_by BIGINT DEFAULT NULL COMMENT '解决人ID',
+  resolved_time DATETIME DEFAULT NULL COMMENT '解决时间',
+  author_id BIGINT NOT NULL COMMENT '评论人ID',
+  author_name VARCHAR(64) DEFAULT '' COMMENT '评论人姓名',
+  deleted TINYINT(1) NOT NULL DEFAULT 0 COMMENT '逻辑删除',
+  version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  create_by VARCHAR(64) DEFAULT '' COMMENT '创建者',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_by VARCHAR(64) DEFAULT '' COMMENT '更新者',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (comment_id),
+  KEY idx_kb_comment_page (tenant_id, page_id, resolved_flag, deleted)
+) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='OA知识文档划词批注讨论';
+
+-- 100. 强制必读制度签收台账表
+CREATE TABLE IF NOT EXISTS oa_kb_read_receipt (
+  id BIGINT NOT NULL AUTO_INCREMENT COMMENT '签收记录ID',
+  tenant_id BIGINT NOT NULL COMMENT '租户ID',
+  page_id BIGINT NOT NULL COMMENT '文档页ID',
+  page_version_no INT NOT NULL DEFAULT 1 COMMENT '签收版本号',
+  user_id BIGINT NOT NULL COMMENT '应签收用户ID',
+  user_name VARCHAR(64) DEFAULT '' COMMENT '用户姓名',
+  dept_id BIGINT DEFAULT NULL COMMENT '用户部门ID',
+  dept_name VARCHAR(128) DEFAULT '' COMMENT '用户部门名',
+  required_flag TINYINT(1) NOT NULL DEFAULT 1 COMMENT '是否强制必读',
+  ack_status VARCHAR(20) NOT NULL DEFAULT 'PENDING' COMMENT '签收状态(PENDING/ACKNOWLEDGED)',
+  ack_time DATETIME DEFAULT NULL COMMENT '签收确认时间',
+  last_remind_time DATETIME DEFAULT NULL COMMENT '最近催读时间',
+  deleted TINYINT(1) NOT NULL DEFAULT 0 COMMENT '逻辑删除',
+  version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  create_by VARCHAR(64) DEFAULT '' COMMENT '创建者',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_by VARCHAR(64) DEFAULT '' COMMENT '更新者',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_kb_receipt (tenant_id, page_id, page_version_no, user_id),
+  KEY idx_kb_receipt_user (tenant_id, user_id, ack_status)
+) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='OA知识文档强制必读签收台账';
+
 SET FOREIGN_KEY_CHECKS = 1;
 
 -- =========================================================

@@ -3134,4 +3134,77 @@ CREATE TABLE IF NOT EXISTS wf_callback_side_effect (
   KEY idx_wf_callback_side_effect_inst (process_instance_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='工作流回调业务副作用幂等表(HR本地事务)';
 
+-- =========================================================
+-- V2 Wave 1 增量：HR 算薪发薪前环比异常波动自动审计与归因穿透 (V2-HR-05)
+-- =========================================================
+
+-- 121. 发薪前环比差异审计主表
+CREATE TABLE IF NOT EXISTS hr_payroll_variance_audit (
+  audit_id BIGINT NOT NULL AUTO_INCREMENT COMMENT '审计主键ID',
+  tenant_id BIGINT NOT NULL COMMENT '租户ID',
+  batch_id BIGINT NOT NULL COMMENT '当前算薪批次ID',
+  baseline_batch_id BIGINT DEFAULT NULL COMMENT '对比基线上期已封存批次ID',
+  warn_pct_threshold DECIMAL(8,2) NOT NULL DEFAULT 15.00 COMMENT '高波动百分比阈值(%)',
+  warn_abs_threshold DECIMAL(14,2) NOT NULL DEFAULT 2000.00 COMMENT '高波动绝对差额阈值(元)',
+  blocker_count INT NOT NULL DEFAULT 0 COMMENT '红线阻断项数量',
+  warning_count INT NOT NULL DEFAULT 0 COMMENT '高波动预警项数量',
+  confirmed_warning_count INT NOT NULL DEFAULT 0 COMMENT '已核验确认预警项数量',
+  info_count INT NOT NULL DEFAULT 0 COMMENT '常规信息项数量',
+  prev_total_gross DECIMAL(16,2) NOT NULL DEFAULT 0.00 COMMENT '上期应发总额',
+  curr_total_gross DECIMAL(16,2) NOT NULL DEFAULT 0.00 COMMENT '本期应发总额',
+  total_gross_delta DECIMAL(16,2) NOT NULL DEFAULT 0.00 COMMENT '应发总额环比差额',
+  prev_total_net DECIMAL(16,2) NOT NULL DEFAULT 0.00 COMMENT '上期实发总额',
+  curr_total_net DECIMAL(16,2) NOT NULL DEFAULT 0.00 COMMENT '本期实发总额',
+  total_net_delta DECIMAL(16,2) NOT NULL DEFAULT 0.00 COMMENT '实发总额环比差额',
+  audit_status VARCHAR(24) NOT NULL DEFAULT 'PENDING_CONFIRM' COMMENT '审计门禁态(BLOCKED/PENDING_CONFIRM/PASSED)',
+  audited_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '最近生成审计时间',
+  deleted TINYINT(1) NOT NULL DEFAULT 0 COMMENT '逻辑删除',
+  version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  create_by VARCHAR(64) DEFAULT '' COMMENT '创建者',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_by VARCHAR(64) DEFAULT '' COMMENT '更新者',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (audit_id),
+  UNIQUE KEY uk_payroll_var_audit_batch (tenant_id, batch_id),
+  KEY idx_payroll_var_audit_status (tenant_id, audit_status)
+) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='HR发薪前环比差异审计门禁主表';
+
+-- 122. 发薪前逐人差异审计与确定性归因明细表
+CREATE TABLE IF NOT EXISTS hr_payroll_variance_item (
+  item_id BIGINT NOT NULL AUTO_INCREMENT COMMENT '明细ID',
+  tenant_id BIGINT NOT NULL COMMENT '租户ID',
+  audit_id BIGINT NOT NULL COMMENT '审计主表ID',
+  batch_id BIGINT NOT NULL COMMENT '算薪批次ID',
+  employee_id BIGINT NOT NULL COMMENT '员工ID',
+  employee_name VARCHAR(64) NOT NULL COMMENT '员工姓名',
+  dept_name VARCHAR(128) DEFAULT '' COMMENT '部门名称',
+  salary_slip_id BIGINT DEFAULT NULL COMMENT '本期工资单ID',
+  prev_salary_slip_id BIGINT DEFAULT NULL COMMENT '上期基线工资单ID',
+  change_category VARCHAR(24) NOT NULL COMMENT '变动分类(BLOCKER/NEW_HIRE/OFFBOARD/SPIKE/DROP/NORMAL)',
+  severity VARCHAR(16) NOT NULL COMMENT '风险等级(BLOCKER/WARNING/INFO)',
+  reason_summary VARCHAR(500) DEFAULT '' COMMENT '差异摘要说明',
+  prev_gross DECIMAL(14,2) NOT NULL DEFAULT 0.00 COMMENT '上期应发',
+  curr_gross DECIMAL(14,2) NOT NULL DEFAULT 0.00 COMMENT '本期应发',
+  prev_tax DECIMAL(14,2) NOT NULL DEFAULT 0.00 COMMENT '上期个税',
+  curr_tax DECIMAL(14,2) NOT NULL DEFAULT 0.00 COMMENT '本期个税',
+  prev_net DECIMAL(14,2) NOT NULL DEFAULT 0.00 COMMENT '上期实发',
+  curr_net DECIMAL(14,2) NOT NULL DEFAULT 0.00 COMMENT '本期实发',
+  net_delta DECIMAL(14,2) NOT NULL DEFAULT 0.00 COMMENT '实发环比差额',
+  net_delta_pct DECIMAL(10,2) NOT NULL DEFAULT 0.00 COMMENT '实发环比变动率(%)',
+  attribution_json TEXT COMMENT '100%守恒差额归因拆解JSON',
+  confirmed_flag TINYINT(1) NOT NULL DEFAULT 0 COMMENT '是否已人工核实确认(0=否 1=是)',
+  confirm_remark VARCHAR(500) DEFAULT NULL COMMENT '核实确认备注',
+  confirmed_by VARCHAR(64) DEFAULT NULL COMMENT '确认人',
+  confirmed_time DATETIME DEFAULT NULL COMMENT '确认时间',
+  deleted TINYINT(1) NOT NULL DEFAULT 0 COMMENT '逻辑删除',
+  version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  create_by VARCHAR(64) DEFAULT '' COMMENT '创建者',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_by VARCHAR(64) DEFAULT '' COMMENT '更新者',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (item_id),
+  UNIQUE KEY uk_payroll_var_item_emp (tenant_id, audit_id, employee_id),
+  KEY idx_payroll_var_item_sev (tenant_id, batch_id, severity, confirmed_flag)
+) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='HR发薪前逐人差异审计与确定性归因明细';
+
 SET FOREIGN_KEY_CHECKS = 1;
