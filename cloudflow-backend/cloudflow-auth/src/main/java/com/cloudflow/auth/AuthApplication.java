@@ -10,7 +10,12 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 
 @SpringBootApplication(exclude = DataSourceAutoConfiguration.class)
 @ComponentScan(basePackages = "com.cloudflow")
-@MapperScan("com.cloudflow.auth.mapper")
+@MapperScan({
+    "com.cloudflow.auth.mapper",
+    "com.cloudflow.auth.automation.mapper",
+    "com.cloudflow.auth.webhook.mapper",
+    "com.cloudflow.auth.report.semantic.mapper"
+})
 @EnableFeignClients
 @EnableScheduling
 public class AuthApplication {

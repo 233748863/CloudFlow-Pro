@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.auth.webhook.mapper.SysWebhookMessageMapper">
+
+    <insert id="insertMessage" parameterType="com.cloudflow.auth.webhook.entity.SysWebhookMessage"
+            useGeneratedKeys="true" keyProperty="msgId">
+        INSERT INTO sys_webhook_message (
+            tenant_id, webhook_uid, endpoint_id, event_type, event_id,
+            payload_json, attempt_count, next_retry_time, status,
+            last_http_status, delivered_time, deleted, version, create_by, update_by
+        ) VALUES (
+            #{tenantId}, #{webhookUid}, #{endpointId}, #{eventType}, #{eventId},
+            #{payloadJson}, #{attemptCount}, #{nextRetryTime}, #{status},
+            #{lastHttpStatus}, #{deliveredTime}, 0, 0, #{createBy}, #{updateBy}
+        )
+    </insert>
+
+    <select id="selectById" resultType="com.cloudflow.auth.webhook.entity.SysWebhookMessage">
+        SELECT msg_id, tenant_id, webhook_uid, endpoint_id, event_type, event_id,
+               payload_json, attempt_count, next_retry_time, status,
+               last_http_status, delivered_time, deleted, version,
+               create_by, create_time, update_by, update_time
+        FROM sys_webhook_message
+        WHERE tenant_id = #{tenantId}
+          AND msg_id = #{msgId}
+          AND deleted = 0
+    </select>
+
+    <select id="selectPage" resultType="com.cloudflow.auth.webhook.entity.SysWebhookMessage">
+        SELECT msg_id, tenant_id, webhook_uid, endpoint_id, event_type, event_id,
+               payload_json, attempt_count, next_retry_time, status,
+               last_http_status, delivered_time, deleted, version,
+               create_by, create_time, update_by, update_time
+        FROM sys_webhook_message
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="endpointId != null">
+          AND endpoint_id = #{endpointId}
+        </if>
+        <if test="eventType != null and eventType != ''">
+          AND event_type = #{eventType}
+        </if>
+        <if test="status != null and status != ''">
+          AND status = #{status}
+        </if>
+        ORDER BY msg_id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countPage" resultType="long">
+        SELECT COUNT(1)
+        FROM sys_webhook_message
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="endpointId != null">
+          AND endpoint_id = #{endpointId}
+        </if>
+        <if test="eventType != null and eventType != ''">
+          AND event_type = #{eventType}
+        </if>
+        <if test="status != null and status != ''">
+          AND status = #{status}
+        </if>
+    </select>
+
+    <select id="selectDueDeliveries" resultType="com.cloudflow.auth.webhook.entity.SysWebhookMessage">
+        SELECT msg_id, tenant_id, webhook_uid, endpoint_id, event_type, event_id,
+               payload_json, attempt_count, next_retry_time, status,
+               last_http_status, delivered_time, deleted, version,
+               create_by, create_time, update_by, update_time
+        FROM sys_webhook_message
+        WHERE deleted = 0
+          AND status IN ('PENDING', 'RETRYING')
+          AND (next_retry_time IS NULL OR next_retry_time &lt;= #{now})
+        ORDER BY next_retry_time ASC, msg_id ASC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectByReplayWindow" resultType="com.cloudflow.auth.webhook.entity.SysWebhookMessage">
+        SELECT msg_id, tenant_id, webhook_uid, endpoint_id, event_type, event_id,
+               payload_json, attempt_count, next_retry_time, status,
+               last_http_status, delivered_time, deleted, version,
+               create_by, create_time, update_by, update_time
+        FROM sys_webhook_message
+        WHERE tenant_id = #{tenantId}
+          AND endpoint_id = #{endpointId}
+          AND deleted = 0
+          AND create_time &gt;= #{startTime}
+          AND create_time &lt;= #{endTime}
+        <if test="statuses != null and statuses.size() > 0">
+          AND status IN
+          <foreach collection="statuses" item="st" open="(" separator="," close=")">
+              #{st}
+          </foreach>
+        </if>
+        ORDER BY msg_id ASC
+        LIMIT #{limit}
+    </select>
+
+    <update id="updateDeliveryState">
+        UPDATE sys_webhook_message
+        SET attempt_count = #{attemptCount},
+            next_retry_time = #{nextRetryTime},
+            status = #{status},
+            last_http_status = #{lastHttpStatus},
+            delivered_time = #{deliveredTime},
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = NOW()
+        WHERE tenant_id = #{tenantId}
+          AND msg_id = #{msgId}
+          AND deleted = 0
+    </update>
+
+</mapper>

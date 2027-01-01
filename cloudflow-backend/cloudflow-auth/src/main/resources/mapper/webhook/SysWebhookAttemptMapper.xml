@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.auth.webhook.mapper.SysWebhookAttemptMapper">
+
+    <insert id="insertAttempt" parameterType="com.cloudflow.auth.webhook.entity.SysWebhookAttempt"
+            useGeneratedKeys="true" keyProperty="attemptId">
+        INSERT INTO sys_webhook_attempt (
+            tenant_id, msg_id, endpoint_id, attempt_no, request_headers_json,
+            response_status, response_body_snippet, error_reason,
+            duration_ms, is_replay_flag, attempt_time, deleted, version, create_by, update_by
+        ) VALUES (
+            #{tenantId}, #{msgId}, #{endpointId}, #{attemptNo}, #{requestHeadersJson},
+            #{responseStatus}, #{responseBodySnippet}, #{errorReason},
+            #{durationMs}, #{isReplayFlag}, #{attemptTime}, 0, 0, #{createBy}, #{updateBy}
+        )
+    </insert>
+
+    <select id="selectByMessageId" resultType="com.cloudflow.auth.webhook.entity.SysWebhookAttempt">
+        SELECT attempt_id, tenant_id, msg_id, endpoint_id, attempt_no,
+               request_headers_json, response_status, response_body_snippet,
+               error_reason, duration_ms, is_replay_flag, attempt_time,
+               deleted, version, create_by, create_time, update_by, update_time
+        FROM sys_webhook_attempt
+        WHERE tenant_id = #{tenantId}
+          AND msg_id = #{msgId}
+          AND deleted = 0
+        ORDER BY attempt_no DESC, attempt_id DESC
+    </select>
+
+</mapper>

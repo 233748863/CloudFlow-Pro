@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.auth.automation.mapper.SysAutoRunStepMapper">
+
+    <insert id="insertStep" parameterType="com.cloudflow.auth.automation.entity.SysAutoRunStep"
+            useGeneratedKeys="true" keyProperty="stepRunId">
+        INSERT INTO sys_auto_run_step (
+            tenant_id, run_id, node_id, node_name, node_type, step_order,
+            input_snapshot_json, output_snapshot_json, status, error_message, duration_ms,
+            deleted, version, create_by, update_by
+        ) VALUES (
+            #{tenantId}, #{runId}, #{nodeId}, #{nodeName}, #{nodeType}, #{stepOrder},
+            #{inputSnapshotJson}, #{outputSnapshotJson}, #{status}, #{errorMessage}, #{durationMs},
+            0, 0, #{createBy}, #{updateBy}
+        )
+    </insert>
+
+    <select id="selectByRunId" resultType="com.cloudflow.auth.automation.entity.SysAutoRunStep">
+        SELECT step_run_id, tenant_id, run_id, node_id, node_name, node_type, step_order,
+               input_snapshot_json, output_snapshot_json, status, error_message, duration_ms,
+               deleted, version, create_by, create_time, update_by, update_time
+        FROM sys_auto_run_step
+        WHERE tenant_id = #{tenantId}
+          AND run_id = #{runId}
+          AND deleted = 0
+        ORDER BY step_order ASC, step_run_id ASC
+    </select>
+
+</mapper>

@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.auth.webhook.mapper.SysWebhookEndpointMapper">
+
+    <select id="selectByTenant" resultType="com.cloudflow.auth.webhook.entity.SysWebhookEndpoint">
+        SELECT endpoint_id, tenant_id, endpoint_name, description, target_url,
+               subscribed_events_json, custom_headers_json, secret_cipher,
+               previous_secret_cipher, previous_secret_expire_time,
+               timeout_ms, max_concurrency, consecutive_fail_count, first_fail_time,
+               status, deleted, version, create_by, create_time, update_by, update_time
+        FROM sys_webhook_endpoint
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="keyword != null and keyword != ''">
+          AND (endpoint_name LIKE CONCAT('%', #{keyword}, '%')
+               OR target_url LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="status != null and status != ''">
+          AND status = #{status}
+        </if>
+        ORDER BY endpoint_id DESC
+    </select>
+
+    <select id="selectById" resultType="com.cloudflow.auth.webhook.entity.SysWebhookEndpoint">
+        SELECT endpoint_id, tenant_id, endpoint_name, description, target_url,
+               subscribed_events_json, custom_headers_json, secret_cipher,
+               previous_secret_cipher, previous_secret_expire_time,
+               timeout_ms, max_concurrency, consecutive_fail_count, first_fail_time,
+               status, deleted, version, create_by, create_time, update_by, update_time
+        FROM sys_webhook_endpoint
+        WHERE tenant_id = #{tenantId}
+          AND endpoint_id = #{endpointId}
+          AND deleted = 0
+    </select>
+
+    <select id="selectByIdAnyTenant" resultType="com.cloudflow.auth.webhook.entity.SysWebhookEndpoint">
+        SELECT endpoint_id, tenant_id, endpoint_name, description, target_url,
+               subscribed_events_json, custom_headers_json, secret_cipher,
+               previous_secret_cipher, previous_secret_expire_time,
+               timeout_ms, max_concurrency, consecutive_fail_count, first_fail_time,
+               status, deleted, version, create_by, create_time, update_by, update_time
+        FROM sys_webhook_endpoint
+        WHERE endpoint_id = #{endpointId}
+          AND deleted = 0
+    </select>
+
+    <select id="selectActiveByTenant" resultType="com.cloudflow.auth.webhook.entity.SysWebhookEndpoint">
+        SELECT endpoint_id, tenant_id, endpoint_name, description, target_url,
+               subscribed_events_json, custom_headers_json, secret_cipher,
+               previous_secret_cipher, previous_secret_expire_time,
+               timeout_ms, max_concurrency, consecutive_fail_count, first_fail_time,
+               status, deleted, version, create_by, create_time, update_by, update_time
+        FROM sys_webhook_endpoint
+        WHERE tenant_id = #{tenantId}
+          AND status IN ('ACTIVE', 'CIRCUIT_OPEN')
+          AND deleted = 0
+        ORDER BY endpoint_id ASC
+    </select>
+
+    <insert id="insertEndpoint" parameterType="com.cloudflow.auth.webhook.entity.SysWebhookEndpoint"
+            useGeneratedKeys="true" keyProperty="endpointId">
+        INSERT INTO sys_webhook_endpoint (
+            tenant_id, endpoint_name, description, target_url,
+            subscribed_events_json, custom_headers_json, secret_cipher,
+            previous_secret_cipher, previous_secret_expire_time,
+            timeout_ms, max_concurrency, consecutive_fail_count, first_fail_time,
+            status, deleted, version, create_by, update_by
+        ) VALUES (
+            #{tenantId}, #{endpointName}, #{description}, #{targetUrl},
+            #{subscribedEventsJson}, #{customHeadersJson}, #{secretCipher},
+            #{previousSecretCipher}, #{previousSecretExpireTime},
+            #{timeoutMs}, #{maxConcurrency}, #{consecutiveFailCount}, #{firstFailTime},
+            #{status}, 0, 0, #{createBy}, #{updateBy}
+        )
+    </insert>
+
+    <update id="updateEndpoint" parameterType="com.cloudflow.auth.webhook.entity.SysWebhookEndpoint">
+        UPDATE sys_webhook_endpoint
+        SET endpoint_name = #{endpointName},
+            description = #{description},
+            target_url = #{targetUrl},
+            subscribed_events_json = #{subscribedEventsJson},
+            custom_headers_json = #{customHeadersJson},
+            timeout_ms = #{timeoutMs},
+            max_concurrency = #{maxConcurrency},
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = NOW()
+        WHERE tenant_id = #{tenantId}
+          AND endpoint_id = #{endpointId}
+          AND deleted = 0
+        <if test="version != null">
+          AND version = #{version}
+        </if>
+    </update>
+
+    <update id="updateStatus">
+        UPDATE sys_webhook_endpoint
+        SET status = #{status},
+            <if test="status == 'ACTIVE'">
+            consecutive_fail_count = 0,
+            first_fail_time = NULL,
+            </if>
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = NOW()
+        WHERE tenant_id = #{tenantId}
+          AND endpoint_id = #{endpointId}
+          AND deleted = 0
+        <if test="version != null">
+          AND version = #{version}
+        </if>
+    </update>
+
+    <update id="updateRotatedSecret">
+        UPDATE sys_webhook_endpoint
+        SET secret_cipher = #{secretCipher},
+            previous_secret_cipher = #{previousSecretCipher},
+            previous_secret_expire_time = #{previousSecretExpireTime},
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = NOW()
+        WHERE tenant_id = #{tenantId}
+          AND endpoint_id = #{endpointId}
+          AND deleted = 0
+    </update>
+
+    <update id="recordDeliverySuccess">
+        UPDATE sys_webhook_endpoint
+        SET consecutive_fail_count = 0,
+            first_fail_time = NULL,
+            update_time = NOW()
+        WHERE tenant_id = #{tenantId}
+          AND endpoint_id = #{endpointId}
+          AND deleted = 0
+    </update>
+
+    <update id="recordDeliveryFailure">
+        UPDATE sys_webhook_endpoint
+        SET consecutive_fail_count = #{consecutiveFailCount},
+            first_fail_time = #{firstFailTime},
+            status = #{status},
+            update_time = NOW()
+        WHERE tenant_id = #{tenantId}
+          AND endpoint_id = #{endpointId}
+          AND deleted = 0
+    </update>
+
+    <update id="clearExpiredPreviousSecrets">
+        UPDATE sys_webhook_endpoint
+        SET previous_secret_cipher = NULL,
+            previous_secret_expire_time = NULL,
+            update_time = NOW()
+        WHERE previous_secret_cipher IS NOT NULL
+          AND previous_secret_expire_time IS NOT NULL
+          AND previous_secret_expire_time &lt;= #{now}
+          AND deleted = 0
+    </update>
+
+    <update id="softDelete">
+        UPDATE sys_webhook_endpoint
+        SET deleted = 1,
+            status = 'DISABLED',
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = NOW()
+        WHERE tenant_id = #{tenantId}
+          AND endpoint_id = #{endpointId}
+          AND deleted = 0
+    </update>
+
+</mapper>

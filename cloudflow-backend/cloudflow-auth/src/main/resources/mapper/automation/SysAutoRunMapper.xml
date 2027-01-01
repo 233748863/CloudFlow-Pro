@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.auth.automation.mapper.SysAutoRunMapper">
+
+    <insert id="insertRun" parameterType="com.cloudflow.auth.automation.entity.SysAutoRun"
+            useGeneratedKeys="true" keyProperty="runId">
+        INSERT INTO sys_auto_run (
+            tenant_id, rule_id, rule_code, rule_name, trace_id, cascade_depth,
+            trigger_event_id, trigger_event_type, trigger_payload_json,
+            status, resume_time, error_message, duration_ms, started_time, finished_time,
+            deleted, version, create_by, update_by
+        ) VALUES (
+            #{tenantId}, #{ruleId}, #{ruleCode}, #{ruleName}, #{traceId}, #{cascadeDepth},
+            #{triggerEventId}, #{triggerEventType}, #{triggerPayloadJson},
+            #{status}, #{resumeTime}, #{errorMessage}, #{durationMs}, #{startedTime}, #{finishedTime},
+            0, 0, #{createBy}, #{updateBy}
+        )
+    </insert>
+
+    <update id="updateRunResult" parameterType="com.cloudflow.auth.automation.entity.SysAutoRun">
+        UPDATE sys_auto_run
+        SET status = #{status},
+            resume_time = #{resumeTime},
+            error_message = #{errorMessage},
+            duration_ms = #{durationMs},
+            finished_time = #{finishedTime},
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = NOW()
+        WHERE tenant_id = #{tenantId}
+          AND run_id = #{runId}
+          AND deleted = 0
+    </update>
+
+    <select id="selectById" resultType="com.cloudflow.auth.automation.entity.SysAutoRun">
+        SELECT run_id, tenant_id, rule_id, rule_code, rule_name, trace_id, cascade_depth,
+               trigger_event_id, trigger_event_type, trigger_payload_json,
+               status, resume_time, error_message, duration_ms, started_time, finished_time,
+               deleted, version, create_by, create_time, update_by, update_time
+        FROM sys_auto_run
+        WHERE tenant_id = #{tenantId}
+          AND run_id = #{runId}
+          AND deleted = 0
+    </select>
+
+    <select id="selectPage" resultType="com.cloudflow.auth.automation.entity.SysAutoRun">
+        SELECT run_id, tenant_id, rule_id, rule_code, rule_name, trace_id, cascade_depth,
+               trigger_event_id, trigger_event_type, trigger_payload_json,
+               status, resume_time, error_message, duration_ms, started_time, finished_time,
+               deleted, version, create_by, create_time, update_by, update_time
+        FROM sys_auto_run
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="ruleId != null">
+          AND rule_id = #{ruleId}
+        </if>
+        <if test="status != null and status != ''">
+          AND status = #{status}
+        </if>
+        <if test="traceId != null and traceId != ''">
+          AND trace_id = #{traceId}
+        </if>
+        ORDER BY run_id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countPage" resultType="long">
+        SELECT COUNT(1)
+        FROM sys_auto_run
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="ruleId != null">
+          AND rule_id = #{ruleId}
+        </if>
+        <if test="status != null and status != ''">
+          AND status = #{status}
+        </if>
+        <if test="traceId != null and traceId != ''">
+          AND trace_id = #{traceId}
+        </if>
+    </select>
+
+    <select id="countRuleRunsSince" resultType="long">
+        SELECT COUNT(1)
+        FROM sys_auto_run
+        WHERE tenant_id = #{tenantId}
+          AND rule_id = #{ruleId}
+          AND started_time &gt;= #{sinceTime}
+          AND deleted = 0
+    </select>
+
+    <select id="selectWaitingToResume" resultType="com.cloudflow.auth.automation.entity.SysAutoRun">
+        SELECT run_id, tenant_id, rule_id, rule_code, rule_name, trace_id, cascade_depth,
+               trigger_event_id, trigger_event_type, trigger_payload_json,
+               status, resume_time, error_message, duration_ms, started_time, finished_time,
+               deleted, version, create_by, create_time, update_by, update_time
+        FROM sys_auto_run
+        WHERE deleted = 0
+          AND status = 'WAITING'
+          AND resume_time IS NOT NULL
+          AND resume_time &lt;= #{now}
+        ORDER BY resume_time ASC, run_id ASC
+        LIMIT #{limit}
+    </select>
+
+</mapper>

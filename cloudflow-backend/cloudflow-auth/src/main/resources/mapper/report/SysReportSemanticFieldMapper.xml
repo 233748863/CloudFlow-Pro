@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.auth.report.semantic.mapper.SysReportSemanticFieldMapper">
+
+    <select id="selectByDatasetCode" resultType="com.cloudflow.auth.report.semantic.entity.SysReportSemanticField">
+        SELECT field_id, tenant_id, dataset_id, dataset_code, column_code,
+               display_name, semantic_type, dict_type, format_pattern,
+               time_grains_json, business_definition, filterable_flag, drillable_flag,
+               sort_no, deleted, version, create_by, create_time, update_by, update_time
+        FROM sys_report_semantic_field
+        WHERE tenant_id = #{tenantId}
+          AND dataset_code = #{datasetCode}
+          AND deleted = 0
+        ORDER BY sort_no ASC, field_id ASC
+    </select>
+
+    <insert id="upsertSemanticField" parameterType="com.cloudflow.auth.report.semantic.entity.SysReportSemanticField"
+            useGeneratedKeys="true" keyProperty="fieldId">
+        INSERT INTO sys_report_semantic_field (
+            tenant_id, dataset_id, dataset_code, column_code, display_name,
+            semantic_type, dict_type, format_pattern, time_grains_json,
+            business_definition, filterable_flag, drillable_flag, sort_no,
+            deleted, version, create_by, update_by
+        ) VALUES (
+            #{tenantId}, #{datasetId}, #{datasetCode}, #{columnCode}, #{displayName},
+            #{semanticType}, #{dictType}, #{formatPattern}, #{timeGrainsJson},
+            #{businessDefinition}, #{filterableFlag}, #{drillableFlag}, #{sortNo},
+            0, 0, #{createBy}, #{updateBy}
+        )
+        ON DUPLICATE KEY UPDATE
+            dataset_id = VALUES(dataset_id),
+            display_name = VALUES(display_name),
+            semantic_type = VALUES(semantic_type),
+            dict_type = VALUES(dict_type),
+            format_pattern = VALUES(format_pattern),
+            time_grains_json = VALUES(time_grains_json),
+            business_definition = VALUES(business_definition),
+            filterable_flag = VALUES(filterable_flag),
+            drillable_flag = VALUES(drillable_flag),
+            sort_no = VALUES(sort_no),
+            version = version + 1,
+            update_by = VALUES(update_by),
+            update_time = NOW()
+    </insert>
+
+</mapper>

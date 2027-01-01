@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.auth.automation.mapper.SysDomainEventCatalogMapper">
+
+    <select id="selectActiveCatalog" resultType="com.cloudflow.auth.automation.entity.SysDomainEventCatalog">
+        SELECT event_type, module, event_name, description, payload_schema_json,
+               allow_automation_flag, allow_webhook_flag, status,
+               deleted, version, create_by, create_time, update_by, update_time
+        FROM sys_domain_event_catalog
+        WHERE deleted = 0
+          AND status = 'ACTIVE'
+        <if test="module != null and module != ''">
+          AND module = #{module}
+        </if>
+        <if test="allowAutomationOnly != null and allowAutomationOnly">
+          AND allow_automation_flag = 1
+        </if>
+        <if test="allowWebhookOnly != null and allowWebhookOnly">
+          AND allow_webhook_flag = 1
+        </if>
+        ORDER BY module ASC, event_type ASC
+    </select>
+
+    <select id="selectByEventType" resultType="com.cloudflow.auth.automation.entity.SysDomainEventCatalog">
+        SELECT event_type, module, event_name, description, payload_schema_json,
+               allow_automation_flag, allow_webhook_flag, status,
+               deleted, version, create_by, create_time, update_by, update_time
+        FROM sys_domain_event_catalog
+        WHERE event_type = #{eventType}
+          AND deleted = 0
+    </select>
+
+</mapper>

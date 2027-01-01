@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.auth.report.semantic.mapper.SysReportMetricMapper">
+
+    <select id="selectByDatasetCode" resultType="com.cloudflow.auth.report.semantic.entity.SysReportMetric">
+        SELECT metric_id, tenant_id, dataset_id, dataset_code, metric_code,
+               metric_name, expr_ast_json, expr_display, format_pattern,
+               support_yoy_mom_flag, business_definition, status,
+               deleted, version, create_by, create_time, update_by, update_time
+        FROM sys_report_metric
+        WHERE tenant_id = #{tenantId}
+          AND dataset_code = #{datasetCode}
+          AND deleted = 0
+        ORDER BY metric_id DESC
+    </select>
+
+    <select id="selectById" resultType="com.cloudflow.auth.report.semantic.entity.SysReportMetric">
+        SELECT metric_id, tenant_id, dataset_id, dataset_code, metric_code,
+               metric_name, expr_ast_json, expr_display, format_pattern,
+               support_yoy_mom_flag, business_definition, status,
+               deleted, version, create_by, create_time, update_by, update_time
+        FROM sys_report_metric
+        WHERE tenant_id = #{tenantId}
+          AND metric_id = #{metricId}
+          AND deleted = 0
+    </select>
+
+    <select id="selectByCode" resultType="com.cloudflow.auth.report.semantic.entity.SysReportMetric">
+        SELECT metric_id, tenant_id, dataset_id, dataset_code, metric_code,
+               metric_name, expr_ast_json, expr_display, format_pattern,
+               support_yoy_mom_flag, business_definition, status,
+               deleted, version, create_by, create_time, update_by, update_time
+        FROM sys_report_metric
+        WHERE tenant_id = #{tenantId}
+          AND dataset_code = #{datasetCode}
+          AND metric_code = #{metricCode}
+          AND deleted = 0
+    </select>
+
+    <insert id="insertMetric" parameterType="com.cloudflow.auth.report.semantic.entity.SysReportMetric"
+            useGeneratedKeys="true" keyProperty="metricId">
+        INSERT INTO sys_report_metric (
+            tenant_id, dataset_id, dataset_code, metric_code, metric_name,
+            expr_ast_json, expr_display, format_pattern, support_yoy_mom_flag,
+            business_definition, status, deleted, version, create_by, update_by
+        ) VALUES (
+            #{tenantId}, #{datasetId}, #{datasetCode}, #{metricCode}, #{metricName},
+            #{exprAstJson}, #{exprDisplay}, #{formatPattern}, #{supportYoyMomFlag},
+            #{businessDefinition}, #{status}, 0, 0, #{createBy}, #{updateBy}
+        )
+    </insert>
+
+    <update id="updateMetric" parameterType="com.cloudflow.auth.report.semantic.entity.SysReportMetric">
+        UPDATE sys_report_metric
+        SET metric_name = #{metricName},
+            expr_ast_json = #{exprAstJson},
+            expr_display = #{exprDisplay},
+            format_pattern = #{formatPattern},
+            support_yoy_mom_flag = #{supportYoyMomFlag},
+            business_definition = #{businessDefinition},
+            status = #{status},
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = NOW()
+        WHERE tenant_id = #{tenantId}
+          AND metric_id = #{metricId}
+          AND deleted = 0
+        <if test="version != null">
+          AND version = #{version}
+        </if>
+    </update>
+
+    <update id="softDelete">
+        UPDATE sys_report_metric
+        SET deleted = 1,
+            status = 'DISABLED',
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = NOW()
+        WHERE tenant_id = #{tenantId}
+          AND metric_id = #{metricId}
+          AND deleted = 0
+    </update>
+
+</mapper>

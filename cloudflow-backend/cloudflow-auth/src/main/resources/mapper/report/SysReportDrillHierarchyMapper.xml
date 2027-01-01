@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.auth.report.semantic.mapper.SysReportDrillHierarchyMapper">
+
+    <select id="selectByDatasetCode" resultType="com.cloudflow.auth.report.semantic.entity.SysReportDrillHierarchy">
+        SELECT hierarchy_id, tenant_id, dataset_id, dataset_code, hierarchy_name,
+               level_columns_json, status, deleted, version,
+               create_by, create_time, update_by, update_time
+        FROM sys_report_drill_hierarchy
+        WHERE tenant_id = #{tenantId}
+          AND dataset_code = #{datasetCode}
+          AND deleted = 0
+        ORDER BY hierarchy_id DESC
+    </select>
+
+    <select id="selectById" resultType="com.cloudflow.auth.report.semantic.entity.SysReportDrillHierarchy">
+        SELECT hierarchy_id, tenant_id, dataset_id, dataset_code, hierarchy_name,
+               level_columns_json, status, deleted, version,
+               create_by, create_time, update_by, update_time
+        FROM sys_report_drill_hierarchy
+        WHERE tenant_id = #{tenantId}
+          AND hierarchy_id = #{hierarchyId}
+          AND deleted = 0
+    </select>
+
+    <insert id="insertHierarchy" parameterType="com.cloudflow.auth.report.semantic.entity.SysReportDrillHierarchy"
+            useGeneratedKeys="true" keyProperty="hierarchyId">
+        INSERT INTO sys_report_drill_hierarchy (
+            tenant_id, dataset_id, dataset_code, hierarchy_name,
+            level_columns_json, status, deleted, version, create_by, update_by
+        ) VALUES (
+            #{tenantId}, #{datasetId}, #{datasetCode}, #{hierarchyName},
+            #{levelColumnsJson}, #{status}, 0, 0, #{createBy}, #{updateBy}
+        )
+    </insert>
+
+    <update id="updateHierarchy" parameterType="com.cloudflow.auth.report.semantic.entity.SysReportDrillHierarchy">
+        UPDATE sys_report_drill_hierarchy
+        SET hierarchy_name = #{hierarchyName},
+            level_columns_json = #{levelColumnsJson},
+            status = #{status},
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = NOW()
+        WHERE tenant_id = #{tenantId}
+          AND hierarchy_id = #{hierarchyId}
+          AND deleted = 0
+        <if test="version != null">
+          AND version = #{version}
+        </if>
+    </update>
+
+    <update id="softDelete">
+        UPDATE sys_report_drill_hierarchy
+        SET deleted = 1,
+            status = 'DISABLED',
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = NOW()
+        WHERE tenant_id = #{tenantId}
+          AND hierarchy_id = #{hierarchyId}
+          AND deleted = 0
+    </update>
+
+</mapper>

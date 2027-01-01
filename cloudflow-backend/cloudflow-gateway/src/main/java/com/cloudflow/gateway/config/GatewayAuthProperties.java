@@ -39,6 +39,7 @@ public class GatewayAuthProperties implements SysConfigChangeListener {
             "/auth/register",
             "/auth/tenant/options",
             "/auth/legal/public/**",
+            "/auth/public/automation/inbound/**",
             "/auth/captcha/**",
             "/auth/sms/code/**",
             "/oa/announcement/public",

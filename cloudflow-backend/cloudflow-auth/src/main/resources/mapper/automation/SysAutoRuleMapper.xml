@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.auth.automation.mapper.SysAutoRuleMapper">
+
+    <select id="selectByTenant" resultType="com.cloudflow.auth.automation.entity.SysAutoRule">
+        SELECT rule_id, tenant_id, rule_code, rule_name, description,
+               trigger_type, trigger_event_type, trigger_config_json,
+               inbound_secret_cipher, flow_dsl_json, max_runs_per_minute,
+               status, run_count, fail_count, last_run_time,
+               deleted, version, create_by, create_time, update_by, update_time
+        FROM sys_auto_rule
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="keyword != null and keyword != ''">
+          AND (rule_name LIKE CONCAT('%', #{keyword}, '%')
+               OR rule_code LIKE CONCAT('%', #{keyword}, '%')
+               OR trigger_event_type LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="triggerType != null and triggerType != ''">
+          AND trigger_type = #{triggerType}
+        </if>
+        <if test="status != null and status != ''">
+          AND status = #{status}
+        </if>
+        ORDER BY rule_id DESC
+    </select>
+
+    <select id="selectById" resultType="com.cloudflow.auth.automation.entity.SysAutoRule">
+        SELECT rule_id, tenant_id, rule_code, rule_name, description,
+               trigger_type, trigger_event_type, trigger_config_json,
+               inbound_secret_cipher, flow_dsl_json, max_runs_per_minute,
+               status, run_count, fail_count, last_run_time,
+               deleted, version, create_by, create_time, update_by, update_time
+        FROM sys_auto_rule
+        WHERE tenant_id = #{tenantId}
+          AND rule_id = #{ruleId}
+          AND deleted = 0
+    </select>
+
+    <select id="selectByCode" resultType="com.cloudflow.auth.automation.entity.SysAutoRule">
+        SELECT rule_id, tenant_id, rule_code, rule_name, description,
+               trigger_type, trigger_event_type, trigger_config_json,
+               inbound_secret_cipher, flow_dsl_json, max_runs_per_minute,
+               status, run_count, fail_count, last_run_time,
+               deleted, version, create_by, create_time, update_by, update_time
+        FROM sys_auto_rule
+        WHERE tenant_id = #{tenantId}
+          AND rule_code = #{ruleCode}
+          AND deleted = 0
+    </select>
+
+    <select id="selectActiveInboundByCode" resultType="com.cloudflow.auth.automation.entity.SysAutoRule">
+        SELECT rule_id, tenant_id, rule_code, rule_name, description,
+               trigger_type, trigger_event_type, trigger_config_json,
+               inbound_secret_cipher, flow_dsl_json, max_runs_per_minute,
+               status, run_count, fail_count, last_run_time,
+               deleted, version, create_by, create_time, update_by, update_time
+        FROM sys_auto_rule
+        WHERE rule_code = #{ruleCode}
+          AND trigger_type = 'INBOUND_WEBHOOK'
+          AND status = 'ACTIVE'
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectActiveByDomainEvent" resultType="com.cloudflow.auth.automation.entity.SysAutoRule">
+        SELECT rule_id, tenant_id, rule_code, rule_name, description,
+               trigger_type, trigger_event_type, trigger_config_json,
+               inbound_secret_cipher, flow_dsl_json, max_runs_per_minute,
+               status, run_count, fail_count, last_run_time,
+               deleted, version, create_by, create_time, update_by, update_time
+        FROM sys_auto_rule
+        WHERE tenant_id = #{tenantId}
+          AND trigger_type = 'DOMAIN_EVENT'
+          AND trigger_event_type = #{triggerEventType}
+          AND status = 'ACTIVE'
+          AND deleted = 0
+        ORDER BY rule_id ASC
+    </select>
+
+    <insert id="insertRule" parameterType="com.cloudflow.auth.automation.entity.SysAutoRule"
+            useGeneratedKeys="true" keyProperty="ruleId">
+        INSERT INTO sys_auto_rule (
+            tenant_id, rule_code, rule_name, description,
+            trigger_type, trigger_event_type, trigger_config_json,
+            inbound_secret_cipher, flow_dsl_json, max_runs_per_minute,
+            status, run_count, fail_count, last_run_time,
+            deleted, version, create_by, update_by
+        ) VALUES (
+            #{tenantId}, #{ruleCode}, #{ruleName}, #{description},
+            #{triggerType}, #{triggerEventType}, #{triggerConfigJson},
+            #{inboundSecretCipher}, #{flowDslJson}, #{maxRunsPerMinute},
+            #{status}, 0, 0, NULL,
+            0, 0, #{createBy}, #{updateBy}
+        )
+    </insert>
+
+    <update id="updateRule" parameterType="com.cloudflow.auth.automation.entity.SysAutoRule">
+        UPDATE sys_auto_rule
+        SET rule_name = #{ruleName},
+            description = #{description},
+            trigger_type = #{triggerType},
+            trigger_event_type = #{triggerEventType},
+            trigger_config_json = #{triggerConfigJson},
+            flow_dsl_json = #{flowDslJson},
+            max_runs_per_minute = #{maxRunsPerMinute},
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = NOW()
+        WHERE tenant_id = #{tenantId}
+          AND rule_id = #{ruleId}
+          AND deleted = 0
+        <if test="version != null">
+          AND version = #{version}
+        </if>
+    </update>
+
+    <update id="updateStatus">
+        UPDATE sys_auto_rule
+        SET status = #{status},
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = NOW()
+        WHERE tenant_id = #{tenantId}
+          AND rule_id = #{ruleId}
+          AND deleted = 0
+        <if test="version != null">
+          AND version = #{version}
+        </if>
+    </update>
+
+    <update id="incrementRunStats">
+        UPDATE sys_auto_rule
+        SET run_count = run_count + 1,
+            fail_count = fail_count + #{failedIncrement},
+            last_run_time = #{lastRunTime},
+            update_time = NOW()
+        WHERE tenant_id = #{tenantId}
+          AND rule_id = #{ruleId}
+          AND deleted = 0
+    </update>
+
+    <update id="softDelete">
+        UPDATE sys_auto_rule
+        SET deleted = 1,
+            status = 'PAUSED',
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = NOW()
+        WHERE tenant_id = #{tenantId}
+          AND rule_id = #{ruleId}
+          AND deleted = 0
+    </update>
+
+</mapper>
