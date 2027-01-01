@@ -1510,7 +1510,8 @@ WHERE material.tenant_id = 100000 AND material.consumable_id IN (2001,2002,9001,
 CREATE TEMPORARY TABLE h1_agent_demo_guard (passed TINYINT NOT NULL CHECK (passed = 1));
 INSERT INTO h1_agent_demo_guard
 SELECT COUNT(*) = 5 FROM cloud_flow_db.sys_menu
-WHERE status = '0' AND (menu_id, perms, parent_id) IN
+WHERE ((menu_id = 1850 AND status IN ('0', '1')) OR (menu_id <> 1850 AND status = '0'))
+ AND (menu_id, perms, parent_id) IN
  ((1850,'workflow:agent:mine',2),(1851,'workflow:agent:save',1850),(1852,'workflow:agent:remove',1850),
  (1853,'workflow:agent:return',1850),(1854,'workflow:agent:assist',1850));
 DROP TEMPORARY TABLE h1_agent_demo_guard;
@@ -9804,3 +9805,495 @@ INSERT INTO wf_sequence (tenant_id, seq_key, period_key, current_val) VALUES (10
 INSERT INTO wf_audit_log (audit_id, tenant_id, operation_type, target_type, target_id, target_name, operator_id, operator_name, operation_reason, operation_result) VALUES ('audit_demo_01', 100000, 'PUBLISH_DEFINITION', 'DEFINITION', 'def_expense_claim', '费用报销审批 v1.0.0', '1', '系统管理员', '初始化发布标准 v2.1 流程模型', 'SUCCESS');
 SET FOREIGN_KEY_CHECKS = 1;
 -- [WF-V2.1-DEMO-END]
+
+-- =========================================================
+-- [V2-WAVE1-DEMO-BEGIN] V2 Wave 1 六大深度能力全套演示数据种子（租户 100000）
+-- 覆盖 21 张业务新表 + 3 个可交互算薪审计演示批次，确保开箱即用可演示、可交互、可重算
+-- =========================================================
+SET FOREIGN_KEY_CHECKS = 0;
+
+-- 幂等清理本段演示数据（便于独立重复执行）
+DELETE FROM cloud_flow_db.sys_auto_run_step WHERE tenant_id = 100000 AND step_run_id BETWEEN 98612001 AND 98612999;
+DELETE FROM cloud_flow_db.sys_auto_run WHERE tenant_id = 100000 AND run_id BETWEEN 98611001 AND 98611999;
+DELETE FROM cloud_flow_db.sys_auto_rule WHERE tenant_id = 100000 AND rule_id BETWEEN 98610001 AND 98610999;
+DELETE FROM cloud_flow_db.sys_webhook_attempt WHERE tenant_id = 100000 AND attempt_id BETWEEN 98622001 AND 98622999;
+DELETE FROM cloud_flow_db.sys_webhook_message WHERE tenant_id = 100000 AND msg_id BETWEEN 98621001 AND 98621999;
+DELETE FROM cloud_flow_db.sys_webhook_endpoint WHERE tenant_id = 100000 AND endpoint_id BETWEEN 98620001 AND 98620999;
+DELETE FROM cloud_flow_db.sys_report_drill_hierarchy WHERE tenant_id = 100000 AND hierarchy_id BETWEEN 98632001 AND 98632999;
+DELETE FROM cloud_flow_db.sys_report_metric WHERE tenant_id = 100000 AND metric_id BETWEEN 98631001 AND 98631999;
+DELETE FROM cloud_flow_db.sys_report_semantic_field WHERE tenant_id = 100000 AND field_id BETWEEN 98630001 AND 98630999;
+DELETE FROM cloud_flow_db.oa_kb_read_receipt WHERE tenant_id = 100000 AND id BETWEEN 98645001 AND 98645999;
+DELETE FROM cloud_flow_db.oa_kb_page_comment WHERE tenant_id = 100000 AND comment_id BETWEEN 98644001 AND 98644999;
+DELETE FROM cloud_flow_db.oa_kb_page_link WHERE tenant_id = 100000 AND id BETWEEN 98643001 AND 98643999;
+DELETE FROM cloud_flow_db.oa_kb_page_permission WHERE tenant_id = 100000 AND id BETWEEN 98642001 AND 98642999;
+DELETE FROM cloud_flow_db.oa_kb_page WHERE tenant_id = 100000 AND page_id BETWEEN 98641001 AND 98641999;
+DELETE FROM cloud_flow_db.oa_kb_space_member WHERE tenant_id = 100000 AND id BETWEEN 98640501 AND 98640999;
+DELETE FROM cloud_flow_db.oa_kb_space WHERE tenant_id = 100000 AND space_id BETWEEN 98640001 AND 98640499;
+DELETE FROM cloud_flow_db.crm_saved_view WHERE tenant_id = 100000 AND view_id BETWEEN 98652001 AND 98652999;
+DELETE FROM cloud_flow_db.crm_custom_field_value WHERE tenant_id = 100000 AND val_id BETWEEN 98651001 AND 98651999;
+DELETE FROM cloud_flow_db.crm_custom_field_def WHERE tenant_id = 100000 AND field_id BETWEEN 98650001 AND 98650999;
+DELETE FROM cloud_flow_db.hr_payroll_variance_item WHERE tenant_id = 100000 AND item_id BETWEEN 98661001 AND 98661999;
+DELETE FROM cloud_flow_db.hr_payroll_variance_audit WHERE tenant_id = 100000 AND audit_id BETWEEN 98660001 AND 98660999;
+DELETE FROM cloud_flow_db.hr_payroll_batch_employee WHERE tenant_id = 100000 AND batch_employee_id BETWEEN 98520001 AND 98520999;
+DELETE FROM cloud_flow_db.hr_salary_slip WHERE tenant_id = 100000 AND id BETWEEN 98510001 AND 98510999;
+DELETE FROM cloud_flow_db.hr_payroll_batch WHERE tenant_id = 100000 AND batch_id BETWEEN 98500001 AND 98500999;
+DELETE FROM cloud_flow_db.hr_payroll_period WHERE tenant_id = 100000 AND period_id BETWEEN 98500001 AND 98500999;
+
+-- ---------- 1. V2-SYS-01 跨模块无代码事件自动化引擎 ----------
+INSERT INTO cloud_flow_db.sys_auto_rule
+(rule_id, tenant_id, rule_code, rule_name, description, trigger_type, trigger_event_type, trigger_config_json, inbound_secret_cipher, flow_dsl_json, max_runs_per_minute, status, run_count, fail_count, last_run_time, deleted, version, create_by, create_time, update_by, update_time)
+VALUES
+(98610001, 100000, 'auto_crm_won_delivery', '商机赢单自动立项与交付通知', '当 CRM 商机赢单金额达到 10 万元及以上时，自动创建 OA 交付项目并向项目经理与财务发送站内提醒', 'DOMAIN_EVENT', 'crm.opportunity.won',
+ '{"conditions":[{"field":"amount","operator":"GTE","value":"100000"}]}', NULL,
+ '[{"nodeId":"step_cond_1","nodeName":"校验大额赢单门槛","nodeType":"CONDITION_BRANCH","logicOperator":"AND","conditions":[{"field":"amount","operator":"GTE","value":"100000"}]},{"nodeId":"step_oa_2","nodeName":"自动创建OA交付项目","nodeType":"CREATE_OA_PROJECT_OR_TASK","targetModule":"OA","targetAction":"PROJECT","titleTemplate":"【交付立项】{{trigger.customerName}}-{{trigger.opportunityName}}","contentTemplate":"由商机 {{trigger.opportunityId}} 赢单自动触发，合同预计金额 ¥{{trigger.amount}}"},{"nodeId":"step_msg_3","nodeName":"通知交付负责人与财务","nodeType":"SEND_NOTIFICATION","titleTemplate":"大额赢单已自动立项：{{trigger.customerName}}","contentTemplate":"商机 {{trigger.opportunityName}}（¥{{trigger.amount}}）已创建交付项目，请尽快安排启动会。","receiverUserIds":[1,2,3],"channelTypes":["INTERNAL"]}]',
+ 60, 'ACTIVE', 14, 1, '2026-12-31 15:20:00', 0, 1, 'admin', '2026-12-20 10:00:00', 'admin', '2026-12-31 15:20:00'),
+(98610002, 100000, 'auto_hr_onboard_pack', '新员工入职自动派发IT工单与必读制度', '员工正式入职后自动通知 IT 部门准备工位与账号，延时 60 分钟后自动派发制度签收跟进任务', 'DOMAIN_EVENT', 'hr.employee.onboarded',
+ '{"conditions":[{"field":"employeeType","operator":"EQ","value":"FULL_TIME"}]}', NULL,
+ '[{"nodeId":"step_it_1","nodeName":"通知IT部准备办公设备","nodeType":"SEND_NOTIFICATION","titleTemplate":"新员工入职设备准备：{{trigger.employeeName}}","contentTemplate":"{{trigger.deptName}} 新员工 {{trigger.employeeName}}（工号 {{trigger.employeeNo}}）已入职，请分配电脑与邮箱。","receiverUserIds":[1,7],"channelTypes":["INTERNAL"]},{"nodeId":"step_wait_2","nodeName":"延时60分钟后跟进","nodeType":"DELAY","delayMinutes":60},{"nodeId":"step_task_3","nodeName":"派发HR入职合规检查任务","nodeType":"CREATE_OA_PROJECT_OR_TASK","targetModule":"OA","targetAction":"TASK","titleTemplate":"核验 {{trigger.employeeName}} 必读制度签收状态","contentTemplate":"请确认新员工已完成《员工信息安全与数据合规红线制度》必读签收。"}]',
+ 60, 'ACTIVE', 8, 0, '2026-12-30 11:05:00', 0, 1, 'admin', '2026-12-22 09:30:00', 'admin', '2026-12-30 11:05:00'),
+(98610003, 100000, 'auto_inbound_erp_alert', '外部ERP库存低水位入站告警联动', '接收外部 ERP 系统签名入站 Webhook 推送，当安全库存缺口超过阈值时自动通知采购与管理员', 'INBOUND_WEBHOOK', NULL,
+ '{"conditions":[{"field":"shortageQty","operator":"GT","value":"20"}]}', 'wh1:demo_inbound_secret_rotate_before_live',
+ '[{"nodeId":"step_in_cond","nodeName":"判断库存缺口是否超限","nodeType":"CONDITION_BRANCH","logicOperator":"AND","conditions":[{"field":"shortageQty","operator":"GT","value":"20"}]},{"nodeId":"step_in_notify","nodeName":"发送紧急补货通知","nodeType":"SEND_NOTIFICATION","titleTemplate":"ERP库存低水位预警：{{trigger.skuName}}","contentTemplate":"物料 {{trigger.skuCode}} 当前缺口 {{trigger.shortageQty}} 件，请及时发起采购询价单。","receiverUserIds":[1,2],"channelTypes":["INTERNAL"]}]',
+ 30, 'ACTIVE', 5, 1, '2026-12-31 09:42:00', 0, 1, 'admin', '2026-12-24 14:00:00', 'admin', '2026-12-31 09:42:00'),
+(98610004, 100000, 'auto_cron_receivable_remind', '每日早9点回款逾期定时催收提醒', '按 Cron 计划每日早 9:00 扫描逾期应收计划并向责任销售与财务推送催收摘要', 'SCHEDULE_CRON', NULL,
+ '{"cronExpression":"0 0 9 * * ?","conditions":[]}', NULL,
+ '[{"nodeId":"step_cron_1","nodeName":"推送每日逾期回款汇总","nodeType":"SEND_NOTIFICATION","titleTemplate":"每日回款逾期催收提醒","contentTemplate":"请前往 CRM 回款与续约台账核查今日到期及逾期回款计划。","receiverUserIds":[1,3],"channelTypes":["INTERNAL"]}]',
+ 10, 'PAUSED', 20, 0, '2026-12-29 09:00:00', 0, 1, 'admin', '2026-12-15 09:00:00', 'admin', '2026-12-29 09:00:00');
+
+INSERT INTO cloud_flow_db.sys_auto_run
+(run_id, tenant_id, rule_id, rule_code, rule_name, trace_id, cascade_depth, trigger_event_id, trigger_event_type, trigger_payload_json, status, resume_time, error_message, duration_ms, started_time, finished_time, deleted, version, create_by, create_time, update_by, update_time)
+VALUES
+(98611001, 100000, 98610001, 'auto_crm_won_delivery', '商机赢单自动立项与交付通知', 'tr_auto_demo_0001', 0, 'evt_crm_won_8801', 'crm.opportunity.won',
+ '{"opportunityId":88101,"customerName":"景曜科技","opportunityName":"景曜科技集团OA+CRM一体化二期扩容","amount":360000,"ownerId":1}',
+ 'SUCCESS', NULL, NULL, 184, '2026-12-31 15:20:00', '2026-12-31 15:20:01', 0, 0, 'system', '2026-12-31 15:20:00', 'system', '2026-12-31 15:20:01'),
+(98611002, 100000, 98610001, 'auto_crm_won_delivery', '商机赢单自动立项与交付通知', 'tr_auto_demo_0002', 0, 'evt_crm_won_8802', 'crm.opportunity.won',
+ '{"opportunityId":88102,"customerName":"苏州联拓制造","opportunityName":"联拓智能制造MES集成专项","amount":240000,"ownerId":2}',
+ 'FAILED', NULL, '步骤 step_oa_2 调用 OA 项目服务短暂超时(可安全断点重跑)', 5028, '2026-12-30 16:40:00', '2026-12-30 16:40:05', 0, 0, 'system', '2026-12-30 16:40:00', 'system', '2026-12-30 16:40:05'),
+(98611003, 100000, 98610002, 'auto_hr_onboard_pack', '新员工入职自动派发IT工单与必读制度', 'tr_auto_demo_0003', 1, 'evt_hr_onb_1002', 'hr.employee.onboarded',
+ '{"employeeId":1002,"employeeNo":"CF20260001","employeeName":"前端测试","deptName":"前端组","employeeType":"FULL_TIME"}',
+ 'WAITING', '2027-01-02 10:00:00', NULL, 62, '2026-12-31 11:05:00', NULL, 0, 0, 'system', '2026-12-31 11:05:00', 'system', '2026-12-31 11:05:00'),
+(98611004, 100000, 98610003, 'auto_inbound_erp_alert', '外部ERP库存低水位入站告警联动', 'tr_auto_demo_0004', 5, 'evt_in_erp_0942', 'inbound.webhook',
+ '{"skuCode":"HW-SRV-09","skuName":"企业级机架服务器电源模块","shortageQty":35,"warehouse":"华东一号仓"}',
+ 'LOOP_BLOCKED', NULL, '级联深度已达安全上限 5 层，防死循环熔断器自动拦截本次触发', 9, '2026-12-31 09:42:00', '2026-12-31 09:42:00', 0, 0, 'system', '2026-12-31 09:42:00', 'system', '2026-12-31 09:42:00');
+
+INSERT INTO cloud_flow_db.sys_auto_run_step
+(step_run_id, tenant_id, run_id, node_id, node_name, node_type, step_order, input_snapshot_json, output_snapshot_json, status, error_message, duration_ms, deleted, version, create_by, create_time, update_by, update_time)
+VALUES
+(98612001, 100000, 98611001, 'step_cond_1', '校验大额赢单门槛', 'CONDITION_BRANCH', 1, '{"amount":360000,"threshold":100000}', '{"matched":true}', 'SUCCESS', NULL, 4, 0, 0, 'system', '2026-12-31 15:20:00', 'system', '2026-12-31 15:20:00'),
+(98612002, 100000, 98611001, 'step_oa_2', '自动创建OA交付项目', 'CREATE_OA_PROJECT_OR_TASK', 2, '{"title":"【交付立项】景曜科技-景曜科技集团OA+CRM一体化二期扩容"}', '{"projectNo":"PRJ-20261231-01","status":"CREATED"}', 'SUCCESS', NULL, 128, 0, 0, 'system', '2026-12-31 15:20:00', 'system', '2026-12-31 15:20:00'),
+(98612003, 100000, 98611001, 'step_msg_3', '通知交付负责人与财务', 'SEND_NOTIFICATION', 3, '{"receivers":[1,2,3],"channels":["INTERNAL"]}', '{"deliveredCount":3}', 'SUCCESS', NULL, 52, 0, 0, 'system', '2026-12-31 15:20:01', 'system', '2026-12-31 15:20:01'),
+(98612004, 100000, 98611002, 'step_cond_1', '校验大额赢单门槛', 'CONDITION_BRANCH', 1, '{"amount":240000,"threshold":100000}', '{"matched":true}', 'SUCCESS', NULL, 5, 0, 0, 'system', '2026-12-30 16:40:00', 'system', '2026-12-30 16:40:00'),
+(98612005, 100000, 98611002, 'step_oa_2', '自动创建OA交付项目', 'CREATE_OA_PROJECT_OR_TASK', 2, '{"title":"【交付立项】苏州联拓制造-联拓智能制造MES集成专项"}', NULL, 'FAILED', 'Read timed out after 5000ms', 5023, 0, 0, 'system', '2026-12-30 16:40:05', 'system', '2026-12-30 16:40:05'),
+(98612006, 100000, 98611003, 'step_it_1', '通知IT部准备办公设备', 'SEND_NOTIFICATION', 1, '{"receivers":[1,7],"employeeName":"前端测试"}', '{"deliveredCount":2}', 'SUCCESS', NULL, 48, 0, 0, 'system', '2026-12-31 11:05:00', 'system', '2026-12-31 11:05:00'),
+(98612007, 100000, 98611003, 'step_wait_2', '延时60分钟后跟进', 'DELAY', 2, '{"delayMinutes":60}', '{"resumeTime":"2027-01-02 10:00:00"}', 'WAITING', NULL, 14, 0, 0, 'system', '2026-12-31 11:05:00', 'system', '2026-12-31 11:05:00'),
+(98612008, 100000, 98611004, 'step_in_cond', '判断库存缺口是否超限', 'CONDITION_BRANCH', 1, '{"cascadeDepth":5,"shortageQty":35}', '{"loopBlocked":true}', 'SKIPPED', '触发 5 层级联深度熔断保护', 9, 0, 0, 'system', '2026-12-31 09:42:00', 'system', '2026-12-31 09:42:00');
+
+-- ---------- 2. V2-SYS-02 企业级出站 Webhook 开放交付平台 ----------
+INSERT INTO cloud_flow_db.sys_webhook_endpoint
+(endpoint_id, tenant_id, endpoint_name, description, target_url, subscribed_events_json, custom_headers_json, secret_cipher, previous_secret_cipher, previous_secret_expire_time, timeout_ms, max_concurrency, consecutive_fail_count, first_fail_time, status, deleted, version, create_by, create_time, update_by, update_time)
+VALUES
+(98620001, 100000, '金蝶财务ERP实时对账通道', '订阅赢单、合同生效与薪资封存事件，采用 Standard Webhooks HMAC-SHA256 签名投递至财务凭证网关', 'https://erp-gateway.example.com/webhooks/cloudflow',
+ '["crm.opportunity.won","oa.contract.signed","hr.payroll.sealed"]',
+ '[{"key":"X-Source-Platform","value":"CloudFlow-Pro-V2"},{"key":"X-Tenant-Code","value":"xinyuan"}]',
+ 'wh1:demo_webhook_secret_erp_rotate_before_live', NULL, NULL, 10000, 5, 0, NULL, 'ACTIVE', 0, 1, 'admin', '2026-12-18 10:00:00', 'admin', '2026-12-31 14:15:00'),
+(98620002, 100000, '企业数据中台实时数仓总线', '订阅客户建档、线索转化与审批完结事件，当前处于双密钥平滑轮换 24h 宽限期内', 'https://data-hub.example.com/ingest/cloudflow-events',
+ '["crm.customer.created","crm.lead.converted","workflow.instance.completed"]',
+ '[{"key":"X-Pipeline-Env","value":"prod-warehouse"}]',
+ 'wh1:demo_webhook_secret_dw_new_rotate_before_live', 'wh1:demo_webhook_secret_dw_old_rotate_before_live', '2027-01-03 18:00:00', 8000, 8, 1, '2026-12-31 11:20:00', 'ACTIVE', 0, 2, 'admin', '2026-12-20 14:30:00', 'admin', '2026-12-31 11:20:00'),
+(98620003, 100000, '旧版客服工单桥接系统', '原工单外部桥接服务连续超时失败达到 10 次阈值，已自动触发熔断器停止盲目重试', 'https://legacy-desk.example.com/hooks/tickets',
+ '["crm.ticket.created","crm.ticket.csat_low"]',
+ '[{"key":"X-Bridge-Version","value":"v1"}]',
+ 'wh1:demo_webhook_secret_desk_rotate_before_live', NULL, NULL, 5000, 3, 10, '2026-12-29 08:15:00', 'CIRCUIT_OPEN', 0, 3, 'admin', '2026-12-10 09:00:00', 'system', '2026-12-30 22:10:00');
+
+INSERT INTO cloud_flow_db.sys_webhook_message
+(msg_id, tenant_id, webhook_uid, endpoint_id, event_type, event_id, payload_json, attempt_count, next_retry_time, status, last_http_status, delivered_time, deleted, version, create_by, create_time, update_by, update_time)
+VALUES
+(98621001, 100000, 'msg_demo_20261231_0001', 98620001, 'crm.opportunity.won', 'evt_crm_won_8801',
+ '{"eventType":"crm.opportunity.won","tenantId":100000,"data":{"opportunityId":88101,"customerName":"景曜科技","amount":360000}}',
+ 1, NULL, 'DELIVERED', 200, '2026-12-31 15:20:01', 0, 1, 'system', '2026-12-31 15:20:00', 'system', '2026-12-31 15:20:01'),
+(98621002, 100000, 'msg_demo_20261231_0002', 98620001, 'hr.payroll.sealed', 'evt_hr_pay_98500001',
+ '{"eventType":"hr.payroll.sealed","tenantId":100000,"data":{"batchId":98500001,"batchNo":"HR_P-202611-BASE","totalNet":137400.00}}',
+ 1, NULL, 'DELIVERED', 200, '2026-12-30 18:05:02', 0, 1, 'system', '2026-12-30 18:05:00', 'system', '2026-12-30 18:05:02'),
+(98621003, 100000, 'msg_demo_20261231_0003', 98620002, 'workflow.instance.completed', 'evt_wf_done_01',
+ '{"eventType":"workflow.instance.completed","tenantId":100000,"data":{"instanceId":"inst_demo_quote_01","result":"PASSED"}}',
+ 2, '2027-01-02 12:00:00', 'RETRYING', 502, NULL, 0, 2, 'system', '2026-12-31 11:18:00', 'system', '2026-12-31 11:20:00'),
+(98621004, 100000, 'msg_demo_20261231_0004', 98620003, 'crm.ticket.csat_low', 'evt_tkt_csat_09',
+ '{"eventType":"crm.ticket.csat_low","tenantId":100000,"data":{"ticketNo":"TK-20261229-09","score":2,"customerName":"苏州联拓制造"}}',
+ 8, NULL, 'EXHAUSTED', 504, NULL, 0, 8, 'system', '2026-12-29 08:15:00', 'system', '2026-12-30 22:10:00'),
+(98621005, 100000, 'msg_demo_20261231_0005', 98620003, 'crm.ticket.created', 'evt_tkt_new_12',
+ '{"eventType":"crm.ticket.created","tenantId":100000,"data":{"ticketNo":"TK-20261231-12","priority":"HIGH","customerName":"景曜科技"}}',
+ 0, NULL, 'CIRCUIT_SKIPPED', NULL, NULL, 0, 1, 'system', '2026-12-31 10:30:00', 'system', '2026-12-31 10:30:00');
+
+INSERT INTO cloud_flow_db.sys_webhook_attempt
+(attempt_id, tenant_id, msg_id, endpoint_id, attempt_no, request_headers_json, response_status, response_body_snippet, error_reason, duration_ms, is_replay_flag, attempt_time, deleted, version, create_by, create_time, update_by, update_time)
+VALUES
+(98622001, 100000, 98621001, 98620001, 1, '{"Content-Type":"application/json","webhook-id":"msg_demo_20261231_0001","webhook-timestamp":"1798701600","webhook-signature":"v1,***masked***"}', 200, '{"ok":true,"voucherNo":"KD-20261231-0088"}', NULL, 142, 0, '2026-12-31 15:20:01', 0, 0, 'system', '2026-12-31 15:20:01', 'system', '2026-12-31 15:20:01'),
+(98622002, 100000, 98621002, 98620001, 1, '{"Content-Type":"application/json","webhook-id":"msg_demo_20261231_0002","webhook-timestamp":"1798625100","webhook-signature":"v1,***masked***"}', 200, '{"ok":true,"syncBatch":"PAY-202611"}', NULL, 189, 0, '2026-12-30 18:05:02', 0, 0, 'system', '2026-12-30 18:05:02', 'system', '2026-12-30 18:05:02'),
+(98622003, 100000, 98621003, 98620002, 1, '{"Content-Type":"application/json","webhook-id":"msg_demo_20261231_0003","webhook-timestamp":"1798687080","webhook-signature":"v1,***masked***"}', 503, 'Service Temporarily Unavailable', 'HTTP 503 上游数仓短暂维护，进入退避重试', 320, 0, '2026-12-31 11:18:01', 0, 0, 'system', '2026-12-31 11:18:01', 'system', '2026-12-31 11:18:01'),
+(98622004, 100000, 98621003, 98620002, 2, '{"Content-Type":"application/json","webhook-id":"msg_demo_20261231_0003","webhook-timestamp":"1798687200","webhook-signature":"v1,***masked***"}', 502, 'Bad Gateway', 'HTTP 502 网关异常，等待第 3 阶指数退避重试', 415, 0, '2026-12-31 11:20:00', 0, 0, 'system', '2026-12-31 11:20:00', 'system', '2026-12-31 11:20:00'),
+(98622005, 100000, 98621004, 98620003, 1, '{"Content-Type":"application/json","webhook-id":"msg_demo_20261231_0004","webhook-timestamp":"1798503300","webhook-signature":"v1,***masked***"}', 504, 'Gateway Time-out', '远端响应超时（5000ms）', 5002, 0, '2026-12-29 08:15:05', 0, 0, 'system', '2026-12-29 08:15:05', 'system', '2026-12-29 08:15:05'),
+(98622006, 100000, 98621004, 98620003, 8, '{"Content-Type":"application/json","webhook-id":"msg_demo_20261231_0004","webhook-timestamp":"1798639800","webhook-signature":"v1,***masked***"}', 504, 'Gateway Time-out', '8 阶退避重试全部耗尽，端点已触发熔断', 5004, 0, '2026-12-30 22:10:00', 0, 0, 'system', '2026-12-30 22:10:00', 'system', '2026-12-30 22:10:00');
+
+-- ---------- 3. V2-BI-01 BI 受控语义指标层 ----------
+INSERT INTO cloud_flow_db.sys_report_semantic_field
+(field_id, tenant_id, dataset_id, dataset_code, column_code, display_name, semantic_type, dict_type, format_pattern, time_grains_json, business_definition, filterable_flag, drillable_flag, sort_no, deleted, version, create_by, create_time, update_by, update_time)
+VALUES
+(98630001, 100000, 32700001, 'CRM_FUNNEL', 'STAGE', '销售阶段', 'DICT', 'crm_stage', 'NONE', NULL, '商机当前所处跟进阶段，按漏斗标准阶段字典映射', 1, 1, 1, 0, 0, 'admin', '2026-12-20 10:00:00', 'admin', '2026-12-20 10:00:00'),
+(98630002, 100000, 32700001, 'CRM_FUNNEL', 'DEPARTMENT', '销售部门', 'ORG_DEPT', NULL, 'NONE', NULL, '商机归属销售部门，用于部门级漏斗下钻对比', 1, 1, 2, 0, 0, 'admin', '2026-12-20 10:00:00', 'admin', '2026-12-20 10:00:00'),
+(98630003, 100000, 32700001, 'CRM_FUNNEL', 'OWNER', '商机负责人', 'ORG_USER', NULL, 'NONE', NULL, '当前跟进该商机的责任销售人员', 1, 1, 3, 0, 0, 'admin', '2026-12-20 10:00:00', 'admin', '2026-12-20 10:00:00'),
+(98630004, 100000, 32700001, 'CRM_FUNNEL', 'OPPORTUNITY_COUNT', '在手商机数', 'MEASURE_RAW', NULL, 'INTEGER', NULL, '未关闭且未删除的在途商机单据计数', 0, 0, 4, 0, 0, 'admin', '2026-12-20 10:00:00', 'admin', '2026-12-20 10:00:00'),
+(98630005, 100000, 32700001, 'CRM_FUNNEL', 'EXPECTED_AMOUNT', '预计签约金额', 'MEASURE_RAW', NULL, 'CURRENCY_CNY', NULL, '销售录入的商机全额预计成交金额（人民币元）', 1, 0, 5, 0, 0, 'admin', '2026-12-20 10:00:00', 'admin', '2026-12-20 10:00:00'),
+(98630006, 100000, 32700001, 'CRM_FUNNEL', 'WEIGHTED_AMOUNT', '加权预测金额', 'MEASURE_RAW', NULL, 'CURRENCY_CNY', NULL, '预计签约金额 × 所在阶段赢率百分比，用于月度业绩预测', 1, 0, 6, 0, 0, 'admin', '2026-12-20 10:00:00', 'admin', '2026-12-20 10:00:00'),
+(98630007, 100000, 32749008, 'OA_BUDGET', 'PERIOD', '预算期间', 'DIMENSION', NULL, 'NONE', NULL, '预算编制所属财年与季度周期', 1, 1, 1, 0, 0, 'admin', '2026-12-20 10:00:00', 'admin', '2026-12-20 10:00:00'),
+(98630008, 100000, 32749008, 'OA_BUDGET', 'DEPARTMENT', '预算责任部门', 'ORG_DEPT', NULL, 'NONE', NULL, '承担该预算科目的费用归属部门', 1, 1, 2, 0, 0, 'admin', '2026-12-20 10:00:00', 'admin', '2026-12-20 10:00:00'),
+(98630009, 100000, 32749008, 'OA_BUDGET', 'BUDGET_AMOUNT', '核定预算总额', 'MEASURE_RAW', NULL, 'CURRENCY_CNY', NULL, '审批生效的部门科目年度/季度核定预算额度', 1, 0, 3, 0, 0, 'admin', '2026-12-20 10:00:00', 'admin', '2026-12-20 10:00:00'),
+(98630010, 100000, 32749008, 'OA_BUDGET', 'ACTUAL_AMOUNT', '实际执行金额', 'MEASURE_RAW', NULL, 'CURRENCY_CNY', NULL, '已核销并计入成本的实际报销与付款发生额', 1, 0, 4, 0, 0, 'admin', '2026-12-20 10:00:00', 'admin', '2026-12-20 10:00:00');
+
+INSERT INTO cloud_flow_db.sys_report_metric
+(metric_id, tenant_id, dataset_id, dataset_code, metric_code, metric_name, expr_ast_json, expr_display, format_pattern, support_yoy_mom_flag, business_definition, status, deleted, version, create_by, create_time, update_by, update_time)
+VALUES
+(98631001, 100000, 32700001, 'CRM_FUNNEL', 'weighted_conversion_rate', '加权赢单转化率',
+ '{"nodeType":"FUNC","func":"SAFE_DIV","args":[{"nodeType":"AGG","func":"SUM","field":"WEIGHTED_AMOUNT"},{"nodeType":"AGG","func":"SUM","field":"EXPECTED_AMOUNT"}]}',
+ 'SAFE_DIV(SUM(WEIGHTED_AMOUNT), SUM(EXPECTED_AMOUNT))', 'PERCENT_2', 1,
+ '衡量当前销售漏斗整体质量：加权预测总额 / 预计签约总额，分母为 0 时安全返回 0', 'ACTIVE', 0, 1, 'admin', '2026-12-20 10:10:00', 'admin', '2026-12-20 10:10:00'),
+(98631002, 100000, 32700001, 'CRM_FUNNEL', 'avg_deal_size', '单商机平均客单价',
+ '{"nodeType":"FUNC","func":"SAFE_DIV","args":[{"nodeType":"AGG","func":"SUM","field":"EXPECTED_AMOUNT"},{"nodeType":"AGG","func":"COUNT","field":"OPPORTUNITY_COUNT"}]}',
+ 'SAFE_DIV(SUM(EXPECTED_AMOUNT), COUNT(OPPORTUNITY_COUNT))', 'CURRENCY_CNY', 1,
+ '在手商机总预计金额除以商机数量，评估大客户项目拓展成效', 'ACTIVE', 0, 1, 'admin', '2026-12-20 10:12:00', 'admin', '2026-12-20 10:12:00'),
+(98631003, 100000, 32749004, 'CRM_AGING', 'collection_rate', '应收回款达成率',
+ '{"nodeType":"FUNC","func":"SAFE_DIV","args":[{"nodeType":"AGG","func":"SUM","field":"RECEIVED_AMOUNT"},{"nodeType":"AGG","func":"SUM","field":"PLANNED_AMOUNT"}]}',
+ 'SAFE_DIV(SUM(RECEIVED_AMOUNT), SUM(PLANNED_AMOUNT))', 'PERCENT_2', 1,
+ '已收回款总额占应收计划总额比例，监控销售现金流回笼健康度', 'ACTIVE', 0, 1, 'admin', '2026-12-20 10:15:00', 'admin', '2026-12-20 10:15:00'),
+(98631004, 100000, 32749008, 'OA_BUDGET', 'budget_execution_rate', '预算执行进度率',
+ '{"nodeType":"FUNC","func":"SAFE_DIV","args":[{"nodeType":"AGG","func":"SUM","field":"ACTUAL_AMOUNT"},{"nodeType":"AGG","func":"SUM","field":"BUDGET_AMOUNT"}]}',
+ 'SAFE_DIV(SUM(ACTUAL_AMOUNT), SUM(BUDGET_AMOUNT))', 'PERCENT_2', 1,
+ '部门实际已执行费用占核定预算额度的百分比，超过 85% 需重点关注超支风险', 'ACTIVE', 0, 1, 'admin', '2026-12-20 10:18:00', 'admin', '2026-12-20 10:18:00'),
+(98631005, 100000, 32749007, 'OA_EXPENSE', 'expense_payment_rate', '报销单打款完结率',
+ '{"nodeType":"FUNC","func":"SAFE_DIV","args":[{"nodeType":"AGG","func":"SUM","field":"PAID_AMOUNT"},{"nodeType":"AGG","func":"SUM","field":"APPROVED_AMOUNT"}]}',
+ 'SAFE_DIV(SUM(PAID_AMOUNT), SUM(APPROVED_AMOUNT))', 'PERCENT_2', 0,
+ '已付款报销总额占已审批通过报销总额比例，用于衡量财务出纳打款时效', 'ACTIVE', 0, 1, 'admin', '2026-12-20 10:20:00', 'admin', '2026-12-20 10:20:00');
+
+INSERT INTO cloud_flow_db.sys_report_drill_hierarchy
+(hierarchy_id, tenant_id, dataset_id, dataset_code, hierarchy_name, level_columns_json, status, deleted, version, create_by, create_time, update_by, update_time)
+VALUES
+(98632001, 100000, 32700001, 'CRM_FUNNEL', '组织到商机阶段漏斗钻取', '["DEPARTMENT","OWNER","STAGE"]', 'ACTIVE', 0, 1, 'admin', '2026-12-20 10:25:00', 'admin', '2026-12-20 10:25:00'),
+(98632002, 100000, 32749007, 'OA_EXPENSE', '日期到部门费用类型钻取', '["BUSINESS_DATE","DEPARTMENT","EXPENSE_TYPE"]', 'ACTIVE', 0, 1, 'admin', '2026-12-20 10:26:00', 'admin', '2026-12-20 10:26:00'),
+(98632003, 100000, 32749008, 'OA_BUDGET', '预算期到部门科目钻取', '["PERIOD","DEPARTMENT","SUBJECT"]', 'ACTIVE', 0, 1, 'admin', '2026-12-20 10:27:00', 'admin', '2026-12-20 10:27:00');
+
+-- ---------- 4. V2-OA-01 现代协作知识空间 ----------
+INSERT INTO cloud_flow_db.oa_kb_space
+(space_id, tenant_id, space_key, space_name, icon, description, visibility_mode, owner_id, owner_name, sort_no, status, deleted, version, create_by, create_time, update_by, update_time)
+VALUES
+(98640001, 100000, 'company_handbook', '企业制度与合规中心', 'shield', '全员必读规章制度、信息安全红线与财务费控标准，支持强制必读签收追踪与催读', 'TENANT_READ', 1, 'Admin', 1, 'ACTIVE', 0, 1, 'admin', '2026-12-15 09:00:00', 'admin', '2026-12-30 10:00:00'),
+(98640002, 100000, 'rd_architecture', '产品研发与架构百科', 'code', 'V2 平台架构文档、发布应急 SOP 与跨模块接口契约沉淀，研发全员可协同编辑', 'TENANT_EDIT', 2, '李经理', 2, 'ACTIVE', 0, 1, 'admin', '2026-12-16 09:00:00', 'admin', '2026-12-30 15:00:00'),
+(98640003, 100000, 'cs_playbook', '客户成功与销售话术库', 'sparkles', '标杆客户交付方案、私有化安全答疑及续约商务话术，开放 CRM 客服话术库检索', 'TENANT_READ', 1, 'Admin', 3, 'ACTIVE', 0, 1, 'admin', '2026-12-18 09:00:00', 'admin', '2026-12-31 09:00:00');
+
+INSERT INTO cloud_flow_db.oa_kb_space_member
+(id, tenant_id, space_id, subject_type, subject_id, subject_name, role_level, deleted, version, create_by, create_time, update_by, update_time)
+VALUES
+(98640501, 100000, 98640001, 'USER', 1, 'Admin', 'ADMIN', 0, 0, 'admin', '2026-12-15 09:00:00', 'admin', '2026-12-15 09:00:00'),
+(98640502, 100000, 98640001, 'USER', 4, '赵HR', 'EDITOR', 0, 0, 'admin', '2026-12-15 09:00:00', 'admin', '2026-12-15 09:00:00'),
+(98640503, 100000, 98640001, 'DEPT', 102, '财务部', 'COMMENTER', 0, 0, 'admin', '2026-12-15 09:00:00', 'admin', '2026-12-15 09:00:00'),
+(98640504, 100000, 98640002, 'USER', 2, '李经理', 'ADMIN', 0, 0, 'admin', '2026-12-16 09:00:00', 'admin', '2026-12-16 09:00:00'),
+(98640505, 100000, 98640002, 'DEPT', 101, '研发部', 'EDITOR', 0, 0, 'admin', '2026-12-16 09:00:00', 'admin', '2026-12-16 09:00:00'),
+(98640506, 100000, 98640003, 'USER', 1, 'Admin', 'ADMIN', 0, 0, 'admin', '2026-12-18 09:00:00', 'admin', '2026-12-18 09:00:00');
+
+INSERT INTO cloud_flow_db.oa_kb_page
+(page_id, tenant_id, space_id, parent_page_id, tree_path, legacy_doc_id, title, summary, content_json, content_html, content_plain, permission_mode, mandatory_read_flag, mandatory_scope_type, mandatory_scope_ids, read_deadline, crm_snippet_flag, external_visible_flag, status, sort_no, current_version_no, author_id, author_name, publish_time, deleted, version, create_by, create_time, update_by, update_time)
+VALUES
+(98641001, 100000, 98640001, 0, '/98641001/', NULL, '员工信息安全与数据合规红线制度 v2.0',
+ '明确客户敏感数据脱敏、跨租户隔离、高危操作审计及外发审批要求，全员必须签收确认。',
+ '{"type":"doc","content":[{"type":"heading","attrs":{"level":2},"content":[{"type":"text","text":"一、数据分级与红线禁令"}]},{"type":"paragraph","content":[{"type":"text","text":"严禁将客户联系方式、薪资银行卡、审批附件明文导出至非受控个人设备。所有受控明文查看均自动记录不可变审计日志。"}]},{"type":"bulletList","content":[{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"涉及核心客户与员工隐私数据，默认展示脱敏掩码"}]}]},{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"外部系统对接必须走平台出站 Webhook 签名通道，禁止绕过 SSRF 安全防线"}]}]}]},{"type":"heading","attrs":{"level":2},"content":[{"type":"text","text":"二、签收与违规追责"}]},{"type":"paragraph","content":[{"type":"text","text":"全体在职员工须于 2027-01-15 前在右上角完成必读签收确认。"}]}]}',
+ '<h2>一、数据分级与红线禁令</h2><p>严禁将客户联系方式、薪资银行卡、审批附件明文导出至非受控个人设备。所有受控明文查看均自动记录不可变审计日志。</p><ul><li><p>涉及核心客户与员工隐私数据，默认展示脱敏掩码</p></li><li><p>外部系统对接必须走平台出站 Webhook 签名通道，禁止绕过 SSRF 安全防线</p></li></ul><h2>二、签收与违规追责</h2><p>全体在职员工须于 2027-01-15 前在右上角完成必读签收确认。</p>',
+ '一、数据分级与红线禁令 严禁将客户联系方式、薪资银行卡、审批附件明文导出至非受控个人设备。全体在职员工须于 2027-01-15 前完成必读签收确认。',
+ 'INHERIT', 1, 'ALL', NULL, '2027-01-15 18:00:00', 0, 0, 'PUBLISHED', 1, 2, 1, 'Admin', '2026-12-20 10:00:00', 0, 1, 'admin', '2026-12-15 10:00:00', 'admin', '2026-12-20 10:00:00'),
+
+(98641002, 100000, 98640001, 98641001, '/98641001/98641002/', NULL, '报销与差旅费控标准手册（2027版）',
+ '规范一线/二线城市住宿标准、5000 元以上财务总监加签红线及发票电子归档流程。',
+ '{"type":"doc","content":[{"type":"heading","attrs":{"level":2},"content":[{"type":"text","text":"一、费用审批分流标准"}]},{"type":"paragraph","content":[{"type":"text","text":"单笔报销总额小于 5,000 元由部门主管审批后直转财务出纳打款；达到 5,000 元及以上自动路由至财务总监电子签名终审。"}]},{"type":"paragraph","content":[{"type":"text","text":"附件合规要求参见 [[98641001|员工信息安全与数据合规红线制度 v2.0]]。"}]}]}',
+ '<h2>一、费用审批分流标准</h2><p>单笔报销总额小于 5,000 元由部门主管审批后直转财务出纳打款；达到 5,000 元及以上自动路由至财务总监电子签名终审。</p><p>附件合规要求参见 [[98641001|员工信息安全与数据合规红线制度 v2.0]]。</p>',
+ '一、费用审批分流标准 单笔报销总额小于 5,000 元由部门主管审批后直转财务出纳打款；达到 5,000 元及以上自动路由至财务总监电子签名终审。',
+ 'INHERIT', 1, 'DEPT', '[100,101,102,103]', '2027-01-20 18:00:00', 0, 0, 'PUBLISHED', 2, 1, 3, '王财务', '2026-12-22 14:00:00', 0, 1, 'admin', '2026-12-22 11:00:00', 'admin', '2026-12-22 14:00:00'),
+
+(98641003, 100000, 98640001, 98641001, '/98641001/98641003/', NULL, '核心薪资核算与发薪门禁保密操作指南',
+ '页面级权限覆写示例文档：仅限管理员与 HR 薪酬专员可见，其他部门配置 NO_ACCESS 拒绝优先。',
+ '{"type":"doc","content":[{"type":"heading","attrs":{"level":2},"content":[{"type":"text","text":"发薪前环比异常审计操作规程"}]},{"type":"paragraph","content":[{"type":"text","text":"每月 25 日执行算薪批次后，系统自动生成环比异常审计报告：存在红线阻断项（如缺主薪资银行卡、净发薪为负）时严禁提交审批；高波动预警项须逐条填写核实备注后方可放行。"}]}]}',
+ '<h2>发薪前环比异常审计操作规程</h2><p>每月 25 日执行算薪批次后，系统自动生成环比异常审计报告：存在红线阻断项（如缺主薪资银行卡、净发薪为负）时严禁提交审批；高波动预警项须逐条填写核实备注后方可放行。</p>',
+ '发薪前环比异常审计操作规程 每月 25 日执行算薪批次后，系统自动生成环比异常审计报告。',
+ 'CUSTOM', 0, NULL, NULL, NULL, 0, 0, 'PUBLISHED', 3, 1, 4, '赵HR', '2026-12-25 16:00:00', 0, 1, 'admin', '2026-12-25 15:00:00', 'admin', '2026-12-25 16:00:00'),
+
+(98641004, 100000, 98640002, 0, '/98641004/', NULL, 'CloudFlow Pro V2 跨模块事件自动化架构说明',
+ '阐述 24 类平台标准领域事件目录、5 层级联防循环熔断与出站 Webhook 投递架构。',
+ '{"type":"doc","content":[{"type":"heading","attrs":{"level":2},"content":[{"type":"text","text":"事件总线与熔断设计"}]},{"type":"paragraph","content":[{"type":"text","text":"所有跨模块事件均携带 traceId 与 cascadeDepth，超过 5 层或同链规则重入时立即触发 LOOP_BLOCKED 熔断。"}]},{"type":"paragraph","content":[{"type":"text","text":"线上发布前请对照 [[98641005|生产环境发版回滚与告警应急预案 SOP]] 与 [[98641001|员工信息安全与数据合规红线制度 v2.0]]。"}]}]}',
+ '<h2>事件总线与熔断设计</h2><p>所有跨模块事件均携带 traceId 与 cascadeDepth，超过 5 层或同链规则重入时立即触发 LOOP_BLOCKED 熔断。</p><p>线上发布前请对照 [[98641005|生产环境发版回滚与告警应急预案 SOP]] 与 [[98641001|员工信息安全与数据合规红线制度 v2.0]]。</p>',
+ '事件总线与熔断设计 所有跨模块事件均携带 traceId 与 cascadeDepth，超过 5 层或同链规则重入时立即触发 LOOP_BLOCKED 熔断。',
+ 'INHERIT', 0, NULL, NULL, NULL, 0, 0, 'PUBLISHED', 1, 1, 2, '李经理', '2026-12-26 10:00:00', 0, 1, 'admin', '2026-12-26 09:00:00', 'admin', '2026-12-26 10:00:00'),
+
+(98641005, 100000, 98640002, 98641004, '/98641004/98641005/', NULL, '生产环境发版回滚与告警应急预案 SOP',
+ '覆盖 6 大微服务健康探针核验、Redis 隔离库清理重启规范与 5 分钟快速回滚清单。',
+ '{"type":"doc","content":[{"type":"heading","attrs":{"level":2},"content":[{"type":"text","text":"发版检查清单"}]},{"type":"taskList","content":[{"type":"taskItem","attrs":{"checked":true},"content":[{"type":"paragraph","content":[{"type":"text","text":"核验 19100..19105 六大微服务 Actuator 探针全为 UP"}]}]},{"type":"taskItem","attrs":{"checked":true},"content":[{"type":"paragraph","content":[{"type":"text","text":"清理 Redis 专属 db10 后同步重启全部业务服务重建 Stream 消费组"}]}]},{"type":"taskItem","attrs":{"checked":false},"content":[{"type":"paragraph","content":[{"type":"text","text":"核查 Nacos 6/6 服务在线与前端入口 HTTP 200"}]}]}]},{"type":"codeBlock","attrs":{"language":"bash"},"content":[{"type":"text","text":"for p in 19100 19101 19102 19103 19104 19105; do curl -s http://127.0.0.1:$p/actuator/health; done"}]}]}',
+ '<h2>发版检查清单</h2><ul><li>核验 19100..19105 六大微服务 Actuator 探针全为 UP</li><li>清理 Redis 专属 db10 后同步重启全部业务服务重建 Stream 消费组</li><li>核查 Nacos 6/6 服务在线与前端入口 HTTP 200</li></ul><pre><code>for p in 19100 19101 19102 19103 19104 19105; do curl -s http://127.0.0.1:$p/actuator/health; done</code></pre>',
+ '发版检查清单 核验 19100..19105 六大微服务 Actuator 探针全为 UP 清理 Redis 专属 db10 后同步重启全部业务服务重建 Stream 消费组。',
+ 'INHERIT', 0, NULL, NULL, NULL, 0, 0, 'PUBLISHED', 2, 1, 2, '李经理', '2026-12-27 11:00:00', 0, 1, 'admin', '2026-12-27 10:00:00', 'admin', '2026-12-27 11:00:00'),
+
+(98641006, 100000, 98640003, 0, '/98641006/', NULL, '大客户私有化部署与等保合规答疑话术',
+ '面向金融、制造、政务大客户关于多租户隔离、审计留痕与等保三级能力的一线应答话术。',
+ '{"type":"doc","content":[{"type":"heading","attrs":{"level":2},"content":[{"type":"text","text":"核心应答话术"}]},{"type":"blockquote","content":[{"type":"paragraph","content":[{"type":"text","text":"CloudFlow Pro 支持纯内网私有化交付，全库行级多租户隔离、全接口权限与高危操作强制不可变审计，并支持 Standard Webhooks 签名回传 ERP/数仓。"}]}]},{"type":"paragraph","content":[{"type":"text","text":"内部安全基线详见 [[98641001|员工信息安全与数据合规红线制度 v2.0]]。"}]}]}',
+ '<h2>核心应答话术</h2><blockquote><p>CloudFlow Pro 支持纯内网私有化交付，全库行级多租户隔离、全接口权限与高危操作强制不可变审计，并支持 Standard Webhooks 签名回传 ERP/数仓。</p></blockquote><p>内部安全基线详见 [[98641001|员工信息安全与数据合规红线制度 v2.0]]。</p>',
+ '核心应答话术 CloudFlow Pro 支持纯内网私有化交付，全库行级多租户隔离、全接口权限与高危操作强制不可变审计。',
+ 'INHERIT', 0, NULL, NULL, NULL, 1, 1, 'PUBLISHED', 1, 1, 1, 'Admin', '2026-12-28 09:30:00', 0, 1, 'admin', '2026-12-28 09:00:00', 'admin', '2026-12-28 09:30:00'),
+
+(98641007, 100000, 98640003, 0, '/98641007/', NULL, '年付续约阶梯折扣与商务谈判应对指南',
+ '客户成功经理续约沟通话术模板，涵盖两年锁价优惠、扩容席位阶梯价与审批流报备口径。',
+ '{"type":"doc","content":[{"type":"heading","attrs":{"level":2},"content":[{"type":"text","text":"续约阶梯方案"}]},{"type":"bulletList","content":[{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"常规年付续约：保持原单价，赠送 1 次季度架构巡检"}]}]},{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"两年签年付：享 92 折优惠，需提前通过 CRM 报价折扣审批流程报备"}]}]}]}]}',
+ '<h2>续约阶梯方案</h2><ul><li><p>常规年付续约：保持原单价，赠送 1 次季度架构巡检</p></li><li><p>两年签年付：享 92 折优惠，需提前通过 CRM 报价折扣审批流程报备</p></li></ul>',
+ '续约阶梯方案 常规年付续约保持原单价，两年签年付享 92 折优惠，需通过 CRM 报价折扣审批流程报备。',
+ 'INHERIT', 0, NULL, NULL, NULL, 1, 0, 'PUBLISHED', 2, 1, 1, 'Admin', '2026-12-29 14:00:00', 0, 1, 'admin', '2026-12-29 13:30:00', 'admin', '2026-12-29 14:00:00');
+
+INSERT INTO cloud_flow_db.oa_kb_page_permission
+(id, tenant_id, page_id, subject_type, subject_id, subject_name, role_level, deleted, version, create_by, create_time, update_by, update_time)
+VALUES
+(98642001, 100000, 98641003, 'USER', 1, 'Admin', 'ADMIN', 0, 0, 'admin', '2026-12-25 15:00:00', 'admin', '2026-12-25 15:00:00'),
+(98642002, 100000, 98641003, 'USER', 4, '赵HR', 'EDITOR', 0, 0, 'admin', '2026-12-25 15:00:00', 'admin', '2026-12-25 15:00:00'),
+(98642003, 100000, 98641003, 'DEPT', 106, '前端组', 'NO_ACCESS', 0, 0, 'admin', '2026-12-25 15:00:00', 'admin', '2026-12-25 15:00:00');
+
+INSERT INTO cloud_flow_db.oa_kb_page_link
+(id, tenant_id, source_page_id, target_page_id, link_label, deleted, version, create_by, create_time, update_by, update_time)
+VALUES
+(98643001, 100000, 98641004, 98641005, '生产环境发版回滚与告警应急预案 SOP', 0, 0, 'admin', '2026-12-26 10:00:00', 'admin', '2026-12-26 10:00:00'),
+(98643002, 100000, 98641004, 98641001, '员工信息安全与数据合规红线制度 v2.0', 0, 0, 'admin', '2026-12-26 10:00:00', 'admin', '2026-12-26 10:00:00'),
+(98643003, 100000, 98641002, 98641001, '员工信息安全与数据合规红线制度 v2.0', 0, 0, 'admin', '2026-12-22 14:00:00', 'admin', '2026-12-22 14:00:00'),
+(98643004, 100000, 98641006, 98641001, '员工信息安全与数据合规红线制度 v2.0', 0, 0, 'admin', '2026-12-28 09:30:00', 'admin', '2026-12-28 09:30:00');
+
+INSERT INTO cloud_flow_db.oa_kb_page_comment
+(comment_id, tenant_id, page_id, parent_comment_id, block_id, quote_text, content, mention_user_ids, resolved_flag, resolved_by, resolved_time, author_id, author_name, deleted, version, create_by, create_time, update_by, update_time)
+VALUES
+(98644001, 100000, 98641001, 0, 'blk_sec_1', '所有受控明文查看均自动记录不可变审计日志', '建议补充外部门户客户下载附件时的水印与有效期说明，方便法务统一口径。', '[4,6]', 0, NULL, NULL, 3, '王财务', 0, 0, 'wang', '2026-12-24 10:15:00', 'wang', '2026-12-24 10:15:00'),
+(98644002, 100000, 98641001, 98644001, 'blk_sec_1', '', '收到，将在 v2.1 修订版补齐外部门户水印与 24h 下载链接失效条款。', '[3]', 0, NULL, NULL, 6, '刘法务', 0, 0, 'liu', '2026-12-24 11:02:00', 'liu', '2026-12-24 11:02:00'),
+(98644003, 100000, 98641004, 0, 'blk_arch_1', '超过 5 层或同链规则重入时立即触发 LOOP_BLOCKED 熔断', '已经在压测环境验证 5 层级联熔断逻辑，耗时稳定在 10ms 以内。', '[1]', 1, 1, '2026-12-27 16:00:00', 2, '李经理', 0, 1, 'li', '2026-12-27 14:20:00', 'admin', '2026-12-27 16:00:00');
+
+INSERT INTO cloud_flow_db.oa_kb_read_receipt
+(id, tenant_id, page_id, page_version_no, user_id, user_name, dept_id, dept_name, required_flag, ack_status, ack_time, last_remind_time, deleted, version, create_by, create_time, update_by, update_time)
+VALUES
+(98645001, 100000, 98641001, 2, 1, 'Admin', 100, '星源云流数字科技有限公司', 1, 'PENDING', NULL, NULL, 0, 0, 'admin', '2026-12-20 10:00:00', 'admin', '2026-12-20 10:00:00'),
+(98645002, 100000, 98641001, 2, 2, '李经理', 101, '研发部', 1, 'ACKNOWLEDGED', '2026-12-21 09:15:00', NULL, 0, 1, 'admin', '2026-12-20 10:00:00', 'li', '2026-12-21 09:15:00'),
+(98645003, 100000, 98641001, 2, 3, '王财务', 102, '财务部', 1, 'ACKNOWLEDGED', '2026-12-21 10:30:00', NULL, 0, 1, 'admin', '2026-12-20 10:00:00', 'wang', '2026-12-21 10:30:00'),
+(98645004, 100000, 98641001, 2, 4, '赵HR', 103, '人力资源部', 1, 'ACKNOWLEDGED', '2026-12-20 14:10:00', NULL, 0, 1, 'admin', '2026-12-20 10:00:00', 'zhao', '2026-12-20 14:10:00'),
+(98645005, 100000, 98641001, 2, 5, '张三', 101, '研发部', 1, 'PENDING', NULL, '2026-12-29 09:00:00', 0, 0, 'admin', '2026-12-20 10:00:00', 'admin', '2026-12-29 09:00:00'),
+(98645006, 100000, 98641002, 1, 1, 'Admin', 100, '星源云流数字科技有限公司', 1, 'PENDING', NULL, NULL, 0, 0, 'admin', '2026-12-22 14:00:00', 'admin', '2026-12-22 14:00:00'),
+(98645007, 100000, 98641002, 1, 2, '李经理', 101, '研发部', 1, 'ACKNOWLEDGED', '2026-12-23 11:20:00', NULL, 0, 1, 'admin', '2026-12-22 14:00:00', 'li', '2026-12-23 11:20:00'),
+(98645008, 100000, 98641002, 1, 3, '王财务', 102, '财务部', 1, 'ACKNOWLEDGED', '2026-12-22 15:05:00', NULL, 0, 1, 'admin', '2026-12-22 14:00:00', 'wang', '2026-12-22 15:05:00');
+
+-- ---------- 5. V2-CRM-01 对象自定义字段元数据与可保存共享多视图 ----------
+INSERT INTO cloud_flow_db.crm_custom_field_def
+(field_id, tenant_id, object_type, field_key, field_label, field_type, group_name, options_json, default_value, placeholder, required_flag, filterable_flag, default_visible_flag, sort_no, status, deleted, version, create_by, create_time, update_by, update_time)
+VALUES
+(98650001, 100000, 'CUSTOMER', 'deployment_mode', '部署形态', 'SELECT', '商业交付信息',
+ '[{"value":"SAAS","label":"公有云 SaaS","color":"blue"},{"value":"PRIVATE","label":"私有化部署","color":"purple"},{"value":"HYBRID","label":"混合云专享","color":"green"}]',
+ 'SAAS', '请选择部署形态', 0, 1, 1, 1, 'ACTIVE', 0, 1, 'admin', '2026-12-18 10:00:00', 'admin', '2026-12-18 10:00:00'),
+(98650002, 100000, 'CUSTOMER', 'arr_potential', '年化ARR潜力', 'CURRENCY', '商业交付信息',
+ NULL, NULL, '请输入年化订阅潜力金额', 0, 1, 1, 2, 'ACTIVE', 0, 1, 'admin', '2026-12-18 10:00:00', 'admin', '2026-12-18 10:00:00'),
+(98650003, 100000, 'CUSTOMER', 'renewal_date', '预计续约日期', 'DATE', '商业交付信息',
+ NULL, NULL, '请选择合同续约到期日', 0, 1, 1, 3, 'ACTIVE', 0, 1, 'admin', '2026-12-18 10:00:00', 'admin', '2026-12-18 10:00:00'),
+(98650004, 100000, 'CUSTOMER', 'compliance_tags', '合规与集成要求', 'MULTI_SELECT', '技术与合规',
+ '[{"value":"ISO27001","label":"ISO27001","color":"blue"},{"value":"MLPS3","label":"等保三级","color":"purple"},{"value":"SSO","label":"企业SSO单点","color":"green"},{"value":"ERP_SYNC","label":"ERP双向同步","color":"amber"}]',
+ NULL, '选择客户安全与集成要求', 0, 1, 1, 4, 'ACTIVE', 0, 1, 'admin', '2026-12-18 10:00:00', 'admin', '2026-12-18 10:00:00'),
+(98650005, 100000, 'CUSTOMER', 'is_benchmark', '标杆案例客户', 'BOOLEAN', '扩展信息',
+ NULL, 'false', '', 0, 1, 0, 5, 'ACTIVE', 0, 1, 'admin', '2026-12-18 10:00:00', 'admin', '2026-12-18 10:00:00'),
+(98650006, 100000, 'CUSTOMER', 'csm_owner', '专属客户成功经理', 'USER_REF', '扩展信息',
+ NULL, NULL, '指定售后成功经理', 0, 1, 0, 6, 'ACTIVE', 0, 1, 'admin', '2026-12-18 10:00:00', 'admin', '2026-12-18 10:00:00'),
+(98650007, 100000, 'OPPORTUNITY', 'competitor_name', '主要竞争对手', 'TEXT', '竞品与打单',
+ NULL, NULL, '填写当前核心竞争对手名称', 0, 1, 1, 1, 'ACTIVE', 0, 1, 'admin', '2026-12-19 10:00:00', 'admin', '2026-12-19 10:00:00'),
+(98650008, 100000, 'OPPORTUNITY', 'poc_required', '需安排POC验证', 'BOOLEAN', '竞品与打单',
+ NULL, 'false', '', 0, 1, 1, 2, 'ACTIVE', 0, 1, 'admin', '2026-12-19 10:00:00', 'admin', '2026-12-19 10:00:00');
+
+INSERT INTO cloud_flow_db.crm_custom_field_value
+(val_id, tenant_id, object_type, record_id, field_id, field_key, value_str, value_num, value_date, value_bool, value_json, deleted, version, create_by, create_time, update_by, update_time)
+VALUES
+-- 客户 8801 景曜科技
+(98651001, 100000, 'CUSTOMER', 8801, 98650001, 'deployment_mode', 'PRIVATE', NULL, NULL, NULL, NULL, 0, 0, 'admin', '2026-12-20 10:00:00', 'admin', '2026-12-20 10:00:00'),
+(98651002, 100000, 'CUSTOMER', 8801, 98650002, 'arr_potential', '480000.00', 480000.0000, NULL, NULL, NULL, 0, 0, 'admin', '2026-12-20 10:00:00', 'admin', '2026-12-20 10:00:00'),
+(98651003, 100000, 'CUSTOMER', 8801, 98650003, 'renewal_date', '2027-06-30', NULL, '2027-06-30 00:00:00', NULL, NULL, 0, 0, 'admin', '2026-12-20 10:00:00', 'admin', '2026-12-20 10:00:00'),
+(98651004, 100000, 'CUSTOMER', 8801, 98650004, 'compliance_tags', 'MLPS3,SSO,ERP_SYNC', NULL, NULL, NULL, '["MLPS3","SSO","ERP_SYNC"]', 0, 0, 'admin', '2026-12-20 10:00:00', 'admin', '2026-12-20 10:00:00'),
+(98651005, 100000, 'CUSTOMER', 8801, 98650005, 'is_benchmark', 'true', NULL, NULL, 1, NULL, 0, 0, 'admin', '2026-12-20 10:00:00', 'admin', '2026-12-20 10:00:00'),
+(98651006, 100000, 'CUSTOMER', 8801, 98650006, 'csm_owner', '1', 1.0000, NULL, NULL, '{"userId":1,"userName":"Admin"}', 0, 0, 'admin', '2026-12-20 10:00:00', 'admin', '2026-12-20 10:00:00'),
+-- 客户 8802 苏州联拓制造
+(98651007, 100000, 'CUSTOMER', 8802, 98650001, 'deployment_mode', 'PRIVATE', NULL, NULL, NULL, NULL, 0, 0, 'admin', '2026-12-20 10:00:00', 'admin', '2026-12-20 10:00:00'),
+(98651008, 100000, 'CUSTOMER', 8802, 98650002, 'arr_potential', '320000.00', 320000.0000, NULL, NULL, NULL, 0, 0, 'admin', '2026-12-20 10:00:00', 'admin', '2026-12-20 10:00:00'),
+(98651009, 100000, 'CUSTOMER', 8802, 98650003, 'renewal_date', '2027-03-31', NULL, '2027-03-31 00:00:00', NULL, NULL, 0, 0, 'admin', '2026-12-20 10:00:00', 'admin', '2026-12-20 10:00:00'),
+(98651010, 100000, 'CUSTOMER', 8802, 98650004, 'compliance_tags', 'ISO27001,ERP_SYNC', NULL, NULL, NULL, '["ISO27001","ERP_SYNC"]', 0, 0, 'admin', '2026-12-20 10:00:00', 'admin', '2026-12-20 10:00:00'),
+(98651011, 100000, 'CUSTOMER', 8802, 98650005, 'is_benchmark', 'true', NULL, NULL, 1, NULL, 0, 0, 'admin', '2026-12-20 10:00:00', 'admin', '2026-12-20 10:00:00'),
+(98651012, 100000, 'CUSTOMER', 8802, 98650006, 'csm_owner', '2', 2.0000, NULL, NULL, '{"userId":2,"userName":"李经理"}', 0, 0, 'admin', '2026-12-20 10:00:00', 'admin', '2026-12-20 10:00:00'),
+-- 客户 8803 启衡软件
+(98651013, 100000, 'CUSTOMER', 8803, 98650001, 'deployment_mode', 'SAAS', NULL, NULL, NULL, NULL, 0, 0, 'admin', '2026-12-20 10:00:00', 'admin', '2026-12-20 10:00:00'),
+(98651014, 100000, 'CUSTOMER', 8803, 98650002, 'arr_potential', '128000.00', 128000.0000, NULL, NULL, NULL, 0, 0, 'admin', '2026-12-20 10:00:00', 'admin', '2026-12-20 10:00:00'),
+(98651015, 100000, 'CUSTOMER', 8803, 98650003, 'renewal_date', '2027-09-15', NULL, '2027-09-15 00:00:00', NULL, NULL, 0, 0, 'admin', '2026-12-20 10:00:00', 'admin', '2026-12-20 10:00:00'),
+(98651016, 100000, 'CUSTOMER', 8803, 98650004, 'compliance_tags', 'SSO', NULL, NULL, NULL, '["SSO"]', 0, 0, 'admin', '2026-12-20 10:00:00', 'admin', '2026-12-20 10:00:00'),
+(98651017, 100000, 'CUSTOMER', 8803, 98650005, 'is_benchmark', 'false', NULL, NULL, 0, NULL, 0, 0, 'admin', '2026-12-20 10:00:00', 'admin', '2026-12-20 10:00:00'),
+-- 客户 8904 华星零售集团
+(98651018, 100000, 'CUSTOMER', 8904, 98650001, 'deployment_mode', 'HYBRID', NULL, NULL, NULL, NULL, 0, 0, 'admin', '2026-12-20 10:00:00', 'admin', '2026-12-20 10:00:00'),
+(98651019, 100000, 'CUSTOMER', 8904, 98650002, 'arr_potential', '260000.00', 260000.0000, NULL, NULL, NULL, 0, 0, 'admin', '2026-12-20 10:00:00', 'admin', '2026-12-20 10:00:00'),
+(98651020, 100000, 'CUSTOMER', 8904, 98650003, 'renewal_date', '2027-05-01', NULL, '2027-05-01 00:00:00', NULL, NULL, 0, 0, 'admin', '2026-12-20 10:00:00', 'admin', '2026-12-20 10:00:00'),
+(98651021, 100000, 'CUSTOMER', 8904, 98650004, 'compliance_tags', 'ISO27001,SSO', NULL, NULL, NULL, '["ISO27001","SSO"]', 0, 0, 'admin', '2026-12-20 10:00:00', 'admin', '2026-12-20 10:00:00'),
+-- 客户 8905 澜川教育科技
+(98651022, 100000, 'CUSTOMER', 8905, 98650001, 'deployment_mode', 'SAAS', NULL, NULL, NULL, NULL, 0, 0, 'admin', '2026-12-20 10:00:00', 'admin', '2026-12-20 10:00:00'),
+(98651023, 100000, 'CUSTOMER', 8905, 98650002, 'arr_potential', '195000.00', 195000.0000, NULL, NULL, NULL, 0, 0, 'admin', '2026-12-20 10:00:00', 'admin', '2026-12-20 10:00:00'),
+(98651024, 100000, 'CUSTOMER', 8905, 98650003, 'renewal_date', '2027-08-20', NULL, '2027-08-20 00:00:00', NULL, NULL, 0, 0, 'admin', '2026-12-20 10:00:00', 'admin', '2026-12-20 10:00:00'),
+-- 客户 2800001 华东智联科技有限公司
+(98651025, 100000, 'CUSTOMER', 2800001, 98650001, 'deployment_mode', 'HYBRID', NULL, NULL, NULL, NULL, 0, 0, 'admin', '2026-12-20 10:00:00', 'admin', '2026-12-20 10:00:00'),
+(98651026, 100000, 'CUSTOMER', 2800001, 98650002, 'arr_potential', '560000.00', 560000.0000, NULL, NULL, NULL, 0, 0, 'admin', '2026-12-20 10:00:00', 'admin', '2026-12-20 10:00:00'),
+(98651027, 100000, 'CUSTOMER', 2800001, 98650003, 'renewal_date', '2027-12-31', NULL, '2027-12-31 00:00:00', NULL, NULL, 0, 0, 'admin', '2026-12-20 10:00:00', 'admin', '2026-12-20 10:00:00'),
+(98651028, 100000, 'CUSTOMER', 2800001, 98650004, 'compliance_tags', 'MLPS3,ISO27001,SSO,ERP_SYNC', NULL, NULL, NULL, '["MLPS3","ISO27001","SSO","ERP_SYNC"]', 0, 0, 'admin', '2026-12-20 10:00:00', 'admin', '2026-12-20 10:00:00'),
+(98651029, 100000, 'CUSTOMER', 2800001, 98650005, 'is_benchmark', 'true', NULL, NULL, 1, NULL, 0, 0, 'admin', '2026-12-20 10:00:00', 'admin', '2026-12-20 10:00:00');
+
+INSERT INTO cloud_flow_db.crm_saved_view
+(view_id, tenant_id, object_type, view_name, view_type, group_by_field, visible_columns_json, filter_dsl_json, sort_config_json, share_scope, owner_id, owner_name, dept_id, is_default_flag, sort_no, deleted, version, create_by, create_time, update_by, update_time)
+VALUES
+(98652001, 100000, 'CUSTOMER', '全员·高潜私有化大客户', 'TABLE', NULL,
+ '[{"columnKey":"cf.deployment_mode","visible":true,"sortNo":1},{"columnKey":"cf.arr_potential","visible":true,"sortNo":2},{"columnKey":"cf.renewal_date","visible":true,"sortNo":3},{"columnKey":"cf.compliance_tags","visible":true,"sortNo":4}]',
+ '{"logic":"AND","conditions":[{"fieldKey":"deployment_mode","source":"CUSTOM","operator":"EQ","value":"PRIVATE"},{"fieldKey":"arr_potential","source":"CUSTOM","operator":"GTE","value":"200000"}]}',
+ '{"field":"arr_potential","direction":"DESC"}', 'TENANT', 1, 'admin', NULL, 0, 1, 0, 0, 'admin', '2026-12-20 11:00:00', 'admin', '2026-12-20 11:00:00'),
+(98652002, 100000, 'CUSTOMER', '全员·按部署形态动态看板', 'KANBAN', 'cf.deployment_mode',
+ '[{"columnKey":"cf.deployment_mode","visible":true,"sortNo":1},{"columnKey":"cf.arr_potential","visible":true,"sortNo":2},{"columnKey":"cf.renewal_date","visible":true,"sortNo":3}]',
+ '{"logic":"AND","conditions":[]}',
+ NULL, 'TENANT', 1, 'admin', NULL, 0, 2, 0, 0, 'admin', '2026-12-20 11:05:00', 'admin', '2026-12-20 11:05:00'),
+(98652003, 100000, 'CUSTOMER', '部门·按客户分层分组视图', 'GROUPED', 'levelCode',
+ '[{"columnKey":"cf.deployment_mode","visible":true,"sortNo":1},{"columnKey":"cf.arr_potential","visible":true,"sortNo":2}]',
+ '{"logic":"AND","conditions":[]}',
+ NULL, 'DEPT', 1, 'admin', 100, 0, 3, 0, 0, 'admin', '2026-12-20 11:10:00', 'admin', '2026-12-20 11:10:00'),
+(98652004, 100000, 'CUSTOMER', '我的标杆案例客户清单', 'TABLE', NULL,
+ '[{"columnKey":"cf.deployment_mode","visible":true,"sortNo":1},{"columnKey":"cf.arr_potential","visible":true,"sortNo":2},{"columnKey":"cf.is_benchmark","visible":true,"sortNo":3}]',
+ '{"logic":"AND","conditions":[{"fieldKey":"is_benchmark","source":"CUSTOM","operator":"EQ","value":"true"}]}',
+ NULL, 'PRIVATE', 1, 'admin', NULL, 0, 4, 0, 0, 'admin', '2026-12-20 11:15:00', 'admin', '2026-12-20 11:15:00');
+
+-- ---------- 6. V2-HR-05 算薪发薪前环比异常波动自动审计与归因穿透 ----------
+-- 6.1 配套 3 个算薪周期与 3 个演示批次（按 create_time 倒序置顶展示：阻断态 / 待核态 / 封存基线通过态）
+INSERT INTO cloud_flow_db.hr_payroll_period
+(period_id, tenant_id, period_name, start_date, end_date, frequency, pay_date, status, remark, deleted, version, create_by, create_time, update_by, update_time)
+VALUES
+(98500001, 100000, '2026年11月封存基线周期', '2026-11-01', '2026-11-30', 'MONTHLY', '2026-12-05', 'CLOSED', 'V2-HR-05 环比审计基线已封存周期', 0, 1, 'admin', '2026-11-28 09:00:00', 'admin', '2026-12-05 18:00:00'),
+(98500002, 100000, '2026年12月发薪审计周期', '2026-12-01', '2026-12-31', 'MONTHLY', '2027-01-05', 'OPEN', 'V2-HR-05 发薪前环比异常波动演示周期', 0, 0, 'admin', '2026-12-28 09:00:00', 'admin', '2026-12-31 10:00:00'),
+(98500003, 100000, '2027年01月年终奖专项周期', '2027-01-01', '2027-01-31', 'MONTHLY', '2027-01-20', 'OPEN', 'V2-HR-05 待人工核实解锁发薪演示周期', 0, 0, 'admin', '2026-12-31 11:00:00', 'admin', '2026-12-31 11:00:00');
+
+INSERT INTO cloud_flow_db.hr_payroll_batch
+(batch_id, tenant_id, batch_no, payroll_period_id, posting_date, employee_count, validate_attendance_flag, deduct_unverified_flag, status, slip_created_flag, slip_submitted_flag, total_gross, total_deduction, total_tax, total_net, calc_start_time, calc_end_time, deleted, version, create_by, create_time, update_by, update_time)
+VALUES
+(98500001, 100000, 'HR_P-202611-BASE', 98500001, '2026-12-05', 5, 1, 0, 'PAID', 1, 1, 180000.00, 42600.00, 23500.00, 137400.00, '2026-11-29 10:00:00', '2026-11-29 10:02:00', 0, 2, 'admin', '2026-12-29 10:00:00', 'admin', '2026-12-29 10:05:00'),
+(98500002, 100000, 'HR_P-202612-AUDIT', 98500002, '2027-01-05', 5, 1, 0, 'CALCULATED', 1, 0, 198200.00, 50740.00, 27040.00, 147460.00, '2026-12-31 10:00:00', '2026-12-31 10:01:30', 0, 1, 'admin', '2026-12-31 10:00:00', 'admin', '2026-12-31 10:01:30'),
+(98500003, 100000, 'HR_P-202701-BONUS', 98500003, '2027-01-20', 2, 0, 0, 'CALCULATED', 1, 0, 88000.00, 20600.00, 12500.00, 67400.00, '2026-12-31 11:30:00', '2026-12-31 11:30:40', 0, 1, 'admin', '2026-12-31 11:30:00', 'admin', '2026-12-31 11:30:40');
+
+-- 6.2 基线与本期工资单（components 与金额严格满足 100% 财务守恒，支持前端直接点击「重算差异审计」）
+INSERT INTO cloud_flow_db.hr_salary_slip
+(id, tenant_id, employee_id, batch_id, period_month, gross_total, deduction_total, net_total, tax_amount, benefit_amount, current_tax, components, pay_date, status, employee_confirmed, create_time, update_time, create_by, update_by, deleted, version)
+VALUES
+-- 基线批次 98500001 (2026-11, PAID)
+(98510001, 100000, 1, 98500001, '2026-11', 50000.00, 12500.00, 37500.00, 8000.00, 4500.00, 8000.00,
+ '[{"code":"BASE","kind":"EARNING","name":"基本工资","amount":30000},{"code":"PERF","kind":"EARNING","name":"绩效","amount":15000},{"code":"ALLOW","kind":"EARNING","name":"补贴","amount":5000},{"code":"SI","kind":"DEDUCTION","name":"五险一金","amount":4500},{"code":"TAX","kind":"DEDUCTION","name":"个税","amount":8000}]',
+ '2026-12-05', 'PAID', 1, '2026-11-29 10:01:00', '2026-12-05 18:00:00', 'admin', 'admin', 0, 1),
+(98510002, 100000, 1001, 98500001, '2026-11', 44000.00, 10500.00, 33500.00, 6300.00, 4200.00, 6300.00,
+ '[{"code":"BASE","kind":"EARNING","name":"基本工资","amount":28000},{"code":"PERF","kind":"EARNING","name":"绩效","amount":12000},{"code":"ALLOW","kind":"EARNING","name":"补贴","amount":4000},{"code":"SI","kind":"DEDUCTION","name":"五险一金","amount":4200},{"code":"TAX","kind":"DEDUCTION","name":"个税","amount":6300}]',
+ '2026-12-05', 'PAID', 1, '2026-11-29 10:01:00', '2026-12-05 18:00:00', 'admin', 'admin', 0, 1),
+(98510003, 100000, 1004, 98500001, '2026-11', 28000.00, 6800.00, 21200.00, 3200.00, 3600.00, 3200.00,
+ '[{"code":"BASE","kind":"EARNING","name":"基本工资","amount":22000},{"code":"PERF","kind":"EARNING","name":"绩效","amount":6000},{"code":"SI","kind":"DEDUCTION","name":"五险一金","amount":3600},{"code":"TAX","kind":"DEDUCTION","name":"个税","amount":3200}]',
+ '2026-12-05', 'PAID', 1, '2026-11-29 10:01:00', '2026-12-05 18:00:00', 'admin', 'admin', 0, 1),
+(98510004, 100000, 1005, 98500001, '2026-11', 32000.00, 7600.00, 24400.00, 3800.00, 3800.00, 3800.00,
+ '[{"code":"BASE","kind":"EARNING","name":"基本工资","amount":24000},{"code":"PERF","kind":"EARNING","name":"绩效","amount":8000},{"code":"SI","kind":"DEDUCTION","name":"五险一金","amount":3800},{"code":"TAX","kind":"DEDUCTION","name":"个税","amount":3800}]',
+ '2026-12-05', 'PAID', 1, '2026-11-29 10:01:00', '2026-12-05 18:00:00', 'admin', 'admin', 0, 1),
+(98510005, 100000, 1006, 98500001, '2026-11', 26000.00, 5200.00, 20800.00, 2200.00, 3000.00, 2200.00,
+ '[{"code":"BASE","kind":"EARNING","name":"基本工资","amount":20000},{"code":"PERF","kind":"EARNING","name":"绩效","amount":6000},{"code":"SI","kind":"DEDUCTION","name":"五险一金","amount":3000},{"code":"TAX","kind":"DEDUCTION","name":"个税","amount":2200}]',
+ '2026-12-05', 'PAID', 1, '2026-11-29 10:01:00', '2026-12-05 18:00:00', 'admin', 'admin', 0, 1),
+-- 本期审计批次 98500002 (2026-12, DRAFT 待发薪提交)
+(98510011, 100000, 1, 98500002, '2026-12', 50000.00, 12500.00, 37500.00, 8000.00, 4500.00, 8000.00,
+ '[{"code":"BASE","kind":"EARNING","name":"基本工资","amount":30000},{"code":"PERF","kind":"EARNING","name":"绩效","amount":15000},{"code":"ALLOW","kind":"EARNING","name":"补贴","amount":5000},{"code":"SI","kind":"DEDUCTION","name":"五险一金","amount":4500},{"code":"TAX","kind":"DEDUCTION","name":"个税","amount":8000}]',
+ '2027-01-05', 'DRAFT', 0, '2026-12-31 10:01:00', '2026-12-31 10:01:00', 'admin', 'admin', 0, 0),
+(98510012, 100000, 1001, 98500002, '2026-12', 52000.00, 12100.00, 39900.00, 7900.00, 4200.00, 7900.00,
+ '[{"code":"BASE","kind":"EARNING","name":"基本工资","amount":28000},{"code":"PERF","kind":"EARNING","name":"绩效","amount":12000},{"code":"ALLOW","kind":"EARNING","name":"补贴","amount":4000},{"code":"BONUS","kind":"EARNING","name":"季度项目奖金","amount":8000},{"code":"SI","kind":"DEDUCTION","name":"五险一金","amount":4200},{"code":"TAX","kind":"DEDUCTION","name":"个税","amount":7900}]',
+ '2027-01-05', 'DRAFT', 0, '2026-12-31 10:01:00', '2026-12-31 10:01:00', 'admin', 'admin', 0, 0),
+(98510013, 100000, 1004, 98500002, '2026-12', 28000.00, 9860.00, 18140.00, 2660.00, 3600.00, 2660.00,
+ '[{"code":"BASE","kind":"EARNING","name":"基本工资","amount":22000},{"code":"PERF","kind":"EARNING","name":"绩效","amount":6000},{"code":"SI","kind":"DEDUCTION","name":"五险一金","amount":3600},{"code":"TAX","kind":"DEDUCTION","name":"个税","amount":2660},{"code":"LEAVE","kind":"DEDUCTION","name":"事假缺勤扣款","amount":3600}]',
+ '2027-01-05', 'DRAFT', 0, '2026-12-31 10:01:00', '2026-12-31 10:01:00', 'admin', 'admin', 0, 0),
+(98510014, 100000, 1005, 98500002, '2026-12', 33200.00, 7780.00, 25420.00, 3980.00, 3800.00, 3980.00,
+ '[{"code":"BASE","kind":"EARNING","name":"基本工资","amount":24000},{"code":"PERF","kind":"EARNING","name":"绩效","amount":8000},{"code":"OT","kind":"EARNING","name":"加班费","amount":1200},{"code":"SI","kind":"DEDUCTION","name":"五险一金","amount":3800},{"code":"TAX","kind":"DEDUCTION","name":"个税","amount":3980}]',
+ '2027-01-05', 'DRAFT', 0, '2026-12-31 10:01:00', '2026-12-31 10:01:00', 'admin', 'admin', 0, 0),
+(98510015, 100000, 1002, 98500002, '2026-12', 35000.00, 8500.00, 26500.00, 4500.00, 4000.00, 4500.00,
+ '[{"code":"BASE","kind":"EARNING","name":"基本工资","amount":25000},{"code":"PERF","kind":"EARNING","name":"绩效","amount":10000},{"code":"SI","kind":"DEDUCTION","name":"五险一金","amount":4000},{"code":"TAX","kind":"DEDUCTION","name":"个税","amount":4500}]',
+ '2027-01-05', 'DRAFT', 0, '2026-12-31 10:01:00', '2026-12-31 10:01:00', 'admin', 'admin', 0, 0),
+-- 专项奖金批次 98500003 (2027-01, DRAFT，0 阻断 1 待核，可直接点确认解锁审批)
+(98510021, 100000, 1, 98500003, '2027-01', 55000.00, 13200.00, 41800.00, 8700.00, 4500.00, 8700.00,
+ '[{"code":"BASE","kind":"EARNING","name":"基本工资","amount":30000},{"code":"PERF","kind":"EARNING","name":"绩效","amount":15000},{"code":"ALLOW","kind":"EARNING","name":"补贴","amount":5000},{"code":"BONUS","kind":"EARNING","name":"年终嘉奖奖金","amount":5000},{"code":"SI","kind":"DEDUCTION","name":"五险一金","amount":4500},{"code":"TAX","kind":"DEDUCTION","name":"个税","amount":8700}]',
+ '2027-01-20', 'DRAFT', 0, '2026-12-31 11:30:20', '2026-12-31 11:30:20', 'admin', 'admin', 0, 0),
+(98510022, 100000, 1004, 98500003, '2027-01', 33000.00, 7400.00, 25600.00, 3800.00, 3600.00, 3800.00,
+ '[{"code":"BASE","kind":"EARNING","name":"基本工资","amount":22000},{"code":"PERF","kind":"EARNING","name":"绩效","amount":6000},{"code":"BONUS","kind":"EARNING","name":"年终结账奖金","amount":5000},{"code":"SI","kind":"DEDUCTION","name":"五险一金","amount":3600},{"code":"TAX","kind":"DEDUCTION","name":"个税","amount":3800}]',
+ '2027-01-20', 'DRAFT', 0, '2026-12-31 11:30:20', '2026-12-31 11:30:20', 'admin', 'admin', 0, 0);
+
+INSERT INTO cloud_flow_db.hr_payroll_batch_employee
+(batch_employee_id, tenant_id, batch_id, employee_id, employee_name, salary_slip_id, calc_status, gross_total, net_total, create_by, create_time, update_by, update_time)
+VALUES
+(98520001, 100000, 98500001, 1, 'Admin', 98510001, 'COMPLETED', 50000.00, 37500.00, 'admin', '2026-11-29 10:01:00', 'admin', '2026-11-29 10:01:00'),
+(98520002, 100000, 98500001, 1001, '赵HR', 98510002, 'COMPLETED', 44000.00, 33500.00, 'admin', '2026-11-29 10:01:00', 'admin', '2026-11-29 10:01:00'),
+(98520003, 100000, 98500001, 1004, '王财务', 98510003, 'COMPLETED', 28000.00, 21200.00, 'admin', '2026-11-29 10:01:00', 'admin', '2026-11-29 10:01:00'),
+(98520004, 100000, 98500001, 1005, '测试开发', 98510004, 'COMPLETED', 32000.00, 24400.00, 'admin', '2026-11-29 10:01:00', 'admin', '2026-11-29 10:01:00'),
+(98520005, 100000, 98500001, 1006, '数据分析', 98510005, 'COMPLETED', 26000.00, 20800.00, 'admin', '2026-11-29 10:01:00', 'admin', '2026-11-29 10:01:00'),
+(98520011, 100000, 98500002, 1, 'Admin', 98510011, 'COMPLETED', 50000.00, 37500.00, 'admin', '2026-12-31 10:01:00', 'admin', '2026-12-31 10:01:00'),
+(98520012, 100000, 98500002, 1001, '赵HR', 98510012, 'COMPLETED', 52000.00, 39900.00, 'admin', '2026-12-31 10:01:00', 'admin', '2026-12-31 10:01:00'),
+(98520013, 100000, 98500002, 1004, '王财务', 98510013, 'COMPLETED', 28000.00, 18140.00, 'admin', '2026-12-31 10:01:00', 'admin', '2026-12-31 10:01:00'),
+(98520014, 100000, 98500002, 1005, '测试开发', 98510014, 'COMPLETED', 33200.00, 25420.00, 'admin', '2026-12-31 10:01:00', 'admin', '2026-12-31 10:01:00'),
+(98520015, 100000, 98500002, 1002, '前端测试', 98510015, 'COMPLETED', 35000.00, 26500.00, 'admin', '2026-12-31 10:01:00', 'admin', '2026-12-31 10:01:00'),
+(98520021, 100000, 98500003, 1, 'Admin', 98510021, 'COMPLETED', 55000.00, 41800.00, 'admin', '2026-12-31 11:30:20', 'admin', '2026-12-31 11:30:20'),
+(98520022, 100000, 98500003, 1004, '王财务', 98510022, 'COMPLETED', 33000.00, 25600.00, 'admin', '2026-12-31 11:30:20', 'admin', '2026-12-31 11:30:20');
+
+-- 6.3 环比异常审计主表与逐人 100% 守恒确定性归因明细
+INSERT INTO cloud_flow_db.hr_payroll_variance_audit
+(audit_id, tenant_id, batch_id, baseline_batch_id, warn_pct_threshold, warn_abs_threshold, blocker_count, warning_count, confirmed_warning_count, info_count, prev_total_gross, curr_total_gross, total_gross_delta, prev_total_net, curr_total_net, total_net_delta, audit_status, audited_time, deleted, version, create_by, create_time, update_by, update_time)
+VALUES
+(98660001, 100000, 98500001, NULL, 15.00, 2000.00, 0, 0, 0, 5, 180000.00, 180000.00, 0.00, 137400.00, 137400.00, 0.00, 'PASSED', '2026-11-29 10:02:00', 0, 1, 'admin', '2026-11-29 10:02:00', 'admin', '2026-11-29 10:05:00'),
+(98660002, 100000, 98500002, 98500001, 15.00, 2000.00, 1, 3, 1, 2, 180000.00, 198200.00, 18200.00, 137400.00, 147460.00, 10060.00, 'BLOCKED', '2026-12-31 10:01:30', 0, 1, 'admin', '2026-12-31 10:01:30', 'admin', '2026-12-31 10:12:00'),
+(98660003, 100000, 98500003, 98500001, 15.00, 2000.00, 0, 2, 1, 0, 78000.00, 88000.00, 10000.00, 58700.00, 67400.00, 8700.00, 'PENDING_CONFIRM', '2026-12-31 11:30:40', 0, 1, 'admin', '2026-12-31 11:30:40', 'admin', '2026-12-31 11:35:00');
+
+INSERT INTO cloud_flow_db.hr_payroll_variance_item
+(item_id, tenant_id, audit_id, batch_id, employee_id, employee_name, dept_name, salary_slip_id, prev_salary_slip_id, change_category, severity, reason_summary, prev_gross, curr_gross, prev_tax, curr_tax, prev_net, curr_net, net_delta, net_delta_pct, attribution_json, confirmed_flag, confirm_remark, confirmed_by, confirmed_time, deleted, version, create_by, create_time, update_by, update_time)
+VALUES
+-- 批次 98500002 (HR_P-202612-AUDIT): 1 红线阻断 + 3 高波动预警(1已核/2待核) + 2 常规项，逐人 ΣnetImpact === netDelta
+(98661001, 100000, 98660002, 98500002, 1002, '前端测试', '前端组', 98510015, NULL, 'BLOCKER', 'BLOCKER',
+ '员工尚未维护有效主薪资银行卡，禁止发薪提交', 0.00, 35000.00, 0.00, 4500.00, 0.00, 26500.00, 26500.00, 100.00,
+ '[{"itemKey":"BASE_GROSS","itemName":"基础应发变动","direction":"INCREASE","prevAmount":0.00,"currAmount":25000.00,"netImpact":25000.00,"formulaNote":"本期基础应发 25000.00 - 上期 0.00"},{"itemKey":"VARIABLE_EARNING","itemName":"加班/提成/奖金变动","direction":"INCREASE","prevAmount":0.00,"currAmount":10000.00,"netImpact":10000.00,"formulaNote":"本期浮动收入 10000.00 - 上期 0.00"},{"itemKey":"BENEFIT_PERSONAL","itemName":"社保公积金个人扣款差","direction":"DECREASE","prevAmount":0.00,"currAmount":4000.00,"netImpact":-4000.00,"formulaNote":"上期扣款 0.00 - 本期 4000.00"},{"itemKey":"PERSONAL_TAX","itemName":"累计预扣个税差","direction":"DECREASE","prevAmount":0.00,"currAmount":4500.00,"netImpact":-4500.00,"formulaNote":"上期个税 0.00 - 本期 4500.00"}]',
+ 0, NULL, NULL, NULL, 0, 0, 'admin', '2026-12-31 10:01:30', 'admin', '2026-12-31 10:01:30'),
+
+(98661002, 100000, 98660002, 98500002, 1001, '赵HR', '人力资源部', 98510012, 98510002, 'SPIKE', 'WARNING',
+ '实发环比增长 +6400.00 元（+19.10%），触发高波动预警（季度项目奖金发放）', 44000.00, 52000.00, 6300.00, 7900.00, 33500.00, 39900.00, 6400.00, 19.10,
+ '[{"itemKey":"BASE_GROSS","itemName":"基础应发变动","direction":"NEUTRAL","prevAmount":28000.00,"currAmount":28000.00,"netImpact":0.00,"formulaNote":"本期基础应发 28000.00 - 上期 28000.00"},{"itemKey":"VARIABLE_EARNING","itemName":"加班/提成/奖金变动","direction":"INCREASE","prevAmount":16000.00,"currAmount":24000.00,"netImpact":8000.00,"formulaNote":"本期浮动收入 24000.00 - 上期 16000.00（含季度项目奖金 8000.00）"},{"itemKey":"BENEFIT_PERSONAL","itemName":"社保公积金个人扣款差","direction":"NEUTRAL","prevAmount":4200.00,"currAmount":4200.00,"netImpact":0.00,"formulaNote":"上期扣款 4200.00 - 本期 4200.00"},{"itemKey":"PERSONAL_TAX","itemName":"累计预扣个税差","direction":"DECREASE","prevAmount":6300.00,"currAmount":7900.00,"netImpact":-1600.00,"formulaNote":"上期个税 6300.00 - 本期 7900.00"}]',
+ 0, NULL, NULL, NULL, 0, 0, 'admin', '2026-12-31 10:01:30', 'admin', '2026-12-31 10:01:30'),
+
+(98661003, 100000, 98660002, 98500002, 1004, '王财务', '财务部', 98510013, 98510003, 'DROP', 'WARNING',
+ '实发环比下降 -3060.00 元（-14.43%），触发绝对差额 ≥ 2000 元预警（含事假缺勤扣款）', 28000.00, 28000.00, 3200.00, 2660.00, 21200.00, 18140.00, -3060.00, -14.43,
+ '[{"itemKey":"BASE_GROSS","itemName":"基础应发变动","direction":"NEUTRAL","prevAmount":22000.00,"currAmount":22000.00,"netImpact":0.00,"formulaNote":"本期基础应发 22000.00 - 上期 22000.00"},{"itemKey":"VARIABLE_EARNING","itemName":"加班/提成/奖金变动","direction":"NEUTRAL","prevAmount":6000.00,"currAmount":6000.00,"netImpact":0.00,"formulaNote":"本期浮动收入 6000.00 - 上期 6000.00"},{"itemKey":"BENEFIT_PERSONAL","itemName":"社保公积金个人扣款差","direction":"NEUTRAL","prevAmount":3600.00,"currAmount":3600.00,"netImpact":0.00,"formulaNote":"上期扣款 3600.00 - 本期 3600.00"},{"itemKey":"PERSONAL_TAX","itemName":"累计预扣个税差","direction":"INCREASE","prevAmount":3200.00,"currAmount":2660.00,"netImpact":540.00,"formulaNote":"上期个税 3200.00 - 本期 2660.00"},{"itemKey":"ATTENDANCE_LEAVE_DEDUCT","itemName":"考勤与无薪假扣款差","direction":"DECREASE","prevAmount":0.00,"currAmount":3600.00,"netImpact":-3600.00,"formulaNote":"上期缺勤扣款 0.00 - 本期事假缺勤扣款 3600.00"}]',
+ 1, '已核对 12 月事假审批单（共 3 天无薪事假），扣款口径准确无误', 'admin', '2026-12-31 10:12:00', 0, 1, 'admin', '2026-12-31 10:01:30', 'admin', '2026-12-31 10:12:00'),
+
+(98661004, 100000, 98660002, 98500002, 1006, '数据分析', '财务部', NULL, 98510005, 'OFFBOARD', 'WARNING',
+ '上期在册本期未入批（疑似离职或停薪），请核实离职结算或停发依据', 26000.00, 0.00, 2200.00, 0.00, 20800.00, 0.00, -20800.00, -100.00,
+ '[{"itemKey":"BASE_GROSS","itemName":"基础应发变动","direction":"DECREASE","prevAmount":20000.00,"currAmount":0.00,"netImpact":-20000.00,"formulaNote":"本期基础应发 0.00 - 上期 20000.00"},{"itemKey":"VARIABLE_EARNING","itemName":"加班/提成/奖金变动","direction":"DECREASE","prevAmount":6000.00,"currAmount":0.00,"netImpact":-6000.00,"formulaNote":"本期浮动收入 0.00 - 上期 6000.00"},{"itemKey":"BENEFIT_PERSONAL","itemName":"社保公积金个人扣款差","direction":"INCREASE","prevAmount":3000.00,"currAmount":0.00,"netImpact":3000.00,"formulaNote":"上期扣款 3000.00 - 本期 0.00"},{"itemKey":"PERSONAL_TAX","itemName":"累计预扣个税差","direction":"INCREASE","prevAmount":2200.00,"currAmount":0.00,"netImpact":2200.00,"formulaNote":"上期个税 2200.00 - 本期 0.00"}]',
+ 0, NULL, NULL, NULL, 0, 0, 'admin', '2026-12-31 10:01:30', 'admin', '2026-12-31 10:01:30'),
+
+(98661005, 100000, 98660002, 98500002, 1005, '测试开发', '后端组', 98510014, 98510004, 'NORMAL', 'INFO',
+ '环比波动在阈值范围内（实发 +1020.00 元，+4.18%）', 32000.00, 33200.00, 3800.00, 3980.00, 24400.00, 25420.00, 1020.00, 4.18,
+ '[{"itemKey":"BASE_GROSS","itemName":"基础应发变动","direction":"NEUTRAL","prevAmount":24000.00,"currAmount":24000.00,"netImpact":0.00,"formulaNote":"本期基础应发 24000.00 - 上期 24000.00"},{"itemKey":"VARIABLE_EARNING","itemName":"加班/提成/奖金变动","direction":"INCREASE","prevAmount":8000.00,"currAmount":9200.00,"netImpact":1200.00,"formulaNote":"本期浮动收入 9200.00 - 上期 8000.00（含加班费 1200.00）"},{"itemKey":"BENEFIT_PERSONAL","itemName":"社保公积金个人扣款差","direction":"NEUTRAL","prevAmount":3800.00,"currAmount":3800.00,"netImpact":0.00,"formulaNote":"上期扣款 3800.00 - 本期 3800.00"},{"itemKey":"PERSONAL_TAX","itemName":"累计预扣个税差","direction":"DECREASE","prevAmount":3800.00,"currAmount":3980.00,"netImpact":-180.00,"formulaNote":"上期个税 3800.00 - 本期 3980.00"}]',
+ 0, NULL, NULL, NULL, 0, 0, 'admin', '2026-12-31 10:01:30', 'admin', '2026-12-31 10:01:30'),
+
+(98661006, 100000, 98660002, 98500002, 1, 'Admin', '星源云流数字科技有限公司', 98510011, 98510001, 'NORMAL', 'INFO',
+ '与上期实发持平', 50000.00, 50000.00, 8000.00, 8000.00, 37500.00, 37500.00, 0.00, 0.00,
+ '[{"itemKey":"BASE_GROSS","itemName":"基础应发变动","direction":"NEUTRAL","prevAmount":30000.00,"currAmount":30000.00,"netImpact":0.00,"formulaNote":"本期基础应发 30000.00 - 上期 30000.00"},{"itemKey":"VARIABLE_EARNING","itemName":"加班/提成/奖金变动","direction":"NEUTRAL","prevAmount":20000.00,"currAmount":20000.00,"netImpact":0.00,"formulaNote":"本期浮动收入 20000.00 - 上期 20000.00"},{"itemKey":"BENEFIT_PERSONAL","itemName":"社保公积金个人扣款差","direction":"NEUTRAL","prevAmount":4500.00,"currAmount":4500.00,"netImpact":0.00,"formulaNote":"上期扣款 4500.00 - 本期 4500.00"},{"itemKey":"PERSONAL_TAX","itemName":"累计预扣个税差","direction":"NEUTRAL","prevAmount":8000.00,"currAmount":8000.00,"netImpact":0.00,"formulaNote":"上期个税 8000.00 - 本期 8000.00"}]',
+ 0, NULL, NULL, NULL, 0, 0, 'admin', '2026-12-31 10:01:30', 'admin', '2026-12-31 10:01:30'),
+
+-- 批次 98500003 (HR_P-202701-BONUS): 0 阻断 + 2 预警(1已核/1待核)，确认剩余 1 项即解锁审批
+(98661007, 100000, 98660003, 98500003, 1, 'Admin', '星源云流数字科技有限公司', 98510021, 98510001, 'SPIKE', 'WARNING',
+ '实发环比增长 +4300.00 元（+11.47%），触发绝对差额 ≥ 2000 元预警（年终嘉奖奖金）', 50000.00, 55000.00, 8000.00, 8700.00, 37500.00, 41800.00, 4300.00, 11.47,
+ '[{"itemKey":"BASE_GROSS","itemName":"基础应发变动","direction":"NEUTRAL","prevAmount":30000.00,"currAmount":30000.00,"netImpact":0.00,"formulaNote":"本期基础应发 30000.00 - 上期 30000.00"},{"itemKey":"VARIABLE_EARNING","itemName":"加班/提成/奖金变动","direction":"INCREASE","prevAmount":20000.00,"currAmount":25000.00,"netImpact":5000.00,"formulaNote":"本期浮动收入 25000.00 - 上期 20000.00（含年终嘉奖奖金 5000.00）"},{"itemKey":"BENEFIT_PERSONAL","itemName":"社保公积金个人扣款差","direction":"NEUTRAL","prevAmount":4500.00,"currAmount":4500.00,"netImpact":0.00,"formulaNote":"上期扣款 4500.00 - 本期 4500.00"},{"itemKey":"PERSONAL_TAX","itemName":"累计预扣个税差","direction":"DECREASE","prevAmount":8000.00,"currAmount":8700.00,"netImpact":-700.00,"formulaNote":"上期个税 8000.00 - 本期 8700.00"}]',
+ 1, '已核对高管年终嘉奖决议，奖金发放金额一致', 'admin', '2026-12-31 11:35:00', 0, 1, 'admin', '2026-12-31 11:30:40', 'admin', '2026-12-31 11:35:00'),
+
+(98661008, 100000, 98660003, 98500003, 1004, '王财务', '财务部', 98510022, 98510003, 'SPIKE', 'WARNING',
+ '实发环比增长 +4400.00 元（+20.75%），触发高波动预警（年终结账奖金待人工确认）', 28000.00, 33000.00, 3200.00, 3800.00, 21200.00, 25600.00, 4400.00, 20.75,
+ '[{"itemKey":"BASE_GROSS","itemName":"基础应发变动","direction":"NEUTRAL","prevAmount":22000.00,"currAmount":22000.00,"netImpact":0.00,"formulaNote":"本期基础应发 22000.00 - 上期 22000.00"},{"itemKey":"VARIABLE_EARNING","itemName":"加班/提成/奖金变动","direction":"INCREASE","prevAmount":6000.00,"currAmount":11000.00,"netImpact":5000.00,"formulaNote":"本期浮动收入 11000.00 - 上期 6000.00（含年终结账奖金 5000.00）"},{"itemKey":"BENEFIT_PERSONAL","itemName":"社保公积金个人扣款差","direction":"NEUTRAL","prevAmount":3600.00,"currAmount":3600.00,"netImpact":0.00,"formulaNote":"上期扣款 3600.00 - 本期 3600.00"},{"itemKey":"PERSONAL_TAX","itemName":"累计预扣个税差","direction":"DECREASE","prevAmount":3200.00,"currAmount":3800.00,"netImpact":-600.00,"formulaNote":"上期个税 3200.00 - 本期 3800.00"}]',
+ 0, NULL, NULL, NULL, 0, 0, 'admin', '2026-12-31 11:30:40', 'admin', '2026-12-31 11:30:40');
+
+SET FOREIGN_KEY_CHECKS = 1;
+-- [V2-WAVE1-DEMO-END]
