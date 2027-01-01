@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.oa.kb.mapper.OaKbPageCommentMapper">
+
+    <sql id="Base_Column_List">
+        comment_id, tenant_id, page_id, parent_comment_id, block_id, quote_text,
+        content, mention_user_ids, resolved_flag, resolved_by, resolved_time,
+        author_id, author_name, deleted, version,
+        create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectByPageId" resultType="com.cloudflow.oa.kb.entity.OaKbPageComment">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_kb_page_comment
+        WHERE tenant_id = #{tenantId}
+          AND page_id = #{pageId}
+          AND deleted = 0
+        ORDER BY create_time ASC, comment_id ASC
+    </select>
+
+    <select id="selectByIdAndTenant" resultType="com.cloudflow.oa.kb.entity.OaKbPageComment">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_kb_page_comment
+        WHERE tenant_id = #{tenantId}
+          AND comment_id = #{commentId}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <update id="updateResolvedStatus">
+        UPDATE oa_kb_page_comment
+        SET resolved_flag = #{resolvedFlag},
+            resolved_by = #{resolvedBy},
+            resolved_time = #{resolvedTime},
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND comment_id = #{commentId}
+          AND deleted = 0
+    </update>
+
+    <update id="softDeleteComment">
+        UPDATE oa_kb_page_comment
+        SET deleted = 1,
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND comment_id = #{commentId}
+          AND deleted = 0
+    </update>
+
+</mapper>

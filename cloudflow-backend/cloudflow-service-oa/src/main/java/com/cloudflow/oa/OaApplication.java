@@ -1,5 +1,6 @@
 package com.cloudflow.oa;
 
+import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
@@ -13,6 +14,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
  * @author CloudFlow
  */
 @SpringBootApplication(scanBasePackages = "com.cloudflow", exclude = DataSourceAutoConfiguration.class)
+@MapperScan({"com.cloudflow.oa.mapper", "com.cloudflow.oa.kb.mapper"})
 @EnableDiscoveryClient
 @EnableFeignClients
 @EnableScheduling

@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.oa.kb.mapper.OaKbReadReceiptMapper">
+
+    <sql id="Base_Column_List">
+        id, tenant_id, page_id, page_version_no, user_id, user_name, dept_id, dept_name,
+        required_flag, ack_status, ack_time, last_remind_time,
+        deleted, version, create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectByPageAndVersion" resultType="com.cloudflow.oa.kb.entity.OaKbReadReceipt">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_kb_read_receipt
+        WHERE tenant_id = #{tenantId}
+          AND page_id = #{pageId}
+          AND page_version_no = #{pageVersionNo}
+          AND deleted = 0
+        ORDER BY ack_status ASC, ack_time DESC, id ASC
+    </select>
+
+    <select id="selectByPageVersionAndUser" resultType="com.cloudflow.oa.kb.entity.OaKbReadReceipt">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_kb_read_receipt
+        WHERE tenant_id = #{tenantId}
+          AND page_id = #{pageId}
+          AND page_version_no = #{pageVersionNo}
+          AND user_id = #{userId}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectMyReceiptsByPageIds" resultType="com.cloudflow.oa.kb.entity.OaKbReadReceipt">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_kb_read_receipt
+        WHERE tenant_id = #{tenantId}
+          AND user_id = #{userId}
+          AND deleted = 0
+          <if test="pageIds != null and !pageIds.isEmpty()">
+              AND page_id IN
+              <foreach collection="pageIds" item="pid" open="(" separator="," close=")">
+                  #{pid}
+              </foreach>
+          </if>
+          <if test="pageIds == null or pageIds.isEmpty()">
+              AND 1 = 0
+          </if>
+    </select>
+
+    <select id="selectMyPendingReceipts" resultType="com.cloudflow.oa.kb.vo.KbMandatoryTodoVO">
+        SELECT p.page_id AS pageId,
+               p.space_id AS spaceId,
+               s.space_name AS spaceName,
+               p.title AS title,
+               r.page_version_no AS pageVersionNo,
+               p.read_deadline AS readDeadline,
+               r.ack_status AS ackStatus,
+               r.ack_time AS ackTime,
+               p.publish_time AS publishTime
+        FROM oa_kb_read_receipt r
+        INNER JOIN oa_kb_page p
+            ON p.page_id = r.page_id
+           AND p.tenant_id = r.tenant_id
+           AND p.current_version_no = r.page_version_no
+           AND p.deleted = 0
+           AND p.status = 'PUBLISHED'
+           AND p.mandatory_read_flag = 1
+        INNER JOIN oa_kb_space s
+            ON s.space_id = p.space_id
+           AND s.tenant_id = p.tenant_id
+           AND s.deleted = 0
+        WHERE r.tenant_id = #{tenantId}
+          AND r.user_id = #{userId}
+          AND r.deleted = 0
+          AND r.ack_status = 'PENDING'
+          <if test="spaceId != null">
+              AND p.space_id = #{spaceId}
+          </if>
+        ORDER BY p.read_deadline ASC, p.publish_time DESC
+    </select>
+
+    <select id="countPendingBySpaceForUser" resultType="com.cloudflow.oa.kb.vo.KbSpaceCountVO">
+        SELECT p.space_id AS spaceId,
+               COUNT(1) AS totalCount
+        FROM oa_kb_read_receipt r
+        INNER JOIN oa_kb_page p
+            ON p.page_id = r.page_id
+           AND p.tenant_id = r.tenant_id
+           AND p.current_version_no = r.page_version_no
+           AND p.deleted = 0
+           AND p.status = 'PUBLISHED'
+           AND p.mandatory_read_flag = 1
+        WHERE r.tenant_id = #{tenantId}
+          AND r.user_id = #{userId}
+          AND r.deleted = 0
+          AND r.ack_status = 'PENDING'
+          <if test="spaceIds != null and !spaceIds.isEmpty()">
+              AND p.space_id IN
+              <foreach collection="spaceIds" item="sid" open="(" separator="," close=")">
+                  #{sid}
+              </foreach>
+          </if>
+          <if test="spaceIds == null or spaceIds.isEmpty()">
+              AND 1 = 0
+          </if>
+        GROUP BY p.space_id
+    </select>
+
+    <insert id="upsertReceipt">
+        INSERT INTO oa_kb_read_receipt (
+            tenant_id, page_id, page_version_no, user_id, user_name, dept_id, dept_name,
+            required_flag, ack_status, ack_time, last_remind_time,
+            deleted, version, create_by, create_time, update_by, update_time
+        ) VALUES (
+            #{receipt.tenantId}, #{receipt.pageId}, #{receipt.pageVersionNo}, #{receipt.userId},
+            #{receipt.userName}, #{receipt.deptId}, #{receipt.deptName},
+            #{receipt.requiredFlag}, #{receipt.ackStatus}, #{receipt.ackTime}, #{receipt.lastRemindTime},
+            0, 0, #{receipt.createBy}, #{receipt.createTime}, #{receipt.updateBy}, #{receipt.updateTime}
+        )
+        ON DUPLICATE KEY UPDATE
+            user_name = VALUES(user_name),
+            dept_id = VALUES(dept_id),
+            dept_name = VALUES(dept_name),
+            required_flag = VALUES(required_flag),
+            deleted = 0,
+            update_by = VALUES(update_by),
+            update_time = VALUES(update_time)
+    </insert>
+
+    <update id="acknowledgeReceipt">
+        UPDATE oa_kb_read_receipt
+        SET ack_status = 'ACKNOWLEDGED',
+            ack_time = #{ackTime},
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND page_id = #{pageId}
+          AND page_version_no = #{pageVersionNo}
+          AND user_id = #{userId}
+          AND deleted = 0
+    </update>
+
+    <update id="updateLastRemindTime">
+        UPDATE oa_kb_read_receipt
+        SET last_remind_time = #{remindTime},
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND page_id = #{pageId}
+          AND page_version_no = #{pageVersionNo}
+          AND ack_status = 'PENDING'
+          AND deleted = 0
+          <if test="userIds != null and !userIds.isEmpty()">
+              AND user_id IN
+              <foreach collection="userIds" item="uid" open="(" separator="," close=")">
+                  #{uid}
+              </foreach>
+          </if>
+          <if test="userIds == null or userIds.isEmpty()">
+              AND 1 = 0
+          </if>
+    </update>
+
+</mapper>

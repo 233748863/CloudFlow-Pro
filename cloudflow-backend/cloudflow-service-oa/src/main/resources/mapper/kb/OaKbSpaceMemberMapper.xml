@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.oa.kb.mapper.OaKbSpaceMemberMapper">
+
+    <sql id="Base_Column_List">
+        id, tenant_id, space_id, subject_type, subject_id, subject_name, role_level,
+        deleted, version, create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectBySpaceId" resultType="com.cloudflow.oa.kb.entity.OaKbSpaceMember">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_kb_space_member
+        WHERE tenant_id = #{tenantId}
+          AND space_id = #{spaceId}
+          AND deleted = 0
+        ORDER BY id ASC
+    </select>
+
+    <select id="selectByTenantAndSpaceIds" resultType="com.cloudflow.oa.kb.entity.OaKbSpaceMember">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_kb_space_member
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          <if test="spaceIds != null and !spaceIds.isEmpty()">
+              AND space_id IN
+              <foreach collection="spaceIds" item="sid" open="(" separator="," close=")">
+                  #{sid}
+              </foreach>
+          </if>
+          <if test="spaceIds == null or spaceIds.isEmpty()">
+              AND 1 = 0
+          </if>
+        ORDER BY space_id ASC, id ASC
+    </select>
+
+    <delete id="deleteBySpaceId">
+        DELETE FROM oa_kb_space_member
+        WHERE tenant_id = #{tenantId}
+          AND space_id = #{spaceId}
+    </delete>
+
+    <insert id="batchInsert">
+        INSERT INTO oa_kb_space_member (
+            tenant_id, space_id, subject_type, subject_id, subject_name, role_level,
+            deleted, version, create_by, create_time, update_by, update_time
+        ) VALUES
+        <foreach collection="members" item="item" separator=",">
+            (
+                #{item.tenantId}, #{item.spaceId}, #{item.subjectType}, #{item.subjectId},
+                #{item.subjectName}, #{item.roleLevel}, 0, 0,
+                #{item.createBy}, #{item.createTime}, #{item.updateBy}, #{item.updateTime}
+            )
+        </foreach>
+    </insert>
+
+</mapper>

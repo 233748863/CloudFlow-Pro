@@ -10,6 +10,8 @@ import com.cloudflow.hr.domain.vo.compensation.HrPayrollBatchVO;
 import com.cloudflow.hr.domain.vo.compensation.HrSalarySlipVO;
 import com.cloudflow.hr.exception.HrBusinessException;
 import com.cloudflow.hr.mapper.*;
+import com.cloudflow.hr.payrollaudit.entity.HrPayrollVarianceAudit;
+import com.cloudflow.hr.payrollaudit.service.HrPayrollVarianceAuditService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -45,6 +47,7 @@ public class HrPayrollBatchService {
     private final HrRuleAsyncExecutor executor;
     private final IHrEssService essService;
     private final HrAdvancePayrollService advancePayroll;
+    private final HrPayrollVarianceAuditService varianceAuditService;
 
     public List<HrPayrollBatchEmployee> preview(HrPayrollBatchCreateRequest request) {
         if (request == null) throw new HrBusinessException("INVALID_PAYROLL_BATCH", "批次参数不能为空");
@@ -172,6 +175,11 @@ public class HrPayrollBatchService {
             support.audit("PAYROLL_BATCH", id, "CALCULATED", Map.of("employeeCount", current.getEmployeeCount(), "status", current.getStatus()));
             return null;
         });
+        try {
+            varianceAuditService.generateOrRefresh(id, null, null);
+        } catch (RuntimeException failure) {
+            log.warn("发薪前环比差异审计自动生成失败，提交时将继续强制校验 batchId={}, message={}", id, failure.getMessage());
+        }
         return processed;
     }
 
@@ -205,6 +213,7 @@ public class HrPayrollBatchService {
             List<HrPayrollBatchEmployee> employees = employees(id);
             if (employees.stream().anyMatch(row -> List.of("PENDING", "FAILED").contains(row.getCalcStatus()))
                     || employees.stream().noneMatch(row -> "SUCCESS".equals(row.getCalcStatus()))) throw new HrBusinessException("PAYROLL_ERRORS_REMAIN", "仍有失败项或没有成功工资单，不能提交");
+            varianceAuditService.assertPassedForSubmit(id);
             for (HrSalarySlip slip : slips(id)) {
                 support.assertEmployeeScope(slip.getEmployeeId());
                 if (!"DRAFT".equals(slip.getStatus()) || Boolean.TRUE.equals(slip.getEmployeeConfirmed())) throw new HrBusinessException("SALARY_SLIP_FINAL", "工资单已确定");
@@ -386,15 +395,19 @@ public class HrPayrollBatchService {
     }
 
     public List<HrPayrollBatchVO> listVOs() {
-        return list().stream().map(this::toBatchVO).toList();
+        List<HrPayrollBatch> rows = list();
+        List<Long> batchIds = rows.stream().map(HrPayrollBatch::getBatchId).toList();
+        Map<Long, HrPayrollVarianceAudit> auditMap = varianceAuditService.loadAuditSummaryMap(batchIds);
+        return rows.stream().map(entity -> toBatchVO(entity, auditMap.get(entity.getBatchId()))).toList();
     }
 
     public HrPayrollBatchDetailVO detailVO(Long id) {
         BatchAccess access = loadAccess(id);
         HrPayrollBatch batch = access.batch();
         List<HrPayrollBatchEmployee> employees = access.employees();
+        Map<Long, HrPayrollVarianceAudit> auditMap = varianceAuditService.loadAuditSummaryMap(List.of(batch.getBatchId()));
         HrPayrollBatchDetailVO vo = new HrPayrollBatchDetailVO();
-        vo.setBatch(toBatchVO(batch));
+        vo.setBatch(toBatchVO(batch, auditMap.get(batch.getBatchId())));
         vo.setEmployees(employees.stream().map(this::toBatchEmployeeVO).toList());
         vo.setProcessed(employees.stream().filter(row -> !"PENDING".equals(row.getCalcStatus())).count());
         support.audit("PAYROLL_BATCH", id, "READ_DETAIL", Map.of());
@@ -419,7 +432,7 @@ public class HrPayrollBatchService {
         return toSlipVO(salarySlip(id));
     }
 
-    private HrPayrollBatchVO toBatchVO(HrPayrollBatch entity) {
+    private HrPayrollBatchVO toBatchVO(HrPayrollBatch entity, HrPayrollVarianceAudit audit) {
         HrPayrollBatchVO vo = new HrPayrollBatchVO();
         vo.setBatchId(entity.getBatchId());
         vo.setBatchNo(entity.getBatchNo());
@@ -448,6 +461,12 @@ public class HrPayrollBatchService {
         vo.setCreateTime(entity.getCreateTime());
         vo.setUpdateBy(entity.getUpdateBy());
         vo.setUpdateTime(entity.getUpdateTime());
+        if (audit != null) {
+            vo.setVarianceAuditStatus(audit.getAuditStatus());
+            vo.setVarianceBlockerCount(audit.getBlockerCount());
+            vo.setVarianceWarningCount(audit.getWarningCount());
+            vo.setVarianceConfirmedWarningCount(audit.getConfirmedWarningCount());
+        }
         return vo;
     }
 

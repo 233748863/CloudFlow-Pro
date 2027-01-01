@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.oa.kb.mapper.OaKbPageLinkMapper">
+
+    <sql id="Base_Column_List">
+        id, tenant_id, source_page_id, target_page_id, link_label,
+        deleted, version, create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectOutboundLinks" resultType="com.cloudflow.oa.kb.entity.OaKbPageLink">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_kb_page_link
+        WHERE tenant_id = #{tenantId}
+          AND source_page_id = #{sourcePageId}
+          AND deleted = 0
+        ORDER BY id ASC
+    </select>
+
+    <select id="selectBacklinks" resultType="com.cloudflow.oa.kb.entity.OaKbPageLink">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_kb_page_link
+        WHERE tenant_id = #{tenantId}
+          AND target_page_id = #{targetPageId}
+          AND deleted = 0
+        ORDER BY update_time DESC, id DESC
+    </select>
+
+    <delete id="deleteBySourcePageId">
+        DELETE FROM oa_kb_page_link
+        WHERE tenant_id = #{tenantId}
+          AND source_page_id = #{sourcePageId}
+    </delete>
+
+    <delete id="deleteByPageIds">
+        DELETE FROM oa_kb_page_link
+        WHERE tenant_id = #{tenantId}
+          <if test="pageIds != null and !pageIds.isEmpty()">
+              AND (
+                  source_page_id IN
+                  <foreach collection="pageIds" item="pid" open="(" separator="," close=")">
+                      #{pid}
+                  </foreach>
+                  OR target_page_id IN
+                  <foreach collection="pageIds" item="pid" open="(" separator="," close=")">
+                      #{pid}
+                  </foreach>
+              )
+          </if>
+          <if test="pageIds == null or pageIds.isEmpty()">
+              AND 1 = 0
+          </if>
+    </delete>
+
+    <insert id="batchInsert">
+        INSERT INTO oa_kb_page_link (
+            tenant_id, source_page_id, target_page_id, link_label,
+            deleted, version, create_by, create_time, update_by, update_time
+        ) VALUES
+        <foreach collection="links" item="item" separator=",">
+            (
+                #{item.tenantId}, #{item.sourcePageId}, #{item.targetPageId}, #{item.linkLabel},
+                0, 0, #{item.createBy}, #{item.createTime}, #{item.updateBy}, #{item.updateTime}
+            )
+        </foreach>
+    </insert>
+
+</mapper>

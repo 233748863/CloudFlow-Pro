@@ -8,7 +8,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 
 @SpringBootApplication(scanBasePackages = {"com.cloudflow.crm", "com.cloudflow.common"})
 @EnableFeignClients(basePackages = "com.cloudflow.crm.service.remote")
-@MapperScan("com.cloudflow.crm.mapper")
+@MapperScan({"com.cloudflow.crm.mapper", "com.cloudflow.crm.metadata.mapper"})
 @EnableScheduling
 public class CrmApplication {
 

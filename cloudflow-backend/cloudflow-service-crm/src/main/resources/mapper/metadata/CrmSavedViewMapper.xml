@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.crm.metadata.mapper.CrmSavedViewMapper">
+
+    <sql id="Base_Column_List">
+        view_id, tenant_id, object_type, view_name, view_type, group_by_field,
+        visible_columns_json, filter_dsl_json, sort_config_json,
+        share_scope, owner_id, owner_name, dept_id, is_default_flag, sort_no,
+        deleted, version, create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectByTenantAndId" resultType="com.cloudflow.crm.metadata.entity.CrmSavedView">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_saved_view
+        WHERE tenant_id = #{tenantId}
+          AND view_id = #{viewId}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectVisibleViews" resultType="com.cloudflow.crm.metadata.entity.CrmSavedView">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_saved_view
+        WHERE tenant_id = #{tenantId}
+          AND object_type = #{objectType}
+          AND deleted = 0
+          AND (
+              (share_scope = 'PRIVATE' AND owner_id = #{userId})
+              OR share_scope = 'TENANT'
+              <if test="deptId != null">
+                  OR (share_scope = 'DEPT' AND dept_id = #{deptId})
+              </if>
+          )
+        ORDER BY is_default_flag DESC, sort_no ASC, view_id ASC
+    </select>
+
+    <insert id="insertView" useGeneratedKeys="true" keyProperty="entity.viewId">
+        INSERT INTO crm_saved_view (
+            tenant_id, object_type, view_name, view_type, group_by_field,
+            visible_columns_json, filter_dsl_json, sort_config_json,
+            share_scope, owner_id, owner_name, dept_id, is_default_flag, sort_no,
+            deleted, version, create_by, create_time, update_by, update_time
+        ) VALUES (
+            #{entity.tenantId}, #{entity.objectType}, #{entity.viewName}, #{entity.viewType}, #{entity.groupByField},
+            #{entity.visibleColumnsJson}, #{entity.filterDslJson}, #{entity.sortConfigJson},
+            #{entity.shareScope}, #{entity.ownerId}, #{entity.ownerName}, #{entity.deptId}, #{entity.isDefaultFlag}, #{entity.sortNo},
+            0, 0, #{entity.createBy}, #{entity.createTime}, #{entity.updateBy}, #{entity.updateTime}
+        )
+    </insert>
+
+    <update id="updateView">
+        UPDATE crm_saved_view
+        SET view_name = #{entity.viewName},
+            view_type = #{entity.viewType},
+            group_by_field = #{entity.groupByField},
+            visible_columns_json = #{entity.visibleColumnsJson},
+            filter_dsl_json = #{entity.filterDslJson},
+            sort_config_json = #{entity.sortConfigJson},
+            share_scope = #{entity.shareScope},
+            dept_id = #{entity.deptId},
+            is_default_flag = #{entity.isDefaultFlag},
+            sort_no = #{entity.sortNo},
+            version = version + 1,
+            update_by = #{entity.updateBy},
+            update_time = #{entity.updateTime}
+        WHERE tenant_id = #{entity.tenantId}
+          AND view_id = #{entity.viewId}
+          AND deleted = 0
+    </update>
+
+    <update id="clearDefaultByScope">
+        UPDATE crm_saved_view
+        SET is_default_flag = 0,
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND object_type = #{objectType}
+          AND share_scope = #{shareScope}
+          AND is_default_flag = 1
+          AND deleted = 0
+        <if test="shareScope == 'PRIVATE'">
+          AND owner_id = #{ownerId}
+        </if>
+        <if test="shareScope == 'DEPT'">
+          AND dept_id = #{deptId}
+        </if>
+    </update>
+
+    <update id="markAsDefault">
+        UPDATE crm_saved_view
+        SET is_default_flag = 1,
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND view_id = #{viewId}
+          AND deleted = 0
+    </update>
+
+    <update id="softDeleteById">
+        UPDATE crm_saved_view
+        SET deleted = 1,
+            is_default_flag = 0,
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND view_id = #{viewId}
+          AND deleted = 0
+    </update>
+
+</mapper>

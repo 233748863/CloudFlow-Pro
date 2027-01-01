@@ -20,7 +20,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableFeignClients(basePackages = "com.cloudflow.hr.client")
 @EnableScheduling
 @EnableAsync
-@MapperScan("com.cloudflow.hr.mapper")
+@MapperScan({"com.cloudflow.hr.mapper", "com.cloudflow.hr.payrollaudit.mapper"})
 public class HrServiceApplication {
 
     public static void main(String[] args) {

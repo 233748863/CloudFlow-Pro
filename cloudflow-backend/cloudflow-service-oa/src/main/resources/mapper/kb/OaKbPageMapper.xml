@@ -1,0 +1,241 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.oa.kb.mapper.OaKbPageMapper">
+
+    <sql id="Base_Column_List">
+        page_id, tenant_id, space_id, parent_page_id, tree_path, legacy_doc_id,
+        title, summary, content_json, content_html, content_plain, permission_mode,
+        mandatory_read_flag, mandatory_scope_type, mandatory_scope_ids, read_deadline,
+        crm_snippet_flag, external_visible_flag, status, sort_no, current_version_no,
+        author_id, author_name, publish_time, deleted, version,
+        create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectBySpaceId" resultType="com.cloudflow.oa.kb.entity.OaKbPage">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_kb_page
+        WHERE tenant_id = #{tenantId}
+          AND space_id = #{spaceId}
+          AND deleted = 0
+        ORDER BY parent_page_id ASC, sort_no ASC, page_id ASC
+    </select>
+
+    <select id="selectByIdAndTenant" resultType="com.cloudflow.oa.kb.entity.OaKbPage">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_kb_page
+        WHERE tenant_id = #{tenantId}
+          AND page_id = #{pageId}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectByIdsAndTenant" resultType="com.cloudflow.oa.kb.entity.OaKbPage">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_kb_page
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          <if test="pageIds != null and !pageIds.isEmpty()">
+              AND page_id IN
+              <foreach collection="pageIds" item="pid" open="(" separator="," close=")">
+                  #{pid}
+              </foreach>
+          </if>
+          <if test="pageIds == null or pageIds.isEmpty()">
+              AND 1 = 0
+          </if>
+    </select>
+
+    <select id="selectByLegacyDocId" resultType="com.cloudflow.oa.kb.entity.OaKbPage">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_kb_page
+        WHERE tenant_id = #{tenantId}
+          AND legacy_doc_id = #{legacyDocId}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectByTreePathPrefix" resultType="com.cloudflow.oa.kb.entity.OaKbPage">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_kb_page
+        WHERE tenant_id = #{tenantId}
+          AND space_id = #{spaceId}
+          AND deleted = 0
+          AND tree_path LIKE CONCAT(#{treePathPrefix}, '%')
+        ORDER BY LENGTH(tree_path) ASC, page_id ASC
+    </select>
+
+    <select id="selectMaxSortNo" resultType="java.lang.Integer">
+        SELECT COALESCE(MAX(sort_no), 0)
+        FROM oa_kb_page
+        WHERE tenant_id = #{tenantId}
+          AND space_id = #{spaceId}
+          AND parent_page_id = #{parentPageId}
+          AND deleted = 0
+    </select>
+
+    <select id="countBySpaceIds" resultType="com.cloudflow.oa.kb.vo.KbSpaceCountVO">
+        SELECT space_id AS spaceId,
+               COUNT(1) AS totalCount
+        FROM oa_kb_page
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          <if test="spaceIds != null and !spaceIds.isEmpty()">
+              AND space_id IN
+              <foreach collection="spaceIds" item="sid" open="(" separator="," close=")">
+                  #{sid}
+              </foreach>
+          </if>
+          <if test="spaceIds == null or spaceIds.isEmpty()">
+              AND 1 = 0
+          </if>
+        GROUP BY space_id
+    </select>
+
+    <update id="updateTreePath">
+        UPDATE oa_kb_page
+        SET tree_path = #{treePath},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND page_id = #{pageId}
+          AND deleted = 0
+    </update>
+
+    <update id="updatePageWithOptimisticLock">
+        UPDATE oa_kb_page
+        SET title = #{page.title},
+            summary = #{page.summary},
+            content_json = #{page.contentJson},
+            content_html = #{page.contentHtml},
+            content_plain = #{page.contentPlain},
+            mandatory_read_flag = #{page.mandatoryReadFlag},
+            mandatory_scope_type = #{page.mandatoryScopeType},
+            mandatory_scope_ids = #{page.mandatoryScopeIds},
+            read_deadline = #{page.readDeadline},
+            crm_snippet_flag = #{page.crmSnippetFlag},
+            external_visible_flag = #{page.externalVisibleFlag},
+            status = #{page.status},
+            current_version_no = #{page.currentVersionNo},
+            publish_time = #{page.publishTime},
+            version = version + 1,
+            update_by = #{page.updateBy},
+            update_time = #{page.updateTime}
+        WHERE tenant_id = #{page.tenantId}
+          AND page_id = #{page.pageId}
+          AND deleted = 0
+          <if test="expectedVersion != null">
+              AND version = #{expectedVersion}
+          </if>
+    </update>
+
+    <update id="updateTreeLocation">
+        UPDATE oa_kb_page
+        SET space_id = #{spaceId},
+            parent_page_id = #{parentPageId},
+            tree_path = #{treePath},
+            sort_no = #{sortNo},
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND page_id = #{pageId}
+          AND deleted = 0
+          <if test="expectedVersion != null">
+              AND version = #{expectedVersion}
+          </if>
+    </update>
+
+    <update id="updateDescendantTreePath">
+        UPDATE oa_kb_page
+        SET space_id = #{spaceId},
+            tree_path = #{treePath},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND page_id = #{pageId}
+          AND deleted = 0
+    </update>
+
+    <update id="updatePermissionMode">
+        UPDATE oa_kb_page
+        SET permission_mode = #{permissionMode},
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND page_id = #{pageId}
+          AND deleted = 0
+    </update>
+
+    <update id="softDeletePages">
+        UPDATE oa_kb_page
+        SET deleted = 1,
+            status = 'ARCHIVED',
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          <if test="pageIds != null and !pageIds.isEmpty()">
+              AND page_id IN
+              <foreach collection="pageIds" item="pid" open="(" separator="," close=")">
+                  #{pid}
+              </foreach>
+          </if>
+          <if test="pageIds == null or pageIds.isEmpty()">
+              AND 1 = 0
+          </if>
+    </update>
+
+    <select id="searchPages" resultType="com.cloudflow.oa.kb.entity.OaKbPage">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_kb_page
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND status != 'ARCHIVED'
+          <if test="spaceId != null">
+              AND space_id = #{spaceId}
+          </if>
+          <if test="keyword != null and keyword != ''">
+              AND (
+                  title LIKE CONCAT('%', #{keyword}, '%')
+                  OR summary LIKE CONCAT('%', #{keyword}, '%')
+                  OR content_plain LIKE CONCAT('%', #{keyword}, '%')
+              )
+          </if>
+        ORDER BY update_time DESC, page_id DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectCrmSnippets" resultType="com.cloudflow.oa.kb.vo.KbSnippetVO">
+        SELECT p.page_id AS pageId,
+               p.space_id AS spaceId,
+               s.space_name AS spaceName,
+               p.title AS title,
+               p.summary AS summary,
+               p.content_plain AS contentPlain,
+               p.current_version_no AS currentVersionNo,
+               p.publish_time AS publishTime,
+               p.update_time AS updateTime
+        FROM oa_kb_page p
+        INNER JOIN oa_kb_space s
+            ON s.space_id = p.space_id
+           AND s.tenant_id = p.tenant_id
+           AND s.deleted = 0
+        WHERE p.tenant_id = #{tenantId}
+          AND p.deleted = 0
+          AND p.status = 'PUBLISHED'
+          AND p.crm_snippet_flag = 1
+          <if test="keyword != null and keyword != ''">
+              AND (
+                  p.title LIKE CONCAT('%', #{keyword}, '%')
+                  OR p.summary LIKE CONCAT('%', #{keyword}, '%')
+                  OR p.content_plain LIKE CONCAT('%', #{keyword}, '%')
+              )
+          </if>
+        ORDER BY p.publish_time DESC, p.update_time DESC
+        LIMIT #{limit}
+    </select>
+
+</mapper>

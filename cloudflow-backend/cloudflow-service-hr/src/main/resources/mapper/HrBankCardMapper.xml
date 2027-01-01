@@ -14,6 +14,18 @@
         ORDER BY is_primary DESC, id DESC
     </select>
 
+    <select id="selectEmployeeIdsWithActiveCard" resultType="java.lang.Long">
+        SELECT DISTINCT employee_id
+        FROM hr_bank_card
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND status = 'ACTIVE'
+          AND employee_id IN
+          <foreach collection="employeeIds" item="empId" open="(" separator="," close=")">
+              #{empId}
+          </foreach>
+    </select>
+
     <update id="resetOtherPrimary">
         UPDATE hr_bank_card
         SET is_primary = 0,

@@ -1,0 +1,404 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.crm.metadata.mapper.CrmCustomFieldValueMapper">
+
+    <sql id="Base_Column_List">
+        val_id, tenant_id, object_type, record_id, field_id, field_key,
+        value_str, value_num, value_date, value_bool, value_json,
+        deleted, version, create_by, create_time, update_by, update_time
+    </sql>
+
+    <insert id="upsertValue">
+        INSERT INTO crm_custom_field_value (
+            tenant_id, object_type, record_id, field_id, field_key,
+            value_str, value_num, value_date, value_bool, value_json,
+            deleted, version, create_by, create_time, update_by, update_time
+        ) VALUES (
+            #{entity.tenantId}, #{entity.objectType}, #{entity.recordId}, #{entity.fieldId}, #{entity.fieldKey},
+            #{entity.valueStr}, #{entity.valueNum}, #{entity.valueDate}, #{entity.valueBool}, #{entity.valueJson},
+            0, 0, #{entity.createBy}, #{entity.createTime}, #{entity.updateBy}, #{entity.updateTime}
+        )
+        ON DUPLICATE KEY UPDATE
+            field_key = VALUES(field_key),
+            value_str = VALUES(value_str),
+            value_num = VALUES(value_num),
+            value_date = VALUES(value_date),
+            value_bool = VALUES(value_bool),
+            value_json = VALUES(value_json),
+            deleted = 0,
+            version = version + 1,
+            update_by = VALUES(update_by),
+            update_time = VALUES(update_time)
+    </insert>
+
+    <select id="selectByRecord" resultType="com.cloudflow.crm.metadata.entity.CrmCustomFieldValue">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_custom_field_value
+        WHERE tenant_id = #{tenantId}
+          AND object_type = #{objectType}
+          AND record_id = #{recordId}
+          AND deleted = 0
+        ORDER BY field_id ASC
+    </select>
+
+    <select id="selectByRecordIds" resultType="com.cloudflow.crm.metadata.entity.CrmCustomFieldValue">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_custom_field_value
+        WHERE tenant_id = #{tenantId}
+          AND object_type = #{objectType}
+          AND deleted = 0
+          AND record_id IN
+          <foreach collection="recordIds" item="rid" open="(" separator="," close=")">
+              #{rid}
+          </foreach>
+        ORDER BY record_id ASC, field_id ASC
+    </select>
+
+    <update id="softDeleteByRecordAndField">
+        UPDATE crm_custom_field_value
+        SET deleted = 1,
+            value_str = NULL,
+            value_num = NULL,
+            value_date = NULL,
+            value_bool = NULL,
+            value_json = NULL,
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND object_type = #{objectType}
+          AND record_id = #{recordId}
+          AND field_id = #{fieldId}
+          AND deleted = 0
+    </update>
+
+    <update id="softDeleteByFieldId">
+        UPDATE crm_custom_field_value
+        SET deleted = 1,
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND field_id = #{fieldId}
+          AND deleted = 0
+    </update>
+
+    <sql id="Positive_Match_Predicate">
+        <choose>
+            <when test="cond.multiSelect">
+                <choose>
+                    <when test="cond.operator == 'EQ' or cond.operator == 'CONTAINS'">
+                        AND v.value_json LIKE CONCAT('%&quot;', #{cond.strValue}, '&quot;%')
+                    </when>
+                    <when test="cond.operator == 'IN'">
+                        AND (
+                        <foreach collection="cond.strValues" item="valItem" separator=" OR ">
+                            v.value_json LIKE CONCAT('%&quot;', #{valItem}, '&quot;%')
+                        </foreach>
+                        )
+                    </when>
+                    <otherwise>
+                        AND 1 = 0
+                    </otherwise>
+                </choose>
+            </when>
+            <when test="cond.valueColumn == 'STR'">
+                <choose>
+                    <when test="cond.operator == 'EQ'">
+                        AND v.value_str = #{cond.strValue}
+                    </when>
+                    <when test="cond.operator == 'CONTAINS'">
+                        AND v.value_str LIKE CONCAT('%', #{cond.strValue}, '%')
+                    </when>
+                    <when test="cond.operator == 'IN'">
+                        AND v.value_str IN
+                        <foreach collection="cond.strValues" item="valItem" open="(" separator="," close=")">
+                            #{valItem}
+                        </foreach>
+                    </when>
+                    <otherwise>
+                        AND 1 = 0
+                    </otherwise>
+                </choose>
+            </when>
+            <when test="cond.valueColumn == 'NUM'">
+                <choose>
+                    <when test="cond.operator == 'EQ'">
+                        AND v.value_num = #{cond.numValue}
+                    </when>
+                    <when test="cond.operator == 'GT'">
+                        AND v.value_num &gt; #{cond.numValue}
+                    </when>
+                    <when test="cond.operator == 'GTE'">
+                        AND v.value_num &gt;= #{cond.numValue}
+                    </when>
+                    <when test="cond.operator == 'LT'">
+                        AND v.value_num &lt; #{cond.numValue}
+                    </when>
+                    <when test="cond.operator == 'LTE'">
+                        AND v.value_num &lt;= #{cond.numValue}
+                    </when>
+                    <when test="cond.operator == 'IN'">
+                        AND v.value_num IN
+                        <foreach collection="cond.numValues" item="numItem" open="(" separator="," close=")">
+                            #{numItem}
+                        </foreach>
+                    </when>
+                    <otherwise>
+                        AND 1 = 0
+                    </otherwise>
+                </choose>
+            </when>
+            <when test="cond.valueColumn == 'DATE'">
+                <choose>
+                    <when test="cond.operator == 'EQ' and cond.dateEndValue != null">
+                        AND v.value_date &gt;= #{cond.dateValue}
+                        AND v.value_date &lt; #{cond.dateEndValue}
+                    </when>
+                    <when test="cond.operator == 'EQ'">
+                        AND v.value_date = #{cond.dateValue}
+                    </when>
+                    <when test="cond.operator == 'GT'">
+                        AND v.value_date &gt; #{cond.dateValue}
+                    </when>
+                    <when test="cond.operator == 'GTE'">
+                        AND v.value_date &gt;= #{cond.dateValue}
+                    </when>
+                    <when test="cond.operator == 'LT'">
+                        AND v.value_date &lt; #{cond.dateValue}
+                    </when>
+                    <when test="cond.operator == 'LTE'">
+                        AND v.value_date &lt;= #{cond.dateValue}
+                    </when>
+                    <otherwise>
+                        AND 1 = 0
+                    </otherwise>
+                </choose>
+            </when>
+            <when test="cond.valueColumn == 'BOOL'">
+                <choose>
+                    <when test="cond.operator == 'EQ'">
+                        AND v.value_bool = #{cond.boolValue}
+                    </when>
+                    <otherwise>
+                        AND 1 = 0
+                    </otherwise>
+                </choose>
+            </when>
+            <when test="cond.valueColumn == 'JSON'">
+                <choose>
+                    <when test="cond.operator == 'EQ'">
+                        AND v.value_json = #{cond.strValue}
+                    </when>
+                    <when test="cond.operator == 'CONTAINS'">
+                        AND v.value_json LIKE CONCAT('%', #{cond.strValue}, '%')
+                    </when>
+                    <otherwise>
+                        AND 1 = 0
+                    </otherwise>
+                </choose>
+            </when>
+            <otherwise>
+                AND 1 = 0
+            </otherwise>
+        </choose>
+    </sql>
+
+    <select id="selectRecordIdsByPositiveCondition" resultType="java.lang.Long">
+        SELECT DISTINCT v.record_id
+        FROM crm_custom_field_value v
+        WHERE v.tenant_id = #{tenantId}
+          AND v.object_type = #{objectType}
+          AND v.field_id = #{cond.fieldId}
+          AND v.deleted = 0
+        <if test="candidateRecordIds != null and candidateRecordIds.size() > 0">
+          AND v.record_id IN
+          <foreach collection="candidateRecordIds" item="cid" open="(" separator="," close=")">
+              #{cid}
+          </foreach>
+        </if>
+        <include refid="Positive_Match_Predicate"/>
+        ORDER BY v.record_id ASC
+    </select>
+
+    <sql id="Negative_Exclude_Predicate">
+        <choose>
+            <when test="cond.operator == 'IS_EMPTY'">
+                <choose>
+                    <when test="cond.valueColumn == 'STR'">
+                        AND v.value_str IS NOT NULL AND v.value_str != ''
+                    </when>
+                    <when test="cond.valueColumn == 'NUM'">
+                        AND v.value_num IS NOT NULL
+                    </when>
+                    <when test="cond.valueColumn == 'DATE'">
+                        AND v.value_date IS NOT NULL
+                    </when>
+                    <when test="cond.valueColumn == 'BOOL'">
+                        AND v.value_bool IS NOT NULL
+                    </when>
+                    <otherwise>
+                        AND v.value_json IS NOT NULL AND v.value_json != '' AND v.value_json != '[]'
+                    </otherwise>
+                </choose>
+            </when>
+            <when test="cond.operator == 'NEQ'">
+                <choose>
+                    <when test="cond.multiSelect">
+                        AND v.value_json LIKE CONCAT('%&quot;', #{cond.strValue}, '&quot;%')
+                    </when>
+                    <when test="cond.valueColumn == 'STR'">
+                        AND v.value_str = #{cond.strValue}
+                    </when>
+                    <when test="cond.valueColumn == 'NUM'">
+                        AND v.value_num = #{cond.numValue}
+                    </when>
+                    <when test="cond.valueColumn == 'DATE' and cond.dateEndValue != null">
+                        AND v.value_date &gt;= #{cond.dateValue}
+                        AND v.value_date &lt; #{cond.dateEndValue}
+                    </when>
+                    <when test="cond.valueColumn == 'DATE'">
+                        AND v.value_date = #{cond.dateValue}
+                    </when>
+                    <when test="cond.valueColumn == 'BOOL'">
+                        AND v.value_bool = #{cond.boolValue}
+                    </when>
+                    <otherwise>
+                        AND v.value_json = #{cond.strValue}
+                    </otherwise>
+                </choose>
+            </when>
+            <otherwise>
+                AND 1 = 0
+            </otherwise>
+        </choose>
+    </sql>
+
+    <select id="selectRecordIdsByNegativeCondition" resultType="java.lang.Long">
+        <choose>
+            <when test="objectType == 'CUSTOMER'">
+                SELECT t.customer_id
+                FROM crm_customer t
+                WHERE t.tenant_id = #{tenantId}
+                  AND t.deleted = 0
+                <if test="candidateRecordIds != null and candidateRecordIds.size() > 0">
+                  AND t.customer_id IN
+                  <foreach collection="candidateRecordIds" item="cid" open="(" separator="," close=")">
+                      #{cid}
+                  </foreach>
+                </if>
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM crm_custom_field_value v
+                      WHERE v.tenant_id = #{tenantId}
+                        AND v.object_type = 'CUSTOMER'
+                        AND v.field_id = #{cond.fieldId}
+                        AND v.record_id = t.customer_id
+                        AND v.deleted = 0
+                      <include refid="Negative_Exclude_Predicate"/>
+                  )
+                ORDER BY t.customer_id ASC
+            </when>
+            <when test="objectType == 'LEAD'">
+                SELECT t.lead_id
+                FROM crm_lead t
+                WHERE t.tenant_id = #{tenantId}
+                  AND t.deleted = 0
+                <if test="candidateRecordIds != null and candidateRecordIds.size() > 0">
+                  AND t.lead_id IN
+                  <foreach collection="candidateRecordIds" item="cid" open="(" separator="," close=")">
+                      #{cid}
+                  </foreach>
+                </if>
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM crm_custom_field_value v
+                      WHERE v.tenant_id = #{tenantId}
+                        AND v.object_type = 'LEAD'
+                        AND v.field_id = #{cond.fieldId}
+                        AND v.record_id = t.lead_id
+                        AND v.deleted = 0
+                      <include refid="Negative_Exclude_Predicate"/>
+                  )
+                ORDER BY t.lead_id ASC
+            </when>
+            <when test="objectType == 'CONTACT'">
+                SELECT t.contact_id
+                FROM crm_contact t
+                WHERE t.tenant_id = #{tenantId}
+                  AND t.deleted = 0
+                <if test="candidateRecordIds != null and candidateRecordIds.size() > 0">
+                  AND t.contact_id IN
+                  <foreach collection="candidateRecordIds" item="cid" open="(" separator="," close=")">
+                      #{cid}
+                  </foreach>
+                </if>
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM crm_custom_field_value v
+                      WHERE v.tenant_id = #{tenantId}
+                        AND v.object_type = 'CONTACT'
+                        AND v.field_id = #{cond.fieldId}
+                        AND v.record_id = t.contact_id
+                        AND v.deleted = 0
+                      <include refid="Negative_Exclude_Predicate"/>
+                  )
+                ORDER BY t.contact_id ASC
+            </when>
+            <when test="objectType == 'OPPORTUNITY'">
+                SELECT t.opportunity_id
+                FROM crm_opportunity t
+                WHERE t.tenant_id = #{tenantId}
+                  AND t.deleted = 0
+                <if test="candidateRecordIds != null and candidateRecordIds.size() > 0">
+                  AND t.opportunity_id IN
+                  <foreach collection="candidateRecordIds" item="cid" open="(" separator="," close=")">
+                      #{cid}
+                  </foreach>
+                </if>
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM crm_custom_field_value v
+                      WHERE v.tenant_id = #{tenantId}
+                        AND v.object_type = 'OPPORTUNITY'
+                        AND v.field_id = #{cond.fieldId}
+                        AND v.record_id = t.opportunity_id
+                        AND v.deleted = 0
+                      <include refid="Negative_Exclude_Predicate"/>
+                  )
+                ORDER BY t.opportunity_id ASC
+            </when>
+            <when test="objectType == 'TICKET'">
+                SELECT t.ticket_id
+                FROM crm_service_ticket t
+                WHERE t.tenant_id = #{tenantId}
+                  AND t.deleted = 0
+                <if test="candidateRecordIds != null and candidateRecordIds.size() > 0">
+                  AND t.ticket_id IN
+                  <foreach collection="candidateRecordIds" item="cid" open="(" separator="," close=")">
+                      #{cid}
+                  </foreach>
+                </if>
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM crm_custom_field_value v
+                      WHERE v.tenant_id = #{tenantId}
+                        AND v.object_type = 'TICKET'
+                        AND v.field_id = #{cond.fieldId}
+                        AND v.record_id = t.ticket_id
+                        AND v.deleted = 0
+                      <include refid="Negative_Exclude_Predicate"/>
+                  )
+                ORDER BY t.ticket_id ASC
+            </when>
+            <otherwise>
+                SELECT record_id
+                FROM crm_custom_field_value
+                WHERE 1 = 0
+            </otherwise>
+        </choose>
+    </select>
+
+</mapper>

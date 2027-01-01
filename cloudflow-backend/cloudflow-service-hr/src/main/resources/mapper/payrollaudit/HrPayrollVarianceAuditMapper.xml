@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.payrollaudit.mapper.HrPayrollVarianceAuditMapper">
+
+    <resultMap id="BaseResultMap" type="com.cloudflow.hr.payrollaudit.entity.HrPayrollVarianceAudit" autoMapping="true">
+        <id column="audit_id" property="auditId"/>
+    </resultMap>
+
+    <resultMap id="BaselineBatchMap" type="com.cloudflow.hr.domain.entity.HrPayrollBatch">
+        <id column="batch_id" property="batchId"/>
+        <result column="tenant_id" property="tenantId"/>
+        <result column="batch_no" property="batchNo"/>
+        <result column="payroll_period_id" property="payrollPeriodId"/>
+        <result column="posting_date" property="postingDate"/>
+        <result column="status" property="status"/>
+        <result column="total_gross" property="totalGross"/>
+        <result column="total_net" property="totalNet"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        audit_id, tenant_id, batch_id, baseline_batch_id,
+        warn_pct_threshold, warn_abs_threshold,
+        blocker_count, warning_count, confirmed_warning_count, info_count,
+        prev_total_gross, curr_total_gross, total_gross_delta,
+        prev_total_net, curr_total_net, total_net_delta,
+        audit_status, audited_time, deleted, version,
+        create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectByBatchId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_payroll_variance_audit
+        WHERE tenant_id = #{tenantId}
+          AND batch_id = #{batchId}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectByBatchIds" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_payroll_variance_audit
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND batch_id IN
+          <foreach collection="batchIds" item="batchId" open="(" separator="," close=")">
+              #{batchId}
+          </foreach>
+    </select>
+
+    <select id="selectLatestBaselineBatch" resultMap="BaselineBatchMap">
+        SELECT b.batch_id, b.tenant_id, b.batch_no, b.payroll_period_id,
+               b.posting_date, b.status, b.total_gross, b.total_net
+        FROM hr_payroll_batch b
+        LEFT JOIN hr_payroll_period p
+          ON p.period_id = b.payroll_period_id
+         AND p.tenant_id = b.tenant_id
+         AND p.deleted = 0
+        WHERE b.tenant_id = #{tenantId}
+          AND b.deleted = 0
+          AND b.batch_id &lt;&gt; #{currentBatchId}
+          AND b.status IN ('SUBMITTED', 'PAID')
+        <if test="currentPeriodEndDate != null">
+          AND (
+              p.end_date IS NULL
+              OR p.end_date &lt; #{currentPeriodEndDate}
+              OR (p.end_date = #{currentPeriodEndDate} AND b.batch_id &lt; #{currentBatchId})
+          )
+        </if>
+        <if test="currentPeriodEndDate == null and currentPostingDate != null">
+          AND (b.posting_date IS NULL OR b.posting_date &lt;= #{currentPostingDate})
+        </if>
+        ORDER BY COALESCE(p.end_date, b.posting_date) DESC,
+                 b.posting_date DESC,
+                 b.payroll_period_id DESC,
+                 b.batch_id DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectDuplicatePeriodMonthEmployeeIds" resultType="java.lang.Long">
+        SELECT DISTINCT s.employee_id
+        FROM hr_salary_slip s
+        WHERE s.tenant_id = #{tenantId}
+          AND s.deleted = 0
+          AND s.status &lt;&gt; 'CANCELLED'
+          AND s.period_month = #{periodMonth}
+          AND (s.batch_id IS NULL OR s.batch_id &lt;&gt; #{batchId})
+          AND s.employee_id IN
+          <foreach collection="employeeIds" item="empId" open="(" separator="," close=")">
+              #{empId}
+          </foreach>
+          AND NOT EXISTS (
+              SELECT 1
+              FROM hr_payroll_correction c
+              WHERE c.tenant_id = s.tenant_id
+                AND c.deleted = 0
+                AND c.correction_slip_id = s.id
+          )
+    </select>
+
+    <update id="updateAuditRecord">
+        UPDATE hr_payroll_variance_audit
+        SET baseline_batch_id = #{audit.baselineBatchId},
+            warn_pct_threshold = #{audit.warnPctThreshold},
+            warn_abs_threshold = #{audit.warnAbsThreshold},
+            blocker_count = #{audit.blockerCount},
+            warning_count = #{audit.warningCount},
+            confirmed_warning_count = #{audit.confirmedWarningCount},
+            info_count = #{audit.infoCount},
+            prev_total_gross = #{audit.prevTotalGross},
+            curr_total_gross = #{audit.currTotalGross},
+            total_gross_delta = #{audit.totalGrossDelta},
+            prev_total_net = #{audit.prevTotalNet},
+            curr_total_net = #{audit.currTotalNet},
+            total_net_delta = #{audit.totalNetDelta},
+            audit_status = #{audit.auditStatus},
+            audited_time = #{audit.auditedTime},
+            update_by = #{audit.updateBy},
+            update_time = #{audit.updateTime},
+            version = version + 1
+        WHERE tenant_id = #{audit.tenantId}
+          AND audit_id = #{audit.auditId}
+          AND deleted = 0
+    </update>
+
+    <update id="updateConfirmProgress">
+        UPDATE hr_payroll_variance_audit
+        SET confirmed_warning_count = #{confirmedWarningCount},
+            audit_status = #{auditStatus},
+            update_by = #{updateBy},
+            update_time = #{updateTime},
+            version = version + 1
+        WHERE tenant_id = #{tenantId}
+          AND audit_id = #{auditId}
+          AND deleted = 0
+    </update>
+
+</mapper>

@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.oa.kb.mapper.OaKbSpaceMapper">
+
+    <sql id="Base_Column_List">
+        space_id, tenant_id, space_key, space_name, icon, description, visibility_mode,
+        owner_id, owner_name, sort_no, status, deleted, version,
+        create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectActiveByTenant" resultType="com.cloudflow.oa.kb.entity.OaKbSpace">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_kb_space
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        ORDER BY sort_no ASC, space_id ASC
+    </select>
+
+    <select id="selectByIdAndTenant" resultType="com.cloudflow.oa.kb.entity.OaKbSpace">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_kb_space
+        WHERE tenant_id = #{tenantId}
+          AND space_id = #{spaceId}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectByKeyAndTenant" resultType="com.cloudflow.oa.kb.entity.OaKbSpace">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_kb_space
+        WHERE tenant_id = #{tenantId}
+          AND space_key = #{spaceKey}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <update id="updateSpaceWithOptimisticLock">
+        UPDATE oa_kb_space
+        SET space_name = #{space.spaceName},
+            icon = #{space.icon},
+            description = #{space.description},
+            visibility_mode = #{space.visibilityMode},
+            sort_no = #{space.sortNo},
+            status = #{space.status},
+            version = version + 1,
+            update_by = #{space.updateBy},
+            update_time = #{space.updateTime}
+        WHERE tenant_id = #{space.tenantId}
+          AND space_id = #{space.spaceId}
+          AND deleted = 0
+          <if test="expectedVersion != null">
+              AND version = #{expectedVersion}
+          </if>
+    </update>
+
+    <update id="softDeleteSpace">
+        UPDATE oa_kb_space
+        SET deleted = 1,
+            status = 'ARCHIVED',
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND space_id = #{spaceId}
+          AND deleted = 0
+    </update>
+
+</mapper>

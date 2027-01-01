@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.crm.metadata.mapper.CrmCustomFieldDefMapper">
+
+    <sql id="Base_Column_List">
+        field_id, tenant_id, object_type, field_key, field_label, field_type,
+        group_name, options_json, default_value, placeholder,
+        required_flag, filterable_flag, default_visible_flag, sort_no, status,
+        deleted, version, create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectByTenantAndId" resultType="com.cloudflow.crm.metadata.entity.CrmCustomFieldDef">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_custom_field_def
+        WHERE tenant_id = #{tenantId}
+          AND field_id = #{fieldId}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectByTenantObjectAndKey" resultType="com.cloudflow.crm.metadata.entity.CrmCustomFieldDef">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_custom_field_def
+        WHERE tenant_id = #{tenantId}
+          AND object_type = #{objectType}
+          AND field_key = #{fieldKey}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectListByObject" resultType="com.cloudflow.crm.metadata.entity.CrmCustomFieldDef">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_custom_field_def
+        WHERE tenant_id = #{tenantId}
+          AND object_type = #{objectType}
+          AND deleted = 0
+        <if test="!includeDisabled">
+          AND status = 'ACTIVE'
+        </if>
+        ORDER BY sort_no ASC, field_id ASC
+    </select>
+
+    <select id="countActiveByTenantAndObject" resultType="int">
+        SELECT COUNT(1)
+        FROM crm_custom_field_def
+        WHERE tenant_id = #{tenantId}
+          AND object_type = #{objectType}
+          AND status = 'ACTIVE'
+          AND deleted = 0
+    </select>
+
+    <insert id="insertDef" useGeneratedKeys="true" keyProperty="entity.fieldId">
+        INSERT INTO crm_custom_field_def (
+            tenant_id, object_type, field_key, field_label, field_type,
+            group_name, options_json, default_value, placeholder,
+            required_flag, filterable_flag, default_visible_flag, sort_no, status,
+            deleted, version, create_by, create_time, update_by, update_time
+        ) VALUES (
+            #{entity.tenantId}, #{entity.objectType}, #{entity.fieldKey}, #{entity.fieldLabel}, #{entity.fieldType},
+            #{entity.groupName}, #{entity.optionsJson}, #{entity.defaultValue}, #{entity.placeholder},
+            #{entity.requiredFlag}, #{entity.filterableFlag}, #{entity.defaultVisibleFlag}, #{entity.sortNo}, #{entity.status},
+            0, 0, #{entity.createBy}, #{entity.createTime}, #{entity.updateBy}, #{entity.updateTime}
+        )
+    </insert>
+
+    <update id="updateDef">
+        UPDATE crm_custom_field_def
+        SET field_label = #{entity.fieldLabel},
+            group_name = #{entity.groupName},
+            options_json = #{entity.optionsJson},
+            default_value = #{entity.defaultValue},
+            placeholder = #{entity.placeholder},
+            required_flag = #{entity.requiredFlag},
+            filterable_flag = #{entity.filterableFlag},
+            default_visible_flag = #{entity.defaultVisibleFlag},
+            sort_no = #{entity.sortNo},
+            status = #{entity.status},
+            version = version + 1,
+            update_by = #{entity.updateBy},
+            update_time = #{entity.updateTime}
+        WHERE tenant_id = #{entity.tenantId}
+          AND field_id = #{entity.fieldId}
+          AND deleted = 0
+    </update>
+
+    <update id="updateStatus">
+        UPDATE crm_custom_field_def
+        SET status = #{status},
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND field_id = #{fieldId}
+          AND deleted = 0
+    </update>
+
+    <delete id="deleteTombstoneByKey">
+        DELETE FROM crm_custom_field_def
+        WHERE tenant_id = #{tenantId}
+          AND object_type = #{objectType}
+          AND field_key = #{fieldKey}
+          AND deleted = 1
+    </delete>
+
+    <update id="softDeleteById">
+        UPDATE crm_custom_field_def
+        SET deleted = 1,
+            status = 'DISABLED',
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND field_id = #{fieldId}
+          AND deleted = 0
+    </update>
+
+</mapper>

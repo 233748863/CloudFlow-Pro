@@ -45,4 +45,8 @@ public class HrPayrollBatchVO {
     private String updateBy;
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime updateTime;
+    private String varianceAuditStatus;
+    private Integer varianceBlockerCount;
+    private Integer varianceWarningCount;
+    private Integer varianceConfirmedWarningCount;
 }
