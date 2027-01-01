@@ -53,6 +53,8 @@ const CodegenPage = React.lazy(() => import('@/pages/system/codegen/CodegenPage'
 const ImIntegrationPage = React.lazy(() => import('@/pages/system/integration/ImIntegrationPage'));
 const OauthClientPage = React.lazy(() => import('@/pages/system/integration/OauthClientPage'));
 const PortalAccountPage = React.lazy(() => import('@/pages/system/integration/PortalAccountPage'));
+const AutomationCenterPage = React.lazy(() => import('@/pages/system/automation/AutomationCenterPage'));
+const WebhookCenterPage = React.lazy(() => import('@/pages/system/integration/WebhookCenterPage'));
 const LogAuditCenterPage = React.lazy(() => import('@/pages/system/security/LogAuditCenterPage'));
 const AccessControlPage = React.lazy(() => import('@/pages/system/security/AccessControlPage'));
 const ObservabilityPage = React.lazy(() => import('@/pages/system/security/ObservabilityPage'));
@@ -248,6 +250,8 @@ export const router = createBrowserRouter([
           { path: '/system/im/bindings', element: guarded(<ImIntegrationPage defaultTab="bindings" />, ['system:im:binding:list']) },
           { path: '/system/oauth2-clients', element: guarded(<OauthClientPage />, ['system:oauth2:client:list']) },
           { path: '/system/portal-users', element: guarded(<PortalAccountPage />, ['system:portal:user:list']) },
+          { path: '/system/automation', element: guarded(<AutomationCenterPage />, ['system:automation:list']) },
+          { path: '/system/webhooks', element: guarded(<WebhookCenterPage />, ['system:webhook:list']) },
 
           /* 审计日志、访问控制与可观测性 */
           { path: '/system/logs', element: guarded(<LogAuditCenterPage defaultTab="operations" />, ['system:log:list']) },

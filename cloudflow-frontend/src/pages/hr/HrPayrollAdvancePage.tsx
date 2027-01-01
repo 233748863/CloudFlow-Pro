@@ -3,12 +3,15 @@ import { useRouteTab } from '@/hooks/useRouteTab';
 import { useAuth } from '@/context/AuthContext';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  IconAlertTriangle,
   IconCalculator,
   IconCash,
   IconCheck,
   IconPlus,
   IconRefresh,
   IconSend,
+  IconShieldCheck,
+  IconShieldExclamation,
   IconShoppingCart,
   IconTruck,
 } from '@tabler/icons-react';
@@ -16,7 +19,8 @@ import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
 import { DetailDrawer } from '@/components/patterns/detail-drawer/DetailDrawer';
 import { UnifiedOrgPicker } from '@/components/patterns/org-picker/UnifiedOrgPicker';
-import { Badge } from '@/components/ui/badge';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge, type BadgeTone } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -26,21 +30,113 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from '@/components/ui/toast';
 import { hrPayrollApi } from '@/services/hr/payroll';
+import type { PayrollVarianceAuditStatus } from '@/services/hr/payrollAudit';
 import type {
   HrAdvanceVO,
   HrBenefitRequestVO,
   HrCompensationSimulateVO,
   HrMallItemVO,
   HrMallOrderVO,
+  HrPayrollBatchDetailVO,
   HrPayrollBatchVO,
 } from '@/services/hr/types';
 import { getErrorMessage } from '@/utils/errorMessage';
 import { formatMoney, statusMeta } from './_components/hrFormat';
+import { PayrollVarianceAuditDrawer } from './_components/PayrollVarianceAuditDrawer';
+
+type PayrollBatchRow = HrPayrollBatchVO & {
+  batchId?: number;
+  postingDate?: string;
+  payrollPeriodId?: number;
+  instanceId?: string;
+  varianceAuditStatus?: PayrollVarianceAuditStatus;
+  varianceBlockerCount?: number;
+  varianceWarningCount?: number;
+  varianceConfirmedWarningCount?: number;
+};
+
+type PayrollBatchEmployeeItem = NonNullable<HrPayrollBatchDetailVO['employees']>[number] & {
+  id?: number;
+  batchEmployeeId?: number;
+  grossTotal?: number;
+  taxAmount?: number;
+  netTotal?: number;
+  calcStatus?: string;
+};
+
+type PayrollBatchDetailResponse = Omit<HrPayrollBatchDetailVO, 'employees'> & {
+  batch?: PayrollBatchRow;
+  employees?: PayrollBatchEmployeeItem[];
+  instanceId?: string;
+  processInstanceId?: string;
+};
+
+function resolveBatchId(row: PayrollBatchRow): number {
+  return row.batchId ?? row.id;
+}
+
+function resolveBatchPeriodText(row: PayrollBatchRow): string {
+  if (row.periodMonth) return row.periodMonth;
+  if (row.postingDate) return row.postingDate.slice(0, 7);
+  return '—';
+}
+
+function renderAuditGateBadge(row: PayrollBatchRow): React.ReactNode {
+  const auditStatus = row.varianceAuditStatus;
+  if (auditStatus === 'PASSED') {
+    return (
+      <Badge tone="success" dot>
+        审计通过
+      </Badge>
+    );
+  }
+  if (auditStatus === 'BLOCKED') {
+    return (
+      <Badge tone="danger" dot>
+        阻断 {row.varianceBlockerCount ?? 0} 项
+      </Badge>
+    );
+  }
+  if (auditStatus === 'PENDING_CONFIRM') {
+    const remaining = Math.max(
+      0,
+      (row.varianceWarningCount ?? 0) - (row.varianceConfirmedWarningCount ?? 0),
+    );
+    return (
+      <Badge tone="warning" dot>
+        待核 {remaining} 项
+      </Badge>
+    );
+  }
+  if (row.status === 'CALCULATED' || row.status === 'FAILED') {
+    return <Badge tone="neutral">待生成审计</Badge>;
+  }
+  return <span className="text-xs text-muted-foreground">—</span>;
+}
+
+function resolveAuditAlertTone(status?: PayrollVarianceAuditStatus): {
+  variant: 'error' | 'warning' | 'success' | 'info';
+  title: string;
+  badgeTone: BadgeTone;
+} {
+  if (status === 'BLOCKED') {
+    return { variant: 'error', title: '差异审计红线阻断（提交审批已拦截）', badgeTone: 'danger' };
+  }
+  if (status === 'PENDING_CONFIRM') {
+    return { variant: 'warning', title: '差异审计待人工核实确认', badgeTone: 'warning' };
+  }
+  if (status === 'PASSED') {
+    return { variant: 'success', title: '发薪前环比差异审计门禁已通过', badgeTone: 'success' };
+  }
+  return { variant: 'info', title: '尚未生成发薪前环比差异审计', badgeTone: 'info' };
+}
 
 export default function HrPayrollAdvancePage({ defaultTab = 'batches' }: { defaultTab?: string } = {}) {
   const queryClient = useQueryClient();
   const { hasPermission } = useAuth();
   const canManagePayroll = hasPermission(['hr:compensation:list', 'hr:payroll:list', 'hr:compensation:manage']);
+  const canViewPayrollAudit = hasPermission(['hr:payroll-audit:view', 'hr:payroll-audit:confirm', 'hr:payroll:list', 'hr:compensation:list']);
+  const canConfirmPayrollAudit = hasPermission(['hr:payroll-audit:confirm', 'hr:payroll:submit', 'hr:compensation:manage']);
   const allowedTabs = useMemo(
     () =>
       canManagePayroll
@@ -50,6 +146,7 @@ export default function HrPayrollAdvancePage({ defaultTab = 'batches' }: { defau
   );
   const [activeTab, setActiveTab] = useRouteTab(defaultTab, allowedTabs);
   const [selectedBatchId, setSelectedBatchId] = useState<number | null>(null);
+  const [auditTarget, setAuditTarget] = useState<{ batchId: number; batchLabel: string } | null>(null);
   const [simForm, setSimForm] = useState({ baseSalary: '20000', specialDeductions: '1500', city: '上海' });
   const [simResult, setSimResult] = useState<HrCompensationSimulateVO | null>(null);
 
@@ -284,20 +381,66 @@ export default function HrPayrollAdvancePage({ defaultTab = 'batches' }: { defau
     onError: (err) => toast.error(getErrorMessage(err, '取消订单失败')),
   });
 
-  const batchColumns = useMemo<DataTableColumn<HrPayrollBatchVO>[]>(
+  const batchColumns = useMemo<DataTableColumn<PayrollBatchRow>[]>(
     () => [
-      { key: 'no', title: '批次号', width: 150, render: (r) => <span className="tabular-nums">{r.batchNo}</span> },
-      { key: 'name', title: '批次名称', render: (r) => <span className="font-medium">{r.batchName || r.periodMonth}</span> },
-      { key: 'month', title: '算薪月份', width: 100, render: (r) => r.periodMonth },
-      { key: 'cnt', title: '人数', width: 80, align: 'right', render: (r) => r.employeeCount ?? 0 },
-      { key: 'gross', title: '应发总额', width: 130, align: 'right', render: (r) => formatMoney(r.totalGross) },
-      { key: 'net', title: '实发总额', width: 130, align: 'right', render: (r) => <span className="font-medium">{formatMoney(r.totalNet)}</span> },
-      { key: 'status', title: '状态', width: 100, render: (r) => <Badge tone={statusMeta(r.status).tone} dot>{statusMeta(r.status).label}</Badge> },
+      { key: 'no', title: '批次号', width: 155, render: (r) => <span className="tabular-nums">{r.batchNo}</span> },
+      { key: 'name', title: '批次名称', render: (r) => <span className="font-medium">{r.batchName || resolveBatchPeriodText(r)}</span> },
+      { key: 'month', title: '算薪月份', width: 96, render: (r) => resolveBatchPeriodText(r) },
+      { key: 'cnt', title: '人数', width: 72, align: 'right', render: (r) => r.employeeCount ?? 0 },
+      { key: 'gross', title: '应发总额', width: 124, align: 'right', render: (r) => formatMoney(r.totalGross) },
+      { key: 'net', title: '实发总额', width: 124, align: 'right', render: (r) => <span className="font-medium">{formatMoney(r.totalNet)}</span> },
+      { key: 'status', title: '状态', width: 94, render: (r) => <Badge tone={statusMeta(r.status).tone} dot>{statusMeta(r.status).label}</Badge> },
+      { key: 'audit', title: '差异审计门禁', width: 118, render: (r) => renderAuditGateBadge(r) },
+      {
+        key: 'ops',
+        title: '操作',
+        width: 110,
+        align: 'right',
+        render: (r) => {
+          const id = resolveBatchId(r);
+          const canAudit = canViewPayrollAudit && ['CALCULATED', 'FAILED', 'SUBMITTED', 'PAID'].includes(r.status);
+          return canAudit ? (
+            <Button
+              variant={r.varianceAuditStatus === 'BLOCKED' ? 'destructive' : 'outline'}
+              size="sm"
+              onClick={(event) => {
+                event.stopPropagation();
+                setAuditTarget({ batchId: id, batchLabel: r.batchNo || `#${id}` });
+              }}
+            >
+              {r.varianceAuditStatus === 'BLOCKED' ? (
+                <IconShieldExclamation className="size-3.5" stroke={1.75} />
+              ) : (
+                <IconShieldCheck className="size-3.5" stroke={1.75} />
+              )}
+              差异审计
+            </Button>
+          ) : null;
+        },
+      },
     ],
-    [],
+    [canViewPayrollAudit],
   );
 
-  const detail = batchDetailQuery.data;
+  const rawDetail = batchDetailQuery.data as PayrollBatchDetailResponse | undefined;
+  const detailBatch: PayrollBatchRow | undefined = rawDetail?.batch ?? rawDetail;
+  const detailBatchId = detailBatch ? resolveBatchId(detailBatch) : null;
+  const detailRows: PayrollBatchEmployeeItem[] = useMemo(() => {
+    if (!rawDetail) return [];
+    if (Array.isArray(rawDetail.slips) && rawDetail.slips.length > 0) {
+      return rawDetail.slips.map((slip) => ({
+        id: slip.id,
+        employeeId: slip.employeeId ?? slip.id,
+        employeeName: slip.employeeName,
+        grossSalary: slip.grossSalary != null ? Number(slip.grossSalary) : Number(slip.grossTotal ?? 0),
+        personalTax: slip.personalTax != null ? Number(slip.personalTax) : Number(slip.taxAmount ?? 0),
+        netSalary: slip.netSalary != null ? Number(slip.netSalary) : Number(slip.netTotal ?? 0),
+        status: slip.status,
+      }));
+    }
+    return rawDetail.employees ?? [];
+  }, [rawDetail]);
+  const detailAuditMeta = detailBatch ? resolveAuditAlertTone(detailBatch.varianceAuditStatus) : null;
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-background">
@@ -347,12 +490,12 @@ export default function HrPayrollAdvancePage({ defaultTab = 'batches' }: { defau
         </TabsList>
 
         <TabsContent value="batches" className="p-4">
-          <DataTablePro
+          <DataTablePro<PayrollBatchRow>
             columns={batchColumns}
-            data={batchesQuery.data ?? []}
-            rowKey={(r) => r.id}
+            data={(batchesQuery.data ?? []) as PayrollBatchRow[]}
+            rowKey={(r) => resolveBatchId(r)}
             loading={batchesQuery.isLoading}
-            onRowClick={(r) => setSelectedBatchId(r.id)}
+            onRowClick={(r) => setSelectedBatchId(resolveBatchId(r))}
           />
         </TabsContent>
 
@@ -543,30 +686,59 @@ export default function HrPayrollAdvancePage({ defaultTab = 'batches' }: { defau
         open={selectedBatchId != null}
         onOpenChange={(open) => { if (!open) setSelectedBatchId(null); }}
         size="xl"
-        approvalInstanceId={(detail as { processInstanceId?: string } | undefined)?.processInstanceId}
+        approvalInstanceId={rawDetail?.processInstanceId ?? detailBatch?.instanceId}
         onApprovalActionCompleted={() => void queryClient.invalidateQueries({ queryKey: ['hr'] })}
-        title={detail?.batchNo || '算薪批次明细'}
-        description={detail ? `${detail.periodMonth} · SHA-256 封存校验 ${detail.sealHash ? detail.sealHash.slice(0, 12) + '…' : '待封存'}` : ''}
+        title={detailBatch?.batchNo || '算薪批次明细'}
+        description={
+          detailBatch
+            ? `${resolveBatchPeriodText(detailBatch)} · SHA-256 封存校验 ${detailBatch.sealHash ? detailBatch.sealHash.slice(0, 12) + '…' : '待封存'}`
+            : ''
+        }
+        headerExtra={detailBatch ? renderAuditGateBadge(detailBatch) : null}
         footer={
-          detail ? (
+          detailBatch && detailBatchId != null ? (
             <>
-              <Button variant="outline" size="sm" onClick={() => batchActionMutation.mutate({ id: detail.id, action: 'calculate' })}>
+              <Button variant="outline" size="sm" onClick={() => batchActionMutation.mutate({ id: detailBatchId, action: 'calculate' })}>
                 <IconCalculator className="size-3.5" stroke={1.75} />
                 重算批次
               </Button>
-              <Button variant="outline" size="sm" onClick={() => batchActionMutation.mutate({ id: detail.id, action: 'retry' })}>
+              <Button variant="outline" size="sm" onClick={() => batchActionMutation.mutate({ id: detailBatchId, action: 'retry' })}>
                 重试失败项
               </Button>
-              <Button variant="outline" size="sm" onClick={() => batchActionMutation.mutate({ id: detail.id, action: 'submit' })}>
+              {canViewPayrollAudit && ['CALCULATED', 'FAILED', 'SUBMITTED', 'PAID'].includes(detailBatch.status) ? (
+                <Button
+                  variant={detailBatch.varianceAuditStatus === 'BLOCKED' ? 'destructive' : 'outline'}
+                  size="sm"
+                  onClick={() =>
+                    setAuditTarget({
+                      batchId: detailBatchId,
+                      batchLabel: detailBatch.batchNo || `#${detailBatchId}`,
+                    })
+                  }
+                >
+                  {detailBatch.varianceAuditStatus === 'PENDING_CONFIRM' ? (
+                    <IconAlertTriangle className="size-3.5" stroke={1.75} />
+                  ) : (
+                    <IconShieldCheck className="size-3.5" stroke={1.75} />
+                  )}
+                  差异审计
+                </Button>
+              ) : null}
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={batchActionMutation.isPending}
+                onClick={() => batchActionMutation.mutate({ id: detailBatchId, action: 'submit' })}
+              >
                 <IconSend className="size-3.5" stroke={1.75} />
                 提交审批
               </Button>
-              <Button size="sm" onClick={() => batchActionMutation.mutate({ id: detail.id, action: 'pay' })}>
+              <Button size="sm" onClick={() => batchActionMutation.mutate({ id: detailBatchId, action: 'pay' })}>
                 <IconCash className="size-3.5" stroke={1.75} />
                 确认发薪
               </Button>
-              {detail.status !== 'PAID' && detail.status !== 'CANCELLED' ? (
-                <Button variant="ghost" size="sm" onClick={() => batchActionMutation.mutate({ id: detail.id, action: 'cancel' })}>
+              {detailBatch.status !== 'PAID' && detailBatch.status !== 'CANCELLED' ? (
+                <Button variant="ghost" size="sm" onClick={() => batchActionMutation.mutate({ id: detailBatchId, action: 'cancel' })}>
                   作废
                 </Button>
               ) : null}
@@ -574,27 +746,80 @@ export default function HrPayrollAdvancePage({ defaultTab = 'batches' }: { defau
           ) : null
         }
       >
-        {detail ? (
+        {detailBatch && detailBatchId != null ? (
           <div className="space-y-4">
+            {canViewPayrollAudit && detailAuditMeta && ['CALCULATED', 'FAILED'].includes(detailBatch.status) ? (
+              <Alert variant={detailAuditMeta.variant}>
+                <AlertTitle>{detailAuditMeta.title}</AlertTitle>
+                <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    {detailBatch.varianceAuditStatus === 'BLOCKED'
+                      ? `存在 ${detailBatch.varianceBlockerCount ?? 0} 项红线阻断，须修正源数据并重算后再提交发薪。`
+                      : detailBatch.varianceAuditStatus === 'PENDING_CONFIRM'
+                        ? `尚有 ${Math.max(0, (detailBatch.varianceWarningCount ?? 0) - (detailBatch.varianceConfirmedWarningCount ?? 0))} 项高波动预警待核实签注，确认全部预警后即可提交审批。`
+                        : detailBatch.varianceAuditStatus === 'PASSED'
+                          ? '0 项红线阻断且高波动预警已全部核实确认，可直接提交审批封存。'
+                          : '点击右侧「打开差异审计」自动对比上期工资单并生成 100% 守恒差额归因。'}
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    onClick={() =>
+                      setAuditTarget({
+                        batchId: detailBatchId,
+                        batchLabel: detailBatch.batchNo || `#${detailBatchId}`,
+                      })
+                    }
+                  >
+                    <IconShieldCheck className="size-3.5" stroke={1.75} />
+                    打开差异审计
+                  </Button>
+                </AlertDescription>
+              </Alert>
+            ) : null}
+
             <div className="grid grid-cols-3 gap-3 rounded-[8px] border border-border p-3 text-[13px]">
-              <div><div className="text-xs text-muted-foreground">应发总额</div><div className="font-semibold tabular-nums">{formatMoney(detail.totalGross)}</div></div>
-              <div><div className="text-xs text-muted-foreground">个税总额</div><div className="font-semibold tabular-nums">{formatMoney(detail.totalTax)}</div></div>
-              <div><div className="text-xs text-muted-foreground">实发总额</div><div className="font-semibold text-[var(--success)] tabular-nums">{formatMoney(detail.totalNet)}</div></div>
+              <div><div className="text-xs text-muted-foreground">应发总额</div><div className="font-semibold tabular-nums">{formatMoney(detailBatch.totalGross)}</div></div>
+              <div><div className="text-xs text-muted-foreground">个税总额</div><div className="font-semibold tabular-nums">{formatMoney(detailBatch.totalTax)}</div></div>
+              <div><div className="text-xs text-muted-foreground">实发总额</div><div className="font-semibold text-[var(--success)] tabular-nums">{formatMoney(detailBatch.totalNet)}</div></div>
             </div>
-            <DataTablePro
+            <DataTablePro<PayrollBatchEmployeeItem>
               columns={[
                 { key: 'emp', title: '员工', render: (r) => r.employeeName || `#${r.employeeId}` },
-                { key: 'gross', title: '应发', align: 'right', render: (r) => formatMoney(r.grossSalary) },
+                { key: 'gross', title: '应发', align: 'right', render: (r) => formatMoney(r.grossSalary ?? r.grossTotal) },
                 { key: 'tax', title: '个税', align: 'right', render: (r) => formatMoney(r.personalTax ?? r.taxAmount) },
-                { key: 'net', title: '实发', align: 'right', render: (r) => <span className="font-medium">{formatMoney(r.netSalary)}</span> },
-                { key: 'status', title: '状态', render: (r) => <Badge tone={statusMeta(r.status).tone}>{statusMeta(r.status).label}</Badge> },
+                { key: 'net', title: '实发', align: 'right', render: (r) => <span className="font-medium">{formatMoney(r.netSalary ?? r.netTotal)}</span> },
+                { key: 'status', title: '状态', render: (r) => <Badge tone={statusMeta(r.status ?? r.calcStatus).tone}>{statusMeta(r.status ?? r.calcStatus).label}</Badge> },
               ]}
-              data={detail.slips ?? []}
-              rowKey={(r) => r.id}
+              data={detailRows}
+              rowKey={(r) => r.id ?? r.batchEmployeeId ?? r.employeeId}
             />
           </div>
         ) : null}
       </DetailDrawer>
+
+      {/* V2-HR-05 发薪前环比差异审计与归因穿透工作抽屉 */}
+      <PayrollVarianceAuditDrawer
+        batchId={auditTarget?.batchId ?? null}
+        batchLabel={auditTarget?.batchLabel}
+        open={auditTarget != null}
+        onOpenChange={(open) => {
+          if (!open) setAuditTarget(null);
+        }}
+        canConfirm={canConfirmPayrollAudit}
+        onAuditUpdated={invalidatePayroll}
+        submittingBatch={batchActionMutation.isPending}
+        onSubmitBatch={(id) => {
+          batchActionMutation.mutate(
+            { id, action: 'submit' },
+            {
+              onSuccess: () => {
+                setAuditTarget(null);
+              },
+            },
+          );
+        }}
+      />
 
       {/* 新建算薪批次 */}
       <Dialog open={batchDialogOpen} onOpenChange={setBatchDialogOpen}>

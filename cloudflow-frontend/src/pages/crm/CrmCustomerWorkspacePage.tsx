@@ -11,14 +11,13 @@ import {
   IconEye,
   IconEyeOff,
   IconFileInvoice,
-  IconLayoutGrid,
-  IconList,
   IconMail,
   IconMapPin,
   IconPhone,
   IconPlus,
   IconRefresh,
   IconSearch,
+  IconSettings,
   IconShieldCheck,
   IconStar,
   IconTrendingUp,
@@ -50,6 +49,23 @@ import {
   CrmCustomerPoolLogsSheet,
   CrmTerritoryDialog,
 } from './_components/CrmCustomerActionDialogs';
+import {
+  batchGetCrmRecordCustomFieldValues,
+  filterCrmRecordsByCustomFields,
+  getCrmWorkspaceMetadata,
+  type CrmCustomFieldDefVO,
+  type CrmSavedViewVO,
+  type CustomFieldValueItem,
+  type ViewFilterDsl,
+} from '@/services/crm/metadataViews';
+import { CustomFieldsManagerDrawer } from './_components/CustomFieldsManagerDrawer';
+import {
+  SavedViewsToolbar,
+  type GroupByOption,
+  type WorkspaceDisplayMode,
+} from './_components/SavedViewsToolbar';
+import { CustomFieldsFormSection } from './_components/CustomFieldsFormSection';
+import { CrmDynamicKanbanView } from './_components/CrmDynamicKanbanView';
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import {
   COMMON_STATUS_LABELS,
@@ -66,7 +82,6 @@ import { CrmTable, type CrmTableColumn } from '@/components/ui/crm-table';
 import { FilterChips, type FilterChipOption } from '@/components/ui/filter-chips';
 import { KpiBoard, type KpiStatItem } from '@/components/ui/kpi-board';
 import { ClientContext, type ClientContextItem } from '@/components/ui/client-context';
-import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Pagination } from '@/components/ui/pagination';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -157,7 +172,16 @@ export function CrmCustomerWorkspacePage({
     setFilterView(defaultFilterView);
     setPageNum(1);
   }, [defaultFilterView]);
-  const [viewMode, setViewMode] = React.useState<'TABLE' | 'CARDS' | 'CONTEXT'>('TABLE');
+  const [viewMode, setViewMode] = React.useState<WorkspaceDisplayMode>('TABLE');
+  const [fieldsManagerOpen, setFieldsManagerOpen] = React.useState(false);
+  const [activeViewId, setActiveViewId] = React.useState<number | null>(null);
+  const [defaultViewApplied, setDefaultViewApplied] = React.useState(false);
+  const [groupByField, setGroupByField] = React.useState<string>('levelCode');
+  const [visibleCustomFieldKeys, setVisibleCustomFieldKeys] = React.useState<string[]>([]);
+  const [customFilterDsl, setCustomFilterDsl] = React.useState<ViewFilterDsl>({
+    logic: 'AND',
+    conditions: [],
+  });
   const [contextClientId, setContextClientId] = React.useState<string | null>(null);
   const [keywordInput, setKeywordInput] = React.useState('');
   const [keyword, setKeyword] = React.useState('');
@@ -252,6 +276,92 @@ export function CrmCustomerWorkspacePage({
     return () => window.clearTimeout(timer);
   }, [keywordInput]);
 
+  // 工作台元数据（自定义扩展字段 + 当前用户可见的 Saved Views）
+  const workspaceMetaQuery = useQuery({
+    queryKey: ['crm-metadata-workspace', 'CUSTOMER'],
+    queryFn: () => getCrmWorkspaceMetadata('CUSTOMER'),
+  });
+
+  const customFields: CrmCustomFieldDefVO[] = workspaceMetaQuery.data?.fields ?? [];
+  const savedViews: CrmSavedViewVO[] = workspaceMetaQuery.data?.views ?? [];
+
+  const applySavedView = React.useCallback(
+    (view: CrmSavedViewVO | null) => {
+      if (!view) {
+        setActiveViewId(null);
+        setViewMode('TABLE');
+        setGroupByField('levelCode');
+        setCustomFilterDsl({ logic: 'AND', conditions: [] });
+        setVisibleCustomFieldKeys(
+          customFields.filter((f) => f.defaultVisibleFlag).map((f) => f.fieldKey),
+        );
+        setPageNum(1);
+        return;
+      }
+      setActiveViewId(view.viewId);
+      setViewMode(view.viewType);
+      if (view.groupByField) {
+        setGroupByField(view.groupByField);
+      }
+      setCustomFilterDsl(
+        view.filterDsl && Array.isArray(view.filterDsl.conditions)
+          ? {
+              logic: view.filterDsl.logic === 'OR' ? 'OR' : 'AND',
+              conditions: view.filterDsl.conditions,
+            }
+          : { logic: 'AND', conditions: [] },
+      );
+      if (view.visibleColumns && view.visibleColumns.length > 0) {
+        const cfKeys = view.visibleColumns
+          .filter((c) => c.visible !== false && c.columnKey.startsWith('cf.'))
+          .map((c) => c.columnKey.slice(3));
+        setVisibleCustomFieldKeys(cfKeys);
+      } else {
+        setVisibleCustomFieldKeys(
+          customFields.filter((f) => f.defaultVisibleFlag).map((f) => f.fieldKey),
+        );
+      }
+      if (view.sortConfig?.field) {
+        setOrderBy(view.sortConfig.field);
+      }
+      setPageNum(1);
+    },
+    [customFields],
+  );
+
+  React.useEffect(() => {
+    const meta = workspaceMetaQuery.data;
+    if (!meta || defaultViewApplied) return;
+    setDefaultViewApplied(true);
+    if (meta.defaultViewId) {
+      const defView = meta.views.find((v) => v.viewId === meta.defaultViewId);
+      if (defView) {
+        applySavedView(defView);
+        return;
+      }
+    }
+    setVisibleCustomFieldKeys(
+      meta.fields.filter((f) => f.defaultVisibleFlag).map((f) => f.fieldKey),
+    );
+  }, [workspaceMetaQuery.data, defaultViewApplied, applySavedView]);
+
+  const hasCustomFilters = customFilterDsl.conditions.length > 0;
+  const effectivePageSize =
+    hasCustomFilters || viewMode === 'KANBAN' || viewMode === 'GROUPED'
+      ? Math.max(pageSize, 100)
+      : pageSize;
+
+  // 自定义字段强类型索引列过滤（返回匹配的 customerId 集合）
+  const customFilterQuery = useQuery({
+    queryKey: ['crm-custom-field-filter', 'CUSTOMER', customFilterDsl],
+    queryFn: () =>
+      filterCrmRecordsByCustomFields('CUSTOMER', {
+        logic: customFilterDsl.logic,
+        conditions: customFilterDsl.conditions,
+      }),
+    enabled: hasCustomFilters,
+  });
+
   // 单接口高密度分页查询（SQL LEFT JOIN 带出所有聚合字段与筛选胶囊实时计数）
   const listQuery = useQuery({
     queryKey: [
@@ -264,7 +374,7 @@ export function CrmCustomerWorkspacePage({
       territoryId,
       orderBy,
       pageNum,
-      pageSize,
+      effectivePageSize,
     ],
     queryFn: () =>
       getCrmCustomersPage({
@@ -276,10 +386,57 @@ export function CrmCustomerWorkspacePage({
         orderBy,
         orderDirection: 'DESC',
         pageNum,
-        pageSize,
+        pageSize: effectivePageSize,
       }),
     placeholderData: (prev) => prev,
   });
+
+  const displayedItems = React.useMemo<CrmCustomerListItem[]>(() => {
+    const rawItems = listQuery.data?.items ?? [];
+    if (!hasCustomFilters) {
+      return rawItems;
+    }
+    if (!customFilterQuery.data?.filterApplied) {
+      return rawItems;
+    }
+    const matchedSet = new Set<number>(customFilterQuery.data.matchedRecordIds);
+    return rawItems.filter((item) => matchedSet.has(item.customerId));
+  }, [listQuery.data?.items, hasCustomFilters, customFilterQuery.data]);
+
+  const displayedCustomerIds = React.useMemo(
+    () => displayedItems.map((item) => item.customerId),
+    [displayedItems],
+  );
+
+  // 批量读取当前页客户自定义字段值矩阵，用于高密表格自定义列与动态看板分列
+  const batchCustomValuesQuery = useQuery({
+    queryKey: ['crm-custom-field-matrix', 'CUSTOMER', displayedCustomerIds],
+    queryFn: () => batchGetCrmRecordCustomFieldValues('CUSTOMER', displayedCustomerIds),
+    enabled: customFields.length > 0 && displayedCustomerIds.length > 0,
+  });
+
+  const customValueMatrix = React.useMemo<
+    Record<number, Record<string, CustomFieldValueItem>>
+  >(() => {
+    const matrix: Record<number, Record<string, CustomFieldValueItem>> = {};
+    for (const rec of batchCustomValuesQuery.data?.records ?? []) {
+      const byKey: Record<string, CustomFieldValueItem> = {};
+      for (const item of rec.items) {
+        byKey[item.fieldKey] = item;
+      }
+      matrix[rec.recordId] = byKey;
+    }
+    return matrix;
+  }, [batchCustomValuesQuery.data]);
+
+  const standardGroupByOptions = React.useMemo<GroupByOption[]>(
+    () => [
+      { value: 'levelCode', label: '客户分层' },
+      { value: 'healthLevel', label: '客户健康度' },
+      { value: 'creditStatus', label: '信用状态' },
+    ],
+    [],
+  );
 
   // 客户 360 详情抽屉单接口纯只读聚合查询（零写库副作用）
   const drawerQuery = useQuery({
@@ -588,6 +745,75 @@ export function CrmCustomerWorkspacePage({
     [],
   );
 
+  const tableColumns = React.useMemo<CrmTableColumn<CrmCustomerListItem>[]>(() => {
+    const activeVisibleFields = customFields.filter((f) =>
+      visibleCustomFieldKeys.includes(f.fieldKey),
+    );
+    if (activeVisibleFields.length === 0) {
+      return columns;
+    }
+    const extraCols: CrmTableColumn<CrmCustomerListItem>[] = activeVisibleFields.map((field) => ({
+      key: `cf_${field.fieldKey}`,
+      title: field.fieldLabel,
+      width: field.fieldType === 'TEXTAREA' ? 180 : 136,
+      align: field.fieldType === 'NUMBER' || field.fieldType === 'CURRENCY' ? 'right' : 'left',
+      render: (row) => {
+        const cell = customValueMatrix[row.customerId]?.[field.fieldKey];
+        if (!cell || !cell.displayValue) {
+          return <span className="text-xs text-slate-400">-</span>;
+        }
+        if (field.fieldType === 'SELECT') {
+          const opt = field.options.find((o) => o.value === cell.textValue);
+          const tone =
+            opt?.color === 'success' ||
+            opt?.color === 'warning' ||
+            opt?.color === 'danger' ||
+            opt?.color === 'purple' ||
+            opt?.color === 'info' ||
+            opt?.color === 'neutral'
+              ? opt.color
+              : 'info';
+          return <Badge tone={tone}>{cell.displayValue}</Badge>;
+        }
+        if (field.fieldType === 'BOOLEAN') {
+          return (
+            <Badge tone={cell.boolValue ? 'success' : 'neutral'}>
+              {cell.boolValue ? '是' : '否'}
+            </Badge>
+          );
+        }
+        if (field.fieldType === 'MULTI_SELECT' && cell.multiValues && cell.multiValues.length > 0) {
+          const labels = cell.multiValues.map(
+            (v) => field.options.find((o) => o.value === v)?.label ?? v,
+          );
+          return (
+            <div className="flex flex-wrap items-center gap-1">
+              {labels.slice(0, 2).map((lbl) => (
+                <Badge key={lbl} tone="neutral">
+                  {lbl}
+                </Badge>
+              ))}
+              {labels.length > 2 ? <Badge tone="neutral">+{labels.length - 2}</Badge> : null}
+            </div>
+          );
+        }
+        return (
+          <span
+            className={
+              field.fieldType === 'NUMBER' || field.fieldType === 'CURRENCY'
+                ? 'font-medium text-foreground tabular-nums'
+                : 'block max-w-[168px] truncate text-foreground'
+            }
+          >
+            {cell.displayValue}
+          </span>
+        );
+      },
+    }));
+    const actionCol = columns[columns.length - 1];
+    return [...columns.slice(0, -1), ...extraCols, actionCol];
+  }, [columns, customFields, visibleCustomFieldKeys, customValueMatrix]);
+
   const drawer = drawerQuery.data;
   const creditPercent = React.useMemo(() => {
     const limit = Number(drawer?.credit?.creditLimit ?? 0);
@@ -607,6 +833,11 @@ export function CrmCustomerWorkspacePage({
         }
         actions={
           <>
+            <Button variant="outline" size="default" onClick={() => setFieldsManagerOpen(true)}>
+              <IconSettings className="size-3.5" stroke={1.75} />
+              <span>扩展字段</span>
+              {customFields.length > 0 ? <Badge tone="neutral" count={customFields.length} /> : null}
+            </Button>
             <Button variant="outline" size="default" onClick={() => setTerritoryOpen(true)}>
               <span>销售区域</span>
             </Button>
@@ -658,16 +889,6 @@ export function CrmCustomerWorkspacePage({
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
-              <SegmentedControl<'TABLE' | 'CARDS' | 'CONTEXT'>
-                size="sm"
-                value={viewMode}
-                onChange={setViewMode}
-                options={[
-                  { value: 'TABLE', label: '表格', icon: <IconList className="size-3.5" stroke={1.8} /> },
-                  { value: 'CARDS', label: '卡片', icon: <IconLayoutGrid className="size-3.5" stroke={1.8} /> },
-                  { value: 'CONTEXT', label: '客户上下文', icon: <IconBuilding className="size-3.5" stroke={1.8} /> },
-                ]}
-              />
               <Popover>
                 <PopoverTrigger
                   render={
@@ -800,13 +1021,60 @@ export function CrmCustomerWorkspacePage({
         }
       />
 
-      {/* 1:1 affectui 客户指标带 + 灰白托盘表格/卡片双视图 */}
+      {/* 1:1 affectui 客户指标带 + 可保存共享多视图工具栏 + 表格/看板/分组/卡片多视图 */}
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5">
+        <SavedViewsToolbar
+          objectType="CUSTOMER"
+          views={savedViews}
+          fields={customFields}
+          activeViewId={activeViewId}
+          displayMode={viewMode}
+          groupByField={groupByField}
+          ownerScope={filterView === 'MINE' ? 'MINE' : 'ALL'}
+          visibleCustomFieldKeys={visibleCustomFieldKeys}
+          filterDsl={customFilterDsl}
+          sortConfig={{ field: orderBy, direction: 'DESC' }}
+          canManageViews={Boolean(workspaceMetaQuery.data?.canManageViews)}
+          canShareViews={Boolean(workspaceMetaQuery.data?.canShareViews)}
+          standardGroupByOptions={standardGroupByOptions}
+          matchedCustomCount={
+            hasCustomFilters && customFilterQuery.data?.filterApplied
+              ? customFilterQuery.data.totalMatched
+              : null
+          }
+          onSelectView={applySavedView}
+          onDisplayModeChange={setViewMode}
+          onGroupByFieldChange={setGroupByField}
+          onOwnerScopeChange={(nextScope) => {
+            setFilterView(nextScope);
+            setPageNum(1);
+          }}
+          onVisibleCustomFieldKeysChange={setVisibleCustomFieldKeys}
+          onFilterDslChange={(nextDsl) => {
+            setCustomFilterDsl(nextDsl);
+            setPageNum(1);
+          }}
+        />
+
         <KpiBoard items={customerKpis} />
 
-        {viewMode === 'CONTEXT' ? (
+        {viewMode === 'KANBAN' || viewMode === 'GROUPED' ? (
+          <CrmDynamicKanbanView
+            items={displayedItems}
+            loading={listQuery.isLoading || (hasCustomFilters && customFilterQuery.isFetching)}
+            layout={viewMode}
+            groupByField={groupByField}
+            fields={customFields}
+            visibleCustomFieldKeys={visibleCustomFieldKeys}
+            customValueMatrix={customValueMatrix}
+            onSelectCustomer={(cid) => {
+              setDrawerTab('overview');
+              setSelectedCustomerId(cid);
+            }}
+          />
+        ) : viewMode === 'CONTEXT' ? (
           <ClientContext
-            clients={(listQuery.data?.items ?? []).map<ClientContextItem>((row) => ({
+            clients={displayedItems.map<ClientContextItem>((row) => ({
               id: String(row.customerId),
               name: row.customerName,
               meta: `${row.customerCode || `#${row.customerId}`}${row.industry ? ` · ${row.industry}` : ''}${row.ownerName ? ` · 负责：${row.ownerName}` : ''}`,
@@ -875,7 +1143,7 @@ export function CrmCustomerWorkspacePage({
                   <Skeleton key={idx} className="h-[162px] rounded-[16px]" />
                 ))}
               </div>
-            ) : (listQuery.data?.items ?? []).length === 0 ? (
+            ) : displayedItems.length === 0 ? (
               <div className="rounded-[16px] border border-border bg-card py-10">
                 <Empty>
                   <EmptyIcon>
@@ -887,7 +1155,7 @@ export function CrmCustomerWorkspacePage({
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {(listQuery.data?.items ?? []).map((row) => {
+                {displayedItems.map((row) => {
                   const ht = healthTone(row.healthLevel);
                   const ct = creditTone(row.creditStatus);
                   return (
@@ -957,11 +1225,11 @@ export function CrmCustomerWorkspacePage({
           </div>
         ) : (
           <CrmTable
-            trayTitle={`客户档案清单（共 ${listQuery.data?.total ?? 0} 家）`}
-            columns={columns}
-            data={listQuery.data?.items ?? []}
+            trayTitle={`客户档案清单（共 ${hasCustomFilters ? displayedItems.length : (listQuery.data?.total ?? 0)} 家）`}
+            columns={tableColumns}
+            data={displayedItems}
             rowKey={(row) => row.customerId}
-            loading={listQuery.isLoading}
+            loading={listQuery.isLoading || (hasCustomFilters && customFilterQuery.isFetching)}
             selectedRowKey={selectedCustomerId}
             onRowClick={(row) => {
               setDrawerTab('overview');
@@ -1164,6 +1432,17 @@ export function CrmCustomerWorkspacePage({
                       <p className="leading-relaxed text-muted-foreground">{drawer.overview.remark}</p>
                     </div>
                   ) : null}
+
+                  <CustomFieldsFormSection
+                    objectType="CUSTOMER"
+                    recordId={drawer.overview.customerId}
+                    fields={customFields}
+                    canManageFields={Boolean(workspaceMetaQuery.data?.canManageFields)}
+                    onOpenFieldManager={() => setFieldsManagerOpen(true)}
+                    onSaved={() => {
+                      void queryClient.invalidateQueries({ queryKey: ['crm-custom-field-matrix'] });
+                    }}
+                  />
                 </TabsContent>
 
                 {/* Tab 2: 联系人 */}
@@ -1730,6 +2009,17 @@ export function CrmCustomerWorkspacePage({
       ) : null}
 
       <CrmTerritoryDialog open={territoryOpen} onOpenChange={setTerritoryOpen} />
+
+      <CustomFieldsManagerDrawer
+        open={fieldsManagerOpen}
+        onOpenChange={setFieldsManagerOpen}
+        defaultObjectType="CUSTOMER"
+        canManage={Boolean(workspaceMetaQuery.data?.canManageFields)}
+        onChanged={() => {
+          void queryClient.invalidateQueries({ queryKey: ['crm-metadata-workspace', 'CUSTOMER'] });
+          void queryClient.invalidateQueries({ queryKey: ['crm-custom-field-matrix'] });
+        }}
+      />
     </div>
   );
 }

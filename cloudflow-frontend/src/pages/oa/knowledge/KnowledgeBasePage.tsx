@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router-dom';
 import {
   IconArrowBackUp,
   IconBook,
@@ -7,6 +8,7 @@ import {
   IconEdit,
   IconEye,
   IconFileText,
+  IconFolderOpen,
   IconHistory,
   IconPlus,
   IconRefresh,
@@ -56,8 +58,9 @@ import {
   type KnowledgeTemplateVO,
   type KnowledgeVersionVO,
 } from '@/services/oa/knowledge';
+import { KnowledgeSpaceWorkspace } from './KnowledgeSpaceWorkspace';
 
-type MainTab = 'reading' | 'manage' | 'templates';
+type MainTab = 'spaces' | 'reading' | 'manage' | 'templates';
 type ManageMode = 'submissions' | 'manage';
 type DrawerTab = 'content' | 'versions' | 'external' | 'stats';
 
@@ -113,7 +116,21 @@ function canDeleteDoc(status?: string | null): boolean {
 
 export default function KnowledgeBasePage() {
   const queryClient = useQueryClient();
-  const [tab, setTab] = React.useState<MainTab>('reading');
+  const [searchParams] = useSearchParams();
+  const initialSpaceId = React.useMemo(() => {
+    const raw = Number(searchParams.get('spaceId'));
+    return Number.isFinite(raw) && raw > 0 ? raw : undefined;
+  }, [searchParams]);
+  const initialPageId = React.useMemo(() => {
+    const raw = Number(searchParams.get('pageId'));
+    return Number.isFinite(raw) && raw > 0 ? raw : undefined;
+  }, [searchParams]);
+  const legacyDocId = React.useMemo(() => {
+    const raw = Number(searchParams.get('docId'));
+    return Number.isFinite(raw) && raw > 0 ? raw : undefined;
+  }, [searchParams]);
+
+  const [tab, setTab] = React.useState<MainTab>('spaces');
   const [manageMode, setManageMode] = React.useState<ManageMode>('submissions');
   const [category, setCategory] = React.useState('ALL');
   const [keyword, setKeyword] = React.useState('');
@@ -653,30 +670,46 @@ export default function KnowledgeBasePage() {
       <PageHeader
         title="企业知识库"
         badge={
-          <Badge tone={unreadCount > 0 ? 'warning' : 'info'}>
-            {tab === 'reading' ? `未读 ${unreadCount}` : '知识资产沉淀'}
+          <Badge tone={tab === 'reading' && unreadCount > 0 ? 'warning' : 'info'}>
+            {tab === 'spaces'
+              ? '现代协作知识空间'
+              : tab === 'reading'
+                ? `未读 ${unreadCount}`
+                : '制度审批与模板库'}
           </Badge>
         }
         actions={
-          <>
-            {tab === 'templates' ? (
-              <Button size="sm" onClick={() => openTplEditor()}>
-                <IconPlus className="size-3.5" stroke={1.75} />
-                新建模板
-              </Button>
-            ) : (
-              <Button size="sm" onClick={() => openDocEditor()}>
-                <IconPlus className="size-3.5" stroke={1.75} />
-                撰写文档
-              </Button>
-            )}
-            <Button size="sm" variant="outline" onClick={invalidateAll}>
+          tab === 'spaces' ? (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => void queryClient.invalidateQueries({ queryKey: ['oa-kb-spaces'] })}
+            >
               <IconRefresh className="size-3.5" stroke={1.75} />
-              刷新
+              刷新空间
             </Button>
-          </>
+          ) : (
+            <>
+              {tab === 'templates' ? (
+                <Button size="sm" onClick={() => openTplEditor()}>
+                  <IconPlus className="size-3.5" stroke={1.75} />
+                  新建模板
+                </Button>
+              ) : (
+                <Button size="sm" onClick={() => openDocEditor()}>
+                  <IconPlus className="size-3.5" stroke={1.75} />
+                  撰写文档
+                </Button>
+              )}
+              <Button size="sm" variant="outline" onClick={invalidateAll}>
+                <IconRefresh className="size-3.5" stroke={1.75} />
+                刷新
+              </Button>
+            </>
+          )
         }
         filterBar={
+          tab === 'spaces' ? undefined : (
           <div className="flex w-full flex-col gap-2 py-0.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
@@ -760,6 +793,7 @@ export default function KnowledgeBasePage() {
               })}
             </div>
           </div>
+          )
         }
       />
 
@@ -772,10 +806,22 @@ export default function KnowledgeBasePage() {
         className="flex min-h-0 flex-1 flex-col"
       >
         <TabsList>
-          <TabsTrigger value="reading">知识阅读</TabsTrigger>
-          <TabsTrigger value="manage">我的投稿与管理</TabsTrigger>
-          <TabsTrigger value="templates">文档模板</TabsTrigger>
+          <TabsTrigger value="spaces">
+            <IconFolderOpen className="size-3.5" stroke={1.75} />
+            协作知识空间
+          </TabsTrigger>
+          <TabsTrigger value="reading">制度文档阅读</TabsTrigger>
+          <TabsTrigger value="manage">制度审批与管理</TabsTrigger>
+          <TabsTrigger value="templates">文档模板库</TabsTrigger>
         </TabsList>
+
+        <TabsContent value="spaces" className="flex min-h-0 flex-1 flex-col overflow-hidden pt-0">
+          <KnowledgeSpaceWorkspace
+            initialSpaceId={initialSpaceId}
+            initialPageId={initialPageId}
+            legacyDocId={legacyDocId}
+          />
+        </TabsContent>
 
         <TabsContent value="reading" className="flex min-h-0 flex-1 flex-col p-4">
           <DataTablePro
@@ -905,7 +951,7 @@ export default function KnowledgeBasePage() {
             onValueChange={(v) => setDrawerTab(String(v) as DrawerTab)}
             className="flex flex-col gap-3"
           >
-            <TabsList className="px-0">
+            <TabsList variant="tray">
               <TabsTrigger value="content">
                 <IconFileText className="size-3.5" stroke={1.75} />
                 正文预览

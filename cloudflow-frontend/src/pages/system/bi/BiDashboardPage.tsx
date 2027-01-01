@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  IconAdjustmentsHorizontal,
   IconArrowDown,
   IconArrowUp,
   IconChartBar,
@@ -44,6 +45,7 @@ import {
 } from '@/services/system/bi';
 import { getErrorMessage } from '@/utils/errorMessage';
 import { BIZ_MODULE_LABELS, labelOf } from '@/lib/enum-labels';
+import { BiSemanticDrawer } from './BiSemanticDrawer';
 
 interface ChartFormState {
   id?: number;
@@ -115,6 +117,8 @@ export default function BiDashboardPage() {
   const [dashboardDialogOpen, setDashboardDialogOpen] = React.useState(false);
   const [isDashboardEdit, setIsDashboardEdit] = React.useState(false);
   const [dashboardForm, setDashboardForm] = React.useState<DashboardFormState>(DEFAULT_DASHBOARD_FORM);
+  const [semanticDrawerOpen, setSemanticDrawerOpen] = React.useState(false);
+  const [semanticDatasetCode, setSemanticDatasetCode] = React.useState<string | undefined>(undefined);
 
   const datasetsQuery = useQuery({
     queryKey: ['bi', 'datasets'],
@@ -369,6 +373,17 @@ export default function BiDashboardPage() {
             <Button size="sm" variant="outline" onClick={() => void queryClient.invalidateQueries({ queryKey: ['bi'] })}>
               <IconRefresh className="size-3.5" />
               刷新
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setSemanticDatasetCode(datasetsQuery.data?.[0]?.code);
+                setSemanticDrawerOpen(true);
+              }}
+            >
+              <IconAdjustmentsHorizontal className="size-3.5" />
+              语义指标治理
             </Button>
             <Button size="sm" variant="outline" onClick={openCreateChart}>
               <IconChartBar className="size-3.5" />
@@ -690,6 +705,12 @@ export default function BiDashboardPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <BiSemanticDrawer
+        open={semanticDrawerOpen}
+        onOpenChange={setSemanticDrawerOpen}
+        datasets={datasetsQuery.data ?? []}
+        initialDatasetCode={semanticDatasetCode}
+      />
     </div>
   );
 }
