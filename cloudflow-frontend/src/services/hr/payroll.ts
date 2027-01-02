@@ -23,6 +23,19 @@ export const hrPayrollApi = {
     http.post<string>(`/hr/compensation/payroll/batches/${id}/retry`),
   submitBatch: (id: number) =>
     http.post<void>(`/hr/compensation/payroll/batches/${id}/submit`),
+  submitBatchApproval: (id: number) =>
+    http.post<string>(`/hr/compensation/payroll/batches/${id}/submit-approval`),
+  getBankExportUrl: (id: number) => `/api/hr/compensation/payroll/batches/${id}/bank-export`,
+  getTaxExportUrl: (id: number) => `/api/hr/compensation/payroll/batches/${id}/tax-export`,
+  simulateAnnualBonus: (bonusAmount: number) =>
+    http.post<{
+      bonusAmount: number;
+      monthlyAverage: number;
+      applicableRate: number;
+      quickDeduction: number;
+      separateTax: number;
+      netBonus: number;
+    }>('/hr/compensation/payroll/annual-bonus/simulate', { bonusAmount }),
   payBatch: (id: number) =>
     http.post<void>(`/hr/compensation/payroll/batches/${id}/pay`),
   cancelBatch: (id: number) =>

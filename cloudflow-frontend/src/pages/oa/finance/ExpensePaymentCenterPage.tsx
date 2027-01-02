@@ -311,6 +311,8 @@ export default function ExpensePaymentCenterPage({ defaultTab = 'trips' }: { def
   const [paymentPageSize, setPaymentPageSize] = React.useState(20);
   const [paymentDialogOpen, setPaymentDialogOpen] = React.useState(false);
   const [paymentForm, setPaymentForm] = React.useState<PaymentFormState>(EMPTY_PAYMENT_FORM);
+  const [confirmPaidTarget, setConfirmPaidTarget] = React.useState<PaymentRequestVO | null>(null);
+  const [bankSerialInput, setBankSerialInput] = React.useState('');
 
   // Expense Standard tab state
   const [stdKeyword, setStdKeyword] = React.useState('');
@@ -519,6 +521,19 @@ export default function ExpensePaymentCenterPage({ defaultTab = 'trips' }: { def
       void queryClient.invalidateQueries({ queryKey: ['oa-payments'] });
     },
     onError: (err) => toast.error(getErrorMessage(err, '提交失败')),
+  });
+
+  const confirmPaidPaymentMutation = useMutation({
+    mutationFn: ({ id, bankSerialNo }: { id: number; bankSerialNo?: string }) =>
+      oaFinanceApi.confirmPaidPayment(id, { bankSerialNo }),
+    onSuccess: () => {
+      toast.success('已确认打款并登记回单流水');
+      setConfirmPaidTarget(null);
+      setBankSerialInput('');
+      setDrawerEntity(null);
+      void queryClient.invalidateQueries({ queryKey: ['oa-payments'] });
+    },
+    onError: (err) => toast.error(getErrorMessage(err, '确认打款失败')),
   });
 
   const cancelPaymentMutation = useMutation({
@@ -1809,10 +1824,35 @@ export default function ExpensePaymentCenterPage({ defaultTab = 'trips' }: { def
                   {drawerEntity.data.budgetPlanId ? `预算 #${drawerEntity.data.budgetPlanId}` : '-'}
                 </div>
               </div>
+            {drawerEntity.data.bankSerialNo ? (
+                <div>
+                  <div className="text-muted-foreground">银行回单流水号</div>
+                  <div className="mt-0.5 font-mono text-foreground">{drawerEntity.data.bankSerialNo}</div>
+                </div>
+              ) : null}
+              {drawerEntity.data.paidTime ? (
+                <div>
+                  <div className="text-muted-foreground">打款时间</div>
+                  <div className="mt-0.5 tabular-nums text-foreground">{drawerEntity.data.paidTime}</div>
+                </div>
+              ) : null}
               {drawerEntity.data.remark ? (
                 <div className="col-span-2">
                   <div className="text-muted-foreground">付款说明</div>
                   <div className="mt-0.5 text-foreground">{drawerEntity.data.remark}</div>
+                </div>
+              ) : null}
+              {(drawerEntity.data.status || '').toUpperCase() === 'APPROVED' ? (
+                <div className="col-span-2 flex justify-end pt-2">
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      setConfirmPaidTarget(drawerEntity.data);
+                      setBankSerialInput(drawerEntity.data.bankSerialNo ?? '');
+                    }}
+                  >
+                    确认打款并登记回单
+                  </Button>
                 </div>
               ) : null}
             </CardContent>
@@ -2509,6 +2549,50 @@ export default function ExpensePaymentCenterPage({ defaultTab = 'trips' }: { def
               }}
             >
               保存标准
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={confirmPaidTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setConfirmPaidTarget(null);
+        }}
+      >
+        <DialogContent className="w-[440px]">
+          <DialogHeader>
+            <DialogTitle>确认付款打款</DialogTitle>
+            <DialogDescription>
+              付款单 {confirmPaidTarget?.paymentNo || `#${confirmPaidTarget?.paymentId}`} · {formatMoney(confirmPaidTarget?.amount)}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 px-5 py-4">
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-foreground">银行回单流水号</label>
+              <Input
+                value={bankSerialInput}
+                onChange={(e) => setBankSerialInput(e.target.value)}
+                placeholder="例如：CMB2027010200001888（选填）"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setConfirmPaidTarget(null)}>
+              取消
+            </Button>
+            <Button
+              size="sm"
+              disabled={confirmPaidPaymentMutation.isPending}
+              onClick={() => {
+                if (!confirmPaidTarget) return;
+                confirmPaidPaymentMutation.mutate({
+                  id: confirmPaidTarget.paymentId,
+                  bankSerialNo: bankSerialInput.trim() || undefined,
+                });
+              }}
+            >
+              确认已打款
             </Button>
           </DialogFooter>
         </DialogContent>

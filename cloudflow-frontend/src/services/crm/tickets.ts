@@ -20,6 +20,9 @@ export interface CrmServiceTicketVO {
   description?: string;
   solution?: string;
   portalVisibleFlag?: number;
+  csatScore?: number;
+  csatComment?: string;
+  csatTime?: string;
   version?: number;
   createTime?: string;
 }
@@ -86,4 +89,28 @@ export function saveCrmSlaPolicy(payload: Partial<CrmSlaPolicyVO>): Promise<bool
   return payload.policyId
     ? request.put<boolean>('/crm/sla/policies', payload)
     : request.post<boolean>('/crm/sla/policies', payload);
+}
+
+export function listCrmTicketNotes(ticketId: number): Promise<Array<{
+  activityId: number;
+  subject?: string;
+  description?: string;
+  internalOnly?: number;
+  ownerName?: string;
+  createBy?: string;
+  createTime?: string;
+}>> {
+  return request.get(`/crm/service-ticket/${ticketId}/notes`, { silent: true });
+}
+
+export function addCrmTicketNote(ticketId: number, payload: { content: string; internalOnly?: boolean }): Promise<unknown> {
+  return request.post(`/crm/service-ticket/${ticketId}/notes`, payload);
+}
+
+export function recordCrmTicketCsat(ticketId: number, payload: { score: number; comment?: string }): Promise<CrmServiceTicketVO> {
+  return request.post<CrmServiceTicketVO>(`/crm/service-ticket/${ticketId}/csat`, payload);
+}
+
+export function listCrmTicketMacros(): Promise<Array<{ code: string; title: string; content: string }>> {
+  return request.get('/crm/service-ticket/macros', { silent: true });
 }

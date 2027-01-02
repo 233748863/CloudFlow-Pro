@@ -155,6 +155,9 @@ export interface PaymentRequestVO {
   status?: string;
   instanceId?: string;
   remark?: string;
+  bankSerialNo?: string;
+  receiptVoucherUrl?: string;
+  paidTime?: string;
   version?: number;
 }
 
@@ -170,8 +173,14 @@ export interface InvoiceVO {
   customerName?: string;
   counterpartyName?: string;
   grossAmount?: number;
+  netAmount?: number;
   amount?: number;
   taxAmount?: number;
+  taxRate?: number;
+  verifiedFlag?: number;
+  verifyCode?: string;
+  verifyTime?: string;
+  purchaseId?: number;
   totalAmount?: number;
   receivedAmount?: number;
   outstandingAmount?: number;
@@ -251,11 +260,13 @@ function normalizeInvoice(raw: InvoiceVO): InvoiceVO {
   const tax = raw.taxAmount ?? 0;
   const totalAmount = gross !== undefined && gross !== null ? Number(gross) : undefined;
   const amount =
-    raw.amount !== undefined && raw.amount !== null
-      ? Number(raw.amount)
-      : totalAmount !== undefined
-        ? Math.max(0, Number((totalAmount - Number(tax)).toFixed(2)))
-        : undefined;
+    raw.netAmount !== undefined && raw.netAmount !== null && Number(raw.netAmount) > 0
+      ? Number(raw.netAmount)
+      : raw.amount !== undefined && raw.amount !== null
+        ? Number(raw.amount)
+        : totalAmount !== undefined
+          ? Math.max(0, Number((totalAmount - Number(tax)).toFixed(2)))
+          : undefined;
   const counterpartyName =
     raw.counterpartyName
     || (direction === 'OUTPUT'
@@ -295,7 +306,11 @@ function toInvoiceBackendPayload(data: Partial<InvoiceVO>): Record<string, unkno
     invoiceType: data.invoiceType,
     invoiceDate: data.invoiceDate,
     grossAmount,
+    netAmount: data.netAmount ?? data.amount,
     taxAmount: data.taxAmount ?? 0,
+    taxRate: data.taxRate,
+    verifyCode: data.verifyCode,
+    purchaseId: data.purchaseId,
     sellerName: data.sellerName ?? (invoiceDirection === 'INPUT' ? counterparty : undefined),
     buyerName: data.buyerName ?? (invoiceDirection === 'OUTPUT' ? counterparty : undefined),
     customerName: data.customerName ?? (invoiceDirection === 'OUTPUT' ? counterparty : undefined),
@@ -517,6 +532,8 @@ export const oaFinanceApi = {
     request.put('/oa/payment/request', { ...data, id: data.id ?? data.paymentId, reason: data.reason ?? data.remark ?? data.title }),
   deletePayments: (ids: number[]) => request.delete(`/oa/payment/request/${ids.join(',')}`),
   submitPayment: (id: number) => request.post(`/oa/payment/request/submit/${id}`),
+  confirmPaidPayment: (id: number, data?: { bankSerialNo?: string; receiptVoucherUrl?: string }) =>
+    request.post(`/oa/payment/request/${id}/pay`, data ?? {}),
   cancelPayment: (id: number) => request.put(`/oa/payment/request/cancel/${id}`),
 
   listInvoices: async (params?: Record<string, unknown>) => {
@@ -549,4 +566,6 @@ export const oaFinanceApi = {
     }),
   voidInvoice: (id: number, reason: string) =>
     request.post(`/oa/invoice/${id}/void`, { reason }),
+  verifyInvoice: (id: number, verifyCode?: string) =>
+    request.post<InvoiceVO>(`/oa/invoice/${id}/verify`, { verifyCode }),
 };

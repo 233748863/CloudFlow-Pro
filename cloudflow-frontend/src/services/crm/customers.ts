@@ -339,6 +339,22 @@ export function createCrmCustomer(payload: CrmCustomerCreatePayload): Promise<nu
   return request.post<number>('/crm/customers', payload);
 }
 
+export function checkCrmCustomerDuplicate(payload: {
+  name?: string;
+  companyName?: string;
+  phone?: string;
+  email?: string;
+  creditCode?: string;
+  excludeId?: number;
+}): Promise<{
+  hasExactDuplicate: boolean;
+  hasFuzzyDuplicate: boolean;
+  customerMatches: Array<{ id: number; code?: string; name: string; ownerName?: string; matchType: string; matchedFields: string[] }>;
+  leadMatches: Array<{ id: number; code?: string; name: string; ownerName?: string; matchType: string; matchedFields: string[] }>;
+}> {
+  return request.post('/crm/customer/duplicate-check', payload);
+}
+
 export function updateCrmCustomer(payload: CrmCustomerUpdatePayload): Promise<void> {
   return request.put<void>('/crm/customer', payload);
 }

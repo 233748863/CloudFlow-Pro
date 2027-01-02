@@ -139,9 +139,40 @@ export function qualifyCrmLead(leadId: number, payload: { action: 'QUALIFY' | 'D
   return request.post<boolean>(`/crm/lead/${leadId}/qualify`, payload);
 }
 
+export interface CrmDuplicateCheckRequest {
+  name?: string;
+  companyName?: string;
+  phone?: string;
+  mobile?: string;
+  email?: string;
+  creditCode?: string;
+  excludeId?: number;
+}
+
+export interface CrmDuplicateMatchItem {
+  entityType: 'CUSTOMER' | 'LEAD' | string;
+  id: number;
+  code?: string;
+  name: string;
+  ownerName?: string;
+  matchType: 'EXACT' | 'FUZZY' | string;
+  matchedFields: string[];
+}
+
+export interface CrmDuplicateCheckResult {
+  hasExactDuplicate: boolean;
+  hasFuzzyDuplicate: boolean;
+  customerMatches: CrmDuplicateMatchItem[];
+  leadMatches: CrmDuplicateMatchItem[];
+}
+
+export function checkCrmLeadDuplicate(payload: CrmDuplicateCheckRequest): Promise<CrmDuplicateCheckResult> {
+  return request.post<CrmDuplicateCheckResult>('/crm/lead/duplicate-check', payload);
+}
+
 export function convertCrmLead(
   leadId: number,
-  payload: { createOpportunity?: boolean; opportunityName?: string; expectedAmount?: number; version?: number },
+  payload: { existingCustomerId?: number; createOpportunity?: boolean; opportunityName?: string; expectedAmount?: number; version?: number },
 ): Promise<{ customerId: number; contactId?: number; opportunityId?: number }> {
   return request.post(`/crm/lead/${leadId}/convert`, payload);
 }

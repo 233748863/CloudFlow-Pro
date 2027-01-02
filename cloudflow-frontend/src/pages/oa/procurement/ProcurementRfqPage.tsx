@@ -101,6 +101,7 @@ function extractRecordArray(source: Record<string, unknown> | undefined, keys: s
 
 interface PurchaseLineForm {
   key: string;
+  itemType: string;
   itemName: string;
   specification: string;
   unit: string;
@@ -120,6 +121,7 @@ interface PurchaseFormState {
 function createLineItem(): PurchaseLineForm {
   return {
     key: `line-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    itemType: 'GOODS',
     itemName: '',
     specification: '',
     unit: '件',
@@ -210,6 +212,12 @@ export default function ProcurementRfqPage({ defaultTab = 'purchase' }: { defaul
     enabled: drawerPurchaseId !== null,
   });
 
+  const threeWayMatchQuery = useQuery({
+    queryKey: ['oa', 'purchase', 'three-way-match', drawerPurchaseId],
+    queryFn: () => oaProcurementApi.getPurchaseThreeWayMatch(drawerPurchaseId!),
+    enabled: drawerPurchaseId !== null,
+  });
+
   const rfqsQuery = useQuery({
     queryKey: ['oa', 'rfq', 'list', rfqKeyword, rfqStatus, rfqPageNum, rfqPageSize],
     queryFn: () =>
@@ -252,8 +260,11 @@ export default function ProcurementRfqPage({ defaultTab = 'purchase' }: { defaul
           const quantity = Number(item.quantity) || 1;
           const unitPrice = Number(item.unitPrice) || 0;
           return {
+            itemType: item.itemType || 'GOODS',
             itemName: item.itemName.trim(),
+            consumableName: item.itemName.trim(),
             specification: item.specification.trim() || undefined,
+            spec: item.specification.trim() || undefined,
             unit: item.unit.trim() || '件',
             quantity,
             unitPrice,
@@ -397,6 +408,7 @@ export default function ProcurementRfqPage({ defaultTab = 'purchase' }: { defaul
         target.items && target.items.length > 0
           ? target.items.map((item, idx) => ({
               key: `line-${item.id ?? idx}-${Date.now()}`,
+              itemType: item.itemType ?? 'GOODS',
               itemName: item.itemName ?? '',
               specification: item.specification ?? '',
               unit: item.unit ?? '件',
@@ -990,6 +1002,64 @@ export default function ProcurementRfqPage({ defaultTab = 'purchase' }: { defaul
               </CardContent>
             </Card>
 
+            {threeWayMatchQuery.data ? (
+              <Card>
+                <CardContent className="space-y-2 p-3.5 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-foreground">PO - 收货(GRN) - 进项发票三单匹配</span>
+                    <Badge
+                      tone={
+                        threeWayMatchQuery.data.matchStatus === 'MATCHED'
+                          ? 'success'
+                          : threeWayMatchQuery.data.matchStatus === 'VARIANCE_BLOCKED'
+                            ? 'danger'
+                            : 'warning'
+                      }
+                    >
+                      {threeWayMatchQuery.data.matchStatus === 'MATCHED'
+                        ? '三单一致'
+                        : threeWayMatchQuery.data.matchStatus === 'VARIANCE_BLOCKED'
+                          ? '差异拦截'
+                          : threeWayMatchQuery.data.matchStatus === 'MISSING_RECEIPT'
+                            ? '待收货'
+                            : threeWayMatchQuery.data.matchStatus === 'MISSING_INVOICE'
+                              ? '待收票'
+                              : '部分匹配'}
+                    </Badge>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 rounded-[6px] bg-muted/30 p-2 tabular-nums">
+                    <div>
+                      <div className="text-[11px] text-muted-foreground">订单总额(PO)</div>
+                      <div className="font-semibold text-foreground">
+                        {formatMoney(threeWayMatchQuery.data.poTotalAmount)}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[11px] text-muted-foreground">
+                        已收货金额({threeWayMatchQuery.data.receivedQuantity}/{threeWayMatchQuery.data.poTotalQuantity})
+                      </div>
+                      <div className="font-semibold text-foreground">
+                        {formatMoney(threeWayMatchQuery.data.receivedAmount)}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[11px] text-muted-foreground">
+                        进项已收票({threeWayMatchQuery.data.verifiedInvoiceCount}/{threeWayMatchQuery.data.invoicedCount}验真)
+                      </div>
+                      <div className="font-semibold text-foreground">
+                        {formatMoney(threeWayMatchQuery.data.invoicedAmount)}
+                      </div>
+                    </div>
+                  </div>
+                  {threeWayMatchQuery.data.warnings.length > 0 ? (
+                    <div className="text-[11px] text-[var(--warning)]">
+                      {threeWayMatchQuery.data.warnings.join('；')}
+                    </div>
+                  ) : null}
+                </CardContent>
+              </Card>
+            ) : null}
+
             <DataTablePro
               columns={[
                 {
@@ -1229,10 +1299,11 @@ export default function ProcurementRfqPage({ defaultTab = 'purchase' }: { defaul
               </div>
 
               <div className="grid grid-cols-12 gap-2 px-1 text-[11px] font-medium text-muted-foreground">
-                <div className="col-span-3">物品名称 *</div>
-                <div className="col-span-3">规格型号</div>
+                <div className="col-span-2">采购类目</div>
+                <div className="col-span-3">物品/服务名称 *</div>
+                <div className="col-span-2">规格型号</div>
                 <div className="col-span-1">单位</div>
-                <div className="col-span-2">数量</div>
+                <div className="col-span-1">数量</div>
                 <div className="col-span-2">单价（元）</div>
                 <div className="col-span-1 text-right">操作</div>
               </div>
@@ -1240,14 +1311,35 @@ export default function ProcurementRfqPage({ defaultTab = 'purchase' }: { defaul
               <div className="space-y-2">
                 {purchaseForm.items.map((item) => (
                   <div key={item.key} className="grid grid-cols-12 items-center gap-2">
+                    <div className="col-span-2">
+                      <Select
+                        value={item.itemType || 'GOODS'}
+                        onValueChange={(v) => updateLineItem(item.key, 'itemType', String(v ?? 'GOODS'))}
+                      >
+                        <SelectTrigger>
+                          <SelectValue>
+                            {item.itemType === 'ASSET'
+                              ? '固定资产'
+                              : item.itemType === 'SERVICE'
+                                ? '外包服务'
+                                : '通用物资'}
+                          </SelectValue>
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="GOODS">通用物资</SelectItem>
+                          <SelectItem value="ASSET">固定资产</SelectItem>
+                          <SelectItem value="SERVICE">外包服务</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
                     <div className="col-span-3">
                       <Input
                         value={item.itemName}
                         onChange={(e) => updateLineItem(item.key, 'itemName', e.target.value)}
-                        placeholder="物品名称"
+                        placeholder="物品或服务名称"
                       />
                     </div>
-                    <div className="col-span-3">
+                    <div className="col-span-2">
                       <Input
                         value={item.specification}
                         onChange={(e) => updateLineItem(item.key, 'specification', e.target.value)}
@@ -1261,7 +1353,7 @@ export default function ProcurementRfqPage({ defaultTab = 'purchase' }: { defaul
                         placeholder="件"
                       />
                     </div>
-                    <div className="col-span-2">
+                    <div className="col-span-1">
                       <Input
                         type="number"
                         min={1}

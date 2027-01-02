@@ -28,6 +28,21 @@ export const hrPeopleOrgApi = {
   getPostOptions: () => http.get<PostOption[]>('/auth/system/post/list'),
 
   getCurrentEmployee: () => http.get<HrEmployeeVO>('/hr/employees/current'),
+  listComplianceAlerts: () =>
+    http.get<Array<{
+      alertType: string;
+      severity: string;
+      employeeId: number;
+      employeeNo?: string;
+      employeeName: string;
+      deptId?: number;
+      contractId?: number;
+      contractNo?: string;
+      dueDate?: string;
+      daysRemaining: number;
+      title: string;
+      detail: string;
+    }>>('/hr/employees/compliance-alerts'),
   listEmployees: (params?: EmployeeQuery) =>
     http.get<PageResult<HrEmployeeVO>>('/hr/employees', { params }),
   getEmployee: (id: number) => http.get<HrEmployeeVO>(`/hr/employees/${id}`),

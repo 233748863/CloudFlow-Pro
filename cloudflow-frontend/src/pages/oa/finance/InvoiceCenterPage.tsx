@@ -188,6 +188,9 @@ export default function InvoiceCenterPage() {
   const [voidTarget, setVoidTarget] = React.useState<InvoiceVO | null>(null);
   const [voidReason, setVoidReason] = React.useState('');
 
+  const [verifyTarget, setVerifyTarget] = React.useState<InvoiceVO | null>(null);
+  const [verifyCodeInput, setVerifyCodeInput] = React.useState('');
+
   // Query
   const invoicesQuery = useQuery({
     queryKey: ['oa-invoices', keyword, direction, status, pageNum, pageSize],
@@ -297,6 +300,18 @@ export default function InvoiceCenterPage() {
       refreshInvoices();
     },
     onError: (err) => toast.error(getErrorMessage(err, '作废发票失败')),
+  });
+
+  const verifyMutation = useMutation({
+    mutationFn: ({ id, verifyCode }: { id: number; verifyCode?: string }) =>
+      oaFinanceApi.verifyInvoice(id, verifyCode),
+    onSuccess: () => {
+      toast.success('发票验真通过');
+      setVerifyTarget(null);
+      setVerifyCodeInput('');
+      refreshInvoices();
+    },
+    onError: (err) => toast.error(getErrorMessage(err, '发票验真失败')),
   });
 
   // Openers
@@ -468,14 +483,19 @@ export default function InvoiceCenterPage() {
     },
     {
       key: 'status',
-      title: '状态',
-      width: 95,
+      title: '状态 / 验真',
+      width: 115,
       render: (row) => {
         const meta = getStatusMeta(row.status, INVOICE_STATUS_FALLBACK);
         return (
-          <Badge tone={toBadgeTone(meta.tone)} dot>
-            {meta.label}
-          </Badge>
+          <div className="space-y-0.5">
+            <Badge tone={toBadgeTone(meta.tone)} dot>
+              {meta.label}
+            </Badge>
+            <div className="text-[11px] text-muted-foreground">
+              {row.verifiedFlag === 1 ? '已验真' : '未验真'}
+            </div>
+          </div>
         );
       },
     },
@@ -501,6 +521,18 @@ export default function InvoiceCenterPage() {
                 <Button size="xs" variant="ghost" onClick={() => openEdit(row)} title="编辑">
                   <IconEdit className="size-3.5" stroke={1.75} />
                 </Button>
+                {row.verifiedFlag !== 1 ? (
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    onClick={() => {
+                      setVerifyTarget(row);
+                      setVerifyCodeInput(row.verifyCode ?? '');
+                    }}
+                  >
+                    验真
+                  </Button>
+                ) : null}
                 <Button size="xs" variant="outline" onClick={() => openBind(row)}>
                   <IconLink className="size-3.5" stroke={1.75} />
                   绑定
@@ -1239,6 +1271,53 @@ export default function InvoiceCenterPage() {
               }}
             >
               确认作废
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 发票验真弹窗 */}
+      <Dialog
+        open={verifyTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setVerifyTarget(null);
+        }}
+      >
+        <DialogContent className="w-[440px]">
+          <DialogHeader>
+            <DialogTitle>进销项发票验真</DialogTitle>
+            <DialogDescription>
+              发票 {verifyTarget?.invoiceNo} · 校验价税一致性、重复录入与校验码
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 px-5 py-4">
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-foreground">
+                发票校验码（20位数电票可留空，纸质/普票填后6位）
+              </label>
+              <Input
+                value={verifyCodeInput}
+                onChange={(e) => setVerifyCodeInput(e.target.value)}
+                placeholder="输入6至20位校验码"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setVerifyTarget(null)}>
+              取消
+            </Button>
+            <Button
+              size="sm"
+              disabled={verifyMutation.isPending}
+              onClick={() => {
+                if (!verifyTarget) return;
+                verifyMutation.mutate({
+                  id: verifyTarget.invoiceId,
+                  verifyCode: verifyCodeInput.trim() || undefined,
+                });
+              }}
+            >
+              执行验真
             </Button>
           </DialogFooter>
         </DialogContent>

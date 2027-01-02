@@ -19,6 +19,11 @@ export interface CrmQuoteLineVO {
 export interface CrmQuoteVO {
   quoteId: number;
   quoteNo?: string;
+  parentQuoteId?: number;
+  revisionNo?: number;
+  customerSignedFlag?: number;
+  customerSignedBy?: string;
+  customerSignedTime?: string;
   quoteName: string;
   customerId: number;
   customerName?: string;
@@ -77,4 +82,44 @@ export function acceptCrmQuote(quoteId: number, version?: number): Promise<boole
 
 export function createContractFromQuote(quoteId: number, version?: number): Promise<number> {
   return request.post<number>(`/crm/quote/${quoteId}/contract-draft`, { version });
+}
+
+export function reviseCrmQuote(quoteId: number): Promise<CrmQuoteVO> {
+  return request.post<CrmQuoteVO>(`/crm/quote/${quoteId}/revise`, {});
+}
+
+export function diffCrmQuotes(baseQuoteId: number, targetQuoteId: number): Promise<{
+  baseQuoteId: number;
+  baseQuoteNo?: string;
+  baseRevisionNo: number;
+  baseTotalAmount: number;
+  targetQuoteId: number;
+  targetQuoteNo?: string;
+  targetRevisionNo: number;
+  targetTotalAmount: number;
+  amountDelta: number;
+  taxDelta: number;
+  lineDiffs: Array<{
+    productId?: number;
+    productName: string;
+    changeType: string;
+    oldQuantity?: number;
+    newQuantity?: number;
+    oldUnitPrice?: number;
+    newUnitPrice?: number;
+    oldDiscountRate?: number;
+    newDiscountRate?: number;
+    oldLineAmount?: number;
+    newLineAmount?: number;
+  }>;
+}> {
+  return request.get(`/crm/quote/${baseQuoteId}/diff/${targetQuoteId}`);
+}
+
+export function getCrmQuotePdfUrl(quoteId: number): string {
+  return `/api/crm/quote/${quoteId}/pdf`;
+}
+
+export function signOffCrmQuote(quoteId: number, payload: { signerName: string; remark?: string }): Promise<CrmQuoteVO> {
+  return request.post<CrmQuoteVO>(`/crm/quote/${quoteId}/customer-sign`, payload);
 }

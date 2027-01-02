@@ -116,6 +116,25 @@ export const hrEssApi = {
   listMyContracts: () => http.get<HrEmployeeContractVO[]>('/hr/ess/contracts/mine'),
   requestContractSign: (contractId: number, data?: Record<string, unknown>) =>
     http.post<number>(`/hr/ess/contracts/${contractId}/sign-request`, data ?? {}),
+  sendContractSignOtp: (signatureId: number) =>
+    http.post<{ signatureId: number; maskedContact: string; expiresAt: string }>(
+      `/hr/ess/contracts/signatures/${signatureId}/send-otp`,
+    ),
+  completeContractEsign: (
+    signatureId: number,
+    data: { otpCode: string; coordX?: number; coordY?: number },
+  ) =>
+    http.post<{
+      signatureId: number;
+      contractId: number;
+      esignProvider: string;
+      esignTransactionId: string;
+      esignDocHash: string;
+      otpVerified: boolean;
+      signedAt: string;
+    }>(`/hr/ess/contracts/signatures/${signatureId}/esign`, data),
+  downloadSignedContractPdf: (signatureId: number) =>
+    http.get<Blob>(`/hr/ess/contracts/signatures/${signatureId}/pdf`, { responseType: 'blob' }),
 
   listMyTaxDeductions: () => http.get<Array<Record<string, unknown>>>('/hr/ess/tax-deductions'),
   createMyTaxDeduction: (data: Record<string, unknown>) =>

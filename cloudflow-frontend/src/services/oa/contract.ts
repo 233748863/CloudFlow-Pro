@@ -23,9 +23,51 @@ export interface ContractVO {
   invoiceStatus?: string;
   signedAt?: string;
   signedIp?: string;
+  esignProvider?: string;
+  esignTransactionId?: string;
+  esignDocHash?: string;
+  signedFileUrl?: string;
   instanceId?: string;
   remark?: string;
   version?: number;
+}
+
+export interface ContractEsignOtpDispatchVO {
+  bizKey: string;
+  maskedContact: string;
+  expiresAt: string;
+}
+
+export interface ContractEsignPayload {
+  counterpartySignee: string;
+  otpCode: string;
+  sealLabel?: string;
+  page?: number;
+  coordX?: number;
+  coordY?: number;
+  signPlace?: string;
+  signRemark?: string;
+}
+
+export interface ContractEsignSummaryVO {
+  contractId: number;
+  contractNo?: string;
+  esignProvider: string;
+  esignTransactionId: string;
+  esignDocHash: string;
+  signedFileUrl: string;
+  stampedPage: number;
+  signedAt: string;
+}
+
+export interface EsignVerificationVO {
+  valid: boolean;
+  expectedSha256?: string;
+  actualSha256?: string;
+  transactionId?: string;
+  signerName?: string;
+  signedAt?: string;
+  message?: string;
 }
 
 export interface ContractFulfilmentTermVO {
@@ -136,6 +178,12 @@ export const oaContractApi = {
   remove: (ids: number[]) => request.delete(`/oa/contract/${ids.join(',')}`),
   submit: (id: number) => request.post(`/oa/contract/submit/${id}`),
   sign: (id: number, data?: Record<string, unknown>) => request.post(`/oa/contract/${id}/sign`, data ?? {}),
+  sendEsignOtp: (id: number, contact: string) =>
+    request.post<ContractEsignOtpDispatchVO>(`/oa/contract/${id}/esign/send-otp`, { contact }),
+  executeEsign: (id: number, data: ContractEsignPayload) =>
+    request.post<ContractEsignSummaryVO>(`/oa/contract/${id}/esign/sign`, data),
+  verifyEsign: (id: number) =>
+    request.get<EsignVerificationVO>(`/oa/contract/${id}/esign/verify`),
   cancel: (id: number) => request.put(`/oa/contract/cancel/${id}`),
 
   listFulfilmentTerms: (contractId: number) =>
