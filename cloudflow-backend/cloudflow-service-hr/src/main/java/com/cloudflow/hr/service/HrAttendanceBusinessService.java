@@ -63,9 +63,12 @@ public class HrAttendanceBusinessService {
 
     public record ShiftInfo(Long shiftId, String shiftName, LocalDate attendanceDate,
                             LocalDateTime startTime, LocalDateTime endTime) { }
+    public record GeofenceSummary(boolean enabled, Double latitude, Double longitude, Double radiusMeters,
+                                  String outsidePolicy, boolean requirePhotoWhenOutside, boolean requirePhotoAlways) { }
     public record TodayAttendance(LocalDate today, LocalDateTime serverTime, ShiftInfo shift,
                                   ShiftInfo inShift, ShiftInfo outShift,
-                                  List<com.cloudflow.hr.domain.vo.attendance.HrAttendanceCheckinVO> checkins) { }
+                                  List<com.cloudflow.hr.domain.vo.attendance.HrAttendanceCheckinVO> checkins,
+                                  GeofenceSummary geofence) { }
 
     public TodayAttendance today(Long employeeId) {
         support.assertEmployeeScope(employeeId);
@@ -84,7 +87,8 @@ public class HrAttendanceBusinessService {
                 .map(row -> objectMapper.convertValue(row, com.cloudflow.hr.domain.vo.attendance.HrAttendanceCheckinVO.class))
                 .toList();
         return new TodayAttendance(date, now, shiftInfo(resolveShift(employeeId, date), date),
-                shiftInfo(in.shift(), in.date()), shiftInfo(out.shift(), out.date()), records);
+                shiftInfo(in.shift(), in.date()), shiftInfo(out.shift(), out.date()), records,
+                resolveGeofenceSummary(employeeId, date));
     }
 
     public List<com.cloudflow.hr.domain.vo.attendance.HrShiftVO> listShifts(
@@ -181,7 +185,7 @@ public class HrAttendanceBusinessService {
                 || !List.of("IN", "OUT").contains(payload.getLogType())) throw new HrBusinessException("INVALID_CHECKIN", "打卡须提供员工、时间及IN/OUT类型");
         support.assertEmployeeScope(payload.getEmployeeId());
         if (payload.getCheckMethod() == null) payload.setCheckMethod("APP");
-        if (!List.of("APP", "FACE", "CARD", "WIFI", "GPS", "MANUAL").contains(payload.getCheckMethod())) throw new HrBusinessException("INVALID_CHECK_METHOD", "打卡方式无效");
+        if (!List.of("APP", "WEB", "FACE", "CARD", "WIFI", "GPS", "MANUAL").contains(payload.getCheckMethod())) throw new HrBusinessException("INVALID_CHECK_METHOD", "打卡方式无效");
         if (payload.getOvertimeTypeId() != null) throw new HrBusinessException("OVERTIME_TYPE_SERVER_ONLY", "加班类型仅能由独立申请解析，客户端不可指定");
         if (payload.getPhotoFileId() != null) attendancePhotos.assertOwned(payload.getPhotoFileId());
         return support.locked("attendance-config", () -> {
@@ -605,6 +609,12 @@ public class HrAttendanceBusinessService {
             if (!fence.path("latitude").isNumber() || !fence.path("longitude").isNumber() || !fence.path("radiusMeters").isNumber()
                     || Math.abs(fence.path("latitude").asDouble()) > 90 || Math.abs(fence.path("longitude").asDouble()) > 180
                     || fence.path("radiusMeters").asDouble() <= 0) throw new HrBusinessException("INVALID_GEOFENCE", "围栏须包含合法经纬度及正数半径");
+            if (fence.hasNonNull("outsidePolicy")) {
+                String outsidePolicy = fence.path("outsidePolicy").asText("");
+                if (!List.of("ALLOW_WITH_FLAG", "REQUIRE_OUTSIDE_REMARK", "BLOCK").contains(outsidePolicy)) {
+                    throw new HrBusinessException("INVALID_GEOFENCE_POLICY", "围栏外风控策略仅支持 ALLOW_WITH_FLAG / REQUIRE_OUTSIDE_REMARK / BLOCK");
+                }
+            }
         }
         return support.locked("attendance-config", () -> {
             hGuard.assertMutable("rule", ruleId);
@@ -783,6 +793,34 @@ public class HrAttendanceBusinessService {
         return new ShiftMatch(shift, date);
     }
 
+    private GeofenceSummary resolveGeofenceSummary(Long employeeId, LocalDate date) {
+        Long ruleId = resolverMapper.selectAssignedRuleId(employeeId, date, tenantId());
+        HrAttendanceRule rule = ruleId == null ? null : ruleMapper.selectById(ruleId);
+        if (rule == null || !Objects.equals(rule.getTenantId(), tenantId()) || rule.getConfigJson() == null) {
+            return new GeofenceSummary(false, null, null, null, "ALLOW_WITH_FLAG", false, false);
+        }
+        JsonNode fence = rule.getConfigJson().path("geofence");
+        if (fence.isMissingNode() || fence.isNull()
+                || !fence.path("latitude").isNumber()
+                || !fence.path("longitude").isNumber()
+                || !fence.path("radiusMeters").isNumber()
+                || fence.path("radiusMeters").asDouble() <= 0) {
+            return new GeofenceSummary(false, null, null, null, "ALLOW_WITH_FLAG", false, false);
+        }
+        String outsidePolicy = fence.path("outsidePolicy").asText("ALLOW_WITH_FLAG");
+        if (!List.of("ALLOW_WITH_FLAG", "REQUIRE_OUTSIDE_REMARK", "BLOCK").contains(outsidePolicy)) {
+            outsidePolicy = "ALLOW_WITH_FLAG";
+        }
+        return new GeofenceSummary(
+                true,
+                fence.path("latitude").asDouble(),
+                fence.path("longitude").asDouble(),
+                fence.path("radiusMeters").asDouble(),
+                outsidePolicy,
+                fence.path("requirePhotoWhenOutside").asBoolean(false),
+                fence.path("requirePhotoAlways").asBoolean(false));
+    }
+
     private boolean locationValid(HrAttendanceCheckinPayload payload, LocalDate date) {
         if (payload.getLatitude() != null && payload.getLatitude().abs().compareTo(BigDecimal.valueOf(90)) > 0
                 || payload.getLongitude() != null && payload.getLongitude().abs().compareTo(BigDecimal.valueOf(180)) > 0) throw new HrBusinessException("INVALID_LOCATION", "经纬度超出合法范围");
@@ -798,14 +836,46 @@ public class HrAttendanceBusinessService {
         if (fence.isMissingNode() || fence.isNull()) return true;
         if (!fence.path("latitude").isNumber() || !fence.path("longitude").isNumber() || !fence.path("radiusMeters").isNumber()
                 || fence.path("radiusMeters").asDouble() <= 0) throw new HrBusinessException("INVALID_GEOFENCE", "考勤围栏配置不完整");
-        if (payload.getLatitude() == null || payload.getLongitude() == null) return false;
-        double latitude = Math.toRadians(payload.getLatitude().doubleValue());
-        double centerLatitude = Math.toRadians(fence.path("latitude").asDouble());
-        double deltaLatitude = latitude - centerLatitude;
-        double deltaLongitude = Math.toRadians(payload.getLongitude().doubleValue() - fence.path("longitude").asDouble());
-        double haversine = Math.pow(Math.sin(deltaLatitude / 2), 2) + Math.cos(latitude) * Math.cos(centerLatitude) * Math.pow(Math.sin(deltaLongitude / 2), 2);
-        double distance = 6371000 * 2 * Math.asin(Math.sqrt(Math.min(1, haversine)));
-        return distance <= fence.path("radiusMeters").asDouble();
+        boolean requirePhotoAlways = fence.path("requirePhotoAlways").asBoolean(false);
+        if (requirePhotoAlways && payload.getPhotoFileId() == null) {
+            throw new HrBusinessException("PHOTO_REQUIRED", "当前考勤规则要求每次打卡须拍照存证");
+        }
+        String outsidePolicy = fence.path("outsidePolicy").asText("ALLOW_WITH_FLAG");
+        boolean requirePhotoWhenOutside = fence.path("requirePhotoWhenOutside").asBoolean(false);
+        double radiusMeters = fence.path("radiusMeters").asDouble();
+        boolean insideFence = false;
+        Double distanceMeters = null;
+        if (payload.getLatitude() != null && payload.getLongitude() != null) {
+            double latitude = Math.toRadians(payload.getLatitude().doubleValue());
+            double centerLatitude = Math.toRadians(fence.path("latitude").asDouble());
+            double deltaLatitude = latitude - centerLatitude;
+            double deltaLongitude = Math.toRadians(payload.getLongitude().doubleValue() - fence.path("longitude").asDouble());
+            double haversine = Math.pow(Math.sin(deltaLatitude / 2), 2) + Math.cos(latitude) * Math.cos(centerLatitude) * Math.pow(Math.sin(deltaLongitude / 2), 2);
+            distanceMeters = 6371000 * 2 * Math.asin(Math.sqrt(Math.min(1, haversine)));
+            insideFence = distanceMeters <= radiusMeters;
+        }
+        if (insideFence) {
+            return true;
+        }
+        if ("BLOCK".equals(outsidePolicy)) {
+            if (distanceMeters == null) {
+                throw new HrBusinessException("GEOFENCE_BLOCKED", "当前规则开启强围栏管控，请开启定位权限后在考勤范围内打卡");
+            }
+            long roundedDistance = Math.round(distanceMeters);
+            long roundedRadius = Math.round(radiusMeters);
+            throw new HrBusinessException("GEOFENCE_BLOCKED",
+                    "当前位置距打卡中心约 " + roundedDistance + " 米，超出允许半径 " + roundedRadius + " 米，请进入考勤区或提交外勤申请");
+        }
+        if ("REQUIRE_OUTSIDE_REMARK".equals(outsidePolicy)) {
+            String remarkText = payload.getRemark() == null ? "" : payload.getRemark().trim();
+            if (remarkText.length() < 4) {
+                throw new HrBusinessException("OUTSIDE_REMARK_REQUIRED", "当前位置不在考勤范围内，请填写不少于 4 个字的外勤说明后打卡");
+            }
+            if (requirePhotoWhenOutside && payload.getPhotoFileId() == null) {
+                throw new HrBusinessException("OUTSIDE_PHOTO_REQUIRED", "当前位置不在考勤范围内，请先拍摄现场打卡照片再提交");
+            }
+        }
+        return false;
     }
 
     private HrAttendanceRecord findRecord(Long employeeId, LocalDate date) {

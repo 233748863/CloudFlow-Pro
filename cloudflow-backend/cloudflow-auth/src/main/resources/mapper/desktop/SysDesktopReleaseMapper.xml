@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.auth.desktop.mapper.SysDesktopReleaseMapper">
+
+    <sql id="DesktopReleaseColumns">
+        release_id, tenant_id, os_type, arch, installer_type,
+        version_code, version_name, force_update_flag, min_supported_version_code,
+        download_file_id, download_url, file_size_bytes, package_sha256,
+        updater_signature, release_notes, status,
+        deleted, version, create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectLatestPublished" resultType="com.cloudflow.auth.desktop.entity.SysDesktopRelease">
+        SELECT <include refid="DesktopReleaseColumns"/>
+        FROM sys_desktop_release
+        WHERE os_type = #{osType}
+          AND arch = #{arch}
+          AND status = 'PUBLISHED'
+          AND deleted = 0
+          AND (tenant_id = #{tenantId} OR tenant_id = 0)
+        ORDER BY CASE WHEN tenant_id = #{tenantId} THEN 0 ELSE 1 END,
+                 version_code DESC,
+                 release_id DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectPublishedById" resultType="com.cloudflow.auth.desktop.entity.SysDesktopRelease">
+        SELECT <include refid="DesktopReleaseColumns"/>
+        FROM sys_desktop_release
+        WHERE release_id = #{releaseId}
+          AND status = 'PUBLISHED'
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectInstallerFileById" resultType="com.cloudflow.auth.domain.SysFile">
+        SELECT file_id, tenant_id, file_name, file_path, url, storage_type,
+               config_id, file_hash, bucket, object_key, access_type,
+               biz_type, biz_id, portal_owner_id, ref_count, file_size,
+               file_type, create_by, create_time, deleted, remark
+        FROM sys_file
+        WHERE file_id = #{fileId}
+          AND biz_type = 'DESKTOP_RELEASE_INSTALLER'
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectByIdForTenant" resultType="com.cloudflow.auth.desktop.entity.SysDesktopRelease">
+        SELECT <include refid="DesktopReleaseColumns"/>
+        FROM sys_desktop_release
+        WHERE release_id = #{releaseId}
+          AND deleted = 0
+          <choose>
+              <when test="allowGlobal">
+                  AND (tenant_id = #{tenantId} OR tenant_id = 0)
+              </when>
+              <otherwise>
+                  AND tenant_id = #{tenantId}
+              </otherwise>
+          </choose>
+        LIMIT 1
+    </select>
+
+    <select id="selectMaxPublishedVersionCode" resultType="java.lang.Integer">
+        SELECT MAX(version_code)
+        FROM sys_desktop_release
+        WHERE tenant_id = #{tenantId}
+          AND os_type = #{osType}
+          AND arch = #{arch}
+          AND status = 'PUBLISHED'
+          AND deleted = 0
+    </select>
+
+    <select id="selectReleases" resultType="com.cloudflow.auth.desktop.entity.SysDesktopRelease">
+        SELECT <include refid="DesktopReleaseColumns"/>
+        FROM sys_desktop_release
+        WHERE deleted = 0
+          <choose>
+              <when test="includeGlobal">
+                  AND (tenant_id = #{tenantId} OR tenant_id = 0)
+              </when>
+              <otherwise>
+                  AND tenant_id = #{tenantId}
+              </otherwise>
+          </choose>
+          <if test="arch != null and arch != ''">
+              AND arch = #{arch}
+          </if>
+          <if test="status != null and status != ''">
+              AND status = #{status}
+          </if>
+        ORDER BY version_code DESC, release_id DESC
+    </select>
+
+    <insert id="insertRelease" parameterType="com.cloudflow.auth.desktop.entity.SysDesktopRelease"
+            useGeneratedKeys="true" keyProperty="releaseId">
+        INSERT INTO sys_desktop_release (
+            tenant_id, os_type, arch, installer_type,
+            version_code, version_name, force_update_flag, min_supported_version_code,
+            download_file_id, download_url, file_size_bytes, package_sha256,
+            updater_signature, release_notes, status,
+            deleted, version, create_by, create_time, update_by, update_time
+        ) VALUES (
+            #{tenantId}, #{osType}, #{arch}, #{installerType},
+            #{versionCode}, #{versionName}, #{forceUpdateFlag}, #{minSupportedVersionCode},
+            #{downloadFileId}, #{downloadUrl}, #{fileSizeBytes}, #{packageSha256},
+            #{updaterSignature}, #{releaseNotes}, #{status},
+            0, 0, #{createBy}, #{createTime}, #{updateBy}, #{updateTime}
+        )
+    </insert>
+
+    <update id="updateStatusWithOptimisticLock">
+        UPDATE sys_desktop_release
+        SET status = #{status},
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE release_id = #{releaseId}
+          AND tenant_id = #{tenantId}
+          AND version = #{expectedVersion}
+          AND deleted = 0
+    </update>
+
+</mapper>

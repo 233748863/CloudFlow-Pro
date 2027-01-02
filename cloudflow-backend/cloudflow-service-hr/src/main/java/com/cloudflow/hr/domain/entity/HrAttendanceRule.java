@@ -72,7 +72,7 @@ public class HrAttendanceRule implements Serializable {
         if (checkMethodsJson == null || checkMethodsJson.isNull()) return true;
         if (!checkMethodsJson.isArray()) return false;
         for (JsonNode method : checkMethodsJson) {
-            if (!method.isTextual() || !List.of("APP", "FACE", "CARD", "WIFI", "GPS").contains(method.textValue())) return false;
+            if (!method.isTextual() || !List.of("APP", "WEB", "FACE", "CARD", "WIFI", "GPS").contains(method.textValue())) return false;
         }
         return true;
     }

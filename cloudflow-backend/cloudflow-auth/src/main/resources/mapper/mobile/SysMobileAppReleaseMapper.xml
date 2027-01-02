@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.auth.mobile.mapper.SysMobileAppReleaseMapper">
+
+    <select id="selectLatestPublished" resultType="com.cloudflow.auth.mobile.entity.SysMobileAppRelease">
+        SELECT release_id, tenant_id, platform, version_code, version_name,
+               force_update_flag, download_file_id, download_url, release_notes,
+               status, deleted, version, create_by, create_time, update_by, update_time
+        FROM sys_mobile_app_release
+        WHERE platform = #{platform}
+          AND status = 'PUBLISHED'
+          AND deleted = 0
+          AND (tenant_id = #{tenantId} OR tenant_id = 0)
+        ORDER BY CASE WHEN tenant_id = #{tenantId} THEN 0 ELSE 1 END,
+                 version_code DESC,
+                 release_id DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectReleases" resultType="com.cloudflow.auth.mobile.entity.SysMobileAppRelease">
+        SELECT release_id, tenant_id, platform, version_code, version_name,
+               force_update_flag, download_file_id, download_url, release_notes,
+               status, deleted, version, create_by, create_time, update_by, update_time
+        FROM sys_mobile_app_release
+        WHERE (tenant_id = #{tenantId} OR tenant_id = 0)
+          AND deleted = 0
+        <if test="platform != null and platform != ''">
+          AND platform = #{platform}
+        </if>
+        ORDER BY version_code DESC, release_id DESC
+    </select>
+
+    <insert id="insertRelease" parameterType="com.cloudflow.auth.mobile.entity.SysMobileAppRelease"
+            useGeneratedKeys="true" keyProperty="releaseId">
+        INSERT INTO sys_mobile_app_release (
+            tenant_id, platform, version_code, version_name, force_update_flag,
+            download_file_id, download_url, release_notes, status,
+            deleted, version, create_by, create_time, update_by, update_time
+        ) VALUES (
+            #{tenantId}, #{platform}, #{versionCode}, #{versionName}, #{forceUpdateFlag},
+            #{downloadFileId}, #{downloadUrl}, #{releaseNotes}, #{status},
+            0, 0, #{createBy}, #{createTime}, #{updateBy}, #{updateTime}
+        )
+    </insert>
+
+</mapper>

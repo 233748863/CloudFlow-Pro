@@ -14,7 +14,9 @@ import org.springframework.scheduling.annotation.EnableScheduling;
     "com.cloudflow.auth.mapper",
     "com.cloudflow.auth.automation.mapper",
     "com.cloudflow.auth.webhook.mapper",
-    "com.cloudflow.auth.report.semantic.mapper"
+    "com.cloudflow.auth.report.semantic.mapper",
+    "com.cloudflow.auth.mobile.mapper",
+    "com.cloudflow.auth.desktop.mapper"
 })
 @EnableFeignClients
 @EnableScheduling

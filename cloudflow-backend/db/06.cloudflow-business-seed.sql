@@ -11817,6 +11817,25 @@ INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES
   (1, 2401), (1, 2402), (1, 2403), (1, 2404), (1, 2405), (1, 2406), (1, 2407), (1, 2408), (1, 2409),
   (1, 2410), (1, 2411), (1, 2412), (1, 2413), (1, 2414), (1, 2415), (1, 2416), (1, 2417), (1, 2418), (1, 2419);
 
+-- V2-MOB-02 移动定位打卡独立菜单入口（挂在 HR 目录下，全员可见）
+INSERT IGNORE INTO sys_menu
+  (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark)
+VALUES
+  (2420, '移动定位打卡', 7, 10, '/hr/mobile-checkin', 'pages/hr/HrMobileCheckinPage', NULL, 1, 0, 'C', '0', '0', 'hr:ess:view', 'MapPin', 'seed', NOW(), '', NULL, 'V2-MOB-02 移动定位打卡专用入口');
+
+-- V2-DESK-04 私有化客户端发布治理入口（挂在系统治理目录下，管理员可见）
+INSERT IGNORE INTO sys_menu
+  (menu_id, menu_name, parent_id, order_num, path, component, query, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark)
+VALUES
+  (2421, '客户端发布治理', 6, 34, '/system/client-releases', 'system/release/ClientReleaseManagePage', NULL, 0, 0, 'C', '0', '0', 'system:desktop-release:list', 'CloudDownload', 'admin', NOW(), '', NULL, 'V2-DESK-04 Windows桌面端与移动App私有化版本发布治理'),
+  (2422, '客户端版本发布与撤回', 2421, 1, '', NULL, NULL, 0, 0, 'F', '1', '0', 'system:desktop-release:manage', '#', 'admin', NOW(), '', NULL, 'V2-DESK-04 安装包上传、发布、强制升级与停用撤回权限');
+
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES (1, 2420), (1, 2421), (1, 2422);
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
+SELECT role_id, 2420
+FROM sys_role r
+WHERE r.role_key IN ('common', 'employee', 'user', 'manager', 'dept_manager', 'finance', 'hr', 'legal', 'oa_clerk', 'sales_manager', 'sales_rep', 'crm_ops', 'customer_success');
+
 -- 常规业务角色授予对应知识空间阅读/编辑/批注与 CRM 视图权限
 INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
 SELECT role_id, m.menu_id

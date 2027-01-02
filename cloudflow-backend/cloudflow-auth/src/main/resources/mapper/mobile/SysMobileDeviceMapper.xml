@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.auth.mobile.mapper.SysMobileDeviceMapper">
+
+    <select id="selectByTenantUserDevice" resultType="com.cloudflow.auth.mobile.entity.SysMobileDevice">
+        SELECT device_record_id, tenant_id, user_id, device_id, platform, device_model,
+               app_version, push_provider, push_token_cipher, status, last_active_time,
+               deleted, version, create_by, create_time, update_by, update_time
+        FROM sys_mobile_device
+        WHERE tenant_id = #{tenantId}
+          AND user_id = #{userId}
+          AND device_id = #{deviceId}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectActiveByUser" resultType="com.cloudflow.auth.mobile.entity.SysMobileDevice">
+        SELECT device_record_id, tenant_id, user_id, device_id, platform, device_model,
+               app_version, push_provider, push_token_cipher, status, last_active_time,
+               deleted, version, create_by, create_time, update_by, update_time
+        FROM sys_mobile_device
+        WHERE tenant_id = #{tenantId}
+          AND user_id = #{userId}
+          AND status = 'ACTIVE'
+          AND deleted = 0
+        ORDER BY last_active_time DESC
+    </select>
+
+    <insert id="insertDevice" parameterType="com.cloudflow.auth.mobile.entity.SysMobileDevice"
+            useGeneratedKeys="true" keyProperty="deviceRecordId">
+        INSERT INTO sys_mobile_device (
+            tenant_id, user_id, device_id, platform, device_model, app_version,
+            push_provider, push_token_cipher, status, last_active_time,
+            deleted, version, create_by, create_time, update_by, update_time
+        ) VALUES (
+            #{tenantId}, #{userId}, #{deviceId}, #{platform}, #{deviceModel}, #{appVersion},
+            #{pushProvider}, #{pushTokenCipher}, #{status}, #{lastActiveTime},
+            0, 0, #{createBy}, #{createTime}, #{updateBy}, #{updateTime}
+        )
+    </insert>
+
+    <update id="updateDevice" parameterType="com.cloudflow.auth.mobile.entity.SysMobileDevice">
+        UPDATE sys_mobile_device
+        SET platform = #{platform},
+            device_model = #{deviceModel},
+            app_version = #{appVersion},
+            push_provider = #{pushProvider},
+            push_token_cipher = #{pushTokenCipher},
+            status = #{status},
+            last_active_time = #{lastActiveTime},
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE device_record_id = #{deviceRecordId}
+          AND tenant_id = #{tenantId}
+          AND deleted = 0
+    </update>
+
+    <update id="deactivateDevice">
+        UPDATE sys_mobile_device
+        SET status = 'INACTIVE',
+            push_token_cipher = '',
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND user_id = #{userId}
+          AND device_id = #{deviceId}
+          AND deleted = 0
+    </update>
+
+</mapper>

@@ -198,7 +198,7 @@ def prepare(client):
             "CLOUDFLOW_PORTAL_ENABLED": "false", "CLOUDFLOW_TOTP_ENABLED": "false", "AI_ENABLED": "false",
             "SPRING_CONFIG_ADDITIONAL_LOCATION": "optional:file:/app/config/cloudflow-common.yaml",
             "SPRING_APPLICATION_JSON": json.dumps({"spring": {"data": {"redis": {"database": 10}}, "datasource": {"dynamic": {"hikari": {"minimum-idle": 2, "maximum-pool-size": 20}}}}, "cloudflow": {"audit": {"archive": {"dry-run": False}}}}, separators=(",", ":")),
-            "CLOUDFLOW_CORS_ALLOWED_ORIGINS": f"http://{HOST}:18080", "TZ": "Asia/Shanghai",
+            "CLOUDFLOW_CORS_ALLOWED_ORIGINS": f"http://{HOST}:18080,http://tauri.localhost", "TZ": "Asia/Shanghai",
         })
         if any("\n" in value or "\r" in value or "$" in value for value in values.values()):
             raise RuntimeError("Environment values cannot contain newlines or Compose interpolation")
