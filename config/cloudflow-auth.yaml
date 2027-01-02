@@ -69,6 +69,15 @@ spring:
 
 # Sa-Token 配置（SecurityProperties 使用 cloudflow.security 前缀）
 cloudflow:
+  # 平台总控空间与平台总管理员白名单（与普通业务租户 100000+ 彻底解耦）
+  platform:
+    access:
+      management-tenant-id: ${CLOUDFLOW_PLATFORM_MANAGEMENT_TENANT_ID:900000}
+      administrator-user-ids:
+        - ${CLOUDFLOW_PLATFORM_ADMIN_USER_ID:900001}
+  datasource:
+    runtime:
+      management-tenant-id: ${CLOUDFLOW_PLATFORM_MANAGEMENT_TENANT_ID:900000}
   job:
     service-endpoints: true
     auth-url: ${CLOUDFLOW_JOB_AUTH_URL:http://localhost:9001}

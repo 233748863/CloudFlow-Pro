@@ -6,6 +6,7 @@ import com.cloudflow.auth.domain.vo.InnerDirectoryRoleVO;
 import com.cloudflow.auth.domain.vo.InnerDirectoryUserVO;
 import com.cloudflow.auth.domain.vo.InnerUserResolveVO;
 import com.cloudflow.auth.mapper.SysUserMapper;
+import com.cloudflow.auth.platform.PlatformAccessProperties;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.idempotent.annotation.RepeatSubmit;
@@ -30,6 +31,7 @@ public class InnerWorkflowDirectoryController {
             "${cloudflow.security.inner.auth.directory-callers:cloudflow-service-workflow,cloudflow-service-oa,cloudflow-service-hr,cloudflow-service-crm}";
 
     private final SysUserMapper sysUserMapper;
+    private final PlatformAccessProperties platformAccessProperties;
 
     @Inner(allowedServices = {ALLOWED_CALLERS})
     @RepeatSubmit.Disabled
@@ -73,10 +75,16 @@ public class InnerWorkflowDirectoryController {
         List<String> userRoleKeys = Collections.emptyList();
         boolean isAdmin = false;
         if (req.getCheckAdminUserId() != null) {
+            if (platformAccessProperties.configured()
+                    && platformAccessProperties.getAdministratorUserIds().contains(req.getCheckAdminUserId())) {
+                isAdmin = true;
+            }
             userRoleKeys = sysUserMapper.selectActiveRoleKeysByUserId(tenantId, req.getCheckAdminUserId());
-            if (userRoleKeys != null) {
+            if (!isAdmin && userRoleKeys != null) {
                 for (String key : userRoleKeys) {
-                    if ("admin".equalsIgnoreCase(key) || "super_admin".equalsIgnoreCase(key)) {
+                    if ("admin".equalsIgnoreCase(key)
+                            || "platform_admin".equalsIgnoreCase(key)
+                            || "super_admin".equalsIgnoreCase(key)) {
                         isAdmin = true;
                         break;
                     }

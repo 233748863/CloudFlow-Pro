@@ -184,8 +184,8 @@ public class SysUserServiceImpl implements ISysUserService {
             }
         }
 
-        // 多租户管理员的 userId 各不相同，以 roleKey=admin 作为统一管理员身份。
-        if (roleKeys.contains("admin") || (user.getUserId() != null && user.getUserId() == 1L)) {
+        // 多租户管理员与平台总管理员的 userId 各不相同，以 roleKey=admin/platform_admin 作为统一管理员身份。
+        if (roleKeys.contains("admin") || roleKeys.contains("platform_admin") || (user.getUserId() != null && user.getUserId() == 1L)) {
             permissions.add("*:*:*");
         }
 

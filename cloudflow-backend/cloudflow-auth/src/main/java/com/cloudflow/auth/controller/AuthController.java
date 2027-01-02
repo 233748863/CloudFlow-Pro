@@ -25,6 +25,8 @@ import com.cloudflow.auth.domain.vo.SwitchTenantVO;
 import com.cloudflow.auth.domain.vo.TotpSetupVO;
 import com.cloudflow.auth.domain.vo.TotpStatusVO;
 import com.cloudflow.auth.mapper.AuthSessionMapper;
+import com.cloudflow.auth.platform.PlatformAccessProperties;
+import com.cloudflow.auth.platform.PlatformAccessService;
 import com.cloudflow.auth.service.AuthSessionService;
 import com.cloudflow.auth.service.CaptchaService;
 import com.cloudflow.auth.service.ForcePasswordChangeService;
@@ -39,6 +41,7 @@ import com.cloudflow.auth.service.LoginLockService;
 import com.cloudflow.auth.service.PasswordPolicyService;
 import com.cloudflow.auth.service.PasswordService;
 import com.cloudflow.auth.service.TotpService;
+import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.core.exception.ErrorCodeConstants;
@@ -103,6 +106,7 @@ public class AuthController {
     private final SysConfigHelper sysConfigHelper;
     private final ILegalAgreementService legalAgreementService;
     private final TotpService totpService;
+    private final PlatformAccessProperties platformAccessProperties;
 
     @PostMapping("/login")
     @SaIgnore
@@ -223,6 +227,10 @@ public class AuthController {
         if (tenantError != null) {
             return R.fail(tenantError);
         }
+        if (platformAccessProperties.configured()
+                && Objects.equals(platformAccessProperties.getManagementTenantId(), tenant.getTenantId())) {
+            return R.fail("平台总控空间不支持自助注册");
+        }
 
         try {
             legalAgreementService.assertCurrentReleaseAccepted(tenant, registerBody.getLegalReleaseCode());
@@ -267,7 +275,7 @@ public class AuthController {
     public R<List<AuthTenantOptionVO>> tenantOptions() {
         List<AuthTenantOptionVO> tenants = TenantBroker.applyWithoutTenant(
                 ignored -> authSessionMapper.selectActiveTenants(LocalDateTime.now()));
-        return R.ok(tenants == null ? Collections.emptyList() : tenants);
+        return R.ok(enrichAndSortTenantOptions(tenants));
     }
 
     @GetMapping("/info")
@@ -291,14 +299,16 @@ public class AuthController {
                 || !Objects.equals(userInfo.getSysUser().getTenantId(), latestUser.getTenantId())) {
             throw new ServiceException("用户信息不存在", ErrorCodeConstants.UNAUTHORIZED);
         }
-        if (!Objects.equals(tokenTenantId, latestUser.getTenantId())
-                && (!hasAdminRole(principal.getRoleKeys()) || !hasAdminRole(userInfo.getRoles()))) {
-            throw new ServiceException("只有超级管理员才能切换租户", ErrorCodeConstants.FORBIDDEN);
+        boolean platformAdmin = platformAccessProperties.permits(userId, latestUser.getTenantId());
+        if (!Objects.equals(tokenTenantId, latestUser.getTenantId()) && !platformAdmin) {
+            throw new ServiceException("仅平台总管理员可切换企业租户", ErrorCodeConstants.FORBIDDEN);
         }
         boolean forcePasswordChange = forcePasswordChangeService.isRequired(latestUser);
         Long tenantId = principal.getTenantId() != null ? principal.getTenantId() : latestUser.getTenantId();
         Long deptId = resolveDeptId(principal, latestUser);
         SysTenant activeTenant = resolveTenantById(tenantId);
+        boolean impersonatingTenant = platformAdmin && !Objects.equals(tenantId, latestUser.getTenantId());
+        SysTenant platformTenant = impersonatingTenant ? resolveTenantById(latestUser.getTenantId()) : null;
 
         String avatar = latestUser.getAvatar();
         if (avatar == null) {
@@ -307,8 +317,12 @@ public class AuthController {
             avatar = avatarApi + "?seed=" + latestUser.getUserName();
         }
         List<String> roles = new ArrayList<>(resolveStringCollection(principal.getRoleKeys(), userInfo.getRoles()));
-        List<String> permissions = new ArrayList<>(currentPermissions.internalPermissions(userId, tenantId,
-                resolveStringCollection(principal.getPermissions(), userInfo.getPermissions())));
+        boolean inPlatformControlSpace = platformAccessProperties.permits(userId, tenantId);
+        List<String> permissions = filterExposedPermissions(
+                currentPermissions.internalPermissions(userId, tenantId,
+                        resolveStringCollection(principal.getPermissions(), userInfo.getPermissions())),
+                platformAdmin,
+                inPlatformControlSpace);
         String resolvedRole = !roles.isEmpty() ? roles.get(0).toUpperCase(Locale.ROOT) : "USER";
 
         AuthUserProfileVO profile = new AuthUserProfileVO();
@@ -321,6 +335,12 @@ public class AuthController {
         profile.setCreateTime(latestUser.getCreateTime());
         profile.setAvatar(avatar);
         profile.setTenantId(tenantId);
+        profile.setOwnerTenantId(latestUser.getTenantId());
+        profile.setPlatformAdmin(platformAdmin);
+        profile.setImpersonatingTenant(impersonatingTenant);
+        profile.setPlatformTenantId(platformAdmin ? latestUser.getTenantId() : null);
+        profile.setPlatformTenantName(platformTenant != null ? platformTenant.getTenantName()
+                : (platformAdmin && activeTenant != null ? activeTenant.getTenantName() : null));
         profile.setDeptId(deptId);
         if (deptId != null) {
             profile.setDeptName(TenantBroker.applyWithoutTenant(
@@ -454,6 +474,7 @@ public class AuthController {
 
     @PostMapping("/switchTenant")
     @RepeatSubmit.Disabled
+    @Audit(name = "平台总管跨租户切换", highRisk = true)
     @SaCheckPermission("system:tenant:switch")
     @RateLimiter(key = "auth:switch-tenant", time = 60, count = 20, limitType = LimitType.USER)
     public R<SwitchTenantVO> switchTenant(@RequestBody SwitchTenantDTO dto, HttpServletRequest request, HttpServletResponse response) {
@@ -506,7 +527,8 @@ public class AuthController {
         }
         Page<AuthTenantOptionVO> page = TenantBroker.applyWithoutTenant(ignored ->
                 authSessionMapper.selectSwitchTenantPage(new Page<>(pageNum, pageSize), LocalDateTime.now(), search));
-        return R.ok(PageResult.of(page.getRecords(), page.getTotal(), (int) page.getCurrent(), (int) page.getSize()));
+        List<AuthTenantOptionVO> records = enrichAndSortTenantOptions(page.getRecords());
+        return R.ok(PageResult.of(records, page.getTotal(), (int) page.getCurrent(), (int) page.getSize()));
     }
 
     private List<AuthMenuNodeVO> convertMenuTree(List<com.cloudflow.auth.domain.vo.SysMenuTreeVO> entities) {
@@ -677,13 +699,16 @@ public class AuthController {
     private LoginSessionPrincipal requireTenantSwitchUser(HttpServletRequest request) {
         LoginSessionPrincipal principal = requireLoginUser(request);
         Long userId = requireUserId(principal);
-        if (!hasAdminRole(principal.getRoleKeys())) {
-            throw new ServiceException("只有超级管理员才能切换租户", ErrorCodeConstants.FORBIDDEN);
-        }
         SysUser account = TenantBroker.applyWithoutTenant(ignored -> authSessionMapper.selectUserById(userId));
         if (account == null || !Objects.equals(userId, account.getUserId()) || account.getTenantId() == null
                 || !"0".equals(account.getStatus()) || !Integer.valueOf(0).equals(account.getDeleted())) {
             throw new ServiceException("用户信息不存在", ErrorCodeConstants.UNAUTHORIZED);
+        }
+        if (!platformAccessProperties.permits(userId, account.getTenantId())) {
+            throw new ServiceException("仅平台总管理员可切换企业租户", ErrorCodeConstants.FORBIDDEN);
+        }
+        if (!hasAdminRole(principal.getRoleKeys())) {
+            throw new ServiceException("仅平台总管理员可切换企业租户", ErrorCodeConstants.FORBIDDEN);
         }
         UserInfo current = TenantBroker.applyAs(account.getTenantId(),
                 tenantId -> sysUserService.findUserInfo(account.getUserName(), tenantId));
@@ -691,7 +716,71 @@ public class AuthController {
                 || !Objects.equals(current.getSysUser().getTenantId(), account.getTenantId()) || !hasAdminRole(current.getRoles())) {
             throw new ServiceException("当前账号已无租户切换资格", ErrorCodeConstants.FORBIDDEN);
         }
-        return principal.copy();
+        LoginSessionPrincipal copy = principal.copy();
+        copy.setOwnerTenantId(account.getTenantId());
+        return copy;
+    }
+
+    private List<AuthTenantOptionVO> enrichAndSortTenantOptions(List<AuthTenantOptionVO> source) {
+        if (source == null || source.isEmpty()) {
+            return Collections.emptyList();
+        }
+        Long managementTenantId = platformAccessProperties.configured()
+                ? platformAccessProperties.getManagementTenantId() : null;
+        Long defaultTenantId = tenantConfigProperties.getDefaultTenantId();
+        List<AuthTenantOptionVO> ordered = new ArrayList<>(source.size());
+        for (AuthTenantOptionVO item : source) {
+            if (item == null) {
+                continue;
+            }
+            item.setPlatform(managementTenantId != null && managementTenantId.equals(item.getTenantId()));
+            ordered.add(item);
+        }
+        ordered.sort((left, right) -> {
+            int leftRank = tenantOptionRank(left, managementTenantId, defaultTenantId);
+            int rightRank = tenantOptionRank(right, managementTenantId, defaultTenantId);
+            if (leftRank != rightRank) {
+                return Integer.compare(leftRank, rightRank);
+            }
+            Long leftId = left.getTenantId() != null ? left.getTenantId() : Long.MAX_VALUE;
+            Long rightId = right.getTenantId() != null ? right.getTenantId() : Long.MAX_VALUE;
+            return Long.compare(leftId, rightId);
+        });
+        return ordered;
+    }
+
+    private int tenantOptionRank(AuthTenantOptionVO option, Long managementTenantId, Long defaultTenantId) {
+        if (managementTenantId != null && managementTenantId.equals(option.getTenantId())) {
+            return 0;
+        }
+        if (defaultTenantId != null && defaultTenantId.equals(option.getTenantId())) {
+            return 1;
+        }
+        return 2;
+    }
+
+    private List<String> filterExposedPermissions(Set<String> raw, boolean platformAdmin, boolean inPlatformControlSpace) {
+        if (raw == null || raw.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<String> filtered = new ArrayList<>(raw.size());
+        for (String perm : raw) {
+            if (!StringUtils.hasText(perm)) {
+                continue;
+            }
+            String trimmed = perm.trim();
+            if ("system:tenant:switch".equals(trimmed)) {
+                if (platformAdmin) {
+                    filtered.add(trimmed);
+                }
+                continue;
+            }
+            if (!inPlatformControlSpace && PlatformAccessService.isPlatformOnlyPermission(trimmed)) {
+                continue;
+            }
+            filtered.add(trimmed);
+        }
+        return filtered;
     }
 
     private boolean hasAdminRole(Collection<String> roles) {
@@ -699,7 +788,7 @@ public class AuthController {
             return false;
         }
         for (String role : roles) {
-            if (role != null && "ADMIN".equalsIgnoreCase(role)) {
+            if (role != null && ("ADMIN".equalsIgnoreCase(role) || "PLATFORM_ADMIN".equalsIgnoreCase(role))) {
                 return true;
             }
         }

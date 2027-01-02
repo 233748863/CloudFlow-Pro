@@ -5,6 +5,7 @@ import com.cloudflow.auth.domain.vo.CacheCommandStatVO;
 import com.cloudflow.auth.domain.vo.CacheKeyDetailVO;
 import com.cloudflow.auth.domain.vo.CacheKeyGroupVO;
 import com.cloudflow.auth.domain.vo.CacheMonitorInfoVO;
+import com.cloudflow.auth.platform.PlatformAccessProperties;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.common.core.domain.R;
@@ -55,6 +56,7 @@ public class CacheMonitorController {
     private final StringRedisTemplate stringRedisTemplate;
     private final RedisCache redisCache;
     private final ObjectMapper objectMapper;
+    private final PlatformAccessProperties platformAccessProperties;
 
     @GetMapping("/info")
     @SaCheckPermission("system:cache:list")
@@ -227,8 +229,12 @@ public class CacheMonitorController {
     }
 
     private boolean isPlatformAdmin() {
+        Long userId = UserContext.getUserId();
         Long tenantId = UserContext.getTenantId();
-        return SecurityUtils.isAdmin() && (tenantId == null || Long.valueOf(100000L).equals(tenantId));
+        return SecurityUtils.isAdmin()
+                && userId != null
+                && tenantId != null
+                && platformAccessProperties.permits(userId, tenantId);
     }
 
     private String resolveScopePrefix() {

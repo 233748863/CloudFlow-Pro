@@ -35,6 +35,11 @@ public class PlatformAccessService {
             "system:oauth2:client:list", "system:oauth2:client:manage", "system:tenant:list",
             "system:tenant:query", "system:tenant:add", "system:tenant:edit", "system:tenant:remove",
             "system:tenant:switch");
+    private static final Set<Long> PLATFORM_ONLY_MENU_IDS = Set.of(
+            605L, 903L, 958L, 959L, 960L, 961L,
+            1970L, 1971L, 1972L,
+            1973L, 1974L, 1975L, 1976L,
+            1987L, 1988L);
     private final PlatformAccessProperties properties;
     private final SysUserMapper users;
     private final SysUserTotpMapper totpAccounts;
@@ -135,6 +140,41 @@ public class PlatformAccessService {
         return PLATFORM_PERMISSIONS.stream()
                 .filter(permission -> !"system:tenant:switch".equals(permission))
                 .collect(Collectors.toUnmodifiableSet());
+    }
+
+    public static boolean isPlatformOnlyPermission(String permission) {
+        if (permission == null || permission.isBlank()) {
+            return false;
+        }
+        return PLATFORM_PERMISSIONS.contains(permission.trim());
+    }
+
+    public static boolean isPlatformOnlyMenu(Long menuId, String perms) {
+        if (menuId != null && PLATFORM_ONLY_MENU_IDS.contains(menuId)) {
+            return true;
+        }
+        if (perms == null || perms.isBlank()) {
+            return false;
+        }
+        String[] parts = perms.split(",");
+        for (String part : parts) {
+            if (isPlatformOnlyPermission(part)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public boolean isPlatformAdminAccount(Long userId, Long ownerTenantId) {
+        return userId != null && ownerTenantId != null && properties.permits(userId, ownerTenantId);
+    }
+
+    public boolean isPlatformAdminInManagementTenant(Long userId, Long activeTenantId) {
+        return userId != null && activeTenantId != null && properties.permits(userId, activeTenantId);
+    }
+
+    public Long managementTenantId() {
+        return properties.configured() ? properties.getManagementTenantId() : null;
     }
 
     private Actor requireActor() {

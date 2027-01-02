@@ -1,6 +1,5 @@
 package com.cloudflow.auth.mobile.controller;
 
-import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.annotation.SaIgnore;
 import com.cloudflow.auth.mobile.dto.MobileAppReleaseSaveDTO;
@@ -36,7 +35,7 @@ public class MobileAppController {
     private final MobileAppService mobileAppService;
 
     @PostMapping("/devices/register")
-    @SaCheckLogin
+    @SaCheckPermission("system:auth:info")
     @RepeatSubmit
     @SysLog("登记移动App推送设备")
     public R<MobileDeviceVO> registerDevice(@Valid @RequestBody MobileDeviceRegisterDTO dto) {
@@ -44,7 +43,7 @@ public class MobileAppController {
     }
 
     @DeleteMapping("/devices/{deviceId}")
-    @SaCheckLogin
+    @SaCheckPermission("system:auth:info")
     @SysLog("解绑移动App推送设备")
     public R<Void> unregisterDevice(@PathVariable String deviceId) {
         mobileAppService.unregisterDevice(deviceId);
@@ -52,7 +51,7 @@ public class MobileAppController {
     }
 
     @GetMapping("/devices/mine")
-    @SaCheckLogin
+    @SaCheckPermission("system:auth:info")
     public R<List<MobileDeviceVO>> listMyDevices() {
         return R.ok(mobileAppService.listMyDevices());
     }

@@ -8,11 +8,13 @@ import com.cloudflow.auth.desktop.vo.DesktopInstallerUploadVO;
 import com.cloudflow.auth.desktop.vo.DesktopReleaseCheckVO;
 import com.cloudflow.auth.desktop.vo.DesktopReleaseVO;
 import com.cloudflow.auth.domain.SysFile;
+import com.cloudflow.auth.platform.PlatformAccessProperties;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.core.context.UserContext;
 import com.cloudflow.common.core.exception.ServiceException;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ContentDisposition;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,6 +51,9 @@ public class DesktopReleaseService {
     private final SysDesktopReleaseMapper desktopReleaseMapper;
     private final DesktopInstallerFileValidator installerFileValidator;
     private final DesktopInstallerFileStore installerFileStore;
+
+    @Autowired(required = false)
+    private PlatformAccessProperties platformAccessProperties;
 
     /**
      * 匿名受限更新检查接口：支持按 tenantCode 映射租户，租户专属版本优先于平台全局版本（tenant_id = 0）。
@@ -376,7 +381,16 @@ public class DesktopReleaseService {
     }
 
     private boolean isSuperTenantOperator(Long tenantId) {
-        return Long.valueOf(100000L).equals(tenantId) || Long.valueOf(1L).equals(tenantId) || PLATFORM_GLOBAL_TENANT_ID.equals(tenantId);
+        if (tenantId == null) {
+            return false;
+        }
+        if (platformAccessProperties != null && platformAccessProperties.configured()
+                && tenantId.equals(platformAccessProperties.getManagementTenantId())) {
+            return true;
+        }
+        return Long.valueOf(100000L).equals(tenantId)
+                || Long.valueOf(1L).equals(tenantId)
+                || PLATFORM_GLOBAL_TENANT_ID.equals(tenantId);
     }
 
     private Long requireTenantId() {

@@ -55,6 +55,9 @@
         <if test="status != null and status != ''">
             AND t.status = #{status}
         </if>
+        <if test="excludeTenantId != null">
+            AND t.tenant_id != #{excludeTenantId}
+        </if>
         ORDER BY t.create_time DESC, t.tenant_id DESC
     </select>
 

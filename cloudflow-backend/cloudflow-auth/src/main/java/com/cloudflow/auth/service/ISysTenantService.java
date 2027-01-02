@@ -18,6 +18,8 @@ public interface ISysTenantService extends IService<SysTenant> {
 
     PageResult<SysTenantVO> selectTenantPage(String tenantCode, String tenantName, String contactName, String status, PageQuery pageQuery);
 
+    PageResult<SysTenantVO> selectTenantPage(String tenantCode, String tenantName, String contactName, String status, Long excludeTenantId, PageQuery pageQuery);
+
     SysTenantVO selectTenantDetailVO(Long tenantId);
 
     boolean isTenantExpired(Long tenantId);

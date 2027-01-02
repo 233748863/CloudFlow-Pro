@@ -42,7 +42,9 @@ public class SecurityUtils {
                     continue;
                 }
                 String normalized = role.trim();
-                if ("ADMIN".equalsIgnoreCase(normalized) || "administrator".equalsIgnoreCase(normalized)) {
+                if ("ADMIN".equalsIgnoreCase(normalized)
+                        || "PLATFORM_ADMIN".equalsIgnoreCase(normalized)
+                        || "administrator".equalsIgnoreCase(normalized)) {
                     return true;
                 }
             }
@@ -63,7 +65,9 @@ public class SecurityUtils {
                     continue;
                 }
                 String normalized = role.trim();
-                if ("ADMIN".equalsIgnoreCase(normalized) || "administrator".equalsIgnoreCase(normalized)) {
+                if ("ADMIN".equalsIgnoreCase(normalized)
+                        || "PLATFORM_ADMIN".equalsIgnoreCase(normalized)
+                        || "administrator".equalsIgnoreCase(normalized)) {
                     return true;
                 }
             }

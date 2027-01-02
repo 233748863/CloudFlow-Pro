@@ -13,7 +13,7 @@
                 SELECT 1 FROM sys_user_role binding
                 JOIN sys_role role_row ON role_row.role_id = binding.role_id AND role_row.tenant_id = #{ownerTenantId}
                 WHERE binding.tenant_id = #{ownerTenantId} AND binding.user_id = #{userId}
-                    AND role_row.status = '0' AND role_row.deleted = 0 AND role_row.role_key = 'admin'
+                    AND role_row.status = '0' AND role_row.deleted = 0 AND role_row.role_key IN ('platform_admin', 'admin')
             ))
             AND NOT EXISTS (
                 SELECT 1 FROM sys_im_sync_run sync_run WHERE sync_run.tenant_id IN (#{ownerTenantId}, #{tenantId})

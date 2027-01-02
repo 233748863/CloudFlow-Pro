@@ -4,6 +4,7 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.cloudflow.auth.domain.SysTenant;
 import com.cloudflow.auth.domain.dto.TenantStorageSummaryDTO;
 import com.cloudflow.auth.domain.vo.SysTenantVO;
+import com.cloudflow.auth.platform.PlatformAccessProperties;
 import com.cloudflow.auth.platform.PlatformAccessService;
 import com.cloudflow.auth.service.ISysTenantService;
 import com.cloudflow.auth.tenantpackage.TenantAssignmentService;
@@ -36,12 +37,19 @@ public class SysTenantController {
     private final ISysTenantService sysTenantService;
     private final SysConfigHelper sysConfigHelper;
     private final PlatformAccessService platformAccess;
+    private final PlatformAccessProperties platformAccessProperties;
     private final TenantAssignmentService assignments;
 
     private static final long DEFAULT_TENANT_ID_FALLBACK = 100000L;
 
     private long defaultTenantId() {
         return sysConfigHelper.getConfigLong("sys.tenant.defaultId", DEFAULT_TENANT_ID_FALLBACK);
+    }
+
+    private boolean isPlatformManagementTenant(Long tenantId) {
+        Long managementTenantId = platformAccessProperties.configured()
+                ? platformAccessProperties.getManagementTenantId() : null;
+        return managementTenantId != null && managementTenantId.equals(tenantId);
     }
 
     @GetMapping({"", "/list"})
@@ -53,7 +61,9 @@ public class SysTenantController {
             @RequestParam(required = false) String status,
             PageQuery pageQuery) {
         platformAccess.requireRecent("system:tenant:list");
-        return R.ok(sysTenantService.selectTenantPage(tenantCode, tenantName, contactName, status, pageQuery));
+        Long excludeTenantId = platformAccessProperties.configured()
+                ? platformAccessProperties.getManagementTenantId() : null;
+        return R.ok(sysTenantService.selectTenantPage(tenantCode, tenantName, contactName, status, excludeTenantId, pageQuery));
     }
 
     @GetMapping("/{tenantId}")
@@ -91,6 +101,9 @@ public class SysTenantController {
     @SaCheckPermission("system:tenant:remove")
     public R<Void> remove(@PathVariable("tenantId") Long tenantId) {
         platformAccess.requireRecent("system:tenant:remove");
+        if (isPlatformManagementTenant(tenantId)) {
+            return R.fail("平台管理租户不能删除");
+        }
         if (tenantId == defaultTenantId()) {
             return R.fail("默认租户不能删除");
         }
@@ -111,6 +124,9 @@ public class SysTenantController {
     @SaCheckPermission("system:tenant:edit")
     public R<Void> updateStatus(@PathVariable("tenantId") Long tenantId, @RequestParam("status") String status) {
         platformAccess.requireRecent("system:tenant:edit");
+        if (isPlatformManagementTenant(tenantId)) {
+            return R.fail("平台管理租户状态不能修改");
+        }
         if (tenantId == defaultTenantId()) {
             return R.fail("默认租户状态不能修改");
         }

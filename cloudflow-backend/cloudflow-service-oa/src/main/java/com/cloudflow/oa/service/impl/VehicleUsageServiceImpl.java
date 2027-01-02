@@ -82,7 +82,8 @@ public class VehicleUsageServiceImpl extends ServiceImpl<VehicleUsageMapper, Veh
 
     private boolean isAdmin() {
         return UserContext.getRoles() != null
-                && UserContext.getRoles().stream().anyMatch(role -> "admin".equalsIgnoreCase(role));
+                && UserContext.getRoles().stream()
+                .anyMatch(role -> "admin".equalsIgnoreCase(role) || "platform_admin".equalsIgnoreCase(role));
     }
 
     @Override

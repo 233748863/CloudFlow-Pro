@@ -3,6 +3,8 @@ package com.cloudflow.auth.service.impl;
 import com.cloudflow.auth.domain.SysMenu;
 import com.cloudflow.auth.domain.vo.SysMenuTreeVO;
 import com.cloudflow.auth.mapper.SysMenuMapper;
+import com.cloudflow.auth.platform.PlatformAccessProperties;
+import com.cloudflow.auth.platform.PlatformAccessService;
 import com.cloudflow.auth.service.ISysMenuService;
 import com.cloudflow.common.audit.annotation.Audit;
 import com.cloudflow.common.audit.annotation.HighRiskAction;
@@ -42,6 +44,9 @@ public class SysMenuServiceImpl implements ISysMenuService {
     @Autowired(required = false)
     private TenantPermissionPolicy tenantPermissionPolicy;
 
+    @Autowired(required = false)
+    private PlatformAccessProperties platformAccessProperties;
+
     @Override
     @DistributedLock(key = "'cache:menu:role:' + #roleId", waitMs = 500, leaseMs = 10000)
     @Cacheable(value = CacheConstants.MENU_DETAILS, key = "#roleId", unless = "#result.isEmpty()")
@@ -70,7 +75,7 @@ public class SysMenuServiceImpl implements ISysMenuService {
     public List<SysMenu> selectMenuList(SysMenu menu, Long userId) {
         String menuName = menu != null && StringUtils.hasText(menu.getMenuName()) ? menu.getMenuName() : null;
         String status = menu != null && StringUtils.hasText(menu.getStatus()) ? menu.getStatus() : null;
-        return permittedMenus(menuMapper.selectMenuListByFilter(menuName, status));
+        return permittedMenus(menuMapper.selectMenuListByFilter(menuName, status), userId);
     }
 
     @Override
@@ -90,27 +95,60 @@ public class SysMenuServiceImpl implements ISysMenuService {
 
     @Override
     public List<SysMenuTreeVO> selectMenuTreeByUserId(Long userId) {
-        if (SecurityUtils.isAdmin(userId)) {
-            return buildMenuTreeVOByParent(permittedTreeMenus(menuMapper.selectActiveAdminMenuTree(), userId), 0L);
+        Long activeTenantId = UserContext.getTenantId();
+        boolean platformControlMode = isPlatformAdminInManagementTenant(userId, activeTenantId);
+        if (platformControlMode) {
+            List<SysMenu> assignedPlatformMenus = menuMapper.selectMenuTreeByUserId(userId);
+            List<SysMenu> source = (assignedPlatformMenus != null && !assignedPlatformMenus.isEmpty())
+                    ? assignedPlatformMenus
+                    : menuMapper.selectActiveAdminMenuTree();
+            return buildMenuTreeVOByParent(permittedTreeMenus(source, userId, true), 0L);
         }
-        return buildMenuTreeVOByParent(permittedTreeMenus(menuMapper.selectMenuTreeByUserId(userId), userId), 0L);
+        if (SecurityUtils.isAdmin(userId)) {
+            return buildMenuTreeVOByParent(permittedTreeMenus(menuMapper.selectActiveAdminMenuTree(), userId, false), 0L);
+        }
+        return buildMenuTreeVOByParent(permittedTreeMenus(menuMapper.selectMenuTreeByUserId(userId), userId, false), 0L);
     }
 
-    private List<SysMenu> permittedMenus(List<SysMenu> menus) {
-        Entitlement entitlement = currentPermissions.current(UserContext.getTenantId());
-        return entitlement.restricted() ? menus.stream().filter(menu -> entitlement.menuIds().contains(menu.getMenuId())).toList() : menus;
+    private boolean isPlatformAdminInManagementTenant(Long userId, Long tenantId) {
+        return platformAccessProperties != null
+                && userId != null
+                && tenantId != null
+                && platformAccessProperties.permits(userId, tenantId);
     }
 
-    private List<SysMenu> permittedTreeMenus(List<SysMenu> menus, Long userId) {
+    private List<SysMenu> filterPlatformBoundary(List<SysMenu> menus, boolean allowPlatformMenus) {
+        if (allowPlatformMenus || menus == null || menus.isEmpty()) {
+            return menus;
+        }
+        List<SysMenu> filtered = new ArrayList<>(menus.size());
+        for (SysMenu menu : menus) {
+            if (!PlatformAccessService.isPlatformOnlyMenu(menu.getMenuId(), menu.getPerms())) {
+                filtered.add(menu);
+            }
+        }
+        return filtered;
+    }
+
+    private List<SysMenu> permittedMenus(List<SysMenu> menus, Long userId) {
+        Long tenantId = UserContext.getTenantId();
+        boolean allowPlatformMenus = isPlatformAdminInManagementTenant(userId, tenantId);
+        List<SysMenu> scopedMenus = filterPlatformBoundary(menus, allowPlatformMenus);
+        Entitlement entitlement = currentPermissions.current(tenantId);
+        return entitlement.restricted() ? scopedMenus.stream().filter(menu -> entitlement.menuIds().contains(menu.getMenuId())).toList() : scopedMenus;
+    }
+
+    private List<SysMenu> permittedTreeMenus(List<SysMenu> menus, Long userId, boolean allowPlatformMenus) {
+        List<SysMenu> scopedMenus = filterPlatformBoundary(menus, allowPlatformMenus);
         Entitlement entitlement = currentPermissions.current(UserContext.getTenantId());
         if (!entitlement.restricted()) {
-            return menus;
+            return scopedMenus;
         }
         Set<Long> allowed = new HashSet<>(entitlement.menuIds());
         Set<String> control = com.cloudflow.common.core.permission.PermissionIntersection.retain(UserContext.getPermissions(),
                 currentPermissions.controlPermissions(userId, UserContext.getTenantId()));
-        Map<Long, SysMenu> indexed = menus.stream().collect(java.util.stream.Collectors.toMap(SysMenu::getMenuId, menu -> menu));
-        for (SysMenu menu : menus) {
+        Map<Long, SysMenu> indexed = scopedMenus.stream().collect(java.util.stream.Collectors.toMap(SysMenu::getMenuId, menu -> menu));
+        for (SysMenu menu : scopedMenus) {
             if (menu.getPerms() == null || java.util.Arrays.stream(menu.getPerms().split(",")).map(String::trim).noneMatch(control::contains)) {
                 continue;
             }
@@ -134,7 +172,7 @@ public class SysMenuServiceImpl implements ISysMenuService {
                 allowed.addAll(ancestors);
             }
         }
-        return menus.stream().filter(menu -> allowed.contains(menu.getMenuId())).toList();
+        return scopedMenus.stream().filter(menu -> allowed.contains(menu.getMenuId())).toList();
     }
 
     @Override

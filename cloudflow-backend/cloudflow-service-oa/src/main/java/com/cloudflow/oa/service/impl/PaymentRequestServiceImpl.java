@@ -343,6 +343,8 @@ public class PaymentRequestServiceImpl extends ServiceImpl<BizPaymentRequestMapp
     private boolean isAdmin() {
         return UserContext.getRoles() != null
                 && UserContext.getRoles().stream()
-                .anyMatch(role -> "admin".equalsIgnoreCase(role) || "super_admin".equalsIgnoreCase(role));
+                .anyMatch(role -> "admin".equalsIgnoreCase(role)
+                        || "platform_admin".equalsIgnoreCase(role)
+                        || "super_admin".equalsIgnoreCase(role));
     }
 }

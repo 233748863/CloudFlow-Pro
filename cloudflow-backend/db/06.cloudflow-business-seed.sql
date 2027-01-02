@@ -11888,5 +11888,99 @@ ON DUPLICATE KEY UPDATE
   status = 'ACTIVE';
 -- [V2-WAVE1-SEED-END]
 
+-- [PLATFORM-DECOUPLE-SEED-START]
+-- 独立平台总控空间（tenant_id = 900000）与平台总管理员（user_id = 900001 / superadmin / 123456）
+INSERT IGNORE INTO cloud_flow_db.sys_tenant (
+  tenant_id, tenant_code, tenant_name, contact_name, contact_phone, contact_email,
+  status, expire_time, user_limit, storage_limit, storage_used, deleted, version,
+  create_by, create_time, update_by, update_time, remark
+) VALUES (
+  900000, 'platform', '云流平台总控台', '平台运营总管', '15800000000', 'platform@cloudflow.com',
+  '0', DATE_ADD(NOW(), INTERVAL 10 YEAR), 50, 102400, 0, 0, 0,
+  'system', NOW(), 'system', NOW(), '独立平台总控空间，专用于租户治理、套餐编排、数据源与开放平台管控'
+);
+
+INSERT IGNORE INTO cloud_flow_db.sys_dept (
+  dept_id, tenant_id, parent_id, ancestors, dept_name, order_num,
+  leader_user_id, phone, email, status, deleted, version,
+  create_by, create_time, update_by, update_time
+) VALUES (
+  900001, 900000, 0, '0', '平台运营中心', 0,
+  900001, '15800000000', 'platform@cloudflow.com', '0', 0, 0,
+  'system', NOW(), 'system', NOW()
+);
+
+INSERT IGNORE INTO cloud_flow_db.sys_role (
+  role_id, tenant_id, role_name, role_key, role_sort, ds_type, ds_scope,
+  status, deleted, version, create_by, create_time, update_by, update_time, remark
+) VALUES (
+  900001, 900000, '平台总管理员', 'platform_admin', 1, 0, NULL,
+  '0', 0, 0, 'system', NOW(), 'system', NOW(), '平台级上帝管理员：管理全部企业租户、套餐、数据源、开放应用与跨租户排障'
+);
+
+INSERT IGNORE INTO cloud_flow_db.sys_user (
+  user_id, tenant_id, dept_id, user_name, nick_name, email, phonenumber, sex,
+  password, status, deleted, version, pwd_reset_required,
+  login_ip, login_date, create_by, create_time, update_by, update_time, remark, avatar
+) VALUES (
+  900001, 900000, 900001, 'superadmin', '平台总管理员', 'superadmin@cloudflow.com', '15800000000', '0',
+  '$2a$10$4xVcDQmj7FaV3k2i1ihyP.2bknxo6Tv4bmRxB6lnilv0aAFOXnwUC', '0', 0, 0, '0',
+  '', NULL, 'system', NOW(), 'system', NOW(), '独立平台总控台超级管理员账号', ''
+);
+
+INSERT IGNORE INTO cloud_flow_db.sys_user_role (user_id, role_id, tenant_id)
+VALUES (900001, 900001, 900000);
+
+INSERT IGNORE INTO cloud_flow_db.sys_role_menu (role_id, menu_id, tenant_id)
+SELECT 900001, m.menu_id, 900000
+FROM cloud_flow_db.sys_menu m
+WHERE m.menu_id IN (
+  6,
+  600, 601, 618, 619, 620, 621, 602, 603,
+  605, 958, 959, 960, 961,
+  606, 607, 608, 609, 610, 611, 616, 617, 622,
+  630, 631, 632, 633, 634, 635, 640, 641, 642, 643,
+  900, 901, 902, 903, 904, 905, 906,
+  1310, 1754,
+  1970, 1971, 1972,
+  1973, 1974, 1975, 1976,
+  1987, 1988,
+  2421, 2422
+);
+
+DELETE FROM cloud_flow_db.sys_role_menu
+WHERE tenant_id <> 900000
+  AND menu_id IN (
+    605, 903, 958, 959, 960, 961,
+    1970, 1971, 1972,
+    1973, 1974, 1975, 1976,
+    1987, 1988
+  );
+
+INSERT IGNORE INTO cloud_flow_db.sys_tenant_package (
+  package_id, tenant_id, package_code, package_name, menu_ids,
+  max_users, max_storage_mb, enabled_modules, price, billing_cycle,
+  sort_no, status, remark, deleted, version, create_by, create_time, update_by, update_time
+) VALUES
+(
+  900001, 900000, 'pkg_standard', '标准协同版',
+  JSON_ARRAY(6, 600, 601, 603, 606, 608, 609, 611, 900, 901, 902, 904, 905, 906),
+  50, 10240, JSON_ARRAY('WORKFLOW', 'OA'), 9800.00, 'YEARLY',
+  1, 'ACTIVE', '面向成长型团队的流程审批与协同办公基础套餐', 0, 1, 'superadmin', NOW(), 'superadmin', NOW()
+),
+(
+  900002, 900000, 'pkg_pro', '专业经营版',
+  JSON_ARRAY(6, 600, 601, 602, 603, 606, 607, 608, 609, 611, 616, 617, 630, 900, 901, 902, 904, 905, 906),
+  200, 51200, JSON_ARRAY('WORKFLOW', 'OA', 'CRM', 'HR'), 29800.00, 'YEARLY',
+  2, 'ACTIVE', '面向中大型企业的全链路 CRM、OA、HR 与流程引擎套餐', 0, 1, 'superadmin', NOW(), 'superadmin', NOW()
+),
+(
+  900003, 900000, 'pkg_enterprise', '旗舰集团版',
+  JSON_ARRAY(6, 600, 601, 602, 603, 606, 607, 608, 609, 610, 611, 616, 617, 630, 635, 640, 900, 901, 902, 904, 905, 906, 1310, 1754, 1981, 2421),
+  1000, 204800, JSON_ARRAY('WORKFLOW', 'OA', 'CRM', 'HR'), 68000.00, 'YEARLY',
+  3, 'ACTIVE', '面向多分支集团企业的高配额、高安全审计与自助 BI 旗舰套餐', 0, 1, 'superadmin', NOW(), 'superadmin', NOW()
+);
+-- [PLATFORM-DECOUPLE-SEED-END]
+
 SET FOREIGN_KEY_CHECKS = 1;
 -- [WF-V2.1-SEED-END]

@@ -22,8 +22,13 @@ public class AuthUserProfileVO implements Serializable {
     private Long deptId;
     private String deptName;
     private Long tenantId;
+    private Long ownerTenantId;
     private String tenantCode;
     private String tenantName;
+    private boolean platformAdmin;
+    private boolean impersonatingTenant;
+    private Long platformTenantId;
+    private String platformTenantName;
     private String status;
     private boolean forcePasswordChange;
     private boolean totpEnabled;

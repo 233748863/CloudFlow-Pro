@@ -47,10 +47,15 @@ public class SysTenantServiceImpl extends ServiceImpl<SysTenantMapper, SysTenant
 
     @Override
     public PageResult<SysTenantVO> selectTenantPage(String tenantCode, String tenantName, String contactName, String status, PageQuery pageQuery) {
+        return selectTenantPage(tenantCode, tenantName, contactName, status, null, pageQuery);
+    }
+
+    @Override
+    public PageResult<SysTenantVO> selectTenantPage(String tenantCode, String tenantName, String contactName, String status, Long excludeTenantId, PageQuery pageQuery) {
         PageQuery effective = pageQuery == null ? new PageQuery() : pageQuery;
         Page<SysTenantVO> page = new Page<>(effective.getPageNum(), effective.getPageSize());
         Page<SysTenantVO> result = executeWithoutTenant(() ->
-                this.baseMapper.selectTenantPage(page, tenantCode, tenantName, contactName, status));
+                this.baseMapper.selectTenantPage(page, tenantCode, tenantName, contactName, status, excludeTenantId));
         return PageResult.of(result.getRecords(), result.getTotal(), effective.getPageNum(), effective.getPageSize());
     }
 

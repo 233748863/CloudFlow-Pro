@@ -17,4 +17,12 @@ public class AuthTenantOptionVO implements Serializable {
     private Long tenantId;
     private String tenantCode;
     private String tenantName;
+    private boolean platform;
+
+    public AuthTenantOptionVO(Long tenantId, String tenantCode, String tenantName) {
+        this.tenantId = tenantId;
+        this.tenantCode = tenantCode;
+        this.tenantName = tenantName;
+        this.platform = false;
+    }
 }

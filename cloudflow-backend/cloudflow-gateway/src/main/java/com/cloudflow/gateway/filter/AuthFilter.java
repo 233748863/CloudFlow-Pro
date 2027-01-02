@@ -114,7 +114,8 @@ public class AuthFilter implements GlobalFilter, Ordered {
                                      GatewayFilterChain chain,
                                      String rawToken,
                                      LoginSessionPrincipal principal) {
-        if (hasAuthCookie(exchange)) {
+        String path = exchange.getRequest().getURI().getPath();
+        if (hasAuthCookie(exchange) && !mutatesAuthCookie(path)) {
             refreshAuthCookies(exchange, rawToken);
         }
 
@@ -198,6 +199,14 @@ public class AuthFilter implements GlobalFilter, Ordered {
 
     private boolean hasAuthCookie(ServerWebExchange exchange) {
         return exchange.getRequest().getCookies().getFirst(AuthCookieConstants.AUTH_COOKIE_NAME) != null;
+    }
+
+    private boolean mutatesAuthCookie(String path) {
+        if (!StringUtils.hasText(path)) {
+            return false;
+        }
+        return "/auth/switchTenant".equals(path)
+                || "/auth/refresh-token".equals(path);
     }
 
     private void refreshAuthCookies(ServerWebExchange exchange, String rawToken) {

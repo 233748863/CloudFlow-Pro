@@ -17,6 +17,8 @@ import com.cloudflow.auth.domain.vo.ProfileWorkspaceVO;
 import com.cloudflow.auth.domain.vo.TotpStatusVO;
 import com.cloudflow.auth.im.ImBindingAccounts;
 import com.cloudflow.auth.mapper.AuthSessionMapper;
+import com.cloudflow.auth.platform.PlatformAccessProperties;
+import com.cloudflow.auth.platform.PlatformAccessService;
 import com.cloudflow.auth.service.UserDataScopeService;
 import com.cloudflow.auth.service.AuthSessionService;
 import com.cloudflow.auth.service.CaptchaService;
@@ -57,6 +59,7 @@ import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -84,6 +87,7 @@ public class AuthSessionServiceImpl implements AuthSessionService {
     private final SysConfigHelper sysConfigHelper;
     private final UserDataScopeService userDataScopeService;
     private final ImBindingAccounts imBindingAccounts;
+    private final PlatformAccessProperties platformAccessProperties;
 
     @Value("${cloudflow.totp.enabled:false}")
     private boolean totpFeatureEnabled;
@@ -91,14 +95,12 @@ public class AuthSessionServiceImpl implements AuthSessionService {
     @Override
     public AuthBootstrapVO getBootstrap(String tenantCode) {
         LocalDateTime now = LocalDateTime.now();
-        List<AuthTenantOptionVO> tenants = TenantBroker.applyWithoutTenant(
+        List<AuthTenantOptionVO> rawTenants = TenantBroker.applyWithoutTenant(
                 ignored -> authSessionMapper.selectActiveTenants(now));
-        if (tenants == null) {
-            tenants = Collections.emptyList();
-        }
+        List<AuthTenantOptionVO> tenants = enrichAndSortTenants(rawTenants);
         String resolvedTenantCode = StringUtils.hasText(tenantCode) ? tenantCode.trim() : null;
         if (resolvedTenantCode == null && !tenants.isEmpty()) {
-            resolvedTenantCode = tenants.get(0).getTenantCode();
+            resolvedTenantCode = resolveDefaultBusinessTenantCode(tenants);
         }
 
         LegalReleaseVO legalRelease = null;
@@ -256,10 +258,15 @@ public class AuthSessionServiceImpl implements AuthSessionService {
 
         List<String> roles = extractStringList(principal.getRoleKeys(), userInfo.getRoles());
         List<String> rawPermissions = extractStringList(principal.getPermissions(), userInfo.getPermissions());
-        List<String> effectivePermissions = new ArrayList<>(
-                currentPermissions.internalPermissions(userId, sessionTenantId, rawPermissions));
+        boolean platformAdmin = platformAccessProperties.permits(userId, accountTenantId);
+        boolean inPlatformControlSpace = platformAccessProperties.permits(userId, sessionTenantId);
+        List<String> effectivePermissions = filterExposedPermissions(
+                currentPermissions.internalPermissions(userId, sessionTenantId, rawPermissions),
+                platformAdmin,
+                inPlatformControlSpace);
 
-        List<com.cloudflow.auth.domain.vo.SysMenuTreeVO> menuEntities = loadMenusForSession(userId, sessionTenantId, effectivePermissions);
+        List<com.cloudflow.auth.domain.vo.SysMenuTreeVO> menuEntities = loadMenusForSession(
+                userId, sessionTenantId, roles, effectivePermissions);
         List<AuthMenuNodeVO> menus = convertMenuTree(menuEntities);
 
         AuthCookieSupport.addAuthCookies(request, response, rawToken, tokenService.getExpirationSeconds());
@@ -393,9 +400,14 @@ public class AuthSessionServiceImpl implements AuthSessionService {
                 ? new ArrayList<>(userInfo.getRoles()) : Collections.emptyList();
         List<String> rawPermissions = userInfo != null && userInfo.getPermissions() != null
                 ? new ArrayList<>(userInfo.getPermissions()) : Collections.emptyList();
-        List<String> effectivePermissions = new ArrayList<>(
-                currentPermissions.internalPermissions(user.getUserId(), tenant.getTenantId(), rawPermissions));
-        List<com.cloudflow.auth.domain.vo.SysMenuTreeVO> menuEntities = loadMenusForSession(user.getUserId(), tenant.getTenantId(), effectivePermissions);
+        boolean platformAdmin = platformAccessProperties.permits(user.getUserId(), user.getTenantId());
+        boolean inPlatformControlSpace = platformAccessProperties.permits(user.getUserId(), tenant.getTenantId());
+        List<String> effectivePermissions = filterExposedPermissions(
+                currentPermissions.internalPermissions(user.getUserId(), tenant.getTenantId(), rawPermissions),
+                platformAdmin,
+                inPlatformControlSpace);
+        List<com.cloudflow.auth.domain.vo.SysMenuTreeVO> menuEntities = loadMenusForSession(
+                user.getUserId(), tenant.getTenantId(), roles, effectivePermissions);
 
         TotpStatusVO totpStatus = totpService.getStatus(user.getUserId(), user.getTenantId());
         AuthUserProfileVO profile = buildProfile(user, tenant, tenant.getTenantId(),
@@ -413,18 +425,25 @@ public class AuthSessionServiceImpl implements AuthSessionService {
         return vo;
     }
 
-    private List<com.cloudflow.auth.domain.vo.SysMenuTreeVO> loadMenusForSession(Long userId, Long tenantId, List<String> effectivePermissions) {
+    private List<com.cloudflow.auth.domain.vo.SysMenuTreeVO> loadMenusForSession(
+            Long userId,
+            Long tenantId,
+            List<String> roles,
+            List<String> effectivePermissions) {
         Long prevUserId = UserContext.getUserId();
         Long prevTenantId = UserContext.getTenantId();
+        Set<String> prevRoles = UserContext.getRoles();
         Set<String> prevPermissions = UserContext.getPermissions();
         try {
             UserContext.setUserId(userId);
             UserContext.setTenantId(tenantId);
+            UserContext.setRoles(roles == null ? Collections.emptySet() : new LinkedHashSet<>(roles));
             UserContext.setPermissions(new LinkedHashSet<>(effectivePermissions));
             return TenantBroker.applyAs(tenantId, ignored -> sysMenuService.selectMenuTreeByUserId(userId));
         } finally {
             UserContext.setUserId(prevUserId);
             UserContext.setTenantId(prevTenantId);
+            UserContext.setRoles(prevRoles);
             UserContext.setPermissions(prevPermissions);
         }
     }
@@ -451,7 +470,20 @@ public class AuthSessionServiceImpl implements AuthSessionService {
                     ignored -> authSessionMapper.selectDeptNameById(effectiveDeptId, activeTenantId));
             profile.setDeptName(deptName);
         }
+        boolean platformAdmin = platformAccessProperties.permits(user.getUserId(), user.getTenantId());
+        boolean impersonatingTenant = platformAdmin && !Objects.equals(activeTenantId, user.getTenantId());
         profile.setTenantId(activeTenantId);
+        profile.setOwnerTenantId(user.getTenantId());
+        profile.setPlatformAdmin(platformAdmin);
+        profile.setImpersonatingTenant(impersonatingTenant);
+        profile.setPlatformTenantId(platformAdmin ? user.getTenantId() : null);
+        if (impersonatingTenant) {
+            SysTenant platformTenant = TenantBroker.applyWithoutTenant(
+                    ignored -> authSessionMapper.selectTenantById(user.getTenantId()));
+            profile.setPlatformTenantName(platformTenant != null ? platformTenant.getTenantName() : null);
+        } else if (platformAdmin && tenant != null) {
+            profile.setPlatformTenantName(tenant.getTenantName());
+        }
         if (tenant != null) {
             profile.setTenantCode(tenant.getTenantCode());
             profile.setTenantName(tenant.getTenantName());
@@ -461,6 +493,85 @@ public class AuthSessionServiceImpl implements AuthSessionService {
         profile.setTotpEnabled(totpEnabled);
         profile.setCreateTime(user.getCreateTime());
         return profile;
+    }
+
+    private List<AuthTenantOptionVO> enrichAndSortTenants(List<AuthTenantOptionVO> source) {
+        if (source == null || source.isEmpty()) {
+            return Collections.emptyList();
+        }
+        Long managementTenantId = platformAccessProperties.configured()
+                ? platformAccessProperties.getManagementTenantId() : null;
+        Long defaultTenantId = tenantConfigProperties.getDefaultTenantId();
+        List<AuthTenantOptionVO> ordered = new ArrayList<>(source.size());
+        for (AuthTenantOptionVO item : source) {
+            if (item == null) {
+                continue;
+            }
+            item.setPlatform(managementTenantId != null && managementTenantId.equals(item.getTenantId()));
+            ordered.add(item);
+        }
+        ordered.sort((left, right) -> {
+            int leftRank = tenantSortRank(left, managementTenantId, defaultTenantId);
+            int rightRank = tenantSortRank(right, managementTenantId, defaultTenantId);
+            if (leftRank != rightRank) {
+                return Integer.compare(leftRank, rightRank);
+            }
+            Long leftId = left.getTenantId() != null ? left.getTenantId() : Long.MAX_VALUE;
+            Long rightId = right.getTenantId() != null ? right.getTenantId() : Long.MAX_VALUE;
+            return Long.compare(leftId, rightId);
+        });
+        return ordered;
+    }
+
+    private int tenantSortRank(AuthTenantOptionVO option, Long managementTenantId, Long defaultTenantId) {
+        if (managementTenantId != null && managementTenantId.equals(option.getTenantId())) {
+            return 0;
+        }
+        if (defaultTenantId != null && defaultTenantId.equals(option.getTenantId())) {
+            return 1;
+        }
+        return 2;
+    }
+
+    private String resolveDefaultBusinessTenantCode(List<AuthTenantOptionVO> orderedTenants) {
+        Long defaultTenantId = tenantConfigProperties.getDefaultTenantId();
+        if (defaultTenantId != null) {
+            for (AuthTenantOptionVO option : orderedTenants) {
+                if (!option.isPlatform() && defaultTenantId.equals(option.getTenantId())) {
+                    return option.getTenantCode();
+                }
+            }
+        }
+        for (AuthTenantOptionVO option : orderedTenants) {
+            if (!option.isPlatform()) {
+                return option.getTenantCode();
+            }
+        }
+        return orderedTenants.get(0).getTenantCode();
+    }
+
+    private List<String> filterExposedPermissions(Set<String> raw, boolean platformAdmin, boolean inPlatformControlSpace) {
+        if (raw == null || raw.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<String> filtered = new ArrayList<>(raw.size());
+        for (String perm : raw) {
+            if (!StringUtils.hasText(perm)) {
+                continue;
+            }
+            String trimmed = perm.trim();
+            if ("system:tenant:switch".equals(trimmed)) {
+                if (platformAdmin) {
+                    filtered.add(trimmed);
+                }
+                continue;
+            }
+            if (!inPlatformControlSpace && PlatformAccessService.isPlatformOnlyPermission(trimmed)) {
+                continue;
+            }
+            filtered.add(trimmed);
+        }
+        return filtered;
     }
 
     private List<AuthMenuNodeVO> convertMenuTree(List<com.cloudflow.auth.domain.vo.SysMenuTreeVO> entities) {

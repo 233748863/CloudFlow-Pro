@@ -904,7 +904,8 @@ public class HrPerformanceServiceImpl implements IHrPerformanceService {
 
     private boolean isAdmin() {
         return UserContext.getRoles() != null
-                && UserContext.getRoles().stream().anyMatch(role -> "admin".equalsIgnoreCase(role));
+                && UserContext.getRoles().stream()
+                .anyMatch(role -> "admin".equalsIgnoreCase(role) || "platform_admin".equalsIgnoreCase(role));
     }
 
     private Map<String, Object> parseJsonObject(Object value) {

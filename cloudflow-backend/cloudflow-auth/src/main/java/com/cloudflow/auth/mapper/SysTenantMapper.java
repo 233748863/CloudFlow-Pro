@@ -21,7 +21,8 @@ public interface SysTenantMapper extends BaseMapper<SysTenant> {
             @Param("tenantCode") String tenantCode,
             @Param("tenantName") String tenantName,
             @Param("contactName") String contactName,
-            @Param("status") String status);
+            @Param("status") String status,
+            @Param("excludeTenantId") Long excludeTenantId);
 
     SysTenantVO selectTenantDetailVO(@Param("tenantId") Long tenantId);
 
