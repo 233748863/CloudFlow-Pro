@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { IconCopy, IconKey, IconPlus, IconRefresh, IconShieldOff } from '@tabler/icons-react';
+import { IconBook2, IconChartBar, IconCopy, IconKey, IconPlus, IconRefresh, IconShieldOff } from '@tabler/icons-react';
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
 import { PlatformAccessGate, usePlatformAccess } from '@/components/patterns/platform-access/PlatformAccessGate';
@@ -16,6 +16,8 @@ import {
   createOAuthClient,
   disableOAuthClient,
   getOAuthClientOverview,
+  getOAuthClientUsage,
+  getOpenApiCatalog,
   rotateOAuthClientSecret,
   type OAuthClientVO,
 } from '@/services/system/integration';
@@ -30,10 +32,12 @@ export default function OauthClientPage() {
   const [createOpen, setCreateOpen] = React.useState(false);
   const [disableTarget, setDisableTarget] = React.useState<OAuthClientVO | null>(null);
   const [oneTimeSecret, setOneTimeSecret] = React.useState<{ clientName: string; clientKey: string; clientSecret: string } | null>(null);
+  const [catalogOpen, setCatalogOpen] = React.useState(false);
+  const [usageClient, setUsageClient] = React.useState<OAuthClientVO | null>(null);
   const [form, setForm] = React.useState({
     clientName: '',
     redirectUri: '',
-    scopesText: 'openid,profile',
+    scopesText: 'profile,crm.customer.read,oa.contract.read',
   });
 
   const platformAccess = usePlatformAccess();
@@ -42,6 +46,18 @@ export default function OauthClientPage() {
     queryKey: ['integration', 'oauth-clients', pageNum, pageSize, keyword],
     queryFn: () => getOAuthClientOverview({ pageNum, pageSize, keyword: keyword.trim() || undefined }),
     enabled: platformAccess.isVerified,
+  });
+
+  const catalogQuery = useQuery({
+    queryKey: ['integration', 'openapi-catalog'],
+    queryFn: getOpenApiCatalog,
+    enabled: platformAccess.isVerified && catalogOpen,
+  });
+
+  const usageQuery = useQuery({
+    queryKey: ['integration', 'oauth-usage', usageClient?.clientId],
+    queryFn: () => getOAuthClientUsage(usageClient!.clientId, 14),
+    enabled: platformAccess.isVerified && Boolean(usageClient),
   });
 
   const clients = query.data?.page?.items ?? query.data?.items ?? query.data?.records ?? [];
@@ -132,10 +148,14 @@ export default function OauthClientPage() {
     {
       key: 'actions',
       title: '操作',
-      width: 190,
+      width: 240,
       align: 'right',
       render: (row) => (
         <div className="flex items-center justify-end gap-1">
+          <Button size="xs" variant="outline" onClick={() => setUsageClient(row)}>
+            <IconChartBar className="size-3.5" />
+            调用计量
+          </Button>
           <Button size="xs" variant="outline" disabled={rotateMutation.isPending} onClick={() => rotateMutation.mutate(row)}>
             <IconKey className="size-3.5" />
             轮换密钥
@@ -152,15 +172,19 @@ export default function OauthClientPage() {
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="OAuth2 开放应用管理"
-        subtitle="注册第三方接入应用、管理授权 Scope、执行密钥安全轮换与客户端禁用管控"
+        subtitle="注册第三方接入应用、管理跨模块读写授权 Scope、查看开发者接口目录与客户端调用计量"
         actions={
           platformAccess.isVerified ? (
             <>
+              <Button size="sm" variant="outline" onClick={() => setCatalogOpen(true)}>
+                <IconBook2 className="size-3.5" />
+                开放接口目录
+              </Button>
               <Button size="sm" variant="outline" onClick={() => void query.refetch()}>
                 <IconRefresh className="size-3.5" />
                 刷新
               </Button>
-              <Button size="sm" onClick={() => { setForm({ clientName: '', redirectUri: '', scopesText: 'openid,profile' }); setCreateOpen(true); }}>
+              <Button size="sm" onClick={() => { setForm({ clientName: '', redirectUri: '', scopesText: 'profile,crm.customer.read,oa.contract.read' }); setCreateOpen(true); }}>
                 <IconPlus className="size-3.5" />
                 注册应用
               </Button>
@@ -226,8 +250,11 @@ export default function OauthClientPage() {
               <Input value={form.redirectUri} onChange={(e) => setForm((p) => ({ ...p, redirectUri: e.target.value }))} placeholder="https://app.example.com/callback" />
             </div>
             <div className="space-y-1">
-              <label className="text-xs font-medium text-muted-foreground">Scope（逗号分隔）</label>
+              <label className="text-xs font-medium text-muted-foreground">Scope（逗号分隔，支持跨模块读写）</label>
               <Input value={form.scopesText} onChange={(e) => setForm((p) => ({ ...p, scopesText: e.target.value }))} />
+              <div className="text-[11px] text-muted-foreground">
+                可选：profile, system.tenant.read, crm.customer.read, crm.customer.write, crm.lead.write, workflow.instance.read, oa.contract.read, oa.expense.write, hr.employee.read
+              </div>
             </div>
           </div>
           <DialogFooter>
@@ -271,6 +298,78 @@ export default function OauthClientPage() {
               复制密钥
             </Button>
             <Button onClick={() => setOneTimeSecret(null)}>我已妥善保存</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={catalogOpen} onOpenChange={setCatalogOpen}>
+        <DialogContent className="max-w-4xl">
+          <DialogHeader>
+            <DialogTitle>CloudFlow Pro 开放平台接口目录（9 项跨模块读写能力）</DialogTitle>
+            <DialogDescription>外部应用凭 OAuth2 Bearer Token 调用以下接口，所有写入接口受平台灰度开关 v2.openapi.write 与租户限流保护。</DialogDescription>
+          </DialogHeader>
+          <div className="max-h-[420px] space-y-2 overflow-y-auto pr-1">
+            {(catalogQuery.data ?? []).map((spec) => (
+              <div key={`${spec.method}-${spec.path}`} className="rounded-md border border-border bg-card p-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Badge tone={spec.method === 'POST' ? 'warning' : 'success'}>{spec.method}</Badge>
+                    <span className="font-mono font-medium text-foreground">{spec.path}</span>
+                    <Badge tone="info">{spec.scope}</Badge>
+                  </div>
+                  <span className="text-muted-foreground">{spec.module} · 限流 {spec.rateLimitPerMin}/分钟</span>
+                </div>
+                <div className="mt-1 text-muted-foreground">{spec.description}</div>
+                {spec.samplePayload && (
+                  <pre className="mt-1.5 overflow-x-auto rounded bg-muted/60 p-2 font-mono text-[11px]">{spec.samplePayload}</pre>
+                )}
+              </div>
+            ))}
+          </div>
+          <DialogFooter>
+            <Button onClick={() => setCatalogOpen(false)}>关闭</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(usageClient)} onOpenChange={(open) => { if (!open) setUsageClient(null); }}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>客户端调用计量 — {usageClient?.clientName}</DialogTitle>
+            <DialogDescription>近 {usageQuery.data?.windowDays ?? 14} 天按 Scope 与请求方法统计的调用量及错误数</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2 text-xs">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-md border border-border bg-muted/40 p-3">
+                <div className="text-muted-foreground">累计调用次数</div>
+                <div className="mt-1 text-xl font-semibold tabular-nums">{(usageQuery.data?.totalCalls ?? 0).toLocaleString()}</div>
+              </div>
+              <div className="rounded-md border border-border bg-muted/40 p-3">
+                <div className="text-muted-foreground">累计失败次数</div>
+                <div className="mt-1 text-xl font-semibold tabular-nums text-destructive">{(usageQuery.data?.totalErrors ?? 0).toLocaleString()}</div>
+              </div>
+            </div>
+            <div className="max-h-64 overflow-y-auto rounded-md border border-border">
+              {(usageQuery.data?.dailyBreakdown?.length ?? 0) === 0 ? (
+                <div className="p-4 text-center text-muted-foreground">暂无该客户端的开放接口调用记录</div>
+              ) : (
+                <div className="divide-y divide-border">
+                  {(usageQuery.data?.dailyBreakdown ?? []).map((row, idx) => (
+                    <div key={`${row.statDate}-${row.scopeCode}-${row.httpMethod}-${idx}`} className="flex items-center justify-between px-3 py-2">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-muted-foreground">{row.statDate}</span>
+                        <Badge tone={row.httpMethod === 'POST' ? 'warning' : 'success'}>{row.httpMethod}</Badge>
+                        <span className="font-mono">{row.scopeCode}</span>
+                      </div>
+                      <span className="tabular-nums">调用 {row.callCount} · 失败 {row.errorCount}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+          <DialogFooter>
+            <Button onClick={() => setUsageClient(null)}>关闭</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -122,12 +122,129 @@ export interface DataSourceSavePayload {
   remark?: string;
 }
 
+export interface TenantProvisionResultVO {
+  tenantId: number;
+  tenantCode: string;
+  rootDeptId?: number;
+  adminRoleId?: number;
+  adminUserId?: number;
+  adminUsername?: string;
+  initialPasswordOneTime?: string | null;
+  menusBoundCount: number;
+  dictTypesCloned: number;
+  dictDataCloned: number;
+  alreadyProvisioned: boolean;
+}
+
+export interface FeatureFlagOverrideVO {
+  id: number;
+  flagKey: string;
+  targetTenantId: number;
+  overrideMode: 'ALLOW' | 'DENY' | string;
+  remark?: string;
+  updateTime?: string;
+}
+
+export interface FeatureFlagVO {
+  flagId: number;
+  flagKey: string;
+  flagName: string;
+  module: string;
+  description?: string;
+  defaultEnabled: boolean;
+  rolloutPct: number;
+  enabledPackages: string[];
+  status: 'ACTIVE' | 'ARCHIVED' | string;
+  version?: number;
+  overrides: FeatureFlagOverrideVO[];
+  updateTime?: string;
+}
+
+export interface FeatureFlagSavePayload {
+  flagKey: string;
+  flagName: string;
+  module: string;
+  description?: string;
+  defaultEnabled: boolean;
+  rolloutPct: number;
+  enabledPackages: string[];
+  status?: string;
+}
+
+export interface UsageMetricCardVO {
+  metricCode: string;
+  metricName: string;
+  unit: string;
+  usageValue: number;
+  quotaLimit: number;
+  utilizationPct: number;
+  overagePolicy: string;
+  alertState: 'NORMAL' | 'WARNING' | 'CRITICAL' | 'EXCEEDED' | string;
+}
+
+export interface QuotaAlertVO {
+  alertId: number;
+  tenantId: number;
+  periodMonth: string;
+  metricCode: string;
+  thresholdLevel: number;
+  usageValue: number;
+  quotaLimit: number;
+  actionTaken: string;
+  notifiedTime: string;
+}
+
+export interface TenantUsageOverviewVO {
+  tenantId: number;
+  tenantName: string;
+  periodMonth: string;
+  metrics: UsageMetricCardVO[];
+  dailyTrend: Array<{ statDate: string; values: Record<string, number> }>;
+  recentAlerts: QuotaAlertVO[];
+}
+
 export function getTenantPage(params: PageQueryParams & { tenantName?: string; tenantCode?: string; status?: string }): Promise<PageResult<SysTenantVO>> {
   return request.get<PageResult<SysTenantVO>>('/auth/system/tenant/list', { params });
 }
 
-export function createTenant(payload: SysTenantSavePayload): Promise<number> {
-  return request.post<number>('/auth/system/tenant', payload);
+export function createTenant(payload: SysTenantSavePayload): Promise<TenantProvisionResultVO> {
+  return request.post<TenantProvisionResultVO>('/auth/system/tenant', payload);
+}
+
+export function provisionTenant(tenantId: number): Promise<TenantProvisionResultVO> {
+  return request.post<TenantProvisionResultVO>(`/auth/system/tenant/${tenantId}/provision`, {});
+}
+
+export function listFeatureFlags(): Promise<FeatureFlagVO[]> {
+  return request.get<FeatureFlagVO[]>('/auth/system/feature-flags');
+}
+
+export function saveFeatureFlag(payload: FeatureFlagSavePayload): Promise<FeatureFlagVO> {
+  return request.put<FeatureFlagVO>('/auth/system/feature-flags', payload);
+}
+
+export function setFeatureFlagOverride(
+  flagKey: string,
+  targetTenantId: number,
+  overrideMode: 'ALLOW' | 'DENY',
+  remark?: string,
+): Promise<void> {
+  return request.put<void>(`/auth/system/feature-flags/${flagKey}/overrides/${targetTenantId}`, {
+    overrideMode,
+    remark,
+  });
+}
+
+export function removeFeatureFlagOverride(flagKey: string, targetTenantId: number): Promise<void> {
+  return request.delete<void>(`/auth/system/feature-flags/${flagKey}/overrides/${targetTenantId}`);
+}
+
+export function getTenantUsageOverview(tenantId?: number, days = 14): Promise<TenantUsageOverviewVO> {
+  return request.get<TenantUsageOverviewVO>('/auth/system/usage/overview', { params: { tenantId, days } });
+}
+
+export function refreshTenantUsage(tenantId?: number): Promise<number> {
+  return request.post<number>('/auth/system/usage/refresh', null, { params: { tenantId } });
 }
 
 export function updateTenant(payload: SysTenantSavePayload): Promise<void> {

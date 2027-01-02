@@ -314,8 +314,43 @@ export function disableOAuthClient(clientId: number, version: number): Promise<O
   return request.post<OAuthClientVO>(`/auth/system/oauth2/client/${clientId}/disable`, { version });
 }
 
+export interface OAuthClientUsageRowVO {
+  clientId: number;
+  statDate: string;
+  scopeCode: string;
+  httpMethod: string;
+  callCount: number;
+  errorCount: number;
+}
+
+export interface OAuthClientUsageSummaryVO {
+  clientId: number;
+  windowDays: number;
+  totalCalls: number;
+  totalErrors: number;
+  dailyBreakdown: OAuthClientUsageRowVO[];
+}
+
+export interface OpenApiEndpointSpecVO {
+  module: string;
+  method: string;
+  path: string;
+  scope: string;
+  description: string;
+  rateLimitPerMin: number;
+  samplePayload: string;
+}
+
 export function rotateOAuthClientSecret(clientId: number, version: number): Promise<OAuthClientCreatedVO> {
   return request.post<OAuthClientCreatedVO>(`/auth/system/oauth2/client/${clientId}/rotate-secret`, { version });
+}
+
+export function getOAuthClientUsage(clientId: number, days = 14): Promise<OAuthClientUsageSummaryVO> {
+  return request.get<OAuthClientUsageSummaryVO>(`/auth/system/oauth2/client/${clientId}/usage`, { params: { days } });
+}
+
+export function getOpenApiCatalog(): Promise<OpenApiEndpointSpecVO[]> {
+  return request.get<OpenApiEndpointSpecVO[]>('/auth/system/oauth2/client/openapi-catalog');
 }
 
 export function getMyOAuthGrants(params: PageQueryParams): Promise<PageResult<OAuthGrantVO>> {

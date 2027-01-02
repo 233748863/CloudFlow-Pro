@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useRouteTab } from '@/hooks/useRouteTab';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -282,6 +283,7 @@ type DrawerEntity =
   | null;
 
 export default function ExpensePaymentCenterPage({ defaultTab = 'trips' }: { defaultTab?: string } = {}) {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [tab, setTab] = useRouteTab(defaultTab, ['trips', 'expenses', 'payments', 'standards']);
   const [drawerEntity, setDrawerEntity] = React.useState<DrawerEntity>(null);
@@ -1273,6 +1275,9 @@ export default function ExpensePaymentCenterPage({ defaultTab = 'trips' }: { def
         badge={<Badge tone="info">OA 费控</Badge>}
         actions={
           <>
+            <Button size="sm" variant="outline" onClick={() => navigate('/office/accounting')}>
+              总账凭证与银行对账
+            </Button>
             <Button size="sm" variant="outline" onClick={handleRefresh}>
               <IconRefresh className="size-3.5" stroke={1.75} />
               刷新

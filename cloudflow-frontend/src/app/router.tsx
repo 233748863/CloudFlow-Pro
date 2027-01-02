@@ -79,6 +79,8 @@ const ContractCenterPage = React.lazy(() => import('@/pages/oa/contract/Contract
 const BudgetCenterPage = React.lazy(() => import('@/pages/oa/finance/BudgetCenterPage'));
 const ExpensePaymentCenterPage = React.lazy(() => import('@/pages/oa/finance/ExpensePaymentCenterPage'));
 const InvoiceCenterPage = React.lazy(() => import('@/pages/oa/finance/InvoiceCenterPage'));
+const FinanceAccountingPage = React.lazy(() => import('@/pages/oa/finance/FinanceAccountingPage'));
+const V2DepthWorkspacePage = React.lazy(() => import('@/pages/v2/V2DepthWorkspacePage'));
 
 /* 人力资源 HR 重构高密度工作台（全部基于 ui-vault 设计系统） */
 const HrOverviewPage = React.lazy(() => import('@/pages/hr/HrOverviewPage'));
@@ -313,6 +315,9 @@ export const router = createBrowserRouter([
           { path: '/payment/request', element: guarded(<ExpensePaymentCenterPage defaultTab="payments" />, ['oa:payment:list']) },
           { path: '/office/business-trip', element: guarded(<ExpensePaymentCenterPage defaultTab="trips" />, ['oa:trip:list']) },
           { path: '/office/invoice', element: guarded(<InvoiceCenterPage />, ['oa:invoice:list']) },
+          { path: '/office/accounting', element: guarded(<FinanceAccountingPage />, ['oa:payment:list']) },
+          { path: '/v2/workspace', element: <V2DepthWorkspacePage /> },
+          { path: '/mobile/field-ops', element: <V2DepthWorkspacePage defaultTab="field" /> },
 
           /* 客户关系 CRM 高密度工作台（7 大闭环工作台 + 既有路由兼容别名） */
           { path: '/crm/dashboard', element: guarded(<CrmDashboardPage />, ['crm:customer:list']) },
