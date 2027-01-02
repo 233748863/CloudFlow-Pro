@@ -191,11 +191,18 @@ function TenantCombobox({ tenants, value, onChange, disabled, loading }: TenantP
                     className={cn(
                       'flex h-8 w-full cursor-pointer items-center justify-between gap-2 rounded-[5px] px-2.5 text-left text-[13px] transition-colors',
                       active
-                        ? 'bg-[#EFF6FF] font-medium text-primary'
+                        ? 'bg-primary/10 font-medium text-primary'
                         : 'text-foreground hover:bg-muted',
                     )}
                   >
-                    <span className="min-w-0 flex-1 truncate">{tenant.tenantName}</span>
+                    <span className="flex min-w-0 flex-1 items-center gap-1.5 truncate">
+                      <span className="truncate">{tenant.tenantName}</span>
+                      {tenant.platform ? (
+                        <span className="shrink-0 rounded-[4px] bg-primary/15 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+                          平台总控
+                        </span>
+                      ) : null}
+                    </span>
                     <span className="flex shrink-0 items-center gap-1.5">
                       <span
                         className={cn(
@@ -650,7 +657,8 @@ export function LoginPage({ initialMode }: LoginPageProps = {}) {
   React.useEffect(() => {
     if (user) {
       const pendingPath = consumePendingDeepLinkPath();
-      navigate(pendingPath || '/dashboard', { replace: true });
+      const defaultPath = user.platformAdmin && !user.impersonatingTenant ? '/system/tenant' : '/dashboard';
+      navigate(pendingPath || defaultPath, { replace: true });
     }
   }, [user, navigate]);
 
@@ -1034,17 +1042,46 @@ export function LoginPage({ initialMode }: LoginPageProps = {}) {
               </div>
             ) : (
               <form onSubmit={handleFormSubmit} className="space-y-4">
-                {/* 所属企业：同宽正下方展开 + 即时搜索 */}
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-medium text-foreground">所属企业</label>
-                  <TenantCombobox
-                    tenants={tenants}
-                    value={tenantCode}
-                    onChange={handleTenantChange}
-                    disabled={loadingBootstrap || tenants.length === 0}
-                    loading={loadingBootstrap}
-                  />
-                </div>
+                {/* 所属企业：同宽正下方展开 + 平台总控一键切换 */}
+                {(() => {
+                  const platformTenant = tenants.find((t) => t.platform);
+                  const firstEnterpriseTenant = tenants.find((t) => !t.platform);
+                  const isPlatformSelected = Boolean(platformTenant && tenantCode === platformTenant.tenantCode);
+                  return (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="block text-xs font-medium text-foreground">
+                          {isPlatformSelected ? '平台总控空间' : '所属企业'}
+                        </label>
+                        {authMode === 'login' && platformTenant ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (isPlatformSelected && firstEnterpriseTenant) {
+                                handleTenantChange(firstEnterpriseTenant.tenantCode);
+                                if (username === 'superadmin') setUsername('admin');
+                              } else {
+                                handleTenantChange(platformTenant.tenantCode);
+                                if (!username.trim() || username === 'admin') setUsername('superadmin');
+                              }
+                            }}
+                            className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-medium text-primary hover:underline"
+                          >
+                            <IconShieldCheck className="size-3.5" stroke={1.8} />
+                            {isPlatformSelected ? '切回企业空间登录' : '平台总控台登录'}
+                          </button>
+                        ) : null}
+                      </div>
+                      <TenantCombobox
+                        tenants={authMode === 'register' ? tenants.filter((t) => !t.platform) : tenants}
+                        value={tenantCode}
+                        onChange={handleTenantChange}
+                        disabled={loadingBootstrap || tenants.length === 0}
+                        loading={loadingBootstrap}
+                      />
+                    </div>
+                  );
+                })()}
 
                 {/* 工作账号 */}
                 <div className="space-y-1.5">

@@ -1,11 +1,12 @@
 import * as React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { IconLock, IconShieldCheck, IconShieldLock } from '@tabler/icons-react';
+import { IconArrowBackUp, IconLock, IconShieldCheck, IconShieldLock } from '@tabler/icons-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { toast } from '@/components/ui/toast';
+import { useAuth } from '@/context/AuthContext';
 import {
   getPlatformAccessState,
   reauthenticatePlatformAccess,
@@ -48,9 +49,21 @@ export function PlatformAccessGate({
   onVerified,
   children,
 }: PlatformAccessGateProps) {
+  const { user, switchTenant } = useAuth();
   const queryClient = useQueryClient();
   const [password, setPassword] = React.useState('');
   const [totpCode, setTotpCode] = React.useState('');
+  const [returningPlatform, setReturningPlatform] = React.useState(false);
+
+  const handleReturnToPlatform = async () => {
+    if (!user?.platformTenantId) return;
+    setReturningPlatform(true);
+    try {
+      await switchTenant(user.platformTenantId);
+    } finally {
+      setReturningPlatform(false);
+    }
+  };
 
   const authMutation = useMutation({
     mutationFn: () =>
@@ -67,6 +80,30 @@ export function PlatformAccessGate({
     },
     onError: (err) => toast.error(getErrorMessage(err, '身份核验失败，请检查账号密码')),
   });
+
+  if (user?.impersonatingTenant && user?.platformTenantId) {
+    return (
+      <div className="flex flex-1 items-center justify-center p-6">
+        <Card className="w-full max-w-md">
+          <CardHeader className="pb-2">
+            <CardTitle className="flex items-center gap-2 text-sm">
+              <IconShieldCheck className="size-4 text-primary" />
+              当前处于企业托管排障视图
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3 text-xs text-muted-foreground">
+            <p>
+              您当前正在托管查看「{user.tenantName || `租户 #${user.tenantId}`}」。「{title}」属于平台级治理功能，需先返回「{user.platformTenantName || '云流平台总控台'}」后操作。
+            </p>
+            <Button size="sm" disabled={returningPlatform} onClick={() => void handleReturnToPlatform()}>
+              <IconArrowBackUp className="size-3.5" />
+              {returningPlatform ? '正在返回…' : `返回${user.platformTenantName || '云流平台总控台'}`}
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   if (loading && !state) {
     return (

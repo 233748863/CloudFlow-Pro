@@ -51,13 +51,22 @@ export interface TenantPackageTemplateVO {
   status: string;
   version: number;
   description?: string;
+  remark?: string;
   menuIds: number[];
+  enabledModules?: string[];
+  maxUsers?: number;
+  maxStorageMb?: number;
+  price?: number;
+  billingCycle?: string;
+  sortNo?: number;
   featureCodes?: string[];
   tenantCount?: number;
+  createTime?: string;
   updateTime?: string;
 }
 
 export interface TenantPackagePageVO {
+  rows?: TenantPackageTemplateVO[];
   items?: TenantPackageTemplateVO[];
   records?: TenantPackageTemplateVO[];
   total: number;
@@ -135,11 +144,18 @@ export function getTenantPackagePage(params: PageQueryParams & { keyword?: strin
 
 export function saveTenantPackage(payload: {
   packageId?: number;
+  version?: number;
   packageCode: string;
   packageName: string;
-  status?: string;
-  description?: string;
+  status: string;
+  remark?: string;
   menuIds: number[];
+  enabledModules: string[];
+  maxUsers: number;
+  maxStorageMb: number;
+  price: number;
+  billingCycle: string;
+  sortNo: number;
 }, isEdit: boolean): Promise<TenantPackageTemplateVO> {
   return isEdit
     ? request.put<TenantPackageTemplateVO>('/auth/system/tenant-package', payload)

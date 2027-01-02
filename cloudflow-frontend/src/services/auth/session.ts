@@ -8,6 +8,7 @@ export interface AuthTenantOption {
   tenantId: number;
   tenantCode: string;
   tenantName: string;
+  platform?: boolean;
 }
 
 export interface LegalDocumentSummary {
@@ -61,7 +62,12 @@ export interface UserInfo {
   deptId?: string;
   deptName?: string;
   tenantId?: number;
+  ownerTenantId?: number;
   tenantName?: string;
+  platformAdmin?: boolean;
+  impersonatingTenant?: boolean;
+  platformTenantId?: number;
+  platformTenantName?: string;
   position?: string;
   phone?: string;
   status?: string;
@@ -74,6 +80,7 @@ export interface SwitchTenantOption {
   tenantId: number;
   tenantCode: string;
   tenantName: string;
+  platform?: boolean;
 }
 
 export interface SwitchTenantPage {
@@ -103,8 +110,13 @@ export interface AuthUserProfile {
   deptId?: number;
   deptName?: string;
   tenantId: number;
+  ownerTenantId?: number;
   tenantCode?: string;
   tenantName?: string;
+  platformAdmin?: boolean;
+  impersonatingTenant?: boolean;
+  platformTenantId?: number;
+  platformTenantName?: string;
   status?: string;
   forcePasswordChange: boolean;
   totpEnabled: boolean;
@@ -204,7 +216,12 @@ const loadUserInfo = async (options?: { silent?: boolean }): Promise<UserInfo> =
     deptId: user.deptId,
     deptName: user.deptName || user.dept?.deptName,
     tenantId: user.tenantId,
+    ownerTenantId: user.ownerTenantId,
     tenantName: user.tenantName,
+    platformAdmin: toBooleanFlag(user.platformAdmin),
+    impersonatingTenant: toBooleanFlag(user.impersonatingTenant),
+    platformTenantId: typeof user.platformTenantId === 'number' ? user.platformTenantId : undefined,
+    platformTenantName: typeof user.platformTenantName === 'string' ? user.platformTenantName : undefined,
     position: user.position,
     phone: user.phone || user.phonenumber,
     status: user.status,

@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  IconArrowBackUp,
   IconBell,
   IconBuilding,
   IconBuildingSkyscraper,
@@ -18,6 +19,7 @@ import {
   IconMoon,
   IconSearch,
   IconSettings,
+  IconShieldCheck,
   IconSun,
   IconUser,
   IconUsers,
@@ -51,6 +53,7 @@ import {
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { Kbd } from '@/components/ui/kbd';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
@@ -88,6 +91,14 @@ const RETIRED_MESSAGE_PATHS = new Set<string>([
   '/message/mine',
   '/message/subscribe',
   '/announcement',
+]);
+
+/** 仅平台总管理员处于平台总控空间时可展示的平台级控制面路由 */
+const PLATFORM_ONLY_PATHS = new Set<string>([
+  '/system/tenant',
+  '/system/tenant-packages',
+  '/system/data-sources',
+  '/system/oauth2-clients',
 ]);
 
 interface NavGroupItem {
@@ -185,9 +196,10 @@ function AppShellInner() {
     );
   }, [location.pathname]);
 
+  const isPlatformConsoleMode = Boolean(user?.platformAdmin && !user?.impersonatingTenant);
   const canViewMessages = hasPermission('system:message:mine:list');
-  const canViewSchedule = hasPermission('oa:schedule:list');
-  const canViewEss = hasPermission('hr:ess:view');
+  const canViewSchedule = !isPlatformConsoleMode && hasPermission('oa:schedule:list');
+  const canViewEss = !isPlatformConsoleMode && hasPermission('hr:ess:view');
   const canViewProfile = hasPermission('system:user:profile:view');
   const mineTabPath = canViewEss ? '/hr/ess' : '/profile';
 
@@ -350,24 +362,26 @@ function AppShellInner() {
       });
     }
 
-    map.get('workflow')!.push(
-      {
-        id: 'stage0-approvals',
-        label: '审批中心',
-        path: '/workflow/tasks',
-        badgeCount: pendingApprovalsCount > 0 ? pendingApprovalsCount : undefined,
-      },
-      {
-        id: 'launch-catalog',
-        label: '发起申请',
-        path: '/workflow/launch',
-      },
-    );
-    map.get('crm')!.push({
-      id: 'stage0-crm-customers',
-      label: '客户管理',
-      path: '/crm/customers',
-    });
+    if (!isPlatformConsoleMode) {
+      map.get('workflow')!.push(
+        {
+          id: 'stage0-approvals',
+          label: '审批中心',
+          path: '/workflow/tasks',
+          badgeCount: pendingApprovalsCount > 0 ? pendingApprovalsCount : undefined,
+        },
+        {
+          id: 'launch-catalog',
+          label: '发起申请',
+          path: '/workflow/launch',
+        },
+      );
+      map.get('crm')!.push({
+        id: 'stage0-crm-customers',
+        label: '客户管理',
+        path: '/crm/customers',
+      });
+    }
 
     const seenPaths = new Set<string>([
       '/dashboard',
@@ -383,6 +397,7 @@ function AppShellInner() {
       const target = buildMenuRouteKey(item.path, item.query);
       const basePath = target.split('?')[0].toLowerCase();
       if (!target || RETIRED_MESSAGE_PATHS.has(basePath) || pinnedByPath.has(target) || seenPaths.has(target)) continue;
+      if (!isPlatformConsoleMode && PLATFORM_ONLY_PATHS.has(basePath)) continue;
       seenPaths.add(target);
       const groupId = classifyGroup(target, item.label);
       const bucket = map.get(groupId);
@@ -401,7 +416,7 @@ function AppShellInner() {
       icon: resolveGroupIcon(meta.id),
       items: map.get(meta.id) ?? [],
     })).filter((g) => g.items.length > 0);
-  }, [flatMenus, pendingApprovalsCount, canViewSchedule, canViewEss, canViewProfile]);
+  }, [flatMenus, pendingApprovalsCount, canViewSchedule, canViewEss, canViewProfile, isPlatformConsoleMode]);
 
   const [expandedGroups, setExpandedGroups] = React.useState<Record<string, boolean>>({
     workplace: true,
@@ -409,8 +424,14 @@ function AppShellInner() {
     crm: true,
     oa: false,
     hr: false,
-    system: false,
+    system: isPlatformConsoleMode,
   });
+
+  React.useEffect(() => {
+    if (isPlatformConsoleMode) {
+      setExpandedGroups((prev) => (prev.system ? prev : { ...prev, system: true }));
+    }
+  }, [isPlatformConsoleMode]);
 
   const isRouteActive = React.useCallback(
     (targetPath: string) => {
@@ -554,16 +575,28 @@ function AppShellInner() {
     return actions;
   }, [flatMenus, navigate, pendingApprovalsCount, unreadTotal, resolvedTheme, setThemeMode, openInboxDrawer]);
 
-  // 租户切换（仅超管可切换）
-  const canSwitchTenant = hasPermission('system:tenant:switch');
+  // 租户切换（仅独立平台总管理员可切换，普通企业租户管理员完全隐藏）
+  const canSwitchTenant = Boolean(user?.platformAdmin);
   const [tenantOpen, setTenantOpen] = React.useState(false);
   const [tenantKeyword, setTenantKeyword] = React.useState('');
+  const [returningPlatform, setReturningPlatform] = React.useState(false);
   const tenantOptionsQuery = useQuery({
     queryKey: ['stage0', 'tenant-switch-options', tenantKeyword],
     queryFn: ({ signal }) => getTenantSwitchOptions({ pageNum: 1, pageSize: 20, keyword: tenantKeyword }, signal),
     enabled: canSwitchTenant && tenantOpen,
     staleTime: 30_000,
   });
+
+  const handleReturnPlatformConsole = async () => {
+    if (!user?.platformTenantId) return;
+    setReturningPlatform(true);
+    try {
+      await switchTenant(user.platformTenantId);
+      navigate('/system/tenant', { replace: true });
+    } finally {
+      setReturningPlatform(false);
+    }
+  };
 
   const handleNavigate = (path: string) => {
     navigate(path);
@@ -861,7 +894,21 @@ function AppShellInner() {
                   <IconChevronDown className="size-3 shrink-0 text-[#A3A3A3]" stroke={1.75} />
                 </PopoverTrigger>
                 <PopoverContent align="end" className="w-64 p-2.5">
-                  <div className="mb-2 text-xs font-semibold text-foreground">切换企业租户</div>
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-foreground">切换平台 / 企业租户</span>
+                    {user?.impersonatingTenant && user?.platformTenantId ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTenantOpen(false);
+                          void handleReturnPlatformConsole();
+                        }}
+                        className="cursor-pointer text-[11px] font-medium text-primary hover:underline"
+                      >
+                        返回平台
+                      </button>
+                    ) : null}
+                  </div>
                   <Input
                     value={tenantKeyword}
                     onChange={(e) => setTenantKeyword(e.target.value)}
@@ -887,7 +934,12 @@ function AppShellInner() {
                           )}
                         >
                           <div className="min-w-0">
-                            <div className="truncate">{item.tenantName}</div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="truncate">{item.tenantName}</span>
+                              {item.platform ? (
+                                <Badge tone="info" className="shrink-0 px-1 py-0 text-[10px]">平台总控</Badge>
+                              ) : null}
+                            </div>
                             <div className="truncate text-[11px] text-muted-foreground">{item.tenantCode}</div>
                           </div>
                           {active ? <IconCheck className="size-3.5 shrink-0" stroke={2} /> : null}
@@ -1024,6 +1076,37 @@ function AppShellInner() {
           </div>
         </header>
         )}
+
+        {/* 平台总管跨租户托管排障提示条 */}
+        {user?.impersonatingTenant && user?.platformTenantId ? (
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-amber-500/30 bg-amber-500/10 px-4 py-2 text-xs text-amber-900 dark:text-amber-200">
+            <div className="flex min-w-0 items-center gap-2">
+              <IconShieldCheck className="size-4 shrink-0 text-amber-600 dark:text-amber-400" stroke={1.8} />
+              <span className="truncate font-medium">
+                平台总管托管排障中：当前正在查看「{user.tenantName || `租户 #${user.tenantId}`}」企业空间（跨租户操作已记入安全审计）
+              </span>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                onClick={() => setTenantOpen(true)}
+              >
+                切换企业
+              </Button>
+              <Button
+                type="button"
+                size="xs"
+                disabled={returningPlatform}
+                onClick={() => void handleReturnPlatformConsole()}
+              >
+                <IconArrowBackUp className="size-3.5" />
+                {returningPlatform ? '返回中…' : `返回${user.platformTenantName || '云流平台总控台'}`}
+              </Button>
+            </div>
+          </div>
+        ) : null}
 
         {/* 主内容视口 */}
         <main

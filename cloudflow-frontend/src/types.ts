@@ -18,7 +18,12 @@ export interface User {
   deptId?: string;
   deptName?: string; // 部门名称（由后端填充）
   tenantId?: number;
+  ownerTenantId?: number;
   tenantName?: string;
+  platformAdmin?: boolean;
+  impersonatingTenant?: boolean;
+  platformTenantId?: number;
+  platformTenantName?: string;
   position?: string;
   phone?: string; // 手机号
   status?: string;

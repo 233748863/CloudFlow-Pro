@@ -4,7 +4,9 @@ import { IconEdit, IconPlus, IconRefresh, IconTrash } from '@tabler/icons-react'
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
 import { PlatformAccessGate, usePlatformAccess } from '@/components/patterns/platform-access/PlatformAccessGate';
+import { ConfirmAlertDialog } from '@/components/ui/confirm-alert';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { KpiBoard } from '@/components/ui/kpi-board';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -18,11 +20,11 @@ import {
 } from '@/services/system/tenant';
 import { getErrorMessage } from '@/utils/errorMessage';
 
-function formatBytes(bytes?: number) {
-  if (!bytes || bytes <= 0) return '0 B';
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  const i = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
-  return `${(bytes / Math.pow(1024, i)).toFixed(1)} ${units[i]}`;
+function formatStorageMb(mb?: number) {
+  if (!mb || mb <= 0) return '0 MB';
+  if (mb >= 1024 * 1024) return `${(mb / (1024 * 1024)).toFixed(1)} TB`;
+  if (mb >= 1024) return `${(mb / 1024).toFixed(1)} GB`;
+  return `${mb} MB`;
 }
 
 export default function TenantManagePage() {
@@ -32,6 +34,7 @@ export default function TenantManagePage() {
   const [keyword, setKeyword] = React.useState('');
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<SysTenantVO | null>(null);
+  const [deleteTarget, setDeleteTarget] = React.useState<SysTenantVO | null>(null);
   const [form, setForm] = React.useState({
     tenantCode: '',
     tenantName: '',
@@ -70,10 +73,25 @@ export default function TenantManagePage() {
     mutationFn: (tenantId: number) => deleteTenant(tenantId),
     onSuccess: async () => {
       toast.success('租户已删除');
+      setDeleteTarget(null);
       await queryClient.invalidateQueries({ queryKey: ['tenant', 'list'] });
     },
     onError: (err) => toast.error(getErrorMessage(err, '删除租户失败')),
   });
+
+  const tenantRows = query.data?.items ?? [];
+  const activeTenantCount = React.useMemo(
+    () => tenantRows.filter((row) => row.status === '0').length,
+    [tenantRows],
+  );
+  const totalActiveUsers = React.useMemo(
+    () => tenantRows.reduce((sum, row) => sum + (row.activeUserCount ?? 0), 0),
+    [tenantRows],
+  );
+  const totalStorageUsed = React.useMemo(
+    () => tenantRows.reduce((sum, row) => sum + (row.storageUsed ?? 0), 0),
+    [tenantRows],
+  );
 
   const columns: DataTableColumn<SysTenantVO>[] = [
     {
@@ -101,7 +119,7 @@ export default function TenantManagePage() {
       title: '存储用量',
       render: (row) => (
         <span className="tabular-nums text-xs">
-          {formatBytes(row.storageUsed)} / {row.storageLimit ? formatBytes(row.storageLimit) : '不限'}
+          {formatStorageMb(row.storageUsed)} / {row.storageLimit ? formatStorageMb(row.storageLimit) : '不限'}
         </span>
       ),
     },
@@ -137,7 +155,7 @@ export default function TenantManagePage() {
           >
             <IconEdit className="size-3.5" />
           </Button>
-          <Button size="icon-xs" variant="ghost" onClick={() => deleteMutation.mutate(row.tenantId)}>
+          <Button size="icon-xs" variant="ghost" title="删除租户" onClick={() => setDeleteTarget(row)}>
             <IconTrash className="size-3.5 text-destructive" />
           </Button>
         </div>
@@ -149,6 +167,7 @@ export default function TenantManagePage() {
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="企业租户管理"
+        subtitle="统筹多租户企业空间、订阅套餐配额、活跃用户数与对象存储用量治理"
         actions={
           platformAccess.isVerified ? (
             <>
@@ -189,11 +208,19 @@ export default function TenantManagePage() {
         error={platformAccess.error}
         onVerified={() => void queryClient.invalidateQueries({ queryKey: ['tenant', 'list'] })}
       >
-        <div className="flex min-h-0 flex-1 flex-col p-4">
+        <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
+          <KpiBoard
+            items={[
+              { id: 'total', label: '企业租户总数', value: query.data?.total ?? tenantRows.length, tone: 'info' },
+              { id: 'active', label: '当前页正常租户', value: activeTenantCount, tone: 'success' },
+              { id: 'users', label: '当前页活跃用户', value: totalActiveUsers, tone: 'default' },
+              { id: 'storage', label: '当前页累计存储', value: formatStorageMb(totalStorageUsed), tone: 'warning' },
+            ]}
+          />
           <DataTablePro
             className="min-h-0 flex-1"
             columns={columns}
-            data={query.data?.items ?? []}
+            data={tenantRows}
             rowKey={(row) => row.tenantId}
             loading={query.isLoading}
             pageNum={pageNum}
@@ -236,6 +263,19 @@ export default function TenantManagePage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmAlertDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
+        title="删除企业租户"
+        description={`确定删除租户「${deleteTarget?.tenantName ?? ''}（${deleteTarget?.tenantCode ?? ''}）」吗？此操作将影响该租户下所有账号登录。`}
+        destructive
+        confirmLabel="确认删除"
+        loading={deleteMutation.isPending}
+        onConfirm={() => {
+          if (deleteTarget) deleteMutation.mutate(deleteTarget.tenantId);
+        }}
+      />
     </div>
   );
 }
