@@ -10,7 +10,9 @@ import {
 } from '@tabler/icons-react';
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
+import { ConfirmAlertDialog } from '@/components/ui/confirm-alert';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { KpiBoard } from '@/components/ui/kpi-board';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -37,6 +39,7 @@ export default function MenuManagePage() {
   const [expanded, setExpanded] = React.useState<Record<number, boolean>>({});
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<SysMenuTreeVO | null>(null);
+  const [deleteTarget, setDeleteTarget] = React.useState<SysMenuTreeVO | null>(null);
   const [form, setForm] = React.useState({
     parentId: 0,
     menuName: '',
@@ -89,10 +92,29 @@ export default function MenuManagePage() {
     mutationFn: (menuId: number) => deleteMenu(menuId),
     onSuccess: async () => {
       toast.success('菜单已删除');
+      setDeleteTarget(null);
       await queryClient.invalidateQueries({ queryKey: ['access', 'menu-tree'] });
     },
     onError: (err) => toast.error(getErrorMessage(err, '删除菜单失败')),
   });
+
+  const menuSummary = React.useMemo(() => {
+    let total = 0;
+    let dirs = 0;
+    let pages = 0;
+    let buttons = 0;
+    const countNodes = (nodes: SysMenuTreeVO[]) => {
+      for (const n of nodes) {
+        total += 1;
+        if (n.menuType === 'M') dirs += 1;
+        else if (n.menuType === 'C') pages += 1;
+        else buttons += 1;
+        if (n.children?.length) countNodes(n.children);
+      }
+    };
+    countNodes(menuQuery.data ?? []);
+    return { total, dirs, pages, buttons };
+  }, [menuQuery.data]);
 
   const openModal = (parentId: number, row?: SysMenuTreeVO) => {
     setEditing(row ?? null);
@@ -158,7 +180,7 @@ export default function MenuManagePage() {
           <Button size="icon-xs" variant="ghost" title="编辑" onClick={() => openModal(menu.parentId, menu)}>
             <IconEdit className="size-3.5" />
           </Button>
-          <Button size="icon-xs" variant="ghost" title="删除" onClick={() => deleteMutation.mutate(menu.menuId)}>
+          <Button size="icon-xs" variant="ghost" title="删除" onClick={() => setDeleteTarget(menu)}>
             <IconTrash className="size-3.5 text-destructive" />
           </Button>
         </div>
@@ -170,6 +192,7 @@ export default function MenuManagePage() {
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="菜单与权限树管理"
+        subtitle="配置系统导航目录、前端页面路由组件路径与细粒度按钮权限标识"
         actions={
           <>
             <Button size="sm" variant="outline" onClick={() => void menuQuery.refetch()}>
@@ -192,7 +215,15 @@ export default function MenuManagePage() {
         }
       />
 
-      <div className="flex min-h-0 flex-1 flex-col p-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
+        <KpiBoard
+          items={[
+            { id: 'total', label: '权限树节点总数', value: menuSummary.total, tone: 'info' },
+            { id: 'dirs', label: '导航目录 (M)', value: menuSummary.dirs, tone: 'default' },
+            { id: 'pages', label: '功能菜单 (C)', value: menuSummary.pages, tone: 'success' },
+            { id: 'buttons', label: '按钮权限 (F)', value: menuSummary.buttons, tone: 'warning' },
+          ]}
+        />
         <DataTablePro
           className="min-h-0 flex-1"
           columns={columns}
@@ -244,6 +275,19 @@ export default function MenuManagePage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmAlertDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
+        title="删除菜单权限节点"
+        description={`确定删除「${deleteTarget?.menuName ?? ''}」吗？若存在子菜单或按钮权限请先清理下级节点。`}
+        destructive
+        confirmLabel="确认删除"
+        loading={deleteMutation.isPending}
+        onConfirm={() => {
+          if (deleteTarget) deleteMutation.mutate(deleteTarget.menuId);
+        }}
+      />
     </div>
   );
 }

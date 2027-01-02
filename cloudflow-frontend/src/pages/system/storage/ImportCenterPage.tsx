@@ -4,6 +4,7 @@ import { IconDownload, IconFileSpreadsheet, IconRefresh, IconUpload } from '@tab
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
 import { ImportTaskModal } from '@/components/patterns/import-export/ImportTaskModal';
+import { KpiBoard } from '@/components/ui/kpi-board';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -76,6 +77,16 @@ export default function ImportCenterPage() {
     window.open(`/api${servicePrefix}/system/import/${encodeURIComponent(typeCode)}/template`, '_blank');
   };
 
+  const taskRows = tasksQuery.data?.items ?? [];
+  const totalImportedSuccess = React.useMemo(
+    () => taskRows.reduce((sum, row) => sum + (row.successRows ?? 0), 0),
+    [taskRows],
+  );
+  const totalImportedFailed = React.useMemo(
+    () => taskRows.reduce((sum, row) => sum + (row.failRows ?? row.invalidRows ?? 0), 0),
+    [taskRows],
+  );
+
   const columns: DataTableColumn<ImportTaskVO>[] = [
     { key: 'taskNo', title: '任务编号', render: (row) => <span className="font-mono text-xs">{row.taskNo || `#${row.taskId}`}</span> },
     {
@@ -139,6 +150,7 @@ export default function ImportCenterPage() {
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="数据导入中心"
+        subtitle="跨 OA、HR、CRM 服务统一执行 Excel 模板下载、异步批量导入与错误行明细回溯"
         actions={
           <>
             <Button size="sm" variant="outline" onClick={() => void tasksQuery.refetch()}>
@@ -189,11 +201,19 @@ export default function ImportCenterPage() {
         }
       />
 
-      <div className="flex min-h-0 flex-1 flex-col p-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
+        <KpiBoard
+          items={[
+            { id: 'total', label: '导入任务总数', value: tasksQuery.data?.total ?? taskRows.length, tone: 'info' },
+            { id: 'types', label: '当前服务可用模板', value: (typesQuery.data ?? []).length, tone: 'default' },
+            { id: 'successRows', label: '当前页成功行数', value: totalImportedSuccess, tone: 'success' },
+            { id: 'failRows', label: '当前页失败行数', value: totalImportedFailed, tone: totalImportedFailed > 0 ? 'danger' : 'warning' },
+          ]}
+        />
         <DataTablePro
           className="min-h-0 flex-1"
           columns={columns}
-          data={tasksQuery.data?.items ?? []}
+          data={taskRows}
           rowKey={(row) => row.taskId}
           loading={tasksQuery.isLoading}
           pageNum={pageNum}

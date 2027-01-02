@@ -296,7 +296,7 @@ export function CrmDynamicKanbanView({
                           className="flex cursor-pointer flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-xs transition-colors hover:bg-muted/50"
                         >
                           <div className="flex min-w-0 items-center gap-2.5">
-                            <span className="flex size-7 shrink-0 items-center justify-center rounded-[7px] bg-[#EFF6FF] text-xs font-semibold text-primary">
+                            <span className="flex size-7 shrink-0 items-center justify-center rounded-[7px] bg-primary/10 text-xs font-semibold text-primary">
                               {row.customerName.slice(0, 1)}
                             </span>
                             <div className="min-w-0">
@@ -392,7 +392,7 @@ export function CrmDynamicKanbanView({
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-2">
-                        <span className="flex size-7 shrink-0 items-center justify-center rounded-[7px] bg-[#EFF6FF] text-xs font-semibold text-primary">
+                        <span className="flex size-7 shrink-0 items-center justify-center rounded-[7px] bg-primary/10 text-xs font-semibold text-primary">
                           {row.customerName.slice(0, 1)}
                         </span>
                         <div className="min-w-0">

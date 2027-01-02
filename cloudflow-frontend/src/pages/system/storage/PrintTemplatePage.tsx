@@ -5,6 +5,7 @@ import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
 import { PrintPreviewModal } from '@/components/patterns/print-preview/PrintPreviewModal';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { ConfirmAlertDialog } from '@/components/ui/confirm-alert';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
@@ -111,10 +112,13 @@ export default function PrintTemplatePage() {
     onError: (err) => toast.error(getErrorMessage(err, '保存打印模板失败')),
   });
 
+  const [deleteTarget, setDeleteTarget] = React.useState<SysPrintTemplateVO | null>(null);
+
   const deleteMutation = useMutation({
     mutationFn: (row: SysPrintTemplateVO) => deletePrintTemplate(row.templateId, row.version ?? 0),
     onSuccess: async () => {
       toast.success('打印模板已删除');
+      setDeleteTarget(null);
       await queryClient.invalidateQueries({ queryKey: ['print', 'templates'] });
     },
     onError: (err) => toast.error(getErrorMessage(err, '删除失败')),
@@ -163,7 +167,7 @@ export default function PrintTemplatePage() {
           <Button size="icon-xs" variant="ghost" title="编辑" onClick={() => openEdit(row)}>
             <IconEdit className="size-3.5" />
           </Button>
-          <Button size="icon-xs" variant="ghost" title="删除" onClick={() => deleteMutation.mutate(row)}>
+          <Button size="icon-xs" variant="ghost" title="删除" onClick={() => setDeleteTarget(row)}>
             <IconTrash className="size-3.5 text-destructive" />
           </Button>
         </div>
@@ -183,6 +187,7 @@ export default function PrintTemplatePage() {
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="打印模板与记录中心"
+        subtitle="维护合同、报销、审批单据的 HTML/PDF 打印模板并留存历史打印审计记录"
         actions={
           <>
             <Button size="sm" variant="outline" onClick={() => void queryClient.invalidateQueries({ queryKey: ['print'] })}>
@@ -320,6 +325,19 @@ export default function PrintTemplatePage() {
           title={`模板预览：${previewTarget.templateName}`}
         />
       ) : null}
+
+      <ConfirmAlertDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
+        title="删除打印模板"
+        description={`确定删除打印模板「${deleteTarget?.templateName ?? ''}（${deleteTarget?.templateCode ?? ''}）」吗？`}
+        destructive
+        confirmLabel="确认删除"
+        loading={deleteMutation.isPending}
+        onConfirm={() => {
+          if (deleteTarget) deleteMutation.mutate(deleteTarget);
+        }}
+      />
     </div>
   );
 }

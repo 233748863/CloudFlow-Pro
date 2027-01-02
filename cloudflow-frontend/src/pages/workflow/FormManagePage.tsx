@@ -264,7 +264,7 @@ export default function FormManagePage() {
   ];
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
+    <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="低代码表单"
         subtitle="支持 42 类标准控件、布局容器嵌套、数据联动、子表 Excel 粘贴导入、版本差异回滚与独立表单数据台账"
@@ -288,7 +288,8 @@ export default function FormManagePage() {
         }
       />
 
-      <KpiBoard
+      <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
+        <KpiBoard
         items={[
           { id: 'total', label: '表单资产总数', value: stats?.totalCount ?? 0, tone: 'info' },
           { id: 'pub', label: '已发布表单', value: stats?.publishedCount ?? 0, tone: 'success' },
@@ -347,6 +348,7 @@ export default function FormManagePage() {
           />
         </div>
       ) : null}
+      </div>
 
       <FormDataLedgerSheet
         open={Boolean(ledgerTarget)}

@@ -428,6 +428,7 @@ export default function ClientReleaseManagePage({ defaultTab = 'desktop' }: { de
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="客户端发布治理"
+        subtitle="私有化托管 Windows 桌面客户端与移动 App 安装包，支持版本校验、强制更新与全员一键连服下发"
         badge={<Badge tone="info">私有化零公网托管</Badge>}
         actions={
           <div className="flex items-center gap-2">
@@ -563,14 +564,14 @@ export default function ClientReleaseManagePage({ defaultTab = 'desktop' }: { de
           </TabsContent>
 
           <TabsContent value="onboarding">
-            <Card className="max-w-3xl">
+            <Card>
               <CardHeader>
                 <CardTitle className="text-sm">员工客户端一键接入配置下发</CardTitle>
                 <CardDescription>
                   生成 Windows 客户端一键连接深链（cloudflow://connect）及移动端扫码二维码，发至企业群即可完成全员入网（客户端点击时强制弹出确认框防钓鱼）
                 </CardDescription>
               </CardHeader>
-              <CardContent className="grid grid-cols-1 gap-4 md:grid-cols-[1fr_200px]">
+              <CardContent className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
                 <div className="space-y-3 text-xs">
                   <div className="space-y-1">
                     <label className="font-medium text-muted-foreground">私有化网关 API 地址 *</label>

@@ -202,7 +202,7 @@ export default function TemplateMarketPage() {
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
+    <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="模板市场"
         subtitle="所见即所得双视图预览流程拓扑与配套低代码表单，一键克隆落地或沉淀企业最佳实践"
@@ -216,7 +216,8 @@ export default function TemplateMarketPage() {
         }
       />
 
-      <AppDirectory
+      <div className="flex min-h-0 flex-1 flex-col p-4">
+        <AppDirectory
         categories={dirCategories}
         activeCategoryId={categoryId}
         onSelectCategory={setCategoryId}
@@ -248,6 +249,7 @@ export default function TemplateMarketPage() {
         }
         onItemClick={(item) => setPreviewId(item.id)}
       />
+      </div>
 
       {/* 双视图预览抽屉 */}
       <Sheet open={Boolean(previewId)} onOpenChange={(o) => !o && setPreviewId(null)}>

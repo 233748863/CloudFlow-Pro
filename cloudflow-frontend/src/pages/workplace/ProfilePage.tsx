@@ -243,6 +243,7 @@ export default function ProfilePage({ defaultTab = 'profile' }: { defaultTab?: s
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="个人中心与安全设置"
+        subtitle="管理个人基础资料、登录密码、企业微信账号绑定、第三方 OAuth2 授权与桌面客户端偏好"
         badge={profile?.tenantName ? <Badge tone="info">{profile.tenantName}</Badge> : undefined}
         actions={
           <Button
@@ -318,139 +319,221 @@ export default function ProfilePage({ defaultTab = 'profile' }: { defaultTab?: s
           </TabsList>
 
           <TabsContent value="profile">
-            <Card className="max-w-2xl">
-              <CardHeader>
-                <CardTitle>基础档案</CardTitle>
-                <CardDescription>修改后的昵称与联系方式将同步展示于审批单据和站内消息</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="space-y-1">
-                    <label className="text-xs font-medium text-muted-foreground">账号名</label>
-                    <Input value={profile?.userName || ''} disabled />
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+              <Card className="xl:col-span-8">
+                <CardHeader>
+                  <CardTitle>基础档案</CardTitle>
+                  <CardDescription>修改后的昵称与联系方式将同步展示于审批单据和站内消息</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="space-y-1">
+                      <label className="text-xs font-medium text-muted-foreground">账号名</label>
+                      <Input value={profile?.userName || ''} disabled />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-xs font-medium text-muted-foreground">所属部门</label>
+                      <Input value={profile?.deptName || '未分配部门'} disabled />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-xs font-medium text-muted-foreground">姓名 / 昵称</label>
+                      <Input value={nickName} onChange={(e) => setNickName(e.target.value)} placeholder="请输入昵称" />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-xs font-medium text-muted-foreground">联系电话</label>
+                      <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="请输入手机号" />
+                    </div>
+                    <div className="space-y-1 sm:col-span-2">
+                      <label className="text-xs font-medium text-muted-foreground">电子邮箱</label>
+                      <Input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@company.com" />
+                    </div>
                   </div>
-                  <div className="space-y-1">
-                    <label className="text-xs font-medium text-muted-foreground">所属部门</label>
-                    <Input value={profile?.deptName || '未分配部门'} disabled />
+                  <div className="pt-2">
+                    <Button
+                      disabled={saveProfileMutation.isPending}
+                      onClick={() => saveProfileMutation.mutate()}
+                    >
+                      保存个人资料
+                    </Button>
                   </div>
-                  <div className="space-y-1">
-                    <label className="text-xs font-medium text-muted-foreground">姓名 / 昵称</label>
-                    <Input value={nickName} onChange={(e) => setNickName(e.target.value)} placeholder="请输入昵称" />
+                </CardContent>
+              </Card>
+
+              <Card className="xl:col-span-4">
+                <CardHeader>
+                  <CardTitle>账号归属与同步说明</CardTitle>
+                  <CardDescription>当前登录态关联的租户与安全配置概览</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between rounded-[6px] border border-border px-3 py-2">
+                    <span className="text-muted-foreground">所属企业租户</span>
+                    <span className="font-medium text-foreground">{profile?.tenantName || '-'}</span>
                   </div>
-                  <div className="space-y-1">
-                    <label className="text-xs font-medium text-muted-foreground">联系电话</label>
-                    <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="请输入手机号" />
+                  <div className="flex items-center justify-between rounded-[6px] border border-border px-3 py-2">
+                    <span className="text-muted-foreground">所属组织部门</span>
+                    <span className="font-medium text-foreground">{profile?.deptName || '未分配部门'}</span>
                   </div>
-                  <div className="space-y-1 sm:col-span-2">
-                    <label className="text-xs font-medium text-muted-foreground">电子邮箱</label>
-                    <Input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@company.com" />
+                  <div className="flex items-center justify-between rounded-[6px] border border-border px-3 py-2">
+                    <span className="text-muted-foreground">企业微信状态</span>
+                    <Badge tone={workspaceQuery.data?.imBound ? 'success' : 'neutral'} dot>
+                      {workspaceQuery.data?.imBound ? '已绑定' : '未绑定'}
+                    </Badge>
                   </div>
-                </div>
-                <div className="pt-2">
-                  <Button
-                    disabled={saveProfileMutation.isPending}
-                    onClick={() => saveProfileMutation.mutate()}
-                  >
-                    保存个人资料
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
+                  <div className="flex items-center justify-between rounded-[6px] border border-border px-3 py-2">
+                    <span className="text-muted-foreground">两步验证 (TOTP)</span>
+                    <Badge tone={workspaceQuery.data?.totp?.enabled ? 'success' : 'warning'} dot>
+                      {workspaceQuery.data?.totp?.enabled ? '已开启' : '未开启'}
+                    </Badge>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
           </TabsContent>
 
           <TabsContent value="security">
-            <Card className="max-w-xl">
-              <CardHeader>
-                <CardTitle>修改登录密码</CardTitle>
-                <CardDescription>建议定期更换高强度密码，避免与其他外部平台共用口令</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <form onSubmit={handlePasswordSubmit} className="space-y-3">
-                  <div className="space-y-1">
-                    <label className="text-xs font-medium text-muted-foreground">当前密码</label>
-                    <Input
-                      type="password"
-                      value={oldPassword}
-                      onChange={(e) => setOldPassword(e.target.value)}
-                      placeholder="请输入当前登录密码"
-                    />
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+              <Card className="xl:col-span-7">
+                <CardHeader>
+                  <CardTitle>修改登录密码</CardTitle>
+                  <CardDescription>建议定期更换高强度密码，避免与其他外部平台共用口令</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <form onSubmit={handlePasswordSubmit} className="space-y-3">
+                    <div className="space-y-1">
+                      <label className="text-xs font-medium text-muted-foreground">当前密码</label>
+                      <Input
+                        type="password"
+                        value={oldPassword}
+                        onChange={(e) => setOldPassword(e.target.value)}
+                        placeholder="请输入当前登录密码"
+                      />
+                    </div>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div className="space-y-1">
+                        <label className="text-xs font-medium text-muted-foreground">新密码</label>
+                        <Input
+                          type="password"
+                          value={newPassword}
+                          onChange={(e) => setNewPassword(e.target.value)}
+                          placeholder="请输入新密码"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-xs font-medium text-muted-foreground">确认新密码</label>
+                        <Input
+                          type="password"
+                          value={confirmPassword}
+                          onChange={(e) => setConfirmPassword(e.target.value)}
+                          placeholder="请再次输入新密码"
+                        />
+                      </div>
+                    </div>
+                    <div className="pt-2">
+                      <Button type="submit" disabled={changePasswordMutation.isPending}>
+                        <IconLock className="size-3.5" stroke={1.75} />
+                        更新密码
+                      </Button>
+                    </div>
+                  </form>
+                </CardContent>
+              </Card>
+
+              <Card className="xl:col-span-5">
+                <CardHeader>
+                  <CardTitle>账号安全基线</CardTitle>
+                  <CardDescription>当前账号多因素认证与外部授权状态</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between rounded-[6px] border border-border px-3 py-2.5">
+                    <div>
+                      <div className="font-medium text-foreground">两步验证（TOTP 动态码）</div>
+                      <div className="mt-0.5 text-muted-foreground">登录及敏感核验时启用动态口令二次保护</div>
+                    </div>
+                    <Badge tone={workspaceQuery.data?.totp?.enabled ? 'success' : 'warning'} dot>
+                      {workspaceQuery.data?.totp?.enabled ? '已开启' : '未开启'}
+                    </Badge>
                   </div>
-                  <div className="space-y-1">
-                    <label className="text-xs font-medium text-muted-foreground">新密码</label>
-                    <Input
-                      type="password"
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      placeholder="请输入新密码"
-                    />
+                  <div className="flex items-center justify-between rounded-[6px] border border-border px-3 py-2.5">
+                    <div>
+                      <div className="font-medium text-foreground">已授权第三方应用</div>
+                      <div className="mt-0.5 text-muted-foreground">可随时在「第三方 OAuth2 授权」标签页撤销</div>
+                    </div>
+                    <Badge tone="info">{workspaceQuery.data?.activeOauthGrantCount ?? 0} 个</Badge>
                   </div>
-                  <div className="space-y-1">
-                    <label className="text-xs font-medium text-muted-foreground">确认新密码</label>
-                    <Input
-                      type="password"
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      placeholder="请再次输入新密码"
-                    />
+                  <div className="rounded-[6px] border border-border bg-muted/30 px-3 py-2.5 leading-relaxed text-muted-foreground">
+                    密码修改成功后，当前会话及关联终端凭据会按企业安全策略刷新，建议使用包含大小写字母与数字的组合口令。
                   </div>
-                  <div className="pt-2">
-                    <Button type="submit" disabled={changePasswordMutation.isPending}>
-                      <IconLock className="size-3.5" stroke={1.75} />
-                      更新密码
-                    </Button>
-                  </div>
-                </form>
-              </CardContent>
-            </Card>
+                </CardContent>
+              </Card>
+            </div>
           </TabsContent>
 
           <TabsContent value="im">
-            <Card className="max-w-2xl">
-              <CardHeader>
-                <CardTitle>企业即时通讯绑定</CardTitle>
-                <CardDescription>绑定企业微信后可接收审批卡片消息并支持单点登录</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3 text-[13px]">
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-border px-3.5 py-3">
-                  <div>
-                    <div className="font-medium text-foreground">企业微信 (WeCom)</div>
-                    <div className="mt-0.5 text-xs text-muted-foreground">
-                      {imOverviewQuery.data?.binding
-                        ? `已绑定外部账号：${imOverviewQuery.data.binding.externalAccount}（方式：${imOverviewQuery.data.binding.bindType}）`
-                        : imOverviewQuery.data?.canBind
-                          ? '当前账号尚未绑定企业微信，点击右侧按钮完成身份验证并扫码绑定'
-                          : imOverviewQuery.data?.message || (workspaceQuery.data?.imConfigured ? '当前暂不支持自助绑定' : '当前租户尚未启用企业微信集成配置')}
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+              <Card className="xl:col-span-8">
+                <CardHeader>
+                  <CardTitle>企业即时通讯绑定</CardTitle>
+                  <CardDescription>绑定企业微信后可接收审批卡片消息并支持单点登录</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3 text-[13px]">
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-border px-3.5 py-3">
+                    <div>
+                      <div className="font-medium text-foreground">企业微信 (WeCom)</div>
+                      <div className="mt-0.5 text-xs text-muted-foreground">
+                        {imOverviewQuery.data?.binding
+                          ? `已绑定外部账号：${imOverviewQuery.data.binding.externalAccount}（方式：${imOverviewQuery.data.binding.bindType}）`
+                          : imOverviewQuery.data?.canBind
+                            ? '当前账号尚未绑定企业微信，点击右侧按钮完成身份验证并扫码绑定'
+                            : imOverviewQuery.data?.message || (workspaceQuery.data?.imConfigured ? '当前暂不支持自助绑定' : '当前租户尚未启用企业微信集成配置')}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge tone={imOverviewQuery.data?.binding || workspaceQuery.data?.imBound ? 'success' : 'neutral'}>
+                        {imOverviewQuery.data?.binding || workspaceQuery.data?.imBound ? '已绑定' : '未绑定'}
+                      </Badge>
+                      {imOverviewQuery.data?.canBind ? (
+                        <Button size="xs" onClick={() => setImAuthDialog('bind')}>
+                          立即扫码绑定
+                        </Button>
+                      ) : null}
+                      {imOverviewQuery.data?.canUnbind ? (
+                        <Button size="xs" variant="destructive" onClick={() => setImAuthDialog('unbind')}>
+                          解除绑定
+                        </Button>
+                      ) : null}
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Badge tone={imOverviewQuery.data?.binding || workspaceQuery.data?.imBound ? 'success' : 'neutral'}>
-                      {imOverviewQuery.data?.binding || workspaceQuery.data?.imBound ? '已绑定' : '未绑定'}
-                    </Badge>
-                    {imOverviewQuery.data?.canBind ? (
-                      <Button size="xs" onClick={() => setImAuthDialog('bind')}>
-                        立即扫码绑定
+                  {imPendingQuery.data ? (
+                    <div className="flex items-center justify-between rounded-[6px] border border-primary/40 bg-primary/5 px-3.5 py-2.5 text-xs">
+                      <span>检测到待确认的企业微信身份：{imPendingQuery.data.name || imPendingQuery.data.externalAccount || '已扫码成员'}</span>
+                      <Button size="xs" disabled={imConfirmMutation.isPending} onClick={() => imConfirmMutation.mutate()}>
+                        确认绑定此账号
                       </Button>
-                    ) : null}
-                    {imOverviewQuery.data?.canUnbind ? (
-                      <Button size="xs" variant="destructive" onClick={() => setImAuthDialog('unbind')}>
-                        解除绑定
-                      </Button>
-                    ) : null}
+                    </div>
+                  ) : null}
+                  {imOverviewQuery.data?.unbindMessage ? (
+                    <div className="text-xs text-muted-foreground">{imOverviewQuery.data.unbindMessage}</div>
+                  ) : null}
+                </CardContent>
+              </Card>
+
+              <Card className="xl:col-span-4">
+                <CardHeader>
+                  <CardTitle>集成能力说明</CardTitle>
+                  <CardDescription>绑定外部企业通信账号后的联动范围</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-2 text-xs text-muted-foreground">
+                  <div className="rounded-[6px] border border-border px-3 py-2">
+                    <div className="font-medium text-foreground">审批与待办卡片推送</div>
+                    <div className="mt-0.5">流程待办、催办与公告变更实时触达企业微信工作通知</div>
                   </div>
-                </div>
-                {imPendingQuery.data ? (
-                  <div className="flex items-center justify-between rounded-[6px] border border-primary/40 bg-primary/5 px-3.5 py-2.5 text-xs">
-                    <span>检测到待确认的企业微信身份：{imPendingQuery.data.name || imPendingQuery.data.externalAccount || '已扫码成员'}</span>
-                    <Button size="xs" disabled={imConfirmMutation.isPending} onClick={() => imConfirmMutation.mutate()}>
-                      确认绑定此账号
-                    </Button>
+                  <div className="rounded-[6px] border border-border px-3 py-2">
+                    <div className="font-medium text-foreground">单点登录与身份核验</div>
+                    <div className="mt-0.5">支持扫码免密快捷登录，绑定与解绑均须通过密码或动态码二次校验</div>
                   </div>
-                ) : null}
-                {imOverviewQuery.data?.unbindMessage ? (
-                  <div className="text-xs text-muted-foreground">{imOverviewQuery.data.unbindMessage}</div>
-                ) : null}
-              </CardContent>
-            </Card>
+                </CardContent>
+              </Card>
+            </div>
           </TabsContent>
 
           <TabsContent value="oauth">

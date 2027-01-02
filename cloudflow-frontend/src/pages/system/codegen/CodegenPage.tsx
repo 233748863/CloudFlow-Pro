@@ -10,7 +10,9 @@ import {
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
 import { DetailDrawer } from '@/components/patterns/detail-drawer/DetailDrawer';
+import { ConfirmAlertDialog } from '@/components/ui/confirm-alert';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { KpiBoard } from '@/components/ui/kpi-board';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -42,6 +44,7 @@ export default function CodegenPage() {
 
   const [previewTable, setPreviewTable] = React.useState<SysCodegenTableVO | null>(null);
   const [activeFileIdx, setActiveFileIdx] = React.useState(0);
+  const [deleteTarget, setDeleteTarget] = React.useState<SysCodegenTableVO | null>(null);
 
   const tablesQuery = useQuery({
     queryKey: ['codegen', 'tables', pageNum, pageSize, keyword],
@@ -84,10 +87,21 @@ export default function CodegenPage() {
     mutationFn: (tableId: number) => deleteCodegenTables([tableId]),
     onSuccess: async () => {
       toast.success('代码生成配置已删除');
+      setDeleteTarget(null);
       await queryClient.invalidateQueries({ queryKey: ['codegen', 'tables'] });
     },
     onError: (err) => toast.error(getErrorMessage(err, '删除失败')),
   });
+
+  const codegenRows = tablesQuery.data?.items ?? [];
+  const uniqueModules = React.useMemo(
+    () => new Set(codegenRows.map((row) => row.moduleName).filter(Boolean)).size,
+    [codegenRows],
+  );
+  const commentedTables = React.useMemo(
+    () => codegenRows.filter((row) => Boolean(row.tableComment?.trim())).length,
+    [codegenRows],
+  );
 
   const previewFiles: CodegenPreviewFileVO[] = previewQuery.data ?? [];
   const activeFile = previewFiles[activeFileIdx] ?? previewFiles[0];
@@ -112,7 +126,7 @@ export default function CodegenPage() {
           <Button size="icon-xs" variant="ghost" title="同步表结构" onClick={() => syncMutation.mutate(row.tableId)}>
             <IconRefresh className="size-3.5" />
           </Button>
-          <Button size="icon-xs" variant="ghost" title="删除" onClick={() => deleteMutation.mutate(row.tableId)}>
+          <Button size="icon-xs" variant="ghost" title="删除" onClick={() => setDeleteTarget(row)}>
             <IconTrash className="size-3.5 text-destructive" />
           </Button>
         </div>
@@ -129,6 +143,7 @@ export default function CodegenPage() {
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="代码生成引擎"
+        subtitle="从数据库表结构自动生成前后端分层代码、在线预览源码并同步最新字段变更"
         actions={
           <>
             <Button size="sm" variant="outline" onClick={() => void tablesQuery.refetch()}>
@@ -151,11 +166,19 @@ export default function CodegenPage() {
         }
       />
 
-      <div className="flex min-h-0 flex-1 flex-col p-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
+        <KpiBoard
+          items={[
+            { id: 'total', label: '已纳管数据表', value: tablesQuery.data?.total ?? codegenRows.length, tone: 'info' },
+            { id: 'modules', label: '当前页业务模块', value: uniqueModules, tone: 'success' },
+            { id: 'commented', label: '含完整表描述', value: commentedTables, tone: 'default' },
+            { id: 'preview', label: '最近预览文件数', value: previewFiles.length, tone: 'warning' },
+          ]}
+        />
         <DataTablePro
           className="min-h-0 flex-1"
           columns={columns}
-          data={tablesQuery.data?.items ?? []}
+          data={codegenRows}
           rowKey={(row) => row.tableId}
           loading={tablesQuery.isLoading}
           pageNum={pageNum}
@@ -232,7 +255,7 @@ export default function CodegenPage() {
                 onClick={() => setActiveFileIdx(idx)}
                 className={cn(
                   'w-full cursor-pointer truncate rounded-[5px] px-2 py-1.5 text-left font-mono text-xs transition-colors',
-                  idx === activeFileIdx ? 'bg-[#EFF6FF] font-medium text-[#1D4ED8]' : 'hover:bg-muted',
+                  idx === activeFileIdx ? 'bg-primary/10 font-medium text-primary' : 'hover:bg-muted',
                 )}
                 title={file.filePath}
               >
@@ -245,6 +268,19 @@ export default function CodegenPage() {
           </pre>
         </div>
       </DetailDrawer>
+
+      <ConfirmAlertDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
+        title="删除代码生成配置"
+        description={`确定移除表「${deleteTarget?.tableName ?? ''}」的代码生成配置吗？该操作不会删除数据库物理表。`}
+        destructive
+        confirmLabel="确认移除"
+        loading={deleteMutation.isPending}
+        onConfirm={() => {
+          if (deleteTarget) deleteMutation.mutate(deleteTarget.tableId);
+        }}
+      />
     </div>
   );
 }

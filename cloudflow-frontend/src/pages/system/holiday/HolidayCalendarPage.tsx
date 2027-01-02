@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { IconCalendar, IconChevronLeft, IconChevronRight, IconPlus } from '@tabler/icons-react';
+import { IconCalendar, IconChevronLeft, IconChevronRight, IconPlus, IconSearch } from '@tabler/icons-react';
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -32,6 +32,7 @@ const DAY_TYPE_LABELS: Record<string, string> = {
 export default function HolidayCalendarPage() {
   const queryClient = useQueryClient();
   const [year, setYear] = React.useState(() => new Date().getFullYear());
+  const [calKeyword, setCalKeyword] = React.useState('');
   const [selectedCal, setSelectedCal] = React.useState<HolidayCalendarVO | null>(null);
   const [calDialogOpen, setCalDialogOpen] = React.useState(false);
   const [calForm, setCalForm] = React.useState({ calendarCode: '', calendarName: '', countryCode: 'CN', timezone: 'Asia/Shanghai', status: '0' });
@@ -46,6 +47,15 @@ export default function HolidayCalendarPage() {
   });
 
   const calendars = calendarsQuery.data?.items ?? [];
+  const filteredCalendars = React.useMemo(() => {
+    const q = calKeyword.trim().toLowerCase();
+    if (!q) return calendars;
+    return calendars.filter(
+      (c) =>
+        c.calendarName.toLowerCase().includes(q)
+        || c.calendarCode.toLowerCase().includes(q),
+    );
+  }, [calendars, calKeyword]);
 
   React.useEffect(() => {
     if (!selectedCal && calendars.length > 0) {
@@ -117,9 +127,9 @@ export default function HolidayCalendarPage() {
   });
 
   const dayToneClass = (dayType: string) => {
-    if (dayType === 'HOLIDAY') return 'bg-red-100 text-red-700 font-semibold';
-    if (dayType === 'MAKEUP_WORKDAY') return 'bg-amber-100 text-amber-800 font-semibold';
-    if (dayType === 'WEEKEND') return 'bg-slate-100 text-slate-500';
+    if (dayType === 'HOLIDAY') return 'bg-red-100 text-red-700 font-semibold dark:bg-red-950/60 dark:text-red-300';
+    if (dayType === 'MAKEUP_WORKDAY') return 'bg-amber-100 text-amber-800 font-semibold dark:bg-amber-950/60 dark:text-amber-300';
+    if (dayType === 'WEEKEND') return 'bg-muted/80 text-muted-foreground';
     return 'bg-card text-foreground hover:bg-muted';
   };
 
@@ -127,6 +137,7 @@ export default function HolidayCalendarPage() {
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="节假日与工作日历"
+        subtitle="按年度维护企业法定节假日、调休补班与考勤排班基准日历"
         badge={
           yearViewQuery.data ? (
             <div className="flex items-center gap-1.5">
@@ -155,39 +166,72 @@ export default function HolidayCalendarPage() {
         }
       />
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 p-4 lg:grid-cols-[240px_minmax(0,1fr)]">
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-hidden p-4 lg:grid-cols-[260px_minmax(0,1fr)]">
         <div className="flex min-h-0 flex-col rounded-[8px] border border-border bg-card">
-          <div className="border-b border-border px-3 py-2 text-xs font-semibold">日历方案 ({calendars.length})</div>
+          <div className="flex items-center justify-between border-b border-border px-3 py-2.5">
+            <span className="text-xs font-semibold text-foreground">日历方案 ({calendars.length})</span>
+            <Badge tone="neutral">{year} 年</Badge>
+          </div>
+          <div className="border-b border-border p-2.5">
+            <div className="relative">
+              <IconSearch className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={calKeyword}
+                onChange={(e) => setCalKeyword(e.target.value)}
+                placeholder="搜索日历名称或编码…"
+                className="h-8 pl-8 text-xs"
+              />
+            </div>
+          </div>
           <div className="min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
-            {calendars.map((cal) => (
-              <button
-                key={cal.id}
-                type="button"
-                onClick={() => setSelectedCal(cal)}
-                className={cn(
-                  'flex w-full cursor-pointer items-center justify-between rounded-[6px] px-2.5 py-2 text-left text-xs transition-colors',
-                  selectedCal?.id === cal.id ? 'bg-[#EFF6FF] font-medium text-[#1D4ED8]' : 'hover:bg-muted/80',
-                )}
-              >
-                <div className="min-w-0">
-                  <div className="truncate">{cal.calendarName}</div>
-                  <div className="font-mono text-[11px] text-muted-foreground">{cal.calendarCode}</div>
-                </div>
-                <IconCalendar className="size-3.5 shrink-0 opacity-60" />
-              </button>
-            ))}
+            {filteredCalendars.length === 0 ? (
+              <div className="py-10 text-center text-xs text-muted-foreground">暂无匹配的日历方案</div>
+            ) : (
+              filteredCalendars.map((cal) => (
+                <button
+                  key={cal.id}
+                  type="button"
+                  onClick={() => setSelectedCal(cal)}
+                  className={cn(
+                    'flex w-full cursor-pointer items-center justify-between rounded-[6px] px-2.5 py-2 text-left text-xs transition-colors',
+                    selectedCal?.id === cal.id
+                      ? 'bg-primary/10 font-medium text-primary ring-1 ring-primary/20'
+                      : 'text-foreground hover:bg-muted/80',
+                  )}
+                >
+                  <div className="min-w-0">
+                    <div className="truncate">{cal.calendarName}</div>
+                    <div className="truncate font-mono text-[11px] text-muted-foreground">{cal.calendarCode}</div>
+                  </div>
+                  <IconCalendar className="size-3.5 shrink-0 opacity-60" />
+                </button>
+              ))
+            )}
           </div>
         </div>
 
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto">
-          <div className="flex flex-wrap items-center gap-3 px-1 text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-[2px] border border-border bg-card" />工作日</span>
-            <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-[2px] bg-slate-200" />双休日</span>
-            <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-[2px] bg-red-200" />法定节假日</span>
-            <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-[2px] bg-amber-200" />调休补班</span>
-            <span className="ml-auto text-[11px]">点击任意日期可调整节假日或调休标注</span>
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[8px] border border-border bg-card">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
+            <div className="flex min-w-0 items-center gap-2">
+              <IconCalendar className="size-4 shrink-0 text-primary" stroke={1.75} />
+              <span className="truncate text-sm font-semibold text-foreground">
+                {selectedCal ? `${selectedCal.calendarName} · ${year} 年度日历` : '请选择左侧日历方案'}
+              </span>
+              {selectedCal?.calendarCode ? (
+                <Badge tone="neutral" className="font-mono">{selectedCal.calendarCode}</Badge>
+              ) : null}
+            </div>
+            <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-[2px] border border-border bg-card" />工作日</span>
+              <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-[2px] bg-muted-foreground/30" />双休日</span>
+              <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-[2px] bg-red-300 dark:bg-red-700" />法定节假日</span>
+              <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-[2px] bg-amber-300 dark:bg-amber-600" />调休补班</span>
+              <span className="hidden text-[11px] xl:inline">点击任意日期可调整标注</span>
+            </div>
           </div>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+
+          <div className="min-h-0 flex-1 overflow-y-auto p-3">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
             {MONTH_NAMES.map((label, idx) => {
               const monthDays = daysByMonth[idx + 1] ?? [];
               const firstDow = new Date(year, idx, 1).getDay();
@@ -229,6 +273,7 @@ export default function HolidayCalendarPage() {
                 </Card>
               );
             })}
+            </div>
           </div>
         </div>
       </div>

@@ -7,6 +7,7 @@ import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-t
 import { DetailDrawer } from '@/components/patterns/detail-drawer/DetailDrawer';
 import { AgentOverview } from '@/components/ui/agent-overview';
 import { Card, CardContent } from '@/components/ui/card';
+import { ConfirmAlertDialog } from '@/components/ui/confirm-alert';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -43,6 +44,7 @@ export default function ObservabilityPage({ defaultTab = 'errors' }: { defaultTa
 
   const [cachePattern, setCachePattern] = React.useState('*');
   const [selectedCacheKey, setSelectedCacheKey] = React.useState<string | null>(null);
+  const [deleteCacheKeyTarget, setDeleteCacheKeyTarget] = React.useState<string | null>(null);
 
   const errorsQuery = useQuery({
     queryKey: ['obs', 'errors', pageNum, pageSize],
@@ -100,6 +102,7 @@ export default function ObservabilityPage({ defaultTab = 'errors' }: { defaultTa
     mutationFn: (key: string) => deleteCacheKey(key),
     onSuccess: async () => {
       toast.success('缓存键已删除');
+      setDeleteCacheKeyTarget(null);
       setSelectedCacheKey(null);
       await queryClient.invalidateQueries({ queryKey: ['obs', 'cache-keys'] });
     },
@@ -151,9 +154,10 @@ export default function ObservabilityPage({ defaultTab = 'errors' }: { defaultTa
         <Button
           size="icon-xs"
           variant="ghost"
+          title="删除缓存键"
           onClick={(e) => {
             e.stopPropagation();
-            deleteCacheKeyMutation.mutate(key);
+            setDeleteCacheKeyTarget(key);
           }}
         >
           <IconTrash className="size-3.5 text-destructive" />
@@ -166,6 +170,7 @@ export default function ObservabilityPage({ defaultTab = 'errors' }: { defaultTa
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="可观测性与缓存监控"
+        subtitle="汇聚接口异常工单、慢请求剖析、分布式链路追踪与 Redis 缓存隔离巡检"
         actions={
           <Button size="sm" variant="outline" onClick={() => void queryClient.invalidateQueries({ queryKey: ['obs'] })}>
             <IconRefresh className="size-3.5" />
@@ -395,6 +400,19 @@ export default function ObservabilityPage({ defaultTab = 'errors' }: { defaultTa
           </div>
         ) : null}
       </DetailDrawer>
+
+      <ConfirmAlertDialog
+        open={Boolean(deleteCacheKeyTarget)}
+        onOpenChange={(open) => { if (!open) setDeleteCacheKeyTarget(null); }}
+        title="删除 Redis 缓存键"
+        description={`确定立即删除缓存键「${deleteCacheKeyTarget ?? ''}」吗？删除后对应缓存将失效并触发回源加载。`}
+        destructive
+        confirmLabel="确认删除"
+        loading={deleteCacheKeyMutation.isPending}
+        onConfirm={() => {
+          if (deleteCacheKeyTarget) deleteCacheKeyMutation.mutate(deleteCacheKeyTarget);
+        }}
+      />
     </div>
   );
 }

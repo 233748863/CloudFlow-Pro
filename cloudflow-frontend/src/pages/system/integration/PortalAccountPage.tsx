@@ -11,7 +11,9 @@ import {
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
 import { BusinessEntityPicker } from '@/components/patterns/entity-picker/BusinessEntityPicker';
+import { ConfirmAlertDialog } from '@/components/ui/confirm-alert';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { KpiBoard } from '@/components/ui/kpi-board';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -34,6 +36,7 @@ export default function PortalAccountPage() {
   const [pageSize, setPageSize] = React.useState(20);
   const [keyword, setKeyword] = React.useState('');
   const [inviteOpen, setInviteOpen] = React.useState(false);
+  const [disableTarget, setDisableTarget] = React.useState<PortalUserVO | null>(null);
   const [contactId, setContactId] = React.useState<number | undefined>(undefined);
   const [contactLabel, setContactLabel] = React.useState('');
   const [loginAccount, setLoginAccount] = React.useState('');
@@ -89,10 +92,25 @@ export default function PortalAccountPage() {
     mutationFn: (row: PortalUserVO) => disablePortalUser(row.portalUserId, row.version),
     onSuccess: async () => {
       toast.success('门户账号已禁用');
+      setDisableTarget(null);
       await queryClient.invalidateQueries({ queryKey: ['integration', 'portal-users'] });
     },
     onError: (err) => toast.error(getErrorMessage(err, '禁用失败')),
   });
+
+  const portalRows = query.data?.items ?? [];
+  const activePortalCount = React.useMemo(
+    () => portalRows.filter((row) => row.status === 'ACTIVE').length,
+    [portalRows],
+  );
+  const pendingPortalCount = React.useMemo(
+    () => portalRows.filter((row) => row.status === 'PENDING').length,
+    [portalRows],
+  );
+  const failedDeliveryCount = React.useMemo(
+    () => portalRows.filter((row) => row.deliveryStatus === 'FAILED').length,
+    [portalRows],
+  );
 
   const columns: DataTableColumn<PortalUserVO>[] = [
     {
@@ -161,7 +179,7 @@ export default function PortalAccountPage() {
             variant="ghost"
             title="禁用账号"
             disabled={row.status === 'DISABLED'}
-            onClick={() => disableMutation.mutate(row)}
+            onClick={() => setDisableTarget(row)}
           >
             <IconUserOff className="size-3.5 text-destructive" />
           </Button>
@@ -176,6 +194,7 @@ export default function PortalAccountPage() {
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="客户门户账号管理"
+        subtitle="向外部客户联系人发放自助门户激活邀请、追踪邮件投递状态并管控外部访问生命周期"
         actions={
           <>
             <Button size="sm" variant="outline" onClick={() => void query.refetch()}>
@@ -219,10 +238,19 @@ export default function PortalAccountPage() {
           </div>
         ) : null}
 
+        <KpiBoard
+          items={[
+            { id: 'total', label: '门户账号总数', value: query.data?.total ?? portalRows.length, tone: 'info' },
+            { id: 'active', label: '已激活可用', value: activePortalCount, tone: 'success' },
+            { id: 'pending', label: '待客户激活', value: pendingPortalCount, tone: 'warning' },
+            { id: 'failed', label: '邀请投递异常', value: failedDeliveryCount, tone: failedDeliveryCount > 0 ? 'danger' : 'default' },
+          ]}
+        />
+
         <DataTablePro
           className="min-h-0 flex-1"
           columns={columns}
-          data={query.data?.items ?? []}
+          data={portalRows}
           rowKey={(row) => row.portalUserId}
           loading={query.isLoading}
           pageNum={pageNum}
@@ -281,6 +309,19 @@ export default function PortalAccountPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmAlertDialog
+        open={Boolean(disableTarget)}
+        onOpenChange={(open) => { if (!open) setDisableTarget(null); }}
+        title="禁用客户门户账号"
+        description={`确定禁用门户账号「${disableTarget?.loginAccount ?? ''}」吗？禁用后客户将无法登录外部自助门户。`}
+        destructive
+        confirmLabel="确认禁用"
+        loading={disableMutation.isPending}
+        onConfirm={() => {
+          if (disableTarget) disableMutation.mutate(disableTarget);
+        }}
+      />
     </div>
   );
 }

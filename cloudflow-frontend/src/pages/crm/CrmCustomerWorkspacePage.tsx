@@ -582,7 +582,7 @@ export function CrmCustomerWorkspacePage({
         pinned: 'left',
         render: (row) => (
           <div className="flex min-w-0 items-center gap-2">
-            <span className="flex size-6 shrink-0 items-center justify-center rounded-[6px] bg-[#EFF6FF] text-xs font-semibold text-primary">
+            <span className="flex size-6 shrink-0 items-center justify-center rounded-[6px] bg-primary/10 text-xs font-semibold text-primary">
               {row.customerName.slice(0, 1)}
             </span>
             <div className="min-w-0">

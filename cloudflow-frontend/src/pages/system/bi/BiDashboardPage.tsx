@@ -16,6 +16,7 @@ import { StandardChart, type StandardChartType } from '@/components/patterns/cha
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { ConfirmAlertDialog } from '@/components/ui/confirm-alert';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
@@ -181,10 +182,17 @@ export default function BiDashboardPage() {
     onError: (err) => toast.error(getErrorMessage(err, '保存图表失败')),
   });
 
+  const [deleteTarget, setDeleteTarget] = React.useState<
+    | { kind: 'chart'; chart: BiChartVO }
+    | { kind: 'dashboard'; dashboard: BiDashboardVO }
+    | null
+  >(null);
+
   const deleteChartMutation = useMutation({
     mutationFn: (chart: BiChartVO) => deleteBiChart(chart.id, chart.version ?? 0),
     onSuccess: async () => {
       toast.success('图表已删除');
+      setDeleteTarget(null);
       await queryClient.invalidateQueries({ queryKey: ['bi'] });
     },
     onError: (err) => toast.error(getErrorMessage(err, '删除图表失败')),
@@ -225,6 +233,7 @@ export default function BiDashboardPage() {
     mutationFn: (dash: BiDashboardVO) => deleteBiDashboard(dash.id, dash.version ?? 0),
     onSuccess: async () => {
       toast.success('看板已删除');
+      setDeleteTarget(null);
       setSelectedDashboardId(null);
       await queryClient.invalidateQueries({ queryKey: ['bi'] });
     },
@@ -355,7 +364,7 @@ export default function BiDashboardPage() {
           <Button size="icon-xs" variant="ghost" title="编辑" onClick={() => openEditChart(row)}>
             <IconEdit className="size-3.5" />
           </Button>
-          <Button size="icon-xs" variant="ghost" title="删除" onClick={() => deleteChartMutation.mutate(row)}>
+          <Button size="icon-xs" variant="ghost" title="删除" onClick={() => setDeleteTarget({ kind: 'chart', chart: row })}>
             <IconTrash className="size-3.5 text-destructive" />
           </Button>
         </div>
@@ -369,6 +378,7 @@ export default function BiDashboardPage() {
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="BI 经营看板与自助报表"
+        subtitle="基于语义指标集灵活编排多维经营看板、自助可视化图表与可复用分析数据集"
         actions={
           <>
             <Button size="sm" variant="outline" onClick={() => void queryClient.invalidateQueries({ queryKey: ['bi'] })}>
@@ -427,7 +437,7 @@ export default function BiDashboardPage() {
                     <IconEdit className="size-3.5" />
                     编排图表
                   </Button>
-                  <Button size="xs" variant="ghost" onClick={() => deleteDashboardMutation.mutate(activeDashboard)}>
+                  <Button size="xs" variant="ghost" title="删除看板" onClick={() => setDeleteTarget({ kind: 'dashboard', dashboard: activeDashboard })}>
                     <IconTrash className="size-3.5 text-destructive" />
                   </Button>
                 </div>
@@ -727,6 +737,25 @@ export default function BiDashboardPage() {
         onOpenChange={setSemanticDrawerOpen}
         datasets={datasetsQuery.data ?? []}
         initialDatasetCode={semanticDatasetCode}
+      />
+
+      <ConfirmAlertDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
+        title={deleteTarget?.kind === 'dashboard' ? '删除 BI 看板' : '删除图表组件'}
+        description={
+          deleteTarget?.kind === 'dashboard'
+            ? `确定删除经营看板「${deleteTarget.dashboard.dashboardName}」吗？`
+            : `确定删除图表「${deleteTarget?.chart.chartName ?? ''}」吗？引用该图表的看板将同步移除。`
+        }
+        destructive
+        confirmLabel="确认删除"
+        loading={deleteChartMutation.isPending || deleteDashboardMutation.isPending}
+        onConfirm={() => {
+          if (!deleteTarget) return;
+          if (deleteTarget.kind === 'dashboard') deleteDashboardMutation.mutate(deleteTarget.dashboard);
+          else deleteChartMutation.mutate(deleteTarget.chart);
+        }}
       />
     </div>
   );

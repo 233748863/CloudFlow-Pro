@@ -5,6 +5,7 @@ import { IconLogout, IconPlus, IconRefresh, IconTrash } from '@tabler/icons-reac
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { ConfirmAlertDialog } from '@/components/ui/confirm-alert';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -51,6 +52,12 @@ export default function AccessControlPage({ defaultTab = 'online' }: { defaultTa
 
   const [banDialogOpen, setBanDialogOpen] = React.useState(false);
   const [banForm, setBanForm] = React.useState({ userId: '', reason: '' });
+  const [deleteTarget, setDeleteTarget] = React.useState<
+    | { kind: 'ip'; row: SysIpAclVO }
+    | { kind: 'rate'; row: SysApiRatelimitRuleVO }
+    | { kind: 'ban'; row: SysUserBlacklistVO }
+    | null
+  >(null);
 
   const onlineQuery = useQuery({
     queryKey: ['security', 'online', pageNum, pageSize, keyword],
@@ -107,6 +114,7 @@ export default function AccessControlPage({ defaultTab = 'online' }: { defaultTa
     mutationFn: (id: number) => deleteIpAcl(id),
     onSuccess: async () => {
       toast.success('IP 规则已删除');
+      setDeleteTarget(null);
       await queryClient.invalidateQueries({ queryKey: ['security', 'ip-acl'] });
     },
     onError: (err) => toast.error(getErrorMessage(err, '删除失败')),
@@ -232,7 +240,7 @@ export default function AccessControlPage({ defaultTab = 'online' }: { defaultTa
       width: 70,
       align: 'right',
       render: (row) => (
-        <Button size="icon-xs" variant="ghost" onClick={() => deleteIpMutation.mutate(row.id)}>
+        <Button size="icon-xs" variant="ghost" title="删除规则" onClick={() => setDeleteTarget({ kind: 'ip', row })}>
           <IconTrash className="size-3.5 text-destructive" />
         </Button>
       ),
@@ -261,7 +269,7 @@ export default function AccessControlPage({ defaultTab = 'online' }: { defaultTa
       width: 70,
       align: 'right',
       render: (row) => (
-        <Button size="icon-xs" variant="ghost" onClick={() => deleteRateMutation.mutate(row.id)}>
+        <Button size="icon-xs" variant="ghost" title="删除规则" onClick={() => setDeleteTarget({ kind: 'rate', row })}>
           <IconTrash className="size-3.5 text-destructive" />
         </Button>
       ),
@@ -288,7 +296,7 @@ export default function AccessControlPage({ defaultTab = 'online' }: { defaultTa
           {row.status === '0' ? (
             <Button size="xs" variant="outline" onClick={() => unbanMutation.mutate(row.id)}>解封</Button>
           ) : null}
-          <Button size="icon-xs" variant="ghost" onClick={() => deleteBanMutation.mutate(row.id)}>
+          <Button size="icon-xs" variant="ghost" title="删除记录" onClick={() => setDeleteTarget({ kind: 'ban', row })}>
             <IconTrash className="size-3.5 text-destructive" />
           </Button>
         </div>
@@ -300,6 +308,7 @@ export default function AccessControlPage({ defaultTab = 'online' }: { defaultTa
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="安全访问控制中心"
+        subtitle="实时管理在线登录会话、网关 IP 黑白名单、接口限流阈值与异常账号封禁策略"
         actions={
           <>
             <Button size="sm" variant="outline" onClick={() => void queryClient.invalidateQueries({ queryKey: ['security'] })}>
@@ -497,6 +506,38 @@ export default function AccessControlPage({ defaultTab = 'online' }: { defaultTa
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmAlertDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
+        title={
+          deleteTarget?.kind === 'ip'
+            ? '删除 IP 访问规则'
+            : deleteTarget?.kind === 'rate'
+              ? '删除接口限流规则'
+              : '删除封禁记录'
+        }
+        description={
+          deleteTarget?.kind === 'ip'
+            ? `确定删除 IP 规则「${deleteTarget.row.ruleName}（${deleteTarget.row.ipPattern}）」吗？`
+            : deleteTarget?.kind === 'rate'
+              ? `确定删除限流规则「${deleteTarget.row.ruleName}（${deleteTarget.row.pathPattern}）」吗？`
+              : `确定删除用户「${deleteTarget?.row.userName || `#${deleteTarget?.row.userId ?? ''}`}」的黑名单记录吗？`
+        }
+        destructive
+        confirmLabel="确认删除"
+        loading={deleteIpMutation.isPending || deleteRateMutation.isPending || deleteBanMutation.isPending}
+        onConfirm={() => {
+          if (!deleteTarget) return;
+          if (deleteTarget.kind === 'ip') {
+            deleteIpMutation.mutate(deleteTarget.row.id);
+          } else if (deleteTarget.kind === 'rate') {
+            deleteRateMutation.mutate(deleteTarget.row.id, { onSuccess: () => setDeleteTarget(null) });
+          } else {
+            deleteBanMutation.mutate(deleteTarget.row.id, { onSuccess: () => setDeleteTarget(null) });
+          }
+        }}
+      />
     </div>
   );
 }

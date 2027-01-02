@@ -17,6 +17,7 @@ import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { OrgChart, type OrgChartNode } from '@/components/ui/org-chart';
+import { ConfirmAlertDialog } from '@/components/ui/confirm-alert';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -108,6 +109,14 @@ export default function OrganizationUsersPage({ defaultTab = 'users' }: { defaul
   const [editingPost, setEditingPost] = React.useState<SysPostVO | null>(null);
   const [postForm, setPostForm] = React.useState({ postCode: '', postName: '', postSort: 0, status: '0', remark: '' });
 
+  // 二次确认删除状态
+  const [deleteTarget, setDeleteTarget] = React.useState<
+    | { kind: 'dept'; dept: SysDeptTreeVO }
+    | { kind: 'user'; user: SysUserVO }
+    | { kind: 'post'; post: SysPostVO }
+    | null
+  >(null);
+
   const deptTreeQuery = useQuery({ queryKey: ['org', 'dept-tree'], queryFn: () => getDeptTree() });
   const roleOptionsQuery = useQuery({ queryKey: ['org', 'role-options'], queryFn: getRoleOptions });
   const postOptionsQuery = useQuery({ queryKey: ['org', 'post-options'], queryFn: getPostOptions });
@@ -136,6 +145,10 @@ export default function OrganizationUsersPage({ defaultTab = 'users' }: { defaul
   });
 
   const flatDepts = React.useMemo(() => flattenDepts(deptTreeQuery.data ?? []), [deptTreeQuery.data]);
+  const selectedDept = React.useMemo(
+    () => flatDepts.find((item) => item.dept.deptId === selectedDeptId)?.dept ?? null,
+    [flatDepts, selectedDeptId],
+  );
 
   const saveDeptMutation = useMutation({
     mutationFn: async () => {
@@ -157,6 +170,7 @@ export default function OrganizationUsersPage({ defaultTab = 'users' }: { defaul
     mutationFn: (deptId: number) => deleteDept(deptId),
     onSuccess: async () => {
       toast.success('部门已删除');
+      setDeleteTarget(null);
       if (selectedDeptId) setSelectedDeptId(undefined);
       await queryClient.invalidateQueries({ queryKey: ['org', 'dept-tree'] });
     },
@@ -205,6 +219,7 @@ export default function OrganizationUsersPage({ defaultTab = 'users' }: { defaul
     mutationFn: (userId: number) => deleteUsers([userId]),
     onSuccess: async () => {
       toast.success('用户已删除');
+      setDeleteTarget(null);
       await queryClient.invalidateQueries({ queryKey: ['org', 'users'] });
     },
     onError: (err) => toast.error(getErrorMessage(err, '删除用户失败')),
@@ -241,6 +256,7 @@ export default function OrganizationUsersPage({ defaultTab = 'users' }: { defaul
     mutationFn: (postId: number) => deletePosts([postId]),
     onSuccess: async () => {
       toast.success('岗位已删除');
+      setDeleteTarget(null);
       await queryClient.invalidateQueries({ queryKey: ['org', 'posts'] });
     },
     onError: (err) => toast.error(getErrorMessage(err, '删除岗位失败')),
@@ -307,7 +323,9 @@ export default function OrganizationUsersPage({ defaultTab = 'users' }: { defaul
             style={{ paddingLeft: `${depth * 14 + 8}px` }}
             className={cn(
               'group flex h-8 items-center justify-between gap-1 rounded-[6px] pr-1.5 text-xs transition-colors',
-              active ? 'bg-[#EFF6FF] font-medium text-[#1D4ED8]' : 'text-foreground hover:bg-muted/80',
+              active
+                ? 'bg-primary/10 font-medium text-primary ring-1 ring-primary/20'
+                : 'text-foreground hover:bg-muted/80',
             )}
           >
             <button
@@ -358,7 +376,7 @@ export default function OrganizationUsersPage({ defaultTab = 'users' }: { defaul
                 size="icon-xs"
                 variant="ghost"
                 title="删除部门"
-                onClick={() => deleteDeptMutation.mutate(node.deptId)}
+                onClick={() => setDeleteTarget({ kind: 'dept', dept: node })}
               >
                 <IconTrash className="size-3 text-destructive" />
               </Button>
@@ -456,7 +474,7 @@ export default function OrganizationUsersPage({ defaultTab = 'users' }: { defaul
           <Button size="icon-xs" variant="ghost" title="重置密码" onClick={() => { setPwdUser(row); setNewPwd(''); }}>
             <IconKey className="size-3.5" />
           </Button>
-          <Button size="icon-xs" variant="ghost" title="删除" onClick={() => deleteUserMutation.mutate(row.userId)}>
+          <Button size="icon-xs" variant="ghost" title="删除" onClick={() => setDeleteTarget({ kind: 'user', user: row })}>
             <IconTrash className="size-3.5 text-destructive" />
           </Button>
         </div>
@@ -499,7 +517,7 @@ export default function OrganizationUsersPage({ defaultTab = 'users' }: { defaul
           >
             <IconEdit className="size-3.5" />
           </Button>
-          <Button size="icon-xs" variant="ghost" onClick={() => deletePostMutation.mutate(row.postId)}>
+          <Button size="icon-xs" variant="ghost" title="删除岗位" onClick={() => setDeleteTarget({ kind: 'post', post: row })}>
             <IconTrash className="size-3.5 text-destructive" />
           </Button>
         </div>
@@ -511,6 +529,7 @@ export default function OrganizationUsersPage({ defaultTab = 'users' }: { defaul
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="组织与用户管理"
+        subtitle="维护多级部门树、企业成员账号、角色岗位映射与可视化组织架构图"
         actions={
           activeTab === 'users' ? (
             <>
@@ -618,19 +637,43 @@ export default function OrganizationUsersPage({ defaultTab = 'users' }: { defaul
                 </div>
               </div>
 
-              <div className="flex min-h-0 flex-col gap-2.5">
-                <div className="flex flex-wrap items-center gap-2">
+              <div className="flex min-h-0 flex-col overflow-hidden rounded-[8px] border border-border bg-card">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <IconBuilding className="size-4 shrink-0 text-primary" stroke={1.75} />
+                    <span className="truncate text-sm font-semibold text-foreground">
+                      {selectedDept ? selectedDept.deptName : '全部部门成员'}
+                    </span>
+                    <Badge tone="neutral">{userPageQuery.data?.total ?? 0} 人</Badge>
+                    {selectedDept?.leaderName ? (
+                      <span className="hidden text-xs text-muted-foreground sm:inline">
+                        负责人：{selectedDept.leaderName}
+                      </span>
+                    ) : null}
+                  </div>
+                  {selectedDept ? (
+                    <Button
+                      size="xs"
+                      variant="ghost"
+                      onClick={() => { setSelectedDeptId(undefined); setUserPageNum(1); }}
+                    >
+                      查看全部部门
+                    </Button>
+                  ) : null}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 border-b border-border/80 bg-muted/20 px-4 py-2.5">
                   <div className="relative w-60">
-                    <IconSearch className="pointer-events-none absolute left-2.5 top-2 size-4 text-slate-400" stroke={1.75} />
+                    <IconSearch className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" stroke={1.75} />
                     <Input
                       value={userKeyword}
                       onChange={(e) => { setUserKeyword(e.target.value); setUserPageNum(1); }}
                       placeholder="搜索账号名…"
-                      className="pl-8"
+                      className="h-8 pl-8 text-xs"
                     />
                   </div>
                   <Select value={userStatus} onValueChange={(v) => { setUserStatus(v || 'ALL'); setUserPageNum(1); }}>
-                    <SelectTrigger className="w-28"><SelectValue placeholder="账号状态" /></SelectTrigger>
+                    <SelectTrigger className="h-8 w-28 text-xs"><SelectValue placeholder="账号状态" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="ALL">全部状态</SelectItem>
                       <SelectItem value="0">正常</SelectItem>
@@ -643,18 +686,20 @@ export default function OrganizationUsersPage({ defaultTab = 'users' }: { defaul
                   </Button>
                 </div>
 
-                <DataTablePro
-                  className="min-h-0 flex-1"
-                  columns={userColumns}
-                  data={userPageQuery.data?.items ?? []}
-                  rowKey={(row) => row.userId}
-                  loading={userPageQuery.isLoading}
-                  pageNum={userPageNum}
-                  pageSize={userPageSize}
-                  total={userPageQuery.data?.total ?? 0}
-                  onPageChange={setUserPageNum}
-                  onPageSizeChange={(size) => { setUserPageSize(size); setUserPageNum(1); }}
-                />
+                <div className="flex min-h-0 flex-1 flex-col p-3">
+                  <DataTablePro
+                    className="min-h-0 flex-1"
+                    columns={userColumns}
+                    data={userPageQuery.data?.items ?? []}
+                    rowKey={(row) => row.userId}
+                    loading={userPageQuery.isLoading}
+                    pageNum={userPageNum}
+                    pageSize={userPageSize}
+                    total={userPageQuery.data?.total ?? 0}
+                    onPageChange={setUserPageNum}
+                    onPageSizeChange={(size) => { setUserPageSize(size); setUserPageNum(1); }}
+                  />
+                </div>
               </div>
             </div>
           </TabsContent>
@@ -804,7 +849,7 @@ export default function OrganizationUsersPage({ defaultTab = 'users' }: { defaul
                       }
                       className={cn(
                         'cursor-pointer rounded-[5px] border px-2 py-0.5 text-xs transition-colors',
-                        checked ? 'border-primary bg-[#EFF6FF] font-medium text-primary' : 'border-border text-muted-foreground hover:bg-muted',
+                        checked ? 'border-primary bg-primary/10 font-medium text-primary' : 'border-border text-muted-foreground hover:bg-muted',
                       )}
                     >
                       {labelOf(role.roleName, ROLE_NAME_LABELS, role.roleName)}
@@ -830,7 +875,7 @@ export default function OrganizationUsersPage({ defaultTab = 'users' }: { defaul
                       }
                       className={cn(
                         'cursor-pointer rounded-[5px] border px-2 py-0.5 text-xs transition-colors',
-                        checked ? 'border-primary bg-[#EFF6FF] font-medium text-primary' : 'border-border text-muted-foreground hover:bg-muted',
+                        checked ? 'border-primary bg-primary/10 font-medium text-primary' : 'border-border text-muted-foreground hover:bg-muted',
                       )}
                     >
                       {post.postName}
@@ -893,6 +938,34 @@ export default function OrganizationUsersPage({ defaultTab = 'users' }: { defaul
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmAlertDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
+        title={
+          deleteTarget?.kind === 'dept'
+            ? '删除部门'
+            : deleteTarget?.kind === 'user'
+              ? '删除用户账号'
+              : '删除岗位'
+        }
+        description={
+          deleteTarget?.kind === 'dept'
+            ? `确定删除部门「${deleteTarget.dept.deptName}」吗？若存在下级部门或成员请先调整归属。`
+            : deleteTarget?.kind === 'user'
+              ? `确定删除用户「${deleteTarget.user.nickName}（${deleteTarget.user.userName}）」吗？删除后该账号将无法登录。`
+              : `确定删除岗位「${deleteTarget?.post.postName ?? ''}」吗？`
+        }
+        destructive
+        confirmLabel="确认删除"
+        loading={deleteDeptMutation.isPending || deleteUserMutation.isPending || deletePostMutation.isPending}
+        onConfirm={() => {
+          if (!deleteTarget) return;
+          if (deleteTarget.kind === 'dept') deleteDeptMutation.mutate(deleteTarget.dept.deptId);
+          else if (deleteTarget.kind === 'user') deleteUserMutation.mutate(deleteTarget.user.userId);
+          else deletePostMutation.mutate(deleteTarget.post.postId);
+        }}
+      />
     </div>
   );
 }

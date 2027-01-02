@@ -13,7 +13,9 @@ import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-t
 import { DetailDrawer } from '@/components/patterns/detail-drawer/DetailDrawer';
 import { ScheduledRuns, type ScheduledJobCard } from '@/components/ui/scheduled-runs';
 import { SegmentedControl } from '@/components/ui/segmented-control';
+import { ConfirmAlertDialog } from '@/components/ui/confirm-alert';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { KpiBoard } from '@/components/ui/kpi-board';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -62,6 +64,7 @@ export default function JobSchedulePage({ defaultViewMode = 'schedule' }: { defa
   const [logPageNum, setLogPageNum] = React.useState(1);
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<SysJobVO | null>(null);
+  const [deleteTarget, setDeleteTarget] = React.useState<SysJobVO | null>(null);
   const [cronPreview, setCronPreview] = React.useState<string[]>([]);
   const [form, setForm] = React.useState({
     jobName: '',
@@ -115,10 +118,25 @@ export default function JobSchedulePage({ defaultViewMode = 'schedule' }: { defa
     mutationFn: (jobId: number) => deleteJobs([jobId]),
     onSuccess: async () => {
       toast.success('任务已删除');
+      setDeleteTarget(null);
       await queryClient.invalidateQueries({ queryKey: ['job', 'list'] });
     },
     onError: (err) => toast.error(getErrorMessage(err, '删除任务失败')),
   });
+
+  const jobRows = jobsQuery.data?.items ?? [];
+  const enabledJobCount = React.useMemo(
+    () => jobRows.filter((row) => isJobEnabled(row.status)).length,
+    [jobRows],
+  );
+  const failedJobCount = React.useMemo(
+    () => jobRows.filter((row) => row.lastExecuteStatus && row.lastExecuteStatus !== 'SUCCESS').length,
+    [jobRows],
+  );
+  const uniqueServiceCount = React.useMemo(
+    () => new Set(jobRows.map((row) => row.serviceName).filter(Boolean)).size,
+    [jobRows],
+  );
 
   const handleValidateCron = async () => {
     try {
@@ -208,7 +226,7 @@ export default function JobSchedulePage({ defaultViewMode = 'schedule' }: { defa
           >
             <IconEdit className="size-3.5" />
           </Button>
-          <Button size="icon-xs" variant="ghost" title="删除" onClick={() => deleteMutation.mutate(row.jobId)}>
+          <Button size="icon-xs" variant="ghost" title="删除" onClick={() => setDeleteTarget(row)}>
             <IconTrash className="size-3.5 text-destructive" />
           </Button>
         </div>
@@ -236,6 +254,7 @@ export default function JobSchedulePage({ defaultViewMode = 'schedule' }: { defa
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="定时任务调度中心"
+        subtitle="集中编排跨微服务定时作业、校验 Cron 触发窗口、手动即时触发并追溯执行日志"
         actions={
           <>
             <SegmentedControl<'schedule' | 'table'>
@@ -283,7 +302,15 @@ export default function JobSchedulePage({ defaultViewMode = 'schedule' }: { defa
         }
       />
 
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
+        <KpiBoard
+          items={[
+            { id: 'total', label: '调度任务总数', value: jobsQuery.data?.total ?? jobRows.length, tone: 'info' },
+            { id: 'enabled', label: '运行启用中', value: enabledJobCount, tone: 'success' },
+            { id: 'services', label: '覆盖微服务数', value: uniqueServiceCount, tone: 'default' },
+            { id: 'failed', label: '最近执行异常', value: failedJobCount, tone: failedJobCount > 0 ? 'danger' : 'warning' },
+          ]}
+        />
         {viewMode === 'schedule' ? (
           <ScheduledRuns
             jobs={(jobsQuery.data?.items ?? []).map<ScheduledJobCard>((row) => ({
@@ -388,6 +415,19 @@ export default function JobSchedulePage({ defaultViewMode = 'schedule' }: { defa
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmAlertDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
+        title="删除定时任务"
+        description={`确定删除定时任务「${deleteTarget?.jobName ?? ''}」吗？删除后将停止后续自动调度。`}
+        destructive
+        confirmLabel="确认删除"
+        loading={deleteMutation.isPending}
+        onConfirm={() => {
+          if (deleteTarget) deleteMutation.mutate(deleteTarget.jobId);
+        }}
+      />
     </div>
   );
 }

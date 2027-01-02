@@ -125,7 +125,7 @@ export default function LaunchCatalogPage() {
   const recentDrafts = (catalog?.recentDrafts ?? []).slice(0, 3);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
+    <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="发起申请"
         subtitle="按业务分类快速检索流程、续填未提交草稿，发起前实时预演完整审批链路"
@@ -136,7 +136,8 @@ export default function LaunchCatalogPage() {
         }
       />
 
-      {catalogQuery.isLoading ? (
+      <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
+        {catalogQuery.isLoading ? (
         <div className="grid gap-4 lg:grid-cols-[224px_1fr]">
           <Skeleton className="h-[460px] w-full rounded-[12px]" />
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -215,6 +216,7 @@ export default function LaunchCatalogPage() {
           onToggleFavorite={(item) => favMutation.mutate(item.id)}
         />
       )}
+      </div>
 
       <WorkflowLaunchDrawer
         open={Boolean(launchTarget)}

@@ -3,7 +3,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { IconEdit, IconPlus, IconRefresh, IconTrash } from '@tabler/icons-react';
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
+import { ConfirmAlertDialog } from '@/components/ui/confirm-alert';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { KpiBoard } from '@/components/ui/kpi-board';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -25,6 +27,7 @@ export default function ParamConfigPage() {
   const [configType, setConfigType] = React.useState('ALL');
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<SysConfigVO | null>(null);
+  const [deleteTarget, setDeleteTarget] = React.useState<SysConfigVO | null>(null);
   const [form, setForm] = React.useState({
     configName: '',
     configKey: '',
@@ -59,10 +62,22 @@ export default function ParamConfigPage() {
     mutationFn: (configId: number) => deleteConfigs([configId]),
     onSuccess: async () => {
       toast.success('参数已删除');
+      setDeleteTarget(null);
       await queryClient.invalidateQueries({ queryKey: ['config', 'params'] });
     },
     onError: (err) => toast.error(getErrorMessage(err, '删除参数失败')),
   });
+
+  const configRows = query.data?.items ?? [];
+  const builtinConfigCount = React.useMemo(
+    () => configRows.filter((row) => row.configType === 'Y').length,
+    [configRows],
+  );
+  const customConfigCount = Math.max(0, configRows.length - builtinConfigCount);
+  const remarkedConfigCount = React.useMemo(
+    () => configRows.filter((row) => Boolean(row.remark?.trim())).length,
+    [configRows],
+  );
 
   const columns: DataTableColumn<SysConfigVO>[] = [
     { key: 'configName', title: '参数名称', render: (row) => <span className="font-medium">{row.configName}</span> },
@@ -99,7 +114,7 @@ export default function ParamConfigPage() {
           >
             <IconEdit className="size-3.5" />
           </Button>
-          <Button size="icon-xs" variant="ghost" onClick={() => deleteMutation.mutate(row.configId)}>
+          <Button size="icon-xs" variant="ghost" title="删除参数" onClick={() => setDeleteTarget(row)}>
             <IconTrash className="size-3.5 text-destructive" />
           </Button>
         </div>
@@ -111,6 +126,7 @@ export default function ParamConfigPage() {
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="系统参数配置"
+        subtitle="集中管理系统内置运行参数与租户自定义键值开关，变更即时生效"
         actions={
           <>
             <Button size="sm" variant="outline" onClick={() => void query.refetch()}>
@@ -150,11 +166,19 @@ export default function ParamConfigPage() {
         }
       />
 
-      <div className="flex min-h-0 flex-1 flex-col p-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
+        <KpiBoard
+          items={[
+            { id: 'total', label: '配置参数总数', value: query.data?.total ?? configRows.length, tone: 'info' },
+            { id: 'builtin', label: '当前页系统内置', value: builtinConfigCount, tone: 'warning' },
+            { id: 'custom', label: '当前页自定义参数', value: customConfigCount, tone: 'success' },
+            { id: 'remarked', label: '含维护说明', value: remarkedConfigCount, tone: 'default' },
+          ]}
+        />
         <DataTablePro
           className="min-h-0 flex-1"
           columns={columns}
-          data={query.data?.items ?? []}
+          data={configRows}
           rowKey={(row) => row.configId}
           loading={query.isLoading}
           pageNum={pageNum}
@@ -192,6 +216,19 @@ export default function ParamConfigPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmAlertDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
+        title="删除系统参数"
+        description={`确定删除参数「${deleteTarget?.configName ?? ''}（${deleteTarget?.configKey ?? ''}）」吗？`}
+        destructive
+        confirmLabel="确认删除"
+        loading={deleteMutation.isPending}
+        onConfirm={() => {
+          if (deleteTarget) deleteMutation.mutate(deleteTarget.configId);
+        }}
+      />
     </div>
   );
 }

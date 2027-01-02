@@ -13,6 +13,7 @@ import {
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { ConfirmAlertDialog } from '@/components/ui/confirm-alert';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
@@ -97,6 +98,11 @@ export default function FileManagePage({ defaultTab = 'files' }: { defaultTab?: 
   const [configDialogOpen, setConfigDialogOpen] = React.useState(false);
   const [isConfigEdit, setIsConfigEdit] = React.useState(false);
   const [configForm, setConfigForm] = React.useState<FileConfigFormState>(DEFAULT_CONFIG_FORM);
+  const [deleteTarget, setDeleteTarget] = React.useState<
+    | { kind: 'file'; file: SysFileVO }
+    | { kind: 'config'; config: SysFileConfigVO }
+    | null
+  >(null);
 
   const workspaceQuery = useQuery({
     queryKey: ['files', 'workspace', pageNum, pageSize, keyword],
@@ -123,6 +129,7 @@ export default function FileManagePage({ defaultTab = 'files' }: { defaultTab?: 
     mutationFn: (id: number) => deleteSystemFiles([id]),
     onSuccess: async () => {
       toast.success('文件已删除');
+      setDeleteTarget(null);
       await queryClient.invalidateQueries({ queryKey: ['files', 'workspace'] });
     },
     onError: (err) => toast.error(getErrorMessage(err, '删除失败')),
@@ -266,7 +273,7 @@ export default function FileManagePage({ defaultTab = 'files' }: { defaultTab?: 
           <Button size="icon-xs" variant="ghost" title="安全下载" onClick={() => downloadMutation.mutate(row)}>
             <IconDownload className="size-3.5" />
           </Button>
-          <Button size="icon-xs" variant="ghost" title="删除" onClick={() => deleteFileMutation.mutate(row.fileId)}>
+          <Button size="icon-xs" variant="ghost" title="删除" onClick={() => setDeleteTarget({ kind: 'file', file: row })}>
             <IconTrash className="size-3.5 text-destructive" />
           </Button>
         </div>
@@ -294,7 +301,7 @@ export default function FileManagePage({ defaultTab = 'files' }: { defaultTab?: 
           <Button size="icon-xs" variant="ghost" title="编辑" onClick={() => openEditConfig(row)}>
             <IconEdit className="size-3.5" />
           </Button>
-          <Button size="icon-xs" variant="ghost" title="删除" onClick={() => deleteConfigMutation.mutate(row.configId)}>
+          <Button size="icon-xs" variant="ghost" title="删除" onClick={() => setDeleteTarget({ kind: 'config', config: row })}>
             <IconTrash className="size-3.5 text-destructive" />
           </Button>
         </div>
@@ -308,6 +315,7 @@ export default function FileManagePage({ defaultTab = 'files' }: { defaultTab?: 
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="文件与存储管理"
+        subtitle="集中管理业务附件、签名预览下载票据及本地/对象存储多通道配置"
         actions={
           <>
             <input
@@ -498,6 +506,28 @@ export default function FileManagePage({ defaultTab = 'files' }: { defaultTab?: 
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmAlertDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
+        title={deleteTarget?.kind === 'file' ? '删除托管文件' : '删除存储通道配置'}
+        description={
+          deleteTarget?.kind === 'file'
+            ? `确定删除文件「${deleteTarget.file.fileName || `#${deleteTarget.file.fileId}`}」吗？删除后将无法恢复。`
+            : `确定删除存储通道「${deleteTarget?.config.configName ?? ''}（${deleteTarget?.config.configCode ?? ''}）」吗？`
+        }
+        destructive
+        confirmLabel="确认删除"
+        loading={deleteFileMutation.isPending || deleteConfigMutation.isPending}
+        onConfirm={() => {
+          if (!deleteTarget) return;
+          if (deleteTarget.kind === 'file') {
+            deleteFileMutation.mutate(deleteTarget.file.fileId);
+          } else {
+            deleteConfigMutation.mutate(deleteTarget.config.configId, { onSuccess: () => setDeleteTarget(null) });
+          }
+        }}
+      />
     </div>
   );
 }

@@ -4,7 +4,9 @@ import { IconCopy, IconKey, IconPlus, IconRefresh, IconShieldOff } from '@tabler
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
 import { PlatformAccessGate, usePlatformAccess } from '@/components/patterns/platform-access/PlatformAccessGate';
+import { ConfirmAlertDialog } from '@/components/ui/confirm-alert';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { KpiBoard } from '@/components/ui/kpi-board';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -26,6 +28,7 @@ export default function OauthClientPage() {
   const [pageSize, setPageSize] = React.useState(20);
   const [keyword, setKeyword] = React.useState('');
   const [createOpen, setCreateOpen] = React.useState(false);
+  const [disableTarget, setDisableTarget] = React.useState<OAuthClientVO | null>(null);
   const [oneTimeSecret, setOneTimeSecret] = React.useState<{ clientName: string; clientKey: string; clientSecret: string } | null>(null);
   const [form, setForm] = React.useState({
     clientName: '',
@@ -43,6 +46,14 @@ export default function OauthClientPage() {
 
   const clients = query.data?.page?.items ?? query.data?.items ?? query.data?.records ?? [];
   const total = query.data?.page?.total ?? query.data?.total ?? clients.length;
+  const activeClientsCount = React.useMemo(
+    () => clients.filter((row) => row.status === 'ACTIVE' || row.status === '0').length,
+    [clients],
+  );
+  const uniqueScopeCount = React.useMemo(
+    () => new Set(clients.flatMap((row) => row.scopes ?? [])).size,
+    [clients],
+  );
 
   const createMutation = useMutation({
     mutationFn: () =>
@@ -82,6 +93,7 @@ export default function OauthClientPage() {
     mutationFn: (row: OAuthClientVO) => disableOAuthClient(row.clientId, row.version),
     onSuccess: async () => {
       toast.success('客户端已禁用');
+      setDisableTarget(null);
       await queryClient.invalidateQueries({ queryKey: ['integration', 'oauth-clients'] });
     },
     onError: (err) => toast.error(getErrorMessage(err, '禁用客户端失败')),
@@ -128,7 +140,7 @@ export default function OauthClientPage() {
             <IconKey className="size-3.5" />
             轮换密钥
           </Button>
-          <Button size="icon-xs" variant="ghost" title="禁用" onClick={() => disableMutation.mutate(row)}>
+          <Button size="icon-xs" variant="ghost" title="禁用" onClick={() => setDisableTarget(row)}>
             <IconShieldOff className="size-3.5 text-destructive" />
           </Button>
         </div>
@@ -140,6 +152,7 @@ export default function OauthClientPage() {
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="OAuth2 开放应用管理"
+        subtitle="注册第三方接入应用、管理授权 Scope、执行密钥安全轮换与客户端禁用管控"
         actions={
           platformAccess.isVerified ? (
             <>
@@ -173,7 +186,15 @@ export default function OauthClientPage() {
         error={platformAccess.error}
         onVerified={() => void queryClient.invalidateQueries({ queryKey: ['integration', 'oauth-clients'] })}
       >
-        <div className="flex min-h-0 flex-1 flex-col p-4">
+        <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
+          <KpiBoard
+            items={[
+              { id: 'total', label: '已注册开放应用', value: total, tone: 'info' },
+              { id: 'active', label: '启用中应用', value: activeClientsCount, tone: 'success' },
+              { id: 'disabled', label: '已禁用应用', value: Math.max(0, clients.length - activeClientsCount), tone: 'default' },
+              { id: 'scopes', label: '覆盖授权 Scope', value: uniqueScopeCount, tone: 'warning' },
+            ]}
+          />
           <DataTablePro
             className="min-h-0 flex-1"
             columns={columns}
@@ -253,6 +274,19 @@ export default function OauthClientPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmAlertDialog
+        open={Boolean(disableTarget)}
+        onOpenChange={(open) => { if (!open) setDisableTarget(null); }}
+        title="禁用 OAuth2 应用"
+        description={`确定禁用应用「${disableTarget?.clientName ?? ''}（${disableTarget?.clientKey ?? ''}）」吗？禁用后新授权请求将被拦截。`}
+        destructive
+        confirmLabel="确认禁用"
+        loading={disableMutation.isPending}
+        onConfirm={() => {
+          if (disableTarget) disableMutation.mutate(disableTarget);
+        }}
+      />
     </div>
   );
 }

@@ -438,7 +438,7 @@ export default function ProcessManagePage() {
   ];
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
+    <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="流程治理"
         subtitle="统一管理多级业务分类、流程定义台账、版本演进差异、在途实例热迁移与标准化升级包导入导出"
@@ -468,7 +468,8 @@ export default function ProcessManagePage() {
         }
       />
 
-      <div className="flex min-h-[540px] flex-1 overflow-hidden rounded-[12px] border border-border bg-card">
+      <div className="flex min-h-0 flex-1 flex-col p-4">
+        <div className="flex min-h-[540px] flex-1 overflow-hidden rounded-[12px] border border-border bg-card">
         <ResizableSplit
           defaultLeftWidth={240}
           left={
@@ -617,6 +618,7 @@ export default function ProcessManagePage() {
             </div>
           }
         />
+        </div>
       </div>
 
       <VersionGovernanceDrawer

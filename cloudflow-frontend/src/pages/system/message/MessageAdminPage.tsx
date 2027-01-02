@@ -11,6 +11,7 @@ import {
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { ConfirmAlertDialog } from '@/components/ui/confirm-alert';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
@@ -210,10 +211,17 @@ export default function MessageAdminPage({ defaultTab = 'channels' }: { defaultT
     onError: (err) => toast.error(getErrorMessage(err, '渠道测试失败')),
   });
 
+  const [deleteTarget, setDeleteTarget] = React.useState<
+    | { kind: 'channel'; channel: SysMessageChannelVO }
+    | { kind: 'template'; template: SysMessageTemplateVO }
+    | null
+  >(null);
+
   const deleteChannelMutation = useMutation({
     mutationFn: (channelId: number) => deleteMessageChannels([channelId]),
     onSuccess: async () => {
       toast.success('消息渠道已删除');
+      setDeleteTarget(null);
       await queryClient.invalidateQueries({ queryKey: ['msg-admin', 'channels'] });
     },
     onError: (err) => toast.error(getErrorMessage(err, '删除失败')),
@@ -276,6 +284,7 @@ export default function MessageAdminPage({ defaultTab = 'channels' }: { defaultT
     mutationFn: (id: number) => deleteMessageTemplates([id]),
     onSuccess: async () => {
       toast.success('消息模板已删除');
+      setDeleteTarget(null);
       await queryClient.invalidateQueries({ queryKey: ['msg-admin', 'templates'] });
     },
     onError: (err) => toast.error(getErrorMessage(err, '删除失败')),
@@ -376,7 +385,7 @@ export default function MessageAdminPage({ defaultTab = 'channels' }: { defaultT
           <Button size="icon-xs" variant="ghost" title="编辑" onClick={() => openEditChannel(row)}>
             <IconEdit className="size-3.5" />
           </Button>
-          <Button size="icon-xs" variant="ghost" title="删除" onClick={() => deleteChannelMutation.mutate(row.channelId)}>
+          <Button size="icon-xs" variant="ghost" title="删除" onClick={() => setDeleteTarget({ kind: 'channel', channel: row })}>
             <IconTrash className="size-3.5 text-destructive" />
           </Button>
         </div>
@@ -411,7 +420,7 @@ export default function MessageAdminPage({ defaultTab = 'channels' }: { defaultT
           <Button size="icon-xs" variant="ghost" title="编辑" onClick={() => openEditTemplate(row)}>
             <IconEdit className="size-3.5" />
           </Button>
-          <Button size="icon-xs" variant="ghost" title="删除" onClick={() => deleteTemplateMutation.mutate(row.templateId)}>
+          <Button size="icon-xs" variant="ghost" title="删除" onClick={() => setDeleteTarget({ kind: 'template', template: row })}>
             <IconTrash className="size-3.5 text-destructive" />
           </Button>
         </div>
@@ -776,6 +785,25 @@ export default function MessageAdminPage({ defaultTab = 'channels' }: { defaultT
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmAlertDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
+        title={deleteTarget?.kind === 'channel' ? '删除消息发送渠道' : '删除消息模板'}
+        description={
+          deleteTarget?.kind === 'channel'
+            ? `确定删除消息渠道「${deleteTarget.channel.channelName}」吗？删除后关联通道将停止投递。`
+            : `确定删除消息模板「${deleteTarget?.template.templateName ?? ''}（${deleteTarget?.template.templateCode ?? ''}）」吗？`
+        }
+        destructive
+        confirmLabel="确认删除"
+        loading={deleteChannelMutation.isPending || deleteTemplateMutation.isPending}
+        onConfirm={() => {
+          if (!deleteTarget) return;
+          if (deleteTarget.kind === 'channel') deleteChannelMutation.mutate(deleteTarget.channel.channelId);
+          else deleteTemplateMutation.mutate(deleteTarget.template.templateId);
+        }}
+      />
     </div>
   );
 }
