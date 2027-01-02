@@ -64,6 +64,9 @@ public class PaymentRequestServiceImpl extends ServiceImpl<BizPaymentRequestMapp
     @Autowired(required = false)
     private OaBusinessRuleService oaBusinessRuleService;
 
+    @Autowired(required = false)
+    private com.cloudflow.oa.finance.service.FinAccountingService finAccountingService;
+
     @Override
     public Page<BizPaymentRequest> queryPage(Integer pageNum, Integer pageSize, String status, String paymentType, Long userId) {
         return (Page<BizPaymentRequest>) baseMapper.selectPageByDataScope(
@@ -299,6 +302,9 @@ public class PaymentRequestServiceImpl extends ServiceImpl<BizPaymentRequestMapp
         if (updated) {
             updatePurchasePaymentStatus(id, "PAID");
             writeoffPaymentBudget(payment);
+            if (finAccountingService != null) {
+                finAccountingService.generateForPaymentRequest(payment);
+            }
         }
         return updated;
     }

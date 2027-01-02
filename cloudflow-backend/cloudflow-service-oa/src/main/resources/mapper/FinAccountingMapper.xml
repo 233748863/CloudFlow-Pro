@@ -1,0 +1,352 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.oa.finance.mapper.FinAccountingMapper">
+
+    <select id="selectAccounts" resultType="com.cloudflow.oa.finance.domain.FinAccount">
+        SELECT account_id, tenant_id, account_code, account_name, account_type, balance_direction,
+               parent_code, level_no, auxiliary_type, is_leaf, status, deleted, version,
+               create_by, create_time, update_by, update_time
+        FROM fin_account
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="accountType != null and accountType != ''">
+          AND account_type = #{accountType}
+        </if>
+        ORDER BY account_code ASC
+    </select>
+
+    <select id="selectAccountByCode" resultType="com.cloudflow.oa.finance.domain.FinAccount">
+        SELECT account_id, tenant_id, account_code, account_name, account_type, balance_direction,
+               parent_code, level_no, auxiliary_type, is_leaf, status, deleted, version,
+               create_by, create_time, update_by, update_time
+        FROM fin_account
+        WHERE tenant_id = #{tenantId}
+          AND account_code = #{accountCode}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <insert id="insertAccount" useGeneratedKeys="true" keyProperty="accountId">
+        INSERT INTO fin_account
+            (tenant_id, account_code, account_name, account_type, balance_direction, parent_code,
+             level_no, auxiliary_type, is_leaf, status, deleted, version, create_by, create_time, update_by, update_time)
+        VALUES
+            (#{tenantId}, #{accountCode}, #{accountName}, #{accountType}, #{balanceDirection}, #{parentCode},
+             #{levelNo}, #{auxiliaryType}, #{isLeaf}, #{status}, 0, 0, #{createBy}, #{createTime}, #{updateBy}, #{updateTime})
+    </insert>
+
+    <update id="updateAccount">
+        UPDATE fin_account
+        SET account_name = #{accountName},
+            account_type = #{accountType},
+            balance_direction = #{balanceDirection},
+            parent_code = #{parentCode},
+            level_no = #{levelNo},
+            auxiliary_type = #{auxiliaryType},
+            is_leaf = #{isLeaf},
+            status = #{status},
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND account_code = #{accountCode}
+          AND deleted = 0
+    </update>
+
+    <select id="selectVouchers" resultType="com.cloudflow.oa.finance.domain.FinVoucher">
+        SELECT voucher_id, tenant_id, voucher_no, period_month, voucher_date, voucher_word, summary,
+               source_type, source_id, source_no, total_debit, total_credit, status, posted_by,
+               posted_time, reversed_voucher_id, deleted, version, create_by, create_time, update_by, update_time
+        FROM fin_voucher
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="periodMonth != null and periodMonth != ''">
+          AND period_month = #{periodMonth}
+        </if>
+        <if test="status != null and status != ''">
+          AND status = #{status}
+        </if>
+        <if test="sourceType != null and sourceType != ''">
+          AND source_type = #{sourceType}
+        </if>
+        ORDER BY voucher_date DESC, voucher_id DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectVoucherById" resultType="com.cloudflow.oa.finance.domain.FinVoucher">
+        SELECT voucher_id, tenant_id, voucher_no, period_month, voucher_date, voucher_word, summary,
+               source_type, source_id, source_no, total_debit, total_credit, status, posted_by,
+               posted_time, reversed_voucher_id, deleted, version, create_by, create_time, update_by, update_time
+        FROM fin_voucher
+        WHERE tenant_id = #{tenantId}
+          AND voucher_id = #{voucherId}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectVoucherBySource" resultType="com.cloudflow.oa.finance.domain.FinVoucher">
+        SELECT voucher_id, tenant_id, voucher_no, period_month, voucher_date, voucher_word, summary,
+               source_type, source_id, source_no, total_debit, total_credit, status, posted_by,
+               posted_time, reversed_voucher_id, deleted, version, create_by, create_time, update_by, update_time
+        FROM fin_voucher
+        WHERE tenant_id = #{tenantId}
+          AND source_type = #{sourceType}
+          AND source_id = #{sourceId}
+          AND deleted = 0
+          AND status != 'REVERSED'
+        ORDER BY voucher_id DESC
+        LIMIT 1
+    </select>
+
+    <select id="countVouchersByPeriod" resultType="long">
+        SELECT COUNT(1)
+        FROM fin_voucher
+        WHERE tenant_id = #{tenantId}
+          AND period_month = #{periodMonth}
+    </select>
+
+    <insert id="insertVoucher" useGeneratedKeys="true" keyProperty="voucherId">
+        INSERT INTO fin_voucher
+            (tenant_id, voucher_no, period_month, voucher_date, voucher_word, summary, source_type,
+             source_id, source_no, total_debit, total_credit, status, posted_by, posted_time,
+             reversed_voucher_id, deleted, version, create_by, create_time, update_by, update_time)
+        VALUES
+            (#{tenantId}, #{voucherNo}, #{periodMonth}, #{voucherDate}, #{voucherWord}, #{summary}, #{sourceType},
+             #{sourceId}, #{sourceNo}, #{totalDebit}, #{totalCredit}, #{status}, #{postedBy}, #{postedTime},
+             #{reversedVoucherId}, 0, 0, #{createBy}, #{createTime}, #{updateBy}, #{updateTime})
+    </insert>
+
+    <insert id="insertVoucherLine" useGeneratedKeys="true" keyProperty="lineId">
+        INSERT INTO fin_voucher_line
+            (tenant_id, voucher_id, line_no, account_code, account_name, summary,
+             debit_amount, credit_amount, aux_type, aux_id, aux_name)
+        VALUES
+            (#{tenantId}, #{voucherId}, #{lineNo}, #{accountCode}, #{accountName}, #{summary},
+             #{debitAmount}, #{creditAmount}, #{auxType}, #{auxId}, #{auxName})
+    </insert>
+
+    <select id="selectLinesByVoucherId" resultType="com.cloudflow.oa.finance.domain.FinVoucherLine">
+        SELECT line_id, tenant_id, voucher_id, line_no, account_code, account_name, summary,
+               debit_amount, credit_amount, aux_type, aux_id, aux_name
+        FROM fin_voucher_line
+        WHERE tenant_id = #{tenantId}
+          AND voucher_id = #{voucherId}
+        ORDER BY line_no ASC, line_id ASC
+    </select>
+
+    <select id="selectLinesByVoucherIds" resultType="com.cloudflow.oa.finance.domain.FinVoucherLine">
+        SELECT line_id, tenant_id, voucher_id, line_no, account_code, account_name, summary,
+               debit_amount, credit_amount, aux_type, aux_id, aux_name
+        FROM fin_voucher_line
+        WHERE tenant_id = #{tenantId}
+          AND voucher_id IN
+          <foreach collection="voucherIds" item="vid" open="(" separator="," close=")">
+              #{vid}
+          </foreach>
+        ORDER BY voucher_id ASC, line_no ASC, line_id ASC
+    </select>
+
+    <update id="markVoucherPosted">
+        UPDATE fin_voucher
+        SET status = 'POSTED',
+            posted_by = #{postedBy},
+            posted_time = #{postedTime},
+            version = version + 1,
+            update_by = #{postedBy},
+            update_time = #{postedTime}
+        WHERE tenant_id = #{tenantId}
+          AND voucher_id = #{voucherId}
+          AND status = 'DRAFT'
+          AND deleted = 0
+    </update>
+
+    <update id="markVoucherReversed">
+        UPDATE fin_voucher
+        SET status = 'REVERSED',
+            reversed_voucher_id = #{reversedVoucherId},
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND voucher_id = #{voucherId}
+          AND status = 'POSTED'
+          AND deleted = 0
+    </update>
+
+    <select id="selectPostedTrialBalance" resultType="com.cloudflow.oa.finance.mapper.FinAccountingMapper$TrialBalanceRow">
+        SELECT a.account_code AS accountCode,
+               a.account_name AS accountName,
+               a.account_type AS accountType,
+               a.balance_direction AS balanceDirection,
+               COALESCE(SUM(CASE WHEN v.voucher_id IS NOT NULL THEN l.debit_amount ELSE 0 END), 0.00) AS periodDebit,
+               COALESCE(SUM(CASE WHEN v.voucher_id IS NOT NULL THEN l.credit_amount ELSE 0 END), 0.00) AS periodCredit
+        FROM fin_account a
+        LEFT JOIN fin_voucher_line l
+               ON l.tenant_id = a.tenant_id AND l.account_code = a.account_code
+        LEFT JOIN fin_voucher v
+               ON v.voucher_id = l.voucher_id
+              AND v.tenant_id = a.tenant_id
+              AND v.deleted = 0
+              AND v.status IN ('POSTED', 'REVERSED')
+              <if test="periodMonth != null and periodMonth != ''">
+                AND v.period_month = #{periodMonth}
+              </if>
+        WHERE a.tenant_id = #{tenantId}
+          AND a.deleted = 0
+        GROUP BY a.account_code, a.account_name, a.account_type, a.balance_direction
+        ORDER BY a.account_code ASC
+    </select>
+
+    <select id="selectApLedgers" resultType="com.cloudflow.oa.finance.domain.FinApLedger">
+        SELECT ap_id, tenant_id, ap_no, supplier_id, supplier_name, source_type, source_id, source_no,
+               invoice_id, bill_date, due_date, total_amount, paid_amount, unpaid_amount, currency,
+               status, remark, deleted, version, create_by, create_time, update_by, update_time
+        FROM fin_ap_ledger
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="status != null and status != ''">
+          AND status = #{status}
+        </if>
+        <if test="supplierName != null and supplierName != ''">
+          AND supplier_name LIKE CONCAT('%', #{supplierName}, '%')
+        </if>
+        ORDER BY due_date ASC, ap_id DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectApById" resultType="com.cloudflow.oa.finance.domain.FinApLedger">
+        SELECT ap_id, tenant_id, ap_no, supplier_id, supplier_name, source_type, source_id, source_no,
+               invoice_id, bill_date, due_date, total_amount, paid_amount, unpaid_amount, currency,
+               status, remark, deleted, version, create_by, create_time, update_by, update_time
+        FROM fin_ap_ledger
+        WHERE tenant_id = #{tenantId}
+          AND ap_id = #{apId}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectApBySource" resultType="com.cloudflow.oa.finance.domain.FinApLedger">
+        SELECT ap_id, tenant_id, ap_no, supplier_id, supplier_name, source_type, source_id, source_no,
+               invoice_id, bill_date, due_date, total_amount, paid_amount, unpaid_amount, currency,
+               status, remark, deleted, version, create_by, create_time, update_by, update_time
+        FROM fin_ap_ledger
+        WHERE tenant_id = #{tenantId}
+          AND source_type = #{sourceType}
+          AND source_id = #{sourceId}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <insert id="insertApLedger" useGeneratedKeys="true" keyProperty="apId">
+        INSERT INTO fin_ap_ledger
+            (tenant_id, ap_no, supplier_id, supplier_name, source_type, source_id, source_no,
+             invoice_id, bill_date, due_date, total_amount, paid_amount, unpaid_amount, currency,
+             status, remark, deleted, version, create_by, create_time, update_by, update_time)
+        VALUES
+            (#{tenantId}, #{apNo}, #{supplierId}, #{supplierName}, #{sourceType}, #{sourceId}, #{sourceNo},
+             #{invoiceId}, #{billDate}, #{dueDate}, #{totalAmount}, #{paidAmount}, #{unpaidAmount}, #{currency},
+             #{status}, #{remark}, 0, 0, #{createBy}, #{createTime}, #{updateBy}, #{updateTime})
+    </insert>
+
+    <update id="updateApPayment">
+        UPDATE fin_ap_ledger
+        SET paid_amount = #{paidAmount},
+            unpaid_amount = #{unpaidAmount},
+            status = #{status},
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND ap_id = #{apId}
+          AND deleted = 0
+    </update>
+
+    <select id="selectBankStatements" resultType="com.cloudflow.oa.finance.domain.FinBankStatement">
+        SELECT statement_id, tenant_id, bank_account_no, bank_name, tx_date, serial_no, direction,
+               amount, counterparty_name, counterparty_account, purpose, match_status, matched_biz_type,
+               matched_biz_id, matched_biz_no, matched_voucher_id, matched_by, matched_time,
+               deleted, version, create_by, create_time, update_by, update_time
+        FROM fin_bank_statement
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="matchStatus != null and matchStatus != ''">
+          AND match_status = #{matchStatus}
+        </if>
+        <if test="direction != null and direction != ''">
+          AND direction = #{direction}
+        </if>
+        <if test="startDate != null">
+          AND tx_date &gt;= #{startDate}
+        </if>
+        <if test="endDate != null">
+          AND tx_date &lt;= #{endDate}
+        </if>
+        ORDER BY tx_date DESC, statement_id DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectBankStatementById" resultType="com.cloudflow.oa.finance.domain.FinBankStatement">
+        SELECT statement_id, tenant_id, bank_account_no, bank_name, tx_date, serial_no, direction,
+               amount, counterparty_name, counterparty_account, purpose, match_status, matched_biz_type,
+               matched_biz_id, matched_biz_no, matched_voucher_id, matched_by, matched_time,
+               deleted, version, create_by, create_time, update_by, update_time
+        FROM fin_bank_statement
+        WHERE tenant_id = #{tenantId}
+          AND statement_id = #{statementId}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="countBankStatementBySerial" resultType="long">
+        SELECT COUNT(1)
+        FROM fin_bank_statement
+        WHERE tenant_id = #{tenantId}
+          AND bank_account_no = #{bankAccountNo}
+          AND serial_no = #{serialNo}
+          AND deleted = 0
+    </select>
+
+    <insert id="insertBankStatement" useGeneratedKeys="true" keyProperty="statementId">
+        INSERT INTO fin_bank_statement
+            (tenant_id, bank_account_no, bank_name, tx_date, serial_no, direction, amount,
+             counterparty_name, counterparty_account, purpose, match_status, deleted, version,
+             create_by, create_time, update_by, update_time)
+        VALUES
+            (#{tenantId}, #{bankAccountNo}, #{bankName}, #{txDate}, #{serialNo}, #{direction}, #{amount},
+             #{counterpartyName}, #{counterpartyAccount}, #{purpose}, #{matchStatus}, 0, 0,
+             #{createBy}, #{createTime}, #{updateBy}, #{updateTime})
+    </insert>
+
+    <update id="markBankStatementMatched">
+        UPDATE fin_bank_statement
+        SET match_status = #{matchStatus},
+            matched_biz_type = #{matchedBizType},
+            matched_biz_id = #{matchedBizId},
+            matched_biz_no = #{matchedBizNo},
+            matched_voucher_id = #{matchedVoucherId},
+            matched_by = #{matchedBy},
+            matched_time = #{matchedTime},
+            version = version + 1,
+            update_by = #{matchedBy},
+            update_time = #{matchedTime}
+        WHERE tenant_id = #{tenantId}
+          AND statement_id = #{statementId}
+          AND deleted = 0
+    </update>
+
+    <select id="selectPaidPaymentsForMatch" resultType="com.cloudflow.oa.finance.mapper.FinAccountingMapper$PaymentMatchCandidate">
+        SELECT id AS paymentId,
+               payment_no AS paymentNo,
+               payee_name AS payeeName,
+               amount AS amount,
+               bank_serial_no AS bankSerialNo
+        FROM biz_payment_request
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND status = 'PAID'
+        ORDER BY id DESC
+        LIMIT 500
+    </select>
+
+</mapper>

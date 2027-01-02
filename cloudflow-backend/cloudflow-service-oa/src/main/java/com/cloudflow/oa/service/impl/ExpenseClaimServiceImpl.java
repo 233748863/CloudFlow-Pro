@@ -77,6 +77,9 @@ public class ExpenseClaimServiceImpl extends ServiceImpl<BizExpenseClaimMapper, 
     @Autowired
     private IOaBudgetService oaBudgetService;
 
+    @Autowired(required = false)
+    private com.cloudflow.oa.finance.service.FinAccountingService finAccountingService;
+
     @Autowired
     private IOaExpenseStandardService oaExpenseStandardService;
 
@@ -277,6 +280,9 @@ public class ExpenseClaimServiceImpl extends ServiceImpl<BizExpenseClaimMapper, 
         boolean updated = updateById(claim);
         if (updated) {
             writeoffBudget(claim);
+            if (finAccountingService != null) {
+                finAccountingService.generateForExpenseClaim(claim);
+            }
 
             ExpenseClaimPaidEvent event = new ExpenseClaimPaidEvent();
             event.setClaimId(claim.getId());

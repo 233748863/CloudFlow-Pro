@@ -14,7 +14,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
  * @author CloudFlow
  */
 @SpringBootApplication(scanBasePackages = "com.cloudflow", exclude = DataSourceAutoConfiguration.class)
-@MapperScan({"com.cloudflow.oa.mapper", "com.cloudflow.oa.kb.mapper"})
+@MapperScan({"com.cloudflow.oa.mapper", "com.cloudflow.oa.kb.mapper", "com.cloudflow.oa.finance.mapper"})
 @EnableDiscoveryClient
 @EnableFeignClients
 @EnableScheduling
