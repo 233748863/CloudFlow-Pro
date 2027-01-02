@@ -42,6 +42,9 @@ public class OaContractEsignService {
     private final PdfCoordinateEsignEngine esignEngine;
     private final EsignOtpService otpService;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.cloudflow.common.redis.metering.TenantUsageRecorder usageRecorder;
+
     public record OtpDispatchVO(String bizKey, String maskedContact, LocalDateTime expiresAt) { }
 
     public record ContractEsignRequest(
@@ -139,6 +142,10 @@ public class OaContractEsignService {
                 "流水号=" + stamped.getTransactionId() + "，SHA256=" + stamped.getDocumentSha256(),
                 UserContext.getUserId(), OaRecordSupport.userName(), null);
         performance.synchronize(contractId);
+        if (usageRecorder != null) {
+            usageRecorder.increment(contract.getTenantId(),
+                    com.cloudflow.common.redis.metering.TenantUsageRecorder.METRIC_ESIGN_ENVELOPES, 1L);
+        }
 
         return new ContractEsignSummaryVO(
                 contract.getContractId(),

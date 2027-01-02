@@ -21,19 +21,47 @@ public final class OAuthPaths {
     }
 
     public static boolean resource(String method, String path) {
-        if (!"GET".equals(method)) return false;
         String normal = normalized(path);
-        return normal != null && (Set.of("/oauth2/userinfo", "/oauth2/api/system/tenant", "/oauth2/api/crm/customer").contains(normal)
-                || normal.matches("/oauth2/api/crm/customer/[1-9][0-9]{0,18}")
-                || normal.matches("/oauth2/api/workflow/instance/[A-Za-z0-9_-]{1,64}"));
+        if (normal == null) return false;
+        if ("GET".equals(method)) {
+            return Set.of(
+                    "/oauth2/userinfo",
+                    "/oauth2/api/system/tenant",
+                    "/oauth2/api/crm/customer",
+                    "/oauth2/api/oa/contract",
+                    "/oauth2/api/hr/employee").contains(normal)
+                    || normal.matches("/oauth2/api/crm/customer/[1-9][0-9]{0,18}")
+                    || normal.matches("/oauth2/api/workflow/instance/[A-Za-z0-9_-]{1,64}");
+        }
+        if ("POST".equals(method)) {
+            return Set.of(
+                    "/oauth2/api/crm/customer",
+                    "/oauth2/api/crm/lead",
+                    "/oauth2/api/oa/expense").contains(normal);
+        }
+        return false;
     }
 
     public static String scope(String path) {
+        return scope("GET", path);
+    }
+
+    public static String scope(String method, String path) {
         String normal = normalized(path);
-        if ("/oauth2/userinfo".equals(normal)) return "profile";
-        if ("/oauth2/api/system/tenant".equals(normal)) return "system.tenant.read";
-        if (normal != null && normal.startsWith("/oauth2/api/crm/customer")) return "crm.customer.read";
-        if (normal != null && normal.startsWith("/oauth2/api/workflow/instance/")) return "workflow.instance.read";
+        if (normal == null) throw OAuthFailure.forbidden();
+        if ("GET".equals(method)) {
+            if ("/oauth2/userinfo".equals(normal)) return "profile";
+            if ("/oauth2/api/system/tenant".equals(normal)) return "system.tenant.read";
+            if (normal.startsWith("/oauth2/api/crm/customer")) return "crm.customer.read";
+            if (normal.startsWith("/oauth2/api/workflow/instance/")) return "workflow.instance.read";
+            if ("/oauth2/api/oa/contract".equals(normal)) return "oa.contract.read";
+            if ("/oauth2/api/hr/employee".equals(normal)) return "hr.employee.read";
+        }
+        if ("POST".equals(method)) {
+            if ("/oauth2/api/crm/customer".equals(normal)) return "crm.customer.write";
+            if ("/oauth2/api/crm/lead".equals(normal)) return "crm.lead.write";
+            if ("/oauth2/api/oa/expense".equals(normal)) return "oa.expense.write";
+        }
         throw OAuthFailure.forbidden();
     }
 

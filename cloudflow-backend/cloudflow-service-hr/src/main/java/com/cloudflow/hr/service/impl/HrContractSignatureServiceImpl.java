@@ -59,6 +59,9 @@ public class HrContractSignatureServiceImpl implements IHrContractSignatureServi
     private final PdfCoordinateEsignEngine esignEngine;
     private final EsignOtpService esignOtpService;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.cloudflow.common.redis.metering.TenantUsageRecorder usageRecorder;
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long requestSign(Long contractId, HrContractSignaturePayload payload) {
@@ -215,6 +218,10 @@ public class HrContractSignatureServiceImpl implements IHrContractSignatureServi
                 tenantId, id, stamped.getTransactionId(), stamped.getDocumentSha256(),
                 stampReq.getSignIp(), now, now);
         employeeContractMapper.updateSignStatus(tenantId, signature.getContractId(), "SIGNED", now, now);
+        if (usageRecorder != null) {
+            usageRecorder.increment(tenantId,
+                    com.cloudflow.common.redis.metering.TenantUsageRecorder.METRIC_ESIGN_ENVELOPES, 1L);
+        }
 
         return new HrContractEsignResultVO(
                 id,

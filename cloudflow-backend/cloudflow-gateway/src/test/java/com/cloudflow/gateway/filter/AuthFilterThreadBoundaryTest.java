@@ -107,7 +107,7 @@ class AuthFilterThreadBoundaryTest {
                 .build();
         when(sessionVerifier.verifyToken("valid-token")).thenReturn(Mono.just(principal));
         when(sessionVerifier.getExpirationSeconds()).thenReturn(1800L);
-        when(tenantStatusChecker.isAvailable(100001L)).thenReturn(Mono.just(true));
+        when(tenantStatusChecker.checkAccess(100001L)).thenReturn(Mono.just(TenantStatusChecker.TenantAccessState.allow()));
 
         HttpHeaders forwardedHeaders = new HttpHeaders();
         forwardedHeaders.putAll(requestHeaders);
@@ -164,11 +164,32 @@ class AuthFilterThreadBoundaryTest {
                 .build();
         when(sessionVerifier.verifyToken("valid-token")).thenReturn(Mono.just(principal));
         when(sessionVerifier.getExpirationSeconds()).thenReturn(1800L);
-        when(tenantStatusChecker.isAvailable(100001L)).thenReturn(Mono.just(false));
+        when(tenantStatusChecker.checkAccess(100001L)).thenReturn(Mono.just(TenantStatusChecker.TenantAccessState.deny("DISABLED")));
 
         invokeFromNonBlockingThread();
 
         verify(response).setStatusCode(HttpStatus.FORBIDDEN);
+        verifyNoInteractions(chain);
+    }
+
+    @Test
+    void expiredReadOnlyTenantBlocksBusinessPostAndAllowsGet() {
+        LoginSessionPrincipal principal = LoginSessionPrincipal.builder()
+                .userId(9001L)
+                .tenantId(100001L)
+                .username("admin")
+                .build();
+        when(sessionVerifier.verifyToken("valid-token")).thenReturn(Mono.just(principal));
+        when(sessionVerifier.getExpirationSeconds()).thenReturn(1800L);
+        when(tenantStatusChecker.checkAccess(100001L))
+                .thenReturn(Mono.just(TenantStatusChecker.TenantAccessState.readOnly("EXPIRED_READONLY")));
+        when(request.getURI()).thenReturn(URI.create("http://localhost/oa/contract"));
+        when(request.getMethod()).thenReturn(HttpMethod.POST);
+
+        invokeFromNonBlockingThread();
+
+        verify(response).setStatusCode(HttpStatus.FORBIDDEN);
+        assertEquals("READ_ONLY", response.getHeaders().getFirst("X-Tenant-Access-Mode"));
         verifyNoInteractions(chain);
     }
 

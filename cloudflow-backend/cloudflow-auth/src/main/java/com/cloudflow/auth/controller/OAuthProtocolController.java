@@ -146,4 +146,71 @@ public class OAuthProtocolController {
     @RateLimiter(key = "oauth2:resource:ip", time = 60, count = 300, limitType = LimitType.IP)
     public com.cloudflow.common.security.oauth2.OAuthResources.Instance instance(
             @org.springframework.web.bind.annotation.PathVariable String instanceId) { return resources.instance(instanceId); }
+
+    @PostMapping("/api/crm/customer")
+    @SaCheckPermission(value = "crm:customer:add", type = "oauth2")
+    @RepeatSubmit.Disabled
+    @RateLimiter(key = "oauth2:resource:ip", time = 60, count = 120, limitType = LimitType.IP)
+    public com.cloudflow.common.security.oauth2.OAuthResources.CreatedResource createCustomer(
+            @RequestBody OpenApiCustomerCreateDTO body) {
+        return resources.createCustomer(
+                body == null ? null : body.customerName(),
+                body == null ? null : body.customerType(),
+                body == null ? null : body.industry(),
+                body == null ? null : body.phone(),
+                body == null ? null : body.remark());
+    }
+
+    @PostMapping("/api/crm/lead")
+    @SaCheckPermission(value = "crm:lead:add", type = "oauth2")
+    @RepeatSubmit.Disabled
+    @RateLimiter(key = "oauth2:resource:ip", time = 60, count = 120, limitType = LimitType.IP)
+    public com.cloudflow.common.security.oauth2.OAuthResources.CreatedResource createLead(
+            @RequestBody OpenApiLeadCreateDTO body) {
+        return resources.createLead(
+                body == null ? null : body.leadName(),
+                body == null ? null : body.companyName(),
+                body == null ? null : body.phone(),
+                body == null ? null : body.email(),
+                body == null ? null : body.source(),
+                body == null ? null : body.remark());
+    }
+
+    @GetMapping("/api/oa/contract")
+    @SaCheckPermission(value = "oa:contract:list", type = "oauth2")
+    @RateLimiter(key = "oauth2:resource:ip", time = 60, count = 300, limitType = LimitType.IP)
+    public com.cloudflow.common.core.domain.PageResult<com.cloudflow.common.security.oauth2.OAuthResources.ContractSummary> contracts(
+            @org.springframework.web.bind.annotation.RequestParam(defaultValue = "1") int pageNum,
+            @org.springframework.web.bind.annotation.RequestParam(defaultValue = "10") int pageSize,
+            @org.springframework.web.bind.annotation.RequestParam(required = false) String keyword,
+            @org.springframework.web.bind.annotation.RequestParam(required = false) String status) {
+        return resources.contracts(pageNum, pageSize, keyword, status);
+    }
+
+    @PostMapping("/api/oa/expense")
+    @SaCheckPermission(value = "oa:expense:add", type = "oauth2")
+    @RepeatSubmit.Disabled
+    @RateLimiter(key = "oauth2:resource:ip", time = 60, count = 120, limitType = LimitType.IP)
+    public com.cloudflow.common.security.oauth2.OAuthResources.CreatedResource createExpense(
+            @RequestBody OpenApiExpenseCreateDTO body) {
+        return resources.createExpense(
+                body == null ? null : body.title(),
+                body == null ? null : body.amount(),
+                body == null ? null : body.expenseType(),
+                body == null ? null : body.remark());
+    }
+
+    @GetMapping("/api/hr/employee")
+    @SaCheckPermission(value = "hr:employee:list", type = "oauth2")
+    @RateLimiter(key = "oauth2:resource:ip", time = 60, count = 300, limitType = LimitType.IP)
+    public com.cloudflow.common.core.domain.PageResult<com.cloudflow.common.security.oauth2.OAuthResources.EmployeeDirectoryItem> employees(
+            @org.springframework.web.bind.annotation.RequestParam(defaultValue = "1") int pageNum,
+            @org.springframework.web.bind.annotation.RequestParam(defaultValue = "10") int pageSize,
+            @org.springframework.web.bind.annotation.RequestParam(required = false) String keyword) {
+        return resources.employees(pageNum, pageSize, keyword);
+    }
+
+    public record OpenApiCustomerCreateDTO(String customerName, String customerType, String industry, String phone, String remark) { }
+    public record OpenApiLeadCreateDTO(String leadName, String companyName, String phone, String email, String source, String remark) { }
+    public record OpenApiExpenseCreateDTO(String title, java.math.BigDecimal amount, String expenseType, String remark) { }
 }

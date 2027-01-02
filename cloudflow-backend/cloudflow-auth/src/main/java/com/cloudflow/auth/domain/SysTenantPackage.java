@@ -24,6 +24,7 @@ public class SysTenantPackage implements Serializable {
     private Integer maxUsers;
     private Long maxStorageMb;
     private String enabledModules;
+    private String quotaConfigJson;
     private java.math.BigDecimal price;
     private String billingCycle;
     private Integer sortNo;

@@ -78,6 +78,13 @@ public class RemoteAuthController {
             return R.ok(SysTenantStatusVO.of(false, "DISABLED"));
         }
         if (tenant.getExpireTime() != null && LocalDateTime.now().isAfter(tenant.getExpireTime())) {
+            int graceDays = tenant.getGraceReadonlyDays() == null ? 7 : Math.max(0, tenant.getGraceReadonlyDays());
+            if (graceDays > 0) {
+                LocalDateTime graceUntil = tenant.getExpireTime().plusDays(graceDays);
+                if (!LocalDateTime.now().isAfter(graceUntil)) {
+                    return R.ok(SysTenantStatusVO.readOnly("EXPIRED_READONLY", graceUntil));
+                }
+            }
             return R.ok(SysTenantStatusVO.of(false, "EXPIRED"));
         }
         return R.ok(SysTenantStatusVO.of(true, "OK"));

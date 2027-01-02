@@ -133,10 +133,16 @@ public class AuthFilter implements GlobalFilter, Ordered {
                 tenantId == null ? 0L : tenantId,
                 LogSanitizer.limit(principal.getUsername(), 64)));
 
-        return tenantStatusChecker.isAvailable(tenantId)
-                .flatMap(ok -> {
-                    if (!Boolean.TRUE.equals(ok)) {
+        return tenantStatusChecker.checkAccess(tenantId)
+                .flatMap(accessState -> {
+                    if (accessState == null || !accessState.available()) {
                         return tenantDisabled(exchange);
+                    }
+                    if (accessState.readOnly()) {
+                        exchange.getResponse().getHeaders().set("X-Tenant-Access-Mode", "READ_ONLY");
+                        if (isMutatingMethod(exchange.getRequest().getMethod()) && !isReadOnlyAllowedWritePath(path)) {
+                            return tenantReadOnlyBlocked(exchange);
+                        }
                     }
                     ServerHttpRequest mutableReq = exchange.getRequest().mutate()
                             .headers(headers -> {
@@ -158,6 +164,32 @@ public class AuthFilter implements GlobalFilter, Ordered {
                             .build();
                     return chain.filter(exchange.mutate().request(mutableReq).build());
                 });
+    }
+
+    private boolean isMutatingMethod(org.springframework.http.HttpMethod method) {
+        if (method == null) {
+            return false;
+        }
+        String name = method.name();
+        return "POST".equals(name) || "PUT".equals(name) || "PATCH".equals(name) || "DELETE".equals(name);
+    }
+
+    private boolean isReadOnlyAllowedWritePath(String path) {
+        if (!StringUtils.hasText(path)) {
+            return false;
+        }
+        return "/auth/logout".equals(path)
+                || "/auth/switchTenant".equals(path)
+                || "/auth/refresh-token".equals(path);
+    }
+
+    private Mono<Void> tenantReadOnlyBlocked(ServerWebExchange exchange) {
+        ServerHttpResponse response = exchange.getResponse();
+        response.setStatusCode(HttpStatus.FORBIDDEN);
+        response.getHeaders().setContentType(new MediaType("application", "json", StandardCharsets.UTF_8));
+        String body = "{\"code\":40302,\"msg\":\"企业订阅已到期，当前处于只读宽限期，仅允许查看与导出数据，请联系运营续费\"}";
+        DataBuffer buffer = response.bufferFactory().wrap(body.getBytes(StandardCharsets.UTF_8));
+        return response.writeWith(Mono.just(buffer));
     }
 
     private Mono<Void> tenantDisabled(ServerWebExchange exchange) {

@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.auth.saas.mapper.SysUsageMeteringMapper">
+
+    <insert id="upsertDailyMetric">
+        INSERT INTO sys_usage_metric_daily
+            (tenant_id, stat_date, metric_code, usage_value, quota_limit, create_time, update_time)
+        VALUES
+            (#{tenantId}, #{statDate}, #{metricCode}, #{usageValue}, #{quotaLimit}, #{now}, #{now})
+        ON DUPLICATE KEY UPDATE
+            usage_value = VALUES(usage_value),
+            quota_limit = VALUES(quota_limit),
+            update_time = VALUES(update_time)
+    </insert>
+
+    <select id="selectDailyRange" resultType="com.cloudflow.auth.saas.domain.SysUsageMetricDaily">
+        SELECT id, tenant_id, stat_date, metric_code, usage_value, quota_limit, create_time, update_time
+        FROM sys_usage_metric_daily
+        WHERE tenant_id = #{tenantId}
+          AND stat_date &gt;= #{startDate}
+          AND stat_date &lt;= #{endDate}
+        ORDER BY stat_date ASC, metric_code ASC
+    </select>
+
+    <select id="selectMonthlySums" resultType="com.cloudflow.auth.saas.mapper.SysUsageMeteringMapper$MonthlyUsageRow">
+        SELECT metric_code AS metricCode,
+               SUM(usage_value) AS totalUsage,
+               MAX(usage_value) AS maxUsage
+        FROM sys_usage_metric_daily
+        WHERE tenant_id = #{tenantId}
+          AND stat_date &gt;= #{monthStart}
+          AND stat_date &lt;= #{monthEnd}
+        GROUP BY metric_code
+    </select>
+
+    <insert id="insertQuotaAlertIgnore">
+        INSERT IGNORE INTO sys_quota_alert_log
+            (tenant_id, period_month, metric_code, threshold_level, usage_value, quota_limit, action_taken, notified_time)
+        VALUES
+            (#{tenantId}, #{periodMonth}, #{metricCode}, #{thresholdLevel}, #{usageValue}, #{quotaLimit}, #{actionTaken}, #{now})
+    </insert>
+
+    <select id="selectRecentAlerts" resultType="com.cloudflow.auth.saas.domain.SysQuotaAlertLog">
+        SELECT alert_id, tenant_id, period_month, metric_code, threshold_level, usage_value, quota_limit, action_taken, notified_time
+        FROM sys_quota_alert_log
+        WHERE tenant_id = #{tenantId}
+        <if test="periodMonth != null and periodMonth != ''">
+          AND period_month = #{periodMonth}
+        </if>
+        ORDER BY notified_time DESC, alert_id DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="countActiveUsersByTenant" resultType="long">
+        SELECT COUNT(1)
+        FROM sys_user
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND status = '0'
+    </select>
+
+    <select id="countAutoRunsOnDate" resultType="long">
+        SELECT COUNT(1)
+        FROM sys_auto_run
+        WHERE tenant_id = #{tenantId}
+          AND DATE(started_time) = #{statDate}
+    </select>
+
+    <select id="countWebhookDeliveriesOnDate" resultType="long">
+        SELECT COUNT(1)
+        FROM sys_webhook_message
+        WHERE tenant_id = #{tenantId}
+          AND DATE(create_time) = #{statDate}
+    </select>
+
+    <select id="sumOAuthCallsOnDate" resultType="long">
+        SELECT COALESCE(SUM(call_count), 0)
+        FROM sys_oauth2_client_usage_daily
+        WHERE tenant_id = #{tenantId}
+          AND stat_date = #{statDate}
+    </select>
+
+    <select id="selectAllActiveTenantIds" resultType="java.lang.Long">
+        SELECT tenant_id
+        FROM sys_tenant
+        WHERE deleted = 0
+          AND status = '0'
+        ORDER BY tenant_id ASC
+    </select>
+
+    <select id="selectPackageById" resultType="com.cloudflow.auth.domain.SysTenantPackage">
+        SELECT package_id, tenant_id, package_code, package_name, menu_ids, max_users, max_storage_mb,
+               enabled_modules, quota_config_json, price, billing_cycle, sort_no, status, remark, deleted, version
+        FROM sys_tenant_package
+        WHERE package_id = #{packageId}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <insert id="upsertOAuthClientDailyUsage">
+        INSERT INTO sys_oauth2_client_usage_daily
+            (tenant_id, client_id, stat_date, scope_code, http_method, call_count, error_count, create_time, update_time)
+        VALUES
+            (#{tenantId}, #{clientId}, #{statDate}, #{scopeCode}, #{httpMethod}, #{callDelta}, #{errorDelta}, #{now}, #{now})
+        ON DUPLICATE KEY UPDATE
+            call_count = call_count + VALUES(call_count),
+            error_count = error_count + VALUES(error_count),
+            update_time = VALUES(update_time)
+    </insert>
+
+    <select id="selectOAuthClientUsage" resultType="com.cloudflow.auth.saas.mapper.SysUsageMeteringMapper$OAuthClientUsageRow">
+        SELECT client_id AS clientId,
+               stat_date AS statDate,
+               scope_code AS scopeCode,
+               http_method AS httpMethod,
+               call_count AS callCount,
+               error_count AS errorCount
+        FROM sys_oauth2_client_usage_daily
+        WHERE tenant_id = #{tenantId}
+        <if test="clientId != null">
+          AND client_id = #{clientId}
+        </if>
+          AND stat_date &gt;= #{startDate}
+          AND stat_date &lt;= #{endDate}
+        ORDER BY stat_date DESC, call_count DESC
+    </select>
+
+</mapper>

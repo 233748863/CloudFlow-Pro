@@ -61,7 +61,7 @@ public final class OAuthClientRules {
     }
 
     public static List<String> scopes(List<String> values) {
-        List<String> result = distinct(values, 4, true);
+        List<String> result = distinct(values, 12, true);
         result.forEach(OAuthScope::require);
         return result.stream().sorted().toList();
     }

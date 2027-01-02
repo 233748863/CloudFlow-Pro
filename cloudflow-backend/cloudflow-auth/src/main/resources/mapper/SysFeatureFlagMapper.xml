@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.auth.saas.mapper.SysFeatureFlagMapper">
+
+    <select id="selectAllActiveFlags" resultType="com.cloudflow.auth.saas.domain.SysFeatureFlag">
+        SELECT flag_id, flag_key, flag_name, module, description, default_enabled, rollout_pct,
+               enabled_packages_json, status, deleted, version, create_by, create_time, update_by, update_time
+        FROM sys_feature_flag
+        WHERE deleted = 0
+        ORDER BY module ASC, flag_key ASC
+    </select>
+
+    <select id="selectByFlagKey" resultType="com.cloudflow.auth.saas.domain.SysFeatureFlag">
+        SELECT flag_id, flag_key, flag_name, module, description, default_enabled, rollout_pct,
+               enabled_packages_json, status, deleted, version, create_by, create_time, update_by, update_time
+        FROM sys_feature_flag
+        WHERE flag_key = #{flagKey}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectAllActiveOverrides" resultType="com.cloudflow.auth.saas.domain.SysFeatureFlagOverride">
+        SELECT id, flag_key, target_tenant_id, override_mode, remark, deleted,
+               create_by, create_time, update_by, update_time
+        FROM sys_feature_flag_override
+        WHERE deleted = 0
+        ORDER BY flag_key ASC, target_tenant_id ASC
+    </select>
+
+    <select id="selectOverridesByFlagKey" resultType="com.cloudflow.auth.saas.domain.SysFeatureFlagOverride">
+        SELECT id, flag_key, target_tenant_id, override_mode, remark, deleted,
+               create_by, create_time, update_by, update_time
+        FROM sys_feature_flag_override
+        WHERE flag_key = #{flagKey}
+          AND deleted = 0
+        ORDER BY target_tenant_id ASC
+    </select>
+
+    <select id="selectOverride" resultType="com.cloudflow.auth.saas.domain.SysFeatureFlagOverride">
+        SELECT id, flag_key, target_tenant_id, override_mode, remark, deleted,
+               create_by, create_time, update_by, update_time
+        FROM sys_feature_flag_override
+        WHERE flag_key = #{flagKey}
+          AND target_tenant_id = #{targetTenantId}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <insert id="upsertOverride">
+        INSERT INTO sys_feature_flag_override
+            (flag_key, target_tenant_id, override_mode, remark, deleted, create_by, create_time, update_by, update_time)
+        VALUES
+            (#{flagKey}, #{targetTenantId}, #{overrideMode}, #{remark}, 0, #{operator}, #{now}, #{operator}, #{now})
+        ON DUPLICATE KEY UPDATE
+            override_mode = VALUES(override_mode),
+            remark = VALUES(remark),
+            deleted = 0,
+            update_by = VALUES(update_by),
+            update_time = VALUES(update_time)
+    </insert>
+
+    <delete id="removeOverride">
+        DELETE FROM sys_feature_flag_override
+        WHERE flag_key = #{flagKey}
+          AND target_tenant_id = #{targetTenantId}
+    </delete>
+
+    <select id="selectTenantPackageBindings" resultType="com.cloudflow.auth.saas.mapper.SysFeatureFlagMapper$TenantPackageBindingRow">
+        SELECT t.tenant_id AS tenantId, p.package_code AS packageCode
+        FROM sys_tenant t
+        LEFT JOIN sys_tenant_package p ON p.package_id = t.package_id AND p.deleted = 0
+        WHERE t.deleted = 0
+    </select>
+
+</mapper>

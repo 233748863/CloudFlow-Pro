@@ -18,8 +18,11 @@ import com.cloudflow.common.security.oauth2.OAuthIdentity;
 import com.cloudflow.common.security.oauth2.OAuthResourceContext;
 import com.cloudflow.common.security.oauth2.OAuthResources;
 import com.cloudflow.crm.domain.CrmCustomer;
+import com.cloudflow.crm.domain.CrmLead;
 import com.cloudflow.crm.domain.dto.CrmCustomerQueryDTO;
 import com.cloudflow.crm.mapper.CrmCustomerMapper;
+import com.cloudflow.crm.service.ICrmCustomerService;
+import com.cloudflow.crm.service.ICrmLeadService;
 import com.cloudflow.crm.service.remote.OAuthVerificationClient;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -39,6 +42,8 @@ public class CrmSystemRuntimeController {
     private final DataSourceRuntimeManager runtime;
     private final OAuthVerificationClient verifier;
     private final CrmCustomerMapper customers;
+    private final ICrmCustomerService crmCustomerService;
+    private final ICrmLeadService crmLeadService;
 
     @PostMapping("/data-source/apply")
     @Inner(allowedServices = "cloudflow-auth")
@@ -88,6 +93,58 @@ public class CrmSystemRuntimeController {
                 throw OAuthFailure.forbidden();
             }
             return R.ok(view(customer));
+        });
+    }
+
+    @PostMapping("/oauth2/customer/create")
+    @Inner(allowedServices = "cloudflow-auth")
+    @RepeatSubmit.Disabled
+    @SysLog(value = "第三方创建CRM客户", logParams = false)
+    public R<OAuthResources.CreatedResource> createCustomer(@RequestBody OAuthResources.CustomerCreateRequest request) {
+        if (request == null || request.customerName() == null || request.customerName().isBlank()
+                || request.customerName().length() > 120) {
+            throw OAuthFailure.invalid("客户名称必填且不能超过120字符");
+        }
+        OAuthIdentity oauthIdentity = identity(request.tokenHash());
+        return OAuthResourceContext.read(oauthIdentity, "crm.customer.write", () -> {
+            CrmCustomer entity = new CrmCustomer();
+            entity.setCustomerName(request.customerName().trim());
+            entity.setCustomerType(request.customerType() == null || request.customerType().isBlank()
+                    ? "ENTERPRISE" : request.customerType().trim());
+            entity.setIndustry(request.industry());
+            entity.setPhone(request.phone());
+            entity.setRemark(request.remark());
+            entity.setOwnerId(oauthIdentity.userId());
+            entity.setDeptId(oauthIdentity.deptId());
+            crmCustomerService.createCustomer(entity);
+            return R.ok(new OAuthResources.CreatedResource(
+                    entity.getCustomerId(), entity.getCustomerCode(), entity.getStatus()));
+        });
+    }
+
+    @PostMapping("/oauth2/lead/create")
+    @Inner(allowedServices = "cloudflow-auth")
+    @RepeatSubmit.Disabled
+    @SysLog(value = "第三方写入CRM线索", logParams = false)
+    public R<OAuthResources.CreatedResource> createLead(@RequestBody OAuthResources.LeadCreateRequest request) {
+        if (request == null || request.leadName() == null || request.leadName().isBlank()
+                || request.leadName().length() > 120) {
+            throw OAuthFailure.invalid("线索名称必填且不能超过120字符");
+        }
+        OAuthIdentity oauthIdentity = identity(request.tokenHash());
+        return OAuthResourceContext.read(oauthIdentity, "crm.lead.write", () -> {
+            CrmLead lead = new CrmLead();
+            lead.setLeadName(request.leadName().trim());
+            lead.setCompanyName(request.companyName());
+            lead.setPhone(request.phone());
+            lead.setMobile(request.phone());
+            lead.setEmail(request.email());
+            lead.setSource(request.source() == null || request.source().isBlank() ? "OPEN_API" : request.source().trim());
+            lead.setRemark(request.remark());
+            lead.setOwnerId(oauthIdentity.userId());
+            lead.setDeptId(oauthIdentity.deptId());
+            crmLeadService.createLead(lead);
+            return R.ok(new OAuthResources.CreatedResource(lead.getLeadId(), lead.getLeadNo(), lead.getStatus()));
         });
     }
 

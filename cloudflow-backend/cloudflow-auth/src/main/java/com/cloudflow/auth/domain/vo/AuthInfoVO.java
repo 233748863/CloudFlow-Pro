@@ -18,5 +18,6 @@ public class AuthInfoVO {
     private AuthUserProfileVO user;
     private List<String> roles;
     private List<String> permissions;
+    private List<String> enabledFeatureFlags;
     private Boolean forcePasswordChange;
 }

@@ -104,9 +104,10 @@ public class OAuthGatewayAccess implements HttpHeadersFilter, Ordered {
             return invalid(exchange);
         }
         String hash = OAuthDigests.hash(raw);
+        String requiredScope = OAuthPaths.scope(method, path);
         return client.post().uri("http://cloudflow-auth/inner/auth/oauth2/verify")
                 .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue(Map.of("tokenHash", hash, "scope", OAuthPaths.scope(path)))
+                .bodyValue(Map.of("tokenHash", hash, "scope", requiredScope))
                 .retrieve()
                 .onStatus(status -> status.value() == 401, response -> Mono.just(OAuthFailure.unauthenticated()))
                 .onStatus(status -> status.value() == 403, response -> Mono.just(OAuthFailure.forbidden()))
@@ -117,7 +118,7 @@ public class OAuthGatewayAccess implements HttpHeadersFilter, Ordered {
                     if (identity == null || !hash.equals(identity.tokenHash())) {
                         return invalid(exchange);
                     }
-                    if (!identity.scopes().contains(OAuthPaths.scope(path))) {
+                    if (!identity.scopes().contains(requiredScope)) {
                         return fail(exchange, 403, "insufficient_scope", "第三方授权不包含此项访问");
                     }
                     return tokenProjector.project(identity)

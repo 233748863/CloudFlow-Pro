@@ -8,6 +8,7 @@ import com.cloudflow.auth.platform.PlatformAccessProperties;
 import com.cloudflow.auth.platform.PlatformAccessService;
 import com.cloudflow.auth.service.ISysTenantService;
 import com.cloudflow.auth.tenantpackage.TenantAssignmentService;
+import com.cloudflow.auth.tenantpackage.TenantProvisionResultVO;
 import com.cloudflow.auth.tenantpackage.TenantSaveRequest;
 import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
@@ -81,10 +82,18 @@ public class SysTenantController {
     @RepeatSubmit
     @SaCheckPermission("system:tenant:add")
     @RateLimiter(key = "auth:tenant:manage", time = 60, count = 20, limitType = LimitType.USER)
-    @SysLog(value = "新增租户并分配套餐", logParams = false)
-    public R<Void> add(@RequestBody @Valid TenantSaveRequest request) {
-        assignments.create(request);
-        return R.ok();
+    @SysLog(value = "新增租户并一键初始化工作空间", logParams = false)
+    public R<TenantProvisionResultVO> add(@RequestBody @Valid TenantSaveRequest request) {
+        return R.ok(assignments.createAndProvision(request));
+    }
+
+    @PostMapping("/{tenantId}/provision")
+    @RepeatSubmit
+    @SaCheckPermission("system:tenant:edit")
+    @RateLimiter(key = "auth:tenant:manage", time = 60, count = 20, limitType = LimitType.USER)
+    @SysLog(value = "一键初始化企业租户工作空间", logParams = false)
+    public R<TenantProvisionResultVO> provision(@PathVariable("tenantId") Long tenantId) {
+        return R.ok(assignments.provisionExisting(tenantId));
     }
 
     @PutMapping

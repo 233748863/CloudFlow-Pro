@@ -62,4 +62,17 @@ class TenantStatusCheckerTest {
         assertFalse(checker.isAvailable(42L).block());
         verify(exchange, times(2)).exchange(any());
     }
+
+    @Test
+    void expiredReadOnlyTenantCachesReadOnlyGraceState() {
+        ExchangeFunction exchange = mock(ExchangeFunction.class);
+        when(exchange.exchange(any())).thenReturn(
+                response("{\"code\":200,\"data\":{\"available\":true,\"readOnly\":true,\"reason\":\"EXPIRED_READONLY\"}}"));
+        TenantStatusChecker checker = checker(exchange);
+        TenantStatusChecker.TenantAccessState state = checker.checkAccess(99L).block();
+        assertTrue(state.available());
+        assertTrue(state.readOnly());
+        assertTrue("EXPIRED_READONLY".equals(state.reason()));
+        verify(exchange, times(1)).exchange(any());
+    }
 }

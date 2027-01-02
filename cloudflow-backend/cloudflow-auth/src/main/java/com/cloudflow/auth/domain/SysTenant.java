@@ -67,6 +67,11 @@ public class SysTenant {
     private LocalDateTime expireTime;
 
     /**
+     * 到期后只读宽限天数（0 表示到期立即停服，大于 0 在宽限期内允许只读查看并拦截写操作）
+     */
+    private Integer graceReadonlyDays;
+
+    /**
      * 用户数量限制
      */
     private Integer userLimit;

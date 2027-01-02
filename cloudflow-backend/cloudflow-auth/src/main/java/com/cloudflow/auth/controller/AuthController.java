@@ -108,6 +108,9 @@ public class AuthController {
     private final TotpService totpService;
     private final PlatformAccessProperties platformAccessProperties;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.cloudflow.auth.saas.service.FeatureFlagService featureFlagService;
+
     @PostMapping("/login")
     @SaIgnore
     @RepeatSubmit.Disabled
@@ -361,6 +364,7 @@ public class AuthController {
                 .user(profile)
                 .roles(roles)
                 .permissions(permissions)
+                .enabledFeatureFlags(featureFlagService == null ? List.of() : featureFlagService.listEnabledFlagsForTenant(tenantId))
                 .forcePasswordChange(forcePasswordChange)
                 .build());
     }

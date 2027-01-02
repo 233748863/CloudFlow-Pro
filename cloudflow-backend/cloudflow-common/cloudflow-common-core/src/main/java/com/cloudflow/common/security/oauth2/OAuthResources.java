@@ -28,4 +28,37 @@ public final class OAuthResources {
             LocalDateTime endTime, String formState, Map<String, Object> formFields) {
         public Instance { formFields = java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(formFields)); }
     }
+
+    public record CustomerCreateRequest(
+            String tokenHash, String customerName, String customerType, String industry, String phone, String remark) {
+        @Override public String toString() { return "OAuthCustomerCreateRequest[REDACTED]"; }
+    }
+
+    public record LeadCreateRequest(
+            String tokenHash, String leadName, String companyName, String phone, String email, String source, String remark) {
+        @Override public String toString() { return "OAuthLeadCreateRequest[REDACTED]"; }
+    }
+
+    public record ContractQuery(String tokenHash, int pageNum, int pageSize, String keyword, String status) {
+        @Override public String toString() { return "OAuthContractQuery[REDACTED]"; }
+    }
+
+    public record ContractSummary(
+            Long contractId, String contractNo, String contractName, String counterpartyName,
+            java.math.BigDecimal amount, String currency, String status, Integer signedFlag) { }
+
+    public record ExpenseCreateRequest(
+            String tokenHash, String title, java.math.BigDecimal amount, String expenseType, String remark) {
+        @Override public String toString() { return "OAuthExpenseCreateRequest[REDACTED]"; }
+    }
+
+    public record EmployeeQuery(String tokenHash, int pageNum, int pageSize, String keyword) {
+        @Override public String toString() { return "OAuthEmployeeQuery[REDACTED]"; }
+    }
+
+    public record EmployeeDirectoryItem(
+            Long employeeId, String employeeNo, String name, String deptName,
+            String positionName, String employeeStatus, java.time.LocalDate hireDate) { }
+
+    public record CreatedResource(Long id, String bizNo, String status) { }
 }

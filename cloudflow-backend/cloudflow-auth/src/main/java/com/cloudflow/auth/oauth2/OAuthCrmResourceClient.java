@@ -13,5 +13,9 @@ public interface OAuthCrmResourceClient {
     R<PageResult<OAuthResources.Customer>> query(@RequestBody OAuthResources.CustomerQuery request);
     @PostMapping("/customer")
     R<OAuthResources.Customer> detail(@RequestBody OAuthResources.CustomerRequest request);
+    @PostMapping("/customer/create")
+    R<OAuthResources.CreatedResource> createCustomer(@RequestBody OAuthResources.CustomerCreateRequest request);
+    @PostMapping("/lead/create")
+    R<OAuthResources.CreatedResource> createLead(@RequestBody OAuthResources.LeadCreateRequest request);
 }
 

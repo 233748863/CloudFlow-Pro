@@ -33,6 +33,9 @@ public class TenantAssignmentService {
     private final ReportDatasetRegistration reportDatasets;
 
     @Autowired(required = false)
+    private TenantOnboardingProvisioner onboardingProvisioner;
+
+    @Autowired(required = false)
     private TenantPermissionPolicy tenantPermissionPolicy;
 
     @HighRiskAction
@@ -62,6 +65,35 @@ public class TenantAssignmentService {
             });
         } catch (DuplicateKeyException duplicate) { throw duplicateCode(); }
         catch (RuleViolation invalid) { throw selection(invalid); }
+    }
+
+    @HighRiskAction
+    @Audit(name = "新增租户并一键初始化工作空间", highRisk = true)
+    public TenantProvisionResultVO createAndProvision(TenantSaveRequest request) {
+        Operator operator = access.requireRecent("system:tenant:add");
+        SysTenant saved = create(request);
+        if (onboardingProvisioner == null) {
+            return new TenantProvisionResultVO(
+                    saved.getTenantId(), saved.getTenantCode(), null, null, null, null, null, 0, 0, 0, false);
+        }
+        return onboardingProvisioner.provision(saved, String.valueOf(operator.userId()));
+    }
+
+    @HighRiskAction
+    @Audit(name = "手动补跑租户初始化引导", highRisk = true)
+    public TenantProvisionResultVO provisionExisting(Long tenantId) {
+        Operator operator = access.requireRecent("system:tenant:edit");
+        if (tenantId == null || tenantId <= 0) {
+            throw TenantPackageFailure.invalid();
+        }
+        SysTenant tenant = store.read(mapper -> mapper.tenant(tenantId));
+        if (tenant == null) {
+            throw new TenantPackageFailure("TENANT_NOT_FOUND", "租户不存在", 404);
+        }
+        if (onboardingProvisioner == null) {
+            throw new TenantPackageFailure("PROVISIONER_UNAVAILABLE", "租户初始化组件未就绪", 503);
+        }
+        return onboardingProvisioner.provision(tenant, String.valueOf(operator.userId()));
     }
 
     @HighRiskAction

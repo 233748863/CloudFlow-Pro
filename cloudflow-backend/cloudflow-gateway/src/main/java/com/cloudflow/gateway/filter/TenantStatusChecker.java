@@ -39,7 +39,21 @@ public class TenantStatusChecker implements SysConfigChangeListener {
     private final WebClient webClient;
     private final ReactiveSysConfigService reactiveSysConfigService;
 
-    private Cache<Long, Boolean> cache;
+    private Cache<Long, TenantAccessState> cache;
+
+    public record TenantAccessState(boolean available, boolean readOnly, String reason) {
+        public static TenantAccessState allow() {
+            return new TenantAccessState(true, false, "OK");
+        }
+
+        public static TenantAccessState readOnly(String reason) {
+            return new TenantAccessState(true, true, reason == null ? "EXPIRED_READONLY" : reason);
+        }
+
+        public static TenantAccessState deny(String reason) {
+            return new TenantAccessState(false, false, reason == null ? "DISABLED" : reason);
+        }
+    }
 
     public TenantStatusChecker(WebClient.Builder tenantStatusWebClientBuilder,
                                ReactiveSysConfigService reactiveSysConfigService) {
@@ -63,11 +77,17 @@ public class TenantStatusChecker implements SysConfigChangeListener {
      * @return Mono.just(true) 可通过；Mono.just(false) 拒绝
      */
     public Mono<Boolean> isAvailable(Long tenantId) {
+        return checkAccess(tenantId).map(TenantAccessState::available);
+    }
+
+    /**
+     * 返回租户详细访问态：正常可用、到期只读宽限期或完全停用。
+     */
+    public Mono<TenantAccessState> checkAccess(Long tenantId) {
         if (tenantId == null) {
-            // 未识别到租户，不在此处拦截，留给业务侧/网关其他过滤器处理
-            return Mono.just(true);
+            return Mono.just(TenantAccessState.allow());
         }
-        Boolean cached = cache.getIfPresent(tenantId);
+        TenantAccessState cached = cache.getIfPresent(tenantId);
         if (cached != null) {
             return Mono.just(cached);
         }
@@ -78,18 +98,29 @@ public class TenantStatusChecker implements SysConfigChangeListener {
                 .timeout(Duration.ofSeconds(reactiveSysConfigService.getLong(
                         SysConfigKeys.GATEWAY_TENANT_STATUS_TIMEOUT_SECONDS,
                         3L)))
-                .map(response -> !Boolean.FALSE.equals(response.data().available()))
-                .doOnNext(ok -> cache.put(tenantId, ok))
+                .map(response -> {
+                    if (response == null || response.data() == null) {
+                        throw new IllegalStateException("empty tenant status wrapper");
+                    }
+                    TenantStatus data = response.data();
+                    if (Boolean.FALSE.equals(data.available())) {
+                        return TenantAccessState.deny(data.reason());
+                    }
+                    if (Boolean.TRUE.equals(data.readOnly())) {
+                        return TenantAccessState.readOnly(data.reason());
+                    }
+                    return TenantAccessState.allow();
+                })
+                .doOnNext(state -> cache.put(tenantId, state))
                 .onErrorResume(ex -> {
                     log.warn("查询租户状态失败，fail-open 放行: tenantId={}, err={}", tenantId, ex.getMessage());
-                    // fail-open，但不写缓存避免下次还是被失败放行
-                    return Mono.just(true);
+                    return Mono.just(TenantAccessState.allow());
                 });
     }
 
     private record TenantStatusResponse(TenantStatus data) {}
 
-    private record TenantStatus(Boolean available) {}
+    private record TenantStatus(Boolean available, Boolean readOnly, String reason) {}
 
     @Override
     public void onSysConfigChanged(SysConfigChangeEvent event) {
