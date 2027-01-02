@@ -355,6 +355,11 @@ CREATE TABLE crm_quote (
   attachment_url     VARCHAR(1000)   DEFAULT NULL COMMENT '附件地址',
   remark             VARCHAR(500)    DEFAULT NULL COMMENT '备注',
   status             VARCHAR(20)     DEFAULT 'DRAFT' COMMENT '报价状态(DRAFT/PENDING/APPROVED/REJECTED/SENT/ACCEPTED/EXPIRED)',
+  parent_quote_id    BIGINT(20)      DEFAULT NULL COMMENT '父版本报价ID',
+  revision_no        INT             NOT NULL DEFAULT 1 COMMENT '报价修订版本号(V1/V2...)',
+  customer_signed_flag TINYINT(1)    NOT NULL DEFAULT 0 COMMENT '客户是否已线上签收确认(0否 1是)',
+  customer_signed_by VARCHAR(64)     DEFAULT NULL COMMENT '客户签收人',
+  customer_signed_time DATETIME      DEFAULT NULL COMMENT '客户签收时间',
   deleted            TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '逻辑删除(0=未删除 1=已删除)',
   version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
   create_by          VARCHAR(64)     DEFAULT '' COMMENT '创建者',
@@ -365,6 +370,7 @@ CREATE TABLE crm_quote (
   UNIQUE KEY uk_crm_quote_no (tenant_id, quote_no),
   KEY idx_crm_quote_customer (tenant_id, customer_id),
   KEY idx_crm_quote_opportunity (tenant_id, opportunity_id),
+  KEY idx_crm_quote_parent (tenant_id, parent_quote_id, deleted),
   KEY idx_crm_quote_status (tenant_id, status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='CRM报价单表';
 
@@ -506,6 +512,9 @@ CREATE TABLE crm_service_ticket (
   sla_status         VARCHAR(30)     NOT NULL DEFAULT 'NOT_APPLICABLE' COMMENT 'SLA状态(NOT_APPLICABLE/ONGOING/PAUSED/RESPONSE_BREACHED/RESOLUTION_BREACHED/FULFILLED)',
   response_breached_flag TINYINT(1)  NOT NULL DEFAULT 0 COMMENT '是否首次响应违约',
   resolution_breached_flag TINYINT(1) NOT NULL DEFAULT 0 COMMENT '是否解决违约',
+  csat_score         TINYINT         DEFAULT NULL COMMENT '客户满意度评分(1-5)',
+  csat_comment       VARCHAR(500)    DEFAULT NULL COMMENT '客户满意度评价',
+  csat_time          DATETIME        DEFAULT NULL COMMENT '客户评价时间',
   deleted            TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '逻辑删除(0=未删除 1=已删除)',
   version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
   create_by          VARCHAR(64)     DEFAULT '' COMMENT '创建者',
@@ -680,6 +689,7 @@ CREATE TABLE crm_activity (
   complete_time      DATETIME        DEFAULT NULL COMMENT '完成时间',
   overdue_flag       TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '任务是否逾期',
   attachment_url     VARCHAR(1000)   DEFAULT NULL COMMENT '附件',
+  internal_only      TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '是否仅内部可见备注(1不向客户门户暴露)',
   deleted            TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '逻辑删除(0=未删除 1=已删除)',
   version            INT             NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
   create_by          VARCHAR(64)     DEFAULT '' COMMENT '创建者',
@@ -1466,5 +1476,33 @@ CREATE TABLE IF NOT EXISTS crm_saved_view (
   PRIMARY KEY (view_id),
   KEY idx_crm_saved_view_obj (tenant_id, object_type, share_scope, owner_id, deleted)
 ) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='CRM对象可保存共享多视图配置';
+
+-- 50. CRM 移动外勤结构化签到表
+DROP TABLE IF EXISTS crm_field_checkin;
+CREATE TABLE crm_field_checkin (
+  checkin_id BIGINT NOT NULL AUTO_INCREMENT COMMENT '外勤签到主键',
+  tenant_id BIGINT NOT NULL COMMENT '租户ID',
+  customer_id BIGINT NOT NULL COMMENT '拜访客户ID',
+  customer_name VARCHAR(128) DEFAULT NULL COMMENT '客户名称',
+  opportunity_id BIGINT DEFAULT NULL COMMENT '关联商机ID',
+  user_id BIGINT NOT NULL COMMENT '签到业务员ID',
+  user_name VARCHAR(64) NOT NULL COMMENT '业务员姓名',
+  visit_type VARCHAR(24) NOT NULL DEFAULT 'ROUTINE' COMMENT '拜访类型(ONSITE_DEMO/CONTRACT_SIGN/AFTER_SALES/ROUTINE)',
+  latitude DECIMAL(10,6) NOT NULL COMMENT '签到纬度',
+  longitude DECIMAL(10,6) NOT NULL COMMENT '签到经度',
+  address VARCHAR(300) DEFAULT NULL COMMENT '地理逆编码地址',
+  distance_meters INT DEFAULT NULL COMMENT '距目标客户坐标距离(米)',
+  geofence_valid_flag TINYINT(1) NOT NULL DEFAULT 1 COMMENT '围栏是否有效(1有效 0偏离)',
+  photo_url VARCHAR(500) DEFAULT NULL COMMENT '现场门头照URL',
+  visit_summary VARCHAR(1000) DEFAULT NULL COMMENT '结构化拜访纪要',
+  next_step VARCHAR(500) DEFAULT NULL COMMENT '下一步行动计划',
+  checkin_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '签到时间',
+  deleted TINYINT(1) NOT NULL DEFAULT 0 COMMENT '逻辑删除',
+  create_by VARCHAR(64) DEFAULT NULL COMMENT '创建者',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (checkin_id),
+  KEY idx_crm_fc_customer (tenant_id, customer_id, checkin_time),
+  KEY idx_crm_fc_user (tenant_id, user_id, checkin_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='CRM移动外勤结构化签到表';
 
 SET FOREIGN_KEY_CHECKS = 1;

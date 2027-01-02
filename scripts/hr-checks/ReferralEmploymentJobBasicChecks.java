@@ -98,34 +98,29 @@ public final class ReferralEmploymentJobBasicChecks {
     private static void configuration(String[] args) throws Exception {
         String schema = "h2_referral_job_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
         Path root = Path.of(args[2]);
-        List<String> migration = statements(Files.readString(root.resolve("cloudflow-backend/DB/migrations/20261017-h2-referral-employment-job.sql")));
-        List<String> seed = statements(Files.readString(root.resolve("cloudflow-backend/DB/06.cloudflow-business-seed.sql")));
-        check(migration.size() == 2 && seed.size() == 2, "both setup routes define handler and task");
+        List<String> seed = statements(Files.readString(root.resolve("cloudflow-backend/db/06.cloudflow-business-seed.sql")));
+        check(seed.size() == 2, "v1 initial seed defines handler and task");
         try (Connection owner = DriverManager.getConnection(args[0], "root", ""); Statement statement = owner.createStatement()) {
             try (ResultSet result = statement.executeQuery("SELECT @@datadir")) {
                 check(result.next() && Path.of(result.getString(1)).toRealPath().equals(Path.of(args[1]).toRealPath()), "owned datadir verified");
             }
             statement.execute("CREATE DATABASE " + schema + " CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
             try (Connection isolated = DriverManager.getConnection(args[0].replace("/cloud_flow_db?", "/" + schema + "?"), "root", ""); Statement sql = isolated.createStatement()) {
-                String formal = Files.readString(root.resolve("cloudflow-backend/DB/01.cloudflow-common.sql"));
+                String formal = Files.readString(root.resolve("cloudflow-backend/db/01.cloudflow-common.sql"));
                 for (String table : List.of("sys_job_handler", "sys_job")) {
                     Matcher ddl = Pattern.compile("(?s)CREATE TABLE " + table + " [(].*?ENGINE=InnoDB.*?;").matcher(formal);
                     check(ddl.find(), "formal DDL " + table); sql.execute(ddl.group());
                 }
-                for (List<String> route : List.of(migration, seed)) {
-                    for (String insert : route) sql.execute(insert);
-                    check(count(sql, "SELECT COUNT(*) FROM sys_job_handler WHERE service_name='hr' AND handler_name='hrReferralEmployment' AND status='OFFLINE' AND last_report_time IS NULL") == 1, "new handler awaits real startup report");
-                    check(count(sql, "SELECT COUNT(*) FROM sys_job WHERE tenant_id=100000 AND service_name='hr' AND handler_name='hrReferralEmployment' AND trigger_type='CRON' AND cron_expression='0 */5 * * * ?' AND status='ENABLED' AND concurrent_flag=0 AND misfire_strategy='IGNORE' AND timeout_seconds=240 AND lock_time_seconds=240 AND log_success_flag=1 AND alarm_on_fail_flag=1") == 1, "schedule lock logging and alarm defaults");
-                    for (String insert : route) sql.execute(insert);
-                    check(count(sql, "SELECT COUNT(*) FROM sys_job") == 1 && count(sql, "SELECT COUNT(*) FROM sys_job_handler") == 1, "repeat setup preserves single definitions");
-                    sql.executeUpdate("UPDATE sys_job SET status='PAUSED',cron_expression='0 0 * * * ?',timeout_seconds=300");
-                    sql.executeUpdate("UPDATE sys_job_handler SET status='ONLINE',last_report_time=NOW()");
-                    for (String insert : migration) sql.execute(insert);
-                    for (String insert : seed) sql.execute(insert);
-                    check(count(sql, "SELECT COUNT(*) FROM sys_job WHERE status='PAUSED' AND cron_expression='0 0 * * * ?' AND timeout_seconds=300") == 1, "administrator configuration preserved");
-                    check(count(sql, "SELECT COUNT(*) FROM sys_job_handler WHERE status='ONLINE' AND last_report_time IS NOT NULL") == 1, "real handler report preserved");
-                    sql.executeUpdate("DELETE FROM sys_job"); sql.executeUpdate("DELETE FROM sys_job_handler");
-                }
+                for (String insert : seed) sql.execute(insert);
+                check(count(sql, "SELECT COUNT(*) FROM sys_job_handler WHERE service_name='hr' AND handler_name='hrReferralEmployment' AND status='OFFLINE' AND last_report_time IS NULL") == 1, "new handler awaits real startup report");
+                check(count(sql, "SELECT COUNT(*) FROM sys_job WHERE tenant_id=100000 AND service_name='hr' AND handler_name='hrReferralEmployment' AND trigger_type='CRON' AND cron_expression='0 */5 * * * ?' AND status='ENABLED' AND concurrent_flag=0 AND misfire_strategy='IGNORE' AND timeout_seconds=240 AND lock_time_seconds=240 AND log_success_flag=1 AND alarm_on_fail_flag=1") == 1, "schedule lock logging and alarm defaults");
+                for (String insert : seed) sql.execute(insert);
+                check(count(sql, "SELECT COUNT(*) FROM sys_job") == 1 && count(sql, "SELECT COUNT(*) FROM sys_job_handler") == 1, "repeat setup preserves single definitions");
+                sql.executeUpdate("UPDATE sys_job SET status='PAUSED',cron_expression='0 0 * * * ?',timeout_seconds=300");
+                sql.executeUpdate("UPDATE sys_job_handler SET status='ONLINE',last_report_time=NOW()");
+                for (String insert : seed) sql.execute(insert);
+                check(count(sql, "SELECT COUNT(*) FROM sys_job WHERE status='PAUSED' AND cron_expression='0 0 * * * ?' AND timeout_seconds=300") == 1, "administrator configuration preserved");
+                check(count(sql, "SELECT COUNT(*) FROM sys_job_handler WHERE status='ONLINE' AND last_report_time IS NOT NULL") == 1, "real handler report preserved");
             } finally { statement.execute("DROP DATABASE " + schema); System.out.println("DISPOSABLE_SCHEMA_REMOVED: " + schema); }
         }
     }

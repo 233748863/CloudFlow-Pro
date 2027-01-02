@@ -39,10 +39,10 @@ SELECT NOT EXISTS(SELECT 1 FROM sys_data_source_config)
 DROP TEMPORARY TABLE data_source_demo_seed_guard;
 CREATE TEMPORARY TABLE tenant_package_demo_seed_guard (passed TINYINT NOT NULL CHECK (passed = 1));
 INSERT INTO tenant_package_demo_seed_guard
-SELECT NOT EXISTS(SELECT 1 FROM sys_tenant_package)
- AND NOT EXISTS(SELECT 1 FROM sys_tenant_package_sync)
- AND NOT EXISTS(SELECT 1 FROM sys_tenant_package_sync_item)
- AND NOT EXISTS(SELECT 1 FROM sys_tenant WHERE package_id IS NOT NULL OR package_version IS NOT NULL OR package_override IS NOT NULL OR effective_menu_ids IS NOT NULL);
+SELECT NOT EXISTS(SELECT 1 FROM sys_tenant_package WHERE tenant_id <> 900000)
+ AND NOT EXISTS(SELECT 1 FROM sys_tenant_package_sync WHERE tenant_id <> 900000)
+ AND NOT EXISTS(SELECT 1 FROM sys_tenant_package_sync_item WHERE tenant_id <> 900000)
+ AND NOT EXISTS(SELECT 1 FROM sys_tenant WHERE tenant_id <> 900000 AND (package_id IS NOT NULL OR package_version IS NOT NULL OR package_override IS NOT NULL OR effective_menu_ids IS NOT NULL));
 DROP TEMPORARY TABLE tenant_package_demo_seed_guard;
 CREATE TEMPORARY TABLE im_demo_seed_guard (passed TINYINT NOT NULL CHECK (passed = 1));
 INSERT INTO im_demo_seed_guard
@@ -10294,6 +10294,104 @@ VALUES
  '实发环比增长 +4400.00 元（+20.75%），触发高波动预警（年终结账奖金待人工确认）', 28000.00, 33000.00, 3200.00, 3800.00, 21200.00, 25600.00, 4400.00, 20.75,
  '[{"itemKey":"BASE_GROSS","itemName":"基础应发变动","direction":"NEUTRAL","prevAmount":22000.00,"currAmount":22000.00,"netImpact":0.00,"formulaNote":"本期基础应发 22000.00 - 上期 22000.00"},{"itemKey":"VARIABLE_EARNING","itemName":"加班/提成/奖金变动","direction":"INCREASE","prevAmount":6000.00,"currAmount":11000.00,"netImpact":5000.00,"formulaNote":"本期浮动收入 11000.00 - 上期 6000.00（含年终结账奖金 5000.00）"},{"itemKey":"BENEFIT_PERSONAL","itemName":"社保公积金个人扣款差","direction":"NEUTRAL","prevAmount":3600.00,"currAmount":3600.00,"netImpact":0.00,"formulaNote":"上期扣款 3600.00 - 本期 3600.00"},{"itemKey":"PERSONAL_TAX","itemName":"累计预扣个税差","direction":"DECREASE","prevAmount":3200.00,"currAmount":3800.00,"netImpact":-600.00,"formulaNote":"上期个税 3200.00 - 本期 3800.00"}]',
  0, NULL, NULL, NULL, 0, 0, 'admin', '2026-12-31 11:30:40', 'admin', '2026-12-31 11:30:40');
+
+-- [DEMO-DICT-AND-INVOICE-SEED-START]
+-- 补齐演示租户高频数据字典明细（每类补齐 4 项真实业务枚举）
+INSERT INTO cloud_flow_db.sys_dict_data (
+  tenant_id, dict_sort, dict_label, dict_value, dict_type,
+  css_class, list_class, is_default, status, risk_level, version,
+  remark, create_by, create_time, update_by, update_time
+)
+SELECT
+  dt.tenant_id,
+  seed.dict_sort,
+  seed.dict_label,
+  seed.dict_value,
+  dt.dict_type,
+  '',
+  seed.list_class,
+  seed.is_default,
+  '0',
+  'LOW',
+  1,
+  seed.remark,
+  'seed',
+  NOW(),
+  'seed',
+  NOW()
+FROM cloud_flow_db.sys_dict_type dt
+JOIN (
+  SELECT '客户等级' AS target_name, 10 AS dict_sort, '战略大客户 (KA)' AS dict_label, 'KA' AS dict_value, 'primary' AS list_class, 'N' AS is_default, '年度签约额高、配备专属客户成功经理' AS remark
+  UNION ALL SELECT '客户等级', 20, '重点合作客户 (A类)', 'KEY_A', 'success', 'N', '核心复购客户，享有优先响应 SLA'
+  UNION ALL SELECT '客户等级', 30, '常规签约客户 (B类)', 'NORMAL_B', 'info', 'Y', '标准履约与常规回访周期客户'
+  UNION ALL SELECT '客户等级', 40, '潜在培育客户 (C类)', 'POTENTIAL_C', 'default', 'N', '商机培育阶段，由销售线索持续跟进'
+  UNION ALL SELECT '线索来源', 10, '官网表单咨询', 'WEBSITE', 'primary', 'Y', '来自品牌官网与产品落地页预约演示'
+  UNION ALL SELECT '线索来源', 20, '渠道伙伴推荐', 'PARTNER', 'success', 'N', '生态渠道商或集成合作伙伴报备'
+  UNION ALL SELECT '线索来源', 30, '老客户转介绍', 'REFERRAL', 'info', 'N', '现有签约客户口碑推荐'
+  UNION ALL SELECT '线索来源', 40, '行业展会与沙龙', 'EVENT', 'warning', 'N', '线下峰会、研讨会与市场活动获取'
+  UNION ALL SELECT '项目阶段', 10, '立项调研', 'INITIATION', 'info', 'Y', '需求访谈、范围界定与立项评审'
+  UNION ALL SELECT '项目阶段', 20, '方案与蓝图设计', 'DESIGN', 'primary', 'N', '业务蓝图确认与系统架构评审'
+  UNION ALL SELECT '项目阶段', 30, '实施与集成交付', 'DELIVERY', 'warning', 'N', '核心模块开发、数据迁移与联调'
+  UNION ALL SELECT '项目阶段', 40, '上线验收与结项', 'ACCEPTANCE', 'success', 'N', '客户 UAT 签署验收并转入运维阶段'
+  UNION ALL SELECT '风险等级', 10, '低风险', 'LOW', 'success', 'Y', '常规例行关注，按标准流程闭环'
+  UNION ALL SELECT '风险等级', 20, '中风险', 'MEDIUM', 'warning', 'N', '需部门负责人周报跟踪并制定预案'
+  UNION ALL SELECT '风险等级', 30, '高风险', 'HIGH', 'danger', 'N', '触发升级预警，需管理层介入处置'
+  UNION ALL SELECT '风险等级', 40, '严重阻断', 'CRITICAL', 'danger', 'N', '立即阻断流程并启动应急响应机制'
+  UNION ALL SELECT '通知类型', 10, '审批待办', 'TODO', 'primary', 'Y', '需当前账号尽快审批处理的流程节点'
+  UNION ALL SELECT '通知类型', 20, '流程抄送', 'CC', 'info', 'N', '仅供知悉查阅的审批抄送单据'
+  UNION ALL SELECT '通知类型', 30, '企业公告', 'ANNOUNCEMENT', 'warning', 'N', '面向全员或指定部门发布的正式通知'
+  UNION ALL SELECT '通知类型', 40, '业务预警提醒', 'BIZ_REMINDER', 'danger', 'N', '合同到期、回款逾期与 SLA 超时提醒'
+  UNION ALL SELECT '员工状态', 10, '试用期', 'PROBATION', 'warning', 'N', '入职试用评估阶段员工'
+  UNION ALL SELECT '员工状态', 20, '正式在职', 'ACTIVE', 'success', 'Y', '已转正并正常履职员工'
+  UNION ALL SELECT '员工状态', 30, '停薪留职', 'SUSPENDED', 'info', 'N', '阶段性保留编制与人事档案'
+  UNION ALL SELECT '员工状态', 40, '已离职', 'OFFBOARDED', 'default', 'N', '已完成离职交接与账号回收'
+  UNION ALL SELECT '审批状态', 10, '草稿暂存', 'DRAFT', 'default', 'N', '尚未正式发起的申请草稿'
+  UNION ALL SELECT '审批状态', 20, '审批流转中', 'RUNNING', 'primary', 'Y', '正在审批链路节点流转'
+  UNION ALL SELECT '审批状态', 30, '已通过', 'APPROVED', 'success', 'N', '全链路终审通过并生效'
+  UNION ALL SELECT '审批状态', 40, '已驳回', 'REJECTED', 'danger', 'N', '审批节点退回或终审拒绝'
+  UNION ALL SELECT '费用类别', 10, '差旅交通费', 'TRAVEL', 'primary', 'Y', '机票、高铁、市内交通与住宿费用'
+  UNION ALL SELECT '费用类别', 20, '客户招待费', 'ENTERTAINMENT', 'warning', 'N', '商务拜访与客户接待合规支出'
+  UNION ALL SELECT '费用类别', 30, '办公与耗材费', 'OFFICE', 'info', 'N', '日常办公用品与低值易耗品采购'
+  UNION ALL SELECT '费用类别', 40, '云服务与软件订阅', 'CLOUD_SAAS', 'success', 'N', '服务器、网络与企业软件年度订阅'
+) seed ON dt.dict_name = seed.target_name
+WHERE dt.status = '0'
+  AND dt.tenant_id BETWEEN 100000 AND 100049
+  AND NOT EXISTS (
+    SELECT 1
+    FROM cloud_flow_db.sys_dict_data existing
+    WHERE existing.tenant_id = dt.tenant_id
+      AND existing.dict_type = dt.dict_type
+      AND existing.dict_value = seed.dict_value
+  );
+
+-- 补齐演示发票不含税金额与税率口径
+UPDATE cloud_flow_db.oa_invoice
+SET net_amount = GREATEST(IFNULL(gross_amount, 0.00) - IFNULL(tax_amount, 0.00), 0.00)
+WHERE net_amount = 0.00 AND IFNULL(gross_amount, 0.00) > 0.00;
+
+UPDATE cloud_flow_db.oa_invoice
+SET tax_rate = ROUND(tax_amount / net_amount, 4)
+WHERE tax_rate = 0.0000 AND IFNULL(tax_amount, 0.00) > 0.00 AND IFNULL(net_amount, 0.00) > 0.00;
+
+UPDATE cloud_flow_db.oa_invoice
+SET delete_token = invoice_id
+WHERE deleted = 1 AND delete_token = 0;
+
+-- 补齐演示租户移动打卡菜单授权(2420)与平台菜单隔离保护
+INSERT IGNORE INTO cloud_flow_db.sys_role_menu (role_id, menu_id, tenant_id)
+SELECT r.role_id, 2420, r.tenant_id
+FROM cloud_flow_db.sys_role r
+WHERE r.deleted = 0;
+
+DELETE FROM cloud_flow_db.sys_role_menu
+WHERE tenant_id <> 900000
+  AND menu_id IN (
+    605, 903, 958, 959, 960, 961,
+    1970, 1971, 1972,
+    1973, 1974, 1975, 1976,
+    1987, 1988
+  );
+-- [DEMO-DICT-AND-INVOICE-SEED-END]
 
 SET FOREIGN_KEY_CHECKS = 1;
 -- [V2-WAVE1-DEMO-END]

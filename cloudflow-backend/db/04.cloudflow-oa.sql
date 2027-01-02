@@ -1547,6 +1547,9 @@ CREATE TABLE biz_payment_request (
   budget_subject_code VARCHAR(50)   DEFAULT NULL COMMENT '预算科目编码',
   budget_subject_name VARCHAR(100)  DEFAULT NULL COMMENT '预算科目名称',
   invoice_status    VARCHAR(20)     DEFAULT 'NONE' COMMENT '发票状态(NONE/REGISTERED/BOUND/WRITEOFF_PARTIAL/WRITEOFF_FULL)',
+  bank_serial_no    VARCHAR(64)     DEFAULT NULL COMMENT '银行打款回单流水号',
+  receipt_voucher_url VARCHAR(1000) DEFAULT NULL COMMENT '打款回单凭证URL',
+  paid_time         DATETIME        DEFAULT NULL COMMENT '确认打款时间',
   deleted           TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '逻辑删除(0=未删除 1=已删除)',
   version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
   create_by         VARCHAR(64)     DEFAULT '' COMMENT '创建者',
@@ -1599,6 +1602,8 @@ CREATE TABLE biz_purchase_request (
   update_by         VARCHAR(64)     DEFAULT '' COMMENT '更新者',
   update_time       DATETIME        DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   rfq_id BIGINT(20) DEFAULT NULL COMMENT '来源询价单ID',
+  currency VARCHAR(16) NOT NULL DEFAULT 'CNY' COMMENT '采购币种',
+  three_way_match_status VARCHAR(24) NOT NULL DEFAULT 'UNMATCHED' COMMENT 'PO-GRN-Invoice三单匹配状态',
   PRIMARY KEY (id),
   UNIQUE KEY uk_purchase_request_tenant_no (tenant_id, purchase_no),
   KEY idx_purchase_user (user_id),
@@ -1615,7 +1620,9 @@ CREATE TABLE biz_purchase_item (
   id                BIGINT(20)      NOT NULL AUTO_INCREMENT COMMENT '主键ID',
   tenant_id         BIGINT(20)      DEFAULT 100000 COMMENT '租户ID',
   purchase_id       BIGINT(20)      NOT NULL COMMENT '采购申请ID',
-  consumable_id     BIGINT(20)      NOT NULL COMMENT '耗材ID',
+  consumable_id     BIGINT(20)      DEFAULT NULL COMMENT '耗材ID（非耗材类目可空）',
+  item_type         VARCHAR(20)     NOT NULL DEFAULT 'CONSUMABLE' COMMENT '采购类目: CONSUMABLE耗材/ASSET固定资产/SERVICE服务/GOODS物资',
+  spec              VARCHAR(200)    DEFAULT NULL COMMENT '规格型号说明',
   consumable_name   VARCHAR(100)    DEFAULT NULL COMMENT '耗材名称快照',
   model             VARCHAR(100)    DEFAULT NULL COMMENT '规格型号快照',
   unit              VARCHAR(20)     DEFAULT NULL COMMENT '单位快照',
@@ -1641,7 +1648,7 @@ CREATE TABLE biz_purchase_receipt (
   tenant_id         BIGINT(20)      DEFAULT 100000 COMMENT '租户ID',
   purchase_id       BIGINT(20)      NOT NULL COMMENT '采购申请ID',
   item_id           BIGINT(20)      NOT NULL COMMENT '采购明细ID',
-  consumable_id     BIGINT(20)      NOT NULL COMMENT '耗材ID',
+  consumable_id     BIGINT(20)      DEFAULT NULL COMMENT '耗材ID（非耗材类目可空）',
   consumable_name   VARCHAR(100)    DEFAULT NULL COMMENT '耗材名称快照',
   received_quantity INT(11)         NOT NULL COMMENT '本次入库数量',
   operator_id       BIGINT(20)      DEFAULT NULL COMMENT '操作人ID',
@@ -1771,6 +1778,7 @@ CREATE TABLE oa_contract (
   signed_file_url VARCHAR(1000) DEFAULT NULL COMMENT '已签署合同文件地址',
   esign_provider VARCHAR(50) DEFAULT NULL COMMENT '电子签章服务商(预留)',
   esign_transaction_id VARCHAR(100) DEFAULT NULL COMMENT '电子签章流水号(预留)',
+  esign_doc_hash VARCHAR(128) DEFAULT NULL COMMENT '电子签PDF防篡改SHA-256摘要',
   portal_term_ids JSON DEFAULT NULL COMMENT '明确对客户公开的履约条款ID清单，未选择的仅内部可见',
   portal_milestone_ids JSON DEFAULT NULL COMMENT '明确对客户公开的关键节点ID清单，未选择的仅内部可见',
   portal_payment_schedule_ids JSON DEFAULT NULL COMMENT '明确对客户公开的付款计划ID清单，未选择的仅内部可见',
@@ -2061,7 +2069,12 @@ CREATE TABLE oa_invoice (
   invoice_type       VARCHAR(30)     DEFAULT NULL COMMENT '发票类型',
   invoice_date       DATE            DEFAULT NULL COMMENT '开票日期',
   gross_amount       DECIMAL(18,2)   DEFAULT 0.00 COMMENT '含税金额',
+  net_amount         DECIMAL(18,2)   NOT NULL DEFAULT 0.00 COMMENT '不含税金额',
+  tax_rate           DECIMAL(6,4)    NOT NULL DEFAULT 0.0000 COMMENT '税率(如0.1300)',
   tax_amount         DECIMAL(18,2)   DEFAULT 0.00 COMMENT '税额',
+  verified_flag      TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '是否已验真(0否 1是)',
+  verify_code        VARCHAR(32)     DEFAULT NULL COMMENT '发票校验码',
+  verify_time        DATETIME        DEFAULT NULL COMMENT '验真时间',
   seller_name        VARCHAR(200)    DEFAULT NULL COMMENT '销方名称',
   buyer_name         VARCHAR(200)    DEFAULT NULL COMMENT '购方名称',
   image_url          VARCHAR(1000)   DEFAULT NULL COMMENT '影像地址',
@@ -2071,6 +2084,7 @@ CREATE TABLE oa_invoice (
   contract_no        VARCHAR(50)     DEFAULT NULL COMMENT '关联合同编号',
   expense_claim_id   BIGINT(20)      DEFAULT NULL COMMENT '关联报销ID',
   payment_request_id BIGINT(20)      DEFAULT NULL COMMENT '关联付款ID',
+  purchase_id        BIGINT(20)      DEFAULT NULL COMMENT '关联采购申请ID',
   receivable_id      BIGINT(20)      DEFAULT NULL COMMENT '关联回款ID',
   status             VARCHAR(20)     DEFAULT 'REGISTERED' COMMENT '状态(REGISTERED/BOUND/WRITEOFF_PARTIAL/WRITEOFF_FULL/VOID)',
   portal_public_version INT DEFAULT NULL COMMENT '已确认公开的单据版本，NULL表示未公开或已撤回',
@@ -2079,15 +2093,17 @@ CREATE TABLE oa_invoice (
   portal_file_ids JSON DEFAULT NULL COMMENT '财务明确允许对外读取的票据文件编号数组',
   remark             VARCHAR(500)    DEFAULT NULL COMMENT '备注',
   deleted            TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '逻辑删除(0=未删除 1=已删除)',
+  delete_token       BIGINT(20)      NOT NULL DEFAULT 0 COMMENT '软删唯一键令牌(0有效，删除置invoice_id)',
   version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
   create_by          VARCHAR(64)     DEFAULT '' COMMENT '创建者',
   create_time        DATETIME        DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   update_by          VARCHAR(64)     DEFAULT '' COMMENT '更新者',
   update_time        DATETIME        DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (invoice_id),
-  UNIQUE KEY uk_invoice_unique (tenant_id, invoice_code, invoice_no),
+  UNIQUE KEY uk_invoice_unique (tenant_id, invoice_code, invoice_no, delete_token),
   KEY idx_invoice_direction (invoice_direction),
   KEY idx_invoice_status (status),
+  KEY idx_oa_invoice_purchase (tenant_id, purchase_id, deleted),
   KEY idx_oa_invoice_portal (tenant_id, customer_id, deleted, invoice_id),
   CONSTRAINT chk_oa_invoice_portal_publication CHECK ( (portal_public_version IS NULL AND portal_published_by IS NULL AND portal_published_time IS NULL AND portal_file_ids IS NULL) OR (portal_public_version IS NOT NULL AND portal_public_version >= 0 AND portal_public_version <= version AND portal_published_by IS NOT NULL AND portal_published_time IS NOT NULL AND portal_file_ids IS NOT NULL AND JSON_TYPE(portal_file_ids) = 'ARRAY') )
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='发票主表';
@@ -3135,6 +3151,146 @@ CREATE TABLE IF NOT EXISTS oa_kb_read_receipt (
   UNIQUE KEY uk_kb_receipt (tenant_id, page_id, page_version_no, user_id),
   KEY idx_kb_receipt_user (tenant_id, user_id, ack_status)
 ) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='OA知识文档强制必读签收台账';
+
+-- 101. 业财一体会计科目表（Chart of Accounts）
+DROP TABLE IF EXISTS fin_account;
+CREATE TABLE fin_account (
+  account_id BIGINT NOT NULL AUTO_INCREMENT COMMENT '科目主键',
+  tenant_id BIGINT NOT NULL COMMENT '租户ID',
+  account_code VARCHAR(32) NOT NULL COMMENT '科目编码(如1002/2202/660201)',
+  account_name VARCHAR(128) NOT NULL COMMENT '科目名称',
+  account_type VARCHAR(24) NOT NULL COMMENT '科目大类(ASSET资产/LIABILITY负债/EQUITY权益/REVENUE收入/EXPENSE费用)',
+  balance_direction VARCHAR(12) NOT NULL COMMENT '余额方向(DEBIT借/CREDIT贷)',
+  parent_code VARCHAR(32) DEFAULT NULL COMMENT '上级科目编码',
+  level_no INT NOT NULL DEFAULT 1 COMMENT '科目级次(1/2/3)',
+  auxiliary_type VARCHAR(24) NOT NULL DEFAULT 'NONE' COMMENT '辅助核算维度(NONE/CUSTOMER/SUPPLIER/DEPT/PROJECT/EMPLOYEE)',
+  is_leaf TINYINT(1) NOT NULL DEFAULT 1 COMMENT '是否末级科目(1是 0否)',
+  status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE' COMMENT '状态(ACTIVE/DISABLED)',
+  deleted TINYINT(1) NOT NULL DEFAULT 0 COMMENT '删除标记',
+  version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本',
+  create_by VARCHAR(64) DEFAULT NULL COMMENT '创建者',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_by VARCHAR(64) DEFAULT NULL COMMENT '更新者',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (account_id),
+  UNIQUE KEY uk_fin_account_code (tenant_id, account_code, deleted),
+  KEY idx_fin_account_type (tenant_id, account_type, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='业财一体会计科目表';
+
+-- 102. 会计记账凭证主表
+DROP TABLE IF EXISTS fin_voucher;
+CREATE TABLE fin_voucher (
+  voucher_id BIGINT NOT NULL AUTO_INCREMENT COMMENT '凭证主键',
+  tenant_id BIGINT NOT NULL COMMENT '租户ID',
+  voucher_no VARCHAR(40) NOT NULL COMMENT '凭证号(如PZ-202701-0001)',
+  period_month VARCHAR(7) NOT NULL COMMENT '会计期间(YYYY-MM)',
+  voucher_date DATE NOT NULL COMMENT '凭证日期',
+  voucher_word VARCHAR(8) NOT NULL DEFAULT '记' COMMENT '凭证字(记/收/付/转)',
+  summary VARCHAR(300) NOT NULL COMMENT '凭证摘要',
+  source_type VARCHAR(32) NOT NULL DEFAULT 'MANUAL' COMMENT '来源单据类型(MANUAL/OA_EXPENSE/OA_PAYMENT/CRM_RECEIVABLE/HR_PAYROLL/BANK_RECON)',
+  source_id BIGINT DEFAULT NULL COMMENT '来源业务单据ID',
+  source_no VARCHAR(64) DEFAULT NULL COMMENT '来源业务单号',
+  total_debit DECIMAL(18,2) NOT NULL DEFAULT 0.00 COMMENT '借方合计数',
+  total_credit DECIMAL(18,2) NOT NULL DEFAULT 0.00 COMMENT '贷方合计数',
+  status VARCHAR(16) NOT NULL DEFAULT 'DRAFT' COMMENT '状态(DRAFT草稿/POSTED已过账/REVERSED已红字冲销)',
+  posted_by VARCHAR(64) DEFAULT NULL COMMENT '过账人',
+  posted_time DATETIME DEFAULT NULL COMMENT '过账时间',
+  reversed_voucher_id BIGINT DEFAULT NULL COMMENT '关联红字冲销凭证ID',
+  deleted TINYINT(1) NOT NULL DEFAULT 0 COMMENT '删除标记',
+  version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本',
+  create_by VARCHAR(64) DEFAULT NULL COMMENT '创建者',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_by VARCHAR(64) DEFAULT NULL COMMENT '更新者',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (voucher_id),
+  UNIQUE KEY uk_fin_voucher_no (tenant_id, voucher_no, deleted),
+  KEY idx_fin_voucher_source (tenant_id, source_type, source_id, deleted),
+  KEY idx_fin_voucher_period (tenant_id, period_month, status, deleted)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='业财一体记账凭证主表';
+
+-- 103. 会计记账凭证分录明细表
+DROP TABLE IF EXISTS fin_voucher_line;
+CREATE TABLE fin_voucher_line (
+  line_id BIGINT NOT NULL AUTO_INCREMENT COMMENT '分录主键',
+  tenant_id BIGINT NOT NULL COMMENT '租户ID',
+  voucher_id BIGINT NOT NULL COMMENT '凭证ID',
+  line_no INT NOT NULL DEFAULT 1 COMMENT '行号',
+  account_code VARCHAR(32) NOT NULL COMMENT '会计科目编码',
+  account_name VARCHAR(128) NOT NULL COMMENT '会计科目名称快照',
+  summary VARCHAR(300) NOT NULL COMMENT '分录摘要',
+  debit_amount DECIMAL(18,2) NOT NULL DEFAULT 0.00 COMMENT '借方金额',
+  credit_amount DECIMAL(18,2) NOT NULL DEFAULT 0.00 COMMENT '贷方金额',
+  aux_type VARCHAR(24) DEFAULT NULL COMMENT '辅助核算类型',
+  aux_id BIGINT DEFAULT NULL COMMENT '辅助核算对象ID',
+  aux_name VARCHAR(128) DEFAULT NULL COMMENT '辅助核算对象名称',
+  PRIMARY KEY (line_id),
+  KEY idx_fin_vline_voucher (tenant_id, voucher_id, line_no),
+  KEY idx_fin_vline_account (tenant_id, account_code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='业财一体记账凭证分录明细表';
+
+-- 104. 统一应付账款台账（AP Ledger）
+DROP TABLE IF EXISTS fin_ap_ledger;
+CREATE TABLE fin_ap_ledger (
+  ap_id BIGINT NOT NULL AUTO_INCREMENT COMMENT '应付台账主键',
+  tenant_id BIGINT NOT NULL COMMENT '租户ID',
+  ap_no VARCHAR(40) NOT NULL COMMENT '应付单号',
+  supplier_id BIGINT DEFAULT NULL COMMENT '供应商ID',
+  supplier_name VARCHAR(128) NOT NULL COMMENT '供应商/收款方名称',
+  source_type VARCHAR(32) NOT NULL DEFAULT 'MANUAL' COMMENT '来源类型(PURCHASE/CONTRACT/PAYMENT/MANUAL)',
+  source_id BIGINT DEFAULT NULL COMMENT '来源单据ID',
+  source_no VARCHAR(64) DEFAULT NULL COMMENT '来源单号',
+  invoice_id BIGINT DEFAULT NULL COMMENT '关联进项发票ID',
+  bill_date DATE NOT NULL COMMENT '立账日期',
+  due_date DATE NOT NULL COMMENT '应付到期日',
+  total_amount DECIMAL(18,2) NOT NULL DEFAULT 0.00 COMMENT '应付总额',
+  paid_amount DECIMAL(18,2) NOT NULL DEFAULT 0.00 COMMENT '已付金额',
+  unpaid_amount DECIMAL(18,2) NOT NULL DEFAULT 0.00 COMMENT '未付余额',
+  currency VARCHAR(16) NOT NULL DEFAULT 'CNY' COMMENT '币种',
+  status VARCHAR(16) NOT NULL DEFAULT 'OPEN' COMMENT '状态(OPEN待付/PARTIAL部分付/PAID已结清/VOID作废)',
+  remark VARCHAR(500) DEFAULT NULL COMMENT '备注',
+  deleted TINYINT(1) NOT NULL DEFAULT 0 COMMENT '删除标记',
+  version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本',
+  create_by VARCHAR(64) DEFAULT NULL COMMENT '创建者',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_by VARCHAR(64) DEFAULT NULL COMMENT '更新者',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (ap_id),
+  UNIQUE KEY uk_fin_ap_no (tenant_id, ap_no, deleted),
+  KEY idx_fin_ap_supplier_status (tenant_id, supplier_id, status, deleted),
+  KEY idx_fin_ap_due (tenant_id, due_date, status, deleted)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='业财一体统一应付台账表';
+
+-- 105. 银行流水与智能认领对账表
+DROP TABLE IF EXISTS fin_bank_statement;
+CREATE TABLE fin_bank_statement (
+  statement_id BIGINT NOT NULL AUTO_INCREMENT COMMENT '流水主键',
+  tenant_id BIGINT NOT NULL COMMENT '租户ID',
+  bank_account_no VARCHAR(64) NOT NULL COMMENT '本方银行账号',
+  bank_name VARCHAR(128) DEFAULT NULL COMMENT '本方开户行',
+  tx_date DATE NOT NULL COMMENT '交易日期',
+  serial_no VARCHAR(80) NOT NULL COMMENT '银行流水号',
+  direction VARCHAR(8) NOT NULL COMMENT '收支方向(IN收款/OUT付款)',
+  amount DECIMAL(18,2) NOT NULL DEFAULT 0.00 COMMENT '交易金额',
+  counterparty_name VARCHAR(160) DEFAULT NULL COMMENT '对方户名',
+  counterparty_account VARCHAR(64) DEFAULT NULL COMMENT '对方账号',
+  purpose VARCHAR(300) DEFAULT NULL COMMENT '交易附言/用途',
+  match_status VARCHAR(16) NOT NULL DEFAULT 'UNMATCHED' COMMENT '对账状态(UNMATCHED未认领/MATCHED已认领/IGNORED已忽略)',
+  matched_biz_type VARCHAR(32) DEFAULT NULL COMMENT '认领业务类型(OA_PAYMENT/OA_EXPENSE/CRM_RECEIVABLE/AP_LEDGER/VOUCHER)',
+  matched_biz_id BIGINT DEFAULT NULL COMMENT '认领业务单据ID',
+  matched_biz_no VARCHAR(64) DEFAULT NULL COMMENT '认领业务单号',
+  matched_voucher_id BIGINT DEFAULT NULL COMMENT '关联凭证ID',
+  matched_by VARCHAR(64) DEFAULT NULL COMMENT '认领人',
+  matched_time DATETIME DEFAULT NULL COMMENT '认领时间',
+  deleted TINYINT(1) NOT NULL DEFAULT 0 COMMENT '删除标记',
+  version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本',
+  create_by VARCHAR(64) DEFAULT NULL COMMENT '创建者',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_by VARCHAR(64) DEFAULT NULL COMMENT '更新者',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (statement_id),
+  UNIQUE KEY uk_fin_bank_serial (tenant_id, bank_account_no, serial_no, deleted),
+  KEY idx_fin_bank_match (tenant_id, match_status, tx_date, deleted)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='业财一体银行流水与认领对账表';
 
 SET FOREIGN_KEY_CHECKS = 1;
 

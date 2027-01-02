@@ -31,6 +31,7 @@ CREATE TABLE sys_tenant (
   domain            VARCHAR(100)    DEFAULT NULL COMMENT '域名(可选)',
   status            CHAR(1)         DEFAULT '0' COMMENT '状态（0正常 1停用）',
   expire_time       DATETIME        DEFAULT NULL COMMENT '过期时间',
+  grace_readonly_days INT           NOT NULL DEFAULT 7 COMMENT '到期后只读宽限天数(0立即停服，>0宽限期内只读放行GET/拦写)',
   user_limit        INT(11)         DEFAULT 100 COMMENT '用户数量限制',
   storage_limit     BIGINT(20)      DEFAULT 10240 COMMENT '存储空间限制(MB)',
   storage_used      BIGINT(20)      DEFAULT 0 COMMENT '已使用存储空间(MB)',
@@ -65,6 +66,7 @@ CREATE TABLE sys_tenant_package (
   max_users INT NOT NULL COMMENT '用户数量配额',
   max_storage_mb BIGINT(20) NOT NULL COMMENT '存储配额MB，与现有租户字段单位一致',
   enabled_modules JSON NOT NULL COMMENT 'WORKFLOW或OA或CRM或HR模块集合',
+  quota_config_json TEXT DEFAULT NULL COMMENT '6维月度资源配额与超额策略JSON(WARN_ONLY/THROTTLE/HARD_BLOCK)',
   price DECIMAL(14,2) NOT NULL DEFAULT 0 COMMENT '展示价格，不创建自动扣费',
   billing_cycle VARCHAR(20) NOT NULL DEFAULT 'NONE' COMMENT 'NONE或MONTHLY或YEARLY',
   sort_no INT NOT NULL DEFAULT 0 COMMENT '排序',
@@ -2216,6 +2218,97 @@ CREATE TABLE IF NOT EXISTS sys_desktop_release (
   PRIMARY KEY (release_id),
   KEY idx_desktop_release_lookup (tenant_id, os_type, arch, status, version_code, deleted)
 ) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='私有化Windows桌面客户端版本发布记录';
+
+-- 87. 功能灰度开关主表（平台级目录）
+DROP TABLE IF EXISTS sys_feature_flag;
+CREATE TABLE sys_feature_flag (
+  flag_id BIGINT NOT NULL AUTO_INCREMENT COMMENT '开关ID',
+  flag_key VARCHAR(64) NOT NULL COMMENT '开关唯一标识(如v2.crm.cpq)',
+  flag_name VARCHAR(128) NOT NULL COMMENT '开关名称',
+  module VARCHAR(32) NOT NULL COMMENT '归属模块(OA/CRM/HR/WORKFLOW/SYSTEM/OPENAPI)',
+  description VARCHAR(500) DEFAULT NULL COMMENT '说明',
+  default_enabled TINYINT(1) NOT NULL DEFAULT 1 COMMENT '全局默认开关(0关 1开)',
+  rollout_pct INT NOT NULL DEFAULT 0 COMMENT '百分比灰度放量(0..100)',
+  enabled_packages_json VARCHAR(1000) DEFAULT NULL COMMENT '放行套餐编码JSON数组',
+  status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE' COMMENT '状态(ACTIVE/ARCHIVED)',
+  deleted TINYINT(1) NOT NULL DEFAULT 0 COMMENT '删除标记',
+  version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本',
+  create_by VARCHAR(64) DEFAULT NULL COMMENT '创建者',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_by VARCHAR(64) DEFAULT NULL COMMENT '更新者',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (flag_id),
+  UNIQUE KEY uk_feature_flag_key (flag_key, deleted)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='平台功能灰度开关定义表';
+
+-- 88. 功能灰度开关租户显式覆写表（最高优先级 ALLOW/DENY）
+DROP TABLE IF EXISTS sys_feature_flag_override;
+CREATE TABLE sys_feature_flag_override (
+  id BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+  flag_key VARCHAR(64) NOT NULL COMMENT '开关唯一标识',
+  target_tenant_id BIGINT NOT NULL COMMENT '目标租户ID',
+  override_mode VARCHAR(16) NOT NULL COMMENT '覆写模式(ALLOW/DENY)',
+  remark VARCHAR(300) DEFAULT NULL COMMENT '覆写说明',
+  deleted TINYINT(1) NOT NULL DEFAULT 0 COMMENT '删除标记',
+  create_by VARCHAR(64) DEFAULT NULL COMMENT '创建者',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_by VARCHAR(64) DEFAULT NULL COMMENT '更新者',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_feature_flag_override (flag_key, target_tenant_id, deleted),
+  KEY idx_ff_override_tenant (target_tenant_id, deleted)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='功能灰度开关租户覆写表';
+
+-- 89. 租户六维资源日用量计量表
+DROP TABLE IF EXISTS sys_usage_metric_daily;
+CREATE TABLE sys_usage_metric_daily (
+  id BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+  tenant_id BIGINT NOT NULL COMMENT '租户ID',
+  stat_date DATE NOT NULL COMMENT '统计日期',
+  metric_code VARCHAR(40) NOT NULL COMMENT '指标编码(ACTIVE_USERS/STORAGE_MB/OPEN_API_CALLS/AUTOMATION_RUNS/WEBHOOK_DELIVERIES/ESIGN_ENVELOPES)',
+  usage_value BIGINT NOT NULL DEFAULT 0 COMMENT '当日/当前用量值',
+  quota_limit BIGINT NOT NULL DEFAULT 0 COMMENT '当月配额上限(0表示不限)',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_usage_metric_daily (tenant_id, stat_date, metric_code),
+  KEY idx_usage_tenant_date (tenant_id, stat_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='租户六维资源日用量计量表';
+
+-- 90. 租户配额超限预警去重日志表（80%/95%/100%）
+DROP TABLE IF EXISTS sys_quota_alert_log;
+CREATE TABLE sys_quota_alert_log (
+  alert_id BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+  tenant_id BIGINT NOT NULL COMMENT '租户ID',
+  period_month VARCHAR(7) NOT NULL COMMENT '月份(YYYY-MM)',
+  metric_code VARCHAR(40) NOT NULL COMMENT '指标编码',
+  threshold_level INT NOT NULL COMMENT '阈值档位(80/95/100)',
+  usage_value BIGINT NOT NULL DEFAULT 0 COMMENT '触发时累计用量',
+  quota_limit BIGINT NOT NULL DEFAULT 0 COMMENT '月度配额上限',
+  action_taken VARCHAR(24) NOT NULL DEFAULT 'WARN_ONLY' COMMENT '触发动作(WARN_ONLY/THROTTLE/HARD_BLOCK)',
+  notified_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '告警记录时间',
+  PRIMARY KEY (alert_id),
+  UNIQUE KEY uk_quota_alert_dedup (tenant_id, period_month, metric_code, threshold_level),
+  KEY idx_quota_alert_tenant (tenant_id, period_month)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='租户配额阈值告警去重记录表';
+
+-- 91. 开放平台 OAuth2 客户端级接口调用日计量表
+DROP TABLE IF EXISTS sys_oauth2_client_usage_daily;
+CREATE TABLE sys_oauth2_client_usage_daily (
+  id BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+  tenant_id BIGINT NOT NULL COMMENT '租户ID',
+  client_id BIGINT NOT NULL COMMENT 'OAuth2客户端ID',
+  stat_date DATE NOT NULL COMMENT '统计日期',
+  scope_code VARCHAR(64) NOT NULL COMMENT '授权范围编码',
+  http_method VARCHAR(12) NOT NULL COMMENT 'HTTP方法(GET/POST)',
+  call_count BIGINT NOT NULL DEFAULT 0 COMMENT '总调用次数',
+  error_count BIGINT NOT NULL DEFAULT 0 COMMENT '失败次数',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_oauth_client_usage (tenant_id, client_id, stat_date, scope_code, http_method),
+  KEY idx_oauth_usage_client_date (client_id, stat_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='OAuth2开放平台客户端级调用日计量表';
 
 SET FOREIGN_KEY_CHECKS = 1;
 

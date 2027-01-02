@@ -11982,5 +11982,41 @@ INSERT IGNORE INTO cloud_flow_db.sys_tenant_package (
 );
 -- [PLATFORM-DECOUPLE-SEED-END]
 
+-- [FEATURE-FLAG-SEED-START]
+-- 预置 8 个核心 V2 功能灰度开关（默认全开启确保初版功能平滑运行）
+INSERT INTO cloud_flow_db.sys_feature_flag (
+  flag_key, flag_name, module, description, default_enabled, rollout_pct,
+  enabled_packages_json, status, deleted, version, create_by, update_by
+)
+SELECT v.flag_key, v.flag_name, v.module, v.description, v.default_enabled, v.rollout_pct,
+       v.enabled_packages_json, 'ACTIVE', 0, 0, 'system', 'system'
+FROM (
+  SELECT 'v2.oa.three_way_match' AS flag_key, 'OA 采供三单匹配与进项控票' AS flag_name, 'OA' AS module, '采购订单、收货单与进项发票三单容差匹配与打款回单留痕' AS description, 1 AS default_enabled, 100 AS rollout_pct, '["ENTERPRISE","PRO","DEFAULT"]' AS enabled_packages_json
+  UNION ALL SELECT 'v2.oa.kb_space', 'OA 团队知识空间', 'OA', '多空间文档树、阅读统计与协作成员权限', 1, 100, '["ENTERPRISE","PRO","DEFAULT"]'
+  UNION ALL SELECT 'v2.crm.cpq', 'CRM 报价版本与 CPQ 签收', 'CRM', '报价单版本修订、差异对比、阶梯量价折扣与 PDF 客户签收', 1, 100, '["ENTERPRISE","PRO","DEFAULT"]'
+  UNION ALL SELECT 'v2.hr.compliance_alerts', 'HR 用工合规红线预警', 'HR', '入职未签合同双倍工资红线、试用期与无固定期合同扫描预警', 1, 100, '["ENTERPRISE","PRO","DEFAULT"]'
+  UNION ALL SELECT 'v2.esign.native', '原生 PDF 电子签章与 OTP 核验', 'SYSTEM', 'OA 业务合同与 HR 劳动合同 PDF 坐标盖章、SHA-256 防篡改与 OTP 意愿核验', 1, 100, '["ENTERPRISE","PRO","DEFAULT"]'
+  UNION ALL SELECT 'v2.sys.automation', '跨模块无代码自动化引擎', 'SYSTEM', '领域事件触发器、条件分支、定时调度与跨模块动作执行', 1, 100, '["ENTERPRISE","PRO","DEFAULT"]'
+  UNION ALL SELECT 'v2.sys.webhook', '企业出站 Webhook 开放平台', 'SYSTEM', 'HMAC-SHA256 双密钥轮换、8 阶指数退避重试与故障窗口重放', 1, 100, '["ENTERPRISE","PRO","DEFAULT"]'
+  UNION ALL SELECT 'v2.openapi.write', '开放平台跨模块写入接口', 'OPENAPI', 'OAuth2 第三方应用写入 CRM 客户/线索与 OA 报销草稿能力', 1, 100, '["ENTERPRISE","PRO","DEFAULT"]'
+) v
+WHERE NOT EXISTS (
+  SELECT 1 FROM cloud_flow_db.sys_feature_flag f WHERE f.flag_key = v.flag_key AND f.deleted = 0
+);
+
+-- 补齐基础种子发票的不含税金额与税率口径
+UPDATE cloud_flow_db.oa_invoice
+SET net_amount = GREATEST(IFNULL(gross_amount, 0.00) - IFNULL(tax_amount, 0.00), 0.00)
+WHERE net_amount = 0.00 AND IFNULL(gross_amount, 0.00) > 0.00;
+
+UPDATE cloud_flow_db.oa_invoice
+SET tax_rate = ROUND(tax_amount / net_amount, 4)
+WHERE tax_rate = 0.0000 AND IFNULL(tax_amount, 0.00) > 0.00 AND IFNULL(net_amount, 0.00) > 0.00;
+
+UPDATE cloud_flow_db.oa_invoice
+SET delete_token = invoice_id
+WHERE deleted = 1 AND delete_token = 0;
+-- [FEATURE-FLAG-SEED-END]
+
 SET FOREIGN_KEY_CHECKS = 1;
 -- [WF-V2.1-SEED-END]
