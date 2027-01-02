@@ -66,6 +66,31 @@
   }
 }
 
+/* Tauri Windows 桌面壳布局约束：为顶部 32px 无边框自定义标题栏预留空间，防止遮挡 AppShell 顶栏 */
+.cf-desktop-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  width: 100vw;
+  overflow: hidden;
+  padding-top: 32px;
+}
+
+.cf-desktop-content {
+  position: relative;
+  display: flex;
+  flex: 1 1 0%;
+  min-height: 0;
+  min-width: 0;
+  flex-direction: column;
+  overflow: auto;
+}
+
+.cf-desktop-shell [data-slot='sidebar-wrapper'],
+.cf-desktop-shell .min-h-screen {
+  min-height: 100%;
+}
+
 /* 屏蔽 Base UI FloatingPortal 打开非模态弹层时在触发器同级动态注入的 focus-guard / aria-owns 隐藏 span，
    防止命中 Tailwind v4 space-y / space-x / divide 的 :not(:last-child) 规则导致下方或右侧组件突然位移 */
 [class*="space-y-"] > [data-base-ui-focus-guard],

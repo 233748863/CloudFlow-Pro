@@ -9,6 +9,8 @@ import {
 } from '@tabler/icons-react';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { cn } from '@/lib/utils';
 import { http } from '@/services/http';
 
@@ -275,6 +277,114 @@ export function BusinessEntityPicker({
 
   const currentOption = value && value > 0 ? cacheMap.get(value) : undefined;
   const displayLabel = currentOption?.label || selectedLabel || (value && value > 0 ? `#${value}` : '');
+  const isMobile = useBreakpoint() === 'mobile';
+
+  const triggerInner = (
+    <>
+      <span className={cn('truncate', displayLabel ? 'font-medium text-foreground' : 'text-muted-foreground')}>
+        {displayLabel || placeholder || ENTITY_PLACEHOLDERS[entityType]}
+      </span>
+      <div className="flex shrink-0 items-center gap-1 text-muted-foreground">
+        {clearable && !disabled && value && value > 0 ? (
+          <span
+            role="button"
+            tabIndex={0}
+            onClick={(e) => {
+              e.stopPropagation();
+              onChange?.(undefined, undefined);
+            }}
+            className="rounded p-0.5 hover:bg-muted hover:text-foreground"
+            title="清空"
+          >
+            <IconX className="size-3.5" />
+          </span>
+        ) : null}
+        <IconChevronDown className="size-3.5" />
+      </div>
+    </>
+  );
+
+  const listBody = (
+    <>
+      <div className="relative mb-2 shrink-0">
+        <IconSearch className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          ref={searchInputRef}
+          value={keywordInput}
+          onChange={(e) => setKeywordInput(e.target.value)}
+          placeholder={placeholder || ENTITY_PLACEHOLDERS[entityType]}
+          className={cn('pl-8 text-xs', isMobile ? 'h-10 text-sm' : 'h-8')}
+        />
+      </div>
+
+      <div className={cn('space-y-0.5 overflow-y-auto', isMobile ? 'min-h-0 flex-1' : 'max-h-60')}>
+        {query.isLoading ? (
+          <div className="flex items-center justify-center gap-1.5 py-6 text-xs text-muted-foreground">
+            <IconLoader2 className="size-3.5 animate-spin" />
+            正在检索…
+          </div>
+        ) : (query.data ?? []).length === 0 ? (
+          <div className="py-6 text-center text-xs text-muted-foreground">暂无匹配数据</div>
+        ) : (
+          (query.data ?? []).map((opt) => {
+            const checked = value === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => {
+                  onChange?.(opt.id, opt);
+                  setOpen(false);
+                }}
+                className={cn(
+                  'flex w-full items-center justify-between gap-2 rounded-[8px] px-2.5 text-left transition-colors hover:bg-muted/70',
+                  isMobile ? 'min-h-11 py-2 text-sm' : 'py-1.5 text-xs',
+                  checked && 'bg-primary/10 text-primary',
+                )}
+              >
+                <div className="min-w-0">
+                  <div className="truncate font-medium">{opt.label}</div>
+                  {opt.subText ? (
+                    <div className="truncate text-[11px] text-muted-foreground">{opt.subText}</div>
+                  ) : null}
+                </div>
+                {checked ? <IconCheck className="size-4 shrink-0 text-primary" /> : null}
+              </button>
+            );
+          })
+        )}
+      </div>
+    </>
+  );
+
+  if (isMobile) {
+    return (
+      <>
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => setOpen(true)}
+          className={cn(
+            'flex min-h-10 w-full items-center justify-between gap-2 rounded-[8px] border border-input bg-background px-3 text-left text-sm transition-colors hover:border-primary/50 focus:outline-none focus:ring-2 focus:ring-ring/20 disabled:cursor-not-allowed disabled:opacity-50',
+            className,
+          )}
+        >
+          {triggerInner}
+        </button>
+
+        <Sheet open={open} onOpenChange={setOpen}>
+          <SheetContent side="bottom" className="h-[82dvh] max-h-[82dvh]">
+            <SheetHeader className="px-4 py-3">
+              <SheetTitle>{placeholder || ENTITY_PLACEHOLDERS[entityType]}</SheetTitle>
+            </SheetHeader>
+            <div className="flex min-h-0 flex-1 flex-col p-4">
+              {listBody}
+            </div>
+          </SheetContent>
+        </Sheet>
+      </>
+    );
+  }
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -286,76 +396,11 @@ export function BusinessEntityPicker({
           className,
         )}
       >
-        <span className={cn('truncate', displayLabel ? 'font-medium text-foreground' : 'text-muted-foreground')}>
-          {displayLabel || placeholder || ENTITY_PLACEHOLDERS[entityType]}
-        </span>
-        <div className="flex shrink-0 items-center gap-1 text-muted-foreground">
-          {clearable && !disabled && value && value > 0 ? (
-            <span
-              role="button"
-              tabIndex={0}
-              onClick={(e) => {
-                e.stopPropagation();
-                onChange?.(undefined, undefined);
-              }}
-              className="rounded p-0.5 hover:bg-muted hover:text-foreground"
-              title="清空"
-            >
-              <IconX className="size-3.5" />
-            </span>
-          ) : null}
-          <IconChevronDown className="size-3.5" />
-        </div>
+        {triggerInner}
       </PopoverTrigger>
 
       <PopoverContent align="start" className="w-[340px] p-2">
-        <div className="relative mb-2">
-          <IconSearch className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            ref={searchInputRef}
-            value={keywordInput}
-            onChange={(e) => setKeywordInput(e.target.value)}
-            placeholder={placeholder || ENTITY_PLACEHOLDERS[entityType]}
-            className="h-8 pl-8 text-xs"
-          />
-        </div>
-
-        <div className="max-h-60 space-y-0.5 overflow-y-auto">
-          {query.isLoading ? (
-            <div className="flex items-center justify-center gap-1.5 py-6 text-xs text-muted-foreground">
-              <IconLoader2 className="size-3.5 animate-spin" />
-              正在检索…
-            </div>
-          ) : (query.data ?? []).length === 0 ? (
-            <div className="py-6 text-center text-xs text-muted-foreground">暂无匹配数据</div>
-          ) : (
-            (query.data ?? []).map((opt) => {
-              const checked = value === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => {
-                    onChange?.(opt.id, opt);
-                    setOpen(false);
-                  }}
-                  className={cn(
-                    'flex w-full items-center justify-between gap-2 rounded-[6px] px-2 py-1.5 text-left text-xs transition-colors hover:bg-muted/70',
-                    checked && 'bg-primary/10 text-primary',
-                  )}
-                >
-                  <div className="min-w-0">
-                    <div className="truncate font-medium">{opt.label}</div>
-                    {opt.subText ? (
-                      <div className="truncate text-[11px] text-muted-foreground">{opt.subText}</div>
-                    ) : null}
-                  </div>
-                  {checked ? <IconCheck className="size-3.5 shrink-0 text-primary" /> : null}
-                </button>
-              );
-            })
-          )}
-        </div>
+        {listBody}
       </PopoverContent>
     </Popover>
   );

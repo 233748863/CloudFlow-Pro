@@ -13,6 +13,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { cn } from '@/lib/utils';
 import { http } from '@/services/http';
 
@@ -118,6 +120,7 @@ export function UnifiedOrgPicker({
   const [open, setOpen] = React.useState(false);
   const [keywordInput, setKeywordInput] = React.useState('');
   const [keyword, setKeyword] = React.useState('');
+  const isMobile = useBreakpoint() === 'mobile';
   const [cacheMap, setCacheMap] = React.useState<Map<number, OrgOptionItem>>(() => new Map());
   const searchInputRef = React.useRef<HTMLInputElement>(null);
 
@@ -278,6 +281,151 @@ export function UnifiedOrgPicker({
           ? '搜索并选择员工档案…'
           : '搜索并选择人员…');
 
+  const triggerContent = (
+    <>
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
+        {resolvedSelected.length === 0 ? (
+          <span className="truncate text-muted-foreground">{defaultPlaceholder}</span>
+        ) : multiple ? (
+          resolvedSelected.map((item) => (
+            <Badge key={item.id} tone="info" className="gap-1 pr-1">
+              <span className="max-w-[120px] truncate">{item.name}</span>
+              {!disabled ? (
+                <span
+                  role="button"
+                  tabIndex={0}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleItem(item);
+                  }}
+                  className="cursor-pointer rounded-full p-0.5 hover:bg-primary/20"
+                >
+                  <IconX className="size-2.5" />
+                </span>
+              ) : null}
+            </Badge>
+          ))
+        ) : (
+          <span className="flex min-w-0 items-center gap-1.5 truncate text-foreground">
+            {mode === 'dept' ? (
+              <IconBuilding className="size-3.5 shrink-0 text-muted-foreground" />
+            ) : (
+              <IconUser className="size-3.5 shrink-0 text-muted-foreground" />
+            )}
+            <span className="truncate font-medium">{resolvedSelected[0].name}</span>
+            {resolvedSelected[0].deptName && mode !== 'dept' ? (
+              <span className="truncate text-[11px] text-muted-foreground">
+                ({resolvedSelected[0].deptName})
+              </span>
+            ) : null}
+          </span>
+        )}
+      </div>
+      <div className="flex shrink-0 items-center gap-1 text-muted-foreground">
+        {clearable && !disabled && resolvedSelected.length > 0 ? (
+          <span
+            role="button"
+            tabIndex={0}
+            onClick={handleClear}
+            className="rounded p-0.5 hover:bg-muted hover:text-foreground"
+            title="清空"
+          >
+            <IconX className="size-3.5" />
+          </span>
+        ) : null}
+        <IconChevronDown className="size-3.5" />
+      </div>
+    </>
+  );
+
+  const pickerBody = (
+    <>
+      <div className="relative mb-2 shrink-0">
+        <IconSearch className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          ref={searchInputRef}
+          value={keywordInput}
+          onChange={(e) => setKeywordInput(e.target.value)}
+          placeholder={mode === 'dept' ? '输入部门名称搜索…' : '输入姓名 / 账号 / 部门搜索…'}
+          className={cn('pl-8 text-xs', isMobile ? 'h-10 text-sm' : 'h-8')}
+        />
+      </div>
+
+      <div className={cn('space-y-0.5 overflow-y-auto', isMobile ? 'min-h-0 flex-1' : 'max-h-60')}>
+        {optionsQuery.isLoading ? (
+          <div className="flex items-center justify-center gap-1.5 py-6 text-xs text-muted-foreground">
+            <IconLoader2 className="size-3.5 animate-spin" />
+            正在加载候选列表…
+          </div>
+        ) : (optionsQuery.data ?? []).length === 0 ? (
+          <div className="py-6 text-center text-xs text-muted-foreground">未匹配到相关人员或部门</div>
+        ) : (
+          (optionsQuery.data ?? []).map((item) => {
+            const checked = selectedIds.includes(item.id);
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => toggleItem(item)}
+                className={cn(
+                  'flex w-full items-center justify-between gap-2 rounded-[8px] px-2.5 text-left transition-colors hover:bg-muted/70',
+                  isMobile ? 'min-h-11 py-2 text-sm' : 'py-1.5 text-xs',
+                  checked && 'bg-primary/10 text-primary',
+                )}
+              >
+                <div className="min-w-0">
+                  <div className="truncate font-medium">{item.name}</div>
+                  {item.subText ? (
+                    <div className="truncate text-[11px] text-muted-foreground">{item.subText}</div>
+                  ) : null}
+                </div>
+                {checked ? <IconCheck className="size-4 shrink-0 text-primary" /> : null}
+              </button>
+            );
+          })
+        )}
+      </div>
+
+      {multiple && (selectedIds.length > 0 || isMobile) ? (
+        <div className="mt-2 flex shrink-0 items-center justify-between border-t border-border pt-2.5">
+          <span className="text-xs text-muted-foreground">已选 {selectedIds.length} 项</span>
+          <Button type="button" size={isMobile ? 'sm' : 'xs'} className={isMobile ? 'min-h-10 px-5' : undefined} onClick={() => setOpen(false)}>
+            确定
+          </Button>
+        </div>
+      ) : null}
+    </>
+  );
+
+  if (isMobile) {
+    return (
+      <>
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => setOpen(true)}
+          className={cn(
+            'flex min-h-10 w-full items-center justify-between gap-2 rounded-[8px] border border-input bg-background px-3 py-1.5 text-left text-sm transition-colors hover:border-primary/50 focus:outline-none focus:ring-2 focus:ring-ring/20 disabled:cursor-not-allowed disabled:opacity-50',
+            className,
+          )}
+        >
+          {triggerContent}
+        </button>
+
+        <Sheet open={open} onOpenChange={setOpen}>
+          <SheetContent side="bottom" className="h-[82dvh] max-h-[82dvh]">
+            <SheetHeader className="px-4 py-3">
+              <SheetTitle>{defaultPlaceholder}</SheetTitle>
+            </SheetHeader>
+            <div className="flex min-h-0 flex-1 flex-col p-4">
+              {pickerBody}
+            </div>
+          </SheetContent>
+        </Sheet>
+      </>
+    );
+  }
+
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
@@ -288,114 +436,11 @@ export function UnifiedOrgPicker({
           className,
         )}
       >
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
-          {resolvedSelected.length === 0 ? (
-            <span className="truncate text-muted-foreground">{defaultPlaceholder}</span>
-          ) : multiple ? (
-            resolvedSelected.map((item) => (
-              <Badge key={item.id} tone="info" className="gap-1 pr-1">
-                <span className="max-w-[120px] truncate">{item.name}</span>
-                {!disabled ? (
-                  <span
-                    role="button"
-                    tabIndex={0}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggleItem(item);
-                    }}
-                    className="cursor-pointer rounded-full p-0.5 hover:bg-primary/20"
-                  >
-                    <IconX className="size-2.5" />
-                  </span>
-                ) : null}
-              </Badge>
-            ))
-          ) : (
-            <span className="flex min-w-0 items-center gap-1.5 truncate text-foreground">
-              {mode === 'dept' ? (
-                <IconBuilding className="size-3.5 shrink-0 text-muted-foreground" />
-              ) : (
-                <IconUser className="size-3.5 shrink-0 text-muted-foreground" />
-              )}
-              <span className="truncate font-medium">{resolvedSelected[0].name}</span>
-              {resolvedSelected[0].deptName && mode !== 'dept' ? (
-                <span className="truncate text-[11px] text-muted-foreground">
-                  ({resolvedSelected[0].deptName})
-                </span>
-              ) : null}
-            </span>
-          )}
-        </div>
-        <div className="flex shrink-0 items-center gap-1 text-muted-foreground">
-          {clearable && !disabled && resolvedSelected.length > 0 ? (
-            <span
-              role="button"
-              tabIndex={0}
-              onClick={handleClear}
-              className="rounded p-0.5 hover:bg-muted hover:text-foreground"
-              title="清空"
-            >
-              <IconX className="size-3.5" />
-            </span>
-          ) : null}
-          <IconChevronDown className="size-3.5" />
-        </div>
+        {triggerContent}
       </PopoverTrigger>
 
       <PopoverContent align="start" className="w-[320px] p-2">
-        <div className="relative mb-2">
-          <IconSearch className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            ref={searchInputRef}
-            value={keywordInput}
-            onChange={(e) => setKeywordInput(e.target.value)}
-            placeholder={mode === 'dept' ? '输入部门名称搜索…' : '输入姓名 / 账号 / 部门搜索…'}
-            className="h-8 pl-8 text-xs"
-          />
-        </div>
-
-        <div className="max-h-60 space-y-0.5 overflow-y-auto">
-          {optionsQuery.isLoading ? (
-            <div className="flex items-center justify-center gap-1.5 py-6 text-xs text-muted-foreground">
-              <IconLoader2 className="size-3.5 animate-spin" />
-              正在加载候选列表…
-            </div>
-          ) : (optionsQuery.data ?? []).length === 0 ? (
-            <div className="py-6 text-center text-xs text-muted-foreground">未匹配到相关人员或部门</div>
-          ) : (
-            (optionsQuery.data ?? []).map((item) => {
-              const checked = selectedIds.includes(item.id);
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => toggleItem(item)}
-                  className={cn(
-                    'flex w-full items-center justify-between gap-2 rounded-[6px] px-2 py-1.5 text-left text-xs transition-colors hover:bg-muted/70',
-                    checked && 'bg-primary/10 text-primary',
-                  )}
-                >
-                  <div className="min-w-0">
-                    <div className="truncate font-medium">{item.name}</div>
-                    {item.subText ? (
-                      <div className="truncate text-[11px] text-muted-foreground">{item.subText}</div>
-                    ) : null}
-                  </div>
-                  {checked ? <IconCheck className="size-3.5 shrink-0 text-primary" /> : null}
-                </button>
-              );
-            })
-          )}
-        </div>
-
-        {multiple && selectedIds.length > 0 ? (
-          <div className="mt-2 flex items-center justify-between border-t border-border pt-2">
-            <span className="text-[11px] text-muted-foreground">已选 {selectedIds.length} 项</span>
-            <Button type="button" size="xs" onClick={() => setOpen(false)}>
-              确定
-            </Button>
-          </div>
-        ) : null}
+        {pickerBody}
       </PopoverContent>
     </Popover>
   );

@@ -8,7 +8,16 @@ import { getCurrentSession, logoutSession, type AuthSessionLoginResult } from '@
 import type { Role } from '@/types';
 import { logger } from '@/utils/logger';
 import { clearAuthSession } from '@/utils/sessionCleanup';
-import { getAuthSessionVersion, invalidateAuthRequests, setAuthToken, setCurrentUserSnapshot } from '@/utils/authStorage';
+import {
+  getAuthSessionVersion,
+  getAuthToken,
+  getCurrentUserSnapshot,
+  invalidateAuthRequests,
+  setAuthToken,
+  setCurrentUserSnapshot,
+} from '@/utils/authStorage';
+import { isTauriRuntime } from '@/services/desktopConfig';
+import { navigateTo } from '@/utils/navigation';
 import { Button } from '@/components/ui/button';
 import { ResultPage } from '@/components/common/ResultPage';
 import { clearBackendMenuQueries, getBackendMenuQueryKey, queryClient } from '@/lib/queryClient';
@@ -53,7 +62,13 @@ const buildAuthUser = (userInfo: UserInfo): User => ({
   forcePasswordChange: userInfo.forcePasswordChange,
 });
 
-export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
+export const AuthProvider = ({
+  children,
+  desktopCoordinator,
+}: {
+  children: React.ReactNode;
+  desktopCoordinator?: React.ReactNode;
+}) => {
   const isOnline = useNetworkStatus();
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
@@ -129,7 +144,16 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           setLoading(false);
         }
       } catch {
-        if (isCurrent()) setInitializationFailed(true);
+        if (isCurrent()) {
+          // 桌面客户端首次启动且无任何历史登录会话时，后端不可达直接引导至登录页（可在登录页配置私有服务器），避免死锁在错误页
+          const hasLocalSessionHint = Boolean(getAuthToken() || getCurrentUserSnapshot());
+          if (isTauriRuntime() && !hasLocalSessionHint) {
+            setInitializationFailed(false);
+            setUser(null);
+          } else {
+            setInitializationFailed(true);
+          }
+        }
       } finally {
         if (isCurrent()) setLoading(false);
       }
@@ -333,9 +357,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       {initializationFailed && !isOnline && readLastMobileSnapshots() ? <React.Suspense fallback={<p role="status">正在读取离线摘要…</p>}>
         <MobileOfflineWorkspace onRetry={() => setInitializationAttempt(value => value + 1)} onLogout={() => { void logout(); }} />
       </React.Suspense> : initializationFailed ? <ResultPage status="network" title="身份验证暂不可用"
-        subTitle="当前无法读取登录信息，业务页面暂不开放，请重试或退出登录。"
+        subTitle="当前无法读取登录信息，业务页面暂不开放，请重试、切换企业服务器或返回登录页。"
         extra={<><Button className="min-h-11" onClick={() => setInitializationAttempt(value => value + 1)}>重新验证</Button>
-          <Button className="min-h-11" variant="outline" onClick={() => { void logout(); }}>退出登录</Button></>} /> : children}
+          {isTauriRuntime() ? <Button className="min-h-11" variant="outline" onClick={() => window.dispatchEvent(new CustomEvent('cloudflow:open-server-config-ui'))}>切换企业服务器</Button> : null}
+          <Button className="min-h-11" variant="outline" onClick={() => { void logout().finally(() => navigateTo('/login', { replace: true })); }}>退出登录</Button></>} /> : children}
+      {desktopCoordinator}
       <ForcePasswordChangeDialog
         open={Boolean(user?.forcePasswordChange)}
         clearForcePasswordChange={clearForcePasswordChange}

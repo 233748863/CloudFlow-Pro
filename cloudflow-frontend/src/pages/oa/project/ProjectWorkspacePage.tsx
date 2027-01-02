@@ -19,6 +19,8 @@ import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-t
 import { DetailDrawer } from '@/components/patterns/detail-drawer/DetailDrawer';
 import { ProjectFlow } from '@/components/ui/project-flow';
 import { TaskBoard, type TaskBoardCard, type TaskBoardLabel, type TaskBoardStatus } from '@/components/ui/task-board';
+import { useBreakpoint } from '@/hooks/useBreakpoint';
+import { MobileListCard } from '@/components/mobile';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -182,6 +184,8 @@ export default function ProjectWorkspacePage({ defaultTab = 'projects' }: { defa
   const queryClient = useQueryClient();
 
   const [activeTab, setActiveTab] = useRouteTab(defaultTab, ['projects', 'board', 'templates']);
+  const isMobile = useBreakpoint() === 'mobile';
+  const [mobileBoardStatus, setMobileBoardStatus] = React.useState<string>('ALL');
 
   // Projects list state
   const [keyword, setKeyword] = React.useState('');
@@ -906,29 +910,85 @@ export default function ProjectWorkspacePage({ defaultTab = 'projects' }: { defa
           />
         </TabsContent>
 
-        {/* Tab 2: 1:1 affectui TaskBoard 拖拽看板 */}
+        {/* Tab 2: 1:1 affectui TaskBoard 拖拽看板（移动端自动切为状态筛选 + 卡片流） */}
         <TabsContent value="board" className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
-          <TaskBoard
-            path={['协同办公 OA', '项目交付', '进度看板']}
-            statuses={projectBoardStatuses}
-            labels={projectBoardLabels}
-            tasks={projectBoardCards}
-            primaryActionLabel="进入项目空间"
-            onMoveStatus={(card, nextStatus) => {
-              const p = card.payload as ProjectVO | undefined;
-              if (p) moveProjectStatusMutation.mutate({ project: p, nextStatus });
-            }}
-            onQuickAdd={(statusId, title) => quickAddProjectMutation.mutate({ statusId, title })}
-            onCardAction={(card, action) => {
-              const p = card.payload as ProjectVO | undefined;
-              if (!p) return;
-              if (action === 'edit') openEditProject(p);
-              else {
-                setDrawerProjectId(p.projectId);
-                setDrawerTab('overview');
-              }
-            }}
-          />
+          {isMobile ? (
+            <div data-slot="project-board-mobile" className="space-y-3">
+              <div className="rounded-[10px] border border-border bg-muted/30 px-3 py-2 text-[11px] text-muted-foreground">
+                手机端采用状态分组列表展示；复杂拖拽排期与甘特依赖调整建议在电脑端使用。
+              </div>
+              <div className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                {[
+                  { id: 'ALL', label: `全部 (${projectBoardCards.length})` },
+                  ...projectBoardStatuses.map((s) => ({
+                    id: s.id,
+                    label: `${s.label} (${projectBoardCards.filter((c) => c.status === s.id).length})`,
+                  })),
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setMobileBoardStatus(opt.id)}
+                    className={`min-h-9 shrink-0 cursor-pointer rounded-full border px-3 text-xs font-medium ${
+                      mobileBoardStatus === opt.id
+                        ? 'border-[var(--aui-primary)] bg-[var(--aui-primary)] text-[var(--aui-on-primary)]'
+                        : 'border-border bg-card text-foreground'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              <div className="space-y-2.5">
+                {projectBoardCards
+                  .filter((c) => mobileBoardStatus === 'ALL' || c.status === mobileBoardStatus)
+                  .map((card) => {
+                    const p = card.payload as ProjectVO | undefined;
+                    return (
+                      <MobileListCard
+                        key={card.id}
+                        title={card.title}
+                        subtitle={card.subText}
+                        badge={<Badge tone="info">{projectBoardStatuses.find((s) => s.id === card.status)?.label || card.status}</Badge>}
+                        fields={[
+                          { key: 'code', label: '项目编号', value: card.key || '-' },
+                          { key: 'assignee', label: '负责人', value: card.assignee || '未指派' },
+                          { key: 'meta', label: '进度/预算', value: card.metaText || '-' },
+                        ]}
+                        onClick={() => {
+                          if (p) {
+                            setDrawerProjectId(p.projectId);
+                            setDrawerTab('overview');
+                          }
+                        }}
+                      />
+                    );
+                  })}
+              </div>
+            </div>
+          ) : (
+            <TaskBoard
+              path={['协同办公 OA', '项目交付', '进度看板']}
+              statuses={projectBoardStatuses}
+              labels={projectBoardLabels}
+              tasks={projectBoardCards}
+              primaryActionLabel="进入项目空间"
+              onMoveStatus={(card, nextStatus) => {
+                const p = card.payload as ProjectVO | undefined;
+                if (p) moveProjectStatusMutation.mutate({ project: p, nextStatus });
+              }}
+              onQuickAdd={(statusId, title) => quickAddProjectMutation.mutate({ statusId, title })}
+              onCardAction={(card, action) => {
+                const p = card.payload as ProjectVO | undefined;
+                if (!p) return;
+                if (action === 'edit') openEditProject(p);
+                else {
+                  setDrawerProjectId(p.projectId);
+                  setDrawerTab('overview');
+                }
+              }}
+            />
+          )}
         </TabsContent>
 
         {/* Tab 2: 项目模板库 */}

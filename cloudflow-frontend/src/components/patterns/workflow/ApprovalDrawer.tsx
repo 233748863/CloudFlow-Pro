@@ -228,8 +228,8 @@ export function ApprovalDrawer({
   return (
     <>
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent side="right" className="flex w-full max-w-[920px] flex-col gap-0 p-0 sm:max-w-[920px]">
-          <SheetHeader className="border-b border-border px-6 py-4">
+        <SheetContent side="right" className="flex w-full max-w-none flex-col gap-0 p-0 sm:max-w-[920px]">
+          <SheetHeader className="border-b border-border px-4 py-3 sm:px-6 sm:py-4">
             <div className="flex flex-wrap items-start justify-between gap-3 pr-8">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">

@@ -7,6 +7,7 @@ import {
   IconX,
 } from '@tabler/icons-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { cn } from '@/lib/utils';
 
 /* 1:1 对齐 affectui 极简黑白灰日期 / 日期时间 / 时间选择器：
@@ -233,6 +234,7 @@ export function DateTimePicker({
     if (mode === 'date') setOpen(false);
   };
 
+  const isMobile = useBreakpoint() === 'mobile';
   const displayText = formatDisplayText(currentVal, mode);
   const fallbackPlaceholder =
     placeholder ||
@@ -299,14 +301,14 @@ export function DateTimePicker({
           align="start"
           sideOffset={6}
           className={cn(
-            'w-auto rounded-[16px] border-[#E5E5E5] bg-[var(--aui-overlay)] p-1.5 shadow-[var(--aui-shadow-popover)] dark:border-[#2E2E34]',
+            'w-auto max-w-[calc(100vw-16px)] rounded-[16px] border-[#E5E5E5] bg-[var(--aui-overlay)] p-1.5 shadow-[var(--aui-shadow-popover)] dark:border-[#2E2E34]',
           )}
         >
           <div className="rounded-[12px] bg-[var(--aui-surface)] p-3">
             <div className={cn('flex gap-3', mode === 'datetime-local' ? 'flex-col sm:flex-row' : 'flex-col')}>
               {/* 日历网格面板（date / datetime-local） */}
               {mode !== 'time' ? (
-                <div className="w-[244px] shrink-0">
+                <div className={cn('shrink-0', isMobile ? 'w-[min(280px,calc(100vw-48px))]' : 'w-[244px]')}>
                   <div className="mb-2.5 flex items-center justify-between gap-1">
                     <button
                       type="button"

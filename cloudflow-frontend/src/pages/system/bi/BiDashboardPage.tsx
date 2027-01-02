@@ -30,6 +30,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { toast } from '@/components/ui/toast';
+import { cn } from '@/lib/utils';
 import {
   deleteBiChart,
   deleteBiDashboard,
@@ -471,16 +472,32 @@ export default function BiDashboardPage() {
                             <Table className="w-full border-collapse text-left">
                               <TableHeader className="bg-muted/40">
                                 <TableRow>
-                                  {Object.keys(rows[0]).map((col) => (
-                                    <TableHead key={col} className="border-b border-border px-2.5 py-1.5 font-medium">{col}</TableHead>
+                                  {Object.keys(rows[0]).map((col, colIdx) => (
+                                    <TableHead
+                                      key={col}
+                                      className={cn(
+                                        'border-b border-border px-2.5 py-1.5 font-medium whitespace-nowrap',
+                                        colIdx === 0 && 'sticky left-0 z-10 bg-muted/95 shadow-[1px_0_0_0_var(--border)]',
+                                      )}
+                                    >
+                                      {col}
+                                    </TableHead>
                                   ))}
                                 </TableRow>
                               </TableHeader>
                               <TableBody>
                                 {rows.slice(0, 12).map((r, i) => (
                                   <TableRow key={i} className="border-b border-border/60 last:border-0">
-                                    {Object.keys(rows[0]).map((col) => (
-                                      <TableCell key={col} className="px-2.5 py-1.5 tabular-nums">{String(r[col] ?? '-')}</TableCell>
+                                    {Object.keys(rows[0]).map((col, colIdx) => (
+                                      <TableCell
+                                        key={col}
+                                        className={cn(
+                                          'px-2.5 py-1.5 tabular-nums whitespace-nowrap',
+                                          colIdx === 0 && 'sticky left-0 z-10 bg-card font-medium shadow-[1px_0_0_0_var(--border)]',
+                                        )}
+                                      >
+                                        {String(r[col] ?? '-')}
+                                      </TableCell>
                                     ))}
                                   </TableRow>
                                 ))}

@@ -30,7 +30,7 @@ export function PageHeader({
       data-slot="page-header"
       className={cn('cf-ph-surface shrink-0 border-b border-border', className)}
     >
-      <div className="flex min-h-[52px] flex-wrap items-center justify-between gap-3 px-5 py-2.5">
+      <div className="flex min-h-[52px] flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5 sm:gap-3 sm:px-5">
         <div className="flex min-w-0 flex-wrap items-center gap-3">
           <div className="min-w-0">
             <div className="flex min-w-0 flex-wrap items-center gap-2.5">
@@ -53,7 +53,7 @@ export function PageHeader({
       {filterBar ? (
         <div
           data-slot="filter-toolbar"
-          className="flex min-h-[42px] flex-wrap items-center justify-between gap-2 border-t border-border/80 bg-[#FAFAFA] px-5 py-2 dark:bg-[#161618]"
+          className="flex min-h-[42px] flex-wrap items-center justify-between gap-2 border-t border-border/80 bg-[#FAFAFA] px-3.5 py-2 sm:px-5 dark:bg-[#161618]"
         >
           {filterBar}
         </div>

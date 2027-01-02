@@ -2,8 +2,15 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { toast } from '@/components/ui/toast';
 import { getAuthToken } from '@/utils/authStorage';
-import { buildHttpUrl, buildWebSocketUrl, loadDesktopRuntimeConfig } from '@/services/desktopConfig';
+import { buildHttpUrl, buildWebSocketUrl, isTauriRuntime, loadDesktopRuntimeConfig } from '@/services/desktopConfig';
+import { desktopProxyFetch } from '@/services/desktop/desktopHttpAdapter';
 import { navigateTo } from '@/utils/navigation';
+import { openMessageCenterDrawer } from '@/components/patterns/app-shell/MessageCenterDrawer';
+import {
+    classifyNotificationCategory,
+    dispatchDesktopNotification,
+    isWindowsDesktopRuntime,
+} from '@/services/desktop/desktopBridge';
 
 interface WebSocketNoticeData {
     noticeTitle?: string;
@@ -66,9 +73,17 @@ export const useWebSocket = () => {
      */
     const isBackendAvailable = useCallback(async (): Promise<boolean> => {
         try {
+            const runtimeConfig = await loadDesktopRuntimeConfig();
+            if (isTauriRuntime()) {
+                const probe = await desktopProxyFetch({
+                    method: 'GET',
+                    url: buildHttpUrl(runtimeConfig.apiBaseUrl, '/auth/bootstrap'),
+                    timeoutMs: 3000,
+                });
+                return probe.status > 0;
+            }
             const controller = new AbortController();
             const timeoutId = setTimeout(() => controller.abort(), 3000);
-            const runtimeConfig = await loadDesktopRuntimeConfig();
             // 使用 OPTIONS 请求探测白名单路径，不会触发 401
             await fetch(buildHttpUrl(runtimeConfig.apiBaseUrl, '/auth/login'), {
                 method: 'OPTIONS',
@@ -163,20 +178,52 @@ export const useWebSocket = () => {
 
                 if (msg.topic && topicHandlers.has(msg.topic)) {
                     topicHandlers.get(msg.topic)!(msg.payload);
+                    if (
+                        isWindowsDesktopRuntime() &&
+                        (msg.topic === 'workflow.task.completed' || msg.topic === 'WORKFLOW_TASK_CHANGED')
+                    ) {
+                        const wfPayload = (msg.payload && typeof msg.payload === 'object'
+                            ? msg.payload
+                            : {}) as { title?: string; taskTitle?: string; taskId?: string | number; message?: string };
+                        const wfTitle = wfPayload.title || wfPayload.taskTitle || '您有新的流程待办更新';
+                        const wfBody = wfPayload.message || '请前往审批中心及时处理';
+                        const wfRoute = wfPayload.taskId ? `/workflow/task/${wfPayload.taskId}` : '/workflow/tasks';
+                        void dispatchDesktopNotification({
+                            title: wfTitle,
+                            body: wfBody,
+                            route: wfRoute,
+                            category: 'APPROVAL',
+                            urgent: true,
+                        }).catch(() => undefined);
+                    }
                 } else if (msg.type === 'NOTICE' || msg.type === 'MESSAGE') {
                     const notice = msg.data || {};
                     const title = notice.noticeTitle || notice.title || '新消息';
                     const content = notice.noticeContent || notice.content || '';
+                    const link = typeof notice.linkUrl === 'string' ? notice.linkUrl : '';
                     toast.info(title, {
                         description: content,
                         action: {
                             label: '查看',
                             onClick: () => {
-                                const link = typeof notice.linkUrl === 'string' ? notice.linkUrl : '';
+                                if (!link || link === '/message/mine' || link === '/announcement' || link === '/message/subscribe') {
+                                    openMessageCenterDrawer({ tab: link === '/announcement' ? 'ANNOUNCEMENT' : 'ALL' });
+                                    return;
+                                }
                                 if (link.startsWith('/')) navigateTo(link);
                             }
                         }
                     });
+                    if (isWindowsDesktopRuntime()) {
+                        const { category, urgent } = classifyNotificationCategory(title, content, link);
+                        void dispatchDesktopNotification({
+                            title,
+                            body: content,
+                            route: link.startsWith('/') ? link : undefined,
+                            category,
+                            urgent,
+                        }).catch(() => undefined);
+                    }
                     window.dispatchEvent(new CustomEvent('sys-notice-received'));
                 }
             } catch (e) {

@@ -67,6 +67,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { toast } from '@/components/ui/toast';
+import { locateForAttendance } from '@/utils/attendanceCheckin';
 
 function ticketTone(status?: string): BadgeTone {
   if (status === 'RESOLVED' || status === 'CLOSED') return 'success';
@@ -89,6 +90,24 @@ export function CrmActivityTicketPage({
   // Activity create
   const [actOpen, setActOpen] = React.useState(false);
   const [actForm, setActForm] = React.useState({ subject: '', activityType: 'CALL', customerId: '', description: '' });
+  const [locatingAct, setLocatingAct] = React.useState(false);
+
+  const handleAppendActivityLocation = async () => {
+    setLocatingAct(true);
+    try {
+      const pos = await locateForAttendance();
+      const stamp = `[外勤定位 ${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}]`;
+      setActForm((p) => ({
+        ...p,
+        description: p.description.trim() ? `${p.description.trim()}\n${stamp}` : stamp,
+      }));
+      toast({ message: '已填入当前外勤定位坐标', state: 'success' });
+    } catch (err) {
+      toast({ message: err instanceof Error ? err.message : '定位获取失败', state: 'error' });
+    } finally {
+      setLocatingAct(false);
+    }
+  };
 
   // Email send (multi-to + CC)
   const [emailOpen, setEmailOpen] = React.useState(false);
@@ -675,6 +694,17 @@ function formatAddressList(raw?: string | null): string {
               onChange={(id) => setActForm((p) => ({ ...p, customerId: id ? String(id) : '' }))}
             />
             <Textarea rows={3} placeholder="活动说明" value={actForm.description} onChange={(e) => setActForm((p) => ({ ...p, description: e.target.value }))} />
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                disabled={locatingAct}
+                onClick={() => void handleAppendActivityLocation()}
+              >
+                {locatingAct ? '正在定位…' : '填入当前外勤定位'}
+              </Button>
+            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setActOpen(false)}>取消</Button>

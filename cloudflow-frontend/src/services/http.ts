@@ -6,6 +6,7 @@ import { clearAuthSession } from '@/utils/sessionCleanup';
 import { getAuthSessionVersion, getAuthToken, getCurrentUserSnapshot } from '@/utils/authStorage';
 import { navigateTo } from '@/utils/navigation';
 import { isTauriRuntime, loadDesktopRuntimeConfig } from '@/services/desktopConfig';
+import { desktopAxiosAdapter } from '@/services/desktop/desktopHttpAdapter';
 import { attachTraceId, createTraceId, getRequestTraceContext, rememberRequestTrace, validTraceId } from '@/utils/trace';
 import type { RequestTraceContext } from '@/utils/trace';
 import { getFormFieldErrors } from '@/utils/formFieldErrors';
@@ -172,6 +173,7 @@ const request = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
   timeout: API_TIMEOUT,
   withCredentials: true,
+  adapter: isTauriRuntime() ? desktopAxiosAdapter : undefined,
   headers: {
     'Content-Type': 'application/json',
   },

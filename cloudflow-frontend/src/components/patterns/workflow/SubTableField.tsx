@@ -1,5 +1,7 @@
 import * as React from 'react';
 import {
+  IconChevronDown,
+  IconChevronRight,
   IconClipboard,
   IconCopy,
   IconDownload,
@@ -12,6 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { toast } from '@/components/ui/toast';
+import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { downloadSubTableTemplate, parseSubTableExcel } from '@/services/workflow';
 import type { FormItemDef, SubTableColumnDef } from '@/services/workflow/types';
 import { computeAggregation } from './FormulaEngine';
@@ -39,6 +42,12 @@ export function SubTableField({
   const maxRows = field.maxRows ?? 200;
   const uploadInputRef = React.useRef<HTMLInputElement>(null);
   const [importing, setImporting] = React.useState(false);
+  const isMobile = useBreakpoint() === 'mobile';
+  const [collapsedRows, setCollapsedRows] = React.useState<Record<number, boolean>>({});
+
+  const toggleRowCollapse = (idx: number) => {
+    setCollapsedRows((prev) => ({ ...prev, [idx]: !prev[idx] }));
+  };
 
   const isMoneyType = (type: string) => type === 'currency' || type === 'money';
 
@@ -282,6 +291,95 @@ export function SubTableField({
         ) : null}
       </div>
 
+      {isMobile ? (
+        <div data-slot="subtable-mobile-cards" className="space-y-2.5">
+          {rows.length === 0 ? (
+            <div className="rounded-[10px] border border-dashed border-border py-6 text-center text-xs text-muted-foreground">
+              暂无明细数据{editable ? '，点击上方「添加一行」录入' : ''}
+            </div>
+          ) : (
+            rows.map((row, rIdx) => {
+              const collapsed = Boolean(collapsedRows[rIdx]);
+              const firstCol = columns[0];
+              const previewText = firstCol ? String(row[firstCol.id] ?? '').trim() : '';
+              return (
+                <div key={rIdx} className="overflow-hidden rounded-[10px] border border-border bg-muted/15">
+                  <div className="flex items-center justify-between gap-2 border-b border-border/60 bg-muted/30 px-3 py-2">
+                    <button
+                      type="button"
+                      onClick={() => toggleRowCollapse(rIdx)}
+                      className="flex min-h-8 min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left text-xs font-medium text-foreground"
+                    >
+                      {collapsed ? (
+                        <IconChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                      ) : (
+                        <IconChevronDown className="size-4 shrink-0 text-muted-foreground" />
+                      )}
+                      <span className="truncate">
+                        第 {rIdx + 1} 行{previewText ? ` · ${previewText}` : ''}
+                      </span>
+                    </button>
+                    {editable ? (
+                      <div className="flex shrink-0 items-center gap-1">
+                        {field.allowCopyRow !== false ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label="复制行"
+                            onClick={() => duplicateRow(rIdx)}
+                          >
+                            <IconCopy className="size-3.5" />
+                          </Button>
+                        ) : null}
+                        {field.allowDelete !== false ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label="删除行"
+                            className="text-muted-foreground hover:text-destructive"
+                            onClick={() => removeRow(rIdx)}
+                          >
+                            <IconTrash className="size-3.5" />
+                          </Button>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </div>
+                  {!collapsed ? (
+                    <div className="space-y-2.5 p-3">
+                      {columns.map((col) => (
+                        <div key={col.id} className="space-y-1">
+                          <div className="text-[11px] font-medium text-muted-foreground">
+                            {col.label}
+                            {col.required ? <span className="ml-0.5 text-destructive">*</span> : null}
+                          </div>
+                          <div>{renderCell(row, rIdx, col)}</div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })
+          )}
+          {summaryMap.size > 0 && rows.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-3 rounded-[10px] border border-border bg-muted/30 px-3 py-2 text-xs">
+              <span className="font-semibold text-foreground">汇总：</span>
+              {columns.map((col) => {
+                const sum = summaryMap.get(col.id);
+                if (!sum) return null;
+                return (
+                  <span key={col.id} className="font-mono text-foreground">
+                    {col.label} {sum.label}：{sum.value.toLocaleString('zh-CN')}
+                  </span>
+                );
+              })}
+            </div>
+          ) : null}
+        </div>
+      ) : (
       <div className="overflow-x-auto rounded-[8px] border border-border">
         <Table>
           <TableHeader>
@@ -373,6 +471,7 @@ export function SubTableField({
           ) : null}
         </Table>
       </div>
+      )}
     </div>
   );
 }

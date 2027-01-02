@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { openMessageCenterDrawer } from '@/components/patterns/app-shell/MessageCenterDrawer';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   IconAlertTriangle,
@@ -8,7 +9,9 @@ import {
   IconCalendarEvent,
   IconCheckbox,
   IconClock,
+  IconClockCheck,
   IconFileText,
+  IconMapPin,
   IconPlus,
   IconReceipt,
   IconRefresh,
@@ -18,6 +21,8 @@ import {
   IconVideo,
 } from '@tabler/icons-react';
 import { useAuth } from '@/context/AuthContext';
+import { useBreakpoint } from '@/hooks/useBreakpoint';
+import { captureMobileScope, saveMobileSnapshot } from '@/utils/mobileSnapshots';
 import { getWorkplaceOverview } from '@/services/oa/workplace';
 import { approveApprovalTask } from '@/services/workflow/approvals';
 import { ApprovalDrawer } from '@/components/patterns/workflow';
@@ -127,7 +132,8 @@ function contractColorToken(key: string): string {
 }
 
 export function WorkplacePage() {
-  const { user } = useAuth();
+  const { user, hasPermission } = useAuth();
+  const isMobile = useBreakpoint() === 'mobile';
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [noticeTab, setNoticeTab] = React.useState<'announcements' | 'messages'>('announcements');
@@ -179,6 +185,34 @@ export function WorkplacePage() {
   const analytics = data?.analytics;
   const dailyTrends = analytics?.dailyTrends ?? [];
 
+  React.useEffect(() => {
+    if (!data) return;
+    const scope = captureMobileScope();
+    if (!scope) return;
+    saveMobileSnapshot(scope, 'dashboard', {
+      stats: {
+        pendingTasks: data.metrics?.pendingApprovals ?? 0,
+        todaySchedules: data.metrics?.todaySchedules ?? 0,
+        unreadMessages: (data.metrics?.unreadMessages ?? 0) + (data.metrics?.unreadAnnouncements ?? 0),
+      },
+      tasks: (data.pendingApprovals ?? []).slice(0, 5).map((task) => ({
+        taskId: String(task.taskId ?? ''),
+        taskName: task.title || task.nodeName || '待办审批',
+        processName: task.processName || '业务审批',
+        applicant: task.startUserName || '同事',
+        deadline: task.createTime || '',
+        priority: task.isTimeout === 1 ? 'high' : 'medium',
+        status: task.isTimeout === 1 ? 'OVERDUE' : 'PENDING',
+      })),
+      schedules: (data.todaySchedules ?? []).slice(0, 20).map((ev) => ({
+        eventId: String(ev.eventId ?? ''),
+        title: ev.title || '今日日程',
+        startTime: ev.startTime || '',
+        roomId: ev.roomName || undefined,
+      })),
+    });
+  }, [data]);
+
   const todayLabel = React.useMemo(() => {
     const now = new Date();
     const weekdays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
@@ -228,7 +262,7 @@ export function WorkplacePage() {
       tone: (metrics?.unreadMessages ?? 0) + (metrics?.unreadAnnouncements ?? 0) > 0 ? 'warning' : 'success',
       sparkline: recent7Trends.map((d) => d.messageCount),
       icon: <IconBell className="size-4" stroke={1.75} />,
-      onClick: () => navigate('/message/mine'),
+      onClick: () => openMessageCenterDrawer(),
     },
     {
       id: 'active-risks',
@@ -736,6 +770,16 @@ export function WorkplacePage() {
         }
         actions={
           <>
+            {hasPermission('hr:ess:view') ? (
+              <Button
+                variant="outline"
+                size="default"
+                onClick={() => navigate('/hr/mobile-checkin')}
+              >
+                <IconMapPin className="size-3.5" stroke={1.75} />
+                <span>定位打卡</span>
+              </Button>
+            ) : null}
             <Button
               variant="outline"
               size="default"
@@ -756,7 +800,32 @@ export function WorkplacePage() {
         }
       />
 
-      <div className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-3 p-4">
+      <div className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-3 p-3 sm:p-4">
+        {isMobile ? (
+          <div className="grid grid-cols-4 gap-2">
+            {[
+              { label: '定位打卡', path: '/hr/mobile-checkin', icon: IconClockCheck, show: hasPermission('hr:ess:view') },
+              { label: '发起审批', path: '/workflow/launch', icon: IconSend, show: true },
+              { label: '日程会议', path: '/schedule', icon: IconCalendarEvent, show: true },
+              { label: '写跟进', path: '/office/crm/activities', icon: IconReceipt, show: true },
+            ]
+              .filter((item) => item.show)
+              .map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.path}
+                    type="button"
+                    onClick={() => navigate(item.path)}
+                    className="flex min-h-16 cursor-pointer flex-col items-center justify-center gap-1 rounded-[12px] border border-border bg-card px-2 py-2.5 text-[11px] font-medium text-foreground shadow-xs active:bg-muted"
+                  >
+                    <Icon className="size-5 text-[var(--aui-primary)]" stroke={1.75} />
+                    <span className="truncate">{item.label}</span>
+                  </button>
+                );
+              })}
+          </div>
+        ) : null}
         {/* 1:1 affectui Mission Control 三区指挥中心（融合 AgentCrew 实时流光拓扑） */}
         {overviewQuery.isLoading ? (
           <div className="rounded-[18px] bg-[#F0F0F0] p-1.5 dark:bg-[#161618]">

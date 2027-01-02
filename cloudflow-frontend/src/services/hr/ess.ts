@@ -28,9 +28,22 @@ export interface HrEssCheckinRecordVO {
   shiftId?: number;
   attendanceDate?: string;
   checkMethod?: string;
+  latitude?: number;
+  longitude?: number;
   locationName?: string;
+  locationValidFlag?: number;
   photoFileId?: number;
   remark?: string;
+}
+
+export interface HrEssGeofenceSummaryVO {
+  enabled: boolean;
+  latitude?: number | null;
+  longitude?: number | null;
+  radiusMeters?: number | null;
+  outsidePolicy?: 'ALLOW_WITH_FLAG' | 'REQUIRE_OUTSIDE_REMARK' | 'BLOCK' | string;
+  requirePhotoWhenOutside?: boolean;
+  requirePhotoAlways?: boolean;
 }
 
 export interface HrEssTodayAttendanceVO {
@@ -40,6 +53,7 @@ export interface HrEssTodayAttendanceVO {
   inShift?: HrEssShiftInfoVO | null;
   outShift?: HrEssShiftInfoVO | null;
   checkins?: HrEssCheckinRecordVO[];
+  geofence?: HrEssGeofenceSummaryVO | null;
 }
 
 export interface HrEssAttendancePhotoVO {
@@ -50,7 +64,10 @@ export interface HrEssAttendancePhotoVO {
 export interface HrEssCheckinPayload {
   logType: 'IN' | 'OUT';
   shiftId?: number;
+  deviceId?: string;
   checkMethod?: string;
+  latitude?: number;
+  longitude?: number;
   locationName?: string;
   photoFileId?: number;
   remark?: string;

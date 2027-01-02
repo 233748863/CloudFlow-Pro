@@ -47,6 +47,7 @@ import {
   getPriorityMeta,
 } from '@/components/patterns/workflow';
 import { cn } from '@/lib/utils';
+import { captureMobileScope, saveMobileSnapshot } from '@/utils/mobileSnapshots';
 
 type ViewMode = 'table' | 'grouped' | 'review';
 
@@ -167,6 +168,39 @@ export default function ApprovalCenterPage({
   const counts = listQuery.data?.counts ?? lastCountsRef.current;
   const items = listQuery.data?.page.items ?? [];
   const total = listQuery.data?.page.total ?? 0;
+
+  React.useEffect(() => {
+    if (tab !== 'TODO' || !listQuery.data) return;
+    const scope = captureMobileScope();
+    if (!scope) return;
+    const pageItems = listQuery.data.page.items ?? [];
+    saveMobileSnapshot(scope, 'todo', {
+      total: listQuery.data.page.total ?? pageItems.length,
+      counts: {
+        pending: listQuery.data.counts?.todoCount ?? pageItems.length,
+        completed: listQuery.data.counts?.doneCount ?? 0,
+        myApplications: listQuery.data.counts?.initiatedCount ?? 0,
+      },
+      tasks: pageItems.slice(0, 20).map((row) => {
+        const mappedPriority: 'high' | 'medium' | 'low' =
+          row.priority === 'URGENT' || row.priority === 'HIGH'
+            ? 'high'
+            : row.priority === 'LOW'
+              ? 'low'
+              : 'medium';
+        return {
+          id: String(row.taskId || row.instanceId || ''),
+          taskName: row.title || row.nodeName || '待处理审批',
+          processName: row.processName || '流程审批',
+          applicantName: row.startUserName || '同事',
+          createTime: row.createTime || '',
+          dueDate: row.dueTime || undefined,
+          priority: mappedPriority,
+          status: row.status || 'RUNNING',
+        };
+      }),
+    });
+  }, [listQuery.data, tab]);
 
   const batchApproveMutation = useMutation({
     mutationFn: (reason: string) =>

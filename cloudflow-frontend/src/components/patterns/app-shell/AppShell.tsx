@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   IconBell,
   IconBuilding,
@@ -28,12 +28,19 @@ import { cn } from '@/lib/utils';
 import { useAuth } from '@/context/AuthContext';
 import { ACCENT_THEME_OPTIONS, useTheme } from '@/context/ThemeContext';
 import { useBackendMenus } from '@/hooks/useBackendMenus';
+import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { useWebSocket } from '@/hooks/useWebSocket';
+import { isMobileDevice } from '@/utils/device';
+import {
+  allowRouteTemporarily,
+  isRouteTemporarilyAllowed,
+  matchUnsupportedMobileRoute,
+} from '@/config/mobileUnsupportedRoutes';
+import { MobileDesktopGuide, MobileHeader, MobileTabBar } from '@/components/mobile';
 import { convertApiMenusToMenuTree, flattenMenuItems, buildMenuRouteKey, type MenuTreeItem } from '@/utils/menuSearch';
 import { getTenantSwitchOptions } from '@/services/auth/session';
 import { getWorkplaceOverview } from '@/services/oa/workplace';
 import { getInboxSummary } from '@/services/system/message';
-import { stripHtmlToText } from '@/utils/htmlText';
 import { Sidebar, SidebarInset, SidebarProvider, useSidebar } from '@/components/ui/sidebar';
 import {
   Breadcrumb,
@@ -44,7 +51,6 @@ import {
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { Kbd } from '@/components/ui/kbd';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
@@ -60,22 +66,29 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from '@/components/ui/sheet';
 import { CommandMenu, openCommandMenu, type CommandMenuAction } from '@/components/ui/command-menu';
+import {
+  MessageCenterDrawer,
+  OPEN_MESSAGE_CENTER_EVENT,
+  type MessageCenterTab,
+  type OpenMessageCenterOptions,
+} from './MessageCenterDrawer';
 import { RunningNow, type RunningNowTask } from '@/components/ui/running-now';
 import { BrandWordmark } from '@/components/common/BrandLogo';
 import { toast } from '@/components/ui/toast';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { tenantStorage } from '@/utils/tenantStorage';
+import { isWindowsDesktopRuntime, syncUnreadTaskbarBadge } from '@/services/desktop/desktopBridge';
 
 const SIDEBAR_KEY = 'cf-v2-sidebar-collapsed';
+
+/** 已统一收口至顶栏消息中心抽屉、不再占用左侧独立路由的路径 */
+const RETIRED_MESSAGE_PATHS = new Set<string>([
+  '/message/mine',
+  '/message/subscribe',
+  '/announcement',
+]);
 
 interface NavGroupItem {
   id: string;
@@ -111,7 +124,7 @@ function resolveGroupIcon(key: string): React.ReactNode {
 
 function classifyGroup(path: string, name: string): string {
   const p = path.toLowerCase();
-  if (p === '/' || p.startsWith('/dashboard') || p.startsWith('/profile') || p.startsWith('/message/mine')) {
+  if (p === '/' || p.startsWith('/dashboard') || p.startsWith('/profile') || p === '/schedule' || p === '/hr/ess') {
     return 'workplace';
   }
   if (p.startsWith('/workflow') || p.startsWith('/tasks') || p.startsWith('/my-apps') || p.startsWith('/workplace') || p.startsWith('/form') || p.startsWith('/template')) {
@@ -140,10 +153,43 @@ const GROUP_META: Array<{ id: string; label: string }> = [
 
 function AppShellInner() {
   const { user, logout, switchTenant, hasPermission } = useAuth();
+  const queryClient = useQueryClient();
   const { resolvedTheme, setThemeMode, accentTheme, setAccentTheme } = useTheme();
   const { collapsed, toggleCollapsed, setMobileOpen } = useSidebar();
+  const breakpoint = useBreakpoint();
+  const isMobileViewport = breakpoint === 'mobile';
   const location = useLocation();
   const navigate = useNavigate();
+  const [allowedVersion, setAllowedVersion] = React.useState(0);
+
+  const unsupportedRule = React.useMemo(
+    () => matchUnsupportedMobileRoute(location.pathname),
+    [location.pathname],
+  );
+  const showDesktopGuide = React.useMemo(() => {
+    void allowedVersion;
+    if (!unsupportedRule) return false;
+    if (!isMobileViewport || !isMobileDevice()) return false;
+    return !isRouteTemporarilyAllowed(location.pathname);
+  }, [allowedVersion, isMobileViewport, location.pathname, unsupportedRule]);
+
+  const isMobileRootTab = React.useMemo(() => {
+    const p = location.pathname.toLowerCase();
+    return (
+      p === '/' ||
+      p === '/dashboard' ||
+      p === '/workflow/tasks' ||
+      p === '/tasks' ||
+      p === '/hr/ess' ||
+      p === '/profile'
+    );
+  }, [location.pathname]);
+
+  const canViewMessages = hasPermission('system:message:mine:list');
+  const canViewSchedule = hasPermission('oa:schedule:list');
+  const canViewEss = hasPermission('hr:ess:view');
+  const canViewProfile = hasPermission('system:user:profile:view');
+  const mineTabPath = canViewEss ? '/hr/ess' : '/profile';
 
   useWebSocket();
 
@@ -173,6 +219,20 @@ function AppShellInner() {
 
   const pendingApprovalsCount = overviewQuery.data?.metrics?.pendingApprovals ?? 0;
   const unreadTotal = inboxSummaryQuery.data?.totalUnread ?? 0;
+
+  // V2-DESK-01：防抖 300ms 同步待办与未读总数至 Windows 任务栏角标与托盘悬停文案
+  React.useEffect(() => {
+    if (!isWindowsDesktopRuntime()) return;
+    if (!user) {
+      void syncUnreadTaskbarBadge(0);
+      return;
+    }
+    const total = pendingApprovalsCount + unreadTotal;
+    const timer = window.setTimeout(() => {
+      void syncUnreadTaskbarBadge(total);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [pendingApprovalsCount, unreadTotal, user]);
 
   // 顶栏 RunningNow 实时协同运行胶囊（直接复用水合工作台聚合缓存，零多余请求）
   const liveRunningTasks = React.useMemo<RunningNowTask[]>(() => {
@@ -251,6 +311,9 @@ function AppShellInner() {
     const pinnedByPath = new Set<string>([
       '/dashboard',
       '/',
+      '/schedule',
+      '/hr/ess',
+      '/profile',
       '/workflow/tasks',
       '/tasks',
       '/my-apps',
@@ -259,11 +322,34 @@ function AppShellInner() {
       '/office/crm/customers',
     ]);
 
-    map.get('workplace')!.push({
+    const workplaceBucket = map.get('workplace')!;
+    workplaceBucket.push({
       id: 'stage0-dashboard',
       label: '综合工作台',
       path: '/dashboard',
     });
+    if (canViewSchedule) {
+      workplaceBucket.push({
+        id: 'workplace-schedule',
+        label: '我的日程',
+        path: '/schedule',
+      });
+    }
+    if (canViewEss) {
+      workplaceBucket.push({
+        id: 'workplace-ess',
+        label: '员工自助',
+        path: '/hr/ess',
+      });
+    }
+    if (canViewProfile) {
+      workplaceBucket.push({
+        id: 'workplace-profile',
+        label: '个人中心',
+        path: '/profile',
+      });
+    }
+
     map.get('workflow')!.push(
       {
         id: 'stage0-approvals',
@@ -283,10 +369,20 @@ function AppShellInner() {
       path: '/crm/customers',
     });
 
-    const seenPaths = new Set<string>(['/dashboard', '/workflow/tasks', '/workflow/launch', '/workplace', '/crm/customers']);
+    const seenPaths = new Set<string>([
+      '/dashboard',
+      '/schedule',
+      '/hr/ess',
+      '/profile',
+      '/workflow/tasks',
+      '/workflow/launch',
+      '/workplace',
+      '/crm/customers',
+    ]);
     for (const item of flatMenus) {
       const target = buildMenuRouteKey(item.path, item.query);
-      if (!target || pinnedByPath.has(target) || seenPaths.has(target)) continue;
+      const basePath = target.split('?')[0].toLowerCase();
+      if (!target || RETIRED_MESSAGE_PATHS.has(basePath) || pinnedByPath.has(target) || seenPaths.has(target)) continue;
       seenPaths.add(target);
       const groupId = classifyGroup(target, item.label);
       const bucket = map.get(groupId);
@@ -305,7 +401,7 @@ function AppShellInner() {
       icon: resolveGroupIcon(meta.id),
       items: map.get(meta.id) ?? [],
     })).filter((g) => g.items.length > 0);
-  }, [flatMenus, pendingApprovalsCount]);
+  }, [flatMenus, pendingApprovalsCount, canViewSchedule, canViewEss, canViewProfile]);
 
   const [expandedGroups, setExpandedGroups] = React.useState<Record<string, boolean>>({
     workplace: true,
@@ -366,6 +462,33 @@ function AppShellInner() {
     };
   }, [navGroups, flatMenus, location.pathname, isRouteActive]);
 
+  // 消息中心抽屉（统一承接消息、企业公告与订阅设置）
+  const [inboxOpen, setInboxOpen] = React.useState(false);
+  const [inboxTab, setInboxTab] = React.useState<MessageCenterTab>('ALL');
+  const [inboxSubscribeView, setInboxSubscribeView] = React.useState(false);
+
+  const openInboxDrawer = React.useCallback((options?: OpenMessageCenterOptions) => {
+    setInboxTab(options?.tab ?? 'ALL');
+    setInboxSubscribeView(Boolean(options?.openSubscribe));
+    setInboxOpen(true);
+  }, []);
+
+  React.useEffect(() => {
+    const onOpenInbox = (event: Event) => {
+      const custom = event as CustomEvent<OpenMessageCenterOptions | undefined>;
+      openInboxDrawer(custom.detail);
+    };
+    const onNoticeReceived = () => {
+      void queryClient.invalidateQueries({ queryKey: ['inbox'] });
+    };
+    window.addEventListener(OPEN_MESSAGE_CENTER_EVENT, onOpenInbox);
+    window.addEventListener('sys-notice-received', onNoticeReceived);
+    return () => {
+      window.removeEventListener(OPEN_MESSAGE_CENTER_EVENT, onOpenInbox);
+      window.removeEventListener('sys-notice-received', onNoticeReceived);
+    };
+  }, [openInboxDrawer, queryClient]);
+
   // ⌘K 全局命令菜单动作
   const commandActions = React.useMemo<CommandMenuAction[]>(() => {
     const actions: CommandMenuAction[] = [
@@ -396,6 +519,15 @@ function AppShellInner() {
         action: () => navigate('/crm/customers'),
       },
       {
+        id: 'cmd-messages',
+        label: '消息与公告中心（侧滑抽屉）',
+        group: '快捷操作',
+        badge: unreadTotal > 0 ? `${unreadTotal} 未读` : undefined,
+        keywords: ['消息', '公告', '通知', '收件箱', '未读', 'message', 'inbox'],
+        icon: <IconBell className="size-4" stroke={1.75} />,
+        action: () => openInboxDrawer(),
+      },
+      {
         id: 'cmd-toggle-theme',
         label: resolvedTheme === 'dark' ? '切换为浅色主题' : '切换为深色主题',
         group: '快捷操作',
@@ -407,7 +539,8 @@ function AppShellInner() {
 
     for (const item of flatMenus.slice(0, 40)) {
       const target = buildMenuRouteKey(item.path, item.query);
-      if (!target) continue;
+      const basePath = target.split('?')[0].toLowerCase();
+      if (!target || RETIRED_MESSAGE_PATHS.has(basePath)) continue;
       actions.push({
         id: `menu-${item.id}`,
         label: item.label,
@@ -419,7 +552,7 @@ function AppShellInner() {
       });
     }
     return actions;
-  }, [flatMenus, navigate, pendingApprovalsCount, resolvedTheme, setThemeMode]);
+  }, [flatMenus, navigate, pendingApprovalsCount, unreadTotal, resolvedTheme, setThemeMode, openInboxDrawer]);
 
   // 租户切换（仅超管可切换）
   const canSwitchTenant = hasPermission('system:tenant:switch');
@@ -432,15 +565,15 @@ function AppShellInner() {
     staleTime: 30_000,
   });
 
-  // 消息中心抽屉
-  const [inboxOpen, setInboxOpen] = React.useState(false);
-
   const handleNavigate = (path: string) => {
     navigate(path);
     setMobileOpen(false);
   };
 
   const handleLogout = async () => {
+    if (isWindowsDesktopRuntime()) {
+      void syncUnreadTaskbarBadge(0);
+    }
     await logout();
     toast({ message: '已安全退出登录', state: 'info' });
     navigate('/login', { replace: true });
@@ -569,18 +702,35 @@ function AppShellInner() {
         <div className="shrink-0 p-2.5 pt-1.5">
           {!collapsed ? (
             <div className="flex items-center justify-between gap-2 rounded-[10px] bg-white px-2.5 py-2 shadow-[0_0_0_1px_#EBEBEB,0_1px_2px_rgba(0,0,0,0.03)] dark:bg-[#1B1B1E] dark:shadow-[0_0_0_1px_#29292D]">
-              <button
-                type="button"
-                onClick={() => handleNavigate('/workflow/tasks')}
-                className="min-w-0 cursor-pointer text-left outline-none"
-              >
-                <div className="truncate text-[12px] font-medium text-foreground">
+              <div className="min-w-0 flex-1 text-left">
+                <button
+                  type="button"
+                  onClick={() => handleNavigate('/workflow/tasks')}
+                  className="block w-full cursor-pointer truncate text-left text-[12px] font-medium text-foreground outline-none hover:text-primary"
+                >
                   待办与消息
+                </button>
+                <div className="flex items-center gap-1.5 truncate text-[11px] text-muted-foreground tabular-nums">
+                  <button
+                    type="button"
+                    onClick={() => handleNavigate('/workflow/tasks')}
+                    className="cursor-pointer hover:text-foreground"
+                  >
+                    {pendingApprovalsCount} 待办
+                  </button>
+                  <span>·</span>
+                  <button
+                    type="button"
+                    onClick={() => openInboxDrawer({ tab: unreadTotal > 0 ? 'UNREAD' : 'ALL' })}
+                    className={cn(
+                      'cursor-pointer hover:text-foreground',
+                      unreadTotal > 0 && 'font-medium text-primary',
+                    )}
+                  >
+                    {unreadTotal} 未读
+                  </button>
                 </div>
-                <div className="truncate text-[11px] text-muted-foreground tabular-nums">
-                  {pendingApprovalsCount} 待办 · {unreadTotal} 未读
-                </div>
-              </button>
+              </div>
               <Button
                 variant="ghost"
                 size="icon-sm"
@@ -606,7 +756,39 @@ function AppShellInner() {
       </Sidebar>
 
       <SidebarInset>
-        {/* 1:1 affectui 极简 48px 顶栏 */}
+        {isMobileViewport ? (
+          <MobileHeader
+            title={currentBreadcrumb.page}
+            subtitle={user?.tenantName}
+            showBack={!isMobileRootTab}
+            onBack={() => {
+              if (window.history.length > 1) {
+                navigate(-1);
+              } else {
+                navigate('/dashboard');
+              }
+            }}
+            onOpenMenu={() => setMobileOpen(true)}
+            onOpenSearch={() => openCommandMenu()}
+            rightSlot={
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => openInboxDrawer()}
+                aria-label="消息与公告中心"
+                className="relative size-11 rounded-[10px]"
+              >
+                <IconBell className="size-5 text-muted-foreground" stroke={1.75} />
+                {unreadTotal > 0 ? (
+                  <span className="absolute right-2 top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--aui-primary)] px-1 text-[9.5px] font-semibold text-[var(--aui-on-primary)]">
+                    {unreadTotal > 99 ? '99+' : unreadTotal}
+                  </span>
+                ) : null}
+              </Button>
+            }
+          />
+        ) : (
+        /* 1:1 affectui 极简 48px 顶栏 */
         <header className="flex h-[48px] shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-5">
           <div className="flex min-w-0 items-center gap-2.5">
             <Button
@@ -742,7 +924,7 @@ function AppShellInner() {
             <Button
               variant="ghost"
               size="icon"
-              onClick={() => setInboxOpen(true)}
+              onClick={() => openInboxDrawer()}
               aria-label="消息与公告中心"
               className="relative rounded-[8px]"
             >
@@ -841,77 +1023,56 @@ function AppShellInner() {
             </DropdownMenu>
           </div>
         </header>
+        )}
 
         {/* 主内容视口 */}
-        <main className="cf-main-stage flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overflow-x-hidden">
+        <main
+          className={cn(
+            'cf-main-stage flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overflow-x-hidden',
+            isMobileViewport && 'pb-[calc(64px+env(safe-area-inset-bottom))]',
+          )}
+        >
           <div key={location.pathname} className="cf-page-enter flex min-h-0 min-w-0 flex-1 flex-col">
-            <Outlet />
+            {showDesktopGuide && unsupportedRule ? (
+              <MobileDesktopGuide
+                rule={unsupportedRule}
+                onGoHome={() => navigate('/dashboard')}
+                onContinueAnyway={() => {
+                  allowRouteTemporarily(location.pathname);
+                  setAllowedVersion((v) => v + 1);
+                }}
+              />
+            ) : (
+              <Outlet />
+            )}
           </div>
         </main>
+
+        {isMobileViewport ? (
+          <MobileTabBar
+            currentPath={location.pathname}
+            pendingTasksCount={pendingApprovalsCount}
+            unreadMessagesCount={unreadTotal}
+            canViewMessages={canViewMessages}
+            messagesOpen={inboxOpen}
+            minePath={mineTabPath}
+            onNavigate={handleNavigate}
+            onOpenMessages={() => openInboxDrawer()}
+          />
+        ) : null}
       </SidebarInset>
 
       {/* 全局 ⌘K 命令面板 */}
       <CommandMenu actions={commandActions} placeholder="输入菜单名称、功能或指令… (支持模糊检索)" />
 
-      {/* 顶部右侧消息与公告统一抽屉 */}
-      <Sheet open={inboxOpen} onOpenChange={setInboxOpen}>
-        <SheetContent side="right" size="sm">
-          <SheetHeader>
-            <SheetTitle>消息与公告中心</SheetTitle>
-            <SheetDescription>
-              当前未读消息共 {unreadTotal} 条
-            </SheetDescription>
-          </SheetHeader>
-          <div className="flex-1 space-y-4 overflow-y-auto p-4">
-            <div>
-              <div className="mb-2 flex items-center justify-between text-xs font-semibold text-muted-foreground">
-                <span>最新站内消息与公告</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setInboxOpen(false);
-                    navigate('/message/mine');
-                  }}
-                  className="cursor-pointer font-medium text-primary hover:underline"
-                >
-                  查看全部
-                </button>
-              </div>
-              <div className="space-y-1.5">
-                {(inboxSummaryQuery.data?.recentMessages ?? []).length === 0 ? (
-                  <div className="rounded-[6px] border border-dashed border-border py-5 text-center text-xs text-muted-foreground">
-                    暂无最新消息
-                  </div>
-                ) : (
-                  (inboxSummaryQuery.data?.recentMessages ?? []).map((msg) => (
-                    <div
-                      key={msg.recordId}
-                      onClick={() => {
-                        setInboxOpen(false);
-                        navigate('/message/mine');
-                      }}
-                      className="cursor-pointer rounded-[6px] border border-border bg-card px-3 py-2 text-xs transition-colors hover:bg-muted/60"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="truncate font-medium text-foreground">{msg.title}</span>
-                        {msg.readFlag === 0 ? <Badge tone="warning" dot>未读</Badge> : null}
-                      </div>
-                      {msg.content ? (
-                        <p className="mt-1 line-clamp-2 text-[11px] text-muted-foreground">
-                          {stripHtmlToText(msg.content)}
-                        </p>
-                      ) : null}
-                      <div className="mt-1 text-[11px] text-slate-400 tabular-nums">
-                        {msg.sendTime || msg.createTime || '-'}
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          </div>
-        </SheetContent>
-      </Sheet>
+      {/* 顶部右侧统一消息与公告中心抽屉（全端统一，彻底替代独立整页） */}
+      <MessageCenterDrawer
+        open={inboxOpen}
+        onOpenChange={setInboxOpen}
+        summary={inboxSummaryQuery.data}
+        initialTab={inboxTab}
+        initialSubscribeView={inboxSubscribeView}
+      />
     </>
   );
 }

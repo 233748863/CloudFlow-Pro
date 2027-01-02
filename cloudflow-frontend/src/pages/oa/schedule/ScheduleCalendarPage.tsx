@@ -43,6 +43,7 @@ import {
 } from '@/components/ui/select';
 import { toast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
+import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { getErrorMessage } from '@/utils/errorMessage';
 import { getStatusMeta, type BadgeTone as OaBadgeTone, type StatusMeta } from '@/services/oa/common';
 import { oaScheduleApi, type ScheduleEventVO } from '@/services/oa/schedule';
@@ -189,6 +190,11 @@ interface EventFormState {
 export default function ScheduleCalendarPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
+  const isMobile = useBreakpoint() === 'mobile';
+  const [selectedMobileDay, setSelectedMobileDay] = React.useState<string>(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  });
 
   const todayDate = React.useMemo(() => new Date(), []);
   const todayStr = React.useMemo(() => formatDate(todayDate), [todayDate]);
@@ -661,7 +667,105 @@ export default function ScheduleCalendarPage() {
         </div>
 
         {/* ==================== 周视图 / 列表视图 ==================== */}
-        {viewMode === 'week' ? (
+        {viewMode === 'week' && isMobile ? (
+          <div data-slot="schedule-mobile-timeline" className="space-y-3">
+            <div className="grid grid-cols-7 gap-1 rounded-[12px] border border-border bg-card p-1.5">
+              {weekDays.map((day) => {
+                const count = (eventsByDay.get(day.dateStr) ?? []).length;
+                const active = selectedMobileDay === day.dateStr || (!weekDays.some((d) => d.dateStr === selectedMobileDay) && day.isToday);
+                return (
+                  <button
+                    key={day.dateStr}
+                    type="button"
+                    onClick={() => setSelectedMobileDay(day.dateStr)}
+                    className={cn(
+                      'flex min-h-14 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[9px] px-1 py-1.5 text-center transition-colors',
+                      active
+                        ? 'bg-[var(--aui-primary)] text-[var(--aui-on-primary)]'
+                        : day.isToday
+                          ? 'bg-muted/70 text-foreground'
+                          : 'text-foreground hover:bg-muted/50',
+                    )}
+                  >
+                    <span className="text-[10px] opacity-80">{day.label.replace('周', '')}</span>
+                    <span className="text-sm font-semibold tabular-nums">{day.dayNum}</span>
+                    <span
+                      className={cn(
+                        'size-1.5 rounded-full',
+                        count > 0 ? (active ? 'bg-current' : 'bg-[var(--aui-primary)]') : 'bg-transparent',
+                      )}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+
+            {(() => {
+              const activeDayObj =
+                weekDays.find((d) => d.dateStr === selectedMobileDay) ??
+                weekDays.find((d) => d.isToday) ??
+                weekDays[0];
+              const activeDateStr = activeDayObj?.dateStr ?? todayStr;
+              const dayItems = eventsByDay.get(activeDateStr) ?? [];
+              return (
+                <div className="rounded-[14px] border border-border bg-card p-3.5">
+                  <div className="mb-3 flex items-center justify-between gap-2">
+                    <div className="text-sm font-semibold text-foreground">
+                      {activeDayObj ? `${activeDayObj.monthNum}月${activeDayObj.dayNum}日 ${activeDayObj.label}` : activeDateStr}
+                      <span className="ml-2 text-xs font-normal text-muted-foreground">({dayItems.length} 项)</span>
+                    </div>
+                    <Button size="xs" onClick={() => openCreateDialog(activeDateStr)}>
+                      <IconPlus className="mr-1 size-3.5" />
+                      新建日程
+                    </Button>
+                  </div>
+
+                  {eventsQuery.isLoading ? (
+                    <div className="py-8 text-center text-xs text-muted-foreground">加载中…</div>
+                  ) : dayItems.length === 0 ? (
+                    <div className="rounded-[10px] border border-dashed border-border py-8 text-center text-xs text-muted-foreground">
+                      当日暂无安排
+                    </div>
+                  ) : (
+                    <ol className="relative space-y-2.5 border-l-2 border-border pl-4">
+                      {dayItems.map((ev) => {
+                        const tm = typeMeta(ev.type);
+                        const isCancelled = (ev.status || '').toUpperCase() === 'CANCELLED';
+                        return (
+                          <li key={ev.eventId} className="relative">
+                            <span className="absolute -left-[21px] top-3 size-2.5 rounded-full border-2 border-card bg-[var(--aui-primary)]" />
+                            <button
+                              type="button"
+                              onClick={() => setSelectedEvent(ev)}
+                              className={cn(
+                                'flex w-full cursor-pointer flex-col gap-1.5 rounded-[10px] border border-border bg-muted/20 p-3 text-left transition-colors active:bg-muted/50',
+                                isCancelled && 'opacity-60 line-through',
+                              )}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-foreground tabular-nums">
+                                  <IconClock className="size-3.5 text-muted-foreground" />
+                                  {ev.isAllDay ? '全天' : `${extractTimePart(ev.startTime)} - ${extractTimePart(ev.endTime)}`}
+                                </span>
+                                <Badge tone={tm.tone}>{tm.label}</Badge>
+                              </div>
+                              <div className="text-sm font-medium text-foreground">{ev.title}</div>
+                              {ev.meetingPlatform || ev.description ? (
+                                <div className="truncate text-xs text-muted-foreground">
+                                  {ev.meetingPlatform ? `会议平台：${ev.meetingPlatform}` : ev.description}
+                                </div>
+                              ) : null}
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  )}
+                </div>
+              );
+            })()}
+          </div>
+        ) : viewMode === 'week' ? (
           <div className="rounded-[18px] bg-[#F0F0F0] p-1 dark:bg-[#161618]">
             <div className="grid min-h-[420px] grid-cols-1 gap-1.5 md:grid-cols-7">
               {weekDays.map((day) => {

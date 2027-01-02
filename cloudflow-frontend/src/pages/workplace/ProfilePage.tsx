@@ -39,11 +39,18 @@ import {
   type OAuthGrantVO,
 } from '@/services/system/integration';
 import { getErrorMessage } from '@/utils/errorMessage';
+import { DesktopSettingsPanel } from '@/components/desktop';
+import { isWindowsDesktopRuntime } from '@/services/desktop/desktopBridge';
 
 export default function ProfilePage({ defaultTab = 'profile' }: { defaultTab?: string } = {}) {
   const { refreshUser } = useAuth();
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useRouteTab(defaultTab, ['profile', 'security', 'im', 'oauth']);
+  const isDesktopClient = isWindowsDesktopRuntime();
+  const allowedTabs = React.useMemo(
+    () => (isDesktopClient ? ['profile', 'security', 'im', 'oauth', 'desktop'] : ['profile', 'security', 'im', 'oauth']),
+    [isDesktopClient],
+  );
+  const [activeTab, setActiveTab] = useRouteTab(defaultTab, allowedTabs);
 
   const workspaceQuery = useQuery({
     queryKey: ['profile', 'workspace'],
@@ -307,6 +314,7 @@ export default function ProfilePage({ defaultTab = 'profile' }: { defaultTab?: s
             <TabsTrigger value="security">密码与安全</TabsTrigger>
             <TabsTrigger value="im">IM 绑定状态</TabsTrigger>
             <TabsTrigger value="oauth">第三方 OAuth2 授权</TabsTrigger>
+            {isDesktopClient ? <TabsTrigger value="desktop">桌面客户端设置</TabsTrigger> : null}
           </TabsList>
 
           <TabsContent value="profile">
@@ -455,6 +463,12 @@ export default function ProfilePage({ defaultTab = 'profile' }: { defaultTab?: s
               emptyDescription="通过 OAuth2 授权登录外部应用后将在此列出，支持随时撤销"
             />
           </TabsContent>
+
+          {isDesktopClient ? (
+            <TabsContent value="desktop">
+              <DesktopSettingsPanel />
+            </TabsContent>
+          ) : null}
         </Tabs>
       </div>
 

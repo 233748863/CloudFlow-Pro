@@ -1,6 +1,8 @@
 import * as React from 'react';
 import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useBreakpoint } from '@/hooks/useBreakpoint';
+import { MobileListCard, type MobileListCardField } from '@/components/mobile';
 
 /* 1:1 还原 ui-vault affectui/data-table & crm：双层灰白托盘 + 细线单元格网格 + 弹性铺满防右侧留白 */
 
@@ -33,6 +35,8 @@ export interface CrmTableProps<T> {
   /** 嵌入式无外托盘模式（供已包裹外框的局部场景使用） */
   bare?: boolean;
   className?: string;
+  mobileMode?: 'card' | 'scroll';
+  mobileCardRender?: (row: T, index: number) => React.ReactNode;
 }
 
 export function CrmTable<T>({
@@ -49,7 +53,11 @@ export function CrmTable<T>({
   footer,
   bare = false,
   className,
+  mobileMode = 'card',
+  mobileCardRender,
 }: CrmTableProps<T>) {
+  const breakpoint = useBreakpoint();
+  const useMobileCards = breakpoint === 'mobile' && mobileMode === 'card';
   const safeData: T[] = React.useMemo(
     () => (Array.isArray(data) ? data : ((data as { items?: T[] } | null | undefined)?.items ?? [])),
     [data],
@@ -121,6 +129,61 @@ export function CrmTable<T>({
   };
 
   const isBare = bare || (className?.includes('border-0') ?? false);
+
+  const mobileCardsBody = (
+    <div data-slot="crm-table-mobile-cards" className="flex-1 space-y-2.5 overflow-y-auto p-2.5">
+      {loading ? (
+        Array.from({ length: Math.min(skeletonRows, 4) }).map((_, rIdx) => (
+          <div key={`m-sk-${rIdx}`} className="rounded-[12px] border border-border bg-card p-3.5 space-y-2">
+            <Skeleton className="h-4 w-2/3" />
+            <div className="grid grid-cols-2 gap-2 pt-2">
+              <Skeleton className="h-3.5 w-full" />
+              <Skeleton className="h-3.5 w-full" />
+            </div>
+          </div>
+        ))
+      ) : safeData.length === 0 ? (
+        emptyState ?? (
+          <div className="rounded-[12px] border border-border bg-card py-12 text-center text-xs text-muted-foreground">
+            暂无符合条件的数据
+          </div>
+        )
+      ) : (
+        safeData.map((row, rowIdx) => {
+          const key = rowKey(row);
+          if (mobileCardRender) {
+            return <React.Fragment key={key}>{mobileCardRender(row, rowIdx)}</React.Fragment>;
+          }
+          const selected =
+            selectedRowKey !== undefined && selectedRowKey !== null && selectedRowKey === key;
+          const actionCol = columns.find((col) => /action|op/i.test(col.key) || col.title === '操作');
+          const dataCols = columns.filter((col) => col !== actionCol);
+          const primaryCol = dataCols[0];
+          const badgeCol = dataCols.find((col) => /status|state|stage|priority|level|result/i.test(col.key));
+          const detailCols = dataCols
+            .filter((col) => col !== primaryCol && col !== badgeCol)
+            .slice(0, 4);
+          const fields: MobileListCardField[] = detailCols.map((col) => ({
+            key: col.key,
+            label: col.title,
+            value: col.render(row, rowIdx),
+          }));
+
+          return (
+            <MobileListCard
+              key={key}
+              title={primaryCol ? primaryCol.render(row, rowIdx) : `#${key}`}
+              badge={badgeCol ? badgeCol.render(row, rowIdx) : undefined}
+              fields={fields}
+              actions={actionCol ? actionCol.render(row, rowIdx) : undefined}
+              active={selected}
+              onClick={onRowClick ? () => onRowClick(row) : undefined}
+            />
+          );
+        })
+      )}
+    </div>
+  );
 
   const tableBody = (
     <div
@@ -253,7 +316,7 @@ export function CrmTable<T>({
         data-slot="crm-table"
         className={cn('relative flex min-h-0 flex-1 flex-col overflow-hidden bg-card', className)}
       >
-        {tableBody}
+        {useMobileCards ? mobileCardsBody : tableBody}
         {footer}
       </div>
     );
@@ -265,17 +328,21 @@ export function CrmTable<T>({
       className={cn('cf-dt-tray relative flex min-h-0 flex-1 flex-col', className)}
     >
       {trayTitle || trayTools ? (
-        <div className="flex min-h-[38px] items-center justify-between gap-2 px-3 pb-1.5 pt-1">
+        <div className="flex min-h-[38px] flex-wrap items-center justify-between gap-2 px-3 pb-1.5 pt-1">
           <div className="min-w-0 truncate text-[13.5px] font-medium tracking-[-0.01em] text-foreground">
             {trayTitle}
           </div>
-          {trayTools ? <div className="flex shrink-0 items-center gap-1.5">{trayTools}</div> : null}
+          {trayTools ? <div className="flex shrink-0 flex-wrap items-center gap-1.5">{trayTools}</div> : null}
         </div>
       ) : null}
 
-      <div className="cf-dt-card flex min-h-0 flex-1 flex-col overflow-hidden">
-        {tableBody}
-      </div>
+      {useMobileCards ? (
+        mobileCardsBody
+      ) : (
+        <div className="cf-dt-card flex min-h-0 flex-1 flex-col overflow-hidden">
+          {tableBody}
+        </div>
+      )}
 
       {footer ? <div className="pt-1">{footer}</div> : null}
     </div>

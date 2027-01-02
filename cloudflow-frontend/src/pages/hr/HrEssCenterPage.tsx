@@ -1,5 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import {
+  compressAttendancePhoto,
+  locateForAttendance,
+  validateAttendancePhoto,
+} from '@/utils/attendanceCheckin';
+import { isTauriRuntime } from '@/services/desktopConfig';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   IconCamera,
@@ -82,6 +88,9 @@ export default function HrEssCenterPage() {
   const [checkinLocation, setCheckinLocation] = useState('公司办公区');
   const [checkinRemark, setCheckinRemark] = useState('');
   const [checkinPhoto, setCheckinPhoto] = useState<{ fileId: number; fileName: string } | null>(null);
+  const [checkinCoords, setCheckinCoords] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [locatingCheckin, setLocatingCheckin] = useState(false);
+  const [salaryAmountVisible, setSalaryAmountVisible] = useState(false);
   const [printState, setPrintState] = useState<{
     open: boolean;
     bizType: 'SALARY_SLIP' | 'CERTIFICATE';
@@ -146,13 +155,34 @@ export default function HrEssCenterPage() {
   const invalidateEss = () => void queryClient.invalidateQueries({ queryKey: ['hr', 'ess'] });
 
   const uploadAttendancePhotoMutation = useMutation({
-    mutationFn: (file: File) => hrEssApi.uploadAttendancePhoto(file),
+    mutationFn: async (file: File) => {
+      const compressed = await compressAttendancePhoto(file);
+      const err = validateAttendancePhoto(compressed);
+      if (err) throw new Error(err);
+      return hrEssApi.uploadAttendancePhoto(compressed);
+    },
     onSuccess: (res) => {
       setCheckinPhoto(res);
       toast.success(`打卡照片「${res.fileName}」已上传`);
     },
     onError: (err) => toast.error(getErrorMessage(err, '打卡照片上传失败')),
   });
+
+  const handleLocateCheckin = async () => {
+    setLocatingCheckin(true);
+    try {
+      const pos = await locateForAttendance();
+      const lat = Number(pos.coords.latitude.toFixed(7));
+      const lon = Number(pos.coords.longitude.toFixed(7));
+      setCheckinCoords({ latitude: lat, longitude: lon });
+      setCheckinLocation(`GPS (${lat.toFixed(5)}, ${lon.toFixed(5)})`);
+      toast.success('已获取当前定位坐标');
+    } catch (err) {
+      toast.warning(err instanceof Error ? err.message : '定位失败，将按无位置打卡处理');
+    } finally {
+      setLocatingCheckin(false);
+    }
+  };
 
   const checkinMutation = useMutation({
     mutationFn: (logType: 'IN' | 'OUT') => {
@@ -161,10 +191,13 @@ export default function HrEssCenterPage() {
         logType === 'IN'
           ? today?.inShift?.shiftId ?? today?.shift?.shiftId
           : today?.outShift?.shiftId ?? today?.shift?.shiftId;
+      const checkMethod = isTauriRuntime() ? 'APP' : checkinCoords ? 'GPS' : 'WEB';
       return hrEssApi.submitSelfCheckin({
         logType,
         shiftId,
-        checkMethod: 'WEB',
+        checkMethod,
+        latitude: checkinCoords?.latitude,
+        longitude: checkinCoords?.longitude,
         locationName: checkinLocation.trim() || '网页端自助打卡',
         photoFileId: checkinPhoto?.fileId,
         remark: checkinRemark.trim() || undefined,
@@ -328,8 +361,8 @@ export default function HrEssCenterPage() {
       {
         id: 'latest-slip',
         label: '最近一期实发薪资',
-        value: latestNet != null ? formatMoney(Number(latestNet)) : '—',
-        hint: latestSlip ? `${latestSlip.periodMonth} 期` : '暂无工资条',
+        value: latestNet != null ? (salaryAmountVisible ? formatMoney(Number(latestNet)) : '¥****.**') : '—',
+        hint: latestSlip ? `${latestSlip.periodMonth} 期 · 点进工资条切换明文` : '暂无工资条',
         tone: 'success',
         icon: <IconWallet className="size-4" stroke={1.75} />,
         onClick: () => setDrawer('slips'),
@@ -365,14 +398,14 @@ export default function HrEssCenterPage() {
         onClick: () => setDrawer('grievances'),
       },
     ];
-  }, [navigate, ov]);
+  }, [navigate, ov, salaryAmountVisible]);
 
   const slipColumns = useMemo<DataTableColumn<HrSalarySlipVO>[]>(
     () => [
       { key: 'month', title: '月份', width: 100, render: (r) => <span className="font-medium tabular-nums">{r.periodMonth}</span> },
-      { key: 'gross', title: '应发', align: 'right', render: (r) => formatMoney(Number(r.grossTotal ?? r.grossSalary ?? 0)) },
-      { key: 'tax', title: '个税', align: 'right', render: (r) => formatMoney(Number(r.personalTax ?? r.taxAmount ?? 0)) },
-      { key: 'net', title: '实发', align: 'right', render: (r) => <span className="font-semibold text-[var(--success)]">{formatMoney(Number(r.netTotal ?? r.netSalary ?? 0))}</span> },
+      { key: 'gross', title: '应发', align: 'right', render: (r) => (salaryAmountVisible ? formatMoney(Number(r.grossTotal ?? r.grossSalary ?? 0)) : '¥****.**') },
+      { key: 'tax', title: '个税', align: 'right', render: (r) => (salaryAmountVisible ? formatMoney(Number(r.personalTax ?? r.taxAmount ?? 0)) : '¥****.**') },
+      { key: 'net', title: '实发', align: 'right', render: (r) => <span className="font-semibold text-[var(--success)]">{salaryAmountVisible ? formatMoney(Number(r.netTotal ?? r.netSalary ?? 0)) : '¥****.**'}</span> },
       {
         key: 'ops',
         title: '操作',
@@ -414,7 +447,7 @@ export default function HrEssCenterPage() {
         },
       },
     ],
-    [confirmSlipMutation],
+    [confirmSlipMutation, salaryAmountVisible],
   );
 
   return (
@@ -465,6 +498,22 @@ export default function HrEssCenterPage() {
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={locatingCheckin}
+                onClick={() => void handleLocateCheckin()}
+              >
+                <IconMapPin className="size-3.5" stroke={1.75} />
+                {locatingCheckin ? '定位中…' : checkinCoords ? '已定位' : '获取定位'}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => navigate('/hr/mobile-checkin')}
+              >
+                移动全屏打卡
+              </Button>
               <Button
                 size="sm"
                 disabled={checkinMutation.isPending}
@@ -625,7 +674,23 @@ export default function HrEssCenterPage() {
       </div>
 
       {/* 工资条抽屉 */}
-      <DetailDrawer open={drawer === 'slips'} onOpenChange={(open) => { if (!open) setDrawer(null); }} size="xl" title="我的工资条" description="支持本人确认签收及带水印 PDF 下载">
+      <DetailDrawer
+        open={drawer === 'slips'}
+        onOpenChange={(open) => { if (!open) setDrawer(null); }}
+        size="xl"
+        title="我的工资条"
+        description="默认金额脱敏掩码保护，支持本人确认签收及带水印 PDF 下载"
+        headerExtra={
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setSalaryAmountVisible((prev) => !prev)}
+          >
+            {salaryAmountVisible ? '隐藏金额' : '显示明文金额'}
+          </Button>
+        }
+      >
         <DataTablePro columns={slipColumns} data={slipsQuery.data?.items ?? []} rowKey={(r) => r.id} loading={slipsQuery.isLoading} />
       </DetailDrawer>
 

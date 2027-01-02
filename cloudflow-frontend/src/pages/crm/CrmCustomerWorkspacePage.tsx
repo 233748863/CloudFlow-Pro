@@ -1299,7 +1299,18 @@ export function CrmCustomerWorkspacePage({
                     <span>区域：{drawer.overview.territoryName}</span>
                   ) : null}
                   {(customerPlaintext ? customerPlaintext.phone : drawer.overview.phone) ? (
-                    <span>电话：{customerPlaintext ? customerPlaintext.phone : drawer.overview.phone}</span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span>电话：{customerPlaintext ? customerPlaintext.phone : drawer.overview.phone}</span>
+                      {customerPlaintext?.phone && !customerPlaintext.phone.includes('*') ? (
+                        <a
+                          href={`tel:${customerPlaintext.phone.replace(/\s+/g, '')}`}
+                          className="inline-flex items-center gap-0.5 rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-primary hover:bg-primary/20"
+                        >
+                          <IconPhone className="size-3" stroke={1.75} />
+                          拨号
+                        </a>
+                      ) : null}
+                    </span>
                   ) : null}
                 </SheetDescription>
 
@@ -1537,15 +1548,37 @@ export function CrmCustomerWorkspacePage({
                           </div>
                           <div className="mt-2 space-y-1 text-slate-600 tabular-nums">
                             {displayPhone ? (
-                              <div className="flex items-center gap-1.5">
-                                <IconPhone className="size-3.5 text-slate-400" stroke={1.75} />
-                                <span>{displayPhone}</span>
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-1.5">
+                                  <IconPhone className="size-3.5 text-slate-400" stroke={1.75} />
+                                  <span>{displayPhone}</span>
+                                </div>
+                                {!displayPhone.includes('*') ? (
+                                  <a
+                                    href={`tel:${displayPhone.replace(/\s+/g, '')}`}
+                                    className="inline-flex min-h-7 items-center gap-1 rounded-[6px] bg-primary/10 px-2 text-[11px] font-medium text-primary hover:bg-primary/20"
+                                  >
+                                    <IconPhone className="size-3" stroke={1.75} />
+                                    拨号
+                                  </a>
+                                ) : null}
                               </div>
                             ) : null}
                             {displayEmail ? (
-                              <div className="flex items-center gap-1.5">
-                                <IconMail className="size-3.5 text-slate-400" stroke={1.75} />
-                                <span className="truncate">{displayEmail}</span>
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="flex min-w-0 items-center gap-1.5">
+                                  <IconMail className="size-3.5 shrink-0 text-slate-400" stroke={1.75} />
+                                  <span className="truncate">{displayEmail}</span>
+                                </div>
+                                {!displayEmail.includes('*') ? (
+                                  <a
+                                    href={`mailto:${displayEmail.trim()}`}
+                                    className="inline-flex min-h-7 shrink-0 items-center gap-1 rounded-[6px] bg-primary/10 px-2 text-[11px] font-medium text-primary hover:bg-primary/20"
+                                  >
+                                    <IconMail className="size-3" stroke={1.75} />
+                                    发邮件
+                                  </a>
+                                ) : null}
                               </div>
                             ) : null}
                           </div>

@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Dialog as BaseDialog } from '@base-ui/react/dialog';
 import { IconX } from '@tabler/icons-react';
 import { cn } from '@/lib/utils';
+import { useBreakpoint } from '@/hooks/useBreakpoint';
 
 export function Dialog(props: React.ComponentProps<typeof BaseDialog.Root>) {
   return <BaseDialog.Root data-slot="dialog" {...props} />;
@@ -43,14 +44,18 @@ export function DialogContent({
 }: React.ComponentProps<typeof BaseDialog.Popup> & {
   showCloseButton?: boolean;
 }) {
+  const isMobile = useBreakpoint() === 'mobile';
   return (
     <DialogPortal>
       <DialogOverlay />
       <BaseDialog.Popup
         data-slot="dialog-content"
         className={cn(
-          'smooth-shadow-ring-xl fixed left-1/2 top-1/2 z-50 flex max-h-[88vh] w-[520px] max-w-[calc(100vw-24px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[12px] bg-popover text-[13px] text-popover-foreground transition duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] data-ending-style:scale-[0.97] data-ending-style:opacity-0 data-starting-style:scale-[0.97] data-starting-style:opacity-0',
-          className,
+          'smooth-shadow-ring-xl fixed z-50 flex flex-col overflow-hidden bg-popover text-[13px] text-popover-foreground transition duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] data-ending-style:scale-[0.97] data-ending-style:opacity-0 data-starting-style:scale-[0.97] data-starting-style:opacity-0',
+          isMobile
+            ? 'inset-0 h-[100dvh] w-screen max-w-none rounded-none pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]'
+            : 'left-1/2 top-1/2 max-h-[88vh] w-[520px] max-w-[calc(100vw-24px)] -translate-x-1/2 -translate-y-1/2 rounded-[12px]',
+          !isMobile && className,
         )}
         {...props}
       >

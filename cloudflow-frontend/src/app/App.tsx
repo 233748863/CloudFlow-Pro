@@ -7,6 +7,7 @@ import { TooltipLayer } from '@/components/common/Tooltip';
 import { NavigationProgress } from '@/components/common/NavigationProgress';
 import { PwaUpdatePrompt } from '@/components/common/PwaUpdatePrompt';
 import { CustomTitleBar } from '@/components/layout/CustomTitleBar';
+import { DesktopRuntimeCoordinator } from '@/components/desktop';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { ThemeProvider } from '@/context/ThemeContext';
 import { router } from './router';
@@ -18,7 +19,7 @@ import { preloadConfigs } from '@/hooks/useSystemConfig';
 import { SYS_PAGE_DEFAULT_PAGE_SIZE } from '@/constants/sysConfig';
 import { dictDataApi } from '@/services/system/config';
 import { transformDictData } from '@/utils/dictMapper';
-import { isTauriRuntime } from '@/services/desktopConfig';
+import { isMobileTauriRuntime, isTauriRuntime } from '@/services/desktopConfig';
 
 setNavigator((to, opts) => {
   void router.navigate(to, { replace: opts?.replace });
@@ -95,27 +96,28 @@ function AppInner() {
 }
 
 function App() {
-  const appInner = isTauriRuntime() ? (
-    <div className="cf-desktop-shell">
-      <CustomTitleBar />
-      <div className="cf-desktop-content">
-        <AppInner />
-      </div>
-    </div>
-  ) : (
-    <AppInner />
+  const showDesktopTitleBar = isTauriRuntime() && !isMobileTauriRuntime();
+  const content = (
+    <AuthProvider desktopCoordinator={showDesktopTitleBar ? <DesktopRuntimeCoordinator /> : null}>
+      <AppInner />
+      <Toasts position="top-center" />
+      <PwaUpdatePrompt />
+      <TooltipLayer />
+    </AuthProvider>
   );
 
   return (
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <ThemeProvider>
-          <AuthProvider>
-            {appInner}
-            <Toasts position="top-center" />
-            <PwaUpdatePrompt />
-            <TooltipLayer />
-          </AuthProvider>
+          {showDesktopTitleBar ? (
+            <div className="cf-desktop-shell">
+              <CustomTitleBar />
+              <div className="cf-desktop-content">{content}</div>
+            </div>
+          ) : (
+            content
+          )}
         </ThemeProvider>
       </QueryClientProvider>
     </ErrorBoundary>

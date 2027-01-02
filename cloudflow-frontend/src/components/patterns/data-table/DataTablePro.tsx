@@ -13,6 +13,8 @@ import { Pagination } from '@/components/ui/pagination';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Empty, EmptyDescription, EmptyIcon, EmptyTitle } from '@/components/ui/empty';
+import { useBreakpoint } from '@/hooks/useBreakpoint';
+import { MobileListCard, type MobileListCardField } from '@/components/mobile';
 
 export interface DataTableColumn<T> {
   key: string;
@@ -42,6 +44,8 @@ export interface DataTableProProps<T> {
   className?: string;
   tableContainerClassName?: string;
   skeletonRows?: number;
+  mobileMode?: 'card' | 'scroll';
+  mobileCardRender?: (row: T, index: number) => React.ReactNode;
 }
 
 export function DataTablePro<T>({
@@ -63,7 +67,11 @@ export function DataTablePro<T>({
   className,
   tableContainerClassName,
   skeletonRows = 6,
+  mobileMode = 'card',
+  mobileCardRender,
 }: DataTableProProps<T>) {
+  const breakpoint = useBreakpoint();
+  const useMobileCards = breakpoint === 'mobile' && mobileMode === 'card';
   const safeData: T[] = React.useMemo(
     () => (Array.isArray(data) ? data : ((data as { items?: T[] } | null | undefined)?.items ?? [])),
     [data],
@@ -109,6 +117,80 @@ export function DataTablePro<T>({
       data-slot="data-table-pro"
       className={cn('cf-dt-tray flex min-h-0 flex-col', className)}
     >
+      {useMobileCards ? (
+        <div className="space-y-2.5 px-1 py-1">
+          {selectable && safeData.length > 0 ? (
+            <div className="flex items-center justify-between rounded-[10px] border border-border bg-card px-3 py-2 text-xs">
+              <label className="flex min-h-8 cursor-pointer items-center gap-2 text-foreground">
+                <Checkbox
+                  checked={allChecked}
+                  onCheckedChange={(value) => toggleAll(Boolean(value))}
+                  aria-label="全选当前页"
+                />
+                <span>全选当前页（已选 {selectedKeys?.length ?? 0} 项）</span>
+              </label>
+            </div>
+          ) : null}
+
+          {loading ? (
+            Array.from({ length: Math.min(skeletonRows, 4) }).map((_, rIndex) => (
+              <div key={`m-skeleton-${rIndex}`} className="rounded-[12px] border border-border bg-card p-3.5 space-y-2">
+                <Skeleton className="h-4 w-2/3" />
+                <div className="grid grid-cols-2 gap-2 pt-2">
+                  <Skeleton className="h-3.5 w-full" />
+                  <Skeleton className="h-3.5 w-full" />
+                </div>
+              </div>
+            ))
+          ) : safeData.length === 0 ? (
+            <div className="rounded-[12px] border border-border bg-card py-4">
+              <Empty>
+                <EmptyIcon>
+                  <IconInbox className="size-5" stroke={1.75} />
+                </EmptyIcon>
+                <EmptyTitle>{emptyTitle}</EmptyTitle>
+                <EmptyDescription>{emptyDescription}</EmptyDescription>
+              </Empty>
+            </div>
+          ) : (
+            safeData.map((row, index) => {
+              const key = rowKey(row, index);
+              if (mobileCardRender) {
+                return <React.Fragment key={key}>{mobileCardRender(row, index)}</React.Fragment>;
+              }
+              const isSelected = selectedSet.has(key);
+              const isActive = activeRowKey !== undefined && activeRowKey !== null && activeRowKey === key;
+              const actionCol = columns.find((col) => /action|op/i.test(col.key) || col.title === '操作');
+              const dataCols = columns.filter((col) => col !== actionCol);
+              const primaryCol = dataCols[0];
+              const badgeCol = dataCols.find((col) => /status|state|stage|priority|level/i.test(col.key));
+              const detailCols = dataCols
+                .filter((col) => col !== primaryCol && col !== badgeCol)
+                .slice(0, 4);
+              const fields: MobileListCardField[] = detailCols.map((col) => ({
+                key: col.key,
+                label: col.title,
+                value: col.render(row, index),
+              }));
+
+              return (
+                <MobileListCard
+                  key={key}
+                  title={primaryCol ? primaryCol.render(row, index) : `#${key}`}
+                  badge={badgeCol ? badgeCol.render(row, index) : undefined}
+                  fields={fields}
+                  actions={actionCol ? actionCol.render(row, index) : undefined}
+                  selectable={selectable}
+                  selected={isSelected}
+                  onSelectedChange={(val) => toggleOne(key, val)}
+                  active={isActive}
+                  onClick={onRowClick ? () => onRowClick(row) : undefined}
+                />
+              );
+            })
+          )}
+        </div>
+      ) : (
       <div className={cn('cf-dt-card min-h-0 overflow-auto', tableContainerClassName)}>
         <table className="cf-dt-table">
           <thead className="sticky top-0 z-20">
@@ -204,6 +286,7 @@ export function DataTablePro<T>({
           </tbody>
         </table>
       </div>
+      )}
 
       {typeof total === 'number' && typeof pageNum === 'number' && typeof pageSize === 'number' && onPageChange ? (
         <Pagination

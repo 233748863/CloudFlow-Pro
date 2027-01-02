@@ -18,6 +18,7 @@ import {
   IconMoon,
   IconRefresh,
   IconSearch,
+  IconServer,
   IconShieldCheck,
   IconSun,
   IconUser,
@@ -62,6 +63,8 @@ import {
 } from '@/components/ui/input-otp';
 import { toast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
+import { MobileServerConfigDialog } from '@/components/mobile';
+import { consumePendingDeepLinkPath } from '@/services/desktop/desktopBridge';
 
 const AUTH_BEAM_LEFT: BeamTool[] = [
   { name: '流程与审批', logo: <IconGitBranch className="size-6 text-[#171717] dark:text-[#EDEDED]" stroke={1.7} /> },
@@ -629,6 +632,8 @@ export function LoginPage({ initialMode }: LoginPageProps = {}) {
 
   const [legalDocOpen, setLegalDocOpen] = React.useState(false);
   const [legalDoc, setLegalDoc] = React.useState<LegalDocumentDetail | null>(null);
+  const [serverDialogOpen, setServerDialogOpen] = React.useState(false);
+  const [bootstrapSeq, setBootstrapSeq] = React.useState(0);
 
   const switchMode = (nextMode: 'login' | 'register') => {
     if (nextMode === authMode) return;
@@ -644,7 +649,8 @@ export function LoginPage({ initialMode }: LoginPageProps = {}) {
 
   React.useEffect(() => {
     if (user) {
-      navigate('/dashboard', { replace: true });
+      const pendingPath = consumePendingDeepLinkPath();
+      navigate(pendingPath || '/dashboard', { replace: true });
     }
   }, [user, navigate]);
 
@@ -660,7 +666,12 @@ export function LoginPage({ initialMode }: LoginPageProps = {}) {
       })
       .catch((err) => {
         if (!active) return;
-        setErrorMsg(err instanceof Error ? err.message : '加载登录引导配置失败');
+        const rawMsg = extractErrorMessage(err, '');
+        setErrorMsg(
+          rawMsg && rawMsg !== 'Network Error'
+            ? rawMsg
+            : '当前未连接到企业服务器，请确认后端服务已启动，或点击「配置私有化服务器」修改连接地址',
+        );
       })
       .finally(() => {
         if (active) setLoadingBootstrap(false);
@@ -668,7 +679,7 @@ export function LoginPage({ initialMode }: LoginPageProps = {}) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [bootstrapSeq]);
 
   const handleTenantChange = (nextTenantCode: string) => {
     setTenantCode(nextTenantCode);
@@ -727,7 +738,8 @@ export function LoginPage({ initialMode }: LoginPageProps = {}) {
         message: `欢迎回来，${result.user?.nickName || result.user?.userName || username}`,
         state: 'success',
       });
-      navigate('/dashboard', { replace: true });
+      const pendingPath = consumePendingDeepLinkPath();
+      navigate(pendingPath || '/dashboard', { replace: true });
     } catch (err) {
       setErrorMsg(extractErrorMessage(err, '登录失败，请检查账号和密码'));
     } finally {
@@ -808,7 +820,8 @@ export function LoginPage({ initialMode }: LoginPageProps = {}) {
       const result = await verifySessionTotp(totpChallenge.tempToken, codeValue);
       applySession(result);
       toast({ message: '双因素身份验证通过', state: 'success' });
-      navigate('/dashboard', { replace: true });
+      const pendingPath = consumePendingDeepLinkPath();
+      navigate(pendingPath || '/dashboard', { replace: true });
     } catch (err) {
       setErrorMsg(extractErrorMessage(err, '动态验证码不正确，请重新输入'));
       setTotpCode('');
@@ -898,7 +911,17 @@ export function LoginPage({ initialMode }: LoginPageProps = {}) {
 
       {/* 右侧：1:1 affectui 双层灰托盘登录 / 注册卡片 */}
       <div className="relative flex flex-col items-center justify-center px-6 py-10 lg:col-span-5">
-        <div className="absolute right-6 top-6">
+        <div className="absolute right-6 top-6 flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setServerDialogOpen(true)}
+            title="配置私有化企业服务器地址"
+          >
+            <IconServer className="mr-1.5 size-3.5 text-muted-foreground" stroke={1.75} />
+            服务器
+          </Button>
           <Button
             type="button"
             variant="outline"
@@ -1224,6 +1247,18 @@ export function LoginPage({ initialMode }: LoginPageProps = {}) {
           </div>
         </DialogContent>
       </Dialog>
+
+      <MobileServerConfigDialog
+        open={serverDialogOpen}
+        onOpenChange={setServerDialogOpen}
+        onSaved={(profile) => {
+          if (profile.defaultTenantCode) {
+            setTenantCode(profile.defaultTenantCode);
+          }
+          setErrorMsg('');
+          setBootstrapSeq((n) => n + 1);
+        }}
+      />
     </div>
   );
 }

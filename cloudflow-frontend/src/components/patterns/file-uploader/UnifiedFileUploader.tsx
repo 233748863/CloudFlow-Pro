@@ -1,5 +1,6 @@
 import * as React from 'react';
 import {
+  IconCamera,
   IconDownload,
   IconEye,
   IconFile,
@@ -56,6 +57,7 @@ export function UnifiedFileUploader({
   className,
 }: UnifiedFileUploaderProps) {
   const inputRef = React.useRef<HTMLInputElement>(null);
+  const cameraInputRef = React.useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = React.useState(false);
   const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
   const [previewTitle, setPreviewTitle] = React.useState<string>('');
@@ -187,12 +189,21 @@ export function UnifiedFileUploader({
   return (
     <div className={className}>
       {!readOnly ? (
-        <div className="mb-2 flex items-center gap-2">
+        <div className="mb-2 flex flex-wrap items-center gap-2">
           <input
             ref={inputRef}
             type="file"
             multiple={multiple}
             accept={accept}
+            disabled={disabled || uploading}
+            className="hidden"
+            onChange={(e) => void handleSelectFiles(e)}
+          />
+          <input
+            ref={cameraInputRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
             disabled={disabled || uploading}
             className="hidden"
             onChange={(e) => void handleSelectFiles(e)}
@@ -210,6 +221,16 @@ export function UnifiedFileUploader({
               <IconUpload className="size-3.5" />
             )}
             {uploading ? '上传中…' : '选择并上传附件'}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={disabled || uploading || value.length >= maxCount}
+            onClick={() => cameraInputRef.current?.click()}
+          >
+            <IconCamera className="size-3.5" />
+            拍照上传
           </Button>
           <span className="text-[11px] text-muted-foreground">
             单个不超过 {maxSizeMb}MB，最多 {maxCount} 个

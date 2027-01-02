@@ -15,6 +15,7 @@ import {
 } from '@tabler/icons-react';
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
+import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { DetailDrawer } from '@/components/patterns/detail-drawer/DetailDrawer';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -42,6 +43,7 @@ import { formatMoney, getStatusMeta, type StatusMeta } from '@/services/oa/commo
 import {
   oaProjectApi,
   type ActivityCatalogVO,
+  type ProjectVO,
   type TimesheetVO,
 } from '@/services/oa/project';
 
@@ -805,7 +807,7 @@ export default function TimesheetCenterPage({ defaultTab = 'timesheet' }: { defa
         ) : (
           <div className="space-y-4">
             {/* 顶部周期与统计卡 */}
-            <div className="grid grid-cols-4 gap-2.5">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
               <Card>
                 <CardContent className="p-3">
                   <div className="text-[11px] text-muted-foreground">周起始日（周一）</div>
@@ -868,7 +870,19 @@ export default function TimesheetCenterPage({ defaultTab = 'timesheet' }: { defa
               ) : null}
             </div>
 
-            {/* 响应式横向滚动 CSS Grid 矩阵 */}
+            {/* 响应式横向滚动 CSS Grid 矩阵（手机端自动切为按日切换卡片录入） */}
+            <MobileOrDesktopTimesheetGrid
+              weekDates={weekDates}
+              weekdayLabels={WEEKDAY_LABELS}
+              matrixRows={matrixRows}
+              matrixTotals={matrixTotals}
+              projectOptions={projectOptions}
+              catalogOptions={catalogOptions}
+              isMatrixReadonly={isMatrixReadonly}
+              updateMatrixRow={updateMatrixRow}
+              updateMatrixHour={updateMatrixHour}
+              removeMatrixRow={removeMatrixRow}
+            >
             <div className="overflow-x-auto rounded-[8px] border border-border bg-card">
               <div className="min-w-[820px]">
                 {/* 表头 */}
@@ -1018,6 +1032,7 @@ export default function TimesheetCenterPage({ defaultTab = 'timesheet' }: { defa
                 </div>
               </div>
             </div>
+            </MobileOrDesktopTimesheetGrid>
           </div>
         )}
       </DetailDrawer>
@@ -1111,6 +1126,190 @@ export default function TimesheetCenterPage({ defaultTab = 'timesheet' }: { defa
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+interface MobileOrDesktopTimesheetGridProps {
+  weekDates: string[];
+  weekdayLabels: string[];
+  matrixRows: MatrixRow[];
+  matrixTotals: { daily: number[]; total: number };
+  projectOptions: ProjectVO[];
+  catalogOptions: ActivityCatalogVO[];
+  isMatrixReadonly: boolean;
+  updateMatrixRow: (rowKey: string, patch: Partial<MatrixRow>) => void;
+  updateMatrixHour: (rowKey: string, dayIdx: number, value: string) => void;
+  removeMatrixRow: (rowKey: string) => void;
+  children: React.ReactNode;
+}
+
+function MobileOrDesktopTimesheetGrid({
+  weekDates,
+  weekdayLabels,
+  matrixRows,
+  matrixTotals,
+  projectOptions,
+  catalogOptions,
+  isMatrixReadonly,
+  updateMatrixRow,
+  updateMatrixHour,
+  removeMatrixRow,
+  children,
+}: MobileOrDesktopTimesheetGridProps) {
+  const isMobile = useBreakpoint() === 'mobile';
+  const [activeDayIdx, setActiveDayIdx] = React.useState<number>(0);
+
+  if (!isMobile) {
+    return <>{children}</>;
+  }
+
+  const safeDayIdx = Math.min(Math.max(activeDayIdx, 0), Math.max(weekDates.length - 1, 0));
+
+  return (
+    <div data-slot="timesheet-mobile-daily" className="space-y-3">
+      <div className="grid grid-cols-7 gap-1 rounded-[12px] border border-border bg-card p-1.5">
+        {weekDates.map((dateStr, idx) => {
+          const active = idx === safeDayIdx;
+          const daySum = matrixTotals.daily[idx] ?? 0;
+          return (
+            <button
+              key={dateStr}
+              type="button"
+              onClick={() => setActiveDayIdx(idx)}
+              className={`flex min-h-14 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[8px] px-0.5 py-1 text-center transition-colors ${
+                active
+                  ? 'bg-[var(--aui-primary)] text-[var(--aui-on-primary)]'
+                  : 'text-foreground hover:bg-muted/60'
+              }`}
+            >
+              <span className="text-[10px] opacity-80">{(weekdayLabels[idx] || '').replace('周', '')}</span>
+              <span className="text-xs font-semibold tabular-nums">{dateStr.slice(8)}</span>
+              <span className="font-mono text-[10px] tabular-nums opacity-85">{daySum}h</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="flex items-center justify-between rounded-[10px] border border-border bg-muted/25 px-3 py-2 text-xs">
+        <span className="font-medium text-foreground">
+          {weekdayLabels[safeDayIdx]}（{weekDates[safeDayIdx]}）当日合计：{matrixTotals.daily[safeDayIdx] ?? 0}h
+        </span>
+        <span className="font-semibold text-primary tabular-nums">整周：{matrixTotals.total}h</span>
+      </div>
+
+      <div className="space-y-2.5">
+        {matrixRows.map((row, idx) => {
+          const rowSum = Number(row.hours.reduce((acc, v) => acc + (Number(v) || 0), 0).toFixed(2));
+          return (
+            <div key={row.rowKey} className="space-y-2.5 rounded-[12px] border border-border bg-card p-3 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-foreground">工时项 #{idx + 1}（本周小计 {rowSum}h）</span>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant={row.billableFlag === 1 ? 'default' : 'outline'}
+                    disabled={isMatrixReadonly}
+                    onClick={() => updateMatrixRow(row.rowKey, { billableFlag: row.billableFlag === 1 ? 0 : 1 })}
+                  >
+                    {row.billableFlag === 1 ? '计费' : '内部'}
+                  </Button>
+                  {!isMatrixReadonly ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      className="text-destructive"
+                      aria-label="删除工时行"
+                      onClick={() => removeMatrixRow(row.rowKey)}
+                    >
+                      <IconTrash className="size-3.5" stroke={1.75} />
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[11px] text-muted-foreground">归属项目 *</label>
+                <Select
+                  disabled={isMatrixReadonly}
+                  value={row.projectId || '__NONE__'}
+                  onValueChange={(v) => {
+                    const val = String(v ?? '');
+                    updateMatrixRow(row.rowKey, { projectId: val === '__NONE__' ? '' : val });
+                  }}
+                >
+                  <SelectTrigger>
+                    <SelectValue>
+                      {projectOptions.find((p) => String(p.projectId) === row.projectId)?.projectName || '选择项目'}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__NONE__">选择项目</SelectItem>
+                    {projectOptions.map((p) => (
+                      <SelectItem key={p.projectId} value={String(p.projectId)}>
+                        {p.projectName}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <label className="text-[11px] text-muted-foreground">活动类型</label>
+                  <Select
+                    disabled={isMatrixReadonly}
+                    value={row.activityCode || '__NONE__'}
+                    onValueChange={(v) => {
+                      const val = String(v ?? '');
+                      const found = catalogOptions.find((c) => c.activityCode === val);
+                      updateMatrixRow(row.rowKey, {
+                        activityCode: val === '__NONE__' ? '' : val,
+                        billableFlag: found?.billableFlag ?? row.billableFlag,
+                      });
+                    }}
+                  >
+                    <SelectTrigger>
+                      <SelectValue>
+                        {catalogOptions.find((c) => c.activityCode === row.activityCode)?.activityName ||
+                          row.activityCode ||
+                          '选择活动'}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__NONE__">默认活动</SelectItem>
+                      {catalogOptions.map((c) => (
+                        <SelectItem key={c.activityCode} value={c.activityCode}>
+                          {c.activityName}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[11px] text-muted-foreground">
+                    {weekdayLabels[safeDayIdx]}工时 (小时)
+                  </label>
+                  <Input
+                    type="number"
+                    min={0}
+                    max={24}
+                    step="0.5"
+                    disabled={isMatrixReadonly}
+                    value={row.hours[safeDayIdx] ?? ''}
+                    onChange={(e) => updateMatrixHour(row.rowKey, safeDayIdx, e.target.value)}
+                    placeholder="0"
+                    className="h-9 text-center font-mono text-sm tabular-nums"
+                  />
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

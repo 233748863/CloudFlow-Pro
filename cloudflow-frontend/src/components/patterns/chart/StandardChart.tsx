@@ -2,6 +2,7 @@ import * as React from 'react';
 import * as echarts from 'echarts';
 import type { ECharts, EChartsOption } from 'echarts';
 import { cn } from '@/lib/utils';
+import { useBreakpoint } from '@/hooks/useBreakpoint';
 
 export type StandardChartType = 'BAR' | 'LINE' | 'AREA' | 'PIE' | 'FUNNEL' | 'GAUGE';
 
@@ -42,9 +43,21 @@ export function StandardChart({
 }: StandardChartProps) {
   const containerRef = React.useRef<HTMLDivElement>(null);
   const instanceRef = React.useRef<ECharts | null>(null);
+  const breakpoint = useBreakpoint();
+  const isMobile = breakpoint === 'mobile';
 
   const builtOption = React.useMemo<EChartsOption>(() => {
-    if (customOption) return customOption;
+    if (customOption) {
+      if (!isMobile) return customOption;
+      const baseTooltip =
+        customOption.tooltip && !Array.isArray(customOption.tooltip)
+          ? { ...customOption.tooltip, confine: true }
+          : customOption.tooltip;
+      return {
+        ...customOption,
+        tooltip: baseTooltip,
+      };
+    }
 
     const palette = resolvePalette();
     const borderColor = readTokenColor('--border', 'rgb(226, 232, 240)');
@@ -66,35 +79,35 @@ export function StandardChart({
       }));
       return {
         color: palette,
-        tooltip: { trigger: 'item' },
+        tooltip: { trigger: 'item', confine: true },
         legend: {
           type: 'scroll',
           bottom: 4,
-          left: 12,
-          right: 12,
-          itemWidth: 12,
+          left: isMobile ? 6 : 12,
+          right: isMobile ? 6 : 12,
+          itemWidth: 10,
           itemHeight: 8,
-          textStyle: { color: textMuted, fontSize: 11 },
+          textStyle: { color: textMuted, fontSize: isMobile ? 10 : 11 },
         },
         series: [
           chartType === 'PIE'
             ? {
                 type: 'pie',
-                radius: ['40%', '62%'],
-                center: ['50%', '43%'],
+                radius: isMobile ? ['36%', '58%'] : ['40%', '62%'],
+                center: ['50%', '42%'],
                 avoidLabelOverlap: true,
                 labelLayout: { hideOverlap: true },
-                label: { color: textPrimary, fontSize: 11 },
-                labelLine: { length: 10, length2: 8 },
+                label: { show: !isMobile, color: textPrimary, fontSize: 11 },
+                labelLine: { show: !isMobile, length: 10, length2: 8 },
                 data: pieData,
               }
             : {
                 type: 'funnel',
-                left: '12%',
-                top: 16,
+                left: isMobile ? '6%' : '12%',
+                top: 14,
                 bottom: 40,
-                width: '76%',
-                label: { color: textPrimary, fontSize: 11 },
+                width: isMobile ? '88%' : '76%',
+                label: { color: textPrimary, fontSize: isMobile ? 10 : 11 },
                 data: pieData,
               },
         ],
@@ -121,30 +134,48 @@ export function StandardChart({
     const seriesType = chartType === 'BAR' ? 'bar' : 'line';
     return {
       color: palette,
-      tooltip: { trigger: 'axis' },
-      legend: metrics.length > 1 ? { top: 0, textStyle: { color: textMuted, fontSize: 11 } } : undefined,
-      grid: { top: metrics.length > 1 ? 32 : 16, right: 16, bottom: 28, left: 44, containLabel: true },
+      tooltip: { trigger: 'axis', confine: true },
+      legend:
+        metrics.length > 1
+          ? {
+              type: 'scroll',
+              ...(isMobile ? { bottom: 0 } : { top: 0 }),
+              textStyle: { color: textMuted, fontSize: isMobile ? 10 : 11 },
+            }
+          : undefined,
+      grid: {
+        top: !isMobile && metrics.length > 1 ? 32 : 16,
+        right: isMobile ? 10 : 16,
+        bottom: isMobile && metrics.length > 1 ? 34 : 28,
+        left: isMobile ? 12 : 44,
+        containLabel: true,
+      },
       xAxis: {
         type: 'category',
         data: categories,
         axisLine: { lineStyle: { color: borderColor } },
-        axisLabel: { color: textMuted, fontSize: 11 },
+        axisLabel: {
+          color: textMuted,
+          fontSize: isMobile ? 10 : 11,
+          hideOverlap: true,
+          rotate: isMobile && categories.length > 5 ? 25 : 0,
+        },
       },
       yAxis: {
         type: 'value',
         splitLine: { lineStyle: { color: borderColor, type: 'dashed' } },
-        axisLabel: { color: textMuted, fontSize: 11 },
+        axisLabel: { color: textMuted, fontSize: isMobile ? 10 : 11 },
       },
       series: metrics.map((mKey) => ({
         name: mKey,
         type: seriesType,
         smooth: seriesType === 'line',
-        barMaxWidth: 28,
+        barMaxWidth: isMobile ? 20 : 28,
         areaStyle: chartType === 'AREA' ? { opacity: 0.16 } : undefined,
         data: rows.map((r) => Number(r[mKey] ?? 0) || 0),
       })),
     };
-  }, [chartType, customOption, dimensionKey, metricKeys, rows]);
+  }, [chartType, customOption, dimensionKey, isMobile, metricKeys, rows]);
 
   React.useEffect(() => {
     const el = containerRef.current;

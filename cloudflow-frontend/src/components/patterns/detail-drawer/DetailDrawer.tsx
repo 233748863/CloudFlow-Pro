@@ -58,7 +58,7 @@ export function DetailDrawer({
           </div>
         </SheetHeader>
 
-        <div className={cn('min-h-0 flex-1 overflow-y-auto px-5 py-4', bodyClassName)}>
+        <div className={cn('min-h-0 flex-1 overflow-y-auto px-4 py-3 sm:px-5 sm:py-4', bodyClassName)}>
           {approvalInstanceId ? (
             <Tabs defaultValue="detail" className="space-y-3">
               <TabsList variant="tray">

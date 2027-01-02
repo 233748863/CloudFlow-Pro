@@ -23,6 +23,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { toast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
 import { copyToClipboard } from '@/utils/clipboard';
@@ -106,6 +108,8 @@ function isNormalStatus(status?: string): boolean {
 
 export default function EmployeeDirectoryPage() {
   const queryClient = useQueryClient();
+  const isMobile = useBreakpoint() === 'mobile';
+  const [deptDrawerOpen, setDeptDrawerOpen] = React.useState(false);
 
   const [selectedDeptId, setSelectedDeptId] = React.useState<number | null>(null);
   const [deptSearch, setDeptSearch] = React.useState('');
@@ -411,8 +415,27 @@ export default function EmployeeDirectoryPage() {
         }
       />
 
-      <div className="flex min-h-0 flex-1 flex-col gap-3 p-4 lg:flex-row">
-        {/* ==================== 左侧组织架构树 ==================== */}
+      <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 sm:p-4 lg:flex-row">
+        {isMobile ? (
+          <div className="flex items-center justify-between gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-10"
+              onClick={() => setDeptDrawerOpen(true)}
+            >
+              <IconBuilding className="mr-1.5 size-4 text-primary" stroke={1.75} />
+              {selectedDeptName ? `部门：${selectedDeptName}` : '按部门筛选'}
+            </Button>
+            {selectedDeptId !== null ? (
+              <Button type="button" variant="ghost" size="sm" onClick={() => handleSelectDept(null)}>
+                查看全部
+              </Button>
+            ) : null}
+          </div>
+        ) : (
+        /* ==================== 左侧组织架构树 ==================== */
         <Card className="flex max-h-64 w-full shrink-0 flex-col overflow-hidden lg:max-h-none lg:w-72">
           <CardHeader className="py-2.5">
             <div className="flex items-center gap-1.5">
@@ -461,6 +484,42 @@ export default function EmployeeDirectoryPage() {
             )}
           </div>
         </Card>
+        )}
+
+        <Sheet open={deptDrawerOpen} onOpenChange={setDeptDrawerOpen}>
+          <SheetContent side="left" className="flex flex-col p-0">
+            <SheetHeader className="px-4 py-3">
+              <SheetTitle>按部门筛选员工</SheetTitle>
+            </SheetHeader>
+            <div className="border-b border-border/60 p-3">
+              <Input
+                placeholder="筛选部门名称..."
+                value={deptSearch}
+                onChange={(e) => setDeptSearch(e.target.value)}
+                className="h-9 text-sm"
+              />
+            </div>
+            <div
+              className="min-h-0 flex-1 space-y-1 overflow-y-auto p-3"
+              onClick={() => setDeptDrawerOpen(false)}
+            >
+              <button
+                type="button"
+                onClick={() => handleSelectDept(null)}
+                className={cn(
+                  'flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-[8px] px-3 py-2 text-left text-sm transition-colors',
+                  selectedDeptId === null
+                    ? 'bg-primary/10 font-medium text-primary'
+                    : 'text-foreground hover:bg-muted/60',
+                )}
+              >
+                <IconUsers className="size-4 shrink-0" stroke={1.75} />
+                <span className="truncate">全部部门</span>
+              </button>
+              {renderDeptNodes(visibleDeptTree)}
+            </div>
+          </SheetContent>
+        </Sheet>
 
         {/* ==================== 右侧员工列表 ==================== */}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -603,16 +662,27 @@ export default function EmployeeDirectoryPage() {
                           </div>
                         </div>
                         {displayPhone ? (
-                          <Button
-                            variant="ghost"
-                            size="xs"
-                            onClick={() =>
-                              void handleCopy(revealedContact ? '手机号' : '脱敏手机号', displayPhone)
-                            }
-                          >
-                            <IconCopy className="size-3.5" stroke={1.75} />
-                            复制
-                          </Button>
+                          <div className="flex items-center gap-1">
+                            {revealedContact && !displayPhone.includes('*') ? (
+                              <a
+                                href={`tel:${displayPhone.replace(/\s+/g, '')}`}
+                                className="inline-flex min-h-8 items-center gap-1 rounded-[6px] bg-primary/10 px-2.5 text-xs font-medium text-primary hover:bg-primary/20"
+                              >
+                                <IconPhone className="size-3.5" stroke={1.75} />
+                                拨打
+                              </a>
+                            ) : null}
+                            <Button
+                              variant="ghost"
+                              size="xs"
+                              onClick={() =>
+                                void handleCopy(revealedContact ? '手机号' : '脱敏手机号', displayPhone)
+                              }
+                            >
+                              <IconCopy className="size-3.5" stroke={1.75} />
+                              复制
+                            </Button>
+                          </div>
                         ) : null}
                       </div>
 
@@ -627,16 +697,27 @@ export default function EmployeeDirectoryPage() {
                           </div>
                         </div>
                         {displayEmail ? (
-                          <Button
-                            variant="ghost"
-                            size="xs"
-                            onClick={() =>
-                              void handleCopy(revealedContact ? '电子邮箱' : '脱敏邮箱', displayEmail)
-                            }
-                          >
-                            <IconCopy className="size-3.5" stroke={1.75} />
-                            复制
-                          </Button>
+                          <div className="flex items-center gap-1">
+                            {revealedContact && !displayEmail.includes('*') ? (
+                              <a
+                                href={`mailto:${displayEmail.trim()}`}
+                                className="inline-flex min-h-8 items-center gap-1 rounded-[6px] bg-primary/10 px-2.5 text-xs font-medium text-primary hover:bg-primary/20"
+                              >
+                                <IconMail className="size-3.5" stroke={1.75} />
+                                邮件
+                              </a>
+                            ) : null}
+                            <Button
+                              variant="ghost"
+                              size="xs"
+                              onClick={() =>
+                                void handleCopy(revealedContact ? '电子邮箱' : '脱敏邮箱', displayEmail)
+                              }
+                            >
+                              <IconCopy className="size-3.5" stroke={1.75} />
+                              复制
+                            </Button>
+                          </div>
                         ) : null}
                       </div>
                     </>

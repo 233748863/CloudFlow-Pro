@@ -77,7 +77,19 @@ export default function HrAttendanceLeavePage({ defaultTab = 'records' }: { defa
   const [shiftForm, setShiftForm] = useState({ shiftCode: '', shiftName: '', startTime: '09:00', endTime: '18:00', lateGraceMinutes: '5', earlyExitGraceMinutes: '5' });
 
   const [ruleDialogOpen, setRuleDialogOpen] = useState(false);
-  const [ruleForm, setRuleForm] = useState({ ruleCode: '', ruleName: '', ruleType: 'FIXED', shiftId: '' });
+  const [ruleForm, setRuleForm] = useState({
+    ruleCode: '',
+    ruleName: '',
+    ruleType: 'FIXED',
+    shiftId: '',
+    geofenceEnabled: false,
+    geofenceLatitude: '',
+    geofenceLongitude: '',
+    geofenceRadius: '300',
+    outsidePolicy: 'ALLOW_WITH_FLAG',
+    requirePhotoWhenOutside: false,
+    requirePhotoAlways: false,
+  });
 
   const [scheduleDialogOpen, setScheduleDialogOpen] = useState(false);
   const [scheduleForm, setScheduleForm] = useState({
@@ -277,18 +289,44 @@ export default function HrAttendanceLeavePage({ defaultTab = 'records' }: { defa
   });
 
   const createRuleMutation = useMutation({
-    mutationFn: () =>
-      hrAttendanceApi.createRule({
+    mutationFn: () => {
+      const configJson = ruleForm.geofenceEnabled
+        ? {
+            geofence: {
+              latitude: Number(ruleForm.geofenceLatitude),
+              longitude: Number(ruleForm.geofenceLongitude),
+              radiusMeters: Number(ruleForm.geofenceRadius) || 300,
+              outsidePolicy: ruleForm.outsidePolicy,
+              requirePhotoWhenOutside: ruleForm.requirePhotoWhenOutside,
+              requirePhotoAlways: ruleForm.requirePhotoAlways,
+            },
+          }
+        : undefined;
+      return hrAttendanceApi.createRule({
         ruleCode: ruleForm.ruleCode.trim(),
         ruleName: ruleForm.ruleName.trim(),
         ruleType: ruleForm.ruleType,
         shiftId: ruleForm.shiftId ? Number(ruleForm.shiftId) : undefined,
+        configJson,
         status: 1,
-      }),
+      });
+    },
     onSuccess: () => {
       toast.success('考勤规则已创建');
       setRuleDialogOpen(false);
-      setRuleForm({ ruleCode: '', ruleName: '', ruleType: 'FIXED', shiftId: '' });
+      setRuleForm({
+        ruleCode: '',
+        ruleName: '',
+        ruleType: 'FIXED',
+        shiftId: '',
+        geofenceEnabled: false,
+        geofenceLatitude: '',
+        geofenceLongitude: '',
+        geofenceRadius: '300',
+        outsidePolicy: 'ALLOW_WITH_FLAG',
+        requirePhotoWhenOutside: false,
+        requirePhotoAlways: false,
+      });
       invalidateAttendance();
     },
     onError: (err) => toast.error(getErrorMessage(err, '创建考勤规则失败')),
@@ -1115,7 +1153,7 @@ export default function HrAttendanceLeavePage({ defaultTab = 'records' }: { defa
                 <Input value={ruleForm.ruleName} onChange={(e) => setRuleForm((p) => ({ ...p, ruleName: e.target.value }))} />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1">
                 <label className="text-xs text-muted-foreground">规则类型</label>
                 <Select value={ruleForm.ruleType} onValueChange={(v) => setRuleForm((p) => ({ ...p, ruleType: String(v ?? 'FIXED') }))}>
@@ -1139,6 +1177,81 @@ export default function HrAttendanceLeavePage({ defaultTab = 'records' }: { defa
                 </Select>
               </div>
             </div>
+            <div className="pt-0.5">
+              <label className="flex cursor-pointer items-center gap-2 text-xs text-foreground">
+                <input
+                  type="checkbox"
+                  checked={ruleForm.geofenceEnabled}
+                  onChange={(e) => setRuleForm((p) => ({ ...p, geofenceEnabled: e.target.checked }))}
+                />
+                启用定位地理围栏与风控策略
+              </label>
+            </div>
+
+            {ruleForm.geofenceEnabled ? (
+              <div className="space-y-3 rounded-[10px] border border-border bg-muted/20 p-3">
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="space-y-1">
+                    <label className="text-[11px] text-muted-foreground">中心纬度 *</label>
+                    <Input
+                      type="number"
+                      step="0.000001"
+                      placeholder="31.230416"
+                      value={ruleForm.geofenceLatitude}
+                      onChange={(e) => setRuleForm((p) => ({ ...p, geofenceLatitude: e.target.value }))}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[11px] text-muted-foreground">中心经度 *</label>
+                    <Input
+                      type="number"
+                      step="0.000001"
+                      placeholder="121.473701"
+                      value={ruleForm.geofenceLongitude}
+                      onChange={(e) => setRuleForm((p) => ({ ...p, geofenceLongitude: e.target.value }))}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[11px] text-muted-foreground">允许半径(米) *</label>
+                    <Input
+                      type="number"
+                      min={10}
+                      value={ruleForm.geofenceRadius}
+                      onChange={(e) => setRuleForm((p) => ({ ...p, geofenceRadius: e.target.value }))}
+                    />
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[11px] text-muted-foreground">围栏外/无定位风控策略</label>
+                  <Select value={ruleForm.outsidePolicy} onValueChange={(v) => setRuleForm((p) => ({ ...p, outsidePolicy: String(v ?? 'ALLOW_WITH_FLAG') }))}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ALLOW_WITH_FLAG">宽松放行（标记异常供人事复核，默认）</SelectItem>
+                      <SelectItem value="REQUIRE_OUTSIDE_REMARK">外勤受控（围栏外须填外勤说明）</SelectItem>
+                      <SelectItem value="BLOCK">严格管控（围栏外禁止打卡）</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex flex-wrap items-center gap-4 text-xs">
+                  <label className="flex cursor-pointer items-center gap-1.5 text-foreground">
+                    <input
+                      type="checkbox"
+                      checked={ruleForm.requirePhotoWhenOutside}
+                      onChange={(e) => setRuleForm((p) => ({ ...p, requirePhotoWhenOutside: e.target.checked }))}
+                    />
+                    围栏外必须拍照存证
+                  </label>
+                  <label className="flex cursor-pointer items-center gap-1.5 text-foreground">
+                    <input
+                      type="checkbox"
+                      checked={ruleForm.requirePhotoAlways}
+                      onChange={(e) => setRuleForm((p) => ({ ...p, requirePhotoAlways: e.target.checked }))}
+                    />
+                    每次打卡必须拍照存证
+                  </label>
+                </div>
+              </div>
+            ) : null}
           </div>
           <DialogFooter>
             <Button variant="outline" size="sm" onClick={() => setRuleDialogOpen(false)}>取消</Button>

@@ -35,6 +35,9 @@ import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp
 import { ConfirmAlertDialog } from '@/components/ui/confirm-alert';
 import { UnifiedOrgPicker } from '@/components/patterns/org-picker/UnifiedOrgPicker';
 import { toast } from '@/components/ui/toast';
+import { isMobileDevice } from '@/utils/device';
+import { useBreakpoint } from '@/hooks/useBreakpoint';
+import { MobileActionSheet, type MobileActionSheetItem } from '@/components/mobile';
 import {
   addSignApprovalTask,
   approveApprovalTask,
@@ -95,6 +98,8 @@ export function ApprovalActionBar({
   const [signatureFileId, setSignatureFileId] = React.useState<string | undefined>(undefined);
   const [verifyCode, setVerifyCode] = React.useState('');
   const [pendingSubmitMode, setPendingSubmitMode] = React.useState<'APPROVE' | 'HANDLE'>('APPROVE');
+  const isMobile = useBreakpoint() === 'mobile';
+  const [moreSheetOpen, setMoreSheetOpen] = React.useState(false);
 
   const needSignature = Boolean(verification?.requireSignature);
   const secondaryAuth = verification?.secondaryAuth ?? 'NONE';
@@ -123,7 +128,7 @@ export function ApprovalActionBar({
       signatureFileId: sigId ?? signatureFileId,
       verifyMode: needSecondaryAuth ? secondaryAuth : undefined,
       verifyCode: code ?? (verifyCode.trim() || undefined),
-      sourceChannel: 'WEB',
+      sourceChannel: isMobileDevice() ? 'MOBILE' : 'WEB',
     };
     execAction.mutate(async () => {
       if (mode === 'HANDLE') {
@@ -171,9 +176,114 @@ export function ApprovalActionBar({
 
   const isHandling = task?.taskKind === 'HANDLING' || allowed.has('COMPLETE_HANDLING');
 
+  const mobileSecondaryActions: MobileActionSheetItem[] = [];
+  if (task && allowed.has('TRANSFER')) {
+    mobileSecondaryActions.push({
+      key: 'TRANSFER',
+      label: '转办他人处理',
+      icon: <IconUserShare className="size-4" />,
+      disabled: execAction.isPending,
+      onSelect: () => {
+        setTargetUserId(undefined);
+        setActionNote('');
+        setModal('TRANSFER');
+      },
+    });
+  }
+  if (task && allowed.has('CONSULT')) {
+    mobileSecondaryActions.push({
+      key: 'CONSULT',
+      label: '委派征询意见',
+      icon: <IconUsersGroup className="size-4" />,
+      disabled: execAction.isPending,
+      onSelect: () => {
+        setTargetUserId(undefined);
+        setActionNote('');
+        setModal('CONSULT');
+      },
+    });
+  }
+  if (task && allowed.has('ADD_SIGN')) {
+    mobileSecondaryActions.push({
+      key: 'ADD_SIGN',
+      label: '加签审批人',
+      icon: <IconUserPlus className="size-4" />,
+      disabled: execAction.isPending,
+      onSelect: () => {
+        setTargetUserIds([]);
+        setAddSignType('BEFORE');
+        setActionNote('');
+        setModal('ADD_SIGN');
+      },
+    });
+  }
+  if (task && allowed.has('REMOVE_SIGN')) {
+    mobileSecondaryActions.push({
+      key: 'REMOVE_SIGN',
+      label: '减签审批人',
+      icon: <IconUserMinus className="size-4" />,
+      disabled: execAction.isPending,
+      onSelect: () => {
+        setTargetUserIds([]);
+        setActionNote('');
+        setModal('REMOVE_SIGN');
+      },
+    });
+  }
+  if (task && allowed.has('URGE')) {
+    mobileSecondaryActions.push({
+      key: 'URGE',
+      label: '发送催办提醒',
+      icon: <IconBellRinging className="size-4" />,
+      disabled: execAction.isPending,
+      onSelect: () =>
+        execAction.mutate(async () => {
+          await urgeApprovalTask(task.taskId, { comment: '请尽快处理审批' });
+          toast.success('已向当前审批人发送催办提醒');
+        }),
+    });
+  }
+  if (allowed.has('WITHDRAW')) {
+    mobileSecondaryActions.push({
+      key: 'WITHDRAW',
+      label: '撤回申请',
+      icon: <IconArrowBackUp className="size-4" />,
+      disabled: execAction.isPending,
+      onSelect: () => setConfirmKind('WITHDRAW'),
+    });
+  }
+  if (allowed.has('PAUSE')) {
+    mobileSecondaryActions.push({
+      key: 'PAUSE',
+      label: '挂起流程',
+      icon: <IconPlayerPause className="size-4" />,
+      disabled: execAction.isPending,
+      onSelect: () => setConfirmKind('PAUSE'),
+    });
+  }
+  if (allowed.has('RESUME')) {
+    mobileSecondaryActions.push({
+      key: 'RESUME',
+      label: '恢复流程',
+      icon: <IconPlayerPlay className="size-4" />,
+      disabled: execAction.isPending,
+      onSelect: () => setConfirmKind('RESUME'),
+    });
+  }
+  if (allowed.has('TERMINATE')) {
+    mobileSecondaryActions.push({
+      key: 'TERMINATE',
+      label: '强制终止流程',
+      icon: <IconAlertOctagon className="size-4" />,
+      destructive: true,
+      disabled: execAction.isPending,
+      onSelect: () => setConfirmKind('TERMINATE'),
+    });
+  }
+
   return (
     <>
-      <div className="shrink-0 space-y-2.5 border-t border-border bg-card px-6 py-3.5">
+      <div className="shrink-0 space-y-2.5 border-t border-border bg-card px-4 py-3 pb-[calc(12px+env(safe-area-inset-bottom))] sm:px-6 sm:py-3.5 sm:pb-3.5">
         {task && (allowed.has('APPROVE') || allowed.has('COMPLETE_HANDLING')) ? (
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <Input
@@ -195,6 +305,75 @@ export function ApprovalActionBar({
           </div>
         ) : null}
 
+        {isMobile ? (
+          <div className="flex items-center gap-2">
+            {mobileSecondaryActions.length > 0 ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-11 shrink-0 px-3"
+                disabled={execAction.isPending}
+                onClick={() => setMoreSheetOpen(true)}
+              >
+                更多({mobileSecondaryActions.length})
+              </Button>
+            ) : null}
+
+            {task && allowed.has('REJECT') ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-11 flex-1 border-destructive/35 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                disabled={execAction.isPending}
+                onClick={() => {
+                  setRejectStrategy(defaultStrategy);
+                  setTargetNodeKey(workspace.rewindTargets?.[0]?.nodeKey ?? '');
+                  setRejectComment(comment);
+                  setModal('REJECT');
+                }}
+              >
+                <IconX className="mr-1 size-4" />
+                {isHandling ? '退回' : '驳回'}
+              </Button>
+            ) : null}
+
+            {task && isHandling && allowed.has('COMPLETE_HANDLING') ? (
+              <Button
+                type="button"
+                size="sm"
+                className="min-h-11 flex-1"
+                disabled={execAction.isPending}
+                onClick={() => handlePrimaryClick('HANDLE')}
+              >
+                {execAction.isPending ? (
+                  <IconLoader2 className="mr-1.5 size-4 animate-spin" />
+                ) : (
+                  <IconChecklist className="mr-1.5 size-4" />
+                )}
+                提交办理
+              </Button>
+            ) : null}
+
+            {task && !isHandling && allowed.has('APPROVE') ? (
+              <Button
+                type="button"
+                size="sm"
+                className="min-h-11 flex-1"
+                disabled={execAction.isPending}
+                onClick={() => handlePrimaryClick('APPROVE')}
+              >
+                {execAction.isPending ? (
+                  <IconLoader2 className="mr-1.5 size-4 animate-spin" />
+                ) : (
+                  <IconCheck className="mr-1.5 size-4" />
+                )}
+                同意审批
+              </Button>
+            ) : null}
+          </div>
+        ) : (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
             {task && allowed.has('TRANSFER') ? (
@@ -383,7 +562,15 @@ export function ApprovalActionBar({
             ) : null}
           </div>
         </div>
+        )}
       </div>
+
+      <MobileActionSheet
+        open={moreSheetOpen}
+        onOpenChange={setMoreSheetOpen}
+        title="更多审批操作"
+        actions={mobileSecondaryActions}
+      />
 
       {/* 手写电子签名板 */}
       <SignaturePadModal

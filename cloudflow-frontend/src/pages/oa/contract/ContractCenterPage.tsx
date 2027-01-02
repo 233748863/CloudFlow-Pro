@@ -19,6 +19,7 @@ import {
 import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
 import { DetailDrawer } from '@/components/patterns/detail-drawer/DetailDrawer';
+import { SignaturePadModal } from '@/components/patterns/workflow/SignaturePadModal';
 import { Badge, type BadgeTone } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -277,6 +278,8 @@ export default function ContractCenterPage({ defaultTab = 'contracts' }: { defau
   const [contractForm, setContractForm] = React.useState<ContractFormState>(EMPTY_CONTRACT_FORM);
   const [signDialogTarget, setSignDialogTarget] = React.useState<ContractVO | null>(null);
   const [signRemark, setSignRemark] = React.useState('');
+  const [contractSigPadOpen, setContractSigPadOpen] = React.useState(false);
+  const [contractSigFileId, setContractSigFileId] = React.useState<string | null>(null);
 
   // Fulfilment term dialogs
   const [termDialogOpen, setTermDialogOpen] = React.useState(false);
@@ -1722,23 +1725,45 @@ export default function ContractCenterPage({ defaultTab = 'contracts' }: { defau
       <Dialog
         open={signDialogTarget !== null}
         onOpenChange={(open) => {
-          if (!open) setSignDialogTarget(null);
+          if (!open) {
+            setSignDialogTarget(null);
+            setContractSigFileId(null);
+          }
         }}
       >
-        <DialogContent className="w-[440px]">
+        <DialogContent className="w-[460px]">
           <DialogHeader>
             <DialogTitle>合同签署确认</DialogTitle>
             <DialogDescription>
-              确认签署「{signDialogTarget?.contractName}」，系统将记录签署时间与留痕信息
+              确认签署「{signDialogTarget?.contractName}」，支持移动端手写电子签章存证并记录签署留痕
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-2 px-5 py-4">
-            <label className="text-xs font-medium text-foreground">签署备注</label>
-            <Textarea
-              value={signRemark}
-              onChange={(e) => setSignRemark(e.target.value)}
-              placeholder="可选：填写用印编号、归档说明或签署地点"
-            />
+          <div className="space-y-3 px-5 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-border bg-muted/20 p-3">
+              <div className="text-xs">
+                <div className="font-medium text-foreground">手写电子签章</div>
+                <div className="text-[11px] text-muted-foreground">
+                  {contractSigFileId ? `已存档手写签章（编号 #${contractSigFileId}）` : '可选：触控手写签字并写入合同签署留痕'}
+                </div>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant={contractSigFileId ? 'secondary' : 'outline'}
+                onClick={() => setContractSigPadOpen(true)}
+              >
+                <IconSignature className="mr-1.5 size-3.5" stroke={1.75} />
+                {contractSigFileId ? '重新手写签章' : '打开手写签字板'}
+              </Button>
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-foreground">签署备注</label>
+              <Textarea
+                value={signRemark}
+                onChange={(e) => setSignRemark(e.target.value)}
+                placeholder="可选：填写用印编号、归档说明或签署地点"
+              />
+            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" size="sm" onClick={() => setSignDialogTarget(null)}>
@@ -1749,10 +1774,14 @@ export default function ContractCenterPage({ defaultTab = 'contracts' }: { defau
               disabled={signContractMutation.isPending}
               onClick={() => {
                 if (!signDialogTarget) return;
+                const finalRemark = contractSigFileId
+                  ? `${signRemark.trim() ? `${signRemark.trim()} | ` : ''}电子签章存证#${contractSigFileId}`
+                  : signRemark;
                 signContractMutation.mutate({
                   id: signDialogTarget.contractId,
-                  remark: signRemark,
+                  remark: finalRemark,
                 });
+                setContractSigFileId(null);
               }}
             >
               确认签署
@@ -1760,6 +1789,16 @@ export default function ContractCenterPage({ defaultTab = 'contracts' }: { defau
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <SignaturePadModal
+        open={contractSigPadOpen}
+        onOpenChange={setContractSigPadOpen}
+        title={`合同电子签章 · ${signDialogTarget?.contractName ?? ''}`}
+        onConfirm={(sig) => {
+          setContractSigFileId(sig.fileId);
+          toast.success('手写电子签章已存档');
+        }}
+      />
 
       {/* 新增履约与收付款条款弹窗 */}
       <Dialog open={termDialogOpen} onOpenChange={setTermDialogOpen}>

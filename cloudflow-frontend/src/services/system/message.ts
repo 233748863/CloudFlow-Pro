@@ -16,10 +16,27 @@ export interface MyMessageVO {
   senderName?: string;
 }
 
+export interface MessageUnreadSummaryVO {
+  total: number;
+  todo: number;
+  cc: number;
+  announcement: number;
+  system: number;
+  bizReminder: number;
+}
+
 export interface MessageInboxSummaryVO {
   totalUnread: number;
+  unread: MessageUnreadSummaryVO;
   unreadByCategory: Record<string, number>;
   recentMessages: MyMessageVO[];
+}
+
+interface RawMessageInboxSummaryVO {
+  totalUnread?: number;
+  unread?: Partial<MessageUnreadSummaryVO>;
+  unreadByCategory?: Record<string, number>;
+  recentMessages?: MyMessageVO[];
 }
 
 export interface MessageSubscribeVO {
@@ -110,11 +127,35 @@ export interface MessageRecordWorkspaceVO {
   statistics: MessageStatisticsVO;
 }
 
-export function getInboxSummary(limit = 10): Promise<MessageInboxSummaryVO> {
-  return request.get<MessageInboxSummaryVO>('/auth/system/messages/inbox/summary', {
+export async function getInboxSummary(limit = 10): Promise<MessageInboxSummaryVO> {
+  const raw = await request.get<RawMessageInboxSummaryVO>('/auth/system/messages/inbox/summary', {
     params: { limit },
     silent: true,
   });
+  const unreadObj: MessageUnreadSummaryVO = {
+    total: Number(raw?.unread?.total ?? raw?.totalUnread ?? 0) || 0,
+    todo: Number(raw?.unread?.todo ?? raw?.unreadByCategory?.TODO ?? 0) || 0,
+    cc: Number(raw?.unread?.cc ?? raw?.unreadByCategory?.CC ?? 0) || 0,
+    announcement: Number(raw?.unread?.announcement ?? raw?.unreadByCategory?.ANNOUNCEMENT ?? 0) || 0,
+    system: Number(raw?.unread?.system ?? raw?.unreadByCategory?.SYSTEM ?? 0) || 0,
+    bizReminder: Number(raw?.unread?.bizReminder ?? raw?.unreadByCategory?.BIZ_REMINDER ?? 0) || 0,
+  };
+  const recentMessages = Array.isArray(raw?.recentMessages) ? raw.recentMessages : [];
+  // 兜底：若汇总接口与最近列表出现短暂延迟，确保 totalUnread 至少不小于列表中可见的未读条数
+  const visibleUnread = recentMessages.filter((item) => item.readFlag !== 1).length;
+  const totalUnread = Math.max(unreadObj.total, visibleUnread);
+  return {
+    totalUnread,
+    unread: { ...unreadObj, total: totalUnread },
+    unreadByCategory: {
+      TODO: unreadObj.todo,
+      CC: unreadObj.cc,
+      ANNOUNCEMENT: unreadObj.announcement,
+      SYSTEM: unreadObj.system,
+      BIZ_REMINDER: unreadObj.bizReminder,
+    },
+    recentMessages,
+  };
 }
 
 export function getInboxPage(

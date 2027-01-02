@@ -73,6 +73,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { toast } from '@/components/ui/toast';
+import { cn } from '@/lib/utils';
+import { useBreakpoint } from '@/hooks/useBreakpoint';
 
 const quoteStatusMeta: Record<string, { label: string; tone: BadgeTone }> = {
   DRAFT: { label: '草稿', tone: 'neutral' },
@@ -100,6 +102,8 @@ export function CrmOpportunityQuotePage({
   const [detailOpp, setDetailOpp] = React.useState<{ opportunityId: number; opportunityName: string; version?: number } | null>(null);
   const [oppFlowHandoffs, setOppFlowHandoffs] = React.useState<CrewHandoff[]>([]);
   const oppFlowSeqRef = React.useRef(0);
+  const isMobile = useBreakpoint() === 'mobile';
+  const [mobileStage, setMobileStage] = React.useState<string>('');
   const [oppPage, setOppPage] = React.useState(1);
   const [quotePage, setQuotePage] = React.useState(1);
   const [quoteStatus, setQuoteStatus] = React.useState('ALL');
@@ -586,6 +590,60 @@ export function CrmOpportunityQuotePage({
                 segments={pipelineSummary.segments}
               />
             ) : null}
+            {isMobile ? (
+              <div data-slot="crm-opp-mobile-stages" className="space-y-3">
+                <div className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  {boardCols.map((col) => {
+                    const activeStage = mobileStage || boardCols[0]?.stage || '';
+                    const selected = activeStage === col.stage;
+                    return (
+                      <button
+                        key={col.stage}
+                        type="button"
+                        onClick={() => setMobileStage(col.stage)}
+                        className={cn(
+                          'inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium transition-colors',
+                          selected
+                            ? 'border-[var(--aui-primary)] bg-[var(--aui-primary)] text-[var(--aui-on-primary)]'
+                            : 'border-border bg-card text-foreground hover:bg-muted',
+                        )}
+                      >
+                        <span>{col.stageLabel}</span>
+                        <span className="rounded-full bg-black/10 px-1.5 py-0.5 text-[10px] tabular-nums dark:bg-white/15">
+                          {col.count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {(() => {
+                  const activeCol = boardCols.find((c) => c.stage === (mobileStage || boardCols[0]?.stage)) ?? boardCols[0];
+                  if (!activeCol) {
+                    return (
+                      <div className="rounded-[12px] border border-dashed border-border py-10 text-center text-xs text-muted-foreground">
+                        暂无商机阶段数据
+                      </div>
+                    );
+                  }
+                  return (
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between text-xs text-muted-foreground">
+                        <span>{activeCol.stageLabel} · 共 {activeCol.count} 单</span>
+                        <span className="font-mono font-medium text-foreground">{fmtMoney(activeCol.totalAmount)}</span>
+                      </div>
+                      {activeCol.items.length === 0 ? (
+                        <div className="rounded-[12px] border border-dashed border-border bg-card py-10 text-center text-xs text-muted-foreground">
+                          当前阶段暂无商机
+                        </div>
+                      ) : (
+                        activeCol.items.map((card) => renderCard(card, activeCol.stage))
+                      )}
+                    </div>
+                  );
+                })()}
+              </div>
+            ) : (
             <TaskBoard
               path={['客户经营 CRM', '商机漏斗', '阶段拖拽看板']}
               statuses={boardCols.map<TaskBoardStatus>((col, idx) => ({
@@ -642,6 +700,7 @@ export function CrmOpportunityQuotePage({
                 }
               }}
             />
+            )}
           </>
         ) : null}
 

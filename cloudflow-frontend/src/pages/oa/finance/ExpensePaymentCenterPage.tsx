@@ -20,6 +20,7 @@ import { PageHeader } from '@/components/patterns/page-header/PageHeader';
 import { DataTablePro, type DataTableColumn } from '@/components/patterns/data-table/DataTablePro';
 import { DetailDrawer } from '@/components/patterns/detail-drawer/DetailDrawer';
 import { BusinessEntityPicker } from '@/components/patterns/entity-picker/BusinessEntityPicker';
+import { UnifiedFileUploader, type UploadedFileItem } from '@/components/patterns/file-uploader/UnifiedFileUploader';
 import { PrintPreviewModal } from '@/components/patterns/print-preview/PrintPreviewModal';
 import { Badge, type BadgeTone } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -300,6 +301,7 @@ export default function ExpensePaymentCenterPage({ defaultTab = 'trips' }: { def
   const [expensePage, setExpensePage] = React.useState(1);
   const [expensePageSize, setExpensePageSize] = React.useState(20);
   const [expenseDialogOpen, setExpenseDialogOpen] = React.useState(false);
+  const [expenseVouchers, setExpenseVouchers] = React.useState<UploadedFileItem[]>([]);
   const [expenseForm, setExpenseForm] = React.useState<ExpenseFormState>(createEmptyExpenseForm);
 
   // Payment tab state
@@ -1948,9 +1950,9 @@ export default function ExpensePaymentCenterPage({ defaultTab = 'trips' }: { def
               支持动态增删报销明细项，系统将实时汇总总额并与差旅标准自动比对
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 overflow-y-auto px-5 py-4">
-            <div className="grid grid-cols-3 gap-3">
-              <div className="col-span-3 space-y-1">
+          <div className="space-y-4 overflow-y-auto px-4 py-4 sm:px-5">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="space-y-1 sm:col-span-3">
                 <label className="text-xs font-medium text-foreground">报销标题 *</label>
                 <Input
                   value={expenseForm.title}
@@ -2015,13 +2017,31 @@ export default function ExpensePaymentCenterPage({ defaultTab = 'trips' }: { def
                 </div>
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 {expenseForm.items.map((line, index) => (
                   <div
                     key={line.key}
-                    className="grid grid-cols-12 items-center gap-2 rounded-[8px] border border-border bg-muted/20 p-2"
+                    className="grid grid-cols-1 items-center gap-2 rounded-[10px] border border-border bg-muted/20 p-3 sm:grid-cols-12 sm:p-2"
                   >
-                    <div className="col-span-3">
+                    <div className="flex items-center justify-between text-xs font-medium text-muted-foreground sm:hidden">
+                      <span>明细 #{index + 1}</span>
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="ghost"
+                        disabled={expenseForm.items.length <= 1}
+                        onClick={() =>
+                          setExpenseForm((p) => ({
+                            ...p,
+                            items: p.items.filter((it) => it.key !== line.key),
+                          }))
+                        }
+                      >
+                        <IconTrash className="mr-1 size-3.5 text-destructive" stroke={1.75} />
+                        删除
+                      </Button>
+                    </div>
+                    <div className="sm:col-span-3">
                       <Select
                         value={line.expenseType}
                         onValueChange={(v) =>
@@ -2047,7 +2067,7 @@ export default function ExpensePaymentCenterPage({ defaultTab = 'trips' }: { def
                         </SelectContent>
                       </Select>
                     </div>
-                    <div className="col-span-3">
+                    <div className="sm:col-span-3">
                       <Input
                         type="date"
                         value={line.expenseDate}
@@ -2061,12 +2081,12 @@ export default function ExpensePaymentCenterPage({ defaultTab = 'trips' }: { def
                         }
                       />
                     </div>
-                    <div className="col-span-2">
+                    <div className="sm:col-span-2">
                       <Input
                         type="number"
                         min="0"
                         step="0.01"
-                        placeholder="金额"
+                        placeholder="金额(元)"
                         value={line.amount}
                         onChange={(e) =>
                           setExpenseForm((p) => ({
@@ -2078,7 +2098,7 @@ export default function ExpensePaymentCenterPage({ defaultTab = 'trips' }: { def
                         }
                       />
                     </div>
-                    <div className="col-span-3">
+                    <div className="sm:col-span-3">
                       <Input
                         placeholder={`第 ${index + 1} 项说明`}
                         value={line.description}
@@ -2092,7 +2112,7 @@ export default function ExpensePaymentCenterPage({ defaultTab = 'trips' }: { def
                         }
                       />
                     </div>
-                    <div className="col-span-1 flex justify-end">
+                    <div className="hidden justify-end sm:col-span-1 sm:flex">
                       <Button
                         type="button"
                         size="icon-xs"
@@ -2112,6 +2132,27 @@ export default function ExpensePaymentCenterPage({ defaultTab = 'trips' }: { def
                   </div>
                 ))}
               </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-foreground">发票与报销凭证（支持手机拍照上传）</label>
+              <UnifiedFileUploader
+                bizType="EXPENSE_CLAIM"
+                bizId={expenseForm.claimId ?? undefined}
+                accept="image/*,.pdf"
+                maxCount={8}
+                value={expenseVouchers}
+                onChange={(files) => {
+                  setExpenseVouchers(files);
+                  if (files.length > 0 && !expenseForm.remark.includes('已附凭证')) {
+                    const summary = `已附凭证 ${files.length} 份（${files.map((f) => f.fileName).join('、')}）`;
+                    setExpenseForm((p) => ({
+                      ...p,
+                      remark: p.remark.trim() ? `${p.remark.trim()}；${summary}` : summary,
+                    }));
+                  }
+                }}
+              />
             </div>
 
             <div className="space-y-1">

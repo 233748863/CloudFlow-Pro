@@ -50,6 +50,8 @@ import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
 import { ResizableSplit } from '@/components/ui/resizable';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { useBreakpoint } from '@/hooks/useBreakpoint';
 import {
   Select,
   SelectContent,
@@ -2199,19 +2201,80 @@ export function KnowledgeSpaceWorkspace({
       </div>
     ) : undefined;
 
+  const [mobileNavOpen, setMobileNavOpen] = React.useState(false);
+  const [mobileInspectorOpen, setMobileInspectorOpen] = React.useState(false);
+  const isMobile = useBreakpoint() === 'mobile';
+
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <ResizableSplit
-        left={leftPane}
-        center={centerPane}
-        right={rightPane}
-        defaultLeftWidth={272}
-        minLeftWidth={220}
-        maxLeftWidth={400}
-        defaultRightWidth={340}
-        minRightWidth={280}
-        maxRightWidth={480}
-      />
+      {isMobile ? (
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-3 py-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-9"
+              onClick={() => setMobileNavOpen(true)}
+            >
+              <IconFolder className="mr-1.5 size-4" stroke={1.75} />
+              空间与目录
+            </Button>
+            {rightPane ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-9"
+                onClick={() => setMobileInspectorOpen(true)}
+              >
+                <IconMessageCircle className="mr-1.5 size-4" stroke={1.75} />
+                批注与属性
+              </Button>
+            ) : null}
+          </div>
+
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            {centerPane}
+          </div>
+
+          <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
+            <SheetContent side="left" className="flex flex-col p-0">
+              <SheetHeader className="px-4 py-3">
+                <SheetTitle>知识空间与文档目录</SheetTitle>
+              </SheetHeader>
+              <div className="min-h-0 flex-1 overflow-hidden">
+                {leftPane}
+              </div>
+            </SheetContent>
+          </Sheet>
+
+          {rightPane ? (
+            <Sheet open={mobileInspectorOpen} onOpenChange={setMobileInspectorOpen}>
+              <SheetContent side="right" className="flex flex-col p-0">
+                <SheetHeader className="px-4 py-3">
+                  <SheetTitle>文档关联与批注</SheetTitle>
+                </SheetHeader>
+                <div className="min-h-0 flex-1 overflow-hidden">
+                  {rightPane}
+                </div>
+              </SheetContent>
+            </Sheet>
+          ) : null}
+        </div>
+      ) : (
+        <ResizableSplit
+          left={leftPane}
+          center={centerPane}
+          right={rightPane}
+          defaultLeftWidth={272}
+          minLeftWidth={220}
+          maxLeftWidth={400}
+          defaultRightWidth={340}
+          minRightWidth={280}
+          maxRightWidth={480}
+        />
+      )}
 
       {/* 新建/编辑知识空间弹窗 */}
       <Dialog open={spaceDialogOpen} onOpenChange={setSpaceDialogOpen}>

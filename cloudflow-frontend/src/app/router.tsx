@@ -16,7 +16,6 @@ import { DynamicMenuRoute } from './DynamicMenuRoute';
 /* 阶段 0~1 核心工作台与系统治理页（全部基于 ui-vault 设计系统） */
 const WorkplacePage = React.lazy(() => import('@/pages/workplace/WorkplacePage'));
 const ProfilePage = React.lazy(() => import('@/pages/workplace/ProfilePage'));
-const MessageInboxPage = React.lazy(() => import('@/pages/workplace/MessageInboxPage'));
 const CrmDashboardPage = React.lazy(() => import('@/pages/crm/CrmDashboardPage'));
 const CrmMarketingLeadPage = React.lazy(() => import('@/pages/crm/CrmMarketingLeadPage'));
 const CrmCustomerWorkspacePage = React.lazy(() => import('@/pages/crm/CrmCustomerWorkspacePage'));
@@ -55,6 +54,7 @@ const OauthClientPage = React.lazy(() => import('@/pages/system/integration/Oaut
 const PortalAccountPage = React.lazy(() => import('@/pages/system/integration/PortalAccountPage'));
 const AutomationCenterPage = React.lazy(() => import('@/pages/system/automation/AutomationCenterPage'));
 const WebhookCenterPage = React.lazy(() => import('@/pages/system/integration/WebhookCenterPage'));
+const ClientReleaseManagePage = React.lazy(() => import('@/pages/system/release/ClientReleaseManagePage'));
 const LogAuditCenterPage = React.lazy(() => import('@/pages/system/security/LogAuditCenterPage'));
 const AccessControlPage = React.lazy(() => import('@/pages/system/security/AccessControlPage'));
 const ObservabilityPage = React.lazy(() => import('@/pages/system/security/ObservabilityPage'));
@@ -90,6 +90,7 @@ const HrPayrollAdvancePage = React.lazy(() => import('@/pages/hr/HrPayrollAdvanc
 const HrPerformanceTalentPage = React.lazy(() => import('@/pages/hr/HrPerformanceTalentPage'));
 const HrEmployeeRelationPage = React.lazy(() => import('@/pages/hr/HrEmployeeRelationPage'));
 const HrEssCenterPage = React.lazy(() => import('@/pages/hr/HrEssCenterPage'));
+const HrMobileCheckinPage = React.lazy(() => import('@/pages/hr/HrMobileCheckinPage'));
 
 /* 客户门户与 OAuth2 授权页 */
 const PortalPage = React.lazy(() => import('@/pages/portal/PortalPage'));
@@ -195,9 +196,6 @@ export const router = createBrowserRouter([
           { path: '/profile', element: guarded(<ProfilePage defaultTab="profile" />, ['system:user:profile:view']) },
           { path: '/workspace/im-bindings', element: guarded(<ProfilePage defaultTab="im" />, ['system:user:profile:view']) },
           { path: '/workspace/oauth2-grants', element: guarded(<ProfilePage defaultTab="oauth" />, ['system:user:profile:view']) },
-          { path: '/message/mine', element: guarded(<MessageInboxPage defaultCategory="ALL" />, ['system:message:mine:list']) },
-          { path: '/message/subscribe', element: guarded(<MessageInboxPage defaultOpenSubscribe />, ['system:message:mine:list']) },
-          { path: '/announcement', element: guarded(<MessageInboxPage defaultCategory="ANNOUNCEMENT" />, ['system:message:mine:list']) },
 
           /* 组织与权限 */
           { path: '/system/users', element: guarded(<OrganizationUsersPage defaultTab="users" />, ['system:user:list']) },
@@ -252,6 +250,7 @@ export const router = createBrowserRouter([
           { path: '/system/portal-users', element: guarded(<PortalAccountPage />, ['system:portal:user:list']) },
           { path: '/system/automation', element: guarded(<AutomationCenterPage />, ['system:automation:list']) },
           { path: '/system/webhooks', element: guarded(<WebhookCenterPage />, ['system:webhook:list']) },
+          { path: '/system/client-releases', element: guarded(<ClientReleaseManagePage />, ['system:desktop-release:list']) },
 
           /* 审计日志、访问控制与可观测性 */
           { path: '/system/logs', element: guarded(<LogAuditCenterPage defaultTab="operations" />, ['system:log:list']) },
@@ -399,6 +398,7 @@ export const router = createBrowserRouter([
           { path: '/hr/work-injuries', element: guarded(<HrEmployeeRelationPage defaultTab="work-injuries" />, ['hr:work-injury:list']) },
           { path: '/hr/ess', element: guarded(<HrEssCenterPage />, ['hr:ess:view']) },
           { path: '/hr/ess-portal', element: guarded(<HrEssCenterPage />, ['hr:ess:view']) },
+          { path: '/hr/mobile-checkin', element: guarded(<HrMobileCheckinPage />, ['hr:ess:view']) },
           { path: '/hr/my/leave', element: guarded(<HrAttendanceLeavePage defaultTab="leave" />, ['hr:attendance:list']) },
           { path: '/hr/my/overtime', element: guarded(<HrAttendanceLeavePage defaultTab="overtime" />, ['hr:overtime:list']) },
           { path: '/hr/my/shift-requests', element: guarded(<HrAttendanceLeavePage defaultTab="shift-requests" />, ['hr:shift-request:list']) },

@@ -2,6 +2,7 @@ import * as React from 'react';
 import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { useBreakpoint } from '@/hooks/useBreakpoint';
 import {
   Select,
   SelectContent,
@@ -31,6 +32,8 @@ export function Pagination({
   pageSizeOptions = [20, 50, 100],
   className,
 }: PaginationProps) {
+  const breakpoint = useBreakpoint();
+  const isMobile = breakpoint === 'mobile';
   const totalPages = Math.max(1, Math.ceil(total / Math.max(1, pageSize)));
   const start = total === 0 ? 0 : (pageNum - 1) * pageSize + 1;
   const end = Math.min(total, pageNum * pageSize);
@@ -79,6 +82,45 @@ export function Pagination({
     ro.observe(track);
     return () => ro.disconnect();
   }, [syncHighlight]);
+
+  if (isMobile) {
+    return (
+      <nav
+        data-slot="pagination"
+        aria-label="移动端分页导航"
+        className={cn(
+          'flex items-center justify-between gap-2 border-t border-border/80 bg-transparent px-2 py-2 text-xs text-muted-foreground',
+          className,
+        )}
+      >
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={pageNum <= 1}
+          onClick={() => onPageChange(pageNum - 1)}
+          className="min-h-10 px-3 text-xs"
+        >
+          <IconChevronLeft className="mr-1 size-4" stroke={1.75} />
+          上一页
+        </Button>
+
+        <span className="tabular-nums text-xs text-foreground">
+          第 <strong>{pageNum}</strong> / {totalPages} 页（共 {total} 条）
+        </span>
+
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={pageNum >= totalPages}
+          onClick={() => onPageChange(pageNum + 1)}
+          className="min-h-10 px-3 text-xs"
+        >
+          下一页
+          <IconChevronRight className="ml-1 size-4" stroke={1.75} />
+        </Button>
+      </nav>
+    );
+  }
 
   return (
     <nav
