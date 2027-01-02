@@ -33,6 +33,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class CrmActivityController {
     private final CrmActivityService service;
+    private final com.cloudflow.crm.service.impl.CrmFieldCheckinService fieldCheckinService;
 
     @GetMapping({"/list", "/calendar"})
     @SaCheckPermission("crm:activity:list")
@@ -113,6 +114,23 @@ public class CrmActivityController {
     public R<Void> delete(@PathVariable Long id) {
         service.delete(id);
         return R.ok();
+    }
+
+    @GetMapping("/field-checkins")
+    @SaCheckPermission("crm:activity:list")
+    public R<List<com.cloudflow.crm.service.impl.CrmFieldCheckinService.FieldCheckinVO>> listFieldCheckins(
+            @RequestParam(required = false) Long customerId,
+            @RequestParam(required = false) Long userId) {
+        return R.ok(fieldCheckinService.listCheckins(customerId, userId));
+    }
+
+    @PostMapping("/field-checkins")
+    @RepeatSubmit
+    @SysLog("提交CRM结构化外勤签到")
+    @SaCheckPermission("crm:activity:add")
+    public R<com.cloudflow.crm.service.impl.CrmFieldCheckinService.FieldCheckinVO> createFieldCheckin(
+            @RequestBody com.cloudflow.crm.service.impl.CrmFieldCheckinService.FieldCheckinCreateRequest request) {
+        return R.ok(fieldCheckinService.createCheckin(request));
     }
 
     @GetMapping("/customer/{customerId}/timeline")

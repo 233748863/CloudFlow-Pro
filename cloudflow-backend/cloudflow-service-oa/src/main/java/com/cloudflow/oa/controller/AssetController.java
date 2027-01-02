@@ -86,6 +86,33 @@ public class AssetController {
         return R.ok(AssetVO.from(registry.detail(id)));
     }
 
+    @GetMapping("/by-code")
+    @SaCheckPermission("oa:asset:list")
+    public R<AssetVO> getByQrCode(@RequestParam("assetCode") String assetCode) {
+        if (assetCode == null || assetCode.isBlank()) {
+            return R.fail(400, "资产二维码或编码不能为空");
+        }
+        String normalized = assetCode.trim();
+        if (normalized.toUpperCase().startsWith("CF-ASSET:")) {
+            normalized = normalized.substring("CF-ASSET:".length()).trim();
+        }
+        SysAsset query = new SysAsset();
+        query.setAssetCode(normalized);
+        PageQuery pq = new PageQuery();
+        pq.setPageNum(1);
+        pq.setPageSize(5);
+        PageResult<SysAsset> page = registry.list(query, pq);
+        if (page == null || page.getItems() == null || page.getItems().isEmpty()) {
+            return R.fail(404, "未找到对应资产编码：" + normalized);
+        }
+        for (SysAsset item : page.getItems()) {
+            if (normalized.equalsIgnoreCase(item.getAssetCode())) {
+                return R.ok(AssetVO.from(item));
+            }
+        }
+        return R.ok(AssetVO.from(page.getItems().get(0)));
+    }
+
     @GetMapping("/{id}/drawer")
     @SaCheckPermission("oa:asset:list")
     public R<AssetDrawerVO> getDrawer(@PathVariable("id") Long id) {

@@ -1,0 +1,202 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.hr.mapper.HrOkrLmsMapper">
+
+    <select id="selectObjectives" resultType="com.cloudflow.hr.domain.entity.HrOkrObjective">
+        SELECT objective_id, tenant_id, cycle_name, level_type, parent_objective_id, owner_id, owner_name,
+               dept_id, title, description, progress_pct, confidence_score, status, deleted, version,
+               create_by, create_time, update_by, update_time
+        FROM hr_okr_objective
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="cycleName != null and cycleName != ''">
+          AND cycle_name = #{cycleName}
+        </if>
+        <if test="levelType != null and levelType != ''">
+          AND level_type = #{levelType}
+        </if>
+        ORDER BY FIELD(level_type, 'COMPANY', 'DEPT', 'PERSONAL'), objective_id ASC
+    </select>
+
+    <select id="selectObjectiveById" resultType="com.cloudflow.hr.domain.entity.HrOkrObjective">
+        SELECT objective_id, tenant_id, cycle_name, level_type, parent_objective_id, owner_id, owner_name,
+               dept_id, title, description, progress_pct, confidence_score, status, deleted, version,
+               create_by, create_time, update_by, update_time
+        FROM hr_okr_objective
+        WHERE tenant_id = #{tenantId}
+          AND objective_id = #{objectiveId}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <insert id="insertObjective" useGeneratedKeys="true" keyProperty="objectiveId">
+        INSERT INTO hr_okr_objective
+            (tenant_id, cycle_name, level_type, parent_objective_id, owner_id, owner_name, dept_id,
+             title, description, progress_pct, confidence_score, status, deleted, version,
+             create_by, create_time, update_by, update_time)
+        VALUES
+            (#{tenantId}, #{cycleName}, #{levelType}, #{parentObjectiveId}, #{ownerId}, #{ownerName}, #{deptId},
+             #{title}, #{description}, #{progressPct}, #{confidenceScore}, #{status}, 0, 0,
+             #{createBy}, #{createTime}, #{updateBy}, #{updateTime})
+    </insert>
+
+    <update id="updateObjectiveProgress">
+        UPDATE hr_okr_objective
+        SET progress_pct = #{progressPct},
+            confidence_score = #{confidenceScore},
+            status = #{status},
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND objective_id = #{objectiveId}
+          AND deleted = 0
+    </update>
+
+    <select id="selectKeyResultsByObjectiveIds" resultType="com.cloudflow.hr.domain.entity.HrOkrKeyResult">
+        SELECT kr_id, tenant_id, objective_id, title, metric_unit, start_value, target_value, current_value,
+               weight_pct, progress_pct, owner_id, owner_name, last_checkin_note, last_checkin_time,
+               deleted, create_by, create_time, update_by, update_time
+        FROM hr_okr_key_result
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND objective_id IN
+          <foreach collection="objectiveIds" item="oid" open="(" separator="," close=")">
+              #{oid}
+          </foreach>
+        ORDER BY objective_id ASC, kr_id ASC
+    </select>
+
+    <select id="selectKeyResultById" resultType="com.cloudflow.hr.domain.entity.HrOkrKeyResult">
+        SELECT kr_id, tenant_id, objective_id, title, metric_unit, start_value, target_value, current_value,
+               weight_pct, progress_pct, owner_id, owner_name, last_checkin_note, last_checkin_time,
+               deleted, create_by, create_time, update_by, update_time
+        FROM hr_okr_key_result
+        WHERE tenant_id = #{tenantId}
+          AND kr_id = #{krId}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <insert id="insertKeyResult" useGeneratedKeys="true" keyProperty="krId">
+        INSERT INTO hr_okr_key_result
+            (tenant_id, objective_id, title, metric_unit, start_value, target_value, current_value,
+             weight_pct, progress_pct, owner_id, owner_name, deleted, create_by, create_time, update_by, update_time)
+        VALUES
+            (#{tenantId}, #{objectiveId}, #{title}, #{metricUnit}, #{startValue}, #{targetValue}, #{currentValue},
+             #{weightPct}, #{progressPct}, #{ownerId}, #{ownerName}, 0, #{createBy}, #{createTime}, #{updateBy}, #{updateTime})
+    </insert>
+
+    <update id="updateKeyResultCheckin">
+        UPDATE hr_okr_key_result
+        SET current_value = #{currentValue},
+            progress_pct = #{progressPct},
+            last_checkin_note = #{checkinNote},
+            last_checkin_time = #{checkinTime},
+            update_by = #{updateBy},
+            update_time = #{checkinTime}
+        WHERE tenant_id = #{tenantId}
+          AND kr_id = #{krId}
+          AND deleted = 0
+    </update>
+
+    <select id="selectCourses" resultType="com.cloudflow.hr.domain.entity.HrLmsCourse">
+        SELECT course_id, tenant_id, course_code, title, category, instructor, duration_minutes,
+               pass_score, mandatory_flag, content_markdown, quiz_json, status, deleted, version,
+               create_by, create_time, update_by, update_time
+        FROM hr_lms_course
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="category != null and category != ''">
+          AND category = #{category}
+        </if>
+        <if test="status != null and status != ''">
+          AND status = #{status}
+        </if>
+        ORDER BY mandatory_flag DESC, course_id DESC
+    </select>
+
+    <select id="selectCourseById" resultType="com.cloudflow.hr.domain.entity.HrLmsCourse">
+        SELECT course_id, tenant_id, course_code, title, category, instructor, duration_minutes,
+               pass_score, mandatory_flag, content_markdown, quiz_json, status, deleted, version,
+               create_by, create_time, update_by, update_time
+        FROM hr_lms_course
+        WHERE tenant_id = #{tenantId}
+          AND course_id = #{courseId}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <insert id="insertCourse" useGeneratedKeys="true" keyProperty="courseId">
+        INSERT INTO hr_lms_course
+            (tenant_id, course_code, title, category, instructor, duration_minutes, pass_score,
+             mandatory_flag, content_markdown, quiz_json, status, deleted, version,
+             create_by, create_time, update_by, update_time)
+        VALUES
+            (#{tenantId}, #{courseCode}, #{title}, #{category}, #{instructor}, #{durationMinutes}, #{passScore},
+             #{mandatoryFlag}, #{contentMarkdown}, #{quizJson}, #{status}, 0, 0,
+             #{createBy}, #{createTime}, #{updateBy}, #{updateTime})
+    </insert>
+
+    <select id="selectEnrollment" resultType="com.cloudflow.hr.domain.entity.HrLmsEnrollment">
+        SELECT enrollment_id, tenant_id, course_id, employee_id, employee_name, progress_pct,
+               exam_score, passed_flag, attempt_count, tab_switch_count, status, completed_time,
+               deleted, create_by, create_time, update_by, update_time
+        FROM hr_lms_enrollment
+        WHERE tenant_id = #{tenantId}
+          AND course_id = #{courseId}
+          AND employee_id = #{employeeId}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectEnrollmentsByEmployee" resultType="com.cloudflow.hr.domain.entity.HrLmsEnrollment">
+        SELECT enrollment_id, tenant_id, course_id, employee_id, employee_name, progress_pct,
+               exam_score, passed_flag, attempt_count, tab_switch_count, status, completed_time,
+               deleted, create_by, create_time, update_by, update_time
+        FROM hr_lms_enrollment
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND deleted = 0
+        ORDER BY update_time DESC
+    </select>
+
+    <insert id="insertEnrollment" useGeneratedKeys="true" keyProperty="enrollmentId">
+        INSERT INTO hr_lms_enrollment
+            (tenant_id, course_id, employee_id, employee_name, progress_pct, exam_score, passed_flag,
+             attempt_count, tab_switch_count, status, completed_time, deleted,
+             create_by, create_time, update_by, update_time)
+        VALUES
+            (#{tenantId}, #{courseId}, #{employeeId}, #{employeeName}, #{progressPct}, #{examScore}, #{passedFlag},
+             #{attemptCount}, #{tabSwitchCount}, #{status}, #{completedTime}, 0,
+             #{createBy}, #{createTime}, #{updateBy}, #{updateTime})
+    </insert>
+
+    <update id="updateEnrollmentProgress">
+        UPDATE hr_lms_enrollment
+        SET progress_pct = #{progressPct},
+            status = #{status},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND enrollment_id = #{enrollmentId}
+          AND deleted = 0
+    </update>
+
+    <update id="updateEnrollmentExamResult">
+        UPDATE hr_lms_enrollment
+        SET exam_score = #{examScore},
+            passed_flag = #{passedFlag},
+            attempt_count = #{attemptCount},
+            tab_switch_count = #{tabSwitchCount},
+            status = #{status},
+            completed_time = #{completedTime},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId}
+          AND enrollment_id = #{enrollmentId}
+          AND deleted = 0
+    </update>
+
+</mapper>

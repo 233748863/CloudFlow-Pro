@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudflow.workflow.mapper.WorkflowProcessMiningMapper">
+
+    <select id="selectTaskTraceForMining" resultType="com.cloudflow.workflow.mapper.WorkflowProcessMiningMapper$TaskTraceRow">
+        SELECT t.instance_id AS instanceId,
+               i.process_key AS processKey,
+               t.node_key AS nodeKey,
+               t.node_name AS nodeName,
+               t.status AS status,
+               t.wait_ms AS waitMs,
+               t.handle_ms AS handleMs,
+               t.is_timeout AS isTimeout,
+               t.create_time AS createTime,
+               t.complete_time AS completeTime
+        FROM wf_task t
+        INNER JOIN wf_instance i ON i.instance_id = t.instance_id AND i.tenant_id = t.tenant_id AND i.deleted = 0
+        WHERE t.tenant_id = #{tenantId}
+        <if test="processKey != null and processKey != ''">
+          AND i.process_key = #{processKey}
+        </if>
+        <if test="sinceTime != null">
+          AND t.create_time &gt;= #{sinceTime}
+        </if>
+        ORDER BY t.instance_id ASC, t.create_time ASC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectInstanceCyclesForMining" resultType="com.cloudflow.workflow.mapper.WorkflowProcessMiningMapper$InstanceCycleRow">
+        SELECT instance_id AS instanceId,
+               process_key AS processKey,
+               status AS status,
+               duration_ms AS durationMs
+        FROM wf_instance
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="processKey != null and processKey != ''">
+          AND process_key = #{processKey}
+        </if>
+        <if test="sinceTime != null">
+          AND start_time &gt;= #{sinceTime}
+        </if>
+        ORDER BY start_time DESC
+        LIMIT #{limit}
+    </select>
+
+</mapper>

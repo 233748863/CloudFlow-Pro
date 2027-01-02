@@ -56,6 +56,7 @@ public class ProjectController {
     private final IOaProjectService oaProjectService;
     private final OaProjectTemplateService projectTemplateService;
     private final IWorkTaskService workTaskService;
+    private final com.cloudflow.oa.service.impl.OaProjectGanttService projectGanttService;
 
     @GetMapping("/project/list")
     @SaCheckPermission("oa:project:list")
@@ -112,6 +113,18 @@ public class ProjectController {
     @SaCheckPermission("oa:project:list")
     public R<List<ProjectDependencyVO>> dependencies(@PathVariable("id") Long id) {
         return R.ok(oaProjectService.listDependencies(id).stream().map(ProjectDependencyVO::from).toList());
+    }
+
+    @GetMapping("/project/{id}/gantt-cpm")
+    @SaCheckPermission("oa:project:list")
+    public R<com.cloudflow.oa.service.impl.OaProjectGanttService.ProjectGanttCpmVO> ganttCpm(@PathVariable("id") Long id) {
+        return R.ok(projectGanttService.computeGanttCpm(id));
+    }
+
+    @GetMapping("/project/{id}/workload")
+    @SaCheckPermission("oa:project:list")
+    public R<com.cloudflow.oa.service.impl.OaProjectGanttService.ProjectWorkloadVO> workload(@PathVariable("id") Long id) {
+        return R.ok(projectGanttService.computeWorkload(id));
     }
 
     @GetMapping("/project/{id}/risks")
