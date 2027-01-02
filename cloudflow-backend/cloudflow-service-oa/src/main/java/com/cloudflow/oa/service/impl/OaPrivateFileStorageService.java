@@ -88,6 +88,74 @@ public class OaPrivateFileStorageService {
         } catch (java.io.IOException exception) { throw new IllegalStateException("业务附件保存失败", exception); }
     }
 
+    @Transactional(rollbackFor = Exception.class)
+    @Audit(name = "存储电子签生成PDF附件")
+    public UploadedFile storeGeneratedPdf(Kind kind, String fileName, byte[] bytes) {
+        if (bytes == null || bytes.length < 5 || bytes.length > 10 * 1024 * 1024
+                || !new String(bytes, 0, 5, StandardCharsets.US_ASCII).equals("%PDF-")) {
+            throw new IllegalArgumentException("生成PDF内容无效或超过10 MB上限");
+        }
+        String safeName = OaRecordSupport.text(fileName, 255, "PDF文件名");
+        if (!safeName.toLowerCase(Locale.ROOT).endsWith(".pdf")) {
+            safeName = safeName + ".pdf";
+        }
+        try {
+            Long tenantId = OaRecordSupport.tenantId();
+            tenantQuotas.requireStorageCapacity(tenantId, bytes.length);
+            Path root = Path.of(baseDirectory).resolve(kind.name()).toAbsolutePath().normalize();
+            Files.createDirectories(root);
+            root = root.toRealPath();
+            Path target = root.resolve(tenantId + "-" + UUID.randomUUID() + ".pdf").normalize();
+            if (!target.startsWith(root) || target.toString().length() > 255) {
+                throw new IllegalStateException("业务附件存储目录配置无效");
+            }
+            if (TransactionSynchronizationManager.isSynchronizationActive()) {
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void afterCompletion(int status) {
+                        if (status != STATUS_COMMITTED) {
+                            try { Files.deleteIfExists(target); }
+                            catch (Exception exception) { log.error("回滚电子签PDF写入失败，path={}", target, exception); }
+                        }
+                    }
+                });
+            }
+            Files.write(target, bytes);
+            OaRemoteModels.FileInsertReq req = new OaRemoteModels.FileInsertReq();
+            req.setTenantId(tenantId);
+            req.setFileName(safeName);
+            req.setFilePath(target.toString());
+            req.setUrl("");
+            req.setFileSize((long) bytes.length);
+            req.setFileType(kind.fileType);
+            req.setCreateBy(OaRecordSupport.require(UserContext.getUserId(), "签署人未登录").toString());
+            req.setRemark("oa-esign-pdf");
+            R<Long> insertRes = authClient.insertFile(req);
+            Long fileId = insertRes != null && insertRes.isSuccess() ? insertRes.getData() : null;
+            if (fileId == null || fileId <= 0) {
+                throw new IllegalStateException("电子签PDF元数据保存失败");
+            }
+            tenantQuotas.refreshStorage(tenantId);
+            return new UploadedFile(fileId, safeName, prefix(kind) + fileId);
+        } catch (java.io.IOException exception) {
+            throw new IllegalStateException("电子签PDF保存失败", exception);
+        }
+    }
+
+    public byte[] readBytes(Kind kind, String reference) {
+        OaRemoteModels.FileDetailVO file = metadata(kind, reference);
+        try {
+            Path root = Path.of(baseDirectory).resolve(kind.name()).toAbsolutePath().normalize().toRealPath();
+            Path target = Path.of(file.getFilePath()).toAbsolutePath().normalize().toRealPath();
+            if (!target.startsWith(root) || Files.size(target) > 10 * 1024 * 1024) {
+                throw new IllegalArgumentException("附件超出允许的存储范围");
+            }
+            return Files.readAllBytes(target);
+        } catch (java.io.IOException exception) {
+            throw new IllegalStateException("电子签PDF读取失败", exception);
+        }
+    }
+
     public void assertOwned(Kind kind, String reference, Long userId) {
         OaRemoteModels.FileDetailVO file = metadata(kind, reference);
         if (!Objects.equals(file.getCreateBy(), String.valueOf(userId))) throw new IllegalArgumentException("业务附件必须由录入人从业务专用入口上传");

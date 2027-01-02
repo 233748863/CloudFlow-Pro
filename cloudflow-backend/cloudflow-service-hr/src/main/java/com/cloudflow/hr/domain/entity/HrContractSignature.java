@@ -34,6 +34,12 @@ public class HrContractSignature implements Serializable {
 
     private Long signatureFileId;
 
+    private String esignTransactionId;
+
+    private String esignDocHash;
+
+    private Integer otpVerifiedFlag;
+
     private String processInstanceId;
 
     private LocalDateTime expireTime;

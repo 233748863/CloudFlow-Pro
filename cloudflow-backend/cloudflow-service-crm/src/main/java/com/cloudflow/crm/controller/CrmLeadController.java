@@ -14,18 +14,21 @@ import com.cloudflow.crm.domain.CrmAssignmentRule;
 import com.cloudflow.crm.domain.CrmLead;
 import com.cloudflow.crm.domain.dto.CrmAssignmentRuleQueryDTO;
 import com.cloudflow.crm.domain.dto.CrmAssignmentRuleSaveDTO;
+import com.cloudflow.crm.domain.dto.CrmDuplicateCheckRequest;
 import com.cloudflow.crm.domain.dto.CrmLeadActionDTO;
 import com.cloudflow.crm.domain.dto.CrmLeadConvertDTO;
 import com.cloudflow.crm.domain.dto.CrmLeadQueryDTO;
 import com.cloudflow.crm.domain.dto.CrmLeadSaveDTO;
 import com.cloudflow.crm.domain.dto.CrmLeadScoreRuleDTO;
 import com.cloudflow.crm.domain.vo.CrmAssignmentRuleVO;
+import com.cloudflow.crm.domain.vo.CrmDuplicateCheckResultVO;
 import com.cloudflow.crm.domain.vo.CrmLeadConvertResultVO;
 import com.cloudflow.crm.domain.vo.CrmLeadScoreRuleVO;
 import com.cloudflow.crm.domain.vo.CrmLeadSensitiveVO;
 import com.cloudflow.crm.domain.vo.CrmLeadVO;
 import com.cloudflow.crm.service.ICrmAssignmentRuleService;
 import com.cloudflow.crm.service.ICrmLeadService;
+import com.cloudflow.crm.service.impl.CrmDuplicateCheckService;
 import com.cloudflow.crm.service.impl.CrmLeadQualificationService;
 import com.cloudflow.crm.service.impl.CrmLeadScoreService;
 import com.cloudflow.crm.service.impl.CrmReferenceService;
@@ -61,6 +64,7 @@ public class CrmLeadController {
     private final CrmLeadScoreService leadScoreService;
     private final ICrmAssignmentRuleService crmAssignmentRuleService;
     private final CrmSensitiveAccessService crmSensitiveAccessService;
+    private final CrmDuplicateCheckService duplicateCheckService;
     private final ObjectProvider<ImportEngine> importEngineProvider;
 
     @GetMapping("/lead/list")
@@ -98,6 +102,12 @@ public class CrmLeadController {
         } catch (IllegalArgumentException e) {
             return R.fail(400, e.getMessage());
         }
+    }
+
+    @PostMapping("/lead/duplicate-check")
+    @SaCheckPermission("crm:lead:list")
+    public R<CrmDuplicateCheckResultVO> duplicateCheck(@RequestBody CrmDuplicateCheckRequest request) {
+        return R.ok(duplicateCheckService.check(request));
     }
 
     @SysLog("新增CRM线索")

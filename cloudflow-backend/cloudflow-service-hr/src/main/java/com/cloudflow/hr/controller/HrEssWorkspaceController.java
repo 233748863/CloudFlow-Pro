@@ -331,6 +331,43 @@ public class HrEssWorkspaceController {
         return R.ok();
     }
 
+    @SysLog("发送HR劳动合同电子签验证码")
+    @RepeatSubmit
+    @PostMapping("/contracts/signatures/{id}/send-otp")
+    @SaCheckPermission("hr:ess:contract:sign")
+    public R<IHrContractSignatureService.HrContractOtpVO> sendContractSignOtp(@PathVariable Long id) {
+        return R.ok(hrContractSignatureService.sendSignOtp(id));
+    }
+
+    @SysLog("执行HR劳动合同OTP电子签章")
+    @RepeatSubmit
+    @PostMapping("/contracts/signatures/{id}/esign")
+    @SaCheckPermission("hr:ess:contract:sign")
+    public R<IHrContractSignatureService.HrContractEsignResultVO> completeContractEsign(
+            @PathVariable Long id,
+            @RequestBody HrContractEsignRequest request,
+            jakarta.servlet.http.HttpServletRequest http) {
+        String ip = http == null ? "127.0.0.1" : com.cloudflow.common.core.utils.IpUtils.getIpAddr(http);
+        return R.ok(hrContractSignatureService.completeEsignWithOtp(
+                id,
+                request == null ? null : request.otpCode(),
+                request == null ? null : request.coordX(),
+                request == null ? null : request.coordY(),
+                ip));
+    }
+
+    @GetMapping("/contracts/signatures/{id}/pdf")
+    @SaCheckPermission("hr:ess:contract:sign")
+    public ResponseEntity<byte[]> downloadSignedContractPdf(@PathVariable Long id) {
+        byte[] bytes = hrContractSignatureService.renderSignedContractPdf(id);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_PDF);
+        headers.set(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"labor-contract-" + id + ".pdf\"");
+        return new ResponseEntity<>(bytes, headers, 200);
+    }
+
+    public record HrContractEsignRequest(String otpCode, Float coordX, Float coordY) { }
+
     // ==================== 专项附加扣除申报 ====================
 
     @GetMapping("/tax-deductions")

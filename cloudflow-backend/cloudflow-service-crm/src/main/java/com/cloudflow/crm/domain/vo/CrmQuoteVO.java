@@ -13,6 +13,12 @@ public class CrmQuoteVO {
     private Long quoteId;
     private String instanceId;
     private String quoteNo;
+    private Long parentQuoteId;
+    private Integer revisionNo;
+    private Integer customerSignedFlag;
+    private String customerSignedBy;
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime customerSignedTime;
     private Long customerId;
     private String customerName;
     private Long opportunityId;

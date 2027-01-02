@@ -3,16 +3,17 @@
 <mapper namespace="com.cloudflow.oa.mapper.OaInvoiceMapper">
     <sql id="Base_Column_List">
         invoice_id, tenant_id, invoice_direction, third_party_system, external_bill_no, external_link_url,
-        invoice_code, invoice_no, invoice_type, invoice_date, gross_amount, tax_amount, seller_name, buyer_name,
+        invoice_code, invoice_no, invoice_type, invoice_date, gross_amount, net_amount, tax_amount, tax_rate,
+        verified_flag, verify_code, verify_time, seller_name, buyer_name,
         image_url, customer_id, customer_name, contract_id, contract_no, expense_claim_id, payment_request_id,
-        receivable_id, status, remark, deleted, version, create_by, create_time, update_by, update_time
+        purchase_id, receivable_id, status, remark, deleted, delete_token, version, create_by, create_time, update_by, update_time
     </sql>
 
     <select id="lockById" resultType="com.cloudflow.oa.domain.OaInvoice">
         SELECT <include refid="Base_Column_List"/> FROM oa_invoice WHERE invoice_id = #{id} AND tenant_id = #{tenantId} AND deleted = 0 FOR UPDATE
     </select>
     <update id="removeLocked">
-        UPDATE oa_invoice SET deleted = 1, version = version + 1, update_by = #{record.updateBy}, update_time = #{record.updateTime}
+        UPDATE oa_invoice SET deleted = 1, delete_token = invoice_id, version = version + 1, update_by = #{record.updateBy}, update_time = #{record.updateTime}
         WHERE invoice_id = #{record.invoiceId} AND tenant_id = #{record.tenantId} AND version = #{record.version} AND deleted = 0
     </update>
 
@@ -63,5 +64,24 @@
         FROM oa_invoice
         WHERE contract_id = #{contractId}
           AND deleted = 0
+    </select>
+
+    <select id="selectByPurchaseId" resultType="com.cloudflow.oa.domain.OaInvoice">
+        SELECT <include refid="Base_Column_List"/>
+        FROM oa_invoice
+        WHERE purchase_id = #{purchaseId}
+          AND deleted = 0
+    </select>
+
+    <select id="countActiveByCodeAndNo" resultType="long">
+        SELECT COUNT(1)
+        FROM oa_invoice
+        WHERE tenant_id = #{tenantId}
+          AND invoice_code = #{invoiceCode}
+          AND invoice_no = #{invoiceNo}
+          AND deleted = 0
+        <if test="excludeId != null">
+          AND invoice_id != #{excludeId}
+        </if>
     </select>
 </mapper>

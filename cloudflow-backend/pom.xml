@@ -242,6 +242,11 @@
             </dependency>
             <dependency>
                 <groupId>com.cloudflow</groupId>
+                <artifactId>cloudflow-common-esign</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.cloudflow</groupId>
                 <artifactId>cloudflow-common-web-starter</artifactId>
                 <version>${project.version}</version>
             </dependency>
@@ -633,6 +638,7 @@
                                 <ignoredUsedUndeclaredDependency>org.apache.poi:poi-ooxml</ignoredUsedUndeclaredDependency>
                                 <ignoredUsedUndeclaredDependency>com.openhtmltopdf:openhtmltopdf-core</ignoredUsedUndeclaredDependency>
                                 <ignoredUsedUndeclaredDependency>com.openhtmltopdf:openhtmltopdf-pdfbox</ignoredUsedUndeclaredDependency>
+                                <ignoredUsedUndeclaredDependency>org.apache.pdfbox:pdfbox</ignoredUsedUndeclaredDependency>
                                 <ignoredUsedUndeclaredDependency>org.jsoup:jsoup</ignoredUsedUndeclaredDependency>
                                 <ignoredUsedUndeclaredDependency>com.github.binarywang:weixin-java-common</ignoredUsedUndeclaredDependency>
                                 <ignoredUsedUndeclaredDependency>jakarta.mail:jakarta.mail-api</ignoredUsedUndeclaredDependency>

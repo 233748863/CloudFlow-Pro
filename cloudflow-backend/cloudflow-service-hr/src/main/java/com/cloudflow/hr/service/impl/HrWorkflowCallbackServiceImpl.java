@@ -14,6 +14,7 @@ import com.cloudflow.hr.domain.entity.HrLaborDispute;
 import com.cloudflow.hr.domain.entity.HrLifecycleApplication;
 import com.cloudflow.hr.domain.entity.HrMallOrder;
 import com.cloudflow.hr.domain.entity.HrOffer;
+import com.cloudflow.hr.domain.entity.HrPayrollBatch;
 import com.cloudflow.hr.domain.entity.HrPayrollCorrection;
 import com.cloudflow.hr.domain.entity.HrPerformanceObjective;
 import com.cloudflow.hr.domain.entity.HrRecruitmentRequisition;
@@ -44,6 +45,7 @@ import com.cloudflow.hr.service.HrHSupport;
 import com.cloudflow.hr.service.HrLeaveBusinessService;
 import com.cloudflow.hr.service.HrMessageService;
 import com.cloudflow.hr.service.HrOvertimeService;
+import com.cloudflow.hr.service.HrPayrollBatchService;
 import com.cloudflow.hr.service.HrPayrollCorrectionService;
 import com.cloudflow.hr.service.HrRecruitmentApprovalService;
 import com.cloudflow.hr.service.HrRecruitmentService;
@@ -103,6 +105,7 @@ public class HrWorkflowCallbackServiceImpl implements WorkflowCallbackService {
     private final HrWorkInjuryMapper workInjuryMapper;
     private final WfCallbackSideEffectMapper callbackSideEffectMapper;
     private final HrLeaveBusinessService leaveBusinessService;
+    private final HrPayrollBatchService payrollBatchService;
     private final HrPayrollCorrectionService payrollCorrectionService;
     private final HrAttendanceBusinessService attendanceBusinessService;
     private final HrRuleSupport ruleSupport;
@@ -246,6 +249,7 @@ public class HrWorkflowCallbackServiceImpl implements WorkflowCallbackService {
             case "HR_LABOR_DISPUTE" -> new CallbackTarget(HrLaborDispute.class, "status", "processInstanceId");
             case "HR_ATTENDANCE_APPEAL" -> new CallbackTarget(HrAttendanceAppeal.class, "status", "instanceId");
             case "HR_PAYROLL_CORRECTION" -> new CallbackTarget(HrPayrollCorrection.class, "status", "instanceId");
+            case "HR_PAYROLL_BATCH" -> new CallbackTarget(HrPayrollBatch.class, "status", "instanceId");
             default -> throw new HrBusinessException("UNSUPPORTED_BUSINESS_TYPE",
                     "不支持的业务类型：" + businessType);
         };
@@ -279,6 +283,9 @@ public class HrWorkflowCallbackServiceImpl implements WorkflowCallbackService {
         if ("HR_LABOR_DISPUTE".equals(businessType)) {
             return "AWARDED";
         }
+        if ("HR_PAYROLL_BATCH".equals(businessType)) {
+            return "SUBMITTED";
+        }
         return "APPROVED";
     }
 
@@ -286,6 +293,11 @@ public class HrWorkflowCallbackServiceImpl implements WorkflowCallbackService {
         if (target.entityClass() == HrPayrollCorrection.class) {
             runSideEffectOnce(dto, "PAYROLL_CORRECTION_" + status,
                     () -> payrollCorrectionService.onApproval(dto.getBusinessId(), status));
+            return;
+        }
+        if (target.entityClass() == HrPayrollBatch.class) {
+            runSideEffectOnce(dto, "PAYROLL_BATCH_" + status,
+                    () -> payrollBatchService.onWorkflowCallback(dto.getBusinessId(), status));
             return;
         }
         if (target.entityClass() == HrAttendanceAppeal.class && "APPROVED".equals(status)) {

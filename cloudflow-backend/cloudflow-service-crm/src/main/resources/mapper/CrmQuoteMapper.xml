@@ -81,6 +81,11 @@
                t.tenant_id,
                t.instance_id,
                t.quote_no,
+               t.parent_quote_id,
+               t.revision_no,
+               t.customer_signed_flag,
+               t.customer_signed_by,
+               t.customer_signed_time,
                t.customer_id,
                t.customer_name,
                t.opportunity_id,
@@ -129,6 +134,11 @@
                t.tenant_id,
                t.instance_id,
                t.quote_no,
+               t.parent_quote_id,
+               t.revision_no,
+               t.customer_signed_flag,
+               t.customer_signed_by,
+               t.customer_signed_time,
                t.customer_id,
                t.customer_name,
                t.opportunity_id,
@@ -177,6 +187,11 @@
                t.tenant_id,
                t.instance_id,
                t.quote_no,
+               t.parent_quote_id,
+               t.revision_no,
+               t.customer_signed_flag,
+               t.customer_signed_by,
+               t.customer_signed_time,
                t.customer_id,
                t.customer_name,
                t.opportunity_id,
@@ -213,6 +228,11 @@
                t.tenant_id,
                t.instance_id,
                t.quote_no,
+               t.parent_quote_id,
+               t.revision_no,
+               t.customer_signed_flag,
+               t.customer_signed_by,
+               t.customer_signed_time,
                t.customer_id,
                t.customer_name,
                t.opportunity_id,
@@ -269,7 +289,8 @@
     </select>
 
     <sql id="Base_Column_List">
-        quote_id, tenant_id, instance_id, quote_no, customer_id, customer_name, opportunity_id,
+        quote_id, tenant_id, instance_id, quote_no, parent_quote_id, revision_no,
+        customer_signed_flag, customer_signed_by, customer_signed_time, customer_id, customer_name, opportunity_id,
         opportunity_name, price_book_id, quote_name, total_amount, tax_amount, currency, valid_until,
         owner_id, owner_name, contract_id, contract_no, attachment_url, remark, status,
         deleted, version, create_by, create_time, update_by, update_time
@@ -317,5 +338,13 @@
         FROM crm_quote
         WHERE owner_id = #{ownerId}
           AND deleted = 0
+    </select>
+
+    <select id="selectMaxRevisionNo" resultType="java.lang.Integer">
+        SELECT COALESCE(MAX(revision_no), 1)
+        FROM crm_quote
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND (quote_id = #{rootQuoteId} OR parent_quote_id = #{rootQuoteId})
     </select>
 </mapper>

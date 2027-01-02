@@ -60,6 +60,10 @@ public class CrmServiceTicket implements Serializable {
     private String slaStatus;
     private Integer responseBreachedFlag;
     private Integer resolutionBreachedFlag;
+    private Integer csatScore;
+    private String csatComment;
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime csatTime;
     @TableField(fill = FieldFill.INSERT)
     private Integer deleted;
     @Version

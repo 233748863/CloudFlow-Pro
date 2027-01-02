@@ -192,33 +192,41 @@ public class CrmLeadServiceImpl extends CrmServiceSupport<CrmLeadMapper, CrmLead
         CrmLeadStatus currentStatus = CrmLeadStatus.valueOf(lead.getStatus());
         CrmLeadStatus newStatus = stateMachine.fire(currentStatus, CrmLeadEvent.CONVERT);
 
-        CrmCustomer customer = new CrmCustomer();
-        customer.setCustomerName(StringUtils.hasText(request.getCustomerName())
-                ? request.getCustomerName() : defaultCustomerName(lead));
-        customer.setCustomerType(request.getCustomerType());
-        customer.setIndustry(StringUtils.hasText(request.getIndustry()) ? request.getIndustry() : lead.getIndustry());
-        customer.setSource(StringUtils.hasText(request.getSource()) ? request.getSource() : lead.getSource());
-        customer.setCustomerTags(request.getCustomerTags());
-        customer.setOwnerId(request.getOwnerId() != null ? request.getOwnerId() : lead.getOwnerId());
-        customer.setOwnerName(StringUtils.hasText(request.getOwnerName()) ? request.getOwnerName() : lead.getOwnerName());
-        customer.setDeptId(lead.getDeptId());
-        customer.setDeptName(lead.getDeptName());
-        customer.setPhone(StringUtils.hasText(request.getPhone())
-                ? request.getPhone() : firstNonBlank(lead.getMobile(), lead.getPhone()));
-        customer.setEmail(StringUtils.hasText(request.getEmail()) ? request.getEmail() : lead.getEmail());
-        customer.setWebsite(StringUtils.hasText(request.getWebsite()) ? request.getWebsite() : lead.getWebsite());
-        customer.setProvince(request.getProvince());
-        customer.setCity(request.getCity());
-        customer.setAddress(request.getAddress());
-        customer.setCreditCode(request.getCreditCode());
-        customer.setRemark(buildConvertedRemark(lead, request.getRemark()));
-        CrmProfileService.mapLeadToCustomer(lead, customer);
-        crmCustomerService.createCustomer(customer);
+        CrmCustomer persistedCustomer;
+        if (request.getExistingCustomerId() != null) {
+            persistedCustomer = crmCustomerService.getAccessibleCustomer(request.getExistingCustomerId());
+            if (!CrmConstants.DelFlag.NORMAL.equals(persistedCustomer.getDeleted())) {
+                throw new IllegalArgumentException("目标合并客户不存在或已删除");
+            }
+        } else {
+            CrmCustomer customer = new CrmCustomer();
+            customer.setCustomerName(StringUtils.hasText(request.getCustomerName())
+                    ? request.getCustomerName() : defaultCustomerName(lead));
+            customer.setCustomerType(request.getCustomerType());
+            customer.setIndustry(StringUtils.hasText(request.getIndustry()) ? request.getIndustry() : lead.getIndustry());
+            customer.setSource(StringUtils.hasText(request.getSource()) ? request.getSource() : lead.getSource());
+            customer.setCustomerTags(request.getCustomerTags());
+            customer.setOwnerId(request.getOwnerId() != null ? request.getOwnerId() : lead.getOwnerId());
+            customer.setOwnerName(StringUtils.hasText(request.getOwnerName()) ? request.getOwnerName() : lead.getOwnerName());
+            customer.setDeptId(lead.getDeptId());
+            customer.setDeptName(lead.getDeptName());
+            customer.setPhone(StringUtils.hasText(request.getPhone())
+                    ? request.getPhone() : firstNonBlank(lead.getMobile(), lead.getPhone()));
+            customer.setEmail(StringUtils.hasText(request.getEmail()) ? request.getEmail() : lead.getEmail());
+            customer.setWebsite(StringUtils.hasText(request.getWebsite()) ? request.getWebsite() : lead.getWebsite());
+            customer.setProvince(request.getProvince());
+            customer.setCity(request.getCity());
+            customer.setAddress(request.getAddress());
+            customer.setCreditCode(request.getCreditCode());
+            customer.setRemark(buildConvertedRemark(lead, request.getRemark()));
+            CrmProfileService.mapLeadToCustomer(lead, customer);
+            crmCustomerService.createCustomer(customer);
 
-        CrmCustomer persistedCustomer = customerMapper.selectByTenantAndCustomerCode(
-                currentTenantId(), customer.getCustomerCode());
-        if (persistedCustomer == null || persistedCustomer.getCustomerId() == null) {
-            throw new IllegalStateException("线索转客户失败");
+            persistedCustomer = customerMapper.selectByTenantAndCustomerCode(
+                    currentTenantId(), customer.getCustomerCode());
+            if (persistedCustomer == null || persistedCustomer.getCustomerId() == null) {
+                throw new IllegalStateException("线索转客户失败");
+            }
         }
 
         CrmContact contact = new CrmContact();
@@ -229,7 +237,7 @@ public class CrmLeadServiceImpl extends CrmServiceSupport<CrmLeadMapper, CrmLead
             contact.setPhone(lead.getPhone());
             contact.setEmail(lead.getEmail());
             contact.setPosition(lead.getJobTitle());
-            contact.setPrimaryFlag(1);
+            contact.setPrimaryFlag(request.getExistingCustomerId() != null ? 0 : 1);
             if (!contacts.createContact(contact)) {
                 throw new IllegalStateException("转化联系人创建失败");
             }

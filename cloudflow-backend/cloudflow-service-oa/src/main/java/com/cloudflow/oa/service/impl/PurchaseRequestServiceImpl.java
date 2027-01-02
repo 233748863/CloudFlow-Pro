@@ -19,6 +19,7 @@ import com.cloudflow.oa.domain.dto.PurchaseReceiptDTO;
 import com.cloudflow.oa.domain.vo.ConsumableResults;
 import com.cloudflow.oa.domain.vo.PurchaseItemVO;
 import com.cloudflow.oa.domain.vo.PurchaseRequestVO;
+import com.cloudflow.oa.domain.vo.ThreeWayMatchVO;
 import com.cloudflow.oa.mapper.BizPurchaseItemMapper;
 import com.cloudflow.oa.mapper.BizPurchaseRequestMapper;
 import com.cloudflow.oa.service.IConsumableService;
@@ -71,6 +72,7 @@ public class PurchaseRequestServiceImpl extends ServiceImpl<BizPurchaseRequestMa
     private final OaSupplierGovernanceService supplierGovernance;
     private final OaRfqPurchaseSourceService purchaseSource;
     private final ConsumablePurchaseService consumablePurchases;
+    private final OaThreeWayMatchService threeWayMatchService;
 
     @Override
     public Page<BizPurchaseRequest> queryPage(Integer pageNum, Integer pageSize, String status, Long supplierId, Long userId) {
@@ -119,6 +121,12 @@ public class PurchaseRequestServiceImpl extends ServiceImpl<BizPurchaseRequestMa
         purchase.setPurchaseNo(generatePurchaseNo());
         purchase.setStatus(STATUS_DRAFT);
         purchase.setPaymentStatus(PAYMENT_STATUS_NONE);
+        if (!StringUtils.hasText(purchase.getCurrency())) {
+            purchase.setCurrency("CNY");
+        }
+        if (!StringUtils.hasText(purchase.getThreeWayMatchStatus())) {
+            purchase.setThreeWayMatchStatus("UNMATCHED");
+        }
         purchase.setDeleted(0);
         purchase.setCreateBy(UserContext.getUserName());
         purchase.setCreateTime(now);
@@ -274,6 +282,17 @@ public class PurchaseRequestServiceImpl extends ServiceImpl<BizPurchaseRequestMa
         payment.setCustomerId(purchase.getCustomerId());
         payment.setCustomerName(purchase.getCustomerName());
         List<BizPurchaseItem> purchaseItems = purchaseItemMapper.selectByPurchaseId(purchase.getId(), purchase.getTenantId());
+        if (threeWayMatchService != null) {
+            ThreeWayMatchVO match = threeWayMatchService.evaluate(
+                    purchase, purchaseItems, threeWayMatchService.collectLinkedInvoices(purchase));
+            purchase.setThreeWayMatchStatus(match.getMatchStatus());
+            if ("VARIANCE_BLOCKED".equals(match.getMatchStatus())) {
+                throw new IllegalArgumentException("三单匹配差异超容差，禁止生成付款申请：" + String.join("；", match.getBlockingReasons()));
+            }
+            if (match.isEnforceBlocking() && !match.getBlockingReasons().isEmpty()) {
+                throw new IllegalArgumentException("三单匹配未通过：" + String.join("；", match.getBlockingReasons()));
+            }
+        }
         List<OaBudgetSubjectAggregator.SubjectBucket> purchaseBuckets = OaBudgetSubjectAggregator.aggregatePurchaseItems(
                 purchaseItems,
                 purchase.getBudgetSubjectCode(),
@@ -411,22 +430,45 @@ public class PurchaseRequestServiceImpl extends ServiceImpl<BizPurchaseRequestMa
     }
 
     private void validateAndFillItem(BizPurchaseItem item) {
-        if (item == null || item.getConsumableId() == null) {
-            throw new IllegalArgumentException("请选择采购耗材");
+        if (item == null) {
+            throw new IllegalArgumentException("采购明细不能为空");
         }
+        String rawType = StringUtils.hasText(item.getItemType()) ? item.getItemType().trim().toUpperCase() : "CONSUMABLE";
+        if (!java.util.Set.of("CONSUMABLE", "ASSET", "SERVICE", "GOODS").contains(rawType)) {
+            throw new IllegalArgumentException("采购类目无效，仅支持 CONSUMABLE/ASSET/SERVICE/GOODS");
+        }
+        item.setItemType(rawType);
         if (item.getQuantity() == null || item.getQuantity() <= 0) {
             throw new IllegalArgumentException("采购数量必须大于0");
         }
         if (item.getUnitPrice() == null || item.getUnitPrice().compareTo(BigDecimal.ZERO) < 0) {
             throw new IllegalArgumentException("采购单价不能小于0");
         }
-        SysConsumable consumable = consumableService.getById(item.getConsumableId());
-        if (consumable == null) {
-            throw new IllegalArgumentException("耗材不存在，consumableId=" + item.getConsumableId());
+        if ("CONSUMABLE".equals(rawType) || item.getConsumableId() != null) {
+            if (item.getConsumableId() == null) {
+                throw new IllegalArgumentException("请选择采购耗材");
+            }
+            SysConsumable consumable = consumableService.getById(item.getConsumableId());
+            if (consumable == null) {
+                throw new IllegalArgumentException("耗材不存在，consumableId=" + item.getConsumableId());
+            }
+            item.setConsumableName(consumable.getName());
+            item.setModel(consumable.getModel());
+            item.setUnit(consumable.getUnit());
+        } else {
+            if (!StringUtils.hasText(item.getConsumableName())) {
+                throw new IllegalArgumentException("非耗材采购明细必须填写物品或服务名称");
+            }
+            item.setConsumableName(item.getConsumableName().trim());
+            if (!StringUtils.hasText(item.getUnit())) {
+                item.setUnit("SERVICE".equals(rawType) ? "项" : "件");
+            } else {
+                item.setUnit(item.getUnit().trim());
+            }
+            if (StringUtils.hasText(item.getSpec())) {
+                item.setSpec(item.getSpec().trim());
+            }
         }
-        item.setConsumableName(consumable.getName());
-        item.setModel(consumable.getModel());
-        item.setUnit(consumable.getUnit());
         item.setAmount(item.getUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity())));
         item.setReceivedQuantity(item.getReceivedQuantity() == null ? 0 : Math.max(0, item.getReceivedQuantity()));
     }

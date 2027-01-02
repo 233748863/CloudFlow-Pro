@@ -13,6 +13,7 @@ import com.cloudflow.hr.mapper.HrCompStructureMapper;
 import com.cloudflow.hr.service.IHrCompensationSimulationService;
 import com.cloudflow.hr.service.HrPayrollCalculationService;
 import com.cloudflow.hr.service.HrRuleSupport;
+import com.cloudflow.hr.service.HrSocialSecurityCalculator;
 import com.cloudflow.hr.exception.HrBusinessException;
 import com.fasterxml.jackson.databind.JsonNode;
 import lombok.RequiredArgsConstructor;
@@ -143,7 +144,6 @@ public class HrCompensationSimulationServiceImpl implements IHrCompensationSimul
     @Override
     public HrCompensationSimulateVO simulate(HrCompensationSimulateRequest request) {
         if (request == null) throw invalid("请填写模拟条件");
-        if (request.getCity() != null && !request.getCity().isBlank()) throw invalid("模拟器暂不支持地区自动计费，请明确填写个人缴费基数、比例及专项扣除");
         HrEmployeeComp baseline = null;
         if (request.getEmployeeId() != null) {
             support.assertEmployeeScope(request.getEmployeeId());
@@ -202,9 +202,20 @@ public class HrCompensationSimulationServiceImpl implements IHrCompensationSimul
         }
 
         BigDecimal socialBase = money(request.getSocialBase() == null ? gross.max(BigDecimal.ZERO) : request.getSocialBase(), "个人缴费基数");
-        BigDecimal socialRate = request.getSocialPersonalRate() == null
-                ? defaultSocialPersonalRate() : rate(request.getSocialPersonalRate());
-        BigDecimal socialPersonal = socialBase.multiply(socialRate).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal socialRate;
+        BigDecimal socialPersonal;
+        if (request.getCity() != null && !request.getCity().isBlank() && request.getSocialPersonalRate() == null) {
+            HrSocialSecurityCalculator.CalculationResult citySocial =
+                    HrSocialSecurityCalculator.calculateForCity(request.getCity(), socialBase);
+            socialPersonal = citySocial.personalTotal();
+            socialRate = socialBase.signum() > 0
+                    ? socialPersonal.divide(socialBase, 4, RoundingMode.HALF_UP)
+                    : BigDecimal.ZERO;
+        } else {
+            socialRate = request.getSocialPersonalRate() == null
+                    ? defaultSocialPersonalRate() : rate(request.getSocialPersonalRate());
+            socialPersonal = socialBase.multiply(socialRate).setScale(2, RoundingMode.HALF_UP);
+        }
 
         BigDecimal specialDeductions = request.getSpecialDeductions() == null
                 ? BigDecimal.ZERO : money(request.getSpecialDeductions(), "专项扣除");

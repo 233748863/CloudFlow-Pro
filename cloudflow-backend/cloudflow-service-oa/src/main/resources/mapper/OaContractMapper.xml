@@ -11,7 +11,7 @@
         requires_fulfilment_flag, fulfilment_status, fulfilment_deadline, fulfilled_term_count, total_term_count,
         fulfilment_progress, signed_flag, sign_method, our_signee_id, our_signee_name, our_sign_time, our_sign_ip,
         counterparty_signee, counterparty_sign_time, sign_place, sign_remark, signed_file_url, esign_provider,
-        esign_transaction_id, portal_term_ids, portal_milestone_ids, portal_payment_schedule_ids
+        esign_transaction_id, esign_doc_hash, portal_term_ids, portal_milestone_ids, portal_payment_schedule_ids
     </sql>
 
     <select id="selectPageByDataScope" resultType="com.cloudflow.oa.domain.OaContract">

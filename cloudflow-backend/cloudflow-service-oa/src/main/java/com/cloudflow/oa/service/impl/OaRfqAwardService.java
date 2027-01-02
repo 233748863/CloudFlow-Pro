@@ -96,7 +96,16 @@ public class OaRfqAwardService implements OaApprovalParticipant {
         List<BizPurchaseItem> lines = new ArrayList<>();
         for (OaSupplierQuotationItem quoted : source.awardedLines(rfq.getAwardedQuotationId())) {
             OaPurchaseRfqItem item = OaRecordSupport.active(rfqItems.selectById(quoted.getRfqItemId()));
-            BizPurchaseItem line = new BizPurchaseItem(); line.setConsumableId(OaRecordSupport.require(item.getConsumableId(), "物料“" + item.getItemName() + "”尚未关联耗材"));
+            BizPurchaseItem line = new BizPurchaseItem();
+            if (item.getConsumableId() != null) {
+                line.setItemType("CONSUMABLE");
+                line.setConsumableId(item.getConsumableId());
+            } else {
+                line.setItemType("GOODS");
+                line.setConsumableName(item.getItemName());
+                line.setSpec(item.getSpec());
+                line.setUnit(item.getUnit());
+            }
             line.setRfqItemId(item.getItemId()); line.setQuantity(quoted.getQuantity()); line.setUnitPrice(quoted.getUnitPrice()); lines.add(line);
         }
         boolean saved = purchase.getId() == null ? purchaseService.createPurchase(purchase, lines) : purchaseService.updatePurchase(purchase, lines);

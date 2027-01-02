@@ -48,6 +48,7 @@ public class HrPayrollBatchService {
     private final IHrEssService essService;
     private final HrAdvancePayrollService advancePayroll;
     private final HrPayrollVarianceAuditService varianceAuditService;
+    private final HrWorkflowBridgeService workflowBridgeService;
 
     public List<HrPayrollBatchEmployee> preview(HrPayrollBatchCreateRequest request) {
         if (request == null) throw new HrBusinessException("INVALID_PAYROLL_BATCH", "批次参数不能为空");
@@ -224,6 +225,69 @@ public class HrPayrollBatchService {
             support.audit("PAYROLL_BATCH", id, "SUBMIT", Map.of());
             return null;
         });
+    }
+
+    /**
+     * 发起薪资批次审批流（CALCULATED -> APPROVING；审批通过回调自动封存工资单并流转至 SUBMITTED，驳回回退至 CALCULATED）。
+     */
+    @Audit(name = "发起薪资批次发薪审批", spel = "#id", highRisk = true)
+    public String submitForApproval(Long id) {
+        return withBatch(id, batch -> {
+            requireState(batch, "CALCULATED");
+            List<HrPayrollBatchEmployee> employees = employees(id);
+            if (employees.stream().anyMatch(row -> List.of("PENDING", "FAILED").contains(row.getCalcStatus()))
+                    || employees.stream().noneMatch(row -> "SUCCESS".equals(row.getCalcStatus()))) {
+                throw new HrBusinessException("PAYROLL_ERRORS_REMAIN", "仍有失败项或没有成功工资单，不能发起审批");
+            }
+            varianceAuditService.assertPassedForSubmit(id);
+            Map<String, Object> variables = new LinkedHashMap<>();
+            variables.put("batchId", batch.getBatchId());
+            variables.put("batchNo", batch.getBatchNo());
+            variables.put("employeeCount", batch.getEmployeeCount());
+            variables.put("totalGross", batch.getTotalGross());
+            variables.put("totalTax", batch.getTotalTax());
+            variables.put("totalNet", batch.getTotalNet());
+            String reservation = workflowBridgeService.submitApproval(
+                    "HR_PAYROLL_BATCH",
+                    batch.getBatchId(),
+                    batch.getBatchNo(),
+                    "wf_hr_payroll_batch",
+                    "薪资发放审批-" + batch.getBatchNo(),
+                    com.cloudflow.common.core.context.UserContext.getUserId(),
+                    variables);
+            batch.setStatus("APPROVING");
+            batch.setInstanceId(reservation);
+            update(batch);
+            support.audit("PAYROLL_BATCH", id, "SUBMIT_APPROVAL", Map.of("reservation", reservation));
+            return reservation;
+        });
+    }
+
+    public void onWorkflowCallback(Long batchId, String status) {
+        HrPayrollBatch batch = batchMapper.selectById(batchId);
+        if (batch == null || flag(batch.getDeleted())) {
+            return;
+        }
+        if ("SUBMITTED".equals(status)) {
+            for (HrSalarySlip slip : slips(batchId)) {
+                if ("DRAFT".equals(slip.getStatus())) {
+                    advancePayroll.assertReserved(slip);
+                    slip.setStatus("SUBMITTED");
+                    essService.sealSalarySlip(slip);
+                    slipMapper.updateById(slip);
+                }
+            }
+            batch.setSlipSubmittedFlag(1);
+            batch.setUpdateBy("workflow-engine");
+            batch.setUpdateTime(LocalDateTime.now());
+            batchMapper.updateById(batch);
+        } else if ("REJECTED".equals(status) || "CANCELLED".equals(status)) {
+            batch.setStatus("CALCULATED");
+            batch.setInstanceId(null);
+            batch.setUpdateBy("workflow-engine");
+            batch.setUpdateTime(LocalDateTime.now());
+            batchMapper.updateById(batch);
+        }
     }
 
     public void pay(Long id) {

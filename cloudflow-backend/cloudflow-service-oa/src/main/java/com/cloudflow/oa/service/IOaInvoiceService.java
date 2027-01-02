@@ -31,5 +31,7 @@ public interface IOaInvoiceService extends IService<OaInvoice> {
 
     boolean voidInvoice(Long invoiceId, String remark);
 
+    InvoiceVO verifyInvoice(Long invoiceId, String verifyCode);
+
     List<OaInvoiceWriteoff> listWriteoffHistory(Long invoiceId);
 }

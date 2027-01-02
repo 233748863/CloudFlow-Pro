@@ -15,6 +15,7 @@ import com.cloudflow.oa.domain.OaExpenseStandard;
 import com.cloudflow.oa.domain.dto.BusinessTripRequest;
 import com.cloudflow.oa.domain.dto.ExpenseClaimRequest;
 import com.cloudflow.oa.domain.dto.ExpenseStandardRequest;
+import com.cloudflow.oa.domain.dto.PaymentConfirmPaidRequest;
 import com.cloudflow.oa.domain.dto.PaymentRequestDTO;
 import com.cloudflow.oa.domain.dto.VehicleExpenseConvertDTO;
 import com.cloudflow.oa.domain.export.BusinessTripExportVo;
@@ -392,9 +393,10 @@ public class ExpensePaymentController {
     @RepeatSubmit
     @PostMapping("/payment/request/{id}/pay")
     @SaCheckPermission("oa:payment:pay")
-    public R<Void> confirmPaymentRequestPaid(@PathVariable Long id) {
+    public R<Void> confirmPaymentRequestPaid(@PathVariable Long id,
+                                             @RequestBody(required = false) PaymentConfirmPaidRequest request) {
         try {
-            return paymentRequestService.confirmPaid(id) ? R.ok() : R.fail("确认付款失败");
+            return paymentRequestService.confirmPaid(id, request) ? R.ok() : R.fail("确认付款失败");
         } catch (IllegalArgumentException e) {
             return R.fail(e.getMessage());
         }

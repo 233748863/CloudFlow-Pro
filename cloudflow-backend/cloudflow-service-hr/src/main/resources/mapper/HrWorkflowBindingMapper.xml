@@ -128,6 +128,13 @@
           AND (instance_id IS NULL OR instance_id = '' OR instance_id = #{expectedToken})
     </update>
 
+    <update id="bindPayrollBatchInstance">
+        UPDATE hr_payroll_batch
+        SET instance_id = #{instanceId}, update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId} AND batch_id = #{id} AND deleted = 0
+          AND (instance_id IS NULL OR instance_id = '' OR instance_id = #{expectedToken})
+    </update>
+
     <update id="updateLifecycleStatusByCallback">
         UPDATE hr_lifecycle_application
         SET status = #{targetStatus}, update_by = #{updateBy}, update_time = #{updateTime}
@@ -285,6 +292,15 @@
         UPDATE hr_payroll_correction
         SET status = #{targetStatus}, update_by = #{updateBy}, update_time = #{updateTime}
         WHERE tenant_id = #{tenantId} AND correction_id = #{id} AND deleted = 0
+          AND instance_id = #{instanceId}
+          AND status IN
+          <foreach collection="allowedStatuses" item="st" open="(" separator="," close=")">#{st}</foreach>
+    </update>
+
+    <update id="updatePayrollBatchStatusByCallback">
+        UPDATE hr_payroll_batch
+        SET status = #{targetStatus}, update_by = #{updateBy}, update_time = #{updateTime}
+        WHERE tenant_id = #{tenantId} AND batch_id = #{id} AND deleted = 0
           AND instance_id = #{instanceId}
           AND status IN
           <foreach collection="allowedStatuses" item="st" open="(" separator="," close=")">#{st}</foreach>

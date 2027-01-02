@@ -71,6 +71,10 @@
             <groupId>com.cloudflow</groupId>
             <artifactId>cloudflow-common-pdf</artifactId>
         </dependency>
+        <dependency>
+            <groupId>com.cloudflow</groupId>
+            <artifactId>cloudflow-common-esign</artifactId>
+        </dependency>
 
         <!-- 监控与运维 -->
         <dependency>

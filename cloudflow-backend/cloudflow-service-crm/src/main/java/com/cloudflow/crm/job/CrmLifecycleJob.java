@@ -5,6 +5,8 @@ import com.cloudflow.common.job.model.JobResult;
 
 import com.cloudflow.common.tenant.support.TenantIterator;
 import com.cloudflow.common.job.annotation.DistributedJob;
+import com.cloudflow.crm.mapper.CrmCustomerMapper;
+import com.cloudflow.crm.service.ICrmCustomerService;
 import com.cloudflow.crm.service.impl.CrmCustomerPoolServiceImpl;
 import com.cloudflow.crm.service.impl.CrmQuoteServiceImpl;
 import com.cloudflow.crm.service.opportunity.CrmOpportunityReminderService;
@@ -25,6 +27,8 @@ public class CrmLifecycleJob {
     private final CrmCustomerPoolServiceImpl customerPoolService;
     private final CrmQuoteServiceImpl quoteService;
     private final CrmOpportunityReminderService opportunityReminders;
+    private final CrmCustomerMapper customerMapper;
+    private final ICrmCustomerService customerService;
 
     @JobHandler(value = "crmOpportunityStageReminder", desc = "商机阶段停留刷新及超期提醒")
     @DistributedJob(name = "crm-opportunity-stage-reminder", lockTime = 300, waitTime = 1)
@@ -82,5 +86,27 @@ public class CrmLifecycleJob {
             log.info("CRM quote expire job completed: expired={}", expired.get());
         }
         return JobResult.success(expired.get(), "报价过期处理完成：已处理" + expired.get() + "份报价");
+    }
+
+    @JobHandler(value = "crmCustomerHealthRefresh", desc = "定期批量重算活跃客户健康度快照")
+    @DistributedJob(name = "crm-customer-health-refresh-job", lockTime = 1800, waitTime = 5)
+    public JobResult refreshCustomerHealthBatch() {
+        AtomicInteger refreshed = new AtomicInteger();
+        tenantIterator.forEachActiveTenant(tid -> {
+            List<Long> customerIds = customerMapper.selectActiveCustomerIdsForHealthRefresh(tid, 500);
+            if (customerIds == null || customerIds.isEmpty()) {
+                return;
+            }
+            for (Long customerId : customerIds) {
+                try {
+                    customerService.refreshHealth(customerId);
+                    refreshed.incrementAndGet();
+                } catch (RuntimeException ex) {
+                    log.warn("批量刷新客户健康度失败: tenantId={}, customerId={}", tid, customerId, ex);
+                }
+            }
+        });
+        log.info("CRM customer health batch refresh completed: refreshed={}", refreshed.get());
+        return JobResult.success(refreshed.get(), "客户健康度定时重算完成：已刷新" + refreshed.get() + "家客户");
     }
 }

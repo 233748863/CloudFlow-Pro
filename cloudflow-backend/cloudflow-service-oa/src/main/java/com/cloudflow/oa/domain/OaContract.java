@@ -117,6 +117,8 @@ public class OaContract implements Serializable {
 
     private String esignTransactionId;
 
+    private String esignDocHash;
+
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     @TableField(insertStrategy = FieldStrategy.NEVER, updateStrategy = FieldStrategy.NEVER)
     private String portalTermIds;

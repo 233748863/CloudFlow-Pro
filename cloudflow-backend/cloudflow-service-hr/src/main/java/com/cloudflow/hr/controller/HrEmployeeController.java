@@ -10,6 +10,7 @@ import com.cloudflow.hr.domain.dto.HrEmployeeContractPayload;
 import com.cloudflow.hr.domain.dto.HrEmployeeDocumentPayload;
 import com.cloudflow.hr.domain.dto.HrEmployeePayload;
 import com.cloudflow.hr.domain.dto.employee.HrEmployeeCommonQueryDTO;
+import com.cloudflow.hr.domain.vo.employee.HrComplianceAlertVO;
 import com.cloudflow.hr.domain.vo.employee.HrEmergencyContactVO;
 import com.cloudflow.hr.domain.vo.employee.HrEmployeeContractVO;
 import com.cloudflow.hr.domain.vo.employee.HrEmployeeDocumentVO;
@@ -17,6 +18,7 @@ import com.cloudflow.hr.domain.vo.employee.HrEmployeeOnboardingResultVO;
 import com.cloudflow.hr.domain.vo.employee.HrEmployeeProfileDrawerVO;
 import com.cloudflow.hr.domain.vo.employee.HrEmployeeProfileSensitiveVO;
 import com.cloudflow.hr.domain.vo.employee.HrEmployeeVO;
+import com.cloudflow.hr.service.HrComplianceAlertService;
 import com.cloudflow.hr.service.HrEmployeeOnboardingService;
 import com.cloudflow.hr.service.HrEmployeeService;
 import lombok.RequiredArgsConstructor;
@@ -43,6 +45,13 @@ public class HrEmployeeController {
 
     private final HrEmployeeService employeeService;
     private final HrEmployeeOnboardingService onboardingService;
+    private final HrComplianceAlertService complianceAlertService;
+
+    @GetMapping("/compliance-alerts")
+    @SaCheckPermission("hr:employees:list")
+    public R<List<HrComplianceAlertVO>> complianceAlerts() {
+        return R.ok(complianceAlertService.listCurrentTenantAlerts());
+    }
 
     @GetMapping("/current")
     @SaCheckPermission("hr:employees:view")

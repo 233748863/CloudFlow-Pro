@@ -26,6 +26,14 @@ public interface HrContractSignatureMapper extends BaseMapper<HrContractSignatur
                    @Param("signTime") LocalDateTime signTime,
                    @Param("updateTime") LocalDateTime updateTime);
 
+    int markEsigned(@Param("tenantId") Long tenantId,
+                    @Param("id") Long id,
+                    @Param("esignTransactionId") String esignTransactionId,
+                    @Param("esignDocHash") String esignDocHash,
+                    @Param("ipAddress") String ipAddress,
+                    @Param("signTime") LocalDateTime signTime,
+                    @Param("updateTime") LocalDateTime updateTime);
+
     int bindProcessInstanceIfEmpty(@Param("tenantId") Long tenantId,
                                    @Param("id") Long id,
                                    @Param("processInstanceId") String processInstanceId,

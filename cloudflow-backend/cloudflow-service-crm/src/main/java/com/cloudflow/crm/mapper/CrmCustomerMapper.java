@@ -117,4 +117,14 @@ public interface CrmCustomerMapper extends BaseMapper<CrmCustomer> {
                           @Param("updateTime") LocalDateTime updateTime);
 
     long countByOwnerId(@Param("ownerId") Long ownerId);
+
+    List<CrmCustomer> selectDuplicateCandidates(@Param("tenantId") Long tenantId,
+                                                @Param("nameKeyword") String nameKeyword,
+                                                @Param("phone") String phone,
+                                                @Param("email") String email,
+                                                @Param("creditCode") String creditCode,
+                                                @Param("excludeId") Long excludeId);
+
+    List<Long> selectActiveCustomerIdsForHealthRefresh(@Param("tenantId") Long tenantId,
+                                                       @Param("limit") int limit);
 }

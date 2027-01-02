@@ -24,10 +24,15 @@ import com.cloudflow.hr.domain.vo.compensation.HrTaxSlabVO;
 import com.cloudflow.hr.service.HrPayrollBatchService;
 import com.cloudflow.hr.service.HrPayrollConfigurationService;
 import com.cloudflow.hr.service.HrPayrollCorrectionService;
+import com.cloudflow.hr.service.HrPayrollExportService;
+import com.cloudflow.hr.service.HrPayrollTaxCalculator;
 import com.cloudflow.hr.service.HrRuleAsyncExecutor;
 import com.cloudflow.hr.service.HrRuleProofService;
 import com.cloudflow.hr.service.HrSalarySlipPrintService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -54,6 +59,7 @@ public class HrPayrollBatchController {
     private final HrRuleAsyncExecutor executor;
     private final HrSalarySlipPrintService printService;
     private final HrRuleProofService proofService;
+    private final HrPayrollExportService exportService;
 
     @GetMapping("/deductions/{id}/proof")
     @SaCheckPermission("hr:payroll:verify")
@@ -208,6 +214,45 @@ public class HrPayrollBatchController {
         batches.submit(id);
         return R.ok();
     }
+
+    @SysLog("发起薪资批次审批流")
+    @RepeatSubmit
+    @PostMapping("/batches/{id}/submit-approval")
+    @SaCheckPermission("hr:payroll:submit")
+    public R<String> submitApproval(@PathVariable Long id) {
+        return R.ok(batches.submitForApproval(id));
+    }
+
+    @SysLog("导出银行代发报盘CSV")
+    @GetMapping("/batches/{id}/bank-export")
+    @SaCheckPermission("hr:payroll:pay")
+    public ResponseEntity<byte[]> exportBankTransfer(@PathVariable Long id) {
+        byte[] content = exportService.exportBankTransferCsv(id);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.parseMediaType("text/csv;charset=UTF-8"));
+        headers.setContentDisposition(ContentDisposition.attachment().filename("payroll-bank-" + id + ".csv").build());
+        return ResponseEntity.ok().headers(headers).body(content);
+    }
+
+    @SysLog("导出自然人个税申报表CSV")
+    @GetMapping("/batches/{id}/tax-export")
+    @SaCheckPermission("hr:payroll:list")
+    public ResponseEntity<byte[]> exportTaxDeclaration(@PathVariable Long id) {
+        byte[] content = exportService.exportTaxDeclarationCsv(id);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.parseMediaType("text/csv;charset=UTF-8"));
+        headers.setContentDisposition(ContentDisposition.attachment().filename("payroll-tax-" + id + ".csv").build());
+        return ResponseEntity.ok().headers(headers).body(content);
+    }
+
+    @PostMapping("/annual-bonus/simulate")
+    @SaCheckPermission("hr:payroll:list")
+    public R<HrPayrollTaxCalculator.AnnualBonusTaxResult> simulateAnnualBonus(@RequestBody AnnualBonusRequest request) {
+        java.math.BigDecimal bonus = request == null ? java.math.BigDecimal.ZERO : request.bonusAmount();
+        return R.ok(HrPayrollTaxCalculator.calculateAnnualBonusTax(bonus));
+    }
+
+    public record AnnualBonusRequest(java.math.BigDecimal bonusAmount) { }
 
     @SysLog("登记批次工资发放")
     @RepeatSubmit

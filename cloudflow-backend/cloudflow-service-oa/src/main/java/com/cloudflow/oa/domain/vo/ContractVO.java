@@ -81,6 +81,7 @@ public class ContractVO implements Serializable {
     private String signedFileUrl;
     private String esignProvider;
     private String esignTransactionId;
+    private String esignDocHash;
     private String portalTermIds;
     private String portalMilestoneIds;
     private String portalPaymentScheduleIds;

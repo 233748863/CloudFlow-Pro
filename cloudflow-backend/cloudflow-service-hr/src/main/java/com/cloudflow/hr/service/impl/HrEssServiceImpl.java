@@ -71,6 +71,7 @@ import com.cloudflow.hr.service.HrPayrollCalculationService;
 import com.cloudflow.hr.service.HrPayrollComponentSnapshot;
 import com.cloudflow.hr.service.HrPayrollConfigurationService;
 import com.cloudflow.hr.service.HrRuleSupport;
+import com.cloudflow.hr.service.HrSocialSecurityCalculator;
 import com.cloudflow.hr.service.IHrEssService;
 import com.cloudflow.hr.service.IHrIntegrationQueryService;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -968,6 +969,38 @@ public class HrEssServiceImpl implements IHrEssService {
             }
             result.merge(payment.getPeriodMonth(), HrRuleSupport.amount(payment.getPersonalAmount()), BigDecimal::add);
         }
+        // 若尚未手工预生成月度社保实缴记录，则按员工参保方案及城市分险种基数上下限自动计算个人应扣额
+        if (result.isEmpty()) {
+            List<HrEmployeeBenefit> activeEnrollments = employeeBenefitMapper
+                    .selectEmployeeBenefitList(tenantId, comp.getEmployeeId(), "ACTIVE");
+            if (activeEnrollments != null && !activeEnrollments.isEmpty()) {
+                Map<Long, HrBenefitScheme> schemes = loadSchemes(tenantId);
+                for (YearMonth month = YearMonth.from(period.getStartDate());
+                     !month.isAfter(YearMonth.from(period.getEndDate()));
+                     month = month.plusMonths(1)) {
+                    if ("LAST_PAYROLL".equals(timing) && month.atEndOfMonth().isAfter(period.getEndDate())) {
+                        continue;
+                    }
+                    BigDecimal monthlyPersonal = BigDecimal.ZERO;
+                    for (HrEmployeeBenefit enrollment : activeEnrollments) {
+                        if (enrollment.getEffectiveDate() != null
+                                && enrollment.getEffectiveDate().isAfter(month.atEndOfMonth())) {
+                            continue;
+                        }
+                        HrBenefitScheme scheme = schemes.get(enrollment.getSchemeId());
+                        BigDecimal declaredBase = enrollment.getBaseAmount() != null
+                                ? enrollment.getBaseAmount()
+                                : comp.getTotalSalary();
+                        HrSocialSecurityCalculator.CalculationResult calc =
+                                HrSocialSecurityCalculator.calculate(scheme, declaredBase);
+                        monthlyPersonal = monthlyPersonal.add(calc.personalTotal());
+                    }
+                    if (monthlyPersonal.signum() > 0) {
+                        result.merge(month.toString(), HrRuleSupport.amount(monthlyPersonal), BigDecimal::add);
+                    }
+                }
+            }
+        }
         Map<String, BigDecimal> used = new HashMap<>();
         for (HrSalarySlip prior : payrollCalculation.employeeSlips(comp.getEmployeeId())) {
             if (!PUBLISHED_SLIP_STATUSES.contains(String.valueOf(prior.getStatus()))) {
@@ -1028,10 +1061,7 @@ public class HrEssServiceImpl implements IHrEssService {
                                                    HrBenefitScheme scheme,
                                                    String periodMonth) {
         BigDecimal base = enrollment.getBaseAmount() == null ? BigDecimal.ZERO : enrollment.getBaseAmount();
-        BigDecimal personalRate = resolveRate(scheme, "personalRate", DEFAULT_PERSONAL_RATE);
-        BigDecimal companyRate = resolveRate(scheme, "companyRate", DEFAULT_COMPANY_RATE);
-        BigDecimal personal = base.multiply(personalRate).setScale(2, RoundingMode.HALF_UP);
-        BigDecimal company = base.multiply(companyRate).setScale(2, RoundingMode.HALF_UP);
+        HrSocialSecurityCalculator.CalculationResult calc = HrSocialSecurityCalculator.calculate(scheme, base);
 
         HrBenefitPayment payment = new HrBenefitPayment();
         payment.setTenantId(tenantId);
@@ -1039,9 +1069,9 @@ public class HrEssServiceImpl implements IHrEssService {
         payment.setSchemeId(enrollment.getSchemeId());
         payment.setPeriodMonth(periodMonth);
         payment.setBaseAmount(base.setScale(2, RoundingMode.HALF_UP));
-        payment.setPersonalAmount(personal);
-        payment.setCompanyAmount(company);
-        payment.setItems(buildBenefitItems(scheme, base, personalRate, companyRate));
+        payment.setPersonalAmount(calc.personalTotal());
+        payment.setCompanyAmount(calc.companyTotal());
+        payment.setItems(calc.toItemMaps());
         payment.setStatus("CALCULATED");
         payment.setPayDate(LocalDate.now());
         payment.setDeleted(0);

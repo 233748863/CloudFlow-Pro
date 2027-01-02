@@ -27,4 +27,11 @@ public interface OaInvoiceMapper extends BaseMapper<OaInvoice> {
     List<OaInvoice> selectByPaymentRequestId(@Param("paymentRequestId") Long paymentRequestId);
 
     List<OaInvoice> selectByContractId(@Param("contractId") Long contractId);
+
+    List<OaInvoice> selectByPurchaseId(@Param("purchaseId") Long purchaseId);
+
+    long countActiveByCodeAndNo(@Param("tenantId") Long tenantId,
+                                @Param("invoiceCode") String invoiceCode,
+                                @Param("invoiceNo") String invoiceNo,
+                                @Param("excludeId") Long excludeId);
 }

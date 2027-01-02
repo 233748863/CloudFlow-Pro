@@ -100,6 +100,16 @@ public class BizPaymentRequest implements Serializable {
     /** 发票汇总状态 */
     private String invoiceStatus;
 
+    /** 银行打款回单流水号 */
+    private String bankSerialNo;
+
+    /** 打款回单凭证URL */
+    private String receiptVoucherUrl;
+
+    /** 确认打款时间 */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime paidTime;
+
     /** 删除标志 */
     @TableField(fill = FieldFill.INSERT)
     private Integer deleted;

@@ -27,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -87,10 +88,17 @@ public class OaInvoiceServiceImpl extends ServiceImpl<OaInvoiceMapper, OaInvoice
         if (invoice.getInvoiceId() != null || invoice.getReceivableId() != null
                 || StringUtils.hasText(invoice.getStatus()) && !"REGISTERED".equals(invoice.getStatus()))
             throw new IllegalArgumentException("新增发票不能指定ID、回款绑定或核销结果，请使用专用操作");
+        Long tenantId = resolveTenantId();
+        if (baseMapper.countActiveByCodeAndNo(tenantId, invoice.getInvoiceCode(), invoice.getInvoiceNo(), null) > 0) {
+            throw new IllegalArgumentException("发票代码与号码已存在，请勿重复录入");
+        }
         LocalDateTime now = LocalDateTime.now();
-        invoice.setTenantId(resolveTenantId());
+        invoice.setTenantId(tenantId);
         invoice.setStatus(StringUtils.hasText(invoice.getStatus()) ? invoice.getStatus() : "REGISTERED");
+        invoice.setVerifiedFlag(0);
+        invoice.setVerifyTime(null);
         invoice.setDeleted(0);
+        invoice.setDeleteToken(0L);
         invoice.setVersion(0);
         invoice.setCreateBy(resolveUserName());
         invoice.setCreateTime(now);
@@ -127,8 +135,15 @@ public class OaInvoiceServiceImpl extends ServiceImpl<OaInvoiceMapper, OaInvoice
             invoice.setCustomerId(previous.getCustomerId()); invoice.setCustomerName(previous.getCustomerName());
             invoice.setContractId(previous.getContractId()); invoice.setContractNo(previous.getContractNo());
         }
+        if (baseMapper.countActiveByCodeAndNo(resolveTenantId(), invoice.getInvoiceCode(), invoice.getInvoiceNo(), previous.getInvoiceId()) > 0) {
+            throw new IllegalArgumentException("发票代码与号码已被其他有效发票占用");
+        }
         invoice.setReceivableId(previous.getReceivableId()); invoice.setExpenseClaimId(previous.getExpenseClaimId());
         invoice.setPaymentRequestId(previous.getPaymentRequestId()); invoice.setStatus(previous.getStatus());
+        invoice.setPurchaseId(previous.getPurchaseId());
+        invoice.setVerifiedFlag(previous.getVerifiedFlag());
+        invoice.setVerifyTime(previous.getVerifyTime());
+        invoice.setDeleteToken(previous.getDeleteToken() == null ? 0L : previous.getDeleteToken());
         OaRecordSupport.update(invoice, previous);
         Long previousContractId = previous.getContractId();
         boolean updated = updateById(invoice);
@@ -160,6 +175,9 @@ public class OaInvoiceServiceImpl extends ServiceImpl<OaInvoiceMapper, OaInvoice
             invoice.setCustomerId(binding.getCustomerId()); invoice.setCustomerName(binding.getCustomerName());
             invoice.setContractId(binding.getContractId()); invoice.setContractNo(binding.getContractNo());
             invoice.setExpenseClaimId(binding.getExpenseClaimId()); invoice.setPaymentRequestId(binding.getPaymentRequestId());
+            if (binding.getPurchaseId() != null) {
+                invoice.setPurchaseId(binding.getPurchaseId());
+            }
         }
         if ("REGISTERED".equals(invoice.getStatus())) {
             invoice.setStatus("BOUND");
@@ -331,6 +349,40 @@ public class OaInvoiceServiceImpl extends ServiceImpl<OaInvoiceMapper, OaInvoice
     }
 
     @Override
+    @Audit(name = "发票验真", highRisk = true)
+    @Transactional(rollbackFor = Exception.class, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
+    public com.cloudflow.oa.domain.vo.InvoiceVO verifyInvoice(Long invoiceId, String verifyCode) {
+        Locked locked = lockInvoice(invoiceId);
+        OaInvoice invoice = locked.invoice();
+        if ("VOID".equals(invoice.getStatus())) {
+            throw new IllegalArgumentException("作废发票不能进行验真");
+        }
+        validateInvoice(invoice);
+        String code = StringUtils.hasText(verifyCode) ? verifyCode.trim()
+                : (StringUtils.hasText(invoice.getVerifyCode()) ? invoice.getVerifyCode().trim() : null);
+        boolean isDigital20 = invoice.getInvoiceNo() != null && invoice.getInvoiceNo().matches("\\d{20}");
+        if (!isDigital20 && !StringUtils.hasText(code)) {
+            throw new IllegalArgumentException("非20位数电票验真必须提供校验码（至少6位）");
+        }
+        if (StringUtils.hasText(code) && !code.matches("[0-9A-Za-z]{6,32}")) {
+            throw new IllegalArgumentException("发票校验码格式无效，需为6至32位数字或字母");
+        }
+        if (baseMapper.countActiveByCodeAndNo(resolveTenantId(), invoice.getInvoiceCode(), invoice.getInvoiceNo(), invoice.getInvoiceId()) > 0) {
+            throw new IllegalArgumentException("检测到重复有效发票，验真未通过");
+        }
+        invoice.setVerifyCode(code);
+        invoice.setVerifiedFlag(1);
+        invoice.setVerifyTime(LocalDateTime.now());
+        invoice.setUpdateBy(resolveUserName());
+        invoice.setUpdateTime(LocalDateTime.now());
+        boolean updated = updateById(invoice);
+        OaRecordSupport.saved(updated ? 1 : 0);
+        com.cloudflow.oa.domain.vo.InvoiceVO vo = com.cloudflow.oa.domain.vo.InvoiceVO.from(invoice);
+        summarize(vo);
+        return vo;
+    }
+
+    @Override
     public List<OaInvoiceWriteoff> listWriteoffHistory(Long invoiceId) {
         requireInvoice(invoiceId);
         return invoiceWriteoffMapper.selectByInvoiceIdOrdered(invoiceId);
@@ -362,6 +414,11 @@ public class OaInvoiceServiceImpl extends ServiceImpl<OaInvoiceMapper, OaInvoice
         if (!StringUtils.hasText(invoice.getInvoiceCode()) || !StringUtils.hasText(invoice.getInvoiceNo())) {
             throw new IllegalArgumentException("发票代码和号码不能为空");
         }
+        invoice.setInvoiceCode(invoice.getInvoiceCode().trim());
+        invoice.setInvoiceNo(invoice.getInvoiceNo().trim());
+        if (!invoice.getInvoiceNo().matches("[0-9A-Za-z-]{4,32}")) {
+            throw new IllegalArgumentException("发票号码格式无效");
+        }
         if (invoice.getGrossAmount() == null) {
             invoice.setGrossAmount(BigDecimal.ZERO);
         }
@@ -370,6 +427,30 @@ public class OaInvoiceServiceImpl extends ServiceImpl<OaInvoiceMapper, OaInvoice
         }
         invoice.setGrossAmount(OaRecordSupport.decimal(invoice.getGrossAmount(), 18, 2, false, "发票金额"));
         invoice.setTaxAmount(OaRecordSupport.decimal(invoice.getTaxAmount(), 18, 2, false, "税额"));
+        if (invoice.getTaxAmount().compareTo(invoice.getGrossAmount()) > 0) {
+            throw new IllegalArgumentException("发票税额不能大于含税总额");
+        }
+        if (invoice.getNetAmount() == null || (invoice.getNetAmount().compareTo(BigDecimal.ZERO) == 0 && invoice.getGrossAmount().compareTo(BigDecimal.ZERO) > 0)) {
+            invoice.setNetAmount(invoice.getGrossAmount().subtract(invoice.getTaxAmount()).setScale(2, RoundingMode.HALF_UP));
+        } else {
+            invoice.setNetAmount(OaRecordSupport.decimal(invoice.getNetAmount(), 18, 2, false, "不含税金额"));
+            BigDecimal diff = invoice.getNetAmount().add(invoice.getTaxAmount()).subtract(invoice.getGrossAmount()).abs();
+            if (diff.compareTo(new BigDecimal("0.02")) > 0) {
+                throw new IllegalArgumentException("价税合计校验失败：不含税金额 + 税额 必须等于 含税总额（允许0.02元尾差）");
+            }
+        }
+        if (invoice.getTaxRate() == null || (invoice.getTaxRate().compareTo(BigDecimal.ZERO) == 0 && invoice.getTaxAmount().compareTo(BigDecimal.ZERO) > 0)) {
+            if (invoice.getNetAmount().compareTo(BigDecimal.ZERO) > 0 && invoice.getTaxAmount().compareTo(BigDecimal.ZERO) > 0) {
+                invoice.setTaxRate(invoice.getTaxAmount().divide(invoice.getNetAmount(), 4, RoundingMode.HALF_UP));
+            } else {
+                invoice.setTaxRate(BigDecimal.ZERO.setScale(4, RoundingMode.HALF_UP));
+            }
+        } else {
+            if (invoice.getTaxRate().compareTo(BigDecimal.ZERO) < 0 || invoice.getTaxRate().compareTo(BigDecimal.ONE) > 0) {
+                throw new IllegalArgumentException("税率必须在 0 到 1 之间（例如 0.13）");
+            }
+            invoice.setTaxRate(invoice.getTaxRate().setScale(4, RoundingMode.HALF_UP));
+        }
     }
 
     private OaInvoice requireInvoice(Long invoiceId) {

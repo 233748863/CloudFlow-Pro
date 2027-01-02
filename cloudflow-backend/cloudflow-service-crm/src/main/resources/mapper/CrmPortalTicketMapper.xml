@@ -18,7 +18,7 @@
         <include refid="crmIdentity" /> FOR UPDATE
     </select>
     <select id="customer" resultType="com.cloudflow.crm.domain.CrmCustomer">
-        SELECT customer_id, customer_name, owner_id, dept_id FROM crm_customer
+        SELECT customer_id, customer_name, owner_id, owner_name, dept_id FROM crm_customer
         WHERE tenant_id = #{identity.tenantId} AND customer_id = #{identity.customerId} AND deleted = 0 AND status = 'ACTIVE'
     </select>
     <sql id="publicFields">
@@ -28,7 +28,8 @@
             THEN 'PENDING_ASSIGNMENT' ELSE ticket.status END AS status,
         ticket.sla_status, ticket.opened_time, ticket.first_response_due, ticket.first_response_time,
         ticket.resolution_due, ticket.resolved_time, ticket.response_breached_flag AS response_breached,
-        ticket.resolution_breached_flag AS resolution_breached
+        ticket.resolution_breached_flag AS resolution_breached,
+        ticket.csat_score, ticket.csat_comment, ticket.csat_time
     </sql>
     <sql id="customerTickets">
         FROM crm_service_ticket ticket
@@ -69,6 +70,7 @@
         WHERE activity.tenant_id = #{tenantId}
           AND activity.biz_type = 'TICKET'
           AND activity.biz_id = #{ticketId}
+          AND COALESCE(activity.internal_only, 0) = 0
           AND activity.deleted = 0
         ORDER BY COALESCE(activity.start_time, activity.create_time) ASC, activity.activity_id ASC
     </select>

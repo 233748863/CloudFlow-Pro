@@ -52,6 +52,10 @@ public class CrmServiceTicketVO implements Serializable {
     private String slaStatus;
     private Integer responseBreachedFlag;
     private Integer resolutionBreachedFlag;
+    private Integer csatScore;
+    private String csatComment;
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime csatTime;
     private Integer version;
     private String createBy;
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")

@@ -111,6 +111,17 @@ public class CrmPortalInnerController {
         return R.ok(tickets.confirmClose(token, ticketId));
     }
 
+    @PostMapping("/ticket/{ticketId}/csat")
+    @Inner(allowedServices = "cloudflow-auth")
+    @RepeatSubmit.Disabled
+    public R<PortalTicketVO> rateTicketCsat(@RequestHeader(PortalTokens.HEADER) String token,
+            @PathVariable("ticketId") Long ticketId,
+            @RequestBody PortalTicketCsatBody body) {
+        return R.ok(tickets.rateCsat(token, ticketId, body == null ? null : body.score(), body == null ? null : body.comment()));
+    }
+
+    public record PortalTicketCsatBody(Integer score, String comment) { }
+
     @GetMapping("/ticket/{id}/files/{fileId}")
     @Inner(allowedServices = "cloudflow-auth")
     public R<PortalTicketFile> ticketFile(@RequestHeader(PortalTokens.HEADER) String token,

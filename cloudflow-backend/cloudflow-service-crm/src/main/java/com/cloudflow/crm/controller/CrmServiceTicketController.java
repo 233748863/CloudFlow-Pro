@@ -8,6 +8,7 @@ import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.datascope.DataScopeUtils;
 import com.cloudflow.common.idempotent.annotation.RepeatSubmit;
 import com.cloudflow.common.log.annotation.SysLog;
+import com.cloudflow.crm.domain.CrmActivity;
 import com.cloudflow.crm.domain.CrmServiceTicket;
 import com.cloudflow.crm.domain.CrmSlaPolicy;
 import com.cloudflow.crm.domain.dto.CrmPortalTicketCommands;
@@ -17,6 +18,7 @@ import com.cloudflow.crm.domain.dto.CrmServiceTicketSaveDTO;
 import com.cloudflow.crm.domain.dto.CrmSlaPolicyRequest;
 import com.cloudflow.crm.domain.dto.CrmSlaReportQuery;
 import com.cloudflow.crm.domain.vo.CrmHolidayCalendarVO;
+import com.cloudflow.crm.domain.vo.CrmActivityVO;
 import com.cloudflow.crm.domain.vo.CrmServiceTicketVO;
 import com.cloudflow.crm.domain.vo.CrmSlaPolicyVO;
 import com.cloudflow.crm.domain.vo.CrmSlaPriorityVO;
@@ -153,6 +155,45 @@ public class CrmServiceTicketController {
         return R.result(crmServiceTicketService.respondTicket(id));
     }
 
+    @GetMapping({"/ticket/{id}/notes", "/service-ticket/{id}/notes"})
+    @SaCheckPermission("crm:ticket:list")
+    public R<List<CrmActivityVO>> listNotes(@PathVariable("id") Long id) {
+        return R.ok(crmServiceTicketService.listTicketNotes(id).stream().map(CrmActivityVO::from).toList());
+    }
+
+    @PostMapping({"/ticket/{id}/notes", "/service-ticket/{id}/notes"})
+    @RepeatSubmit
+    @SysLog("登记工单回复或内部协同备注")
+    @SaCheckPermission("crm:ticket:edit")
+    public R<CrmActivityVO> addNote(@PathVariable("id") Long id, @RequestBody TicketNoteRequest request) {
+        boolean internalOnly = request != null && Boolean.TRUE.equals(request.internalOnly());
+        return R.ok(CrmActivityVO.from(
+                crmServiceTicketService.addTicketNote(id, request == null ? null : request.content(), internalOnly)));
+    }
+
+    @PostMapping({"/ticket/{id}/csat", "/service-ticket/{id}/csat"})
+    @RepeatSubmit
+    @SysLog("登记工单客户满意度(CSAT)")
+    @SaCheckPermission("crm:ticket:edit")
+    public R<CrmServiceTicketVO> recordCsat(@PathVariable("id") Long id, @RequestBody TicketCsatRequest request) {
+        return R.ok(CrmServiceTicketVO.from(crmServiceTicketService.recordCsat(
+                id,
+                request == null ? null : request.score(),
+                request == null ? null : request.comment())));
+    }
+
+    @GetMapping({"/ticket/macros", "/service-ticket/macros"})
+    @SaCheckPermission("crm:ticket:list")
+    public R<List<TicketMacro>> quickReplyMacros() {
+        return R.ok(List.of(
+                new TicketMacro("ACK", "初次受理确认", "您好，您的服务工单已受理，专属技术支持正在排查中，预计 30 分钟内给出阶段性反馈。"),
+                new TicketMacro("NEED_LOG", "请补充复现日志", "您好，为加速定位问题，请提供问题发生的大致时间点、截图或错误码，感谢配合。"),
+                new TicketMacro("REMOTE", "预约远程协助", "您好，该问题建议远程协助排查，请回复您方便接入的时段，我们将安排工程师连线处理。"),
+                new TicketMacro("FIXED_VERIFY", "已修复请确认", "您好，相关问题已完成修复，烦请您在业务端验证确认；如无异常可点击确认关闭工单并给予评价。"),
+                new TicketMacro("CLOSED_SURVEY", "结单满意度回访", "感谢您对我们服务的支持，本次工单已闭环，欢迎对本次服务进行 1-5 星满意度评分。")
+        ));
+    }
+
     // ==================== Portal Ticket Management ====================
 
     @GetMapping({"/ticket/{id}/portal-management", "/service-ticket/{id}/portal-management"})
@@ -280,4 +321,10 @@ public class CrmServiceTicketController {
 
     public record Preview(Long customerId, String severity,
             @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime openedTime) { }
+
+    public record TicketNoteRequest(String content, Boolean internalOnly) { }
+
+    public record TicketCsatRequest(Integer score, String comment) { }
+
+    public record TicketMacro(String code, String title, String content) { }
 }

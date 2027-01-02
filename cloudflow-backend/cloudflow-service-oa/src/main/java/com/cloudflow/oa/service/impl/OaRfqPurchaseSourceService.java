@@ -73,7 +73,11 @@ public class OaRfqPurchaseSourceService {
             OaSupplierQuotationItem line = awarded.stream().filter(candidate -> candidate.getRfqItemId().equals(item.getRfqItemId())).findFirst().orElseThrow(() -> new IllegalArgumentException("采购物料不属于中标报价"));
             OaPurchaseRfqItem requirement = OaRecordSupport.active(rfqItems.selectById(line.getRfqItemId()));
             OaRecordSupport.same(rfq.getRfqId(), requirement.getRfqId(), "询价物料来源无效");
-            OaRecordSupport.same(OaRecordSupport.require(requirement.getConsumableId(), "请逐项关联采购耗材"), item.getConsumableId(), "采购耗材必须与询价关联一致");
+            if (requirement.getConsumableId() != null) {
+                OaRecordSupport.same(requirement.getConsumableId(), item.getConsumableId(), "采购耗材必须与询价关联一致");
+            } else if (item.getConsumableId() != null) {
+                throw new IllegalArgumentException("非耗材询价物料不可绑定耗材ID");
+            }
             OaRecordSupport.same(line.getQuantity(), item.getQuantity(), "中标采购数量不能改变");
             if (requirement.getUnit() != null && !requirement.getUnit().isBlank()) OaRecordSupport.same(requirement.getUnit(), item.getUnit(), "耗材单位已改变，不能直接生成采购");
             OaRfqQuoteCalculator.Amounts amount = OaRfqQuoteCalculator.calculate(line);

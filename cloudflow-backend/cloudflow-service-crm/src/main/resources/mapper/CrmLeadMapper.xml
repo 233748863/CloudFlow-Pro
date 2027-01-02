@@ -223,4 +223,29 @@
         WHERE owner_id = #{ownerId}
           AND deleted = 0
     </select>
+
+    <select id="selectDuplicateCandidates" resultType="com.cloudflow.crm.domain.CrmLead">
+        SELECT <include refid="Base_Column_List"/>
+        FROM crm_lead
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          <if test="excludeId != null">
+              AND lead_id != #{excludeId}
+          </if>
+          AND (
+              1 = 0
+              <if test="nameKeyword != null and nameKeyword != ''">
+                  OR company_name LIKE CONCAT('%', #{nameKeyword}, '%')
+                  OR lead_name LIKE CONCAT('%', #{nameKeyword}, '%')
+              </if>
+              <if test="phone != null and phone != ''">
+                  OR REPLACE(REPLACE(COALESCE(mobile, ''), '-', ''), ' ', '') = #{phone}
+                  OR REPLACE(REPLACE(COALESCE(phone, ''), '-', ''), ' ', '') = #{phone}
+              </if>
+              <if test="email != null and email != ''">
+                  OR LOWER(email) = #{email}
+              </if>
+          )
+        LIMIT 30
+    </select>
 </mapper>

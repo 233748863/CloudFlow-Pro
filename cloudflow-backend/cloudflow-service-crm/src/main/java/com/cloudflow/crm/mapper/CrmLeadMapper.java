@@ -81,4 +81,10 @@ public interface CrmLeadMapper extends BaseMapper<CrmLead> {
                           @Param("updateTime") LocalDateTime updateTime);
 
     long countByOwnerId(@Param("ownerId") Long ownerId);
+
+    List<CrmLead> selectDuplicateCandidates(@Param("tenantId") Long tenantId,
+                                            @Param("nameKeyword") String nameKeyword,
+                                            @Param("phone") String phone,
+                                            @Param("email") String email,
+                                            @Param("excludeId") Long excludeId);
 }

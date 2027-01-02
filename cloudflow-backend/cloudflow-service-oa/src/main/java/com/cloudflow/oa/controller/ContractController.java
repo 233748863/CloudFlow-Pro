@@ -7,6 +7,7 @@ import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.core.exception.ServiceException;
+import com.cloudflow.common.esign.EsignVerificationResult;
 import com.cloudflow.common.idempotent.annotation.RepeatSubmit;
 import com.cloudflow.common.log.annotation.SysLog;
 import com.cloudflow.oa.domain.OaContract;
@@ -39,6 +40,7 @@ import com.cloudflow.oa.service.IOaContractService;
 import com.cloudflow.oa.service.IOaContractTemplateService;
 import com.cloudflow.oa.service.impl.ContractPortalPublicationService;
 import com.cloudflow.oa.service.impl.OaClientIpResolver;
+import com.cloudflow.oa.service.impl.OaContractEsignService;
 import com.cloudflow.oa.service.impl.OaContractFulfilmentService;
 import com.cloudflow.oa.service.impl.OaContractPerformanceService;
 import com.cloudflow.oa.service.impl.OaContractTermTemplateService;
@@ -76,6 +78,7 @@ public class ContractController {
     private final ContractPortalPublicationService portalPublicationService;
     private final IOaContractTemplateService oaContractTemplateService;
     private final IOaContractAmountThresholdService oaContractAmountThresholdService;
+    private final OaContractEsignService contractEsignService;
 
     @GetMapping("/list")
     @SaCheckPermission("oa:contract:list")
@@ -315,6 +318,34 @@ public class ContractController {
                                                  HttpServletRequest http) {
         return R.ok(fulfilmentService.sign(id, request, http));
     }
+
+    @PostMapping("/{id}/esign/send-otp")
+    @SaCheckPermission("oa:contract:sign")
+    @RepeatSubmit
+    @SysLog("发送合同电子签验证码")
+    public R<OaContractEsignService.OtpDispatchVO> sendEsignOtp(@PathVariable("id") Long id,
+                                                                @RequestBody EsignOtpRequest request) {
+        return R.ok(contractEsignService.sendOtp(id, request == null ? null : request.contact()));
+    }
+
+    @PostMapping("/{id}/esign/sign")
+    @SaCheckPermission("oa:contract:sign")
+    @RepeatSubmit
+    @SysLog("执行合同原生电子签章")
+    public R<OaContractEsignService.ContractEsignSummaryVO> executeEsign(
+            @PathVariable("id") Long id,
+            @RequestBody OaContractEsignService.ContractEsignRequest request,
+            HttpServletRequest http) {
+        return R.ok(contractEsignService.executeEsign(id, request, http));
+    }
+
+    @GetMapping("/{id}/esign/verify")
+    @SaCheckPermission("oa:contract:list")
+    public R<EsignVerificationResult> verifyEsign(@PathVariable("id") Long id) {
+        return R.ok(contractEsignService.verifyEsign(id));
+    }
+
+    public record EsignOtpRequest(String contact) { }
 
     @GetMapping("/templates/{id}/terms")
     @SaCheckPermission("oa:contract-template:list")

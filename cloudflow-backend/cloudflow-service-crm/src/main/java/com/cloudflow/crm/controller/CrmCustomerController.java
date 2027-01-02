@@ -11,6 +11,7 @@ import com.cloudflow.crm.domain.dto.CrmCreditSubmitDTO;
 import com.cloudflow.crm.domain.dto.CrmCustomerAssignDTO;
 import com.cloudflow.crm.domain.dto.CrmCustomerQueryDTO;
 import com.cloudflow.crm.domain.dto.CrmCustomerSaveDTO;
+import com.cloudflow.crm.domain.dto.CrmDuplicateCheckRequest;
 import com.cloudflow.crm.domain.dto.CrmPoolReasonDTO;
 import com.cloudflow.crm.domain.dto.CrmReceivableConfirmDTO;
 import com.cloudflow.crm.domain.dto.CrmRemarkDTO;
@@ -21,6 +22,7 @@ import com.cloudflow.crm.domain.vo.CrmCustomerSensitiveVO;
 import com.cloudflow.crm.domain.vo.CrmCustomerVO;
 import com.cloudflow.crm.domain.vo.CrmCustomerWorkspaceVO;
 import com.cloudflow.crm.domain.vo.CrmDashboardSummaryVO;
+import com.cloudflow.crm.domain.vo.CrmDuplicateCheckResultVO;
 import com.cloudflow.crm.domain.vo.CrmTerritoryVO;
 import com.cloudflow.crm.service.ICrmApprovalService;
 import com.cloudflow.crm.service.ICrmCrossModuleDraftService;
@@ -28,6 +30,7 @@ import com.cloudflow.crm.service.ICrmCustomerPoolService;
 import com.cloudflow.crm.service.ICrmCustomerService;
 import com.cloudflow.crm.service.ICrmCustomerWorkspaceService;
 import com.cloudflow.crm.service.impl.CrmCreditService;
+import com.cloudflow.crm.service.impl.CrmDuplicateCheckService;
 import com.cloudflow.crm.service.impl.CrmSensitiveAccessService;
 import com.cloudflow.crm.service.impl.CrmTerritoryService;
 import com.cloudflow.crm.service.remote.RemoteOaService;
@@ -61,6 +64,7 @@ public class CrmCustomerController {
     private final CrmCreditService creditService;
     private final CrmTerritoryService territoryService;
     private final CrmSensitiveAccessService crmSensitiveAccessService;
+    private final CrmDuplicateCheckService duplicateCheckService;
 
     @GetMapping("/customer/list")
     @SaCheckPermission("crm:customer:list")
@@ -180,6 +184,12 @@ public class CrmCustomerController {
         } catch (IllegalArgumentException e) {
             return R.fail(e.getMessage());
         }
+    }
+
+    @PostMapping("/customer/duplicate-check")
+    @SaCheckPermission("crm:customer:list")
+    public R<CrmDuplicateCheckResultVO> duplicateCheck(@RequestBody CrmDuplicateCheckRequest request) {
+        return R.ok(duplicateCheckService.check(request));
     }
 
     @SysLog("新增CRM客户")

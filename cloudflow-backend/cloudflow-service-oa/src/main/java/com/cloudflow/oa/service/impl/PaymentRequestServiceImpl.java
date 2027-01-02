@@ -9,10 +9,14 @@ import com.cloudflow.common.datascope.DataScopeUtils;
 import com.cloudflow.common.redis.lock.DistributedLock;
 import com.cloudflow.oa.constant.OaBusinessTypes;
 import com.cloudflow.oa.domain.BizPaymentRequest;
+import com.cloudflow.oa.domain.OaInvoice;
+import com.cloudflow.oa.domain.dto.BusinessRuleDTO;
+import com.cloudflow.oa.domain.dto.PaymentConfirmPaidRequest;
 import com.cloudflow.oa.domain.vo.MonthlyAmountStatVO;
 import com.cloudflow.oa.domain.vo.PurchaseRequestVO;
 import com.cloudflow.oa.mapper.BizPaymentRequestMapper;
 import com.cloudflow.oa.mapper.BizPurchaseRequestMapper;
+import com.cloudflow.oa.mapper.OaInvoiceMapper;
 import com.cloudflow.oa.service.IOaBudgetService;
 import com.cloudflow.oa.service.IPaymentRequestService;
 import com.cloudflow.oa.service.OaHrPaymentService;
@@ -53,6 +57,12 @@ public class PaymentRequestServiceImpl extends ServiceImpl<BizPaymentRequestMapp
 
     @Autowired
     private OaHrPaymentService hrPayments;
+
+    @Autowired(required = false)
+    private OaInvoiceMapper oaInvoiceMapper;
+
+    @Autowired(required = false)
+    private OaBusinessRuleService oaBusinessRuleService;
 
     @Override
     public Page<BizPaymentRequest> queryPage(Integer pageNum, Integer pageSize, String status, String paymentType, Long userId) {
@@ -247,6 +257,14 @@ public class PaymentRequestServiceImpl extends ServiceImpl<BizPaymentRequestMapp
     @Transactional(rollbackFor = Exception.class)
     @DistributedLock(key = "'payment:' + #id + ':confirm'", waitMs = 500, leaseMs = 15000)
     public boolean confirmPaid(Long id) {
+        return confirmPaid(id, null);
+    }
+
+    @Override
+    @Audit(name = "确认付款", spel = "#id", oldVal = "@paymentRequestServiceImpl.getById(#id)", diff = true, highRisk = true)
+    @Transactional(rollbackFor = Exception.class)
+    @DistributedLock(key = "'payment:' + #id + ':confirm'", waitMs = 500, leaseMs = 15000)
+    public boolean confirmPaid(Long id, PaymentConfirmPaidRequest request) {
         BizPaymentRequest payment = getById(id);
         if (payment != null && payment.getSourceBizType() != null) {
             return hrPayments.confirmPaid(id);
@@ -257,15 +275,65 @@ public class PaymentRequestServiceImpl extends ServiceImpl<BizPaymentRequestMapp
         if (!"APPROVED".equals(payment.getStatus())) {
             throw new IllegalArgumentException("只有审批通过的付款申请才能确认付款");
         }
+        validateInputInvoiceBeforePay(payment);
+        if (request != null) {
+            if (StringUtils.hasText(request.getBankSerialNo())) {
+                String serialNo = request.getBankSerialNo().trim();
+                if (serialNo.length() > 64) {
+                    throw new IllegalArgumentException("银行回单流水号长度不能超过64位");
+                }
+                payment.setBankSerialNo(serialNo);
+            }
+            if (StringUtils.hasText(request.getReceiptVoucherUrl())) {
+                payment.setReceiptVoucherUrl(
+                        OaAttachmentUrlUtils.normalizeMultiAttachmentUrls(request.getReceiptVoucherUrl(), "打款回单凭证")
+                );
+            }
+        }
+        LocalDateTime now = LocalDateTime.now();
         payment.setStatus("PAID");
+        payment.setPaidTime(now);
         payment.setUpdateBy(UserContext.getUserName());
-        payment.setUpdateTime(LocalDateTime.now());
+        payment.setUpdateTime(now);
         boolean updated = updateById(payment);
         if (updated) {
             updatePurchasePaymentStatus(id, "PAID");
             writeoffPaymentBudget(payment);
         }
         return updated;
+    }
+
+    private void validateInputInvoiceBeforePay(BizPaymentRequest payment) {
+        if (oaInvoiceMapper == null) {
+            return;
+        }
+        List<OaInvoice> linkedInvoices = oaInvoiceMapper.selectByPaymentRequestId(payment.getId());
+        List<OaInvoice> safeInvoices = linkedInvoices == null ? List.of() : linkedInvoices;
+        List<OaInvoice> activeValid = safeInvoices.stream()
+                .filter(inv -> inv != null && !Integer.valueOf(1).equals(inv.getDeleted()) && !"VOID".equalsIgnoreCase(inv.getStatus()))
+                .toList();
+        if (!safeInvoices.isEmpty() && activeValid.isEmpty()) {
+            throw new IllegalArgumentException("关联进项发票均已作废，请重新关联有效发票后再确认打款");
+        }
+        boolean requireInvoice = false;
+        if (oaBusinessRuleService != null) {
+            BusinessRuleDTO rule = oaBusinessRuleService.findEffectiveOptional("oa.payment.require.invoice");
+            if (rule != null && !Integer.valueOf(0).equals(rule.getEnabled()) && "BLOCK".equalsIgnoreCase(rule.getEffect())) {
+                requireInvoice = true;
+            }
+        }
+        if (requireInvoice) {
+            BigDecimal validTotal = activeValid.stream()
+                    .filter(inv -> !StringUtils.hasText(inv.getInvoiceDirection()) || "INPUT".equalsIgnoreCase(inv.getInvoiceDirection()))
+                    .map(inv -> inv.getGrossAmount() == null ? BigDecimal.ZERO : inv.getGrossAmount())
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal minRequired = payment.getAmount() == null
+                    ? BigDecimal.ZERO
+                    : payment.getAmount().multiply(new BigDecimal("0.98"));
+            if (activeValid.isEmpty() || validTotal.compareTo(minRequired) < 0) {
+                throw new IllegalArgumentException("财务控票拦截：请先绑定足额有效进项发票后再确认打款");
+            }
+        }
     }
 
     @Override

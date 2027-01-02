@@ -8,7 +8,7 @@
         expected_date, reason, status, payment_status, payment_request_id, attachment_url,
         dept_id, dept_name, project_id, project_name, customer_id, customer_name,
         budget_subject_code, budget_subject_name, deleted, version,
-        create_by, create_time, update_by, update_time, rfq_id
+        create_by, create_time, update_by, update_time, rfq_id, currency, three_way_match_status
     </sql>
 
     <resultMap id="PurchaseRequestWithItemsMap" type="com.cloudflow.oa.domain.vo.PurchaseRequestVO">
@@ -16,6 +16,8 @@
         <result property="tenantId" column="tenant_id"/>
         <result property="instanceId" column="instance_id"/>
         <result property="rfqId" column="rfq_id"/>
+        <result property="currency" column="currency"/>
+        <result property="threeWayMatchStatus" column="three_way_match_status"/>
         <result property="version" column="version"/>
         <result property="projectId" column="project_id"/>
         <result property="projectName" column="project_name"/>
@@ -51,9 +53,11 @@
             <result property="tenantId" column="item_tenant_id"/>
             <result property="purchaseId" column="purchase_id"/>
             <result property="rfqItemId" column="item_rfq_item_id"/>
+            <result property="itemType" column="item_type"/>
             <result property="consumableId" column="consumable_id"/>
             <result property="consumableName" column="consumable_name"/>
             <result property="model" column="model"/>
+            <result property="spec" column="spec"/>
             <result property="unit" column="unit"/>
             <result property="quantity" column="quantity"/>
             <result property="unitPrice" column="unit_price"/>
@@ -107,9 +111,11 @@
             i.tenant_id AS item_tenant_id,
             i.purchase_id,
             i.rfq_item_id AS item_rfq_item_id,
+            i.item_type,
             i.consumable_id,
             i.consumable_name,
             i.model,
+            i.spec,
             i.unit,
             i.quantity,
             i.unit_price,
@@ -133,9 +139,11 @@
             i.tenant_id AS item_tenant_id,
             i.purchase_id,
             i.rfq_item_id AS item_rfq_item_id,
+            i.item_type,
             i.consumable_id,
             i.consumable_name,
             i.model,
+            i.spec,
             i.unit,
             i.quantity,
             i.unit_price,
@@ -169,6 +177,15 @@
             update_by = #{updateBy},
             update_time = #{updateTime}
         WHERE payment_request_id = #{paymentRequestId}
+          AND deleted = '0'
+    </update>
+
+    <update id="updateThreeWayMatchStatus">
+        UPDATE biz_purchase_request
+        SET three_way_match_status = #{threeWayMatchStatus},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        WHERE id = #{id}
           AND deleted = '0'
     </update>
 

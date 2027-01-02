@@ -1,6 +1,7 @@
 package com.cloudflow.hr.service;
 
 import com.cloudflow.hr.domain.dto.HrContractSignaturePayload;
+import java.time.LocalDateTime;
 
 /**
  * 电子合同签署服务。
@@ -9,6 +10,17 @@ import com.cloudflow.hr.domain.dto.HrContractSignaturePayload;
  * hr_contract_signature.sign_status 切到 SIGNED，并联动 hr_employee_contract.sign_status。
  */
 public interface IHrContractSignatureService {
+
+    record HrContractOtpVO(Long signatureId, String maskedContact, LocalDateTime expiresAt) { }
+
+    record HrContractEsignResultVO(
+            Long signatureId,
+            Long contractId,
+            String esignProvider,
+            String esignTransactionId,
+            String esignDocHash,
+            boolean otpVerified,
+            LocalDateTime signedAt) { }
 
     /**
      * 员工发起合同签署申请，返回新建 hr_contract_signature.id。
@@ -29,4 +41,19 @@ public interface IHrContractSignatureService {
      * 工作流回调把签署单状态写回主合同，避免 hr_employee_contract 卡在旧状态。
      */
     void syncContractSignStatus(Long id, String signStatus);
+
+    /**
+     * 发送员工劳动合同电子签意愿核验 OTP 验证码。
+     */
+    HrContractOtpVO sendSignOtp(Long id);
+
+    /**
+     * 校验 OTP 验证码并执行劳动合同 PDF 坐标盖章与 SHA-256 哈希存证。
+     */
+    HrContractEsignResultVO completeEsignWithOtp(Long id, String otpCode, Float coordX, Float coordY, String clientIp);
+
+    /**
+     * 生成劳动合同电子签章 PDF 字节流。
+     */
+    byte[] renderSignedContractPdf(Long id);
 }

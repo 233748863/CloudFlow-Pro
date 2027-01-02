@@ -6,7 +6,9 @@ import com.cloudflow.common.job.model.JobResult;
 import com.cloudflow.common.job.annotation.DistributedJob;
 import com.cloudflow.common.tenant.support.TenantIterator;
 import com.cloudflow.hr.domain.entity.HrEmployeeContract;
+import com.cloudflow.hr.domain.vo.employee.HrComplianceAlertVO;
 import com.cloudflow.hr.mapper.HrEmployeeContractMapper;
+import com.cloudflow.hr.service.HrComplianceAlertService;
 import com.cloudflow.hr.service.HrMessageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -31,6 +33,7 @@ public class EmployeeContractExpireJob {
     private final TenantIterator tenantIterator;
     private final HrEmployeeContractMapper contractMapper;
     private final HrMessageService messageService;
+    private final HrComplianceAlertService complianceAlertService;
     private final PlatformTransactionManager transactionManager;
 
     @JobHandler(value = "employeeContractExpire", desc = "员工合同到期提醒")
@@ -59,6 +62,32 @@ public class EmployeeContractExpireJob {
         log.info("HR 合同到期扫描完成: expiring={}, expired={}", expiring.get(), expired.get());
         return JobResult.success(expiring.get() + expired.get(),
                 "员工合同到期扫描完成：即将到期" + expiring.get() + "份，已到期" + expired.get() + "份");
+    }
+
+    @JobHandler(value = "hrComplianceAlertScan", desc = "扫描用工合规红线预警（双倍工资/试用期/续签/无固定期限）")
+    @DistributedJob(name = "hr-compliance-alert-scan-job", lockTime = 1800, waitTime = 5)
+    public JobResult scanComplianceAlerts() {
+        LocalDate today = LocalDate.now();
+        AtomicInteger totalAlerts = new AtomicInteger();
+        tenantIterator.forEachActiveTenant(tid -> {
+            List<HrComplianceAlertVO> alerts = complianceAlertService.scanTenant(tid, today);
+            totalAlerts.addAndGet(alerts.size());
+            for (HrComplianceAlertVO alert : alerts) {
+                if ("CRITICAL".equals(alert.getSeverity()) || "HIGH".equals(alert.getSeverity())) {
+                    messageService.sendToEmployee(
+                            tid,
+                            alert.getEmployeeId(),
+                            "TODO",
+                            alert.getTitle(),
+                            alert.getDetail(),
+                            "/hr/employees",
+                            "HR_COMPLIANCE_" + alert.getAlertType(),
+                            alert.getContractId() != null ? alert.getContractId() : alert.getEmployeeId());
+                }
+            }
+        });
+        log.info("HR 用工合规预警扫描完成: totalAlerts={}", totalAlerts.get());
+        return JobResult.success(totalAlerts.get(), "用工合规红线扫描完成：发现" + totalAlerts.get() + "条风险预警");
     }
 
     private int markExpiringContracts(Long tenantId, LocalDate today, LocalDate threshold) {

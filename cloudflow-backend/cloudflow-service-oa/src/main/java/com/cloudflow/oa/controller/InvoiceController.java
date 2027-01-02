@@ -12,6 +12,7 @@ import com.cloudflow.oa.domain.OaInvoice;
 import com.cloudflow.oa.domain.OaInvoiceWriteoff;
 import com.cloudflow.oa.domain.dto.FinancePublicationConfirmRequest;
 import com.cloudflow.oa.domain.dto.InvoiceRequest;
+import com.cloudflow.oa.domain.dto.InvoiceVerifyRequest;
 import com.cloudflow.oa.domain.dto.InvoiceVoidRequest;
 import com.cloudflow.oa.domain.dto.InvoiceWriteoffRequest;
 import com.cloudflow.oa.domain.vo.InvoiceVO;
@@ -125,6 +126,20 @@ public class InvoiceController {
         try {
             String remark = request == null ? null : request.resolveRemark();
             return R.result(oaInvoiceService.voidInvoice(id, remark));
+        } catch (IllegalArgumentException e) {
+            return R.fail(e.getMessage());
+        }
+    }
+
+    @SysLog("发票验真")
+    @RepeatSubmit
+    @PostMapping("/{id}/verify")
+    @SaCheckPermission("oa:invoice:edit")
+    public R<InvoiceVO> verifyInvoice(@PathVariable("id") Long id,
+                                      @RequestBody(required = false) InvoiceVerifyRequest request) {
+        try {
+            String verifyCode = request == null ? null : request.getVerifyCode();
+            return R.ok(oaInvoiceService.verifyInvoice(id, verifyCode));
         } catch (IllegalArgumentException e) {
             return R.fail(e.getMessage());
         }

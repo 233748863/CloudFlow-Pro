@@ -135,6 +135,9 @@
             <if test="payment.budgetSubjectCode != null">budget_subject_code = #{payment.budgetSubjectCode},</if>
             <if test="payment.budgetSubjectName != null">budget_subject_name = #{payment.budgetSubjectName},</if>
             <if test="payment.invoiceStatus != null">invoice_status = #{payment.invoiceStatus},</if>
+            <if test="payment.bankSerialNo != null">bank_serial_no = #{payment.bankSerialNo},</if>
+            <if test="payment.receiptVoucherUrl != null">receipt_voucher_url = #{payment.receiptVoucherUrl},</if>
+            <if test="payment.paidTime != null">paid_time = #{payment.paidTime},</if>
             <if test="payment.createBy != null">create_by = #{payment.createBy},</if>
             <if test="payment.createTime != null">create_time = #{payment.createTime},</if>
             <if test="payment.updateBy != null">update_by = #{payment.updateBy},</if>

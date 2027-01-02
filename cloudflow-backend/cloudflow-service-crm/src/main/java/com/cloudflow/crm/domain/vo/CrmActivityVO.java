@@ -43,6 +43,7 @@ public class CrmActivityVO implements Serializable {
     private LocalDateTime completeTime;
     private Integer overdueFlag;
     private String attachmentUrl;
+    private Integer internalOnly;
     private Integer version;
     private String createBy;
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")

@@ -30,6 +30,10 @@ public class PortalTicketVO {
     private String solution;
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime solutionPublishedTime;
+    private Integer csatScore;
+    private String csatComment;
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime csatTime;
     private List<PortalFileVO> attachments = List.of();
     private List<PortalTicketMessageVO> messages = List.of();
 }

@@ -222,6 +222,7 @@ public class HrWorkflowBridgeService {
             case "HR_LABOR_DISPUTE" -> workflowBindingMapper.bindLaborDisputeInstance(tenantId, businessId, token, instanceId, now);
             case "HR_ATTENDANCE_APPEAL" -> workflowBindingMapper.bindAttendanceAppealInstance(tenantId, businessId, token, instanceId, now);
             case "HR_PAYROLL_CORRECTION" -> workflowBindingMapper.bindPayrollCorrectionInstance(tenantId, businessId, token, instanceId, now);
+            case "HR_PAYROLL_BATCH" -> workflowBindingMapper.bindPayrollBatchInstance(tenantId, businessId, token, instanceId, now);
             default -> throw new HrBusinessException("UNSUPPORTED_BUSINESS_TYPE", "不支持的工作流绑定类型：" + businessType);
         };
     }
@@ -253,6 +254,7 @@ public class HrWorkflowBridgeService {
             case "HR_LABOR_DISPUTE" -> workflowBindingMapper.updateLaborDisputeStatusByCallback(tenantId, businessId, instanceId, allowedStatuses, targetStatus, updateBy, now);
             case "HR_ATTENDANCE_APPEAL" -> workflowBindingMapper.updateAttendanceAppealStatusByCallback(tenantId, businessId, instanceId, allowedStatuses, targetStatus, updateBy, now);
             case "HR_PAYROLL_CORRECTION" -> workflowBindingMapper.updatePayrollCorrectionStatusByCallback(tenantId, businessId, instanceId, allowedStatuses, targetStatus, updateBy, now);
+            case "HR_PAYROLL_BATCH" -> workflowBindingMapper.updatePayrollBatchStatusByCallback(tenantId, businessId, instanceId, allowedStatuses, targetStatus, updateBy, now);
             default -> throw new HrBusinessException("UNSUPPORTED_BUSINESS_TYPE", "不支持的工作流回调类型：" + businessType);
         };
         return updated > 0;

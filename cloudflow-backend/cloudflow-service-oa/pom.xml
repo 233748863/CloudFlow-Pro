@@ -68,6 +68,10 @@
             <groupId>com.cloudflow</groupId>
             <artifactId>cloudflow-common-holiday</artifactId>
         </dependency>
+        <dependency>
+            <groupId>com.cloudflow</groupId>
+            <artifactId>cloudflow-common-esign</artifactId>
+        </dependency>
 
         <!-- OA 专属库 -->
         <dependency>

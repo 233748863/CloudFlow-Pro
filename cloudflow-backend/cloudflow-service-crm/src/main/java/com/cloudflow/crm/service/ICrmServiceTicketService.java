@@ -23,4 +23,10 @@ public interface ICrmServiceTicketService extends IService<CrmServiceTicket> {
     boolean closeTicket(Long ticketId);
 
     boolean respondTicket(Long ticketId);
+
+    com.cloudflow.crm.domain.CrmActivity addTicketNote(Long ticketId, String content, boolean internalOnly);
+
+    java.util.List<com.cloudflow.crm.domain.CrmActivity> listTicketNotes(Long ticketId);
+
+    CrmServiceTicket recordCsat(Long ticketId, Integer score, String comment);
 }

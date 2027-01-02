@@ -28,6 +28,18 @@ public class OaBusinessRuleService {
         return response.getData();
     }
 
+    public BusinessRuleDTO findEffectiveOptional(String code) {
+        try {
+            R<BusinessRuleDTO> response = PROJECT_RULES.contains(code) ? client.getEffectiveProjectRule(code) : client.getEffectiveRule(code);
+            if (response != null && response.isSuccess()) {
+                return response.getData();
+            }
+            return null;
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
     public BigDecimal threshold(String code) {
         return OaRecordSupport.require(effective(code).getThresholdValue(), "规则阈值未配置：" + code);
     }

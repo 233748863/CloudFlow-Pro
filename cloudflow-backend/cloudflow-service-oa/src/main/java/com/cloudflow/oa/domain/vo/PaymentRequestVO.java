@@ -44,6 +44,10 @@ public class PaymentRequestVO implements Serializable {
     private String budgetSubjectCode;
     private String budgetSubjectName;
     private String invoiceStatus;
+    private String bankSerialNo;
+    private String receiptVoucherUrl;
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime paidTime;
     private Integer version;
     private String createBy;
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")

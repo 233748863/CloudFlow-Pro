@@ -121,6 +121,12 @@ public interface HrWorkflowBindingMapper {
                                       @Param("instanceId") String instanceId,
                                       @Param("updateTime") LocalDateTime updateTime);
 
+    int bindPayrollBatchInstance(@Param("tenantId") Long tenantId,
+                                 @Param("id") Long id,
+                                 @Param("expectedToken") String expectedToken,
+                                 @Param("instanceId") String instanceId,
+                                 @Param("updateTime") LocalDateTime updateTime);
+
     int updateLifecycleStatusByCallback(@Param("tenantId") Long tenantId,
                                         @Param("id") Long id,
                                         @Param("instanceId") String instanceId,
@@ -264,4 +270,12 @@ public interface HrWorkflowBindingMapper {
                                                 @Param("targetStatus") String targetStatus,
                                                 @Param("updateBy") String updateBy,
                                                 @Param("updateTime") LocalDateTime updateTime);
+
+    int updatePayrollBatchStatusByCallback(@Param("tenantId") Long tenantId,
+                                           @Param("id") Long id,
+                                           @Param("instanceId") String instanceId,
+                                           @Param("allowedStatuses") Collection<String> allowedStatuses,
+                                           @Param("targetStatus") String targetStatus,
+                                           @Param("updateBy") String updateBy,
+                                           @Param("updateTime") LocalDateTime updateTime);
 }

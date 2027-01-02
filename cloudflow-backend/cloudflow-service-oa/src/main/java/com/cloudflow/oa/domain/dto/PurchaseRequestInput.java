@@ -43,6 +43,7 @@ public class PurchaseRequestInput {
     private Integer version;
     private List<PurchaseItemInput> items;
     private Long rfqId;
+    private String currency;
 
     public BizPurchaseRequest toEntity() {
         BizPurchaseRequest entity = new BizPurchaseRequest();

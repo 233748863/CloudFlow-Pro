@@ -63,19 +63,24 @@ public class ConsumablePurchaseService {
                 List<BizPurchaseItem> purchaseLines = lines.lockItems(OaRecordSupport.tenantId(), id);
                 Map<Long, BizPurchaseItem> mapped = new LinkedHashMap<>();
                 purchaseLines.forEach(line -> mapped.put(line.getId(), line));
-                List<Long> materialIds = command.getItems().stream().map(input -> OaRecordSupport.require(mapped.get(input.getItemId()), "采购明细不属于该采购").getConsumableId()).toList();
-                Map<Long, SysConsumable> locked = ledger.lockAll(materialIds);
+                List<Long> materialIds = new ArrayList<>();
+                for (PurchaseReceiptDTO.PurchaseReceiptItemDTO input : command.getItems()) {
+                    BizPurchaseItem targetItem = OaRecordSupport.require(mapped.get(input.getItemId()), "采购明细不属于该采购");
+                    if (targetItem.getConsumableId() != null) {
+                        materialIds.add(targetItem.getConsumableId());
+                    }
+                }
+                Map<Long, SysConsumable> locked = materialIds.isEmpty() ? Map.of() : ledger.lockAll(materialIds);
                 List<OaConsumableLedger> posted = new ArrayList<>();
+                int ledgerLineNo = 0;
                 for (int index = 0; index < command.getItems().size(); index++) {
                     PurchaseReceiptDTO.PurchaseReceiptItemDTO input = command.getItems().get(index);
                     BizPurchaseItem item = mapped.get(input.getItemId());
-                    SysConsumable material = locked.get(item.getConsumableId());
-                    OaRecordSupport.same(item.getUnit(), material.getUnit(), "采购与耗材单位不一致");
-                    assertReceived(item);
-                    int previous = item.getReceivedQuantity();
+                    int previous = item.getReceivedQuantity() == null ? 0 : item.getReceivedQuantity();
                     int next = ConsumableCostCalculator.cumulative(previous, input.getQuantity());
-                    BigDecimal amount = ConsumableCostCalculator.allocate(item.getAmount(), item.getQuantity(), next,
-                            ledgers.receivedAmount(OaRecordSupport.tenantId(), item.getId()));
+                    if (next > item.getQuantity()) {
+                        throw new IllegalArgumentException("累计收货数量超过采购数量");
+                    }
                     BizPurchaseReceipt receipt = new BizPurchaseReceipt();
                     receipt.setTenantId(OaRecordSupport.tenantId());
                     receipt.setPurchaseId(id);
@@ -89,17 +94,36 @@ public class ConsumablePurchaseService {
                     receipt.setRemark(command.getRemark());
                     receipt.setCreateBy(OaRecordSupport.userName());
                     receipt.setCreateTime(LocalDateTime.now());
-                    OaRecordSupport.saved(receipts.insert(receipt));
-                    posted.add(ledger.post(material, ConsumableLedgerService.Posting.builder().operationKey(command.getOperationKey())
-                            .hash(hash).lineNo(index + 1).transactionType("INBOUND").quantity(input.getQuantity()).amount(amount)
-                            .unitPrice(ConsumableCostCalculator.average(item.getQuantity(), item.getAmount()))
-                            .sourceType("PURCHASE_RECEIPT").sourceId(receipt.getId()).sourceItemId(item.getId())
-                            .sourceEventKey("PURCHASE_RECEIPT:" + receipt.getId())
-                            .remark("采购入库：" + purchase.getPurchaseNo() + "，收货记录：" + receipt.getId()).build()));
+                    if (item.getConsumableId() != null) {
+                        SysConsumable material = locked.get(item.getConsumableId());
+                        OaRecordSupport.same(item.getUnit(), material.getUnit(), "采购与耗材单位不一致");
+                        assertReceived(item);
+                        BigDecimal amount = ConsumableCostCalculator.allocate(item.getAmount(), item.getQuantity(), next,
+                                ledgers.receivedAmount(OaRecordSupport.tenantId(), item.getId()));
+                        OaRecordSupport.saved(receipts.insert(receipt));
+                        ledgerLineNo++;
+                        posted.add(ledger.post(material, ConsumableLedgerService.Posting.builder().operationKey(command.getOperationKey())
+                                .hash(hash).lineNo(ledgerLineNo).transactionType("INBOUND").quantity(input.getQuantity()).amount(amount)
+                                .unitPrice(ConsumableCostCalculator.average(item.getQuantity(), item.getAmount()))
+                                .sourceType("PURCHASE_RECEIPT").sourceId(receipt.getId()).sourceItemId(item.getId())
+                                .sourceEventKey("PURCHASE_RECEIPT:" + receipt.getId())
+                                .remark("采购入库：" + purchase.getPurchaseNo() + "，收货记录：" + receipt.getId()).build()));
+                    } else {
+                        OaRecordSupport.saved(receipts.insert(receipt));
+                    }
                     item.setReceivedQuantity(next);
                     OaRecordSupport.saved(lines.updateReceived(item, previous));
                 }
                 updatePurchase(purchase, purchaseLines);
+                if (posted.isEmpty()) {
+                    ConsumableResults.StockPosting nonStockResult = new ConsumableResults.StockPosting();
+                    nonStockResult.setOperationKey(command.getOperationKey());
+                    nonStockResult.setReplayed(false);
+                    nonStockResult.setSourceId(id.toString());
+                    nonStockResult.setLedgerIds(List.of());
+                    nonStockResult.setRows(List.of());
+                    return nonStockResult;
+                }
                 return ledger.result(command.getOperationKey(), posted, false, id);
             });
         } catch (DuplicateKeyException exception) {

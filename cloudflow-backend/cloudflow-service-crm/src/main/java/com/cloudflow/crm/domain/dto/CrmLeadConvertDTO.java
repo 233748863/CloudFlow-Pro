@@ -5,6 +5,8 @@ import lombok.Data;
 @Data
 public class CrmLeadConvertDTO {
     private Long leadId;
+    /** 合并到已有客户ID（非空时跳过新建客户，直接并入已有客户并迁移联系人与活动记录） */
+    private Long existingCustomerId;
     private String customerName;
     private String customerType;
     private String industry;

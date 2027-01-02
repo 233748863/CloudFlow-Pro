@@ -6,9 +6,11 @@ import com.cloudflow.common.core.domain.PageQuery;
 import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.common.core.exception.ServiceException;
 import com.cloudflow.common.datascope.DataScopeUtils;
+import com.cloudflow.crm.domain.CrmActivity;
 import com.cloudflow.crm.domain.CrmCustomer;
 import com.cloudflow.crm.domain.CrmServiceTicket;
 import com.cloudflow.crm.domain.dto.CrmServiceTicketQueryDTO;
+import com.cloudflow.crm.mapper.CrmActivityMapper;
 import com.cloudflow.crm.mapper.CrmServiceTicketMapper;
 import com.cloudflow.crm.service.ICrmCustomerService;
 import com.cloudflow.crm.service.ICrmServiceTicketService;
@@ -31,6 +33,7 @@ public class CrmServiceTicketServiceImpl extends CrmServiceSupport<CrmServiceTic
     private final CrmReferenceService references;
     private final CrmAuthSupportHelper authSupport;
     private final CrmAuditTrail audit;
+    private final CrmActivityMapper activityMapper;
 
     @Override
     public PageResult<CrmServiceTicket> queryPage(CrmServiceTicketQueryDTO query, PageQuery pageQuery) {
@@ -157,6 +160,68 @@ public class CrmServiceTicketServiceImpl extends CrmServiceSupport<CrmServiceTic
         if (ticket.getFirstResponseTime() != null) return true;
         slaService.change(ticket, ticket.getStatus(), ticket.getSeverity(), true);
         return persist(ticket);
+    }
+
+    @Override
+    @Audit(name = "工单回复或内部协同备注")
+    @Transactional(rollbackFor = Exception.class)
+    public CrmActivity addTicketNote(Long ticketId, String content, boolean internalOnly) {
+        String text = CrmRecordSupport.text(content, 2000, "回复内容");
+        CrmServiceTicket ticket = writable(ticketId);
+        LocalDateTime now = LocalDateTime.now();
+        CrmActivity activity = new CrmActivity();
+        CrmRecordSupport.create(activity, "activityId");
+        activity.setActivityNo(Localize.nextNo("HD"));
+        activity.setActivityType("TASK");
+        activity.setSubject((internalOnly ? "[内部备注]" : "[客服回复]") + " " + ticket.getTicketNo());
+        activity.setDescription(text);
+        activity.setResultSummary(text);
+        activity.setStatus("COMPLETED");
+        activity.setPriority("MEDIUM");
+        activity.setStartTime(now);
+        activity.setEndTime(now);
+        activity.setCompleteTime(now);
+        activity.setAllDayFlag(0);
+        activity.setDurationMinutes(0);
+        activity.setOverdueFlag(0);
+        activity.setInternalOnly(internalOnly ? 1 : 0);
+        activity.setBizType("TICKET");
+        activity.setBizId(ticketId);
+        activity.setCustomerId(ticket.getCustomerId());
+        activity.setCustomerName(ticket.getCustomerName());
+        activity.setOwnerId(UserContext.getUserId());
+        activity.setOwnerName(UserContext.getUserName());
+        activity.setDeptId(UserContext.getDeptId());
+        CrmRecordSupport.saved(activityMapper.insert(activity));
+        if (!internalOnly && ticket.getFirstResponseTime() == null) {
+            slaService.change(ticket, ticket.getStatus(), ticket.getSeverity(), true);
+            persist(ticket);
+        }
+        return activity;
+    }
+
+    @Override
+    public List<CrmActivity> listTicketNotes(Long ticketId) {
+        getAccessibleTicket(ticketId);
+        return activityMapper.selectByBiz(CrmRecordSupport.tenantId(), "TICKET", ticketId);
+    }
+
+    @Override
+    @Audit(name = "登记工单满意度(CSAT)")
+    @Transactional(rollbackFor = Exception.class)
+    public CrmServiceTicket recordCsat(Long ticketId, Integer score, String comment) {
+        if (score == null || score < 1 || score > 5) {
+            throw new IllegalArgumentException("满意度评分必须为 1 至 5 分");
+        }
+        CrmServiceTicket ticket = writable(ticketId);
+        if (!Set.of("RESOLVED", "CLOSED").contains(ticket.getStatus())) {
+            throw new IllegalArgumentException("仅已解决或已关闭的工单可登记满意度评价");
+        }
+        ticket.setCsatScore(score);
+        ticket.setCsatComment(comment == null ? null : comment.trim());
+        ticket.setCsatTime(LocalDateTime.now());
+        persist(ticket);
+        return ticket;
     }
 
     private CrmServiceTicket writable(Long id) {

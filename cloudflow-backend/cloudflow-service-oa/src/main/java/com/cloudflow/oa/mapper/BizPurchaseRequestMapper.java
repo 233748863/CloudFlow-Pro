@@ -52,6 +52,11 @@ public interface BizPurchaseRequestMapper extends BaseMapper<BizPurchaseRequest>
                                               @Param("updateBy") String updateBy,
                                               @Param("updateTime") LocalDateTime updateTime);
 
+    int updateThreeWayMatchStatus(@Param("id") Long id,
+                                  @Param("threeWayMatchStatus") String threeWayMatchStatus,
+                                  @Param("updateBy") String updateBy,
+                                  @Param("updateTime") LocalDateTime updateTime);
+
     int bindInstance(@Param("id") Long id,
                      @Param("reservation") String reservation,
                      @Param("instanceId") String instanceId,

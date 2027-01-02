@@ -34,4 +34,12 @@ public interface ICrmQuoteService extends IService<CrmQuote> {
     boolean expireQuote(Long quoteId);
 
     Long createContractDraft(Long quoteId);
+
+    CrmQuoteVO reviseQuote(Long quoteId);
+
+    com.cloudflow.crm.domain.vo.CrmQuoteDiffVO diffQuotes(Long baseQuoteId, Long targetQuoteId);
+
+    byte[] renderQuotePdf(Long quoteId);
+
+    CrmQuoteVO signOffQuote(Long quoteId, String signerName, String remark);
 }

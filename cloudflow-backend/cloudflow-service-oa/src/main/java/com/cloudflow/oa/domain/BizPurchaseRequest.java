@@ -98,4 +98,8 @@ public class BizPurchaseRequest implements Serializable {
     private LocalDateTime updateTime;
 
     private Long rfqId;
+
+    private String currency;
+
+    private String threeWayMatchStatus;
 }

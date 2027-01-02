@@ -27,6 +27,7 @@ import com.cloudflow.oa.domain.vo.PurchaseRfqSupplierVO;
 import com.cloudflow.oa.domain.vo.PurchaseRfqVO;
 import com.cloudflow.oa.domain.vo.SupplierQuotationDetailVO;
 import com.cloudflow.oa.domain.vo.SupplierQuotationVO;
+import com.cloudflow.oa.domain.vo.ThreeWayMatchVO;
 import com.cloudflow.oa.service.IPurchaseRequestService;
 import com.cloudflow.oa.service.impl.ConsumablePurchaseService;
 import com.cloudflow.oa.service.impl.OaPrivateFileStorageService;
@@ -37,6 +38,7 @@ import com.cloudflow.oa.service.impl.OaRfqAwardService;
 import com.cloudflow.oa.service.impl.OaRfqComparisonService;
 import com.cloudflow.oa.service.impl.OaRfqInvitationService;
 import com.cloudflow.oa.service.impl.OaRfqService;
+import com.cloudflow.oa.service.impl.OaThreeWayMatchService;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -72,6 +74,7 @@ public class ProcurementController {
     private final OaRfqAwardService awards;
     private final OaRfqInvitationService invitations;
     private final OaPrivateFileStorageService privateFiles;
+    private final OaThreeWayMatchService threeWayMatchService;
 
     public record DeadlineRequest(LocalDate deadline) { }
 
@@ -195,6 +198,13 @@ public class ProcurementController {
     public R<PageResult<ConsumableResults.PurchaseReceiptView>> listPurchaseReceipts(@PathVariable("id") Long id,
                                                                                      ConsumableQuery query) {
         return R.ok(consumablePurchases.receipts(id, query));
+    }
+
+    @GetMapping("/purchase/request/{id}/three-way-match")
+    @SaCheckPermission("oa:purchase:list")
+    public R<ThreeWayMatchVO> getPurchaseThreeWayMatch(@PathVariable("id") Long id) {
+        purchaseRequestService.getAccessibleRequestWithItems(id);
+        return R.ok(threeWayMatchService.evaluate(id));
     }
 
     // ==================== 采购询比价 (RFQ) ====================

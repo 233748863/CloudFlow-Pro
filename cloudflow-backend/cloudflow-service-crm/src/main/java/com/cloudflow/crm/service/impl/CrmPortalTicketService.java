@@ -100,12 +100,18 @@ public class CrmPortalTicketService {
         ticket.setSeverity(request.getSeverity());
         ticket.setIssueType(request.getIssueType());
         ticket.setStatus("OPEN");
+        if (customer.getOwnerId() != null) {
+            ticket.setOwnerId(customer.getOwnerId());
+            ticket.setOwnerName(customer.getOwnerName() != null && !customer.getOwnerName().isBlank()
+                    ? customer.getOwnerName() : "专属客户经理");
+        }
         ticket.setOpenedTime(LocalDateTime.now());
         sla.initialize(ticket);
         CrmRecordSupport.saved(tickets.insert(ticket));
         bind(identity, ticket.getTicketId(), request.getFileIds());
         customers.refreshHealth(identity.customerId());
-        audit.record("PORTAL_TICKET_CREATED", ticket.getTicketId().toString(), "客户提交工单，等待管理员或客服分派", false);
+        audit.record("PORTAL_TICKET_CREATED", ticket.getTicketId().toString(),
+                ticket.getOwnerId() != null ? "客户提交工单，已自动路由至客户负责人" : "客户提交工单，等待管理员或客服分派", false);
         return detail(identity, ticket.getTicketId());
     }
 
@@ -186,6 +192,35 @@ public class CrmPortalTicketService {
         CrmRecordSupport.saved(tickets.updateById(ticket));
         customers.refreshHealth(identity.customerId());
         audit.record("PORTAL_TICKET_CONFIRMED_CLOSE", ticketId.toString(), "客户确认关闭工单", false);
+        return detail(identity, ticketId);
+    }
+
+    @Audit(name = "客户门户工单满意度评价(CSAT)")
+    @Transactional(rollbackFor = Exception.class)
+    public PortalTicketVO rateCsat(String token, Long ticketId, Integer score, String comment) {
+        if (score == null || score < 1 || score > 5) {
+            throw new ServiceException("满意度评分必须为 1 至 5 分", 400);
+        }
+        String normalizedComment = comment == null ? null : comment.trim();
+        if (normalizedComment != null && normalizedComment.length() > 500) {
+            throw new ServiceException("满意度评价不能超过500字", 400);
+        }
+        PortalIdentity identity = identity(token, true);
+        if (ticketId == null || ticketId <= 0) throw unavailable();
+        CrmServiceTicket ticket = portal.lockPortalTicket(identity, ticketId);
+        if (ticket == null) throw unavailable();
+        if (!"RESOLVED".equals(ticket.getStatus()) && !"CLOSED".equals(ticket.getStatus())) {
+            throw new ServiceException("仅已解决或已关闭的工单支持提交满意度评价", 409);
+        }
+        LocalDateTime now = LocalDateTime.now();
+        ticket.setCsatScore(score);
+        ticket.setCsatComment(normalizedComment);
+        ticket.setCsatTime(now);
+        ticket.setUpdateBy("portal:" + identity.portalUserId());
+        ticket.setUpdateTime(now);
+        CrmRecordSupport.saved(tickets.updateById(ticket));
+        customers.refreshHealth(identity.customerId());
+        audit.record("PORTAL_TICKET_CSAT", ticketId.toString(), "客户提交CSAT评分=" + score, false);
         return detail(identity, ticketId);
     }
 

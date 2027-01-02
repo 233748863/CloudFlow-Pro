@@ -53,6 +53,7 @@ public class CrmActivity implements Serializable {
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime completeTime;
     private Integer overdueFlag;
+    private Integer internalOnly;
     private String attachmentUrl;
     @TableField(fill = FieldFill.INSERT)
     private Integer deleted;

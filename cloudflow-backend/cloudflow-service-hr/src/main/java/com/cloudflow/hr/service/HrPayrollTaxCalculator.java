@@ -49,4 +49,46 @@ public final class HrPayrollTaxCalculator {
     public record Bracket(BigDecimal from, BigDecimal to, BigDecimal rate, BigDecimal quickDeduction) {}
     public record TaxResult(BigDecimal cumulativeTaxableIncome, BigDecimal cumulativeDeduction,
             BigDecimal cumulativeTaxPayable, BigDecimal cumulativeTaxPaid, BigDecimal currentTax, Bracket bracket) {}
+    public record AnnualBonusTaxResult(BigDecimal bonusAmount, BigDecimal monthlyAverage,
+            BigDecimal applicableRate, BigDecimal quickDeduction, BigDecimal separateTax, BigDecimal netBonus) {}
+
+    /**
+     * 全年一次性奖金单独计税（财税[2018]164号 / 财政部税务总局公告2023年第30号）：
+     * 以奖金总额除以 12 找适用按月换算后的综合所得税率表，税额 = 奖金 × 适用税率 - 速算扣除数。
+     */
+    public static AnnualBonusTaxResult calculateAnnualBonusTax(BigDecimal bonusAmount) {
+        if (bonusAmount == null || bonusAmount.signum() <= 0) {
+            BigDecimal zero = amount(BigDecimal.ZERO);
+            return new AnnualBonusTaxResult(zero, zero, BigDecimal.ZERO, zero, zero, zero);
+        }
+        BigDecimal bonus = amount(bonusAmount);
+        BigDecimal monthlyAvg = bonus.divide(BigDecimal.valueOf(12), 4, java.math.RoundingMode.HALF_UP);
+        BigDecimal rate;
+        BigDecimal quick;
+        if (monthlyAvg.compareTo(new BigDecimal("3000")) <= 0) {
+            rate = new BigDecimal("0.03");
+            quick = BigDecimal.ZERO;
+        } else if (monthlyAvg.compareTo(new BigDecimal("12000")) <= 0) {
+            rate = new BigDecimal("0.10");
+            quick = new BigDecimal("210");
+        } else if (monthlyAvg.compareTo(new BigDecimal("25000")) <= 0) {
+            rate = new BigDecimal("0.20");
+            quick = new BigDecimal("1410");
+        } else if (monthlyAvg.compareTo(new BigDecimal("35000")) <= 0) {
+            rate = new BigDecimal("0.25");
+            quick = new BigDecimal("2660");
+        } else if (monthlyAvg.compareTo(new BigDecimal("55000")) <= 0) {
+            rate = new BigDecimal("0.30");
+            quick = new BigDecimal("4410");
+        } else if (monthlyAvg.compareTo(new BigDecimal("80000")) <= 0) {
+            rate = new BigDecimal("0.35");
+            quick = new BigDecimal("7160");
+        } else {
+            rate = new BigDecimal("0.45");
+            quick = new BigDecimal("15160");
+        }
+        BigDecimal tax = amount(bonus.multiply(rate).subtract(quick).max(BigDecimal.ZERO));
+        BigDecimal net = amount(bonus.subtract(tax));
+        return new AnnualBonusTaxResult(bonus, amount(monthlyAvg), rate, amount(quick), tax, net);
+    }
 }

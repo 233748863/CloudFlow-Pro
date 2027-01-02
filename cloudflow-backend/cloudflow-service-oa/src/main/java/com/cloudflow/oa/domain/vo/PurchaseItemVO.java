@@ -15,9 +15,11 @@ public class PurchaseItemVO {
     private Long id;
     private Long tenantId;
     private Long purchaseId;
+    private String itemType;
     private Long consumableId;
     private String consumableName;
     private String model;
+    private String spec;
     private String unit;
     private Integer quantity;
     private BigDecimal unitPrice;

@@ -47,4 +47,8 @@ public interface CrmActivityMapper extends BaseMapper<CrmActivity> {
                           @Param("toOwnerName") String toOwnerName,
                           @Param("updateBy") String updateBy,
                           @Param("updateTime") LocalDateTime updateTime);
+
+    List<CrmActivity> selectByBiz(@Param("tenantId") Long tenantId,
+                                  @Param("bizType") String bizType,
+                                  @Param("bizId") Long bizId);
 }

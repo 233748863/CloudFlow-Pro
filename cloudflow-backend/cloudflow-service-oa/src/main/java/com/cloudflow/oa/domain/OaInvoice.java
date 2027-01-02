@@ -51,7 +51,13 @@ public class OaInvoice implements Serializable {
     @JsonFormat(pattern = "yyyy-MM-dd")
     private LocalDate invoiceDate;
     private BigDecimal grossAmount;
+    private BigDecimal netAmount;
     private BigDecimal taxAmount;
+    private BigDecimal taxRate;
+    private Integer verifiedFlag;
+    private String verifyCode;
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime verifyTime;
     private String sellerName;
     private String buyerName;
     private String imageUrl;
@@ -61,10 +67,12 @@ public class OaInvoice implements Serializable {
     private String contractNo;
     private Long expenseClaimId;
     private Long paymentRequestId;
+    private Long purchaseId;
     private Long receivableId;
     private String status;
     private String remark;
     private Integer deleted;
+    private Long deleteToken;
     @Version
     private Integer version;
     private String createBy;

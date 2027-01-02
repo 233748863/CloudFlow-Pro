@@ -61,6 +61,8 @@ public class PurchaseRequestVO {
 
     private List<PurchaseItemVO> items;
     private Long rfqId;
+    private String currency;
+    private String threeWayMatchStatus;
 
     public static PurchaseRequestVO from(BizPurchaseRequest entity) {
         if (entity == null) {

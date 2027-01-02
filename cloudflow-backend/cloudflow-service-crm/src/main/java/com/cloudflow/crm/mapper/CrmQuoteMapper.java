@@ -70,4 +70,6 @@ public interface CrmQuoteMapper extends BaseMapper<CrmQuote> {
     List<CrmQuote> selectRecentByCustomerIds(@Param("customerIds") List<Long> customerIds, @Param("limit") int limit);
 
     long countByOwnerId(@Param("ownerId") Long ownerId);
+
+    Integer selectMaxRevisionNo(@Param("tenantId") Long tenantId, @Param("rootQuoteId") Long rootQuoteId);
 }

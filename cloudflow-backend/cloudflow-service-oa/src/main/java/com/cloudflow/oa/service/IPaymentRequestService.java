@@ -56,6 +56,13 @@ public interface IPaymentRequestService extends IService<BizPaymentRequest> {
     boolean confirmPaid(Long id);
 
     /**
+     * 确认已付款（支持登记银行打款回单流水号与回单凭证附件）。
+     */
+    default boolean confirmPaid(Long id, com.cloudflow.oa.domain.dto.PaymentConfirmPaidRequest request) {
+        return confirmPaid(id);
+    }
+
+    /**
      * 按部门统计月度付款费用
      */
     List<MonthlyAmountStatVO> getMonthlyPaymentByDept(String month);

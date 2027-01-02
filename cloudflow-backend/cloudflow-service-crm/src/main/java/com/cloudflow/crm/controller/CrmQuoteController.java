@@ -12,10 +12,15 @@ import com.cloudflow.crm.domain.CrmQuote;
 import com.cloudflow.crm.domain.dto.CrmQuoteFromOpportunityDTO;
 import com.cloudflow.crm.domain.dto.CrmQuoteQueryDTO;
 import com.cloudflow.crm.domain.dto.CrmQuoteSaveDTO;
+import com.cloudflow.crm.domain.vo.CrmQuoteDiffVO;
 import com.cloudflow.crm.domain.vo.CrmQuoteVO;
 import com.cloudflow.crm.service.ICrmQuoteService;
 import com.cloudflow.crm.support.CrmControllerConverter;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -154,6 +159,55 @@ public class CrmQuoteController {
             return R.fail(e.getMessage());
         }
     }
+
+    @SysLog("创建CRM报价修订版本")
+    @RepeatSubmit
+    @PostMapping("/{id}/revise")
+    @SaCheckPermission("crm:quote:add")
+    public R<CrmQuoteVO> revise(@PathVariable("id") Long id) {
+        try {
+            return R.ok(crmQuoteService.reviseQuote(id));
+        } catch (IllegalArgumentException e) {
+            return R.fail(e.getMessage());
+        }
+    }
+
+    @GetMapping("/{id}/diff/{otherId}")
+    @SaCheckPermission("crm:quote:list")
+    public R<CrmQuoteDiffVO> diff(@PathVariable("id") Long id, @PathVariable("otherId") Long otherId) {
+        try {
+            return R.ok(crmQuoteService.diffQuotes(id, otherId));
+        } catch (IllegalArgumentException e) {
+            return R.fail(e.getMessage());
+        }
+    }
+
+    @GetMapping("/{id}/pdf")
+    @SaCheckPermission("crm:quote:list")
+    public ResponseEntity<byte[]> exportPdf(@PathVariable("id") Long id) {
+        byte[] pdf = crmQuoteService.renderQuotePdf(id);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_PDF);
+        headers.setContentDisposition(ContentDisposition.inline().filename("quote-" + id + ".pdf").build());
+        return ResponseEntity.ok().headers(headers).body(pdf);
+    }
+
+    @SysLog("客户线上签收确认报价")
+    @RepeatSubmit
+    @PostMapping("/{id}/customer-sign")
+    @SaCheckPermission("crm:quote:accept")
+    public R<CrmQuoteVO> customerSign(@PathVariable("id") Long id, @RequestBody QuoteSignRequest body) {
+        try {
+            return R.ok(crmQuoteService.signOffQuote(
+                    id,
+                    body == null ? null : body.signerName(),
+                    body == null ? null : body.remark()));
+        } catch (IllegalArgumentException e) {
+            return R.fail(e.getMessage());
+        }
+    }
+
+    public record QuoteSignRequest(String signerName, String remark) { }
 
     @SysLog("删除CRM报价")
     @DeleteMapping("/{ids}")
