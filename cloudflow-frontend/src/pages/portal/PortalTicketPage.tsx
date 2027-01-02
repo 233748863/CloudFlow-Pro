@@ -429,10 +429,41 @@ export default function PortalTicketPage() {
 
                 {detail.description && (
                   <section className="space-y-1.5">
-                    <h3 className="text-xs font-semibold text-muted-foreground">工单描述与沟通记录</h3>
+                    <h3 className="text-xs font-semibold text-muted-foreground">初始问题描述</h3>
                     <div className="whitespace-pre-wrap rounded-[8px] border border-border bg-card p-3 text-sm leading-relaxed text-foreground">
                       {detail.description}
                     </div>
+                  </section>
+                )}
+
+                {detail.messages && detail.messages.length > 0 && (
+                  <section className="space-y-2">
+                    <h3 className="text-xs font-semibold text-muted-foreground">
+                      沟通与追问记录（{detail.messages.length}）
+                    </h3>
+                    <ul className="space-y-2">
+                      {detail.messages.map((msg) => {
+                        const isCustomer = msg.senderType === 'CUSTOMER';
+                        return (
+                          <li
+                            key={msg.messageId}
+                            className={`rounded-[8px] border p-3 text-sm ${
+                              isCustomer
+                                ? 'border-primary/25 bg-primary/5'
+                                : 'border-border bg-muted/40'
+                            }`}
+                          >
+                            <div className="mb-1 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                              <span className="font-medium text-foreground">
+                                {isCustomer ? '我方补充' : msg.senderName || '客服回复'}
+                              </span>
+                              <span>{msg.createTime || '—'}</span>
+                            </div>
+                            <p className="whitespace-pre-wrap leading-relaxed text-foreground">{msg.content}</p>
+                          </li>
+                        );
+                      })}
+                    </ul>
                   </section>
                 )}
 

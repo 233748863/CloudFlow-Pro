@@ -33,6 +33,7 @@ public class HrPayrollCalculationService {
     private final HrPayrollConfigurationService configuration;
     private final HrEmployeeCompMapper compMapper;
     private final HrCompStructureMapper structureMapper;
+    private final HrCompComponentMapper componentMapper;
     private final HrCompChangeMapper changeMapper;
     private final HrTaxProfileMapper profileMapper;
     private final HrTaxDeductionMapper deductionMapper;
@@ -103,20 +104,26 @@ public class HrPayrollCalculationService {
         LocalDate eligibleStart = employee.getHireDate() != null && employee.getHireDate().isAfter(period.getStartDate())
                 ? employee.getHireDate() : period.getStartDate();
         if (eligibleStart.isAfter(period.getEndDate())) throw new HrBusinessException("PAYROLL_EMPLOYEE_NOT_HIRED", "员工在本周期结束时尚未入职");
-        if (comp.getEffectiveDate() != null && comp.getEffectiveDate().isAfter(eligibleStart)) {
-            throw new HrBusinessException("PAYROLL_COMPENSATION_CHANGED", "周期内薪资结构发生变更，请拆分周期或先核定本期薪资结构");
-        }
+
+        List<CompSegment> segments = resolveCompensationSegments(comp, eligibleStart, period.getEndDate());
+        boolean segmentedProration = segments.size() > 1
+                || (comp.getEffectiveDate() != null && comp.getEffectiveDate().isAfter(eligibleStart));
+
         com.fasterxml.jackson.databind.JsonNode policy = basis(comp);
-        boolean fullMonth = period.getStartDate().equals(YearMonth.from(period.getEndDate()).atDay(1))
-                && period.getEndDate().equals(YearMonth.from(period.getEndDate()).atEndOfMonth()) && eligibleStart.equals(period.getStartDate());
-        if (!fullMonth && (!policy.hasNonNull("salaryBasis") || !policy.hasNonNull("prorationBasis") || !policy.hasNonNull("benefitTiming"))) {
+        boolean fullMonth = !segmentedProration
+                && period.getStartDate().equals(YearMonth.from(period.getEndDate()).atDay(1))
+                && period.getEndDate().equals(YearMonth.from(period.getEndDate()).atEndOfMonth())
+                && eligibleStart.equals(period.getStartDate());
+        if (!fullMonth && !segmentedProration
+                && (!policy.hasNonNull("salaryBasis") || !policy.hasNonNull("prorationBasis") || !policy.hasNonNull("benefitTiming"))) {
             throw new HrBusinessException("PAYROLL_BASIS_REQUIRED", "分期或中途入职算薪须先在薪资结构中核定金额口径、分摊方式与社保扣除时点");
         }
         String salaryBasis = policy.path("salaryBasis").asText("MONTHLY");
         String prorationBasis = policy.path("prorationBasis").asText("WORKDAYS");
+        String benefitTiming = policy.path("benefitTiming").asText("FIRST_PAYROLL");
         if (!List.of("MONTHLY", "PER_PERIOD").contains(salaryBasis)
                 || !List.of("WORKDAYS", "CALENDAR_DAYS").contains(prorationBasis)
-                || !List.of("FIRST_PAYROLL", "LAST_PAYROLL").contains(policy.path("benefitTiming").asText("FIRST_PAYROLL"))) {
+                || !List.of("FIRST_PAYROLL", "LAST_PAYROLL").contains(benefitTiming)) {
             throw new HrBusinessException("PAYROLL_BASIS_INVALID", "薪资结构的计薪口径配置无效");
         }
         BigDecimal gross = BigDecimal.ZERO;
@@ -128,29 +135,80 @@ public class HrPayrollCalculationService {
             long periodUnits = "PER_PERIOD".equals(salaryBasis)
                     ? payrollUnits(employee.getId(), period.getStartDate(), period.getEndDate(), prorationBasis) : 0;
             long previousPeriodUnits = 0;
-            for (YearMonth month = YearMonth.from(eligibleStart); !month.isAfter(YearMonth.from(period.getEndDate())); month = month.plusMonths(1)) {
-                LocalDate from = eligibleStart.isAfter(month.atDay(1)) ? eligibleStart : month.atDay(1);
-                LocalDate to = period.getEndDate().isBefore(month.atEndOfMonth()) ? period.getEndDate() : month.atEndOfMonth();
-                LocalDate earnedFrom = employee.getHireDate() != null && employee.getHireDate().isAfter(month.atDay(1)) ? employee.getHireDate() : month.atDay(1);
-                long previous = "PER_PERIOD".equals(salaryBasis) ? previousPeriodUnits
-                        : payrollUnits(employee.getId(), earnedFrom, from.minusDays(1), prorationBasis);
-                long current = payrollUnits(employee.getId(), from, to, prorationBasis);
-                long total = "PER_PERIOD".equals(salaryBasis) ? periodUnits
-                        : payrollUnits(employee.getId(), month.atDay(1), month.atEndOfMonth(), prorationBasis);
-                BigDecimal portion = HrPayrollProration.portion(comp.getTotalSalary(), previous, current, total);
-                monthlyPortions.add(monthPortion(from, to, previous, current, total, portion));
-                gross = gross.add(portion); previousPeriodUnits += current;
+            for (CompSegment segment : segments) {
+                for (YearMonth month = YearMonth.from(segment.start()); !month.isAfter(YearMonth.from(segment.end())); month = month.plusMonths(1)) {
+                    LocalDate from = segment.start().isAfter(month.atDay(1)) ? segment.start() : month.atDay(1);
+                    LocalDate to = segment.end().isBefore(month.atEndOfMonth()) ? segment.end() : month.atEndOfMonth();
+                    LocalDate earnedFrom = employee.getHireDate() != null && employee.getHireDate().isAfter(month.atDay(1)) ? employee.getHireDate() : month.atDay(1);
+                    long previous = "PER_PERIOD".equals(salaryBasis) ? previousPeriodUnits
+                            : payrollUnits(employee.getId(), earnedFrom, from.minusDays(1), prorationBasis);
+                    long current = payrollUnits(employee.getId(), from, to, prorationBasis);
+                    long total = "PER_PERIOD".equals(salaryBasis) ? periodUnits
+                            : payrollUnits(employee.getId(), month.atDay(1), month.atEndOfMonth(), prorationBasis);
+                    BigDecimal portion = HrPayrollProration.portion(segment.comp().getTotalSalary(), previous, current, total);
+                    monthlyPortions.add(monthPortion(from, to, previous, current, total, portion));
+                    gross = gross.add(portion);
+                    previousPeriodUnits += current;
+                }
             }
         }
         Map<String, Object> snapshot = new LinkedHashMap<>(Map.of("name", "计薪口径快照", "type", "PAYROLL_BASIS", "amount", BigDecimal.ZERO,
                 "salaryBasis", salaryBasis, "prorationBasis", prorationBasis,
-                "benefitTiming", policy.path("benefitTiming").asText("FIRST_PAYROLL"), "configuredSalary", amount(comp.getTotalSalary()),
+                "benefitTiming", benefitTiming, "configuredSalary", amount(comp.getTotalSalary()),
                 "eligibleStart", eligibleStart.toString(), "periodEnd", period.getEndDate().toString()));
         snapshot.put("evidenceVersion", 2); snapshot.put("periodStart", period.getStartDate().toString());
-        snapshot.put("fullMonth", fullMonth); snapshot.put("postedFixedGross", amount(gross)); snapshot.put("monthlyPortions", monthlyPortions);
+        snapshot.put("fullMonth", fullMonth); snapshot.put("segmentedProration", segmentedProration);
+        snapshot.put("postedFixedGross", amount(gross)); snapshot.put("monthlyPortions", monthlyPortions);
         snapshot.put("componentAllocation", "PROPORTIONAL_POSTED_FIXED_GROSS");
         return new PayrollBase(amount(gross), snapshot);
     }
+
+    private List<CompSegment> resolveCompensationSegments(HrEmployeeComp fallbackComp, LocalDate eligibleStart, LocalDate periodEnd) {
+        List<HrEmployeeComp> history = compMapper.selectEffectiveActiveAsc(tenantId(), fallbackComp.getEmployeeId(), periodEnd);
+        if (history == null || history.isEmpty()) {
+            LocalDate start = fallbackComp.getEffectiveDate() != null && fallbackComp.getEffectiveDate().isAfter(eligibleStart)
+                    ? fallbackComp.getEffectiveDate() : eligibleStart;
+            return List.of(new CompSegment(start, periodEnd, fallbackComp));
+        }
+        // Collapse records with identical effectiveDate by keeping the latest id
+        LinkedHashMap<LocalDate, HrEmployeeComp> byDate = new LinkedHashMap<>();
+        for (HrEmployeeComp row : history) {
+            if (row.getEffectiveDate() == null || row.getTotalSalary() == null || row.getTotalSalary().signum() < 0) {
+                continue;
+            }
+            byDate.put(row.getEffectiveDate(), row);
+        }
+        HrEmployeeComp initialComp = null;
+        List<HrEmployeeComp> midPeriodChanges = new ArrayList<>();
+        for (HrEmployeeComp row : byDate.values()) {
+            if (!row.getEffectiveDate().isAfter(eligibleStart)) {
+                initialComp = row;
+            } else if (!row.getEffectiveDate().isAfter(periodEnd)) {
+                midPeriodChanges.add(row);
+            }
+        }
+        List<CompSegment> segments = new ArrayList<>();
+        LocalDate cursor = eligibleStart;
+        HrEmployeeComp active = initialComp;
+        for (HrEmployeeComp change : midPeriodChanges) {
+            if (active != null && !cursor.isAfter(change.getEffectiveDate().minusDays(1))) {
+                segments.add(new CompSegment(cursor, change.getEffectiveDate().minusDays(1), active));
+            }
+            cursor = change.getEffectiveDate();
+            active = change;
+        }
+        if (active != null && !cursor.isAfter(periodEnd)) {
+            segments.add(new CompSegment(cursor, periodEnd, active));
+        }
+        if (segments.isEmpty()) {
+            LocalDate start = fallbackComp.getEffectiveDate() != null && fallbackComp.getEffectiveDate().isAfter(eligibleStart)
+                    ? fallbackComp.getEffectiveDate() : eligibleStart;
+            return List.of(new CompSegment(start, periodEnd, fallbackComp));
+        }
+        return segments;
+    }
+
+    private record CompSegment(LocalDate start, LocalDate end, HrEmployeeComp comp) {}
 
     private static Map<String, Object> monthPortion(LocalDate from, LocalDate to, long previous, long current, long total, BigDecimal gross) {
         return Map.of("month", YearMonth.from(from).toString(), "from", from.toString(), "to", to.toString(),
@@ -245,12 +303,17 @@ public class HrPayrollCalculationService {
         List<Map<String, Object>> components = new ArrayList<>(slip.getComponents() == null ? List.of() : slip.getComponents());
         components.removeIf(row -> "个人所得税".equals(row.get("name")) || "TAX_SNAPSHOT".equals(row.get("type")));
         BigDecimal variable = BigDecimal.ZERO;
+        BigDecimal nonTaxableIncome = calculateFixedNonTaxableIncome(components);
         for (HrCompChange change : changeMapper.selectApprovedPayrollVariables(
                 tenantId(), employee.getId(), period.getPeriodId(), period.getStartDate(), period.getEndDate())) {
             BigDecimal value = amount(change.getChangeAmount());
             Map<String, Object> component = new LinkedHashMap<>(); component.put("name", change.getChangeType()); component.put("type", "EARNING"); component.put("amount", value); component.put("changeId", change.getId());
             component.put("sourceType", "COMPENSATION_CHANGE"); component.put("changeVersion", change.getVersion());
             if (change.getEffectiveDate() != null) component.put("effectiveDate", change.getEffectiveDate().toString());
+            if (isTaxExemptComponent(change.getSalaryComponentId())) {
+                component.put("taxable", 0);
+                nonTaxableIncome = nonTaxableIncome.add(value);
+            }
             if ("LEAVE_ENCASHMENT".equals(change.getChangeType())) {
                 component.putAll(encashmentComponents.payrollIdentity(change.getSalaryComponentId()));
             }
@@ -282,8 +345,39 @@ public class HrPayrollCalculationService {
         components.add(Map.of("name", "无薪及部分带薪假扣款", "type", "DEDUCTION", "amount", deductions.leave()));
         BigDecimal gross = amount(slip.getGrossTotal().add(variable));
         BigDecimal cashDeduction = amount(slip.getBenefitAmount()).add(deductions.attendance()).add(deductions.leave());
-        applyTax(slip, period, slab, details, gross, cashDeduction, deductUnverified, false, components);
+        applyTax(slip, period, slab, details, gross, cashDeduction, amount(nonTaxableIncome), deductUnverified, false, components);
         advancePayroll.preview(slip);
+    }
+
+    private boolean isTaxExemptComponent(Long salaryComponentId) {
+        if (salaryComponentId == null || componentMapper == null) {
+            return false;
+        }
+        HrCompComponent comp = componentMapper.selectById(salaryComponentId);
+        return comp != null && Objects.equals(comp.getTenantId(), tenantId()) && Integer.valueOf(0).equals(comp.getTaxable());
+    }
+
+    private BigDecimal calculateFixedNonTaxableIncome(List<Map<String, Object>> components) {
+        if (components == null || components.isEmpty()) {
+            return BigDecimal.ZERO;
+        }
+        BigDecimal total = BigDecimal.ZERO;
+        for (Map<String, Object> row : components) {
+            if (!"EARNING".equals(row.get("type"))) {
+                continue;
+            }
+            Object taxableFlag = row.get("taxable");
+            boolean exempt = Integer.valueOf(0).equals(taxableFlag)
+                    || "0".equals(String.valueOf(taxableFlag))
+                    || Boolean.FALSE.equals(taxableFlag);
+            if (exempt) {
+                BigDecimal val = decimal(row.get("amount"));
+                if (val.signum() > 0) {
+                    total = total.add(val);
+                }
+            }
+        }
+        return total;
     }
 
     public HrSalarySlip correction(Long employeeId, HrPayrollPeriod period, BigDecimal grossAdjustment, BigDecimal deductionAdjustment) {
@@ -296,12 +390,12 @@ public class HrPayrollCalculationService {
         List<Map<String, Object>> components = new ArrayList<>();
         components.add(Map.of("name", "应发补正差额", "type", "EARNING", "amount", amount(grossAdjustment)));
         components.add(Map.of("name", "税前扣除补正差额", "type", "DEDUCTION", "amount", amount(deductionAdjustment)));
-        applyTax(slip, period, slab, configuration.details(slab.getSlabId()), amount(grossAdjustment), amount(deductionAdjustment), false, true, components);
+        applyTax(slip, period, slab, configuration.details(slab.getSlabId()), amount(grossAdjustment), amount(deductionAdjustment), BigDecimal.ZERO, false, true, components);
         return slip;
     }
 
     private void applyTax(HrSalarySlip slip, HrPayrollPeriod period, HrTaxSlab slab, List<HrTaxSlabDetail> details,
-            BigDecimal gross, BigDecimal cashDeduction, boolean deductUnverified, boolean correctionMode, List<Map<String, Object>> components) {
+            BigDecimal gross, BigDecimal cashDeduction, BigDecimal nonTaxableIncome, boolean deductUnverified, boolean correctionMode, List<Map<String, Object>> components) {
         HrEmployee employee = support.employee(slip.getEmployeeId());
         BigDecimal previousRaw = BigDecimal.ZERO;
         BigDecimal previousDeduction = BigDecimal.ZERO;
@@ -333,7 +427,8 @@ public class HrPayrollCalculationService {
         Map<Long, BigDecimal> specialDetails = specialDeductions(employee.getId(), month, deductUnverified, declaredThisMonth);
         BigDecimal special = specialDetails.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal currentDeduction = cashDeduction.add(threshold).add(special);
-        BigDecimal currentRaw = gross.subtract(currentDeduction);
+        BigDecimal safeNonTaxable = nonTaxableIncome == null ? BigDecimal.ZERO : nonTaxableIncome.max(BigDecimal.ZERO);
+        BigDecimal currentRaw = gross.subtract(safeNonTaxable).subtract(currentDeduction);
         HrPayrollTaxCalculator.TaxResult tax = HrPayrollTaxCalculator.calculate(previousRaw, previousDeduction, previousPaid, currentRaw, currentDeduction, brackets(details));
         Map<String, Object> snapshot = new LinkedHashMap<>();
         snapshot.put("name", "累计个税计算快照"); snapshot.put("type", "TAX_SNAPSHOT"); snapshot.put("amount", BigDecimal.ZERO);
@@ -343,6 +438,7 @@ public class HrPayrollCalculationService {
             row.put("from", detail.getFromAmount()); row.put("to", detail.getToAmount()); row.put("rate", detail.getTaxRate()); row.put("quickDeduction", detail.getQuickDeduction());
             return row;
         }).toList());
+        snapshot.put("nonTaxableIncome", amount(safeNonTaxable));
         snapshot.put("currentTaxableIncome", amount(currentRaw)); snapshot.put("currentDeduction", amount(currentDeduction));
         snapshot.put("cumulativeRawIncome", amount(previousRaw.add(currentRaw))); snapshot.put("thresholdApplied", threshold);
         snapshot.put("specialDeductions", specialDetails); snapshot.put("deductUnverified", deductUnverified);
@@ -454,11 +550,20 @@ public class HrPayrollCalculationService {
             long units = "PER_PERIOD".equals(salaryBasis) ? periodUnits : monthUnits.computeIfAbsent(YearMonth.from(date),
                     month -> payrollUnits(employeeId, month.atDay(1), month.atEndOfMonth(), prorationBasis));
             if (units <= 0) throw new HrBusinessException("PAYROLL_WORKDAYS_MISSING", "计薪区间没有有效计薪日，无法换算扣款");
-            BigDecimal dailySalary = comp.getTotalSalary().divide(BigDecimal.valueOf(units), 10, RoundingMode.HALF_UP);
+            BigDecimal dayTotalSalary = effectiveSalaryOnDate(employeeId, date, comp.getTotalSalary());
+            BigDecimal dailySalary = dayTotalSalary.divide(BigDecimal.valueOf(units), 10, RoundingMode.HALF_UP);
             attendanceDeduction = attendanceDeduction.add(dailySalary.multiply(absentDays));
             leaveDeduction = leaveDeduction.add(dailySalary.multiply(unpaidDays));
         }
         return new PayrollDeductions(amount(attendanceDeduction), amount(leaveDeduction));
+    }
+
+    private BigDecimal effectiveSalaryOnDate(Long employeeId, LocalDate date, BigDecimal fallback) {
+        List<HrEmployeeComp> rows = compMapper.selectEffectiveActiveTopN(tenantId(), employeeId, date, 1);
+        if (rows != null && !rows.isEmpty() && rows.get(0).getTotalSalary() != null) {
+            return rows.get(0).getTotalSalary();
+        }
+        return fallback;
     }
 
     private Map<Long, BigDecimal> specialDeductions(Long employeeId, YearMonth month, boolean deductUnverified, Map<Long, BigDecimal> alreadyUsed) {

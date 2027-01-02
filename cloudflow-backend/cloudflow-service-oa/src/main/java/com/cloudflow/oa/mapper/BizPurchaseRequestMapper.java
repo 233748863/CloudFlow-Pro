@@ -35,6 +35,8 @@ public interface BizPurchaseRequestMapper extends BaseMapper<BizPurchaseRequest>
      */
     PurchaseRequestVO selectRequestWithItems(@Param("id") Long id);
 
+    PurchaseRequestVO selectWithItemsByPaymentRequestId(@Param("paymentRequestId") Long paymentRequestId);
+
     PurchaseRequestVO selectPrintableWithItems(@Param("id") Long id, @Param("tenantId") Long tenantId,
                                                @Param("dataScope") DataScope dataScope);
 

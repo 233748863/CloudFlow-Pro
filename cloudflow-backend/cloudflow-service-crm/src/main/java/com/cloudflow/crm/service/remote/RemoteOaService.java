@@ -97,6 +97,19 @@ public interface RemoteOaService {
         private Long sourceId;
         private Integer sourceVersion;
         private Integer opportunityVersion;
+        private java.util.List<ContractDraftLine> lines;
+    }
+
+    @Data
+    class ContractDraftLine {
+        private String productNo;
+        private String productName;
+        private String spec;
+        private String unit;
+        private BigDecimal quantity;
+        private BigDecimal unitPrice;
+        private BigDecimal discountRate;
+        private BigDecimal lineAmount;
     }
 
     @Data

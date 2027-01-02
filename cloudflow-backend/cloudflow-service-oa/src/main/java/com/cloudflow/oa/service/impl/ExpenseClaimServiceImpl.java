@@ -539,7 +539,12 @@ public class ExpenseClaimServiceImpl extends ServiceImpl<BizExpenseClaimMapper, 
         BigDecimal totalExceeded = BigDecimal.ZERO;
         boolean anyExceeded = false;
 
-        if (items == null || items.isEmpty()) {
+        List<OaBudgetSubjectAggregator.SubjectBucket> buckets = OaBudgetSubjectAggregator.aggregateExpenseItems(
+                items,
+                claim.getBudgetSubjectCode(),
+                claim.getBudgetSubjectName(),
+                claim.getTotalAmount());
+        if (buckets.isEmpty()) {
             BudgetReserveResult reserveResult = oaBudgetService.reserveBudgetWithFallback(
                     OaBusinessTypes.EXPENSE_CLAIM,
                     claim.getId(),
@@ -560,7 +565,7 @@ public class ExpenseClaimServiceImpl extends ServiceImpl<BizExpenseClaimMapper, 
                 }
             }
         } else {
-            for (BizExpenseItem item : items) {
+            for (OaBudgetSubjectAggregator.SubjectBucket bucket : buckets) {
                 BudgetReserveResult reserveResult = oaBudgetService.reserveBudgetWithFallback(
                         OaBusinessTypes.EXPENSE_CLAIM,
                         claim.getId(),
@@ -569,10 +574,10 @@ public class ExpenseClaimServiceImpl extends ServiceImpl<BizExpenseClaimMapper, 
                         claim.getDeptName(),
                         claim.getProjectId(),
                         claim.getProjectName(),
-                        StringUtils.hasText(item.getBudgetSubjectCode()) ? item.getBudgetSubjectCode() : claim.getBudgetSubjectCode(),
-                        StringUtils.hasText(item.getBudgetSubjectName()) ? item.getBudgetSubjectName() : claim.getBudgetSubjectName(),
-                        item.getAmount(),
-                        "报销明细占用预算"
+                        bucket.subjectCode(),
+                        bucket.subjectName(),
+                        bucket.amount(),
+                        "报销按科目聚合占用预算"
                 );
                 if (reserveResult != null && !reserveResult.isAccepted()) {
                     anyExceeded = true;
@@ -596,10 +601,32 @@ public class ExpenseClaimServiceImpl extends ServiceImpl<BizExpenseClaimMapper, 
         if (claim == null || claim.getId() == null) {
             return;
         }
-        ExpenseClaimVO detail = getClaimWithItems(claim.getId());
-        List<ExpenseItemVO> items = detail == null ? null : detail.getItems();
-        if (items == null || items.isEmpty()) {
-            oaBudgetService.writeoffBudget(
+        boolean allowOverrun = Integer.valueOf(1).equals(claim.getBudgetExceeded());
+        List<BizExpenseItem> items = expenseItemMapper.selectByClaimId(claim.getId());
+        List<OaBudgetSubjectAggregator.SubjectBucket> buckets = OaBudgetSubjectAggregator.aggregateExpenseItems(
+                items,
+                claim.getBudgetSubjectCode(),
+                claim.getBudgetSubjectName(),
+                claim.getTotalAmount());
+        if (buckets.isEmpty()) {
+            executeExpenseWriteoff(claim, claim.getBudgetSubjectCode(), claim.getBudgetSubjectName(),
+                    claim.getTotalAmount(), "报销完成核销预算", allowOverrun);
+            return;
+        }
+        for (OaBudgetSubjectAggregator.SubjectBucket bucket : buckets) {
+            executeExpenseWriteoff(claim, bucket.subjectCode(), bucket.subjectName(),
+                    bucket.amount(), "报销按科目聚合核销预算", allowOverrun);
+        }
+    }
+
+    private void executeExpenseWriteoff(BizExpenseClaim claim,
+                                        String subjectCode,
+                                        String subjectName,
+                                        BigDecimal amount,
+                                        String remark,
+                                        boolean allowOverrun) {
+        if (allowOverrun) {
+            oaBudgetService.writeoffBudgetAllowOverrun(
                     OaBusinessTypes.EXPENSE_CLAIM,
                     claim.getId(),
                     claim.getClaimNo(),
@@ -607,27 +634,25 @@ public class ExpenseClaimServiceImpl extends ServiceImpl<BizExpenseClaimMapper, 
                     claim.getDeptName(),
                     claim.getProjectId(),
                     claim.getProjectName(),
-                    claim.getBudgetSubjectCode(),
-                    claim.getBudgetSubjectName(),
-                    claim.getTotalAmount(),
-                    "报销完成核销预算"
+                    subjectCode,
+                    subjectName,
+                    amount,
+                    remark + "（超预算特批）"
             );
             return;
         }
-        for (ExpenseItemVO item : items) {
-            oaBudgetService.writeoffBudget(
-                    OaBusinessTypes.EXPENSE_CLAIM,
-                    claim.getId(),
-                    claim.getClaimNo(),
-                    claim.getDeptId(),
-                    claim.getDeptName(),
-                    claim.getProjectId(),
-                    claim.getProjectName(),
-                    StringUtils.hasText(item.getBudgetSubjectCode()) ? item.getBudgetSubjectCode() : claim.getBudgetSubjectCode(),
-                    StringUtils.hasText(item.getBudgetSubjectName()) ? item.getBudgetSubjectName() : claim.getBudgetSubjectName(),
-                    item.getAmount(),
-                    "报销明细核销预算"
-            );
-        }
+        oaBudgetService.writeoffBudget(
+                OaBusinessTypes.EXPENSE_CLAIM,
+                claim.getId(),
+                claim.getClaimNo(),
+                claim.getDeptId(),
+                claim.getDeptName(),
+                claim.getProjectId(),
+                claim.getProjectName(),
+                subjectCode,
+                subjectName,
+                amount,
+                remark
+        );
     }
 }

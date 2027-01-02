@@ -154,7 +154,13 @@ public class ParticipantResolver {
             return Collections.emptyList();
         }
 
-        String mode = (stopRule != null && stopRule.getMode() != null) ? stopRule.getMode() : "MAX_LEVEL";
+        String rawMode = (stopRule != null && stopRule.getMode() != null) ? stopRule.getMode().trim().toUpperCase() : "MAX_LEVEL";
+        String mode = switch (rawMode) {
+            case "JOB_LEVEL" -> "UNTIL_JOB_LEVEL";
+            case "ROLE" -> "UNTIL_ROLE";
+            case "DEPT_DEPTH" -> "UNTIL_DEPT_DEPTH";
+            default -> rawMode;
+        };
         int maxLevel = (stopRule != null && stopRule.getMaxLevel() != null && stopRule.getMaxLevel() > 0)
                 ? stopRule.getMaxLevel() : 3;
 

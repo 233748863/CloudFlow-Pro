@@ -146,6 +146,14 @@
                OR (end_time &gt;= #{fromTime} AND end_time &lt; #{toTime}))
     </select>
 
+    <select id="selectActiveTenantIdsInRange" resultType="long">
+        SELECT DISTINCT tenant_id
+        FROM wf_instance
+        WHERE deleted = 0
+          AND ((start_time &gt;= #{fromTime} AND start_time &lt; #{toTime})
+               OR (end_time &gt;= #{fromTime} AND end_time &lt; #{toTime}))
+    </select>
+
     <select id="selectRunningStale" resultType="com.cloudflow.workflow.domain.entity.WfInstance">
         SELECT <include refid="BaseColumns"/>
         FROM wf_instance

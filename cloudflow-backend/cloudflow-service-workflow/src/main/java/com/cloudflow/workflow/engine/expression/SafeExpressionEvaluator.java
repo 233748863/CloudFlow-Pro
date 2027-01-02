@@ -48,7 +48,7 @@ public class SafeExpressionEvaluator {
         String op = rule.getOperator() == null ? "EQ" : rule.getOperator().trim().toUpperCase(Locale.ROOT);
         return switch (op) {
             case "EQ", "==" -> equalsSmart(actual, expected);
-            case "NE", "!=" -> !equalsSmart(actual, expected);
+            case "NE", "NEQ", "!=" -> !equalsSmart(actual, expected);
             case "GT", ">" -> compareNumericOrString(actual, expected) > 0;
             case "GTE", ">=" -> compareNumericOrString(actual, expected) >= 0;
             case "LT", "<" -> compareNumericOrString(actual, expected) < 0;
@@ -57,8 +57,8 @@ public class SafeExpressionEvaluator {
             case "NOT_CONTAINS" -> !containsValue(actual, expected);
             case "IN" -> inCollection(actual, expected);
             case "NOT_IN" -> !inCollection(actual, expected);
-            case "IS_EMPTY" -> isEmpty(actual);
-            case "IS_NOT_EMPTY" -> !isEmpty(actual);
+            case "IS_EMPTY", "EMPTY" -> isEmpty(actual);
+            case "IS_NOT_EMPTY", "NOT_EMPTY" -> !isEmpty(actual);
             default -> false;
         };
     }

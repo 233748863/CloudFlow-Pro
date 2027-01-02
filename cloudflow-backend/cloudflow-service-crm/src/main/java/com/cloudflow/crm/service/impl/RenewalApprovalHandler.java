@@ -59,7 +59,10 @@ public class RenewalApprovalHandler implements ApprovalResultHandler {
         if (renewedContractId == null) {
             renewedContractId = createRenewedContractDraft(renewal);
         }
-        createRenewedReceivablePlan(renewal, renewedContractId);
+        // 不在合同草稿阶段提前虚挂 PLANNED 应收，避免未签约即虚增回款计划与占用客户信用额度；
+        // 待 OA 续约合同正式审批签约后，由合同回款同步机制生成真实应收计划。
+        log.info("CRM 续约审批通过已生成商机与 OA 合同草稿，应收计划待合同签约后创建: renewalId={}, opportunityId={}, contractId={}",
+                renewal.getRenewalId(), renewedOpportunityId, renewedContractId);
 
         if (renewedOpportunityId != null || renewedContractId != null) {
             renewal.setRenewedOpportunityId(renewedOpportunityId);
@@ -111,7 +114,7 @@ public class RenewalApprovalHandler implements ApprovalResultHandler {
         opportunity.setOpportunityName((StringUtils.hasText(renewal.getRenewalName())
                 ? renewal.getRenewalName() : "客户续约") + " [续约]");
         opportunity.setStage(CrmConstants.OpportunityStage.WON);
-        opportunity.setStatus("WON");
+        opportunity.setStatus(CrmConstants.OpportunityStatus.CLOSED);
         BigDecimal amount = renewal.getRenewalAmount() != null ? renewal.getRenewalAmount() : BigDecimal.ZERO;
         opportunity.setExpectedAmount(amount);
         opportunity.setWinRate(new BigDecimal("100"));

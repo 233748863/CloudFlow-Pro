@@ -48,6 +48,14 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
           AND IFNULL(available_amount, 0) + LEAST(IFNULL(reserved_amount, 0), #{amount}) &gt;= #{amount}
     </update>
 
+    <update id="forceWriteoffAmount">
+        UPDATE oa_budget_line
+        SET available_amount = IFNULL(available_amount, 0) + LEAST(IFNULL(reserved_amount, 0), #{amount}) - #{amount},
+            actual_amount = IFNULL(actual_amount, 0) + #{amount},
+            reserved_amount = IFNULL(reserved_amount, 0) - LEAST(IFNULL(reserved_amount, 0), #{amount})
+        WHERE line_id = #{lineId}
+    </update>
+
     <update id="adjustAmount">
         UPDATE oa_budget_line
         SET amount = IFNULL(amount, 0) + #{amount},

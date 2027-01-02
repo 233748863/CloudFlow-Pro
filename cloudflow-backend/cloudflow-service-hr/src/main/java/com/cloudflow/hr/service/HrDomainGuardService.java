@@ -38,7 +38,7 @@ public class HrDomainGuardService {
     private static final TypeReference<LinkedHashMap<String, Object>> MAP_TYPE = new TypeReference<>() {};
 
     private static final Set<String> HIGH_SENSITIVE_ROLES = Set.of(
-            "admin", "super_admin", "hr_admin", "hr_manager", "hr_specialist"
+            "admin", "super_admin", "platform_admin", "hr_admin", "hr_manager", "hr_specialist"
     );
 
     private static final Set<String> MASK_COLUMNS = Set.of(

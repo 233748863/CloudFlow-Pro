@@ -51,7 +51,6 @@ import {
 } from './_components/CrmCustomerActionDialogs';
 import {
   batchGetCrmRecordCustomFieldValues,
-  filterCrmRecordsByCustomFields,
   getCrmWorkspaceMetadata,
   type CrmCustomFieldDefVO,
   type CrmSavedViewVO,
@@ -346,23 +345,20 @@ export function CrmCustomerWorkspacePage({
   }, [workspaceMetaQuery.data, defaultViewApplied, applySavedView]);
 
   const hasCustomFilters = customFilterDsl.conditions.length > 0;
+  const customFilterJson = React.useMemo(
+    () =>
+      hasCustomFilters
+        ? JSON.stringify({
+            logic: customFilterDsl.logic,
+            conditions: customFilterDsl.conditions,
+          })
+        : undefined,
+    [hasCustomFilters, customFilterDsl],
+  );
   const effectivePageSize =
-    hasCustomFilters || viewMode === 'KANBAN' || viewMode === 'GROUPED'
-      ? Math.max(pageSize, 100)
-      : pageSize;
+    viewMode === 'KANBAN' || viewMode === 'GROUPED' ? Math.max(pageSize, 100) : pageSize;
 
-  // 自定义字段强类型索引列过滤（返回匹配的 customerId 集合）
-  const customFilterQuery = useQuery({
-    queryKey: ['crm-custom-field-filter', 'CUSTOMER', customFilterDsl],
-    queryFn: () =>
-      filterCrmRecordsByCustomFields('CUSTOMER', {
-        logic: customFilterDsl.logic,
-        conditions: customFilterDsl.conditions,
-      }),
-    enabled: hasCustomFilters,
-  });
-
-  // 单接口高密度分页查询（SQL LEFT JOIN 带出所有聚合字段与筛选胶囊实时计数）
+  // 单接口高密度分页查询（自定义字段筛选已下推至服务端 SQL，彻底消除 100 条截断漏数）
   const listQuery = useQuery({
     queryKey: [
       'stage0',
@@ -373,6 +369,7 @@ export function CrmCustomerWorkspacePage({
       healthLevel,
       territoryId,
       orderBy,
+      customFilterJson,
       pageNum,
       effectivePageSize,
     ],
@@ -385,23 +382,17 @@ export function CrmCustomerWorkspacePage({
         territoryId: territoryId ? Number(territoryId) : undefined,
         orderBy,
         orderDirection: 'DESC',
+        customFilterJson,
         pageNum,
         pageSize: effectivePageSize,
       }),
     placeholderData: (prev) => prev,
   });
 
-  const displayedItems = React.useMemo<CrmCustomerListItem[]>(() => {
-    const rawItems = listQuery.data?.items ?? [];
-    if (!hasCustomFilters) {
-      return rawItems;
-    }
-    if (!customFilterQuery.data?.filterApplied) {
-      return rawItems;
-    }
-    const matchedSet = new Set<number>(customFilterQuery.data.matchedRecordIds);
-    return rawItems.filter((item) => matchedSet.has(item.customerId));
-  }, [listQuery.data?.items, hasCustomFilters, customFilterQuery.data]);
+  const displayedItems = React.useMemo<CrmCustomerListItem[]>(
+    () => listQuery.data?.items ?? [],
+    [listQuery.data?.items],
+  );
 
   const displayedCustomerIds = React.useMemo(
     () => displayedItems.map((item) => item.customerId),
@@ -1037,11 +1028,7 @@ export function CrmCustomerWorkspacePage({
           canManageViews={Boolean(workspaceMetaQuery.data?.canManageViews)}
           canShareViews={Boolean(workspaceMetaQuery.data?.canShareViews)}
           standardGroupByOptions={standardGroupByOptions}
-          matchedCustomCount={
-            hasCustomFilters && customFilterQuery.data?.filterApplied
-              ? customFilterQuery.data.totalMatched
-              : null
-          }
+          matchedCustomCount={hasCustomFilters ? (listQuery.data?.total ?? 0) : null}
           onSelectView={applySavedView}
           onDisplayModeChange={setViewMode}
           onGroupByFieldChange={setGroupByField}
@@ -1061,7 +1048,7 @@ export function CrmCustomerWorkspacePage({
         {viewMode === 'KANBAN' || viewMode === 'GROUPED' ? (
           <CrmDynamicKanbanView
             items={displayedItems}
-            loading={listQuery.isLoading || (hasCustomFilters && customFilterQuery.isFetching)}
+            loading={listQuery.isLoading}
             layout={viewMode}
             groupByField={groupByField}
             fields={customFields}
@@ -1225,11 +1212,11 @@ export function CrmCustomerWorkspacePage({
           </div>
         ) : (
           <CrmTable
-            trayTitle={`客户档案清单（共 ${hasCustomFilters ? displayedItems.length : (listQuery.data?.total ?? 0)} 家）`}
+            trayTitle={`客户档案清单（共 ${listQuery.data?.total ?? 0} 家）`}
             columns={tableColumns}
             data={displayedItems}
             rowKey={(row) => row.customerId}
-            loading={listQuery.isLoading || (hasCustomFilters && customFilterQuery.isFetching)}
+            loading={listQuery.isLoading}
             selectedRowKey={selectedCustomerId}
             onRowClick={(row) => {
               setDrawerTab('overview');

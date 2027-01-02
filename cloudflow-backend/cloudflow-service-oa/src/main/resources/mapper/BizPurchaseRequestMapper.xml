@@ -126,6 +126,28 @@
         <include refid="requestWithItems"/>
     </select>
 
+    <select id="selectWithItemsByPaymentRequestId" resultMap="PurchaseRequestWithItemsMap">
+        SELECT
+            r.*,
+            i.id AS item_id,
+            i.tenant_id AS item_tenant_id,
+            i.purchase_id,
+            i.rfq_item_id AS item_rfq_item_id,
+            i.consumable_id,
+            i.consumable_name,
+            i.model,
+            i.unit,
+            i.quantity,
+            i.unit_price,
+            i.amount AS item_amount,
+            i.received_quantity,
+            i.budget_subject_code AS item_budget_subject_code,
+            i.budget_subject_name AS item_budget_subject_name
+        FROM biz_purchase_request r
+        LEFT JOIN biz_purchase_item i ON r.id = i.purchase_id AND r.tenant_id = i.tenant_id
+        WHERE r.payment_request_id = #{paymentRequestId} AND r.deleted = '0'
+    </select>
+
     <select id="selectPrintableWithItems" resultMap="PurchaseRequestWithItemsMap">
         <include refid="requestWithItems"/>
         AND r.tenant_id = #{tenantId}

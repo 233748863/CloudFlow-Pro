@@ -418,7 +418,49 @@ public class CrmQuoteServiceImpl extends CrmServiceSupport<CrmQuoteMapper, CrmQu
         request.setSourceType("CRM_QUOTE");
         request.setSourceId(quote.getQuoteId());
         request.setSourceVersion(quote.getVersion());
-        request.setRemark("由CRM报价 " + quote.getQuoteNo() + " 生成");
+        List<CrmQuoteLine> quoteLines = listQuoteLines(quoteId);
+        List<RemoteOaService.ContractDraftLine> draftLines = new ArrayList<>();
+        StringBuilder remarkBuilder = new StringBuilder("由CRM报价 " + quote.getQuoteNo() + " 生成");
+        if (quoteLines != null && !quoteLines.isEmpty()) {
+            remarkBuilder.append("\n【产品明细】");
+            int idx = 1;
+            for (CrmQuoteLine line : quoteLines) {
+                if (line == null) {
+                    continue;
+                }
+                RemoteOaService.ContractDraftLine draftLine = new RemoteOaService.ContractDraftLine();
+                draftLine.setProductNo(line.getProductNo());
+                draftLine.setProductName(line.getProductName());
+                draftLine.setSpec(line.getSpec());
+                draftLine.setUnit(line.getUnit());
+                draftLine.setQuantity(line.getQuantity());
+                draftLine.setUnitPrice(line.getUnitPrice());
+                draftLine.setDiscountRate(line.getDiscountRate());
+                draftLine.setLineAmount(line.getLineAmount());
+                draftLines.add(draftLine);
+
+                if (idx > 1) {
+                    remarkBuilder.append("；");
+                }
+                remarkBuilder.append(idx++).append(".")
+                        .append(StringUtils.hasText(line.getProductName()) ? line.getProductName() : "未命名产品");
+                if (StringUtils.hasText(line.getSpec())) {
+                    remarkBuilder.append("(").append(line.getSpec()).append(")");
+                }
+                if (line.getQuantity() != null) {
+                    remarkBuilder.append(" x ").append(line.getQuantity().stripTrailingZeros().toPlainString());
+                    if (StringUtils.hasText(line.getUnit())) {
+                        remarkBuilder.append(line.getUnit());
+                    }
+                }
+                if (line.getLineAmount() != null) {
+                    remarkBuilder.append(" = ").append(line.getLineAmount().toPlainString());
+                }
+            }
+        }
+        String remark = remarkBuilder.toString();
+        request.setRemark(remark.length() > 1900 ? remark.substring(0, 1900) : remark);
+        request.setLines(draftLines);
 
         R<Long> response = remoteOaService.createContract("true", "cloudflow-service-crm", request);
         if (response == null || !response.isSuccess()) {

@@ -11,6 +11,7 @@ export interface CrmCustomerQueryParams {
   industry?: string;
   orderBy?: string;
   orderDirection?: 'ASC' | 'DESC';
+  customFilterJson?: string;
   pageNum?: number;
   pageSize?: number;
 }

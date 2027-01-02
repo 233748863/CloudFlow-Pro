@@ -268,13 +268,31 @@ public class ExecutionEngine {
                 notifyUsers, instance.getInstanceId(), null, terminalStatus.name(),
                 instance.getBusinessType(), instance.getBusinessId());
 
-        // 4. 若当前是同步子流程，唤醒父流程继续推进
-        if (instance.getParentInstanceId() != null && !instance.getParentInstanceId().isBlank()
-                && terminalStatus.isApprovedOutcome()) {
+        // 4. 若当前是同步子流程，回写 outputMapping 并唤醒/联动父流程（子流程驳回或终止不再令父流程永久挂死）
+        if (instance.getParentInstanceId() != null && !instance.getParentInstanceId().isBlank()) {
             WfInstance parent = instanceMapper.selectByTenantAndId(instance.getTenantId(), instance.getParentInstanceId());
             if (parent != null && InstanceStatus.RUNNING.name().equals(parent.getStatus())) {
-                ExecutionContext parentCtx = buildContext(parent, ctx.getOperatorId(), ctx.getOperatorName(), "子流程完成自动推进");
-                advanceFromCompletedNode(parentCtx, instance.getParentNodeKey(), null);
+                ExecutionContext parentCtx = buildContext(parent, ctx.getOperatorId(), ctx.getOperatorName(),
+                        terminalStatus.isApprovedOutcome() ? "子流程完成自动推进" : "子流程未通过联动终止");
+                NodeDef parentNode = parentCtx.getGraph() != null ? parentCtx.getGraph().node(instance.getParentNodeKey()) : null;
+                com.cloudflow.workflow.domain.dsl.WorkflowGraphDsl.NodeConfig parentCfg = parentNode != null && parentNode.getConfig() != null
+                        ? parentNode.getConfig() : new com.cloudflow.workflow.domain.dsl.WorkflowGraphDsl.NodeConfig();
+                if (terminalStatus.isApprovedOutcome()) {
+                    if (parentCfg.getOutputMapping() != null && !parentCfg.getOutputMapping().isEmpty()) {
+                        Map<String, Object> childVars = ctx.mergedVariables();
+                        for (Map.Entry<String, String> mapping : parentCfg.getOutputMapping().entrySet()) {
+                            if (mapping.getKey() != null && mapping.getValue() != null) {
+                                parentCtx.getFormData().put(mapping.getKey(), childVars.get(mapping.getValue()));
+                            }
+                        }
+                        persistInstanceJsonFields(parentCtx);
+                    }
+                    advanceFromCompletedNode(parentCtx, instance.getParentNodeKey(), null);
+                } else if ("SYNC".equalsIgnoreCase(parentCfg.getSubProcessMode())) {
+                    String reason = "子流程「" + instance.getProcessName() + "」未通过(" + terminalStatus.name() + ")"
+                            + (comment != null && !comment.isBlank() ? "：" + comment : "");
+                    completeInstance(parentCtx, InstanceStatus.REJECTED, reason, reason);
+                }
             }
         }
     }

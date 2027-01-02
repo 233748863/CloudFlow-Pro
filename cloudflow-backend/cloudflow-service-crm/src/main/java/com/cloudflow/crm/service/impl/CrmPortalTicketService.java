@@ -202,6 +202,8 @@ public class CrmPortalTicketService {
         PortalTicketVO ticket = portal.detail(identity, ticketId);
         if (ticket == null) throw unavailable();
         ticket.setAttachments(ticketFiles(ticketId));
+        List<com.cloudflow.common.core.domain.PortalTicketMessageVO> messages = portal.ticketMessages(identity.tenantId(), ticketId);
+        ticket.setMessages(messages == null ? List.of() : messages);
         return ticket;
     }
 

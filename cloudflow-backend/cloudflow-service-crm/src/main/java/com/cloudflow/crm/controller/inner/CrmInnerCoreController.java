@@ -15,9 +15,12 @@ import com.cloudflow.common.message.api.MessageSourceCheck;
 import com.cloudflow.common.message.api.MessageSourceResult;
 import com.cloudflow.common.security.annotation.Inner;
 import com.cloudflow.common.security.file.FilePreviewAccess;
+import com.cloudflow.common.tenant.TenantBroker;
+import com.cloudflow.crm.domain.CrmActivity;
 import com.cloudflow.crm.domain.CrmEmailRecord;
 import com.cloudflow.crm.domain.dto.ReceivableInvoiceSyncDTO;
 import com.cloudflow.crm.domain.vo.CrmPerformanceSummaryVO;
+import com.cloudflow.crm.mapper.CrmActivityMapper;
 import com.cloudflow.crm.service.ICrmPerformanceQueryService;
 import com.cloudflow.crm.service.ICrmReceivableService;
 import com.cloudflow.crm.service.deal.CrmContractPerformanceService;
@@ -68,8 +71,18 @@ public class CrmInnerCoreController {
     private final CrmEmailMessageSourceService emailMessageSources;
     private final CrmOpportunityReminderService opportunityReminders;
     private final CrmActivityMessageSourceService activityMessageSources;
+    private final CrmActivityMapper activityMapper;
 
     public record SourceRequest(String eventId) { }
+
+    public record AutomationActivityRequest(
+            Long tenantId,
+            Long customerId,
+            String customerName,
+            String subject,
+            String description,
+            Long ownerId,
+            String ownerName) { }
 
     @GetMapping("/activity/participant-busy")
     @Inner(allowedServices = "cloudflow-service-oa")
@@ -223,5 +236,45 @@ public class CrmInnerCoreController {
     @SysLog(value = "读取内部客户邮件私有附件", logParams = false)
     public R<List<MessageAttachment>> messageAttachments(@RequestBody MessageSourceCheck request) {
         return R.ok(emailArchiveSource.attachments(request));
+    }
+
+    @PostMapping("/automation/activities")
+    @Inner(allowedServices = "cloudflow-auth")
+    @RepeatSubmit.Disabled
+    @SysLog(value = "无代码自动化创建CRM跟进任务", logParams = false)
+    public R<Long> createAutomationActivity(@RequestBody AutomationActivityRequest request) {
+        if (request == null || request.tenantId() == null || request.tenantId() <= 0) {
+            return R.fail("缺少有效租户ID");
+        }
+        return TenantBroker.applyAs(request.tenantId(), tid -> {
+            LocalDateTime now = LocalDateTime.now();
+            CrmActivity activity = new CrmActivity();
+            activity.setTenantId(tid);
+            activity.setActivityNo("HD" + System.currentTimeMillis());
+            activity.setActivityType("TASK");
+            activity.setSubject(request.subject() == null || request.subject().isBlank() ? "自动化跟进任务" : request.subject().trim());
+            activity.setDescription(request.description() == null ? "" : request.description());
+            activity.setStatus("PLANNED");
+            activity.setPriority("MEDIUM");
+            activity.setStartTime(now);
+            activity.setEndTime(now.plusHours(2));
+            activity.setAllDayFlag(0);
+            activity.setDurationMinutes(120);
+            activity.setOverdueFlag(0);
+            activity.setBizType("CUSTOMER");
+            activity.setBizId(request.customerId());
+            activity.setCustomerId(request.customerId());
+            activity.setCustomerName(request.customerName());
+            activity.setOwnerId(request.ownerId() != null ? request.ownerId() : 1L);
+            activity.setOwnerName(request.ownerName() != null && !request.ownerName().isBlank() ? request.ownerName() : "系统自动化");
+            activity.setDeleted(0);
+            activity.setVersion(0);
+            activity.setCreateBy("system-auto");
+            activity.setCreateTime(now);
+            activity.setUpdateBy("system-auto");
+            activity.setUpdateTime(now);
+            activityMapper.insert(activity);
+            return R.ok(activity.getActivityId());
+        });
     }
 }

@@ -42,6 +42,7 @@ import com.cloudflow.hr.mapper.HrCompStructureMapper;
 import com.cloudflow.hr.mapper.HrEmployeeBenefitMapper;
 import com.cloudflow.hr.mapper.HrEmployeeCompMapper;
 import com.cloudflow.hr.mapper.HrEmployeeMapper;
+import com.cloudflow.hr.mapper.HrPerformanceSalaryAdjustmentMapper;
 import com.cloudflow.hr.mapper.HrPositionMapper;
 import com.cloudflow.hr.mapper.HrTaxDeductionMapper;
 import com.cloudflow.hr.mapper.HrTaxProfileMapper;
@@ -50,6 +51,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -69,12 +73,14 @@ import java.util.stream.Collectors;
 public class HrCompensationConfigService {
 
     private static final Set<String> SYSTEM_COMP_CHANGE_SOURCES = Set.of("HR_OVERTIME", "HR_REFERRAL", "CRM_COMMISSION");
+    private static final Set<String> BASE_SALARY_CHANGE_TYPES = Set.of("ADJUST", "PERFORMANCE", "PROMOTION", "PROBATION", "DEMOTION");
 
     private final HrCompComponentMapper componentMapper;
     private final HrCompStructureMapper structureMapper;
     private final HrCompGradeMapper gradeMapper;
     private final HrEmployeeCompMapper employeeCompMapper;
     private final HrCompChangeMapper compChangeMapper;
+    private final HrPerformanceSalaryAdjustmentMapper performanceSalaryAdjustmentMapper;
     private final HrBenefitSchemeMapper benefitSchemeMapper;
     private final HrEmployeeBenefitMapper employeeBenefitMapper;
     private final HrTaxProfileMapper taxProfileMapper;
@@ -480,14 +486,114 @@ public class HrCompensationConfigService {
             if (!"APPROVED".equals(existing.getStatus())) {
                 throw new HrBusinessException("INVALID_COMP_CHANGE_STATE", "仅已审批通过的调薪单可执行生效");
             }
+            LocalDateTime now = LocalDateTime.now();
+            String operator = guardService.currentUserName();
             existing.setStatus("EFFECTIVE");
-            existing.setUpdateBy(guardService.currentUserName());
-            existing.setUpdateTime(LocalDateTime.now());
+            existing.setUpdateBy(operator);
+            existing.setUpdateTime(now);
             compChangeMapper.updateById(existing);
+            materializeEffectiveEmployeeComp(existing, operator, now);
+            performanceSalaryAdjustmentMapper.updateStatusByCompChangeId(
+                    guardService.currentTenantId(), existing.getId(), "EFFECTIVE", now);
             guardService.writeAuditLog("hr_comp_change", id, "EFFECTIVE", snapshot, existing);
             return;
         }
         throw new HrBusinessException("UNSUPPORTED_ACTION", "不支持的调薪变更动作：" + action);
+    }
+
+    private void materializeEffectiveEmployeeComp(HrCompChange compChange, String operator, LocalDateTime now) {
+        String changeType = compChange.getChangeType() == null
+                ? "" : compChange.getChangeType().trim().toUpperCase(Locale.ROOT);
+        if (!BASE_SALARY_CHANGE_TYPES.contains(changeType)
+                || compChange.getEmployeeId() == null
+                || compChange.getAfterTotal() == null
+                || compChange.getAfterTotal().signum() < 0) {
+            return;
+        }
+        Long tenantId = guardService.currentTenantId();
+        LocalDate effectiveDate = compChange.getEffectiveDate() != null ? compChange.getEffectiveDate() : LocalDate.now();
+        List<HrEmployeeComp> activeRows = employeeCompMapper.selectEffectiveActiveTopN(
+                tenantId, compChange.getEmployeeId(), effectiveDate, 1);
+        HrEmployeeComp base = activeRows.isEmpty()
+                ? employeeCompMapper.selectLatestByEmployee(compChange.getEmployeeId())
+                : activeRows.get(0);
+        if (base == null || base.getStructureId() == null) {
+            return;
+        }
+        BigDecimal afterTotal = compChange.getAfterTotal().setScale(2, RoundingMode.HALF_UP);
+        Map<String, Object> nextValues = scaleComponentValues(base.getComponentValues(), base.getTotalSalary(), afterTotal);
+
+        HrEmployeeComp nextComp = new HrEmployeeComp();
+        nextComp.setTenantId(tenantId);
+        nextComp.setEmployeeId(compChange.getEmployeeId());
+        nextComp.setStructureId(base.getStructureId());
+        nextComp.setGradeId(base.getGradeId());
+        nextComp.setComponentValues(nextValues);
+        nextComp.setTotalSalary(afterTotal);
+        nextComp.setEffectiveDate(effectiveDate);
+        nextComp.setStatus("ACTIVE");
+        nextComp.setDeleted(0);
+        nextComp.setVersion(0);
+        nextComp.setCreateBy(operator);
+        nextComp.setUpdateBy(operator);
+        nextComp.setCreateTime(now);
+        nextComp.setUpdateTime(now);
+        employeeCompMapper.insert(nextComp);
+        guardService.writeAuditLog("hr_employee_comp", nextComp.getId(), "EFFECTIVE_FROM_COMP_CHANGE", base, nextComp);
+    }
+
+    private Map<String, Object> scaleComponentValues(Map<String, Object> currentValues,
+                                                     BigDecimal beforeTotal,
+                                                     BigDecimal afterTotal) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        if (currentValues == null || currentValues.isEmpty()) {
+            result.put("base_salary", afterTotal);
+            return result;
+        }
+        if (beforeTotal == null || beforeTotal.signum() <= 0) {
+            result.putAll(currentValues);
+            return result;
+        }
+        BigDecimal remaining = afterTotal;
+        List<Map.Entry<String, Object>> entries = new java.util.ArrayList<>(currentValues.entrySet());
+        String lastNumericKey = null;
+        for (Map.Entry<String, Object> entry : entries) {
+            BigDecimal numeric = tryParseDecimal(entry.getValue());
+            if (numeric != null) {
+                lastNumericKey = entry.getKey();
+            }
+        }
+        for (Map.Entry<String, Object> entry : entries) {
+            BigDecimal numeric = tryParseDecimal(entry.getValue());
+            if (numeric == null) {
+                result.put(entry.getKey(), entry.getValue());
+            } else if (Objects.equals(entry.getKey(), lastNumericKey)) {
+                result.put(entry.getKey(), remaining.max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP));
+            } else {
+                BigDecimal scaled = numeric.multiply(afterTotal)
+                        .divide(beforeTotal, 2, RoundingMode.HALF_UP);
+                result.put(entry.getKey(), scaled);
+                remaining = remaining.subtract(scaled);
+            }
+        }
+        return result;
+    }
+
+    private BigDecimal tryParseDecimal(Object raw) {
+        if (raw == null) {
+            return null;
+        }
+        if (raw instanceof BigDecimal decimal) {
+            return decimal;
+        }
+        if (raw instanceof Number number) {
+            return new BigDecimal(number.toString());
+        }
+        try {
+            return new BigDecimal(String.valueOf(raw).trim());
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
     }
 
     // ==================== 社保福利方案与员工福利 ====================

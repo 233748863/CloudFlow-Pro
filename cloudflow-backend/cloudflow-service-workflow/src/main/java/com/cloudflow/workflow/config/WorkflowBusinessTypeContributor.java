@@ -87,6 +87,15 @@ public class WorkflowBusinessTypeContributor implements BusinessTypeContributor 
         reg(registry, "OA_VISITOR_APPROVAL", List.of("visitor_approval", "VISITOR_APPROVAL"), "oa", "oa_visitor_record",
                 "访客预约", STREAM_OA, "/admin/visitor?bizId={id}",
                 labels("visitorName", "来访人姓名", "visitorCompany", "来访单位", "visitTime", "到访时间", "hostName", "接待人", "reason", "来访事由"));
+        reg(registry, "OA_RFQ_AWARD", List.of("oa_rfq_award", "rfq_award", "RFQ_AWARD"), "oa", "oa_rfq",
+                "采购询比价定标", STREAM_OA, "/office/procurement-rfq?bizId={id}",
+                labels("rfqNo", "询价单号", "supplierName", "中标供应商", "awardAmount", "定标金额", "nonLowestReason", "非最低价理由"));
+        reg(registry, "OA_SUPPLIER_GOVERNANCE", List.of("oa_supplier_governance", "supplier_governance", "SUPPLIER_GOVERNANCE"), "oa", "oa_supplier",
+                "供应商准入与风控", STREAM_OA, "/office/procurement-rfq?tab=supplier&bizId={id}",
+                labels("supplierCode", "供应商编码", "supplierName", "供应商名称", "actionType", "治理动作", "reason", "变更原因"));
+        reg(registry, "OA_TIMESHEET_APPROVAL", List.of("oa_timesheet_approval", "timesheet_approval", "TIMESHEET_APPROVAL"), "oa", "oa_project_timesheet",
+                "项目工时填报", STREAM_OA, "/office/project/timesheets?bizId={id}",
+                labels("projectName", "所属项目", "workDate", "填报日期", "hours", "工时(小时)", "workContent", "工作内容"));
     }
 
     private void registerHrTypes(BusinessTypeRegistry registry) {

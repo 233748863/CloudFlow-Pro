@@ -44,4 +44,13 @@
         ORDER BY id DESC
     </select>
 
+    <update id="updateStatusByCompChangeId">
+        UPDATE hr_performance_salary_adjustment
+        SET status = #{status},
+            update_time = #{updateTime},
+            version = COALESCE(version, 0) + 1
+        WHERE tenant_id = #{tenantId}
+          AND comp_change_id = #{compChangeId}
+    </update>
+
 </mapper>

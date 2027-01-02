@@ -1,10 +1,12 @@
 package com.cloudflow.crm.mapper;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.cloudflow.common.core.domain.PortalTicketMessageVO;
 import com.cloudflow.common.core.domain.PortalTicketVO;
 import com.cloudflow.common.security.portal.PortalIdentity;
 import com.cloudflow.crm.domain.CrmCustomer;
 import com.cloudflow.crm.domain.CrmServiceTicket;
+import java.util.List;
 import lombok.Data;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -17,6 +19,7 @@ public interface CrmPortalTicketMapper {
     Page<PortalTicketVO> page(Page<PortalTicketVO> page, @Param("identity") PortalIdentity identity,
             @Param("keyword") String keyword, @Param("status") String status);
     PortalTicketVO detail(@Param("identity") PortalIdentity identity, @Param("ticketId") Long ticketId);
+    List<PortalTicketMessageVO> ticketMessages(@Param("tenantId") Long tenantId, @Param("ticketId") Long ticketId);
     CrmServiceTicket lockPortalTicket(@Param("identity") PortalIdentity identity, @Param("ticketId") Long ticketId);
     CrmServiceTicket byNumber(@Param("tenantId") Long tenantId, @Param("number") String number);
 

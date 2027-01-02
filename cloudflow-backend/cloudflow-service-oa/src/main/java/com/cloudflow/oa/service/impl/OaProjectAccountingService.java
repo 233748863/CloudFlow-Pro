@@ -52,12 +52,20 @@ public class OaProjectAccountingService {
         BigDecimal laborAmount = money(totals.getLaborCostAmount());
         BigDecimal billableAmount = money(totals.getBillableAmount());
         BigDecimal purchaseAmount = money(totals.getPurchaseCostAmount());
+        BigDecimal expenseCostAmount = money(totals.getExpenseCostAmount());
+        BigDecimal paymentCostAmount = money(totals.getPaymentCostAmount());
         BigDecimal billedAmount = money(totals.getBilledAmount());
+        BigDecimal contractAmount = money(totals.getContractAmount());
         BigDecimal actualHours = OaRecordSupport.decimal(openingHours.add(OaRecordSupport.zero(totals.getActualHours())), 10, 2, false, "项目实际工时");
-        BigDecimal actualCost = money(laborAmount.add(purchaseAmount).add(OaRecordSupport.zero(project.getOtherCostAmount())));
-        BigDecimal grossMargin = OaRecordSupport.decimal(billableAmount.subtract(actualCost), 18, 2, true, "项目毛利");
-        BigDecimal marginRate = billableAmount.signum() == 0 ? null
-                : OaRecordSupport.decimal(grossMargin.divide(billableAmount, 4, RoundingMode.HALF_UP), 6, 4, true, "项目毛利率");
+        BigDecimal actualCost = money(laborAmount
+                .add(purchaseAmount)
+                .add(expenseCostAmount)
+                .add(paymentCostAmount)
+                .add(OaRecordSupport.zero(project.getOtherCostAmount())));
+        BigDecimal recognizedRevenue = resolveRecognizedRevenue(billableAmount, billedAmount, contractAmount);
+        BigDecimal grossMargin = OaRecordSupport.decimal(recognizedRevenue.subtract(actualCost), 18, 2, true, "项目毛利");
+        BigDecimal marginRate = recognizedRevenue.signum() == 0 ? null
+                : OaRecordSupport.decimal(grossMargin.divide(recognizedRevenue, 4, RoundingMode.HALF_UP), 6, 4, true, "项目毛利率");
         boolean changed = !sameAmount(project.getLaborCostAmount(), laborAmount) || !sameAmount(project.getBillableAmount(), billableAmount)
                 || !sameAmount(project.getPurchaseCostAmount(), purchaseAmount) || !sameAmount(project.getBilledAmount(), billedAmount)
                 || !sameAmount(project.getActualHours(), actualHours) || !sameAmount(project.getActualCostAmount(), actualCost)
@@ -145,6 +153,24 @@ public class OaProjectAccountingService {
 
     private boolean sameAmount(BigDecimal previous, BigDecimal current) {
         return previous == null ? current == null : current != null && previous.compareTo(current) == 0;
+    }
+
+    static BigDecimal resolveRecognizedRevenue(BigDecimal billableAmount,
+                                               BigDecimal billedAmount,
+                                               BigDecimal contractAmount) {
+        BigDecimal billable = OaRecordSupport.zero(billableAmount);
+        BigDecimal billed = OaRecordSupport.zero(billedAmount);
+        BigDecimal contract = OaRecordSupport.zero(contractAmount);
+        if (billed.signum() > 0 && billable.signum() > 0) {
+            return billed.max(billable);
+        }
+        if (billed.signum() > 0) {
+            return billed;
+        }
+        if (billable.signum() > 0) {
+            return billable;
+        }
+        return contract.signum() > 0 ? contract : BigDecimal.ZERO;
     }
 
     private BigDecimal money(BigDecimal amount) { return OaRecordSupport.decimal(amount, 18, 2, false, "项目金额"); }

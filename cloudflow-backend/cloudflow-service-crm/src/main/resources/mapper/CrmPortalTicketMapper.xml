@@ -59,6 +59,19 @@
             CASE WHEN ticket.portal_solution IS NOT NULL THEN ticket.portal_solution_time ELSE NULL END AS solution_published_time
         <include refid="customerTickets" /> AND ticket.ticket_id = #{ticketId}
     </select>
+    <select id="ticketMessages" resultType="com.cloudflow.common.core.domain.PortalTicketMessageVO">
+        SELECT activity.activity_id AS message_id,
+               CASE WHEN activity.create_by LIKE 'portal:%' THEN 'CUSTOMER' ELSE 'STAFF' END AS sender_type,
+               CASE WHEN activity.create_by LIKE 'portal:%' THEN '客户' ELSE COALESCE(activity.owner_name, '客服') END AS sender_name,
+               COALESCE(NULLIF(activity.description, ''), NULLIF(activity.result_summary, ''), activity.subject) AS content,
+               COALESCE(activity.start_time, activity.create_time) AS create_time
+        FROM crm_activity activity
+        WHERE activity.tenant_id = #{tenantId}
+          AND activity.biz_type = 'TICKET'
+          AND activity.biz_id = #{ticketId}
+          AND activity.deleted = 0
+        ORDER BY COALESCE(activity.start_time, activity.create_time) ASC, activity.activity_id ASC
+    </select>
     <select id="lockPortalTicket" resultType="com.cloudflow.crm.domain.CrmServiceTicket">
         SELECT ticket.*
         <include refid="customerTickets" /> AND ticket.ticket_id = #{ticketId}

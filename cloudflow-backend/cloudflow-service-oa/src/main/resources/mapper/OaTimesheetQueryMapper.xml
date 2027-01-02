@@ -45,10 +45,18 @@
                COALESCE(SUM(detail.hours), 0) AS actual_hours,
                (SELECT COALESCE(SUM(purchase.total_amount), 0) FROM biz_purchase_request purchase
                 WHERE purchase.tenant_id = #{tenantId} AND purchase.project_id = #{projectId} AND purchase.deleted = 0 AND purchase.status = 'RECEIVED') AS purchase_cost_amount,
+               (SELECT COALESCE(SUM(claim.total_amount), 0) FROM biz_expense_claim claim
+                WHERE claim.tenant_id = #{tenantId} AND claim.project_id = #{projectId} AND claim.deleted = 0 AND claim.status IN ('APPROVED', 'PAID')) AS expense_cost_amount,
+               (SELECT COALESCE(SUM(payment.amount), 0) FROM biz_payment_request payment
+                WHERE payment.tenant_id = #{tenantId} AND payment.project_id = #{projectId} AND payment.deleted = 0 AND payment.status IN ('APPROVED', 'PAID')
+                  AND NOT EXISTS (SELECT 1 FROM biz_purchase_request pr WHERE pr.tenant_id = #{tenantId} AND pr.payment_request_id = payment.id AND pr.deleted = 0)) AS payment_cost_amount,
                (SELECT COALESCE(SUM(invoice.gross_amount), 0) FROM oa_invoice invoice
                 JOIN oa_contract contract ON contract.contract_id = invoice.contract_id AND contract.tenant_id = invoice.tenant_id
                 WHERE invoice.tenant_id = #{tenantId} AND contract.project_id = #{projectId} AND contract.deleted = 0
-                  AND invoice.deleted = 0 AND invoice.invoice_direction = 'OUTPUT' AND invoice.status != 'VOID') AS billed_amount
+                  AND invoice.deleted = 0 AND invoice.invoice_direction = 'OUTPUT' AND invoice.status != 'VOID') AS billed_amount,
+               (SELECT COALESCE(SUM(contract.amount), 0) FROM oa_contract contract
+                WHERE contract.tenant_id = #{tenantId} AND contract.project_id = #{projectId} AND contract.deleted = 0
+                  AND contract.status NOT IN ('DRAFT', 'REJECTED', 'CANCELLED', 'VOID')) AS contract_amount
         FROM oa_timesheet_detail detail JOIN oa_timesheet sheet ON sheet.timesheet_id = detail.timesheet_id AND sheet.tenant_id = detail.tenant_id
         WHERE detail.tenant_id = #{tenantId} AND detail.project_id = #{projectId} AND detail.deleted = 0 AND sheet.deleted = 0 AND sheet.status = 'APPROVED'
     </select>

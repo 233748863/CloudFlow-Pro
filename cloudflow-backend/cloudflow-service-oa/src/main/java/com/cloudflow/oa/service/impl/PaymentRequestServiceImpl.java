@@ -10,6 +10,7 @@ import com.cloudflow.common.redis.lock.DistributedLock;
 import com.cloudflow.oa.constant.OaBusinessTypes;
 import com.cloudflow.oa.domain.BizPaymentRequest;
 import com.cloudflow.oa.domain.vo.MonthlyAmountStatVO;
+import com.cloudflow.oa.domain.vo.PurchaseRequestVO;
 import com.cloudflow.oa.mapper.BizPaymentRequestMapper;
 import com.cloudflow.oa.mapper.BizPurchaseRequestMapper;
 import com.cloudflow.oa.service.IOaBudgetService;
@@ -262,19 +263,7 @@ public class PaymentRequestServiceImpl extends ServiceImpl<BizPaymentRequestMapp
         boolean updated = updateById(payment);
         if (updated) {
             updatePurchasePaymentStatus(id, "PAID");
-            oaBudgetService.writeoffBudget(
-                    OaBusinessTypes.PAYMENT_REQUEST,
-                    payment.getId(),
-                    payment.getPaymentNo(),
-                    payment.getDeptId(),
-                    payment.getDeptName(),
-                    payment.getProjectId(),
-                    payment.getProjectName(),
-                    payment.getBudgetSubjectCode(),
-                    payment.getBudgetSubjectName(),
-                    payment.getAmount(),
-                    "付款确认核销预算"
-            );
+            writeoffPaymentBudget(payment);
         }
         return updated;
     }
@@ -317,6 +306,12 @@ public class PaymentRequestServiceImpl extends ServiceImpl<BizPaymentRequestMapp
     }
 
     private void reserveBudget(BizPaymentRequest payment) {
+        PurchaseRequestVO linkedPurchase = purchaseRequestMapper.selectWithItemsByPaymentRequestId(payment.getId());
+        if (linkedPurchase != null && !OaBudgetSubjectAggregator.aggregatePurchase(linkedPurchase).isEmpty()) {
+            log.info("付款申请关联采购单已预占预算，跳过重复预占: paymentId={}, purchaseId={}",
+                    payment.getId(), linkedPurchase.getId());
+            return;
+        }
         oaBudgetService.reserveBudget(
                 OaBusinessTypes.PAYMENT_REQUEST,
                 payment.getId(),
@@ -329,6 +324,44 @@ public class PaymentRequestServiceImpl extends ServiceImpl<BizPaymentRequestMapp
                 payment.getBudgetSubjectName(),
                 payment.getAmount(),
                 "付款提交占用预算"
+        );
+    }
+
+    private void writeoffPaymentBudget(BizPaymentRequest payment) {
+        PurchaseRequestVO linkedPurchase = purchaseRequestMapper.selectWithItemsByPaymentRequestId(payment.getId());
+        if (linkedPurchase != null) {
+            List<OaBudgetSubjectAggregator.SubjectBucket> purchaseBuckets = OaBudgetSubjectAggregator.aggregatePurchase(linkedPurchase);
+            if (!purchaseBuckets.isEmpty()) {
+                for (OaBudgetSubjectAggregator.SubjectBucket bucket : purchaseBuckets) {
+                    oaBudgetService.writeoffBudget(
+                            OaBusinessTypes.PURCHASE_REQUEST,
+                            linkedPurchase.getId(),
+                            linkedPurchase.getPurchaseNo(),
+                            linkedPurchase.getDeptId(),
+                            linkedPurchase.getDeptName(),
+                            linkedPurchase.getProjectId(),
+                            linkedPurchase.getProjectName(),
+                            bucket.subjectCode(),
+                            bucket.subjectName(),
+                            bucket.amount(),
+                            "采购付款确认核销预算"
+                    );
+                }
+                return;
+            }
+        }
+        oaBudgetService.writeoffBudget(
+                OaBusinessTypes.PAYMENT_REQUEST,
+                payment.getId(),
+                payment.getPaymentNo(),
+                payment.getDeptId(),
+                payment.getDeptName(),
+                payment.getProjectId(),
+                payment.getProjectName(),
+                payment.getBudgetSubjectCode(),
+                payment.getBudgetSubjectName(),
+                payment.getAmount(),
+                "付款确认核销预算"
         );
     }
 

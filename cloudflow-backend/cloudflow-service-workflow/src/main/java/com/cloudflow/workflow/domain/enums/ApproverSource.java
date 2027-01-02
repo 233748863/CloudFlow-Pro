@@ -33,6 +33,12 @@ public enum ApproverSource {
             return fallback;
         }
         String upper = raw.trim().toUpperCase(Locale.ROOT);
+        if ("SPECIFIED_USERS".equals(upper) || "USER_LIST".equals(upper)) {
+            return USERS;
+        }
+        if ("FORM_USER_FIELD".equals(upper)) {
+            return VARIABLE_USER;
+        }
         for (ApproverSource src : values()) {
             if (src.name().equals(upper)) {
                 return src;

@@ -68,13 +68,26 @@ public class InnerContractController {
         private String customerName;
         private String remark;
         @NotBlank
-        @Pattern(regexp = "CRM_CUSTOMER|CRM_QUOTE|CRM_OPPORTUNITY")
+        @Pattern(regexp = "CRM_CUSTOMER|CRM_QUOTE|CRM_OPPORTUNITY|CRM_RENEWAL")
         private String sourceType;
         @NotNull
         @Positive
         private Long sourceId;
         private Integer sourceVersion;
         private Integer opportunityVersion;
+        private List<DraftLine> lines;
+    }
+
+    @Data
+    public static class DraftLine {
+        private String productNo;
+        private String productName;
+        private String spec;
+        private String unit;
+        private BigDecimal quantity;
+        private BigDecimal unitPrice;
+        private BigDecimal discountRate;
+        private BigDecimal lineAmount;
     }
 
     @PostMapping("/crm-contracts/draft")
@@ -87,6 +100,41 @@ public class InnerContractController {
         }
         OaContract contract = new OaContract();
         BeanUtils.copyProperties(request, contract);
+        if (request.getLines() != null && !request.getLines().isEmpty()) {
+            String baseRemark = contract.getRemark() == null ? "" : contract.getRemark().trim();
+            if (!baseRemark.contains("【产品明细】")) {
+                StringBuilder summary = new StringBuilder(baseRemark);
+                if (!summary.isEmpty()) {
+                    summary.append("\n");
+                }
+                summary.append("【产品明细】");
+                int idx = 1;
+                for (DraftLine line : request.getLines()) {
+                    if (line == null || line.getProductName() == null) {
+                        continue;
+                    }
+                    if (idx > 1) {
+                        summary.append("；");
+                    }
+                    summary.append(idx++).append(".")
+                            .append(line.getProductName());
+                    if (line.getSpec() != null && !line.getSpec().isBlank()) {
+                        summary.append("(").append(line.getSpec()).append(")");
+                    }
+                    if (line.getQuantity() != null) {
+                        summary.append(" x ").append(line.getQuantity().stripTrailingZeros().toPlainString());
+                        if (line.getUnit() != null && !line.getUnit().isBlank()) {
+                            summary.append(line.getUnit());
+                        }
+                    }
+                    if (line.getLineAmount() != null) {
+                        summary.append(" = ").append(line.getLineAmount().toPlainString());
+                    }
+                }
+                String fullRemark = summary.toString();
+                contract.setRemark(fullRemark.length() > 1900 ? fullRemark.substring(0, 1900) : fullRemark);
+            }
+        }
         try {
             return R.ok(contracts.createContract(contract, request.getSourceVersion(), request.getOpportunityVersion()));
         } catch (IllegalArgumentException exception) {

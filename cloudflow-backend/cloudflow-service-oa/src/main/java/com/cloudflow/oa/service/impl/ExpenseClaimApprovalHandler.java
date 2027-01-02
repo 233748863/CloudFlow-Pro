@@ -102,7 +102,12 @@ public class ExpenseClaimApprovalHandler implements OaApprovalParticipant {
             return;
         }
         List<BizExpenseItem> items = expenseItemMapper.selectByClaimId(claimId);
-        if (items == null || items.isEmpty()) {
+        List<OaBudgetSubjectAggregator.SubjectBucket> buckets = OaBudgetSubjectAggregator.aggregateExpenseItems(
+                items,
+                claim.getBudgetSubjectCode(),
+                claim.getBudgetSubjectName(),
+                claim.getTotalAmount());
+        for (OaBudgetSubjectAggregator.SubjectBucket bucket : buckets) {
             oaBudgetService.releaseBudget(
                     OaBusinessTypes.EXPENSE_CLAIM,
                     claim.getId(),
@@ -111,25 +116,11 @@ public class ExpenseClaimApprovalHandler implements OaApprovalParticipant {
                     claim.getDeptName(),
                     claim.getProjectId(),
                     claim.getProjectName(),
-                    claim.getBudgetSubjectCode(),
-                    claim.getBudgetSubjectName(),
-                    claim.getTotalAmount(),
-                    "报销驳回释放预算"
+                    bucket.subjectCode(),
+                    bucket.subjectName(),
+                    bucket.amount(),
+                    "报销驳回按科目聚合释放预算"
             );
-            return;
         }
-        items.forEach(item -> oaBudgetService.releaseBudget(
-                OaBusinessTypes.EXPENSE_CLAIM,
-                claim.getId(),
-                claim.getClaimNo(),
-                claim.getDeptId(),
-                claim.getDeptName(),
-                claim.getProjectId(),
-                claim.getProjectName(),
-                item.getBudgetSubjectCode() != null && !item.getBudgetSubjectCode().isBlank() ? item.getBudgetSubjectCode() : claim.getBudgetSubjectCode(),
-                item.getBudgetSubjectName() != null && !item.getBudgetSubjectName().isBlank() ? item.getBudgetSubjectName() : claim.getBudgetSubjectName(),
-                item.getAmount(),
-                "报销明细驳回释放预算"
-        ));
     }
 }

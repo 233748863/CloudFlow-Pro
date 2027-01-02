@@ -46,5 +46,7 @@ public interface WfInstanceMapper extends BaseMapper<WfInstance> {
     List<WfInstance> selectFinishedInRange(@Param("tenantId") Long tenantId,
                                            @Param("fromTime") LocalDateTime fromTime,
                                            @Param("toTime") LocalDateTime toTime);
+    List<Long> selectActiveTenantIdsInRange(@Param("fromTime") LocalDateTime fromTime,
+                                            @Param("toTime") LocalDateTime toTime);
     List<WfInstance> selectRunningStale(@Param("beforeTime") LocalDateTime beforeTime, @Param("limit") int limit);
 }

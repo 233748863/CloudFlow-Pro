@@ -55,6 +55,9 @@ public class NotificationNodeExecutor implements NodeExecutor {
         if (channels.contains("EMAIL")) {
             msgChannels.add(MessageChannelType.EMAIL);
         }
+        if (channels.contains("SMS")) {
+            msgChannels.add(MessageChannelType.SMS);
+        }
         if (!msgChannels.isEmpty()) {
             Set<Long> receivers = new LinkedHashSet<>();
             if (cfg.getNotifyUserIds() != null) {
@@ -69,7 +72,8 @@ public class NotificationNodeExecutor implements NodeExecutor {
                     "/workflow/tasks?instanceId=" + instance.getInstanceId(), msgChannels);
         }
 
-        if (channels.contains("IM_BOT") && cfg.getBotSecretAlias() != null && !cfg.getBotSecretAlias().isBlank()) {
+        if ((channels.contains("IM_BOT") || channels.contains("BOT_WEBHOOK"))
+                && cfg.getBotSecretAlias() != null && !cfg.getBotSecretAlias().isBlank()) {
             String alias = cfg.getBotSecretAlias();
             String platform = cfg.getBotPlatform();
             Runnable robotSend = () -> notificationService.sendGroupRobotWebhookAsync(alias, platform, title, content);

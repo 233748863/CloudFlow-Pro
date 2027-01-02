@@ -24,5 +24,7 @@ public interface OaBudgetLineMapper extends BaseMapper<OaBudgetLine> {
 
     int writeoffAmount(@Param("lineId") Long lineId, @Param("amount") BigDecimal amount);
 
+    int forceWriteoffAmount(@Param("lineId") Long lineId, @Param("amount") BigDecimal amount);
+
     int adjustAmount(@Param("lineId") Long lineId, @Param("amount") BigDecimal amount);
 }

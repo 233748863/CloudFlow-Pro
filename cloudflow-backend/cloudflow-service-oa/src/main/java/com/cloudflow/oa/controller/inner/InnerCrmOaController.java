@@ -235,7 +235,7 @@ public class InnerCrmOaController {
 
     @PostMapping("/projects/create")
     @RepeatSubmit
-    @Inner(allowedServices = "cloudflow-service-crm")
+    @Inner(allowedServices = {"cloudflow-service-crm", "cloudflow-auth"})
     public R<Long> createProject(@RequestBody InnerCrmProjectDraftDTO request) {
         if (request == null) {
             return R.fail("项目草稿参数不能为空");

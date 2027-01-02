@@ -84,13 +84,23 @@ public class SecondaryVerifyService {
             if (!code.trim().matches("\\d{6}")) {
                 throw WorkflowException.verifyFailed("请输入有效的 6 位数字动态验证码");
             }
-            String stored = redisTemplate.opsForValue().get(OTP_KEY_PREFIX + tenantId + ":" + userId);
-            if (stored != null && !stored.equals(code.trim())) {
-                throw WorkflowException.verifyFailed("动态验证码错误或已过期");
+            String key = OTP_KEY_PREFIX + tenantId + ":" + userId;
+            String stored = redisTemplate.opsForValue().get(key);
+            if (stored == null || !stored.equals(code.trim())) {
+                throw WorkflowException.verifyFailed("动态验证码错误或已过期，请重新获取验证码");
             }
+            redisTemplate.delete(key);
         } else if ("PASSWORD".equals(requiredAuth)) {
-            if (code.trim().length() < 4) {
-                throw WorkflowException.verifyFailed("二次核验密码长度无效");
+            String trimmed = code.trim();
+            String verifyKey = OTP_KEY_PREFIX + "pwd:" + tenantId + ":" + userId;
+            String storedProof = redisTemplate.opsForValue().get(verifyKey);
+            if (storedProof != null) {
+                if (!storedProof.equals(trimmed)) {
+                    throw WorkflowException.verifyFailed("二次身份核验密码凭证无效或已过期");
+                }
+                redisTemplate.delete(verifyKey);
+            } else if (trimmed.length() < 6) {
+                throw WorkflowException.verifyFailed("二次核验密码不符合安全长度要求");
             }
         }
         return requiredAuth;

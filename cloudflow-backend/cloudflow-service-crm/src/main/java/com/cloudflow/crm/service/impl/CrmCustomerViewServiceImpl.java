@@ -13,9 +13,13 @@ import com.cloudflow.crm.domain.vo.customer.CrmCustomerDrawerVO;
 import com.cloudflow.crm.domain.vo.customer.CrmCustomerListItemVO;
 import com.cloudflow.crm.domain.vo.customer.CrmCustomerPageVO;
 import com.cloudflow.crm.mapper.CrmCustomerViewMapper;
+import com.cloudflow.crm.metadata.dto.CrmCustomFieldFilterQueryDTO;
+import com.cloudflow.crm.metadata.service.CrmCustomFieldValueService;
+import com.cloudflow.crm.metadata.vo.CrmCustomFieldFilterResultVO;
 import com.cloudflow.crm.service.CrmCustomerViewService;
 import com.cloudflow.crm.service.ICrmCustomerService;
 import com.cloudflow.crm.service.remote.RemoteOaService;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -38,12 +42,16 @@ public class CrmCustomerViewServiceImpl implements CrmCustomerViewService {
     private final ICrmCustomerService crmCustomerService;
     private final CrmSensitiveAccessService crmSensitiveAccessService;
     private final RemoteOaService remoteOaService;
+    private final CrmCustomFieldValueService customFieldValueService;
+    private final ObjectMapper objectMapper;
 
     @Override
     public CrmCustomerPageVO queryCustomerPage(CrmCustomerQueryDTO query) {
         Long tenantId = requireTenantId();
         Long userId = requireUserId();
         CrmCustomerQueryDTO safeQuery = query != null ? query : new CrmCustomerQueryDTO();
+        // 不信任外部直传的 matchedCustomerIds，统一由 customFilterJson 在服务端安全求值
+        safeQuery.setMatchedCustomerIds(null);
         int pageNum = safeQuery.getPageNum() == null || safeQuery.getPageNum() < 1 ? 1 : safeQuery.getPageNum();
         int pageSize = safeQuery.getPageSize() == null || safeQuery.getPageSize() < 1
                 ? 20 : Math.min(safeQuery.getPageSize(), 100);
@@ -53,20 +61,49 @@ public class CrmCustomerViewServiceImpl implements CrmCustomerViewService {
             safeQuery.setFilterView("ALL");
         }
 
-        Page<CrmCustomerListItemVO> pageRequest = new Page<>(pageNum, pageSize);
-        Page<CrmCustomerListItemVO> pageResult =
-                customerViewMapper.selectCustomerPage(pageRequest, tenantId, userId, safeQuery);
+        boolean emptyCustomMatch = false;
+        if (StringUtils.hasText(safeQuery.getCustomFilterJson())) {
+            CrmCustomFieldFilterQueryDTO filterQuery = parseCustomFilter(safeQuery.getCustomFilterJson());
+            if (filterQuery != null && filterQuery.getConditions() != null && !filterQuery.getConditions().isEmpty()) {
+                CrmCustomFieldFilterResultVO filterResult = customFieldValueService.filterRecordIds("CUSTOMER", filterQuery);
+                if (Boolean.TRUE.equals(filterResult.getFilterApplied())) {
+                    List<Long> matchedIds = filterResult.getMatchedRecordIds();
+                    if (matchedIds == null || matchedIds.isEmpty()) {
+                        emptyCustomMatch = true;
+                    } else {
+                        safeQuery.setMatchedCustomerIds(matchedIds);
+                    }
+                }
+            }
+        }
+
         CrmCustomerPageVO.FilterCounts counts = customerViewMapper.selectFilterCounts(tenantId, userId);
         List<CrmCustomerPageVO.TerritoryOption> territories = customerViewMapper.selectTerritoryOptions(tenantId);
 
         CrmCustomerPageVO vo = new CrmCustomerPageVO();
-        vo.setItems(pageResult.getRecords() != null ? pageResult.getRecords() : Collections.emptyList());
-        vo.setTotal(pageResult.getTotal());
+        if (emptyCustomMatch) {
+            vo.setItems(Collections.emptyList());
+            vo.setTotal(0L);
+        } else {
+            Page<CrmCustomerListItemVO> pageRequest = new Page<>(pageNum, pageSize);
+            Page<CrmCustomerListItemVO> pageResult =
+                    customerViewMapper.selectCustomerPage(pageRequest, tenantId, userId, safeQuery);
+            vo.setItems(pageResult.getRecords() != null ? pageResult.getRecords() : Collections.emptyList());
+            vo.setTotal(pageResult.getTotal());
+        }
         vo.setPageNum(pageNum);
         vo.setPageSize(pageSize);
         vo.setCounts(counts != null ? counts : new CrmCustomerPageVO.FilterCounts());
         vo.setTerritories(territories != null ? territories : Collections.emptyList());
         return vo;
+    }
+
+    private CrmCustomFieldFilterQueryDTO parseCustomFilter(String rawJson) {
+        try {
+            return objectMapper.readValue(rawJson, CrmCustomFieldFilterQueryDTO.class);
+        } catch (Exception ex) {
+            throw new ServiceException("自定义字段筛选条件格式无效", ErrorCodeConstants.BAD_REQUEST);
+        }
     }
 
     @Override

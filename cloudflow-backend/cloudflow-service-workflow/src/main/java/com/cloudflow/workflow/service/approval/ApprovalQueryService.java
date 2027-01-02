@@ -261,7 +261,7 @@ public class ApprovalQueryService {
             NodeActionsConfig actCfg = cfg.getActions() != null ? cfg.getActions() : new NodeActionsConfig();
 
             if (TaskKind.HANDLING.name().equals(task.getTaskKind())) {
-                actions.add("HANDLE");
+                actions.add("COMPLETE_HANDLING");
                 if (Boolean.TRUE.equals(cfg.getAllowReturnForSupplement())) {
                     actions.add("REJECT");
                     vo.getAllowedRejectStrategies().add("TO_INITIATOR");

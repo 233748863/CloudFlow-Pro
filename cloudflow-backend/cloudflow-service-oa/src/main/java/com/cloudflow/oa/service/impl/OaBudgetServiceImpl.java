@@ -53,6 +53,7 @@ public class OaBudgetServiceImpl extends ServiceImpl<OaBudgetPlanMapper, OaBudge
     private static final String RULE_WARN = "oa.budget.warn.threshold";
     private static final String RULE_ALERT = "oa.budget.alert.threshold";
     private static final String RULE_BLOCK = "oa.budget.block.threshold";
+    private static final String RULE_REQUIRE_SUBJECT = "oa.budget.require.subject";
 
     private final OaBudgetSubjectMapper budgetSubjectMapper;
     private final OaBudgetAdjustmentMapper budgetAdjustmentMapper;
@@ -318,7 +319,7 @@ public class OaBudgetServiceImpl extends ServiceImpl<OaBudgetPlanMapper, OaBudge
     public void reserveBudget(String businessType, Long businessId, String businessNo,
                               Long deptId, String deptName, Long projectId, String projectName,
                               String subjectCode, String subjectName, BigDecimal amount, String remark) {
-        applyBudgetOperation("RESERVE", businessType, businessId, businessNo, deptId, deptName, projectId, projectName, subjectCode, subjectName, amount, remark);
+        applyBudgetOperation("RESERVE", businessType, businessId, businessNo, deptId, deptName, projectId, projectName, subjectCode, subjectName, amount, remark, false);
     }
 
     @Override
@@ -329,11 +330,11 @@ public class OaBudgetServiceImpl extends ServiceImpl<OaBudgetPlanMapper, OaBudge
             String subjectCode, String subjectName, BigDecimal amount, String remark) {
         try {
             applyBudgetOperation("RESERVE", businessType, businessId, businessNo, deptId, deptName,
-                    projectId, projectName, subjectCode, subjectName, amount, remark);
+                    projectId, projectName, subjectCode, subjectName, amount, remark, false);
             return BudgetReserveResult.accepted();
         } catch (IllegalArgumentException e) {
             String msg = e.getMessage() == null ? "" : e.getMessage();
-            if (msg.contains("预算") || msg.contains("拦截阈值") || msg.contains("额度不足")) {
+            if (msg.contains("拦截阈值") || msg.contains("额度不足") || msg.contains("未找到可用预算")) {
                 log.warn("预算预占受阻 businessType={} businessId={} amount={} reason={}",
                         businessType, businessId, amount, msg);
                 return BudgetReserveResult.rejected(amount, null, msg);
@@ -347,7 +348,7 @@ public class OaBudgetServiceImpl extends ServiceImpl<OaBudgetPlanMapper, OaBudge
     public void releaseBudget(String businessType, Long businessId, String businessNo,
                               Long deptId, String deptName, Long projectId, String projectName,
                               String subjectCode, String subjectName, BigDecimal amount, String remark) {
-        applyBudgetOperation("RELEASE", businessType, businessId, businessNo, deptId, deptName, projectId, projectName, subjectCode, subjectName, amount, remark);
+        applyBudgetOperation("RELEASE", businessType, businessId, businessNo, deptId, deptName, projectId, projectName, subjectCode, subjectName, amount, remark, false);
     }
 
     @Override
@@ -355,7 +356,15 @@ public class OaBudgetServiceImpl extends ServiceImpl<OaBudgetPlanMapper, OaBudge
     public void writeoffBudget(String businessType, Long businessId, String businessNo,
                                Long deptId, String deptName, Long projectId, String projectName,
                                String subjectCode, String subjectName, BigDecimal amount, String remark) {
-        applyBudgetOperation("WRITEOFF", businessType, businessId, businessNo, deptId, deptName, projectId, projectName, subjectCode, subjectName, amount, remark);
+        applyBudgetOperation("WRITEOFF", businessType, businessId, businessNo, deptId, deptName, projectId, projectName, subjectCode, subjectName, amount, remark, false);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void writeoffBudgetAllowOverrun(String businessType, Long businessId, String businessNo,
+                                           Long deptId, String deptName, Long projectId, String projectName,
+                                           String subjectCode, String subjectName, BigDecimal amount, String remark) {
+        applyBudgetOperation("WRITEOFF", businessType, businessId, businessNo, deptId, deptName, projectId, projectName, subjectCode, subjectName, amount, remark, true);
     }
 
     private void validateBudget(OaBudgetPlan budgetPlan, List<OaBudgetLine> lines) {
@@ -472,9 +481,10 @@ public class OaBudgetServiceImpl extends ServiceImpl<OaBudgetPlanMapper, OaBudge
 
     private void applyBudgetOperation(String operationType, String businessType, Long businessId, String businessNo,
                                       Long deptId, String deptName, Long projectId, String projectName,
-                                      String subjectCode, String subjectName, BigDecimal amount, String remark) {
+                                      String subjectCode, String subjectName, BigDecimal amount, String remark,
+                                      boolean allowOverrun) {
         BigDecimal normalizedAmount = defaultDecimal(amount);
-        if (normalizedAmount.compareTo(BigDecimal.ZERO) <= 0 || !StringUtils.hasText(subjectCode)) {
+        if (normalizedAmount.compareTo(BigDecimal.ZERO) <= 0) {
             return;
         }
         List<BudgetTargetContext> targets = new ArrayList<>();
@@ -487,6 +497,16 @@ public class OaBudgetServiceImpl extends ServiceImpl<OaBudgetPlanMapper, OaBudge
         if (targets.isEmpty()) {
             return;
         }
+        if (!StringUtils.hasText(subjectCode)) {
+            if ("RESERVE".equals(operationType) && isRequireSubjectEnabled()) {
+                for (BudgetTargetContext target : targets) {
+                    if (findEffectiveBudget(target.targetType, target.targetId) != null) {
+                        throw new IllegalArgumentException("所属部门或项目已启用刚性科目预算控制，请指定预算科目");
+                    }
+                }
+            }
+            return;
+        }
 
         BigDecimal defaultWarn = resolveThresholdRule(RULE_WARN, new BigDecimal("0.80"));
         BigDecimal defaultAlert = resolveThresholdRule(RULE_ALERT, new BigDecimal("0.90"));
@@ -497,9 +517,9 @@ public class OaBudgetServiceImpl extends ServiceImpl<OaBudgetPlanMapper, OaBudge
         for (BudgetTargetContext target : targets) {
             OaBudgetPlan budget = findEffectiveBudget(target.targetType, target.targetId);
             if (budget == null) {
-                if ("RELEASE".equals(operationType)) {
-                    log.info("未找到生效预算，跳过预算释放: targetType={}, targetId={}, businessType={}, businessId={}",
-                            target.targetType, target.targetId, businessType, businessId);
+                if ("RELEASE".equals(operationType) || ("WRITEOFF".equals(operationType) && allowOverrun)) {
+                    log.info("未找到生效预算，跳过预算操作: operationType={}, targetType={}, targetId={}, businessType={}, businessId={}",
+                            operationType, target.targetType, target.targetId, businessType, businessId);
                     continue;
                 }
                 throw new IllegalArgumentException("未找到可用预算: " + target.targetType + " / " + target.targetName);
@@ -515,7 +535,15 @@ public class OaBudgetServiceImpl extends ServiceImpl<OaBudgetPlanMapper, OaBudge
                         businessType, businessId, target.targetType, target.targetId, subjectCode);
                 continue;
             }
-            OaBudgetLine line = requireBudgetLine(budget.getBudgetId(), subjectCode);
+            OaBudgetLine line = budgetLineMapper.selectByBudgetIdAndSubjectCode(budget.getBudgetId(), subjectCode);
+            if (line == null) {
+                if ("WRITEOFF".equals(operationType) && allowOverrun) {
+                    log.warn("特批核销时未找到对应预算科目行，跳过该目标: budgetId={}, subjectCode={}, businessType={}, businessId={}",
+                            budget.getBudgetId(), subjectCode, businessType, businessId);
+                    continue;
+                }
+                throw new IllegalArgumentException("预算科目不存在: " + subjectCode);
+            }
             if ("RESERVE".equals(operationType)) {
                 validateReserveBeforeWrite(line, businessType, businessId, subjectCode, normalizedAmount, defaultBlock);
             }
@@ -535,8 +563,23 @@ public class OaBudgetServiceImpl extends ServiceImpl<OaBudgetPlanMapper, OaBudge
                     normalizedAmount,
                     remark,
                     defaultWarn,
-                    defaultAlert);
+                    defaultAlert,
+                    allowOverrun);
         }
+    }
+
+    private boolean isRequireSubjectEnabled() {
+        try {
+            R<BusinessRuleDTO> result = remoteBusinessRuleService.getEffectiveRule(RULE_REQUIRE_SUBJECT);
+            if (result != null && result.isSuccess() && result.getData() != null) {
+                BusinessRuleDTO rule = result.getData();
+                return Integer.valueOf(1).equals(rule.getEnabled())
+                        && (rule.getThresholdValue() == null || rule.getThresholdValue().compareTo(BigDecimal.ONE) >= 0);
+            }
+        } catch (Exception e) {
+            log.debug("读取预算科目必填规则失败，默认不阻断: {}", e.getMessage());
+        }
+        return false;
     }
 
     private void validateReserveBeforeWrite(OaBudgetLine line,
@@ -573,7 +616,8 @@ public class OaBudgetServiceImpl extends ServiceImpl<OaBudgetPlanMapper, OaBudge
                                             BigDecimal amount,
                                             String remark,
                                             BigDecimal defaultWarn,
-                                            BigDecimal defaultAlert) {
+                                            BigDecimal defaultAlert,
+                                            boolean allowOverrun) {
         BudgetTargetContext target = prepared.target;
         OaBudgetPlan budget = prepared.budget;
         OaBudgetLine line = prepared.line;
@@ -588,7 +632,9 @@ public class OaBudgetServiceImpl extends ServiceImpl<OaBudgetPlanMapper, OaBudge
         int updated = switch (operationType) {
             case "RESERVE" -> budgetLineMapper.reserveAmount(line.getLineId(), amount);
             case "RELEASE" -> budgetLineMapper.releaseAmount(line.getLineId(), amount);
-            case "WRITEOFF" -> budgetLineMapper.writeoffAmount(line.getLineId(), amount);
+            case "WRITEOFF" -> allowOverrun
+                    ? budgetLineMapper.forceWriteoffAmount(line.getLineId(), amount)
+                    : budgetLineMapper.writeoffAmount(line.getLineId(), amount);
             default -> throw new IllegalArgumentException("不支持的预算操作类型: " + operationType);
         };
         if (updated <= 0) {

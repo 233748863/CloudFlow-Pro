@@ -19,6 +19,7 @@ public class HrAttendanceRecordQueryService {
     private static final int MAX_PAGE_SIZE = 500;
     private final HrAttendanceRecordMapper mapper;
     private final SysConfigHelper configuration;
+    private final HrDomainGuardService guardService;
 
     public List<HrAttendanceRecordVO> list(HrAttendanceCommonQueryDTO query) {
         validateRange(query);
@@ -37,7 +38,12 @@ public class HrAttendanceRecordQueryService {
 
     private HrEmployeeReadScope readScope() {
         Integer scopeType = UserContext.getDsType();
-        if (scopeType == null || scopeType == 0) return new HrEmployeeReadScope(true, null, List.of(), null);
+        if (guardService.isPrivilegedUser() || Integer.valueOf(0).equals(scopeType)) {
+            return new HrEmployeeReadScope(true, null, List.of(), null);
+        }
+        if (scopeType == null || Integer.valueOf(4).equals(scopeType)) {
+            return new HrEmployeeReadScope(false, UserContext.getUserId(), List.of(), null);
+        }
         if (scopeType == 1 || scopeType == 2) {
             return new HrEmployeeReadScope(false, null, UserContext.getDsDeptIds(), null);
         }
@@ -45,8 +51,7 @@ public class HrAttendanceRecordQueryService {
             Long departmentId = UserContext.getDeptId();
             return new HrEmployeeReadScope(false, null, departmentId == null ? List.of() : List.of(departmentId), null);
         }
-        if (scopeType == 4) return new HrEmployeeReadScope(false, UserContext.getUserId(), List.of(), null);
-        return new HrEmployeeReadScope(false, null, List.of(), null);
+        return new HrEmployeeReadScope(false, UserContext.getUserId(), List.of(), null);
     }
 
     private void validateRange(HrAttendanceCommonQueryDTO query) {

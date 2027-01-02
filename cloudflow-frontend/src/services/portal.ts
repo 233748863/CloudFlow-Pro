@@ -41,6 +41,14 @@ export interface PortalFile {
   extension: string;
 }
 
+export interface PortalTicketMessage {
+  messageId: number;
+  senderType: 'CUSTOMER' | 'STAFF' | string;
+  senderName: string;
+  content: string;
+  createTime?: string;
+}
+
 export interface PortalTicket {
   ticketId: number;
   ticketNo: string;
@@ -60,6 +68,7 @@ export interface PortalTicket {
   solution?: string;
   solutionPublishedTime?: string;
   attachments: PortalFile[];
+  messages?: PortalTicketMessage[];
 }
 
 export interface PortalTicketPage {

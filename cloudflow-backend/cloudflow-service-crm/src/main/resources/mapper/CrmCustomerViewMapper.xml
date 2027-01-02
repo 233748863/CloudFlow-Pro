@@ -121,6 +121,12 @@
         <if test="query != null and query.industry != null and query.industry != ''">
             AND c.industry = #{query.industry}
         </if>
+        <if test="query != null and query.matchedCustomerIds != null and !query.matchedCustomerIds.isEmpty()">
+            AND c.customer_id IN
+            <foreach collection="query.matchedCustomerIds" item="matchedId" open="(" separator="," close=")">
+                #{matchedId}
+            </foreach>
+        </if>
         <choose>
             <when test="query != null and query.orderBy == 'openOpportunityAmount' and query.orderDirection == 'ASC'">
                 ORDER BY COALESCE(op.open_opp_amount, 0) ASC, c.customer_id DESC

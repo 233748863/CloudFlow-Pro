@@ -147,20 +147,40 @@
 
     <select id="selectAutoReleaseCandidates" resultType="com.cloudflow.crm.domain.CrmCustomer">
         SELECT <include refid="Base_Column_List"/>
-        FROM crm_customer
-        WHERE tenant_id = #{tenantId}
-          AND deleted = 0
-          AND pool_flag = '0'
-          AND owner_id IS NOT NULL
-          AND (last_follow_up_time &lt; #{threshold} OR last_follow_up_time IS NULL)
+        FROM crm_customer c
+        WHERE c.tenant_id = #{tenantId}
+          AND c.deleted = 0
+          AND c.pool_flag = '0'
+          AND c.owner_id IS NOT NULL
+          AND (c.last_follow_up_time &lt; #{threshold} OR c.last_follow_up_time IS NULL)
+          AND NOT EXISTS (
+              SELECT 1 FROM crm_opportunity o
+              WHERE o.tenant_id = c.tenant_id AND o.customer_id = c.customer_id
+                AND o.deleted = 0 AND o.stage != 'LOST'
+          )
+          AND NOT EXISTS (
+              SELECT 1 FROM crm_receivable r
+              WHERE r.tenant_id = c.tenant_id AND r.customer_id = c.customer_id
+                AND r.deleted = 0 AND COALESCE(r.outstanding_amount, 0) &gt; 0
+          )
+          AND NOT EXISTS (
+              SELECT 1 FROM crm_quote q
+              WHERE q.tenant_id = c.tenant_id AND q.customer_id = c.customer_id
+                AND q.deleted = 0 AND (q.status = 'ACCEPTED' OR q.contract_id IS NOT NULL)
+          )
+          AND NOT EXISTS (
+              SELECT 1 FROM crm_renewal rn
+              WHERE rn.tenant_id = c.tenant_id AND rn.customer_id = c.customer_id
+                AND rn.deleted = 0 AND rn.status IN ('PLANNED', 'NEGOTIATING', 'PENDING', 'WON')
+          )
         <if test="deptId != null">
-            AND dept_id = #{deptId}
+            AND c.dept_id = #{deptId}
         </if>
         <if test="levelCode != null and levelCode != ''">
-            AND level_code = #{levelCode}
+            AND c.level_code = #{levelCode}
         </if>
         <if test="customerTags != null and customerTags != ''">
-            AND customer_tags LIKE CONCAT('%', #{customerTags}, '%')
+            AND c.customer_tags LIKE CONCAT('%', #{customerTags}, '%')
         </if>
     </select>
 

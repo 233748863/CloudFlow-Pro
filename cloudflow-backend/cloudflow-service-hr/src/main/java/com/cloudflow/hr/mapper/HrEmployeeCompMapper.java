@@ -20,6 +20,10 @@ public interface HrEmployeeCompMapper extends BaseMapper<HrEmployeeComp> {
                                                    @Param("asOfDate") LocalDate asOfDate,
                                                    @Param("limit") int limit);
 
+    List<HrEmployeeComp> selectEffectiveActiveAsc(@Param("tenantId") Long tenantId,
+                                                  @Param("employeeId") Long employeeId,
+                                                  @Param("asOfDate") LocalDate asOfDate);
+
     HrEmployeeComp selectLatestByEmployee(@Param("employeeId") Long employeeId);
 
     List<HrEmployeeComp> selectByEmployee(@Param("tenantId") Long tenantId,

@@ -5,6 +5,7 @@ import com.cloudflow.workflow.mapper.WfDeadLetterMapper;
 import com.cloudflow.workflow.service.integration.WorkflowSecretVaultService;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.net.InetAddress;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -74,10 +75,12 @@ public class HttpTriggerAsyncExecutor {
         if (url == null || (!url.startsWith("http://") && !url.startsWith("https://"))) {
             throw new IllegalArgumentException("HTTP 触发器 URL 必须以 http:// 或 https:// 开头");
         }
+        URI targetUri = URI.create(url.trim());
+        validateOutboundHostSafe(targetUri);
         String normalizedMethod = method == null ? "POST" : method.trim().toUpperCase(Locale.ROOT);
         int effectiveTimeout = Math.max(1000, Math.min(timeoutMs, 15_000));
         HttpRequest.Builder builder = HttpRequest.newBuilder()
-                .uri(URI.create(url.trim()))
+                .uri(targetUri)
                 .timeout(Duration.ofMillis(effectiveTimeout))
                 .header("Content-Type", "application/json; charset=UTF-8");
 
@@ -102,6 +105,28 @@ public class HttpTriggerAsyncExecutor {
         HttpResponse<String> response = httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
         if (response.statusCode() >= 400) {
             throw new IllegalStateException("HTTP 状态码 " + response.statusCode() + ": " + response.body());
+        }
+    }
+
+    static void validateOutboundHostSafe(URI uri) throws Exception {
+        String host = uri.getHost();
+        if (host == null || host.isBlank()) {
+            throw new IllegalArgumentException("HTTP 触发器目标主机不能为空");
+        }
+        String normalized = host.trim().toLowerCase(Locale.ROOT);
+        if ("localhost".equals(normalized) || normalized.endsWith(".localhost")
+                || normalized.endsWith(".internal") || "metadata.google.internal".equals(normalized)) {
+            throw new SecurityException("安全拦截：禁止向本地或内部保留主机发起 HTTP 触发器请求: " + host);
+        }
+        InetAddress[] addresses = InetAddress.getAllByName(host);
+        for (InetAddress address : addresses) {
+            if (address.isAnyLocalAddress()
+                    || address.isLoopbackAddress()
+                    || address.isLinkLocalAddress()
+                    || address.isSiteLocalAddress()
+                    || address.isMulticastAddress()) {
+                throw new SecurityException("安全拦截：禁止向内网或回环地址发起 HTTP 触发器请求: " + host);
+            }
         }
     }
 

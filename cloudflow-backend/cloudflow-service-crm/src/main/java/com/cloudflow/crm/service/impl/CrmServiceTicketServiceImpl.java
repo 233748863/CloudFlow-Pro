@@ -80,7 +80,10 @@ public class CrmServiceTicketServiceImpl extends CrmServiceSupport<CrmServiceTic
         String oldStatus = ticket.getStatus(); String oldSeverity = ticket.getSeverity();
         String status = CrmRecordSupport.code(request.getStatus(), oldStatus, CrmSlaPolicyService.TICKET_STATUSES, "工单状态");
         if ("CLOSED".equals(oldStatus) && !oldStatus.equals(status)) throw new IllegalArgumentException("已关闭工单不能重新打开");
-        if ("RESOLVED".equals(oldStatus) && !Set.of("RESOLVED", "CLOSED").contains(status)) throw new IllegalArgumentException("已解决工单不能重新打开");
+        if ("RESOLVED".equals(oldStatus) && !Set.of("RESOLVED", "CLOSED", "IN_PROGRESS", "OPEN").contains(status)) {
+            throw new IllegalArgumentException("已解决工单仅支持重开处理或关闭");
+        }
+        boolean reopened = "RESOLVED".equals(oldStatus) && Set.of("IN_PROGRESS", "OPEN").contains(status);
         boolean responded = !oldStatus.equals(status) || (request.getSolution() != null && !Objects.equals(ticket.getSolution(), request.getSolution()));
         if (request.getTicketTitle() != null) ticket.setTicketTitle(CrmRecordSupport.text(request.getTicketTitle(), 200, "工单标题"));
         ticket.setSeverity(CrmRecordSupport.code(request.getSeverity(), oldSeverity, CrmSlaPriorityCatalog.CODES, "工单优先级"));
@@ -91,7 +94,11 @@ public class CrmServiceTicketServiceImpl extends CrmServiceSupport<CrmServiceTic
         if (request.getOwnerId() != null && !request.getOwnerId().equals(ticket.getOwnerId())) assignOwner(ticket, request.getOwnerId());
         ticket.setStatus(status);
         slaService.change(ticket, oldStatus, oldSeverity, responded);
-        if (Set.of("RESOLVED", "CLOSED").contains(status) && ticket.getResolvedTime() == null) ticket.setResolvedTime(LocalDateTime.now());
+        if (reopened) {
+            ticket.setResolvedTime(null);
+        } else if (Set.of("RESOLVED", "CLOSED").contains(status) && ticket.getResolvedTime() == null) {
+            ticket.setResolvedTime(LocalDateTime.now());
+        }
         return persist(ticket);
     }
 

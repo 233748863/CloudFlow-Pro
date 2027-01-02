@@ -119,6 +119,28 @@ public class TaskActionService {
                 return resultOf(ctx.getInstance(), task.getTaskId(), "已回复征询意见");
             }
 
+            // 前加签任务完成：仅当挂靠同一父任务的全部前加签均完成后唤醒原审批人，严禁跳过原审批人直接推进节点
+            if (TaskKind.ADD_SIGN.name().equals(task.getTaskKind()) && task.getParentTaskId() != null) {
+                List<WfTask> nodeTodos = taskMapper.selectTodoByInstanceAndNode(tenantId, task.getInstanceId(), task.getNodeKey());
+                boolean hasRemainingBeforeAddSign = false;
+                for (WfTask todo : nodeTodos) {
+                    if (task.getParentTaskId().equals(todo.getParentTaskId())) {
+                        hasRemainingBeforeAddSign = true;
+                        break;
+                    }
+                }
+                if (!hasRemainingBeforeAddSign) {
+                    WfTask parent = taskMapper.selectByTenantAndId(tenantId, task.getParentTaskId());
+                    if (parent != null && TaskStatus.SUSPENDED.name().equals(parent.getStatus())) {
+                        parent.setStatus(TaskStatus.TODO.name());
+                        taskMapper.updateById(parent);
+                    }
+                }
+                executionEngine.refreshInstanceActiveNodes(ctx);
+                return resultOf(ctx.getInstance(), task.getTaskId(),
+                        hasRemainingBeforeAddSign ? "前加签意见已提交，等待其余加签人处理" : "前加签已完成，已退回原审批人继续审批");
+            }
+
             // 处理会签分组裁决
             if (task.getCountersignGroupId() != null && !task.getCountersignGroupId().isBlank()) {
                 VoteOutcome voteOutcome = countersignEngine.recordVote(task, true, req != null ? req.getComment() : null);
@@ -197,6 +219,19 @@ public class TaskActionService {
             recordTaskAction(ctx.getInstance(), task, logType, userId, req, "NONE", Map.of());
             notificationService.publishImCardSyncInTx(tenantId, "TASK_REJECTED", task.getInstanceId(), task.getTaskId(),
                     List.of(task.getAssigneeId()));
+
+            // 会签分组内驳回须经由 CountersignEngine 裁决，避免单人驳回击穿或签/比例签/权重签
+            if (task.getCountersignGroupId() != null && !task.getCountersignGroupId().isBlank()) {
+                VoteOutcome voteOutcome = countersignEngine.recordVote(task, false, comment);
+                if ("VOTING".equals(voteOutcome.groupStatus())) {
+                    executionEngine.refreshInstanceActiveNodes(ctx);
+                    return resultOf(ctx.getInstance(), task.getTaskId(), "已记录反对表决，等待其他会签成员表决");
+                }
+                if ("PASSED".equals(voteOutcome.groupStatus())) {
+                    executionEngine.advanceFromCompletedNode(ctx, task.getNodeKey(), null);
+                    return resultOf(ctx.getInstance(), task.getTaskId(), "会签已满足通过条件，流程继续推进");
+                }
+            }
 
             if (strategy == RejectStrategy.TERMINATE) {
                 executionEngine.completeInstance(ctx, InstanceStatus.REJECTED, comment, comment);
@@ -292,16 +327,24 @@ public class TaskActionService {
                 governancePolicy.assertNotExcluded(ctx.getGovernance(), targetUid, "加签");
             }
             NodeDef node = ctx.getGraph().node(task.getNodeKey());
+            boolean isBefore = "BEFORE".equalsIgnoreCase(req.getAddSignType());
+            boolean isAfter = "AFTER".equalsIgnoreCase(req.getAddSignType());
+            String childGroupId = isBefore ? null : task.getCountersignGroupId();
             List<WfTask> created = approvalNodeExecutor.createTasks(ctx, node, null, new NodeConfig(),
-                    TaskKind.ADD_SIGN, SignMode.ALL, task.getCountersignGroupId(), req.getTargetUserIds());
-            if ("BEFORE".equalsIgnoreCase(req.getAddSignType())) {
+                    TaskKind.ADD_SIGN, SignMode.ALL, childGroupId, req.getTargetUserIds());
+            if (isBefore) {
                 task.setStatus(TaskStatus.SUSPENDED.name());
                 taskMapper.updateById(task);
                 for (WfTask child : created) {
                     child.setParentTaskId(task.getTaskId());
                     taskMapper.updateById(child);
                 }
+            } else if (isAfter) {
+                completeSingleTask(task, TaskStatus.COMPLETED);
+                notificationService.publishImCardSyncInTx(tenantId, "TASK_COMPLETED", task.getInstanceId(), task.getTaskId(),
+                        List.of(task.getAssigneeId()));
             }
+            executionEngine.refreshInstanceActiveNodes(ctx);
             recordTaskAction(ctx.getInstance(), task, ActionType.ADD_SIGN, userId, req, "NONE", Map.of());
             return resultOf(ctx.getInstance(), task.getTaskId(), "加签成功");
         });
@@ -315,17 +358,29 @@ public class TaskActionService {
         return executeOnTask(tenantId, userId, taskId, (task, ctx) -> {
             assertAssigneeOrProxy(task, userId, ctx);
             List<WfTask> todos = taskMapper.selectTodoByInstanceAndNode(tenantId, task.getInstanceId(), task.getNodeKey());
-            int removed = 0;
+            List<Long> removedUserIds = new java.util.ArrayList<>();
             for (WfTask todo : todos) {
                 if (req.getTargetUserIds().contains(todo.getAssigneeId()) && !todo.getTaskId().equals(task.getTaskId())) {
                     todo.setStatus(TaskStatus.CANCELLED.name());
                     todo.setCompleteTime(LocalDateTime.now());
                     taskMapper.updateById(todo);
-                    removed++;
+                    removedUserIds.add(todo.getAssigneeId());
                 }
             }
             recordTaskAction(ctx.getInstance(), task, ActionType.REMOVE_SIGN, userId, req, "NONE", Map.of());
-            return resultOf(ctx.getInstance(), task.getTaskId(), "已减签 " + removed + " 人");
+            if (!removedUserIds.isEmpty() && task.getCountersignGroupId() != null && !task.getCountersignGroupId().isBlank()) {
+                VoteOutcome outcome = countersignEngine.removeVoters(tenantId, task.getCountersignGroupId(), removedUserIds);
+                if ("PASSED".equals(outcome.groupStatus())) {
+                    executionEngine.advanceFromCompletedNode(ctx, task.getNodeKey(), null);
+                    return resultOf(ctx.getInstance(), task.getTaskId(), "已减签 " + removedUserIds.size() + " 人，会签达到通过条件自动推进");
+                }
+                if ("REJECTED".equals(outcome.groupStatus())) {
+                    executionEngine.completeInstance(ctx, InstanceStatus.REJECTED, "减签后会签未达通过阈值", "减签后会签未通过");
+                    return resultOf(ctx.getInstance(), task.getTaskId(), "已减签 " + removedUserIds.size() + " 人，会签未通过");
+                }
+            }
+            executionEngine.refreshInstanceActiveNodes(ctx);
+            return resultOf(ctx.getInstance(), task.getTaskId(), "已减签 " + removedUserIds.size() + " 人");
         });
     }
 

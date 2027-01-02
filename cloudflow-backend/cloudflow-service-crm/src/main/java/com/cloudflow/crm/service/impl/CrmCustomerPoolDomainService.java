@@ -89,6 +89,7 @@ public class CrmCustomerPoolDomainService {
             throw new IllegalArgumentException("领取人身份缺失，无法领取公海客户");
         }
         String effectiveClaimantName = StringUtils.hasText(claimantName) ? claimantName : "user:" + claimantId;
+        enforceReclaimCooldown(customer, claimantId);
         enforceClaimLimit(customer.getTenantId(), claimantId, customer);
 
         LocalDateTime now = LocalDateTime.now();
@@ -142,6 +143,32 @@ public class CrmCustomerPoolDomainService {
         publishOwnerChanged(customer, CrmConstants.PoolAction.ASSIGN,
                 customer.getOwnerId(), customer.getOwnerName(), toOwnerId, toOwnerName);
         return customerMapper.selectById(customerId);
+    }
+
+    public void enforceReclaimCooldown(CrmCustomer customer, Long claimantId) {
+        if (customer == null || claimantId == null
+                || customer.getOriginalOwnerId() == null
+                || !Objects.equals(claimantId, customer.getOriginalOwnerId())
+                || customer.getPooledTime() == null) {
+            return;
+        }
+        int cooldownDays = 7;
+        List<CrmAssignmentRule> rules = assignmentRuleMapper.selectActiveByType(
+                customer.getTenantId(), CrmConstants.AssignmentRuleType.CLAIM_LIMIT);
+        LocalDate today = LocalDate.now();
+        if (rules != null) {
+            for (CrmAssignmentRule rule : rules) {
+                if (ruleMatchCustomer(rule, customer, today)
+                        && rule.getInactiveDays() != null
+                        && rule.getInactiveDays() > 0) {
+                    cooldownDays = Math.max(cooldownDays, rule.getInactiveDays());
+                }
+            }
+        }
+        LocalDateTime unlockAt = customer.getPooledTime().plusDays(cooldownDays);
+        if (unlockAt.isAfter(LocalDateTime.now())) {
+            throw new IllegalArgumentException("您是该客户原负责人，入公海后需冷却 " + cooldownDays + " 天才可重新领取");
+        }
     }
 
     public void enforceClaimLimit(Long tenantId, Long userId, CrmCustomer customer) {

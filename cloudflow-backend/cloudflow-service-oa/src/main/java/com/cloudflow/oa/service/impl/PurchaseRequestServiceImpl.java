@@ -267,8 +267,25 @@ public class PurchaseRequestServiceImpl extends ServiceImpl<BizPurchaseRequestMa
         payment.setTenantId(purchase.getTenantId());
         payment.setUserId(UserContext.getUserId());
         payment.setUserName(UserContext.getUserName());
-        payment.setDeptId(UserContext.getDeptId());
-        payment.setDeptName(UserContext.getDeptName());
+        payment.setDeptId(purchase.getDeptId() != null ? purchase.getDeptId() : UserContext.getDeptId());
+        payment.setDeptName(StringUtils.hasText(purchase.getDeptName()) ? purchase.getDeptName() : UserContext.getDeptName());
+        payment.setProjectId(purchase.getProjectId());
+        payment.setProjectName(purchase.getProjectName());
+        payment.setCustomerId(purchase.getCustomerId());
+        payment.setCustomerName(purchase.getCustomerName());
+        List<BizPurchaseItem> purchaseItems = purchaseItemMapper.selectByPurchaseId(purchase.getId(), purchase.getTenantId());
+        List<OaBudgetSubjectAggregator.SubjectBucket> purchaseBuckets = OaBudgetSubjectAggregator.aggregatePurchaseItems(
+                purchaseItems,
+                purchase.getBudgetSubjectCode(),
+                purchase.getBudgetSubjectName(),
+                purchase.getTotalAmount());
+        if (StringUtils.hasText(purchase.getBudgetSubjectCode())) {
+            payment.setBudgetSubjectCode(purchase.getBudgetSubjectCode());
+            payment.setBudgetSubjectName(purchase.getBudgetSubjectName());
+        } else if (!purchaseBuckets.isEmpty()) {
+            payment.setBudgetSubjectCode(purchaseBuckets.get(0).subjectCode());
+            payment.setBudgetSubjectName(purchaseBuckets.get(0).subjectName());
+        }
         payment.setPaymentNo(paymentRequestService.generatePaymentNo());
         payment.setPayeeName(purchase.getSupplierName());
         payment.setPayeeAccount(purchase.getSupplierAccount());
@@ -504,7 +521,12 @@ public class PurchaseRequestServiceImpl extends ServiceImpl<BizPurchaseRequestMa
     }
 
     private void reserveBudget(BizPurchaseRequest purchase, List<BizPurchaseItem> items) {
-        if (items == null || items.isEmpty()) {
+        List<OaBudgetSubjectAggregator.SubjectBucket> buckets = OaBudgetSubjectAggregator.aggregatePurchaseItems(
+                items,
+                purchase.getBudgetSubjectCode(),
+                purchase.getBudgetSubjectName(),
+                purchase.getTotalAmount());
+        if (buckets.isEmpty()) {
             oaBudgetService.reserveBudget(
                     OaBusinessTypes.PURCHASE_REQUEST,
                     purchase.getId(),
@@ -520,7 +542,7 @@ public class PurchaseRequestServiceImpl extends ServiceImpl<BizPurchaseRequestMa
             );
             return;
         }
-        for (BizPurchaseItem item : items) {
+        for (OaBudgetSubjectAggregator.SubjectBucket bucket : buckets) {
             oaBudgetService.reserveBudget(
                     OaBusinessTypes.PURCHASE_REQUEST,
                     purchase.getId(),
@@ -529,16 +551,17 @@ public class PurchaseRequestServiceImpl extends ServiceImpl<BizPurchaseRequestMa
                     purchase.getDeptName(),
                     purchase.getProjectId(),
                     purchase.getProjectName(),
-                    StringUtils.hasText(item.getBudgetSubjectCode()) ? item.getBudgetSubjectCode() : purchase.getBudgetSubjectCode(),
-                    StringUtils.hasText(item.getBudgetSubjectName()) ? item.getBudgetSubjectName() : purchase.getBudgetSubjectName(),
-                    item.getAmount(),
-                    "采购明细占用预算"
+                    bucket.subjectCode(),
+                    bucket.subjectName(),
+                    bucket.amount(),
+                    "采购按科目聚合占用预算"
             );
         }
     }
 
     private void releaseBudget(PurchaseRequestVO purchase) {
-        if (purchase.getItems() == null || purchase.getItems().isEmpty()) {
+        List<OaBudgetSubjectAggregator.SubjectBucket> buckets = OaBudgetSubjectAggregator.aggregatePurchase(purchase);
+        for (OaBudgetSubjectAggregator.SubjectBucket bucket : buckets) {
             oaBudgetService.releaseBudget(
                     OaBusinessTypes.PURCHASE_REQUEST,
                     purchase.getId(),
@@ -547,26 +570,10 @@ public class PurchaseRequestServiceImpl extends ServiceImpl<BizPurchaseRequestMa
                     purchase.getDeptName(),
                     purchase.getProjectId(),
                     purchase.getProjectName(),
-                    purchase.getBudgetSubjectCode(),
-                    purchase.getBudgetSubjectName(),
-                    purchase.getTotalAmount(),
-                    "采购驳回释放预算"
-            );
-            return;
-        }
-        for (PurchaseItemVO item : purchase.getItems()) {
-            oaBudgetService.releaseBudget(
-                    OaBusinessTypes.PURCHASE_REQUEST,
-                    purchase.getId(),
-                    purchase.getPurchaseNo(),
-                    purchase.getDeptId(),
-                    purchase.getDeptName(),
-                    purchase.getProjectId(),
-                    purchase.getProjectName(),
-                    StringUtils.hasText(item.getBudgetSubjectCode()) ? item.getBudgetSubjectCode() : purchase.getBudgetSubjectCode(),
-                    StringUtils.hasText(item.getBudgetSubjectName()) ? item.getBudgetSubjectName() : purchase.getBudgetSubjectName(),
-                    item.getAmount(),
-                    "采购明细释放预算"
+                    bucket.subjectCode(),
+                    bucket.subjectName(),
+                    bucket.amount(),
+                    "采购驳回按科目聚合释放预算"
             );
         }
     }

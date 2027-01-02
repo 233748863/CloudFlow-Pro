@@ -85,7 +85,7 @@
           AND c.employee_id = #{employeeId}
           AND c.deleted = 0
           AND c.status = 'APPROVED'
-          AND c.change_type IN ('BONUS', 'OVERTIME', 'REFERRAL_BONUS', 'LEAVE_ENCASHMENT')
+          AND c.change_type IN ('BONUS', 'PERFORMANCE_BONUS', 'OVERTIME', 'REFERRAL_BONUS', 'LEAVE_ENCASHMENT')
           AND (
               (c.source_biz_type IN ('HR_OVERTIME', 'HR_REFERRAL', 'CRM_COMMISSION')
                AND c.payroll_period_id = #{payrollPeriodId})

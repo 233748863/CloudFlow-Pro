@@ -51,8 +51,9 @@ public class TimerNodeExecutor implements NodeExecutor {
     }
 
     private LocalDateTime resolveFireAt(NodeConfig cfg, ExecutionContext ctx, LocalDateTime now) {
-        String mode = cfg.getTimerMode() != null ? cfg.getTimerMode() : "RELATIVE";
-        if ("FIELD_DATE".equalsIgnoreCase(mode) && cfg.getTargetDateField() != null) {
+        String mode = cfg.getTimerMode() != null ? cfg.getTimerMode().trim() : "RELATIVE";
+        if (("FIELD_DATE".equalsIgnoreCase(mode) || "DATE_FIELD".equalsIgnoreCase(mode))
+                && cfg.getTargetDateField() != null) {
             Object raw = ctx.mergedVariables().get(cfg.getTargetDateField());
             LocalDateTime parsed = parseDateTime(raw);
             if (parsed != null) {
@@ -63,6 +64,18 @@ public class TimerNodeExecutor implements NodeExecutor {
             LocalDateTime parsed = parseDateTime(cfg.getAbsoluteTime());
             if (parsed != null) {
                 return parsed;
+            }
+        }
+        if ("CRON".equalsIgnoreCase(mode) && cfg.getCronExpr() != null && !cfg.getCronExpr().isBlank()) {
+            try {
+                org.springframework.scheduling.support.CronExpression cron =
+                        org.springframework.scheduling.support.CronExpression.parse(cfg.getCronExpr().trim());
+                LocalDateTime next = cron.next(now);
+                if (next != null) {
+                    return next;
+                }
+            } catch (IllegalArgumentException ignored) {
+                // 非法 Cron 退回默认延时处理
             }
         }
         int delayMinutes = cfg.getDelayMinutes() != null ? cfg.getDelayMinutes() : 0;

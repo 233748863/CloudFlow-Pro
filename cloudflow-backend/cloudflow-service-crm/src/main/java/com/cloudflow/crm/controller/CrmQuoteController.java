@@ -7,6 +7,7 @@ import com.cloudflow.common.core.domain.PageResult;
 import com.cloudflow.common.core.domain.R;
 import com.cloudflow.common.idempotent.annotation.RepeatSubmit;
 import com.cloudflow.common.log.annotation.SysLog;
+import com.cloudflow.crm.constant.CrmConstants;
 import com.cloudflow.crm.domain.CrmQuote;
 import com.cloudflow.crm.domain.dto.CrmQuoteFromOpportunityDTO;
 import com.cloudflow.crm.domain.dto.CrmQuoteQueryDTO;
@@ -160,10 +161,20 @@ public class CrmQuoteController {
     public R<Void> remove(@PathVariable("ids") List<Long> ids) {
         List<CrmQuote> updates = new ArrayList<>();
         for (Long id : ids) {
+            CrmQuote existing;
             try {
-                crmQuoteService.getAccessibleQuote(id);
+                existing = crmQuoteService.getAccessibleQuote(id);
             } catch (IllegalArgumentException e) {
                 return R.fail(e.getMessage());
+            }
+            if (existing.getContractId() != null) {
+                return R.fail("报价 " + existing.getQuoteNo() + " 已关联 OA 合同，不允许删除");
+            }
+            String status = existing.getStatus();
+            if (!CrmConstants.QuoteStatus.DRAFT.equals(status)
+                    && !CrmConstants.QuoteStatus.REJECTED.equals(status)
+                    && !CrmConstants.QuoteStatus.EXPIRED.equals(status)) {
+                return R.fail("仅草稿、已驳回或已过期状态的报价允许删除，当前状态：" + status);
             }
             CrmQuote quote = new CrmQuote();
             quote.setQuoteId(id);

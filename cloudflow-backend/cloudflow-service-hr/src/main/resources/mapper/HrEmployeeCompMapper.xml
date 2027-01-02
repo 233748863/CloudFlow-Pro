@@ -57,6 +57,17 @@
         LIMIT #{limit}
     </select>
 
+    <select id="selectEffectiveActiveAsc" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM hr_employee_comp
+        WHERE tenant_id = #{tenantId}
+          AND employee_id = #{employeeId}
+          AND deleted = 0
+          AND status = 'ACTIVE'
+          AND effective_date &lt;= #{asOfDate}
+        ORDER BY effective_date ASC, id ASC
+    </select>
+
     <select id="selectLatestByEmployee" resultMap="BaseResultMap">
         SELECT <include refid="Base_Column_List"/>
         FROM hr_employee_comp

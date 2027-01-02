@@ -140,6 +140,53 @@ public class CountersignEngine {
         return new VoteOutcome(outcome, nextSequentialAssignee);
     }
 
+    /**
+     * 减签后同步扣减会签总人数与总权重，避免 ALL/PERCENT/WEIGHT 会签永久死锁，并即时重算裁决结果。
+     */
+    public VoteOutcome removeVoters(Long tenantId, String groupId, java.util.Collection<Long> removedUserIds) {
+        if (groupId == null || groupId.isBlank() || removedUserIds == null || removedUserIds.isEmpty()) {
+            return new VoteOutcome("VOTING", null);
+        }
+        WfCountersignGroup group = groupMapper.selectByTenantAndId(tenantId, groupId);
+        if (group == null || !"VOTING".equals(group.getStatus())) {
+            return new VoteOutcome(group != null ? group.getStatus() : "PASSED", null);
+        }
+        int removedCount = 0;
+        BigDecimal removedWeight = BigDecimal.ZERO;
+        for (Long uid : removedUserIds) {
+            if (uid == null) {
+                continue;
+            }
+            WfCountersignVote vote = voteMapper.selectByGroupAndVoter(groupId, uid);
+            if (vote != null && "PENDING".equals(vote.getVoteResult())) {
+                vote.setVoteResult("CANCELLED");
+                vote.setVoteTime(LocalDateTime.now());
+                voteMapper.updateById(vote);
+                removedCount++;
+                removedWeight = removedWeight.add(vote.getVoteWeight() != null ? vote.getVoteWeight() : BigDecimal.ONE);
+            }
+        }
+        if (removedCount == 0) {
+            return new VoteOutcome(group.getStatus(), null);
+        }
+        int nextTotal = Math.max(1, group.getTotalCount() - removedCount);
+        BigDecimal nextTotalWeight = group.getTotalWeight().subtract(removedWeight).max(BigDecimal.ONE);
+        group.setTotalCount(nextTotal);
+        group.setTotalWeight(nextTotalWeight);
+        if (group.getPassWeight() != null && group.getPassWeight().compareTo(nextTotalWeight) > 0) {
+            group.setPassWeight(nextTotalWeight);
+        }
+        SignMode mode = SignMode.parseOrDefault(group.getSignMode(), SignMode.ALL);
+        String outcome = evaluateGroupStatus(group, mode);
+        if (!"VOTING".equals(outcome)) {
+            group.setStatus(outcome);
+            group.setCompleteTime(LocalDateTime.now());
+            cancelRemainingTasks(group.getTenantId(), group.getGroupId(), "");
+        }
+        groupMapper.updateById(group);
+        return new VoteOutcome(outcome, null);
+    }
+
     private String evaluateGroupStatus(WfCountersignGroup g, SignMode mode) {
         int total = Math.max(1, g.getTotalCount());
         return switch (mode) {

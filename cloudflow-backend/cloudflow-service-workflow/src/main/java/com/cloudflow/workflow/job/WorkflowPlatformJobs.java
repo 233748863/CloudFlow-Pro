@@ -111,9 +111,20 @@ public class WorkflowPlatformJobs {
     @JobHandler(value = "wfMetricAggregate", desc = "小时级真实P50/P95效能指标聚合与长尾卡单扫描")
     public JobResult wfMetricAggregate(String param) {
         LocalDateTime now = LocalDateTime.now();
-        int buckets = TenantBroker.applyAs(100000L, tid ->
-                metricAggregationService.aggregateWindow(tid, now.minusHours(2), now));
-        return JobResult.success(buckets, "真实分位指标聚合桶数: " + buckets);
+        LocalDateTime from = now.minusHours(2);
+        List<Long> tenantIds = TenantBroker.applyWithoutTenant(ignored ->
+                instanceMapper.selectActiveTenantIdsInRange(from, now));
+        int totalBuckets = 0;
+        if (tenantIds != null) {
+            for (Long tenantId : tenantIds) {
+                if (tenantId == null) {
+                    continue;
+                }
+                totalBuckets += TenantBroker.applyAs(tenantId, tid ->
+                        metricAggregationService.aggregateWindow(tid, from, now));
+            }
+        }
+        return JobResult.success(totalBuckets, "多租户真实分位指标聚合桶数: " + totalBuckets);
     }
 
     @JobHandler(value = "wfBizReconcileScan", desc = "运行中流程滞留巡检与业务对账告警（零跨库SQL）")

@@ -206,8 +206,12 @@ public class OaEmployeeOffboardService {
         if (claim == null) {
             return;
         }
-        List<ExpenseItemVO> items = claim.getItems();
-        if (items == null || items.isEmpty()) {
+        List<OaBudgetSubjectAggregator.SubjectBucket> buckets = OaBudgetSubjectAggregator.aggregateExpenseItemVos(
+                claim.getItems(),
+                claim.getBudgetSubjectCode(),
+                claim.getBudgetSubjectName(),
+                claim.getTotalAmount());
+        for (OaBudgetSubjectAggregator.SubjectBucket bucket : buckets) {
             oaBudgetService.releaseBudget(
                     OaBusinessTypes.EXPENSE_CLAIM,
                     claim.getId(),
@@ -216,25 +220,9 @@ public class OaEmployeeOffboardService {
                     claim.getDeptName(),
                     claim.getProjectId(),
                     claim.getProjectName(),
-                    claim.getBudgetSubjectCode(),
-                    claim.getBudgetSubjectName(),
-                    claim.getTotalAmount(),
-                    "申请人离职自动撤回释放预算"
-            );
-            return;
-        }
-        for (ExpenseItemVO item : items) {
-            oaBudgetService.releaseBudget(
-                    OaBusinessTypes.EXPENSE_CLAIM,
-                    claim.getId(),
-                    claim.getClaimNo(),
-                    claim.getDeptId(),
-                    claim.getDeptName(),
-                    claim.getProjectId(),
-                    claim.getProjectName(),
-                    item.getBudgetSubjectCode() != null && !item.getBudgetSubjectCode().isBlank() ? item.getBudgetSubjectCode() : claim.getBudgetSubjectCode(),
-                    item.getBudgetSubjectName() != null && !item.getBudgetSubjectName().isBlank() ? item.getBudgetSubjectName() : claim.getBudgetSubjectName(),
-                    item.getAmount(),
+                    bucket.subjectCode(),
+                    bucket.subjectName(),
+                    bucket.amount(),
                     "申请人离职自动撤回释放预算"
             );
         }

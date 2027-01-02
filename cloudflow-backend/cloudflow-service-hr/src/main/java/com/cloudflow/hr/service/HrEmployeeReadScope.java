@@ -8,13 +8,28 @@ public record HrEmployeeReadScope(boolean all, Long userId, List<Long> departmen
     }
 
     public static HrEmployeeReadScope from(boolean privileged, Integer scopeType, Long userId, String username, List<Long> departmentIds) {
-        if (privileged || scopeType == null || scopeType == 0) return new HrEmployeeReadScope(true, null, List.of(), null);
-        if (scopeType == 4 && userId != null) return new HrEmployeeReadScope(false, userId, List.of(), null);
-        if (scopeType != 4 && departmentIds != null && !departmentIds.isEmpty()) {
+        if (privileged || Integer.valueOf(0).equals(scopeType)) {
+            return new HrEmployeeReadScope(true, null, List.of(), null);
+        }
+        if (scopeType == null || Integer.valueOf(4).equals(scopeType)) {
+            if (userId != null) {
+                return new HrEmployeeReadScope(false, userId, List.of(), null);
+            }
+            if (username != null && !username.isBlank()) {
+                return new HrEmployeeReadScope(false, null, List.of(), username);
+            }
+            return new HrEmployeeReadScope(false, null, List.of(), null);
+        }
+        if (departmentIds != null && !departmentIds.isEmpty()) {
             return new HrEmployeeReadScope(false, null, departmentIds, null);
         }
-        if (username != null && !username.isBlank()) return new HrEmployeeReadScope(false, null, List.of(), username);
-        return new HrEmployeeReadScope(true, null, List.of(), null);
+        if (userId != null) {
+            return new HrEmployeeReadScope(false, userId, List.of(), null);
+        }
+        if (username != null && !username.isBlank()) {
+            return new HrEmployeeReadScope(false, null, List.of(), username);
+        }
+        return new HrEmployeeReadScope(false, null, List.of(), null);
     }
 
     public String scopeMode() {

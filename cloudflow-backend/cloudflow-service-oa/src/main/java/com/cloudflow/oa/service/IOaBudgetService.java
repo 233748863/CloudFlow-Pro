@@ -60,4 +60,11 @@ public interface IOaBudgetService extends IService<OaBudgetPlan> {
     void writeoffBudget(String businessType, Long businessId, String businessNo,
                         Long deptId, String deptName, Long projectId, String projectName,
                         String subjectCode, String subjectName, java.math.BigDecimal amount, String remark);
+
+    /**
+     * 超预算特批通过后的强制核销：允许在未预占或超额场景下将实耗计入 actual_amount 并保留真实超支负余额。
+     */
+    void writeoffBudgetAllowOverrun(String businessType, Long businessId, String businessNo,
+                                    Long deptId, String deptName, Long projectId, String projectName,
+                                    String subjectCode, String subjectName, java.math.BigDecimal amount, String remark);
 }
