@@ -261,10 +261,10 @@ flowchart TB
 ## 8. 实施落地与分级验证结论（2027-01-02）
 
 ### 8.1 编译构建记录（全部通过）
-- **Rust 桌面壳（Tauri 2.13.1）**：`cargo test` 与 `npm run tauri:build:msi`（含 `vite build --mode tauri` 与 WiX 3.14 打包）均退出码 `0`。
-  - 产物 1：`cloudflow-frontend/src-tauri/target/release/cloudflow-pro-desktop.exe`（`15,904,768` 字节 / `15.17 MiB`，PE Subsystem = `2` = `WINDOWS_GUI` 无黑框，已嵌入新版炭黑云流图标、受控同服 HTTP 代理及用户态 AUMID 自动注册）。
-  - 产物 2：`cloudflow-frontend/src-tauri/target/release/bundle/msi/CloudFlow Pro_2.0.0_x64_zh-CN.msi`（`7,847,936` 字节 / `7.48 MiB`，SHA-256 = `4516ef00f44f42ad5553a619e6db47cd1fdcc66e2cb7fd5cf9bd9c56203cc59e`）。
-- **前端工程**：`npm run type-check`（`tsc --noEmit`）0 错误、`npm run check:charts`（`files=5; hardcoded_hex=0; direct_echarts_bypass=0`）、`npm run check-imports`（436 文件全通过）、零新增私有 `.css` 文件、新增 TS 文件零 `any`。
+- **Rust 桌面壳（Tauri 2.13.1）**：`cargo test` 与 `npm run tauri:build:msi`（含 `vite build --mode tauri` 与 WiX 3.14 打包）均退出码 `0`（已含 `TenantPackagePage` 列表字段修复重打包）。
+  - 产物 1：`cloudflow-frontend/src-tauri/target/release/cloudflow-pro-desktop.exe`（`15,916,544` 字节 / `15.18 MiB`，PE Subsystem = `2` = `WINDOWS_GUI` 无黑框，已嵌入新版炭黑云流图标、受控同服 HTTP 代理及用户态 AUMID 自动注册）。
+  - 产物 2：`cloudflow-frontend/src-tauri/target/release/bundle/msi/CloudFlow Pro_2.0.0_x64_zh-CN.msi`（`7,856,128` 字节 / `7.49 MiB`，SHA-256 = `1843f551b0d21921be11d53cd1340fc65938fc8921b1a31669dfb73b3dc1257f`）。
+- **前端工程**：`npm run type-check`（`tsc --noEmit`）0 错误、`npm run check:charts`（`files=5; hardcoded_hex=0; direct_echarts_bypass=0`）、`npm run check-imports`（437 文件全通过）、零新增私有 `.css` 文件、新增 TS 文件零 `any`。
 - **后端微服务**：`mvn -pl cloudflow-gateway,cloudflow-auth -am test`（25 模块全成功），新增 Java 文件 `var` 违规 `0` 处，`scripts/security-audit.mjs` 检查 `unprotectedEndpoints = 0`（公开受限更新/下载接口均显式标注 `@SaIgnore` + `@RateLimiter`）。
 
 ### 8.2 基本功能单元测试记录（全部通过）
@@ -272,6 +272,15 @@ flowchart TB
 - **Java 后端单测（4/4 通过）**：`DesktopReleaseServiceTest`（2/2：伪造 `.msi` 拦截、OLE2 魔数校验与 SHA-256 计算、草稿禁止下载、发布后流式下载与头核验、提示/强制双模式、低于 `minSupportedVersionCode` 自动强更、租户专属优先、乐观锁并发冲突、紧急停用撤回自动回退）+ `MobileAppServiceTest`（2/2 回归通过）。
 - **前端逻辑断言（30/30 通过）**：`scripts/check-desktop-v2.ts`（8/8：深链白名单/防穿越拦截、`cloudflow://connect` 校验、通知正文 PII/薪资/底价脱敏、通知分类与紧急度、免打扰窗、私有化下载链接拼接）+ `scripts/check-mobile-foundation.ts`（22/22 回归通过）。
 
-### 8.3 未执行检查与后续待办（未记为通过）
-- 尚未在目标 MySQL 数据库执行新增 DDL（`sys_desktop_release`）与菜单种子（`menu_id = 2421 / 2422`）。
-- 尚未在真实 Windows 10/11 环境联合在线服务端完成交互式人工/真机全项验收（含实际多显示器拔插、真实 Windows 通知中心点击唤醒跳转、实际上传 `.msi` 后跨版本在线下载覆盖安装流程、以及浏览器端自动化回归）。
+### 8.3 测试服（`192.168.1.173`）联调部署与分级回归记录（2027-01-02）
+- **数据库迁移已执行**：已在 `192.168.1.173` MySQL `cloud_flow_db`（`--default-character-set=utf8mb4`）执行 `20270102-v2-mobile-desktop-release.sql` 与 `20270102-platform-superadmin-decouple.sql`，已核实 `sys_desktop_release`、`sys_mobile_app_release`、`sys_mobile_device` 三张表与菜单 `2420`/`2421`/`2422` 入库生效。
+- **服务端与真实 `.msi` 发布全链路回归通过**：
+  - `/data/cloudflow/native.env` 的 `CLOUDFLOW_CORS_ALLOWED_ORIGINS` 已追加 `http://tauri.localhost`；`/data/cloudflow/native/nginx/nginx.conf` 已设置 `client_max_body_size 256m`、修正 `client_body_temp` 属主为 `cloudflow` 并新增 `/ws/` 代理；直连网关 `OPTIONS`/`GET http://192.168.1.173:19000/auth/bootstrap` 实测返回 HTTP `200` 且 `Access-Control-Allow-Origin: http://tauri.localhost`。
+  - 使用平台总管登录态在 `/system/client-releases` 完成真实 `.msi`（`7,856,128` 字节）端到端闭环：上传校验魔数与 SHA-256 一致（HTTP `200`）→ 创建 `DRAFT` 草稿对外不可见（`hasUpdate=false`）→ 发布 `PUBLISHED` 后 `currentVersionCode=199` 命中更新、`currentVersionCode=200` 无需更新 → 直连 `19000` 网关流式下载 `7,856,128` 字节且 SHA-256 一致 → 紧急停用 `DISABLED` 后更新回落且下载被拒 → 验收完毕已清除测试版本记录及托管文件。
+  - 三套账号真实登录态交互回归（`platform/superadmin`、`xinyuan/admin`、`zhongtai/admin`）全部通过，详见证 [底层XML迁移全仓部署与回归验证记录-20261230.md](../design/底层XML迁移全仓部署与回归验证记录-20261230.md)。
+
+### 8.4 未执行检查与后续待办（未记为通过）
+- 以下依赖物理外设或本机安装覆盖的桌面真机项尚未执行，未记为通过：
+  - 真实多显示器物理拔插后的窗口自动回落主屏验证。
+  - 真实 Windows 通知中心点击弹窗唤醒并深链跳转业务页验证。
+  - 在目标 Windows 机器上将旧版 `.msi` 通过安装包覆盖升级至新版 `.msi` 的静默安装覆盖验收。
