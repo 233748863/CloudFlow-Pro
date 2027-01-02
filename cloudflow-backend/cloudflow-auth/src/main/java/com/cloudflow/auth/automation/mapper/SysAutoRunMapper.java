@@ -43,4 +43,9 @@ public interface SysAutoRunMapper {
     List<SysAutoRun> selectWaitingToResume(
             @Param("now") LocalDateTime now,
             @Param("limit") int limit);
+
+    int claimWaitingRun(
+            @Param("tenantId") Long tenantId,
+            @Param("runId") Long runId,
+            @Param("updateBy") String updateBy);
 }

@@ -20,6 +20,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.web.context.request.RequestAttributes;
@@ -34,6 +35,12 @@ public class ReportQueryService {
     private final OaReportClient oa;
     private final HrReportClient hr;
     private final WorkflowReportClient workflow;
+    private ReportSemanticRuntimeEnricher semanticRuntimeEnricher;
+
+    @Autowired(required = false)
+    public void setSemanticRuntimeEnricher(ReportSemanticRuntimeEnricher semanticRuntimeEnricher) {
+        this.semanticRuntimeEnricher = semanticRuntimeEnricher;
+    }
 
     private final ExecutorService dashboardExecutor = TtlExecutors.getTtlExecutorService(
             Executors.newFixedThreadPool(8));
@@ -50,7 +57,8 @@ public class ReportQueryService {
         ReportQuery effective = toEffectiveQuery(prepared, input);
         R<ReportResult> response = invokeRemote(dataset, code, effective);
         datasets.require(code);
-        return validateRemoteResult(dataset, code, prepared, response);
+        ReportResult validated = validateRemoteResult(dataset, code, prepared, response);
+        return semanticRuntimeEnricher == null ? validated : semanticRuntimeEnricher.enrich(dataset, validated);
     }
 
     /**
@@ -104,7 +112,10 @@ public class ReportQueryService {
                 }
                 try {
                     R<ReportResult> response = invokeRemote(finalDataset, datasetCode, finalEffective);
-                    ReportResult result = validateRemoteResult(finalDataset, datasetCode, finalPrepared, response);
+                    ReportResult validated = validateRemoteResult(finalDataset, datasetCode, finalPrepared, response);
+                    ReportResult result = semanticRuntimeEnricher == null
+                            ? validated
+                            : semanticRuntimeEnricher.enrich(finalDataset, validated);
                     return new ReportDefinitionView.DashboardChartRender(
                             item.chartId(), item.gridX(), item.gridY(), item.gridW(), item.gridH(),
                             chart, item.availability(), result, null);

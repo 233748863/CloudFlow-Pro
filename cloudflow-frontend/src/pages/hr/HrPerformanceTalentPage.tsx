@@ -44,6 +44,7 @@ import {
   riskLevelMeta,
   statusMeta,
 } from './_components/hrFormat';
+import { HrPerformanceGovTab } from './_components/HrPerformanceGovTab';
 
 const ACTIVE_AS_ENABLED = { ACTIVE: { label: '启用中', tone: 'success' as const } };
 const ACTIVE_AS_ONGOING = { ACTIVE: { label: '进行中', tone: 'info' as const } };
@@ -69,8 +70,12 @@ const NEXT_CYCLE_STATUS: Record<string, { target: string; label: string }> = {
 
 export default function HrPerformanceTalentPage({ defaultTab = 'appraisal' }: { defaultTab?: string } = {}) {
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useRouteTab(defaultTab, ['appraisal', 'training', 'sessions', 'recoveries', 'talent', 'succession']);
+  const [activeTab, setActiveTab] = useRouteTab(defaultTab, ['appraisal', 'reviews360', 'training', 'sessions', 'recoveries', 'talent', 'succession']);
   const [selectedReviewId, setSelectedReviewId] = useState<number | null>(null);
+  const [kraCycle, setKraCycle] = useState<HrAppraisalCycleVO | null>(null);
+  const [kraText, setKraText] = useState('核心业绩指标,0.6,季度KPI达成\n跨部门协作与创新,0.4,团队协同贡献');
+  const [calCycle, setCalCycle] = useState<HrAppraisalCycleVO | null>(null);
+  const [calForm, setCalForm] = useState({ appraisalResultId: '', resultVersion: '0', finalScore: '90', grade: 'A', reason: '校准委员会评审通过' });
 
   const [cycleOpen, setCycleOpen] = useState(false);
   const [cycleForm, setCycleForm] = useState({
@@ -205,6 +210,54 @@ export default function HrPerformanceTalentPage({ defaultTab = 'appraisal' }: { 
     mutationFn: ({ id, version }: { id: number; version: number }) => hrPerformanceApi.calculateCycle(id, version),
     onSuccess: () => { toast.success('绩效汇总分数已计算'); invalidateAll(); },
     onError: (err) => toast.error(getErrorMessage(err, '计算分数失败')),
+  });
+
+  const saveKrasMutation = useMutation({
+    mutationFn: () => {
+      if (!kraCycle) throw new Error('未选择考核周期');
+      const kras = kraText
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map((line) => {
+          const [kraName, weightStr, description] = line.split(',');
+          return {
+            kraName: (kraName || '').trim(),
+            weight: Number(weightStr) || 0,
+            description: (description || '').trim() || undefined,
+          };
+        });
+      return hrPerformanceApi.saveCycleKras(kraCycle.cycleId, {
+        version: kraCycle.version ?? 0,
+        kras,
+      });
+    },
+    onSuccess: () => {
+      toast.success('KRA 权重配置已保存');
+      setKraCycle(null);
+      invalidateAll();
+    },
+    onError: (err) => toast.error(getErrorMessage(err, '保存 KRA 权重失败')),
+  });
+
+  const calibrateMutation = useMutation({
+    mutationFn: () => {
+      if (!calCycle || !calForm.appraisalResultId) throw new Error('请填写结果ID');
+      return hrPerformanceApi.calibrateCycle(calCycle.cycleId, {
+        version: calCycle.version ?? 0,
+        appraisalResultId: Number(calForm.appraisalResultId),
+        resultVersion: Number(calForm.resultVersion) || 0,
+        finalScore: Number(calForm.finalScore) || 0,
+        grade: calForm.grade.trim() || 'A',
+        reason: calForm.reason.trim() || '绩效校准',
+      });
+    },
+    onSuccess: () => {
+      toast.success('绩效校准结果已更新');
+      setCalCycle(null);
+      invalidateAll();
+    },
+    onError: (err) => toast.error(getErrorMessage(err, '执行绩效校准失败')),
   });
 
   const createPlanMutation = useMutation({
@@ -348,16 +401,26 @@ export default function HrPerformanceTalentPage({ defaultTab = 'appraisal' }: { 
       {
         key: 'ops',
         title: '操作',
-        width: 190,
+        width: 280,
         align: 'right',
         render: (r) => {
           const next = NEXT_CYCLE_STATUS[r.status];
           return (
-            <div className="flex justify-end gap-1">
+            <div className="flex flex-wrap justify-end gap-1">
+              {r.status === 'DRAFT' ? (
+                <Button variant="outline" size="sm" onClick={() => setKraCycle(r)}>
+                  KRA权重
+                </Button>
+              ) : null}
               {['SCORING', 'CALIBRATING'].includes(r.status) ? (
                 <Button variant="outline" size="sm" onClick={() => calculateCycleMutation.mutate({ id: r.cycleId, version: r.version ?? 0 })}>
                   <IconCalculator className="size-3" stroke={1.75} />
                   算分
+                </Button>
+              ) : null}
+              {r.status === 'CALIBRATING' ? (
+                <Button variant="outline" size="sm" onClick={() => setCalCycle(r)}>
+                  校准
                 </Button>
               ) : null}
               {next ? (
@@ -409,6 +472,7 @@ export default function HrPerformanceTalentPage({ defaultTab = 'appraisal' }: { 
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(String(v))} className="min-h-0 flex-1">
         <TabsList>
           <TabsTrigger value="appraisal">绩效周期与校准</TabsTrigger>
+          <TabsTrigger value="reviews360">360 互评与在线考试</TabsTrigger>
           <TabsTrigger value="training">培训计划与课程库</TabsTrigger>
           <TabsTrigger value="sessions">开班与考试发证</TabsTrigger>
           <TabsTrigger value="recoveries">培训协议违约追偿</TabsTrigger>
@@ -418,6 +482,10 @@ export default function HrPerformanceTalentPage({ defaultTab = 'appraisal' }: { 
 
         <TabsContent value="appraisal" className="p-4">
           <DataTablePro columns={cycleColumns} data={cyclesQuery.data?.items ?? []} rowKey={(r) => r.cycleId} loading={cyclesQuery.isLoading} />
+        </TabsContent>
+
+        <TabsContent value="reviews360">
+          <HrPerformanceGovTab />
         </TabsContent>
 
         <TabsContent value="training" className="grid grid-cols-1 gap-4 p-4 lg:grid-cols-2">
@@ -670,6 +738,56 @@ export default function HrPerformanceTalentPage({ defaultTab = 'appraisal' }: { 
       </DetailDrawer>
 
       {/* 新建绩效周期 */}
+      <Dialog open={kraCycle != null} onOpenChange={(o) => { if (!o) setKraCycle(null); }}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>配置 KRA 关键成果权重 · {kraCycle?.cycleName}</DialogTitle></DialogHeader>
+          <div className="space-y-2 px-5 py-4 text-xs">
+            <label className="text-muted-foreground">每行一条，格式：名称,权重(0~1，总和为1),说明</label>
+            <Textarea rows={5} value={kraText} onChange={(e) => setKraText(e.target.value)} />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setKraCycle(null)}>取消</Button>
+            <Button size="sm" disabled={saveKrasMutation.isPending} onClick={() => saveKrasMutation.mutate()}>保存权重</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={calCycle != null} onOpenChange={(o) => { if (!o) setCalCycle(null); }}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>绩效结果校准 · {calCycle?.cycleName}</DialogTitle></DialogHeader>
+          <div className="space-y-3 px-5 py-4 text-xs">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="text-muted-foreground">绩效结果 ID *</label>
+                <Input type="number" value={calForm.appraisalResultId} onChange={(e) => setCalForm((p) => ({ ...p, appraisalResultId: e.target.value }))} />
+              </div>
+              <div className="space-y-1">
+                <label className="text-muted-foreground">结果版本号</label>
+                <Input type="number" value={calForm.resultVersion} onChange={(e) => setCalForm((p) => ({ ...p, resultVersion: e.target.value }))} />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="text-muted-foreground">校准终分 *</label>
+                <Input type="number" value={calForm.finalScore} onChange={(e) => setCalForm((p) => ({ ...p, finalScore: e.target.value }))} />
+              </div>
+              <div className="space-y-1">
+                <label className="text-muted-foreground">校准等级 *</label>
+                <Input value={calForm.grade} onChange={(e) => setCalForm((p) => ({ ...p, grade: e.target.value }))} placeholder="S / A / B / C" />
+              </div>
+            </div>
+            <div className="space-y-1">
+              <label className="text-muted-foreground">校准理由 *</label>
+              <Textarea value={calForm.reason} onChange={(e) => setCalForm((p) => ({ ...p, reason: e.target.value }))} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setCalCycle(null)}>取消</Button>
+            <Button size="sm" disabled={calibrateMutation.isPending} onClick={() => calibrateMutation.mutate()}>提交校准</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={cycleOpen} onOpenChange={setCycleOpen}>
         <DialogContent>
           <DialogHeader><DialogTitle>新建绩效考核周期</DialogTitle></DialogHeader>

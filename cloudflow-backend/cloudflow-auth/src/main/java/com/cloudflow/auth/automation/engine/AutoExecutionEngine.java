@@ -89,6 +89,12 @@ public class AutoExecutionEngine {
     private final MessageSender messageSender;
     private final ObjectMapper objectMapper;
     private final HttpClient httpClient;
+    private AutoCrossModuleActionDispatcher crossModuleActionDispatcher;
+
+    @Autowired(required = false)
+    public void setCrossModuleActionDispatcher(AutoCrossModuleActionDispatcher crossModuleActionDispatcher) {
+        this.crossModuleActionDispatcher = crossModuleActionDispatcher;
+    }
 
     @Autowired
     public AutoExecutionEngine(
@@ -460,8 +466,25 @@ public class AutoExecutionEngine {
         command.put("dryRun", dryRun);
 
         Map<String, Object> output = new LinkedHashMap<>();
-        output.put("accepted", Boolean.TRUE);
-        output.put("commandId", "cmd_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12));
+        String status = "SUCCESS";
+        String errorMessage = null;
+        if (dryRun) {
+            output.put("accepted", Boolean.TRUE);
+            output.put("dryRunSimulated", Boolean.TRUE);
+            output.put("commandId", "dry_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12));
+        } else if (crossModuleActionDispatcher != null) {
+            AutoCrossModuleActionDispatcher.ActionDispatchResult dispatchResult = crossModuleActionDispatcher.dispatch(
+                    rule, nodeType, step, renderedTitle, renderedContent, payloadRoot, context);
+            output.putAll(dispatchResult.output());
+            if (!dispatchResult.success()) {
+                status = "FAILED";
+                errorMessage = dispatchResult.errorMessage();
+                return new StepOutcome(status, toJsonSafe(command), toJsonSafe(output), errorMessage, null);
+            }
+        } else {
+            output.put("accepted", Boolean.TRUE);
+            output.put("commandId", "cmd_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12));
+        }
 
         // 若动作配置了派生下游事件，则携带 cascadeDepth+1 和 visitedRuleIds 进入级联分发（受 AutoLoopGuard 硬保护）
         if (step.getEmittedEventType() != null && !step.getEmittedEventType().isBlank()) {

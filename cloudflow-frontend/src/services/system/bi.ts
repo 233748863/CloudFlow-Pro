@@ -89,6 +89,20 @@ export interface BiReportColumnVO {
   unit?: string | null;
 }
 
+export interface BiComputedMetricVO {
+  metricCode: string;
+  metricName: string;
+  exprDisplay?: string;
+  formatPattern?: string;
+  value: string;
+}
+
+export interface BiDrillHierarchyVO {
+  hierarchyId: number;
+  hierarchyName: string;
+  levelColumns: string[];
+}
+
 export interface BiReportResultVO {
   datasetCode?: string;
   columns: BiReportColumnVO[];
@@ -98,6 +112,8 @@ export interface BiReportResultVO {
   summary?: Record<string, unknown>;
   total?: number;
   truncated?: boolean;
+  computedMetrics?: BiComputedMetricVO[];
+  drillHierarchies?: BiDrillHierarchyVO[];
 }
 
 export interface BiDashboardChartRenderVO {
@@ -198,6 +214,8 @@ interface RawReportResult {
   columns?: Array<BiReportColumnVO | string>;
   rows?: Array<Record<string, unknown>>;
   truncated?: boolean;
+  computedMetrics?: BiComputedMetricVO[];
+  drillHierarchies?: BiDrillHierarchyVO[];
 }
 
 function adaptDataset(raw: RawDatasetEnvelope): BiDatasetVO {
@@ -335,6 +353,8 @@ function adaptReportResult(raw?: RawReportResult): BiReportResultVO | undefined 
     metricKeys: measureCols.map((c) => c.title),
     total: rows.length,
     truncated: raw.truncated,
+    computedMetrics: Array.isArray(raw.computedMetrics) ? raw.computedMetrics : [],
+    drillHierarchies: Array.isArray(raw.drillHierarchies) ? raw.drillHierarchies : [],
   };
 }
 

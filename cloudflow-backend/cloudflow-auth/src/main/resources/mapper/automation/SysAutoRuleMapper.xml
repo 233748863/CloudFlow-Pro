@@ -78,6 +78,19 @@
         ORDER BY rule_id ASC
     </select>
 
+    <select id="selectActiveScheduledRules" resultType="com.cloudflow.auth.automation.entity.SysAutoRule">
+        SELECT rule_id, tenant_id, rule_code, rule_name, description,
+               trigger_type, trigger_event_type, trigger_config_json,
+               inbound_secret_cipher, flow_dsl_json, max_runs_per_minute,
+               status, run_count, fail_count, last_run_time,
+               deleted, version, create_by, create_time, update_by, update_time
+        FROM sys_auto_rule
+        WHERE trigger_type = 'SCHEDULE_CRON'
+          AND status = 'ACTIVE'
+          AND deleted = 0
+        ORDER BY rule_id ASC
+    </select>
+
     <insert id="insertRule" parameterType="com.cloudflow.auth.automation.entity.SysAutoRule"
             useGeneratedKeys="true" keyProperty="ruleId">
         INSERT INTO sys_auto_rule (

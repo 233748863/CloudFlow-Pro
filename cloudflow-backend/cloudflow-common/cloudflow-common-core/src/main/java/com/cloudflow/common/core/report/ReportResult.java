@@ -6,9 +6,38 @@ import java.util.List;
 
 public record ReportResult(String datasetCode, List<Column> columns, List<ReportRow> rows, boolean truncated,
                            int limitRows, LocalDate startDate, LocalDate endDate, LocalDate snapshotDate, String description,
-                           MissingDates missingDates) {
+                           MissingDates missingDates, List<ComputedMetric> computedMetrics,
+                           List<DrillHierarchy> drillHierarchies) {
+
+    public ReportResult(String datasetCode, List<Column> columns, List<ReportRow> rows, boolean truncated,
+                        int limitRows, LocalDate startDate, LocalDate endDate, LocalDate snapshotDate, String description,
+                        MissingDates missingDates) {
+        this(datasetCode, columns, rows, truncated, limitRows, startDate, endDate, snapshotDate, description,
+                missingDates, List.of(), List.of());
+    }
+
     public record Column(String key, String field, String title, String aggregate, String unit) { }
     public record MissingDates(String claimCount, String claimAmount, String approvedAmount, String paidAmount) { }
+    public record ComputedMetric(String metricCode, String metricName, String exprDisplay, String formatPattern, String value) { }
+    public record DrillHierarchy(Long hierarchyId, String hierarchyName, List<String> levelColumns) { }
+
+    public ReportResult withSemanticEnrichment(List<Column> enrichedColumns,
+                                               List<ComputedMetric> metrics,
+                                               List<DrillHierarchy> hierarchies) {
+        return new ReportResult(
+                datasetCode,
+                enrichedColumns == null ? columns : List.copyOf(enrichedColumns),
+                rows,
+                truncated,
+                limitRows,
+                startDate,
+                endDate,
+                snapshotDate,
+                description,
+                missingDates,
+                metrics == null ? List.of() : List.copyOf(metrics),
+                hierarchies == null ? List.of() : List.copyOf(hierarchies));
+    }
 
     public static ReportResult from(ReportDataset dataset, PreparedReportQuery query, List<ReportRow> rows) {
         if (rows.stream().anyMatch(row -> row.getIntegrityError() != null && row.getIntegrityError() != 0)) {

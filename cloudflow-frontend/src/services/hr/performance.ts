@@ -26,8 +26,34 @@ export const hrPerformanceApi = {
     http.post<string>(`/hr/appraisal-cycle/${id}/transition`, data),
   calculateCycle: (id: number, version: number) =>
     http.post<Record<string, unknown>>(`/hr/appraisal-cycle/${id}/calculate`, { version }),
+  saveCycleKras: (id: number, data: { version: number; kras: Array<{ kraName: string; weight: number; description?: string }> }) =>
+    http.put<void>(`/hr/appraisal-cycle/${id}/kras`, data),
+  calibrateCycle: (
+    id: number,
+    data: {
+      version: number;
+      appraisalResultId: number;
+      resultVersion: number;
+      finalScore: number;
+      grade: string;
+      reason: string;
+    },
+  ) => http.post<void>(`/hr/appraisal-cycle/${id}/calibration`, data),
+  listMyInvitations: (params?: PageQuery) =>
+    http.get<PageResult<Record<string, unknown>>>('/hr/appraisal-cycle/invitations/mine', { params }),
+  respondInvitation: (id: number, data: { version: number; score: number; commentText: string }) =>
+    http.post<void>(`/hr/appraisal-cycle/invitations/mine/${id}/response`, data),
   appealAppraisalResult: (cycleId: number, resultId: number, data: Record<string, unknown>) =>
     http.post<number>(`/hr/appraisal-cycle/${cycleId}/results/${resultId}/appeal`, data),
+
+  listExamPapers: (params?: PageQuery) =>
+    http.get<PageResult<Record<string, unknown>>>('/hr/training/papers', { params }),
+  startExamAttempt: (paperId: number, sessionId?: number) =>
+    http.post<{ attemptId: number }>(`/hr/training/papers/${paperId}/attempts`, sessionId ? { sessionId } : {}),
+  listMyExamAttempts: (params?: PageQuery) =>
+    http.get<PageResult<Record<string, unknown>>>('/hr/training/attempts/mine', { params }),
+  submitExamAttempt: (attemptId: number, answers: Array<Record<string, unknown>>) =>
+    http.post<Record<string, unknown>>(`/hr/training/attempts/${attemptId}/submit`, { answers }),
 
   listTrainingPlans: (params?: PageQuery) =>
     http.get<PageResult<HrTrainingPlanVO>>('/hr/training/plans', { params }),

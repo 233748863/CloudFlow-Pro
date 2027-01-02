@@ -103,4 +103,18 @@
         LIMIT #{limit}
     </select>
 
+    <update id="claimWaitingRun">
+        UPDATE sys_auto_run
+        SET status = 'RESUMED',
+            resume_time = NULL,
+            finished_time = NOW(),
+            version = version + 1,
+            update_by = #{updateBy},
+            update_time = NOW()
+        WHERE tenant_id = #{tenantId}
+          AND run_id = #{runId}
+          AND status = 'WAITING'
+          AND deleted = 0
+    </update>
+
 </mapper>

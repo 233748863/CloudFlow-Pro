@@ -43,6 +43,7 @@ import type {
 import { getErrorMessage } from '@/utils/errorMessage';
 import { formatMoney, statusMeta } from './_components/hrFormat';
 import { PayrollVarianceAuditDrawer } from './_components/PayrollVarianceAuditDrawer';
+import { HrPayrollConfigTab } from './_components/HrPayrollConfigTab';
 
 type PayrollBatchRow = HrPayrollBatchVO & {
   batchId?: number;
@@ -140,7 +141,7 @@ export default function HrPayrollAdvancePage({ defaultTab = 'batches' }: { defau
   const allowedTabs = useMemo(
     () =>
       canManagePayroll
-        ? (['batches', 'simulator', 'advances', 'benefits', 'mall'] as const)
+        ? (['batches', 'config', 'simulator', 'advances', 'benefits', 'mall'] as const)
         : (['advances', 'benefits', 'mall'] as const),
     [canManagePayroll],
   );
@@ -483,6 +484,7 @@ export default function HrPayrollAdvancePage({ defaultTab = 'batches' }: { defau
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(String(v))} className="min-h-0 flex-1">
         <TabsList>
           {canManagePayroll ? <TabsTrigger value="batches">算薪批次与发薪</TabsTrigger> : null}
+          {canManagePayroll ? <TabsTrigger value="config">周期·定薪·调薪与社保配置</TabsTrigger> : null}
           {canManagePayroll ? <TabsTrigger value="simulator">服务端薪酬个税模拟</TabsTrigger> : null}
           <TabsTrigger value="advances">员工借款与还款</TabsTrigger>
           <TabsTrigger value="benefits">福利申请</TabsTrigger>
@@ -498,6 +500,12 @@ export default function HrPayrollAdvancePage({ defaultTab = 'batches' }: { defau
             onRowClick={(r) => setSelectedBatchId(resolveBatchId(r))}
           />
         </TabsContent>
+
+        {canManagePayroll ? (
+          <TabsContent value="config">
+            <HrPayrollConfigTab />
+          </TabsContent>
+        ) : null}
 
         <TabsContent value="simulator" className="p-4">
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">

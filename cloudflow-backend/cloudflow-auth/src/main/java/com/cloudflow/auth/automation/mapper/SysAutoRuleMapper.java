@@ -33,6 +33,8 @@ public interface SysAutoRuleMapper {
             @Param("tenantId") Long tenantId,
             @Param("triggerEventType") String triggerEventType);
 
+    List<SysAutoRule> selectActiveScheduledRules();
+
     int insertRule(SysAutoRule rule);
 
     int updateRule(SysAutoRule rule);

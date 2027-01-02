@@ -47,9 +47,27 @@ export const hrPayrollApi = {
   listComponents: () => http.get<Array<Record<string, unknown>>>('/hr/compensation/components'),
   listStructures: () => http.get<Array<Record<string, unknown>>>('/hr/compensation/structures'),
   listGrades: () => http.get<Array<Record<string, unknown>>>('/hr/compensation/grades'),
+  listPeriods: (params?: { status?: string; frequency?: string }) =>
+    http.get<Array<Record<string, unknown>>>('/hr/compensation/payroll/config/periods', { params }),
+  createPeriod: (data: Record<string, unknown>) =>
+    http.post<number>('/hr/compensation/payroll/periods', data),
+  closePeriod: (id: number) =>
+    http.post<void>(`/hr/compensation/payroll/periods/${id}/close`),
+  listTaxSlabs: () =>
+    http.get<Array<Record<string, unknown>>>('/hr/compensation/payroll/config/tax-slabs'),
+  listEmployeeComps: () =>
+    http.get<Array<Record<string, unknown>>>('/hr/compensation/employee-compensations'),
+  createEmployeeComp: (data: Record<string, unknown>) =>
+    http.post<number>('/hr/compensation/employee-compensations', data),
+  listBenefitSchemes: () =>
+    http.get<Array<Record<string, unknown>>>('/hr/compensation/benefits'),
+  createBenefitScheme: (data: Record<string, unknown>) =>
+    http.post<number>('/hr/compensation/benefits', data),
   listCompChanges: (params?: PageQuery) =>
     http.get<PageResult<Record<string, unknown>>>('/hr/compensation/changes', { params }),
-  changeCompChangeStatus: (id: number, action: 'submit' | 'cancel') =>
+  createCompChange: (data: Record<string, unknown>) =>
+    http.post<number>('/hr/compensation/changes', data),
+  changeCompChangeStatus: (id: number, action: 'submit' | 'approve' | 'effective' | 'cancel') =>
     http.post<void>(`/hr/compensation/changes/${id}/${action}`),
 
   listAdvances: (params?: PageQuery) =>

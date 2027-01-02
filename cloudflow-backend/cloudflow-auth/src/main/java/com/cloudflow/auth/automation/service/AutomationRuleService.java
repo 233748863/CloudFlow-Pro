@@ -36,11 +36,13 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.scheduling.support.CronExpression;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -327,7 +329,7 @@ public class AutomationRuleService {
     }
 
     /**
-     * 定时唤醒处于 DELAY 等待态的自动化实例。
+     * 定时唤醒处于 DELAY 等待态的自动化实例（先原子认领原 WAITING 实例，避免每 15 秒无限重复触发）。
      */
     @Scheduled(fixedDelay = 15000L)
     public void resumeWaitingRuns() {
@@ -337,12 +339,16 @@ public class AutomationRuleService {
                 return;
             }
             for (SysAutoRun run : waiting) {
+                int claimed = runMapper.claimWaitingRun(run.getTenantId(), run.getRunId(), "delay-resumer");
+                if (claimed != 1) {
+                    continue;
+                }
                 SysAutoRule rule = ruleMapper.selectById(run.getTenantId(), run.getRuleId());
                 if (rule == null) {
                     continue;
                 }
                 List<SysAutoRunStep> doneSteps = stepMapper.selectByRunId(run.getTenantId(), run.getRunId());
-                int nextStepIndex = doneSteps == null ? 0 : doneSteps.size();
+                int nextStepIndex = resolveNextStepIndexAfterDelay(doneSteps);
                 AutoExecutionContext ctx = new AutoExecutionContext(
                         run.getTraceId(),
                         run.getCascadeDepth() == null ? 0 : run.getCascadeDepth(),
@@ -361,6 +367,75 @@ public class AutomationRuleService {
         }
     }
 
+    /**
+     * 定时扫描并触发 ACTIVE 状态的 SCHEDULE_CRON 自动化规则。
+     */
+    @Scheduled(fixedDelay = 60000L)
+    public void pollScheduledRules() {
+        try {
+            List<SysAutoRule> rules = ruleMapper.selectActiveScheduledRules();
+            if (rules == null || rules.isEmpty()) {
+                return;
+            }
+            LocalDateTime now = LocalDateTime.now();
+            for (SysAutoRule rule : rules) {
+                String rawCron = extractCron(rule.getTriggerConfigJson());
+                CronExpression cron = parseCronSafe(rawCron);
+                if (cron == null) {
+                    continue;
+                }
+                LocalDateTime baseline = rule.getLastRunTime() != null
+                        ? rule.getLastRunTime()
+                        : (rule.getUpdateTime() != null ? rule.getUpdateTime() : now.minusMinutes(2));
+                LocalDateTime nextDue = cron.next(baseline);
+                if (nextDue != null && !nextDue.isAfter(now)) {
+                    Map<String, Object> payload = new LinkedHashMap<>();
+                    payload.put("scheduledAt", now.toString());
+                    payload.put("cronExpression", rawCron);
+                    payload.put("ruleCode", rule.getRuleCode());
+                    String eventId = "cron_" + rule.getRuleId() + "_" + (now.toEpochSecond(ZoneOffset.UTC) / 60L);
+                    executionEngine.executeRule(
+                            rule,
+                            eventId,
+                            toJson(payload),
+                            AutoExecutionContext.root(),
+                            0,
+                            false,
+                            "cron-scheduler");
+                }
+            }
+        } catch (RuntimeException ex) {
+            // 定时规则扫描异常忽略，防止中断调度线程
+        }
+    }
+
+    static int resolveNextStepIndexAfterDelay(List<SysAutoRunStep> doneSteps) {
+        if (doneSteps == null || doneSteps.isEmpty()) {
+            return 0;
+        }
+        int maxOrder = 0;
+        for (SysAutoRunStep step : doneSteps) {
+            if (step != null && step.getStepOrder() != null && step.getStepOrder() > maxOrder) {
+                maxOrder = step.getStepOrder();
+            }
+        }
+        return maxOrder;
+    }
+
+    static CronExpression parseCronSafe(String rawCron) {
+        if (rawCron == null || rawCron.isBlank()) {
+            return null;
+        }
+        String trimmed = rawCron.trim();
+        String[] parts = trimmed.split("\\s+");
+        String normalized = parts.length == 5 ? ("0 " + trimmed) : trimmed;
+        try {
+            return CronExpression.parse(normalized);
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
+    }
+
     private void validateRuleDefinition(AutoRuleSaveDTO dto) {
         String triggerType = dto.getTriggerType() == null ? "" : dto.getTriggerType().trim().toUpperCase(Locale.ROOT);
         if (!ALLOWED_TRIGGER_TYPES.contains(triggerType)) {
@@ -375,8 +450,11 @@ public class AutomationRuleService {
                 throw new ServiceException("所选领域事件不存在或不允许自动化订阅: " + dto.getTriggerEventType(), 400);
             }
         }
-        if ("SCHEDULE_CRON".equals(triggerType) && (dto.getCronExpression() == null || dto.getCronExpression().isBlank())) {
-            throw new ServiceException("定时触发器必须填写合法 Cron 表达式", 400);
+        if ("SCHEDULE_CRON".equals(triggerType)) {
+            if (dto.getCronExpression() == null || dto.getCronExpression().isBlank()
+                    || parseCronSafe(dto.getCronExpression()) == null) {
+                throw new ServiceException("定时触发器必须填写合法 Cron 表达式（支持 5 位或 6 位）", 400);
+            }
         }
         AutoConditionEvaluator.validateConditions(dto.getTriggerConditions());
 

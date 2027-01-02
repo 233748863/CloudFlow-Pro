@@ -38,12 +38,14 @@ import {
   getBiChartPage,
   getBiDashboardPage,
   getBiDatasets,
+  queryBiDataset,
   renderBiDashboard,
   saveBiChart,
   saveBiDashboard,
   type BiChartVO,
   type BiDashboardItemLayout,
   type BiDashboardVO,
+  type BiReportResultVO,
 } from '@/services/system/bi';
 import { getErrorMessage } from '@/utils/errorMessage';
 import { BIZ_MODULE_LABELS, labelOf } from '@/lib/enum-labels';
@@ -121,6 +123,71 @@ export default function BiDashboardPage() {
   const [dashboardForm, setDashboardForm] = React.useState<DashboardFormState>(DEFAULT_DASHBOARD_FORM);
   const [semanticDrawerOpen, setSemanticDrawerOpen] = React.useState(false);
   const [semanticDatasetCode, setSemanticDatasetCode] = React.useState<string | undefined>(undefined);
+  const [drillOverrides, setDrillOverrides] = React.useState<
+    Record<number, { dimension: string; hierarchyName: string; levels: string[]; levelIndex: number; result: BiReportResultVO }>
+  >({});
+  const [drillingChartId, setDrillingChartId] = React.useState<number | null>(null);
+
+  const formatSemanticMetricValue = (rawVal: string, formatPattern?: string) => {
+    const num = Number(rawVal);
+    if (!Number.isFinite(num)) return rawVal;
+    switch ((formatPattern || '').toUpperCase()) {
+      case 'CURRENCY_CNY':
+        return `¥${num.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      case 'PERCENT_2':
+        return `${(num * 100).toFixed(2)}%`;
+      case 'INTEGER':
+        return Math.round(num).toLocaleString('zh-CN');
+      case 'HOURS':
+        return `${num.toFixed(1)}h`;
+      default:
+        return num.toLocaleString('zh-CN', { maximumFractionDigits: 2 });
+    }
+  };
+
+  const handleChartDrill = async (
+    chart: BiChartVO,
+    hierarchyName: string,
+    levels: string[],
+    targetIndex: number,
+  ) => {
+    if (targetIndex <= 0) {
+      setDrillOverrides((prev) => {
+        const next = { ...prev };
+        delete next[chart.id];
+        return next;
+      });
+      return;
+    }
+    const targetDimension = levels[targetIndex];
+    if (!targetDimension) return;
+    setDrillingChartId(chart.id);
+    try {
+      const result = await queryBiDataset(chart.datasetCode, {
+        dimensions: [targetDimension],
+        measures: chart.config?.measures ?? [],
+        filters: chart.config?.filters ?? null,
+        sorts: [],
+        limitRows: chart.config?.limit ?? 12,
+        startDate: null,
+        endDate: null,
+      });
+      setDrillOverrides((prev) => ({
+        ...prev,
+        [chart.id]: {
+          dimension: targetDimension,
+          hierarchyName,
+          levels,
+          levelIndex: targetIndex,
+          result,
+        },
+      }));
+    } catch (err) {
+      toast.error(getErrorMessage(err, '维度下钻查询失败'));
+    } finally {
+      setDrillingChartId(null);
+    }
+  };
 
   const datasetsQuery = useQuery({
     queryKey: ['bi', 'datasets'],
@@ -451,17 +518,93 @@ export default function BiDashboardPage() {
             ) : renderQuery.data?.items?.length ? (
               <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                 {renderQuery.data.items.map((item) => {
-                  const rows = item.result?.rows ?? [];
+                  const drillState = drillOverrides[item.chartId];
+                  const activeResult = drillState?.result ?? item.result;
+                  const rows = activeResult?.rows ?? [];
                   const chartType = (item.chart?.chartType || 'BAR').toUpperCase();
-                  const dimKey = item.result?.dimensionKey;
-                  const metricKeys = item.result?.metricKeys;
+                  const dimKey = activeResult?.dimensionKey;
+                  const metricKeys = activeResult?.metricKeys;
+                  const computedMetrics = activeResult?.computedMetrics ?? [];
+                  const currentDimCode = drillState?.dimension ?? item.chart?.config?.dimensions?.[0];
+                  const matchedHierarchy = (item.result?.drillHierarchies ?? []).find(
+                    (h) => currentDimCode && h.levelColumns.includes(currentDimCode),
+                  );
+                  const currentLevelIdx = matchedHierarchy && currentDimCode
+                    ? matchedHierarchy.levelColumns.indexOf(currentDimCode)
+                    : -1;
+                  const canDrillDown = Boolean(
+                    item.chart && matchedHierarchy && currentLevelIdx >= 0 && currentLevelIdx < matchedHierarchy.levelColumns.length - 1,
+                  );
+                  const canDrillUp = Boolean(item.chart && drillState && drillState.levelIndex > 0);
+                  const meta = item.chart ? datasetByCode.get(item.chart.datasetCode) : undefined;
                   return (
                     <Card key={item.chartId}>
                       <CardHeader className="pb-2">
-                        <div className="flex items-center justify-between">
-                          <CardTitle className="text-sm">{item.chart?.chartName || `图表 #${item.chartId}`}</CardTitle>
-                          <Badge tone="neutral">{CHART_TYPE_LABELS[chartType] || chartType}</Badge>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <CardTitle className="text-sm">{item.chart?.chartName || `图表 #${item.chartId}`}</CardTitle>
+                            {drillState ? (
+                              <Badge tone="info">
+                                已下钻：{meta?.dimLabels[drillState.dimension] || drillState.dimension}
+                              </Badge>
+                            ) : null}
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            {canDrillUp && item.chart && matchedHierarchy ? (
+                              <Button
+                                size="xs"
+                                variant="ghost"
+                                disabled={drillingChartId === item.chartId}
+                                onClick={() =>
+                                  void handleChartDrill(
+                                    item.chart!,
+                                    matchedHierarchy.hierarchyName,
+                                    matchedHierarchy.levelColumns,
+                                    (drillState?.levelIndex ?? 1) - 1,
+                                  )
+                                }
+                              >
+                                <IconArrowUp className="size-3" />
+                                上卷
+                              </Button>
+                            ) : null}
+                            {canDrillDown && item.chart && matchedHierarchy ? (
+                              <Button
+                                size="xs"
+                                variant="outline"
+                                disabled={drillingChartId === item.chartId}
+                                onClick={() =>
+                                  void handleChartDrill(
+                                    item.chart!,
+                                    matchedHierarchy.hierarchyName,
+                                    matchedHierarchy.levelColumns,
+                                    currentLevelIdx + 1,
+                                  )
+                                }
+                              >
+                                <IconArrowDown className="size-3" />
+                                下钻至 {meta?.dimLabels[matchedHierarchy.levelColumns[currentLevelIdx + 1]] || matchedHierarchy.levelColumns[currentLevelIdx + 1]}
+                              </Button>
+                            ) : null}
+                            <Badge tone="neutral">{CHART_TYPE_LABELS[chartType] || chartType}</Badge>
+                          </div>
                         </div>
+                        {computedMetrics.length > 0 ? (
+                          <div className="mt-1.5 flex flex-wrap gap-1.5">
+                            {computedMetrics.map((cm) => (
+                              <span
+                                key={cm.metricCode}
+                                title={cm.exprDisplay || cm.metricCode}
+                                className="inline-flex items-center gap-1 rounded border border-border bg-muted/40 px-2 py-0.5 text-[11px] text-foreground"
+                              >
+                                <span className="text-muted-foreground">{cm.metricName}</span>
+                                <span className="font-semibold tabular-nums">
+                                  {formatSemanticMetricValue(cm.value, cm.formatPattern)}
+                                </span>
+                              </span>
+                            ))}
+                          </div>
+                        ) : null}
                       </CardHeader>
                       <CardContent>
                         {item.error ? (
